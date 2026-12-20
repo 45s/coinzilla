@@ -47,7 +47,8 @@ function isRetainedOwnedSell({ tradingEngine, strategyShutdownCoordinator, order
     order,
   })
   if (typeof ownership?.strategyId !== "string" ||
-      ownership.strategyId.trim().length === 0) {
+      ownership.strategyId.trim().length === 0 ||
+      ownership.purpose !== "RECOVERY_SELL") {
     return false
   }
   const registeredStrategyIds = strategyShutdownCoordinator?.getRegisteredStrategyIds?.()
