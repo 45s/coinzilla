@@ -63,7 +63,11 @@
     "src/shared/domain/",
     "src/ledger/use-cases/",
     "src/ledger/infrastructure/logging/",
-    "src/ledger/infrastructure/ledger-history-repositories.js"
+    "src/ledger/infrastructure/ledger-history-repositories.js",
+    "src/bootstrap/history/",
+    "src/bootstrap/process-startup-resources.js",
+    "src/bootstrap/startup/create-harvester-startup-context.js",
+    "src/ledger/infrastructure/resolve-required-ledger-stores.js"
   ],
   "behaviors": [
     {
@@ -5320,7 +5324,11 @@
         "src/ledger/infrastructure/ledger-history-repositories.js",
         "src/use-cases/synchronize-account-history/helpers/validate-input.js",
         "src/use-cases/synchronize-account-history/helpers/map-history-records.js",
-        "src/domain/fills/create-enriched-fill.js"
+        "src/domain/fills/create-enriched-fill.js",
+        "src/bootstrap/history/create-startup-exchange-history-synchronizer.js",
+        "src/bootstrap/process-startup-resources.js",
+        "src/bootstrap/startup/create-harvester-startup-context.js",
+        "src/ledger/infrastructure/resolve-required-ledger-stores.js"
       ],
       "tests": [
         {
@@ -5437,6 +5445,51 @@
           "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
           "name": "never removes a pending order even when a caller requests terminal cleanup",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "startup history synchronization is independent of recovery switches",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "uses canonical broker history capabilities for non-Binance providers",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "warns and skips when no required compact Ledger store is available",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "passes canonical broker, account, market and compact-store dependencies to Ledger synchronization",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "logs structured partial history failures without blocking runtime startup",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/process-startup-resources.test.js",
+          "name": "prepares required Ledger persistence before startup history preflight",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/process-startup-resources.test.js",
+          "name": "does not prepare Ledger persistence when no Ledger store is required",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "logs partial startup history diagnostics when an order cursor write fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "keeps startup account-history synchronization independent of recovery switches",
+          "kind": "integration"
         }
       ]
     },
