@@ -242,6 +242,42 @@ test("does not skip owned-order terminality when strategy trading is disabled", 
   assert.deepEqual(calls, ["cancel-buys", "reconcile"])
 })
 
+test("retries LPR SELL coverage blockers after the final owned-BUY sweep", async () => {
+  const context = createContext()
+  const calls = []
+  let proofAttempts = 0
+  context.strategyShutdownCoordinator.waitUntilSafe = async () => {
+    proofAttempts += 1
+    if (proofAttempts === 1) {
+      throw Object.assign(new Error("LPR Recovery SELL coverage is not yet proven"), {
+        strategyBlockers: [{
+          strategyId: "legacy-position-reducer",
+          markets: [{
+            symbol: "ADAUSDT",
+            blockers: [{
+              code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED",
+            }],
+          }],
+        }],
+      })
+    }
+    return { ok: true }
+  }
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    calls.push("cancel-buys")
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    calls.push("reconcile-buys")
+    return { ok: true }
+  }
+
+  await proveStrategySafety(context)
+
+  assert.deepEqual(calls, ["cancel-buys", "reconcile-buys"], "The final BUY sweep must run before LPR coverage is re-proven.")
+  assert.equal(proofAttempts, 2, "The LPR participant must re-prove coverage after the shared BUY sweep.")
+})
+
 test("preserves a covered active owned Recovery SELL during final shutdown proof", async () => {
   const order = {
     clientOrderId: "covered-recovery-sell",
