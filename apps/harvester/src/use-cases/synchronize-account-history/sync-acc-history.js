@@ -304,7 +304,7 @@ async function synchronizeMarketFillsAfterOrderCursor({
       throw new AggregateError(
         [orderCursorError, error],
         "Order cursor persistence and trade-history synchronization both failed",
-        { cause: orderCursorError },
+        { cause: error },
       )
     }
     throw error
