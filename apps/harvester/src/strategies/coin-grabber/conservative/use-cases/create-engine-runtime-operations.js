@@ -55,6 +55,10 @@ function createOwnedOrderShutdownOperations({ context } = {}) {
   })
 }
 
+function createLegacyPositionReducerShutdownCoverageOperations({ context } = {}) {
+  createLegacyPositionReducerShutdownCoverageOperations({ context })
+}
+
 function createShutdownSafetyOperations({ context } = {}) {
   const ownedOrderShutdown = createOwnedOrderShutdownOperations({ context })
   const {
