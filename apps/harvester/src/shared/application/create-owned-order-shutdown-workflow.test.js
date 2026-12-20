@@ -25,40 +25,6 @@ function createShutdownActions({
   reconcileOwnedOrders,
 } = {}) {
   return {
-    ...createShutdownActions({
-      orders,
-      calls,
-      cancelOwnedBuyOrdersForShutdown,
-      reconcileOwnedOrders,
-    }),
-  }
-}
-
-function createShutdownHarness({
-  orders = [],
-  cancelOwnedBuyOrdersForShutdown,
-  reconcileOwnedOrders,
-  isStopping = () => true,
-} = {}) {
-  const calls = {
-    cancelBuys: [],
-    reconcile: [],
-    cancelSells: [],
-  }
-  const state = {
-    registry: {
-      orders,
-      getOwnership: ({ clientOrderId }) => ({
-        strategyId: STRATEGY_ID,
-        positionId: clientOrderId?.startsWith("sell") ? "sell-position" : "buy-position",
-      }),
-    },
-  }
-  const workflow = createOwnedOrderShutdownWorkflow({
-    state,
-    pairs: { ADAUSDT: { enabled: true } },
-    isStopping,
-    runTransition: ({ task }) => task(),
     cancelOwnedBuyOrdersForShutdown: async (options = {}) => {
       calls.cancelBuys.push(options)
       if (cancelOwnedBuyOrdersForShutdown) {
@@ -89,6 +55,40 @@ function createShutdownHarness({
       calls.cancelSells.push(options)
       return { ok: true }
     },
+  }
+}
+
+function createShutdownHarness({
+  orders = [],
+  cancelOwnedBuyOrdersForShutdown,
+  reconcileOwnedOrders,
+  isStopping = () => true,
+} = {}) {
+  const calls = {
+    cancelBuys: [],
+    reconcile: [],
+    cancelSells: [],
+  }
+  const state = {
+    registry: {
+      orders,
+      getOwnership: ({ clientOrderId }) => ({
+        strategyId: STRATEGY_ID,
+        positionId: clientOrderId?.startsWith("sell") ? "sell-position" : "buy-position",
+      }),
+    },
+  }
+  const workflow = createOwnedOrderShutdownWorkflow({
+    state,
+    pairs: { ADAUSDT: { enabled: true } },
+    isStopping,
+    runTransition: ({ task }) => task(),
+    ...createShutdownActions({
+      orders,
+      calls,
+      cancelOwnedBuyOrdersForShutdown,
+      reconcileOwnedOrders,
+    }),
   })
   return {
     calls,
