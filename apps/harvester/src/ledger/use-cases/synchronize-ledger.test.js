@@ -695,6 +695,14 @@ it("continues scanning later markets after a progress-status write fails in the 
           data: [createHistoryOrder(symbol)],
         }
       },
+      getOpenOrders: async () => ({
+        ok: true,
+        data: [],
+      }),
+      getCanonicalOrder: async () => ({
+        ok: true,
+        data: null,
+      }),
       getFills: async ({ symbol }) => {
         tradeMarkets.push(symbol)
         return {
