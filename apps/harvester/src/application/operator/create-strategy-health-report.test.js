@@ -222,12 +222,23 @@ test("preserves explicit READY, DEGRADED, DISABLED, FAILED and SKIPPED strategy 
         strategyId: "coin-grabber",
         configured: "ENABLED",
         runtime: "INITIALIZED",
-        markets: [{
-          symbol: "BTCUSDT",
-          eventDelivery: { status: "RECEIVED", receivedCount: 1 },
-          evaluation: { status: "READY", count: 1 },
-          decision: { status: "READY", action: "BUY" },
-        }],
+        markets: [
+          {
+            symbol: "BTCUSDT",
+            eventDelivery: {
+              status: "RECEIVED",
+              receivedCount: 1,
+            },
+            evaluation: {
+              status: "READY",
+              count: 1,
+            },
+            decision: {
+              status: "READY",
+              action: "BUY",
+            },
+          },
+        ],
       },
       {
         strategyId: "coin-grabber-aggressive",
