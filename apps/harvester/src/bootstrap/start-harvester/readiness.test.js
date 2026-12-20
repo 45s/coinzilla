@@ -125,7 +125,7 @@ nodeTest("reports every strategy route and preserves market-scoped external-orde
         },
       },
     },
-  }
+  })
 
   const strategies = createHarvesterStrategyReadinessInputs({
     startup: {
