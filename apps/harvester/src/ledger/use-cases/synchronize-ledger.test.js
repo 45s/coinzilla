@@ -461,6 +461,29 @@ it("rejects invalid scope identity and invalid broker-history inputs", async () 
   assert.throws(() => dependencies.service.start(createSyncInput({ symbols: ["DOGEUSDT", "DOGEUSDT"] })), /must be unique/)
 })
 
+it("allows brokers without the optional current open-order reader", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async ({ skipOpenOrdersSnapshot }) => {
+      assert.equal(skipOpenOrdersSnapshot, true,
+        "A broker without READ_OPEN_ORDERS must skip only the optional current open-order snapshot.")
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+        },
+      }
+    },
+  })
+  const broker = { ...createSyncInput().broker }
+  delete broker.getOpenOrders
+  const result = await dependencies.service.synchronize(createSyncInput({ broker }))
+
+  assert.equal(result.status, "completed",
+    "Canonical order/fill history must remain available when a provider has no optional open-order method.")
+})
+ 
 it("counts duplicate executions and rejects fills outside the active synchronization scope", async () => {
   const duplicate = createDependencies({
     inserted: false,
