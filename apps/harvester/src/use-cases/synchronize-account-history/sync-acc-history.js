@@ -326,6 +326,7 @@ async function synchronizeConfiguredMarkets({ input, state } = {}) {
       })
     }
     resetCurrentMarketContext(state)
+    state.currentMarket = null
   }
   return marketErrors
 }
