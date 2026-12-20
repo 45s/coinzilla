@@ -367,67 +367,79 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
     : auditSnapshot()
 }
 
+function createLprShutdownSellCoverageResult({ symbols, results } = {}) {
+  const errors = []
+  for (const [symbol, result] of results) {
+    if (result?.ok === true && result.data?.covered === true) {
+      continue
+    }
+    if (result?.errors?.length > 0) {
+      errors.push(...result.errors)
+      continue
+    }
+    errors.push(new Error(`LPR shutdown SELL coverage was not proven for ${symbol}`))
+  }
+  if (errors.length > 0) {
+    return {
+      ok: false,
+      category: "ACCOUNTING_INTEGRITY",
+      stage: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE",
+      retryable: true,
+      errors,
+      data: {
+        symbols: symbols.map((symbol) => ({
+          symbol,
+          ...(results.get(symbol)?.data ?? {}),
+          covered: results.get(symbol)?.ok === true &&
+            results.get(symbol)?.data?.covered === true,
+        })),
+      },
+    }
+  }
+  return toResult({
+    data: {
+      covered: true,
+      symbols: symbols.map((symbol) => ({
+        symbol,
+        ...(results.get(symbol)?.data ?? {}),
+        covered: true,
+      })),
+    },
+  })
+}
+
+function createLprShutdownSellCoverageAudit({ dependencies } = {}) {
+  return async ({
+    state,
+    symbols = [],
+    runTransition,
+    reconcileOwnedOrders,
+  } = {}) => {
+    const auditDependencies = {
+      ...dependencies,
+      reconcileOwnedOrders: reconcileOwnedOrders ?? dependencies.reconcileOwnedOrders,
+    }
+    const results = new Map()
+    for (const symbol of symbols) {
+      const result = await auditLegacyPositionReducerSellCoverageForSymbol({
+        dependencies: auditDependencies,
+        state,
+        symbol,
+        runTransition,
+      })
+      results.set(symbol, result)
+    }
+    return createLprShutdownSellCoverageResult({
+      symbols,
+      results,
+    })
+  }
+}
+
 export function createLegacyPositionReducerShutdownSellCoverageWorkflow({
   dependencies = {},
 } = {}) {
   return Object.freeze({
-    audit: async ({
-      state,
-      symbols = [],
-      runTransition,
-      reconcileOwnedOrders,
-    } = {}) => {
-      const auditDependencies = {
-        ...dependencies,
-        reconcileOwnedOrders: reconcileOwnedOrders ?? dependencies.reconcileOwnedOrders,
-      }
-      const results = new Map()
-      for (const symbol of symbols) {
-        const result = await auditLegacyPositionReducerSellCoverageForSymbol({
-          dependencies: auditDependencies,
-          state,
-          symbol,
-          runTransition,
-        })
-        results.set(symbol, result)
-      }
-      const errors = []
-      for (const [symbol, result] of results) {
-        if (result?.ok === true && result.data?.covered === true) {
-          continue
-        }
-        if (result?.errors?.length > 0) {
-          errors.push(...result.errors)
-          continue
-        }
-        errors.push(new Error(`LPR shutdown SELL coverage was not proven for ${symbol}`))
-      }
-      return errors.length > 0
-        ? {
-          ok: false,
-          category: "ACCOUNTING_INTEGRITY",
-          stage: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE",
-          retryable: true,
-          errors,
-          data: {
-            symbols: symbols.map((symbol) => ({
-              symbol,
-              ...(results.get(symbol)?.data ?? {}),
-              covered: results.get(symbol)?.ok === true &&
-                results.get(symbol)?.data?.covered === true,
-            })),
-          },
-        }
-        : toResult({
-          data: {
-            covered: true,
-            symbols: symbols.map((symbol) => ({
-              symbol,
-              ...(results.get(symbol)?.data ?? {}),
-              covered: true,
-            })),
-          },
-        })
-    },
+    audit: createLprShutdownSellCoverageAudit({ dependencies }),
   })
 }
