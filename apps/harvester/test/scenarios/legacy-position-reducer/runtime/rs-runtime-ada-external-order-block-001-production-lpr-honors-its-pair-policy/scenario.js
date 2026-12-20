@@ -7,6 +7,7 @@ import {
 
 export const scenario = defineScenario({
   id: "RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001",
+  configFields: [],
   family: "RS-RUNTIME",
   name: "Production ADAUSDT LPR runtime reports WAITING for its pair-specific external-order BLOCK policy",
   priority: "P0",
