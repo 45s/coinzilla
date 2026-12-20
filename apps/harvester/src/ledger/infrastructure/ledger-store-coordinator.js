@@ -75,16 +75,23 @@ function createReconciliationScope(input) {
 
 function choosePreservedPosition({ positions, symbol } = {}) {
   const candidates = positions.flat().filter((position) => position.symbol === symbol)
-  if (candidates.length === 0) return null
-  candidates.sort((left, right) => {
-    const leftTradeId = BigInt(left.lastTradeId ?? "0")
-    const rightTradeId = BigInt(right.lastTradeId ?? "0")
-    return leftTradeId === rightTradeId ? 0 : leftTradeId > rightTradeId ? -1 : 1
-  })
-  const selected = candidates[0]
+  if (candidates.length === 0) {
+    return null
+  }
+  let selected = null
+  let selectedTradeId = 0n
+  for (const candidate of candidates) {
+    const candidateTradeId = BigInt(candidate.lastTradeId ?? "0")
+    if (selected === null || candidateTradeId > selectedTradeId) {
+      selected = candidate
+      selectedTradeId = candidateTradeId
+    }
+  }
   const selectedProjection = JSON.stringify(normalizePositionProjection([selected]))
-  for (const candidate of candidates.slice(1)) {
-    if (BigInt(candidate.lastTradeId ?? "0") !== BigInt(selected.lastTradeId ?? "0")) break
+  for (const candidate of candidates) {
+    if (candidate === selected || BigInt(candidate.lastTradeId ?? "0") !== selectedTradeId) {
+      continue
+    }
     if (JSON.stringify(normalizePositionProjection([candidate])) !== selectedProjection) {
       throw new TypeError("SQLite and MongoDB disagree on the same broker position execution checkpoint")
     }
@@ -529,6 +536,13 @@ function createStores({ ledgerPersistence, orderHistoryPersistence, logger, requ
   return stores
 }
 
+function resolveStoreHealthState({ status, stores, missingRequiredStores } = {}) {
+  if (missingRequiredStores.length === 0) {
+    return status.state
+  }
+  return stores.length > 0 ? "degraded" : "unavailable"
+}
+
 export function createLedgerStoreCoordinator({
   ledgerPersistence,
   orderHistoryPersistence,
@@ -560,9 +574,11 @@ export function createLedgerStoreCoordinator({
       ...status,
       requiredStores: Object.freeze([...requiredStores]),
       missingRequiredStores: Object.freeze([...missingRequiredStores]),
-      state: missingRequiredStores.length > 0
-        ? stores.length > 0 ? "degraded" : "unavailable"
-        : status.state,
+      state: resolveStoreHealthState({
+        status,
+        stores,
+        missingRequiredStores,
+      }),
     })
   }
   if (stores.length === 0) {
