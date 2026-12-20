@@ -29,13 +29,50 @@ function createEventIdentityContext(event) {
 
 function createOrderIdentityContext(data) {
   const market = data.market ?? {}
-  return {
+  const context = {
     symbol: market.symbol ?? data.symbol ?? null,
     providerInstanceId: data.providerInstanceId ?? null,
     accountId: data.accountId ?? null,
     clientOrderId: data.clientOrderId ?? null,
     brokerOrderId: data.brokerOrderId ?? null,
   }
+  for (const field of [
+    "strategyId",
+    "sessionId",
+    "runId",
+    "marketEventId",
+    "evaluationId",
+    "decisionId",
+    "intentId",
+    "executionId",
+    "tradeId",
+  ]) {
+    const value = data[field]
+    if (typeof value === "string" && value.length > 0 && value.length <= 128) {
+      context[field] = value
+    }
+  }
+  if (data.side === "BUY" || data.side === "SELL") {
+    context.side = data.side
+  }
+  for (const field of ["quantity", "price"]) {
+    const value = data[field]
+    if (typeof value === "string" && /^\\d+(?:\\.\\d+)?$/.test(value) && value.length <= 80) {
+      context[field] = value
+    }
+  }
+  return context
+}
+
+function getSafeStackLocation(error) {
+  const frames = typeof error?.stack === "string" ? error.stack.split("\\n").slice(1) : []
+  for (const frame of frames) {
+    const match = frame.match(/(?:^|\\()([^()\\s]+\\.js:\\d+:\\d+)\\)?$/)
+    if (match) {
+      return match[1].split("/").at(-1)
+    }
+  }
+  return undefined
 }
 
 function createEventContext(event) {
@@ -98,13 +135,15 @@ function getSafeConflictDetails(error) {
   return details
 }
 
-function createFailureDiagnostic({ error, event, stage } = {}) {
+function createFailureDiagnostic({ error, event, stage, durationMs } = {}) {
   const normalized = createObserverError({
     error,
     event,
     stage,
   })
+  const cause = normalized.cause instanceof Error ? normalized.cause : normalized
   const field = getSafeValidationField(normalized)
+  const stackLocation = getSafeStackLocation(cause)
   return {
     message: "Order history projection failed",
     component: "order-history-observer",
@@ -112,6 +151,10 @@ function createFailureDiagnostic({ error, event, stage } = {}) {
     persistenceStage: stage,
     errorName: normalized.name,
     errorCode: normalized.code ?? "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED",
+    causeName: cause.name,
+    ...(stackLocation ? { stackLocation } : {}),
+    ...(Number.isFinite(durationMs) && durationMs >= 0 ? { durationMs } : {}),
+    retryable: normalized.retryable === true,
     ...(field ? { field } : {}),
     ...getSafeConflictDetails(normalized),
     ...findSafeDatabaseProviderContext(normalized),
@@ -120,7 +163,7 @@ function createFailureDiagnostic({ error, event, stage } = {}) {
   }
 }
 
-function recordObserverFailure({ state, logger, error, event, stage, code } = {}) {
+function recordObserverFailure({ state, logger, error, event, stage, code, durationMs } = {}) {
   const normalized = createObserverError({
     error,
     event,
@@ -138,6 +181,7 @@ function recordObserverFailure({ state, logger, error, event, stage, code } = {}
       error: normalized,
       event,
       stage,
+      durationMs,
     }))
   } catch {
     // Optional diagnostics must never escape into EventBus delivery.
@@ -178,8 +222,10 @@ function enqueueOrderHistoryRecord({
     return
   }
   state.pendingCount += 1
+  let writeStartedAt = null
   state.queue = state.queue
     .then(async () => {
+      writeStartedAt = Date.now()
       await repository.upsert(record)
       publishTradingHistoryChange({
         eventBus: state.eventBus,
@@ -194,6 +240,7 @@ function enqueueOrderHistoryRecord({
         error,
         event,
         stage: "write",
+        durationMs: writeStartedAt === null ? undefined : Math.max(0, Date.now() - writeStartedAt),
       })
     })
     .finally(() => {
