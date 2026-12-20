@@ -29,9 +29,10 @@ function validateSymbols({ symbols } = {}) {
 }
 
 function validateProviderIdentity({ providerIdentity } = {}) {
+  const identity = providerIdentity ?? {}
   for (const field of ["providerInstanceId", "providerType", "accountId"]) {
     requireIdentifier({
-      value: providerIdentity[field],
+      value: identity[field],
       field,
     })
   }
