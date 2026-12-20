@@ -73,10 +73,22 @@ backup stages. A persistence-projection failure does not authorize database
 deletion, reset, or repair.
 
 Order-history projection failures additionally show the safe validation `field`,
-market `symbol`, affected `clientOrderId`, and stable `errorCode`. Those fields
-participate in the console duplicate fingerprint, so different validation
-fields or affected orders are not collapsed into one repeated-entry summary;
-exact repeats for the same field/order remain compacted with their repeat count.
+market `symbol`, affected `clientOrderId`, strategy/session/run and lifecycle
+correlation identifiers, exact decimal quantity/price strings, bounded cause
+name, safe source-file/line location, write duration, retryability and stable
+`errorCode`. These are allowlisted fields; arbitrary error messages, full
+stack paths, credentials and provider payloads are not copied into the
+diagnostic. Those fields participate in the console duplicate fingerprint,
+so different validation fields or affected orders are not collapsed into one
+repeated-entry summary; exact repeats for the same field/order remain
+compacted with their repeat count.
+Account-history synchronization failures also retain the safe failing
+market, operation stage, stable error name/code, source-file/line location,
+market duration and retryability in the structured diagnostics. Failure
+snapshots omit unrestricted error messages and stacks; full in-memory causes
+remain available to the owning error path without being copied into the
+bounded operator projection.
+
 Ledger-specific console summaries are owned by `src/ledger/infrastructure/logging/`
 and compose the domain-neutral shared formatter. The Harvester composition root injects the Ledger adapter. The shared infrastructure
 formatter remains domain-neutral. Ledger accounting summaries show the canonical persisted execution ID,
