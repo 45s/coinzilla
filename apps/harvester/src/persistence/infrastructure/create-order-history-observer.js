@@ -27,15 +27,8 @@ function createEventIdentityContext(event) {
   }
 }
 
-function createOrderIdentityContext(data) {
-  const market = data.market ?? {}
-  const context = {
-    symbol: market.symbol ?? data.symbol ?? null,
-    providerInstanceId: data.providerInstanceId ?? null,
-    accountId: data.accountId ?? null,
-    clientOrderId: data.clientOrderId ?? null,
-    brokerOrderId: data.brokerOrderId ?? null,
-  }
+function createStrategyCorrelationContext(data) {
+  const context = {}
   for (const field of [
     "strategyId",
     "sessionId",
@@ -52,16 +45,34 @@ function createOrderIdentityContext(data) {
       context[field] = value
     }
   }
+  return context
+}
+
+function createOrderValueContext(data) {
+  const context = {}
   if (data.side === "BUY" || data.side === "SELL") {
     context.side = data.side
   }
   for (const field of ["quantity", "price"]) {
     const value = data[field]
-    if (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value) && value.length <= 80) {
+    if (typeof value === "string" && /^\\d+(?:\\.\\d+)?$/.test(value) && value.length <= 80) {
       context[field] = value
     }
   }
   return context
+}
+
+function createOrderIdentityContext(data) {
+  const market = data.market ?? {}
+  return {
+    symbol: market.symbol ?? data.symbol ?? null,
+    providerInstanceId: data.providerInstanceId ?? null,
+    accountId: data.accountId ?? null,
+    clientOrderId: data.clientOrderId ?? null,
+    brokerOrderId: data.brokerOrderId ?? null,
+    ...createStrategyCorrelationContext(data),
+    ...createOrderValueContext(data),
+  }
 }
 
 function getSafeStackLocation(error) {
