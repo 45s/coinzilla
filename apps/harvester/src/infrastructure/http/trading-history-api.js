@@ -1211,12 +1211,20 @@ export async function startTradingHistoryApiServer({
       if (!IPV6_LOOPBACK_UNAVAILABLE_CODES.has(error?.code)) {
         throw error
       }
-      await closeApiListeners([ipv6Listener])
       listeners.pop()
+      await closeApiListeners([ipv6Listener])
       logIpv6LoopbackUnavailable(logger, error)
     }
   } catch (error) {
-    await closeApiListeners(listeners)
+    try {
+      await closeApiListeners(listeners)
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        "Harvester API startup and listener cleanup both failed",
+        { cause: error },
+      )
+    }
     throw error
   }
   return Object.freeze({
