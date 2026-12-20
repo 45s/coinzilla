@@ -5783,7 +5783,8 @@
         "Startup history synchronization falls back to configured market symbols when execution symbols are empty and remains independent of recovery-store enablement.",
         "Broker history capability resolution accepts both runtime capability objects and serialized capability arrays without provider-specific assumptions.",
         "When execution and resolved market-symbol lists are empty, startup history synchronization derives configured markets from strategy pair keys, including markets disabled for execution.",
-        "Trade-history pagination scans every configured market independently of order-history results, including markets whose order-history page is empty."
+        "Trade-history pagination scans every configured market independently of order-history results, including markets whose order-history page is empty.",
+        "A runtime cursor read failure fails closed; a peer cursor write failure cannot advance the shared cursor, and recovery selects the minimum/null cursor for idempotent replay."
       ],
       "tests": [
         {
@@ -5840,6 +5841,16 @@
           "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
           "name": "derives startup history scope from configured strategy pairs when execution symbols are empty",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "fails closed when a configured store is unavailable during cursor reads",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "keeps the composite cursor at the minimum after a peer cursor write fails",
+          "kind": "failure"
         }
       ]
     }

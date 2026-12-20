@@ -320,6 +320,52 @@ it("fails closed when stores disagree on the timestamp for the same trade cursor
   )
 })
 
+it("fails closed when a configured store is unavailable during cursor reads", async () => {
+  const { coordinator, sqliteDatabase, scope } = await createReturningStoreFixture()
+  const cursorInput = {
+    ...scope,
+    symbol: "DOGEUSDT",
+  }
+  const originalReadOne = sqliteDatabase.readOne
+  sqliteDatabase.readOne = async () => {
+    throw new Error("temporary SQLite cursor read failure")
+  }
+
+  try {
+    await assert.rejects(coordinator.cursorRepository.get(cursorInput))
+  } finally {
+    sqliteDatabase.readOne = originalReadOne
+  }
+})
+
+it("keeps the composite cursor at the minimum after a peer cursor write fails", async () => {
+  const { coordinator, sqliteDatabase, scope } = await createReturningStoreFixture()
+  const cursorInput = {
+    ...scope,
+    symbol: "DOGEUSDT",
+    lastTradeId: "200",
+    lastExecutedAt: 200,
+    updatedAt: "2026-12-20T09:00:00.000Z",
+  }
+  const originalCreate = sqliteDatabase.create
+  sqliteDatabase.create = async () => {
+    throw new Error("temporary SQLite cursor write failure")
+  }
+
+  try {
+    await assert.rejects(coordinator.cursorRepository.saveTradeCursor(cursorInput))
+  } finally {
+    sqliteDatabase.create = originalCreate
+  }
+
+  const mongoStore = coordinator.stores.find((store) => store.name === "mongodb")
+  const mongoCursor = await mongoStore.cursorRepository.get(cursorInput)
+  assert.equal(mongoCursor.lastTradeId, "200", "The healthy peer may retain its successful idempotent write.")
+  const compositeCursor = await coordinator.cursorRepository.get(cursorInput)
+  assert.equal(compositeCursor.lastTradeId, null, "A missing peer cursor must keep the shared checkpoint at the replay origin.")
+  assert.equal(compositeCursor.lastExecutedAt, null, "The shared timestamp must not advance beyond the lagging peer.")
+})
+
 it("copies an existing position into a returning store before an unverified rebuild is finalized", async () => {
   const { coordinator, sqliteRepositories, scope } = await createReturningStoreFixture()
   await coordinator.cursorRepository.beginHistoryReconciliation({
@@ -344,7 +390,7 @@ it("copies an existing position into a returning store before an unverified rebu
       pendingOrders: 1,
     },
   })
-  const sqliteOrders = await sqliteRepositories.orderRepository.listPendingOrders({ scope })
+  const sqliteOrders = await sqliteRepositories.orderRepository.listPendingOrders({ ...scope })
   assert.equal(sqliteOrders.length, 1, "A returning store must receive unresolved orders before the rebuild checkpoint is reset.")
   const [restoredPendingOrder] = sqliteOrders
   assert.equal(restoredPendingOrder.lastSourceEventId, "event-77", "The newest broker order snapshot must win when stores previously diverged.")
