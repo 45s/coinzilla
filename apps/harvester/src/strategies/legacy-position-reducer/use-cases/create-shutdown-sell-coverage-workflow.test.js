@@ -437,8 +437,10 @@ nodeTest("allows shutdown when the LPR market has neither a position nor an acti
   })
 
   assert.equal(result.ok, true)
-  assert.equal(result.data.symbols[0].noRecoveryRequired, true)
-  assert.equal(harness.refreshCalls.length, 1, "A canonical account refresh is required to prove that no LPR position exists.")
+  assert.equal(result.data.symbols[0].noActiveRecoverySell, true)
+  assert.equal(result.data.symbols[0].noRecoveryRequired, undefined,
+    "The registry proves there is no resting SELL; the workflow does not infer position absence from missing order evidence.")
+  assert.equal(harness.refreshCalls.length, 1, "A canonical account refresh is required before proving that no LPR SELL is resting.")
 })
 
 
