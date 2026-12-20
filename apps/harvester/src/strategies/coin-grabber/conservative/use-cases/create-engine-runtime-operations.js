@@ -2,14 +2,23 @@ import { toResult } from "@coinzilla/utils"
 import { createConservativeOperatorMarketSnapshotsGetter } from "./create-operator-market-snapshots.js"
 import { createMarketEventOperations } from "./create-market-event-operations.js"
 import { createOwnedOrderShutdownWorkflow } from "../../../../shared/application/create-owned-order-shutdown-workflow.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 
-function createShutdownOperation({ context, operation, reason, getScope } = {}) {
+function createShutdownOperation({
+  context,
+  operation,
+  reason,
+  getScope,
+  shouldInvalidate = () => true,
+} = {}) {
   return (options = {}) => {
-    context.invalidateShutdownSafety({
-      ...getScope(options),
-      reason,
-    })
+    if (shouldInvalidate(options)) {
+      context.invalidateShutdownSafety({
+        ...getScope(options),
+        reason,
+      })
+    }
     return operation(options)
   }
 }
@@ -105,6 +114,8 @@ function createOwnedOrderShutdownOperationAdapters({
       ...scopeBySymbol(options),
       ...scopeBySymbols(options),
     }),
+    shouldInvalidate: ({ strategyId } = {}) =>
+      strategyId !== StrategyId.LEGACY_POSITION_REDUCER,
   })
   context.cancelOwnedBuyOrdersForShutdown = createShutdownOperation({
     context,
