@@ -2336,7 +2336,6 @@ function createHistoryCursorFailureOrder() {
 
 function createHistoryCursorFailureFixture({ calls } = {}) {
   const broker = createBroker(calls)
-  broker.capabilities = createBinanceCapabilities()
   configureStartupHistoryBroker({
     broker,
     calls,
