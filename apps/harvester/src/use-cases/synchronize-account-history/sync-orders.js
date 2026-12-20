@@ -469,7 +469,13 @@ async function fetchCurrentOpenOrders({
   sleep,
   now,
   state,
+  skipOpenOrdersSnapshot = false,
 }) {
+  if (skipOpenOrdersSnapshot || typeof broker.getOpenOrders !== "function") {
+    state.openOrdersSnapshotAvailable = false
+    return
+  }
+  state.openOrdersSnapshotAvailable = true
   resetOpenOrderProgress(state)
   await waitBeforeRequest({
     state,
@@ -558,6 +564,7 @@ async function fetchOrderHistoryForMarket(input) {
     sleep,
     now,
     state,
+    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
   }
   const cursor = await resolveOrderHistoryCursor({
     ...historyOptions,
