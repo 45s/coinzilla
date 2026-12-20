@@ -64,9 +64,17 @@ function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
     reasonCode: "NO_REDUCIBLE_POSITION",
     includeUnsafeDiagnostic,
   })
+  const aggressiveBtc = createMarketRecord({
+    symbol: "BTCUSDT",
+    status: "IDLE",
+    receivedCount: 5,
+    evaluationCount: 3,
+    reasonCode: "GRID_NO_EXECUTABLE_BUY",
+  })
   return {
     coinGrabber: [coinGrabberBtc, waitingEth],
     legacyPositionReducer: [lprBtc, waitingEth],
+    coinGrabberAggressive: [aggressiveBtc, waitingEth],
   }
 }
 
@@ -128,6 +136,12 @@ reason: "ACCOUNT_WIDE_SAFETY_HALT" } }
           runtime: "INITIALIZED",
           markets: strategyMarkets.legacyPositionReducer,
         },
+        {
+          strategyId: "coin-grabber-aggressive",
+          configured: "ENABLED",
+          runtime: "INITIALIZED",
+          markets: strategyMarkets.coinGrabberAggressive,
+        },
       ],
     },
   })
@@ -135,11 +149,11 @@ reason: "ACCOUNT_WIDE_SAFETY_HALT" } }
 
 test("includes every configured strategy and enabled market with explicit health evidence", () => {
   const report = createStrategyHealthReport()
-  const [coinGrabber, lpr] = report.strategies
+  const [coinGrabber, lpr, aggressive] = report.strategies
   assert.deepEqual(
     report.strategies.map(({ strategyId }) => strategyId),
-    ["coin-grabber", "legacy-position-reducer"],
-    "Every configured strategy must appear, including LPR when it has no executable action.",
+    ["coin-grabber", "legacy-position-reducer", "coin-grabber-aggressive"],
+    "Every configured executable strategy must appear, including LPR and Aggressive when they have no executable action.",
   )
   for (const strategy of report.strategies) {
     assert.deepEqual(
@@ -153,6 +167,7 @@ test("includes every configured strategy and enabled market with explicit health
   assert.equal(coinGrabberBtc.decision.reasonCode, "NO_EXECUTABLE_INTENT", "The no-action reason must be visible.")
   const [, lprEth] = lpr.markets
   assert.equal(lprEth.status, "WAITING", "A strategy-market route awaiting events must be WAITING.")
+  assert.equal(aggressive.markets[0].status, "IDLE", "Aggressive no-action evaluations must use the same common health contract.")
   assert.equal(lprEth.eventDelivery.reasonCode, "NO_MARKET_EVENT_RECEIVED", "Waiting must explain the missing event.")
   assert.equal(coinGrabberEth.status, "WAITING")
 })
