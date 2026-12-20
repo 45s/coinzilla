@@ -1631,6 +1631,7 @@ function createConservativeSafetySnapshot({ engine,
   const orders = typeof engine.getOrders === "function" ? engine.getOrders() : []
   return Object.freeze({
     ...snapshot,
+    strategyId: StrategyId.COIN_GRABBER,
     markets: Object.freeze(snapshot.markets.map((market) => {
       const marketStages = stageDiagnostics.get(market.symbol) ?? {}
       const globalStages = stageDiagnostics.get("*") ?? {}
