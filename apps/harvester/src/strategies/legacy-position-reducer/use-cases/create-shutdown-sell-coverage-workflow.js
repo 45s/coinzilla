@@ -340,16 +340,65 @@ async function getLprShutdownSellPlanResult({ dependencies, state, symbol } = {}
     }
 }
 
+function getUnscopedLprSellFailure({ state, symbol, registeredActiveSells } = {}) {
+  if (!Array.isArray(registeredActiveSells)) {
+    return createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_REGISTRY_UNAVAILABLE",
+      message: "LPR shutdown cannot prove resting Recovery SELL ownership without the canonical order registry",
+    })
+  }
+  const unscopedSell = registeredActiveSells.find((order) => {
+    const ownership = state.registry.getOwnership?.({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    }) ?? order.ownership
+    return ownership?.purpose !== "RECOVERY_SELL"
+  })
+  return unscopedSell
+    ? createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_OWNERSHIP_UNVERIFIED",
+      message: "An active LPR SELL without explicit Recovery SELL ownership cannot be preserved during shutdown",
+    })
+    : undefined
+}
+
+async function auditRefreshedLprSellPlan({ dependencies, state, symbol } = {}) {
+  const planResult = await getLprShutdownSellPlanResult({
+    dependencies,
+    state,
+    symbol,
+  })
+  if (planResult.error) {
+    return planResult.error
+  }
+  const { snapshot, sellDecision } = planResult.data
+  const inventory = getRefreshedLprCoverageInventory({
+    snapshot,
+    symbol,
+  })
+  if (inventory.error) {
+    return inventory.error
+  }
+  if (inventory.noRecoveryRequired) {
+    return createNoRecoveryRequiredResult({ symbol })
+  }
+  return auditRefreshedLprSellPlan({
+    symbol,
+    inventory,
+    snapshot,
+    sellDecision,
+  })
+}
+
 async function auditLegacyPositionReducerSellCoverageForSymbol({
   dependencies,
   state,
   symbol,
   runTransition,
 } = {}) {
-  const marketResult = getLprShutdownMarketMetadata({
-    dependencies,
-    symbol,
-  })
+  const marketResult = getLprShutdownMarketMetadata({ dependencies, symbol })
   if (marketResult.error) {
     return marketResult.error
   }
@@ -360,72 +409,29 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   if (reconciliationFailure) {
     return reconciliationFailure
   }
-  const refreshFailure = await refreshLprShutdownAccount({
-    dependencies,
-    symbol,
-  })
+  const refreshFailure = await refreshLprShutdownAccount({ dependencies, symbol })
   if (refreshFailure) {
     return refreshFailure
   }
-  // Shutdown only needs a sell-plan proof when an LPR Recovery SELL is
-  // actually resting. A position with no active SELL remains in the account
-  // and can be managed by the next process; there is no order to cancel or
-  // preserve, and a fresh market price must not be fabricated just to stop.
-  const registeredActiveSells = getRegisteredActiveLprSellOrders({
+  // Only a resting LPR SELL needs a canonical sell-plan proof. Positions with
+  // no active SELL remain in the account and can be managed by the next run.
+  const registeredActiveSells = getRegisteredActiveLprSellOrders({ state, symbol })
+  const ownershipFailure = getUnscopedLprSellFailure({
     state,
     symbol,
+    registeredActiveSells,
   })
-  if (!Array.isArray(registeredActiveSells)) {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_REGISTRY_UNAVAILABLE",
-      message: "LPR shutdown cannot prove resting Recovery SELL ownership without the canonical order registry",
-    })
+  if (ownershipFailure) {
+    return ownershipFailure
   }
   if (registeredActiveSells.length === 0) {
     return createNoActiveRecoverySellResult({ symbol })
   }
-  const unscopedSell = registeredActiveSells.find((order) => {
-    const ownership = state.registry.getOwnership?.({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-    }) ?? order.ownership
-    return ownership?.purpose !== "RECOVERY_SELL"
+  const auditSnapshot = () => auditRefreshedLprSellPlan({
+    dependencies,
+    state,
+    symbol,
   })
-  if (unscopedSell) {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_OWNERSHIP_UNVERIFIED",
-      message: "An active LPR SELL without explicit Recovery SELL ownership cannot be preserved during shutdown",
-    })
-  }
-  const auditSnapshot = async () => {
-    const planResult = await getLprShutdownSellPlanResult({
-      dependencies,
-      state,
-      symbol,
-    })
-    if (planResult.error) {
-      return planResult.error
-    }
-    const { snapshot, sellDecision } = planResult.data
-    const inventory = getRefreshedLprCoverageInventory({
-      snapshot,
-      symbol,
-    })
-    if (inventory.error) {
-      return inventory.error
-    }
-    if (inventory.noRecoveryRequired) {
-      return createNoRecoveryRequiredResult({ symbol })
-    }
-    return auditRefreshedLprSellPlan({
-      symbol,
-      inventory,
-      snapshot,
-      sellDecision,
-    })
-  }
   return typeof runTransition === "function"
     ? runTransition({ task: auditSnapshot })
     : auditSnapshot()
