@@ -2905,7 +2905,8 @@ test("keeps startup account-history synchronization independent of recovery swit
       providerType: "binance",
       accountId: "binance-primary",
     },
-    orderHistoryPersistence: fixture.orderHistoryPersistence,
+    ledgerPersistence: fixture.ledgerPersistence,
+    requiredLedgerStores: ["mongodb"],
     brokerAdapterFactory: () => fixture.broker,
     logger: {
       info() {},
