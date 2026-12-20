@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import {
+  createConservativeEngineBaseContext,
   createConservativeEngineCancellationContext,
   createConservativeEngineSubmissionContext,
   createLegacyPositionReducerOrderValidationFailureHandler,
@@ -11,6 +12,7 @@ import {
 } from "./create-engine-runtime-context.js"
 import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../../../domain/external-orders-policy.js"
 import { createLegacyPositionReducerOrderSubmitter } from "../../../legacy-position-reducer/index.js"
 
 nodeTest("enables volatility protection only when market data capability is injected", () => {
@@ -30,6 +32,108 @@ nodeTest("enables volatility protection only when market data capability is inje
   assert.equal(runtime.volatilityProtectionEnabled, true, "The injected volatility-data capability enables the feature.")
   assert.equal(runtime.isVolatilityProtectionEnabledForSymbol("ADAUSDT"), true, "Configured enabled markets must be eligible.")
   assert.equal(runtime.isVolatilityProtectionEnabledForSymbol("DOGEUSDT"), false, "Disabled markets must not be eligible.")
+})
+
+nodeTest("uses the LPR pair external-order policy for LPR-only markets", () => {
+  const context = createConservativeEngineBaseContext({
+    dependencies: {
+      appConfig: {
+        strategies: {
+          [StrategyId.COIN_GRABBER]: {
+            settings: {},
+            pairs: {},
+          },
+        },
+      },
+      legacyPositionReducerPairs: {
+        ADAUSDT: {
+          enabled: true,
+          externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.BLOCK,
+        },
+      },
+      getMarketMetadata: async () => undefined,
+      hasUnownedOpenOrdersForSymbol: ({ symbol }) => symbol === "ADAUSDT",
+      initialState: {},
+    },
+  })
+
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }),
+    true,
+    "An explicit LPR BLOCK policy must detect unowned orders even when the Conservative strategy has no route for the market.",
+  )
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    false,
+    "The absence of a Conservative route must not inherit an unrelated LPR policy.",
+  )
+})
+
+nodeTest("preserves the shared-market policy fallback and explicit LPR policy overrides", () => {
+  const context = createConservativeEngineBaseContext({
+    dependencies: {
+      appConfig: {
+        strategies: {
+          [StrategyId.COIN_GRABBER]: {
+            settings: {},
+            pairs: {
+              ADAUSDT: {
+                enabled: true,
+                externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
+              },
+              DOGEUSDT: {
+                enabled: true,
+                externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.BLOCK,
+              },
+            },
+          },
+        },
+      },
+      legacyPositionReducerPairs: {
+        ADAUSDT: {
+          enabled: true,
+        },
+        DOGEUSDT: {
+          enabled: true,
+          externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
+        },
+      },
+      getMarketMetadata: async () => undefined,
+      hasUnownedOpenOrdersForSymbol: () => true,
+      initialState: {},
+    },
+  })
+
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }),
+    false,
+    "When LPR omits the optional policy, preserve the shared-market policy; the current ADA configuration inherits IGNORE.",
+  )
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "DOGEUSDT",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }),
+    false,
+    "An explicit LPR IGNORE policy must take precedence over another strategy's BLOCK policy.",
+  )
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "DOGEUSDT",
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    true,
+    "The LPR override must not weaken the Conservative strategy's own BLOCK policy.",
+  )
 })
 
 nodeTest("serializes concurrent transition tasks and continues after a rejected task", async () => {

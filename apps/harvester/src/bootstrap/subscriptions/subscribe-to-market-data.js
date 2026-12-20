@@ -192,12 +192,15 @@ function resolveStrategyReasonCode({ decision, strategyResult, errorCode, skippe
   return skipped || !hasDecision ? "STRATEGY_DECISION_NOT_REPORTED" : null
 }
 
-function resolveStrategyEvaluationStatus({ failed, blocked, skipped, action } = {}) {
+function resolveStrategyEvaluationStatus({ failed, blocked, waiting, skipped, action } = {}) {
   if (failed) {
     return "FAILED"
   }
   if (blocked) {
     return "BLOCKED"
+  }
+  if (waiting) {
+    return "WAITING"
   }
   if (skipped) {
     return "SKIPPED"
@@ -226,7 +229,13 @@ function isStrategyEvaluationSkipped({ strategyResult, decision, hasDecision } =
 }
 
 function isStrategyEvaluationBlocked(decision) {
-  return decision?.outcome === "BLOCKED" || decision?.status === "BLOCKED"
+  return decision?.outcome === "BLOCK" ||
+    decision?.outcome === "BLOCKED" ||
+    decision?.status === "BLOCKED"
+}
+
+function isStrategyEvaluationWaiting(decision) {
+  return decision?.outcome === "WAIT" || decision?.status === "WAITING"
 }
 
 function resolveStrategyEvaluation({ strategyId, processed } = {}) {
@@ -243,10 +252,12 @@ hasDecision })
     hasDecision,
   })
   const blocked = isStrategyEvaluationBlocked(decision)
+  const waiting = isStrategyEvaluationWaiting(decision)
   const errorCode = processed?.errors?.[0]?.code
   const status = resolveStrategyEvaluationStatus({
     failed,
     blocked,
+    waiting,
     skipped,
     action,
   })

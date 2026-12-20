@@ -77,7 +77,6 @@ function createHarvesterTradingEngineSafetyCallbacks({
     getAccountSafetyBlocker: () => getHarvesterAccountSafetyBlocker({
       userDataState,
     }),
-    hasUnownedOpenOrdersForSymbol: accountSnapshotManagerRef.current.hasUnownedOpenOrdersForSymbol,
     onUnownedExternalOrderObserved: ({ order } = {}) => {
       const manager = accountSnapshotManagerRef.current
       if (typeof manager?.observeExternalOrder !== "function") {
@@ -121,6 +120,7 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     getRecoveryLedger: options.getRecoveryLedger,
     getMarketMetadata: options.getMarketMetadata,
     getAccountSnapshot: options.getAccountSnapshot,
+    accountSnapshotManagerRef: options.accountSnapshotManagerRef,
     refreshAccountSnapshot: options.refreshAccountSnapshot,
     getLegacyPositionReducerSellPlan: options.getLegacyPositionReducerSellPlan,
     getAdditionalTrackedBaseQuantity: options.getAdditionalTrackedBaseQuantity,

@@ -2070,3 +2070,196 @@ export function captureLegacyPositionReducerProductionGraphEvidence({
 export const captureRecoverySellerProductionGraphEvidence = captureLegacyPositionReducerProductionGraphEvidence
 export const evaluateRecoverySellerProductionGraphGuard = evaluateLegacyPositionReducerProductionGraphGuard
 export const executeRecoverySellerHarvesterScenario = executeLegacyPositionReducerHarvesterScenario
+
+
+function assertNoActionScenarioWorkerActive({ signal } = {}) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+}
+
+async function evaluateNoActionScenarioMarketEvent({ harvester, scenarioContext, signal } = {}) {
+  assertNoActionScenarioWorkerActive({ signal })
+  const { emitBookTicker, emitPrice, market, input } = scenarioContext
+  await harvester.startMarketData()
+  await emitBookTicker(market.symbol, createBookTicker({
+    symbol: market.symbol,
+    price: input.marketPrice,
+    priceIncrement: input.priceIncrement,
+    timestamp: scenarioContext.now(),
+  }))
+  const marketResult = await emitPrice(market.symbol, {
+    symbol: market.symbol,
+    price: input.marketPrice,
+    timestamp: scenarioContext.now(),
+  })
+  assertNoActionScenarioWorkerActive({ signal })
+  return marketResult
+}
+
+function findScenarioOpenOrdersAudit(loggerRecords) {
+  return loggerRecords.find(({ record }) =>
+    record?.message === "Account-wide open-orders snapshot recorded; unowned orders remain external and untouched")
+}
+
+function findScenarioStrategyHealthTransition({ loggerRecords, symbol, reasonCode }) {
+  return loggerRecords.find(({ record }) =>
+    record?.message === "Harvester strategy market status changed" &&
+    record.strategyId === "legacy-position-reducer" &&
+    record.symbol === symbol &&
+    record.reasonCode === reasonCode)
+}
+
+function createDecisionObservations(decision = {}) {
+  return {
+    decisionOutcome: decision.outcome ?? null,
+    decisionReasonCode: decision.reasonCode ?? null,
+  }
+}
+
+function createStrategyHealthObservations(transition) {
+  const record = transition?.record ?? {}
+  return {
+    strategyHealthStatus: record.status ?? null,
+    strategyHealthReasonCode: record.reasonCode ?? null,
+    strategyEvaluationCount: record.evaluationCount ?? 0,
+  }
+}
+
+function createOpenOrdersObservations(audit) {
+  const record = audit?.record ?? {}
+  return {
+    accountOpenOrdersReadiness: record.readiness ?? null,
+    externalOrderSymbols: Object.freeze([...(record.symbols ?? [])].sort()),
+  }
+}
+
+function readNoActionScenarioObservations({ marketResult, scenarioContext, market } = {}) {
+  const decision = marketResult?.data?.legacyPositionReducer?.decision ?? {}
+  const openOrdersAudit = findScenarioOpenOrdersAudit(scenarioContext.loggerRecords)
+  const strategyHealthTransition = findScenarioStrategyHealthTransition({
+    loggerRecords: scenarioContext.loggerRecords,
+    symbol: market.symbol,
+    reasonCode: decision.reasonCode,
+  })
+  const operationalStateRecords = scenarioContext.store.getRecords()
+  const brokerMutationCount = scenarioContext.brokerBoundaryTrace.filter(({ type, operation }) =>
+    type === "SIMULATED_BROKER_OPERATION" &&
+    ["placeOrder", "cancelOrder"].includes(operation)).length
+  return Object.freeze({
+    ...createDecisionObservations(decision),
+    ...createStrategyHealthObservations(strategyHealthTransition),
+    ...createOpenOrdersObservations(openOrdersAudit),
+    externalOpenOrderCount: scenarioContext.brokerState.externalOpenOrders.length,
+    submissionIntentCount: operationalStateRecords.filter(({ factType }) =>
+      factType === "ORDER_SUBMISSION_INTENT").length,
+    brokerMutationCount,
+    submittedOrderCount: scenarioContext.submissions.length,
+  })
+}
+
+function createNoActionScenarioAssertions({ actual, expected } = {}) {
+  return Object.freeze(Object.entries(expected).map(([field, expectedValue]) =>
+    Object.freeze({
+      name: `production LPR runtime ${field} matches the canonical no-action oracle`,
+      passed: isDeepStrictEqual(actual[field], expectedValue),
+      actual: actual[field],
+      expected: expectedValue,
+    })))
+}
+
+function createNoActionScenarioTrace({ input, marketResult, actual, assertions } = {}) {
+  return Object.freeze([
+    Object.freeze({
+      id: "input-1",
+      kind: "input",
+      label: "Configured ADAUSDT LPR pair and deterministic external-order fixture",
+      inputs: {
+        symbol: input.symbol,
+        externalOrdersPolicy: input.externalOrdersPolicy,
+        externalOpenOrderSymbol: input.externalOpenOrderSymbol,
+      },
+    }),
+    Object.freeze({
+      id: "runtime-1",
+      kind: "production-runtime",
+      label: "Start the real Harvester runtime and inject the subscribed market-price event",
+      source: "startHarvester",
+      outputs: {
+        marketDataStarted: true,
+        marketResultOk: marketResult?.ok === true,
+      },
+    }),
+    Object.freeze({
+      id: "decision-1",
+      kind: "production-domain-decision",
+      label: "LPR dispatcher result from the production market event",
+      source: "createLegacyPositionReducerRuntimeDispatch",
+      outputs: actual,
+    }),
+    Object.freeze({
+      id: "assertions-1",
+      kind: "assertion",
+      label: "Compare the no-action decision and absence of LPR submission with the canonical oracle",
+      outputs: assertions,
+    }),
+  ])
+}
+
+export async function executeLegacyPositionReducerHarvesterNoActionScenario({
+  definition,
+  runId,
+  context,
+  signal,
+}) {
+  const { harvester, scenarioContext } = context ?? {}
+  if (!harvester || !scenarioContext) {
+    throw new TypeError("Production LPR no-action scenarios require the started Harvester runtime and simulation ports.")
+  }
+  setScenarioOrderOwnershipReader({
+    harvester,
+    scenarioContext,
+  })
+  const marketResult = await evaluateNoActionScenarioMarketEvent({
+    harvester,
+    scenarioContext,
+    signal,
+  })
+  const { market, input } = scenarioContext
+  const actual = readNoActionScenarioObservations({
+    marketResult,
+    scenarioContext,
+    market,
+  })
+  const expected = definition.then
+  const assertions = createNoActionScenarioAssertions({
+    actual,
+    expected,
+  })
+  const passed = assertions.every(({ passed: assertionPassed }) => assertionPassed)
+  const output = Object.freeze({
+    ...actual,
+    expected,
+    assertions,
+    passed,
+  })
+  return Object.freeze({
+    runId,
+    strategyId: "LPR",
+    scenarioId: definition.id,
+    scenarioName: definition.name,
+    input,
+    output,
+    expected,
+    assertions,
+    passed,
+    trace: createNoActionScenarioTrace({
+      input,
+      marketResult,
+      actual,
+      assertions,
+    }),
+    diagnostics: Object.freeze(passed ? [] : assertions.filter(({ passed: assertionPassed }) => !assertionPassed)),
+    source: "production-harvester-runtime",
+  })
+}

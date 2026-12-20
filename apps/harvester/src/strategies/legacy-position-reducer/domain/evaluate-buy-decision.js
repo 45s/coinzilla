@@ -610,18 +610,21 @@ function resolveExistingOrder({
 function getReadinessBlock({ strategyStopped, marketPaused, reconciliationComplete }) {
   if (strategyStopped) {
     return {
+      outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK,
       reasonCode: "STRATEGY_STOPPED",
       explanation: "Legacy Position Reducer is stopped by its operator and may not create a new BUY",
     }
   }
   if (marketPaused) {
     return {
+      outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK,
       reasonCode: "MARKET_PAUSED",
       explanation: "The market is paused and Legacy Position Reducer may not create a new BUY",
     }
   }
   if (!reconciliationComplete) {
     return {
+      outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT,
       reasonCode: "RECONCILIATION_INCOMPLETE",
       explanation: "Legacy Position Reducer cannot create a new BUY while order, fill, inventory or reservation reconciliation is incomplete",
     }
@@ -932,7 +935,7 @@ function evaluateBuyReadiness({
   })
   if (readinessBlock) {
     const decision = createLegacyPositionReducerLifecycleDecision({
-      outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK,
+      outcome: readinessBlock.outcome,
       reasonCode: readinessBlock.reasonCode,
       explanation: readinessBlock.explanation,
     })
