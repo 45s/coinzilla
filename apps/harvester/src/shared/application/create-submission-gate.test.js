@@ -83,6 +83,8 @@ function createVolatilityProtectedDependencies() {
 
 test("passes strategy ownership to the per-market external-order submission gate", () => {
   const dependencies = createDependencies()
+  dependencies.isStopping = () => false
+  dependencies.isShutdownRecoverySubmissionAllowed = () => false
   let observedInput
   dependencies.hasBlockingOpenOrdersForSymbol = (input) => {
     observedInput = input

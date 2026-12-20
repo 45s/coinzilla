@@ -365,6 +365,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
           "name": "submits the profitable recovery SELL limit immediately while the market is below its target",
           "kind": "normal"
+        },
+        {
+          "path": "src/shared/application/create-submission-gate.test.js",
+          "name": "passes strategy ownership to the per-market external-order submission gate",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1227,6 +1232,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.test.js",
           "name": "Conservative submission policy reserves one recovery SELL per owned Position",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
+          "name": "uses the LPR pair external-order policy for LPR-only markets",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
