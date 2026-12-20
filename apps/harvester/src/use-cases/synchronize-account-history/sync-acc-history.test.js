@@ -1567,3 +1567,34 @@ orderId: "10" })],
   assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "1")
   assert.equal(repositories.cursors.get("BTCUSDT").reconciliationVersion, 1)
 })
+test("completes canonical history sync when the broker has no current open-order snapshot", async () => {
+  const repositories = createRepositories()
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [],
+    fills: [],
+    calls,
+  })
+  broker.getOpenOrders = async () => {
+    throw new Error("Unsupported open-order snapshots must not be called.")
+  }
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    getMarketMetadata: broker.getMarketMetadata,
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    skipOpenOrdersSnapshot: true,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.openOrdersSnapshotAvailable, false)
+  assert.equal(calls.orders.length, 1)
+})
