@@ -37,7 +37,7 @@ function getOrderOwnershipSafely({ tradingEngine, order } = {}) {
   }
 }
 
-function isRetainedOwnedSell({ tradingEngine, order } = {}) {
+function isRetainedOwnedSell({ tradingEngine, strategyShutdownCoordinator, order } = {}) {
   if (order?.side !== "SELL" ||
       !["OPEN", "PARTIALLY_FILLED"].includes(order?.status)) {
     return false
@@ -46,8 +46,13 @@ function isRetainedOwnedSell({ tradingEngine, order } = {}) {
     tradingEngine,
     order,
   })
-  return typeof ownership?.strategyId === "string" &&
-    ownership.strategyId.trim().length > 0
+  if (typeof ownership?.strategyId !== "string" ||
+      ownership.strategyId.trim().length === 0) {
+    return false
+  }
+  const registeredStrategyIds = strategyShutdownCoordinator?.getRegisteredStrategyIds?.()
+  return Array.isArray(registeredStrategyIds) &&
+    registeredStrategyIds.includes(ownership.strategyId)
 }
 
 function getUnresolvedOrderReason({ ownership } = {}) {
@@ -74,13 +79,14 @@ function snapshotUnresolvedOwnedOrder({ tradingEngine, order } = {}) {
   })
 }
 
-function getUnresolvedOwnedOrders({ tradingEngine } = {}) {
+function getUnresolvedOwnedOrders({ tradingEngine, strategyShutdownCoordinator } = {}) {
   const orders = getOwnedOrderRegistry({ tradingEngine })
   return Object.freeze(orders
     .filter((order) =>
       !TERMINAL_ORDER_STATUSES.has(order?.status) &&
       !isRetainedOwnedSell({
         tradingEngine,
+        strategyShutdownCoordinator,
         order,
       }))
     .map((order) => snapshotUnresolvedOwnedOrder({
@@ -92,6 +98,7 @@ function getUnresolvedOwnedOrders({ tradingEngine } = {}) {
 function assertNoUnresolvedOwnedOrders(context) {
   const unresolvedOrders = getUnresolvedOwnedOrders({
     tradingEngine: context.tradingEngine,
+    strategyShutdownCoordinator: context.strategyShutdownCoordinator,
   })
   if (unresolvedOrders.length > 0) {
     throw new ShutdownSafetyProofError({
@@ -230,7 +237,7 @@ function getUnresolvedOrderEvidenceKey(order) {
 
 const FINAL_OWNED_ORDER_SWEEP_MAX_PASSES = 2
 
-async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = {}) {
+async function executeOwnedOrderSweepPass({ tradingEngine, strategyShutdownCoordinator, operations, pass } = {}) {
   let ordersBeforePass = []
   try {
     ordersBeforePass = getUnresolvedOwnedOrders({ tradingEngine })
@@ -254,7 +261,7 @@ async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = 
   let registryUnresolvedOrders
   let registryReadSucceeded = false
   try {
-    registryUnresolvedOrders = getUnresolvedOwnedOrders({ tradingEngine })
+    registryUnresolvedOrders = getUnresolvedOwnedOrders({ tradingEngine, strategyShutdownCoordinator })
     registryReadSucceeded = true
   } catch (error) {
     registryUnresolvedOrders = ordersBeforePass
@@ -289,7 +296,7 @@ async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = 
   }
 }
 
-async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
+async function executeFinalOwnedOrderSweep({ tradingEngine, strategyShutdownCoordinator } = {}) {
   const operations = [
     "cancelOwnedBuysForShutdown",
     "reconcileOwnedOrdersForShutdown",
@@ -300,6 +307,7 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   for (let pass = 1; pass <= FINAL_OWNED_ORDER_SWEEP_MAX_PASSES; pass += 1) {
     const result = await executeOwnedOrderSweepPass({
       tradingEngine,
+      strategyShutdownCoordinator,
       operations,
       pass,
     })
@@ -332,6 +340,7 @@ async function runFinalOwnedOrderSweep({ context, timeoutMs } = {}) {
     phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
     operation: () => executeFinalOwnedOrderSweep({
       tradingEngine: context.tradingEngine,
+      strategyShutdownCoordinator: context.strategyShutdownCoordinator,
     }),
     timeoutMs,
     stage: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
