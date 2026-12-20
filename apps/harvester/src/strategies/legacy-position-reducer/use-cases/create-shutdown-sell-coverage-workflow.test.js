@@ -393,7 +393,7 @@ nodeTest("allows shutdown when the LPR market has neither a position nor an acti
 
   assert.equal(result.ok, true)
   assert.equal(result.data.symbols[0].noRecoveryRequired, true)
-  assert.equal(harness.refreshCalls.length, 0, "No account refresh is needed without an LPR position.")
+  assert.equal(harness.refreshCalls.length, 1, "A canonical account refresh is required to prove that no LPR position exists.")
 })
 
 
