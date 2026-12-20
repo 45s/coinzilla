@@ -38,4 +38,15 @@ export const legacyPositionReducerPairs = {
     orderQuantity: 100,
     priceStepPercent: 0.3,
   },
+  ADAUSDT: {
+    ...commonLegacyPositionReducerFields,
+    legacyPosition: {
+      invested: 100,
+      quantity: 100,
+    },
+    sellQuantity: 0.1,
+    investment: 100,
+    orderQuantity: 100,
+    priceStepPercent: 0.3,
+  },
 };
