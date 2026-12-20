@@ -87,7 +87,7 @@ function createOwnedRecoveryCoverageHarness({ activeOrders = [], cancelAndReconc
         actions: [{
           side: "SELL",
           quantity: "9",
-          price: "11",
+          price: "12",
         }],
         inventoryDisposition: { status: "RECOVERY_REQUIRED" },
       }),
@@ -110,7 +110,7 @@ function createRecoverySellOrder({ clientOrderId, brokerOrderId, remainingQuanti
     side: "SELL",
     status: "OPEN",
     remainingQuantity: { amount: remainingQuantity },
-    limitPrice: { amount: "11" },
+    limitPrice: { amount: "12" },
     market: {
       id: "market-ada",
       symbol: "ADAUSDT",
