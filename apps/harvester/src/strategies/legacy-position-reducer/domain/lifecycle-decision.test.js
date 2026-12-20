@@ -66,7 +66,10 @@ test("allows identity-free WAIT only for incomplete account reconciliation", () 
   assert.equal(result.decision, reconciliationWait)
   assert.equal(result.stopState.status, "CLEAR")
   assert.throws(
-    () => makeDecision({ outcome: "WAIT", reasonCode: "WAIT_EXISTING" }),
+    () => makeDecision({
+      outcome: "WAIT",
+      reasonCode: "WAIT_EXISTING",
+    }),
     /WAIT requires clientOrderId and brokerOrderId/,
     "WAIT for an existing order must retain both authoritative identities.",
   )
