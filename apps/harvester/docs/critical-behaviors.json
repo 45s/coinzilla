@@ -9583,6 +9583,29 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 90.16,
+        "branches": 81,
+        "functions": 100
+      }
     }
   ],
   "runtimeScope": {
