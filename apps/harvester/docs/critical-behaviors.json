@@ -5328,7 +5328,8 @@
         "src/bootstrap/history/create-startup-exchange-history-synchronizer.js",
         "src/bootstrap/process-startup-resources.js",
         "src/bootstrap/startup/create-harvester-startup-context.js",
-        "src/ledger/infrastructure/resolve-required-ledger-stores.js"
+        "src/ledger/infrastructure/resolve-required-ledger-stores.js",
+        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
       ],
       "tests": [
         {
@@ -5505,6 +5506,21 @@
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "completes canonical history sync when the broker has no current open-order snapshot",
           "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "requires declared canonical order and fill history capabilities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "treats current open-order snapshots as an optional capability",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "preserves method-based compatibility when capability metadata is absent",
+          "kind": "normal"
         }
       ]
     },
@@ -9393,6 +9409,15 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
