@@ -19,6 +19,8 @@ import { createLedgerConsoleRecordPresentation } from "./ledger/infrastructure/l
 import { createLogCommandInterface } from "./infrastructure/logging/create-log-command-interface.js"
 import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./persistence/infrastructure/prepare-order-history-persistence.js"
 import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
+import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
+import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
 import {
   closeObservability,
   createDefaultJournalService,
@@ -44,6 +46,8 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
       ledgerPersistence: resources.ledgerPersistence,
       requiredLedgerStores: resources.requiredLedgerStores,
       persistenceConfig: resources.persistenceConfig,
+      createLedgerStoreCoordinator,
+      createLedgerSynchronization,
       processIdentity: options.processIdentity,
     }),
     appConfig: resources.appConfig,
