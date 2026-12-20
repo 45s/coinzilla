@@ -1313,7 +1313,7 @@ test("reports reconciliation adapter TypeErrors with a safe source location and 
   const [failure] = result.errors[0].historyDiagnostics.failures
   assert.equal(failure.failureStage, "ORDER_RECONCILIATION_BEGIN")
   assert.equal(failure.errorName, "TypeError")
-  assert.match(failure.stackLocation, /sync-acc-history\.test\.js:\\d+:\\d+$/)
+  assert.match(failure.stackLocation, /sync-acc-history\.test\.js:\d+:\d+$/)
   assert.equal(Number.isSafeInteger(failure.marketDurationMs), true)
   assert.equal(failure.retryable, false)
 })
