@@ -136,4 +136,4 @@ The Dashboard includes an **Operator** workspace backed by the same application-
 - `pause BTCUSDT` and `unpause BTCUSDT` for one market's BUY side.
 - `pauseallbuys` and `resumeallbuys` for the global BUY pause.
 
-Every mutating command requires a second confirmation in the Dashboard. The API is local-only and unauthenticated by design; keep it bound to `127.0.0.1` and do not expose it to a LAN, reverse proxy, container port mapping, or remote host.
+Every mutating command requires a second confirmation in the Dashboard. The trading/operator API is local-only and unauthenticated by design; YouTube Manager routes use their separate paired session. Keep the listener bound only to IPv4 loopback (`127.0.0.1`) and do not expose it to a LAN, reverse proxy, container port mapping, or remote host.
