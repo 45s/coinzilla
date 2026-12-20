@@ -2,25 +2,12 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createStartupExchangeHistorySynchronizer } from "./create-startup-exchange-history-synchronizer.js"
 
-function createHistoryPersistence() {
-  return {
-    orderRepository: {
-      upsertHistorical() {},
-      findByExchangeOrderIdentity() {},
-      getOldestPendingOrderId() {},
-    },
-    fillRepository: {
-      upsert() {},
-    },
-    historySyncCursorRepository: {
-      get() {},
-      saveOrderCursor() {},
-      saveTradeCursor() {},
-    },
-  }
-}
-
-function createHistoryFixture({ recoveryOperationStoreEnabled = true, providerType = "binance", persistence = createHistoryPersistence() } = {}) {
+function createHistoryFixture({
+  recoveryOperationStoreEnabled = true,
+  providerType = "bitunix",
+  requiredLedgerStores = ["mongodb"],
+  ledgerPersistence = { available: true },
+} = {}) {
   const logs = {
     info: [],
     warn: [],
@@ -28,7 +15,7 @@ function createHistoryFixture({ recoveryOperationStoreEnabled = true, providerTy
   }
   const identity = {
     providerType,
-    providerInstanceId: "binance-testnet-primary",
+    providerInstanceId: `${providerType}-primary`,
     accountId: "account-primary",
   }
   return {
@@ -49,8 +36,11 @@ function createHistoryFixture({ recoveryOperationStoreEnabled = true, providerTy
       },
       providerIdentity: identity,
       executionSymbols: ["BTCUSDT"],
-      orderHistoryPersistence: persistence,
+      requiredLedgerStores,
+      ledgerPersistence,
+      orderHistoryPersistence: null,
       tradingMode: "testnet",
+      now: () => 1_800_000_000_000,
       logger: {
         info: (record) => logs.info.push(record),
         warn: (record) => logs.warn.push(record),
@@ -61,156 +51,209 @@ function createHistoryFixture({ recoveryOperationStoreEnabled = true, providerTy
       accountRuntime: {
         identity,
       },
+      getMarketMetadata: async ({ symbol }) => ({
+        market: {
+          id: `${providerType}:${symbol}`,
+          venue: providerType,
+          symbol,
+        },
+      }),
     },
     resources: {
-      broker: { id: "broker" },
+      broker: { id: `${providerType}-broker` },
     },
   }
 }
 
-test("does not let recovery switches suppress startup exchange-history synchronization", async () => {
-  let calls = 0
-  const fixture = createHistoryFixture({ recoveryOperationStoreEnabled: false })
-  const synchronize = createStartupExchangeHistorySynchronizer({
-    synchronizeAccountHistory: async () => {
-      calls += 1
-      return {
-        ok: true,
-        data: {},
-      }
+function createAvailableCoordinator() {
+  const coordinator = {
+    available: true,
+    missingRequiredStores: [],
+    executionRepository: { name: "execution" },
+    orderRepository: { name: "orders" },
+    cursorRepository: { name: "cursors" },
+    positionRepositories: [{ name: "positions" }],
+  }
+  return {
+    coordinator,
+    create: (input) => {
+      coordinator.input = input
+      return coordinator
     },
-  })
+  }
+}
 
-  await synchronize(fixture)
+function createCompletedStatus(overrides = {}) {
+  return {
+    status: "completed",
+    ordersObserved: 4,
+    fillsObserved: 3,
+    marketsAttempted: ["BTCUSDT"],
+    marketsQueried: ["BTCUSDT"],
+    marketsFailed: [],
+    ...overrides,
+  }
+}
 
-  assert.equal(calls, 1, "Startup history synchronization must remain independent of the Operational State Store and process-restart strategy switches.")
-})
-
-test("skips history synchronization for non-Binance providers", async () => {
-  let calls = 0
-  const fixture = createHistoryFixture({ providerType: "bitunix" })
-  const synchronize = createStartupExchangeHistorySynchronizer({
-    synchronizeAccountHistory: async () => {
-      calls += 1
-      return {
-        ok: true,
-        data: {},
-      }
-    },
-  })
-
-  await synchronize(fixture)
-
-  assert.equal(calls, 0, "Non-Binance providers must not invoke the Binance history synchronizer")
-  assert.equal(fixture.logs.warn.length, 0, "An unsupported provider must not be reported as a persistence failure")
-})
-
-test("warns and skips when required relational history repositories are incomplete", async () => {
+test("startup history synchronization is independent of recovery switches", async () => {
   let calls = 0
   const fixture = createHistoryFixture({
-    persistence: {
-      orderRepository: {},
-      fillRepository: {},
-      historySyncCursorRepository: {},
-    },
+    recoveryOperationStoreEnabled: false,
+  })
+  const { create } = createAvailableCoordinator()
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: create,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => {
+        calls += 1
+        return createCompletedStatus()
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(calls, 1, "Startup Ledger history synchronization must not depend on recovery or process-restart switches.")
+})
+
+test("uses canonical broker history capabilities for non-Binance providers", async () => {
+  let calls = 0
+  const fixture = createHistoryFixture({ providerType: "bitunix" })
+  const { create } = createAvailableCoordinator()
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: create,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => {
+        calls += 1
+        return createCompletedStatus()
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(calls, 1, "Startup synchronization must not contain a Binance-only provider gate.")
+  assert.equal(fixture.logs.warn.length, 0)
+})
+
+test("warns and skips when no required compact Ledger store is available", async () => {
+  let calls = 0
+  const fixture = createHistoryFixture({
+    ledgerPersistence: { available: false },
   })
   const synchronize = createStartupExchangeHistorySynchronizer({
-    synchronizeAccountHistory: async () => {
-      calls += 1
+    createLedgerStoreCoordinator: () => ({
+      available: false,
+      missingRequiredStores: ["mongodb"],
+    }),
+    createLedgerSynchronization: () => ({
+      synchronize: async () => {
+        calls += 1
+        return createCompletedStatus()
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(calls, 0, "History synchronization must not start without an available required store.")
+  assert.equal(fixture.logs.warn[0].providerInstanceId, fixture.identity.providerInstanceId)
+  assert.deepEqual(fixture.logs.warn[0].missingRequiredStores, ["mongodb"])
+})
+
+test("passes canonical broker, account, market and compact-store dependencies to Ledger synchronization", async () => {
+  const fixture = createHistoryFixture()
+  const { create, coordinator } = createAvailableCoordinator()
+  let receivedDependencies
+  let receivedInput
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: create,
+    createLedgerSynchronization: (dependencies) => {
+      receivedDependencies = dependencies
       return {
-        ok: true,
-        data: {},
+        synchronize: async (input) => {
+          receivedInput = input
+          return createCompletedStatus()
+        },
       }
     },
   })
 
   await synchronize(fixture)
 
-  assert.equal(calls, 0, "Incomplete history persistence must prevent synchronization from starting")
-  assert.equal(
-    fixture.logs.warn[0].providerInstanceId,
-    fixture.identity.providerInstanceId,
-    "The persistence warning must identify the affected provider account",
-  )
-})
-
-test("passes canonical broker, account and repository dependencies to history synchronization", async () => {
-  const fixture = createHistoryFixture()
-  let received
-  const result = {
-    ok: true,
-    data: {
-      ordersScanned: 4,
-      fillsScanned: 3,
-    },
-  }
-  const synchronize = createStartupExchangeHistorySynchronizer({
-    synchronizeAccountHistory: async (input) => {
-      received = input
-      return result
-    },
+  assert.deepEqual(coordinator.input, {
+    ledgerPersistence: fixture.startup.ledgerPersistence,
+    orderHistoryPersistence: fixture.startup.orderHistoryPersistence,
+    requiredStores: ["mongodb"],
+    logger: fixture.startup.logger,
   })
-
-  await synchronize(fixture)
-
-  assert.deepEqual(
-    received,
-    {
-      broker: fixture.resources.broker,
-      symbols: ["BTCUSDT"],
-      providerIdentity: fixture.identity,
-      environment: "testnet",
-      orderRepository: fixture.startup.orderHistoryPersistence.orderRepository,
-      fillRepository: fixture.startup.orderHistoryPersistence.fillRepository,
-      cursorRepository: fixture.startup.orderHistoryPersistence.historySyncCursorRepository,
-    },
-    "History synchronization must receive the exact configured provider and persistence ports",
-  )
-  assert.equal(
-    fixture.logs.info[0].ordersScanned,
-    4,
-    "Successful history synchronization must log the returned scan diagnostics",
-  )
+  assert.deepEqual(receivedDependencies, {
+    executionRepository: coordinator.executionRepository,
+    orderRepository: coordinator.orderRepository,
+    cursorRepository: coordinator.cursorRepository,
+    positionRepositories: coordinator.positionRepositories,
+    missingRequiredStores: [],
+    logger: fixture.startup.logger,
+    now: fixture.startup.now,
+  })
+  assert.deepEqual(receivedInput, {
+    broker: fixture.resources.broker,
+    getMarketMetadata: fixture.portfolio.getMarketMetadata,
+    symbols: ["BTCUSDT"],
+    providerIdentity: fixture.identity,
+    environment: "testnet",
+    now: fixture.startup.now,
+  })
+  assert.equal(fixture.logs.info[0].ordersObserved, 4)
 })
 
-test("logs a structured failure without turning incomplete history into a startup exception", async () => {
+test("logs structured partial history failures without blocking runtime startup", async () => {
   const fixture = createHistoryFixture()
-  const failure = new Error("history page failed")
-  failure.code = "HISTORY_PAGE_FAILED"
-  failure.historyDiagnostics = {
-    currentMarket: "BTCUSDT",
-    failures: [{
-      market: "BTCUSDT",
-      brokerOrderId: "broker-order-1",
-      clientOrderId: "client-order-1",
-      tradeId: "trade-1",
-      failureStage: "TRADE_PAGE",
-    }],
+  const { create } = createAvailableCoordinator()
+  const status = {
+    status: "partially_completed",
+    errorCode: "HISTORY_PAGE_FAILED",
+    marketsAttempted: ["BTCUSDT", "ETHUSDT"],
+    marketsQueried: ["ETHUSDT"],
+    marketsFailed: ["BTCUSDT"],
+    historyDiagnostics: {
+      currentMarket: null,
+      marketsAttempted: ["BTCUSDT", "ETHUSDT"],
+      marketsQueried: ["ETHUSDT"],
+      marketsFailed: ["BTCUSDT"],
+      orderPagesChecked: 2,
+      ordersObserved: 1,
+      ordersPersisted: 1,
+      fillPagesChecked: 1,
+      failureCount: 1,
+      historyPagesComplete: false,
+      failures: [{
+        market: "BTCUSDT",
+        brokerOrderId: "broker-order-1",
+        clientOrderId: "client-order-1",
+        tradeId: "trade-1",
+        failureStage: "ORDER_CURSOR_SAVE",
+        errorName: "TypeError",
+        errorCode: "HISTORY_PAGE_FAILED",
+        errorMessage: "history page failed",
+      }],
+    },
   }
   const synchronize = createStartupExchangeHistorySynchronizer({
-    synchronizeAccountHistory: async () => ({
-      ok: false,
-      errors: [failure],
+    createLedgerStoreCoordinator: create,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => status,
     }),
   })
 
   await assert.doesNotReject(
     synchronize(fixture),
-    "An exchange history synchronization failure must remain non-blocking for runtime startup",
+    "Incomplete history coverage must remain non-blocking for runtime startup.",
   )
-  assert.equal(
-    fixture.logs.error[0].errorCode,
-    "HISTORY_PAGE_FAILED",
-    "The failure log must preserve the stable history-sync error code",
-  )
-  assert.equal(
-    fixture.logs.error[0].symbol,
-    "BTCUSDT",
-    "The failure log must preserve the affected market identity",
-  )
-  assert.equal(
-    fixture.logs.error[0].executionId,
-    "trade-1",
-    "The failure log must preserve the affected execution identity",
-  )
+  assert.equal(fixture.logs.error[0].errorName, "AccountHistorySynchronizationError")
+  assert.equal(fixture.logs.error[0].errorCode, "HISTORY_PAGE_FAILED")
+  assert.equal(fixture.logs.error[0].errorMessage, "Account history synchronization failed for 1 of 2 configured markets")
+  assert.equal(fixture.logs.error[0].symbol, "BTCUSDT")
+  assert.equal(fixture.logs.error[0].executionId, "trade-1")
+  assert.equal(fixture.logs.error[0].historyDiagnostics.fillPagesChecked, 1)
 })
