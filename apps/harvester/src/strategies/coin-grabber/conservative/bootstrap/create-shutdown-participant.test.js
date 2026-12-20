@@ -417,7 +417,7 @@ test("keeps a covered Recovery SELL resting instead of canceling it during shutd
   assert.equal(participant.isSafeToShutdown(), true, "A covered resting Recovery SELL is compatible with safe shutdown.")
 })
 
-test("invalidates recovery coverage when a late BUY fill races owned SELL cancellation", async () => {
+test("invalidates recovery coverage when a late BUY fill arrives during final user-data drain", async () => {
   const calls = []
   const engine = createFakeEngine({ calls })
   const buyOrder = {
@@ -431,11 +431,13 @@ test("invalidates recovery coverage when a late BUY fill races owned SELL cancel
   }
   engine.getOrders = () => [buyOrder]
   engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
-  engine.cancelOwnedSellsForShutdown = async () => {
+  const auditRecoverySellCoverage = engine.auditShutdownRecoverySellCoverage
+  engine.auditShutdownRecoverySellCoverage = async (options = {}) => {
+    const result = await auditRecoverySellCoverage(options)
     buyOrder.status = "FILLED"
     buyOrder.executedQuantity = { amount: "1" }
     buyOrder.remainingQuantity = { amount: "0" }
-    return { ok: true }
+    return result
   }
   const participant = createParticipant({
     engine,
