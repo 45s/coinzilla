@@ -25,6 +25,7 @@ export function createLegacyPositionReducerShutdownParticipant({
   let safe = symbols.length === 0
   let lastFailure = null
 
+  // Conservative owns the shared BUY shutdown gate; this participant only proves LPR SELL coverage.
   async function waitUntilSafe() {
     if (symbols.length === 0) {
       safe = true
