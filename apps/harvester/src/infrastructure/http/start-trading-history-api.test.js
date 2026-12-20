@@ -1121,11 +1121,19 @@ code: "USDT" }),
     assert.equal(replay.ok, true)
     assert.equal(second.ok, true)
     await eventBus.flush()
-    let snapshot = await serverInput.ledger.getSnapshot()
-    for (let attempt = 0; attempt < 100 && snapshot.marketSummaries.length === 0; attempt += 1) {
+    let synchronizationStatuses = await serverInput.ledger.getSynchronizationStatuses()
+    for (let attempt = 0; attempt < 500 && !synchronizationStatuses.some(({ status }) =>
+      status?.status === "completed" || status?.status === "failed"); attempt += 1) {
       await delay(10)
-      snapshot = await serverInput.ledger.getSnapshot()
+      synchronizationStatuses = await serverInput.ledger.getSynchronizationStatuses()
     }
+    const synchronizationStatus = synchronizationStatuses[0]?.status
+    assert.equal(
+      synchronizationStatus?.status,
+      "completed",
+      `Live-fill history synchronization must complete successfully: ${JSON.stringify(synchronizationStatuses)}`,
+    )
+    let snapshot = await serverInput.ledger.getSnapshot()
     assert.equal(snapshot.executions.length, 0,
       "Live fill events must never create permanent per-fill Ledger records.")
     assert.equal(snapshot.marketSummaries.length, 1)
