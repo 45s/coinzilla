@@ -3098,14 +3098,11 @@ The canonical ARBUSDT HSR scenario uses the real operator-maintained LPR pair co
 
 A STOP response is accepted as latched only when the workflow returns both `ok: true` and `data.durable: true`. An in-memory or otherwise unacknowledged STOP must never be reported as a successful durable latch.
 
-
 ## 2026-12-20 — LPR external-order policy coverage
 
 External-order readiness coverage must distinguish the account-wide audit summary from the per-market strategy gate. A canonical production-composed LPR-only scenario with an unowned order and an explicit LPR externalOrdersPolicy BLOCK must produce WAIT / RECONCILIATION_INCOMPLETE and no LPR intent or submission. The same symbol-scoped policy must be checked again by the final submission gate; external orders remain untouched. The production-composition scenario must reuse the existing HSR runtime ports and registry rather than introduce a second runner.
 
-
 The effective external-order policy is selected per strategy and market. An explicit LPR pair policy wins; when absent, the shared-market policy remains the fallback so existing CG/LPR markets do not silently weaken their established safety behavior. The same strategy identity must reach both the LPR runtime snapshot and the final shared submission gate.
-
 
 ## RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 — production LPR waiting decision
 
@@ -3113,11 +3110,8 @@ This HSR scenario uses the operator-maintained ADAUSDT LPR pair values and token
 
 This is a production-composition safety scenario, not evidence of a live trade and not a claim that the operator's current ADA LPR pair explicitly sets BLOCK. Current ADA configuration omits the LPR policy and inherits the shared-market IGNORE policy from Conservative; the separate policy-selection unit test covers that fallback.
 
-
 When a unit test isolates the per-market external-order submission gate, explicitly disable the unrelated shutdown-buy gate and provide a non-stopping runtime. Otherwise the shutdown-only SELL policy correctly defers the request before the external-order callback is reached, and the test does not prove the intended blocker.
 
-
 Startup readiness is strategy-aware: the market inventory includes LPR-only configured pairs, and an LPR route uses its explicit pair-level external-order policy before falling back to the shared Conservative market policy. An external-order BLOCK policy makes an affected LPR evaluation return domain WAIT / RECONCILIATION_INCOMPLETE (without inventing an owned-order identity) and gates submission for that symbol; it must not disable that symbol's market-data subscription. Production market-data composition must retain every enabled LPR execution route even when the shared Conservative policy would otherwise omit that symbol. Keep the market feed active so the production runtime can observe the event and report the domain WAIT / RECONCILIATION_INCOMPLETE decision. The production HSR scenario additionally proves that the real engine receives the account snapshot manager's unowned-order reader; without that wiring the offline scenario attempted an order despite the account audit reporting an unowned ADAUSDT order.
-
 
 The HSR fixture accepts historical uppercase and canonical lowercase external-order policy tokens at its input boundary, then normalizes them to the canonical lowercase `EXTERNAL_ORDERS_POLICIES` value before composing the production runtime.
