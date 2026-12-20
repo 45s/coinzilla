@@ -1,7 +1,6 @@
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { conservativeStrategyPolicy } from "../../strategies/coin-grabber/conservative/index.js"
 import { createStartupExchangeHistorySynchronizer } from "../history/create-startup-exchange-history-synchronizer.js"
-import { synchronizeAccountHistory } from "../../use-cases/synchronize-account-history/index.js"
 import { subscribeToMarketData } from "../subscriptions/subscribe-to-market-data.js"
 import { subscribeToUserData } from "../user-data/subscribe-to-user-data.js"
 import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit } from "../readiness/startup-readiness-audit.js"
