@@ -296,3 +296,56 @@ nodeTest("includes LPR-only markets in startup readiness and applies their exter
     "EXTERNAL_ORDERS_POLICY_BLOCK",
   )
 })
+
+nodeTest("keeps Conservative-only external-order BLOCK markets out of required market-data readiness", () => {
+  const resources = createHarvesterRuntimeResources()
+  const accountSnapshotManager = {
+    getReadinessSnapshot: () => ({
+      openOrders: {
+        unownedSymbols: ["ADAUSDT"],
+      },
+    }),
+    hasUnownedOpenOrdersForSymbol: ({ symbol }) => symbol === "ADAUSDT",
+  }
+  const readiness = createHarvesterReadinessInputs({
+    startup: {
+      accountSnapshotManagerRef: {
+        current: accountSnapshotManager,
+      },
+      executionRoutes: [{
+        symbol: "ADAUSDT",
+        strategyId: "CG_coinGrabber",
+      }],
+      legacyPositionReducerPairs: {},
+      pairs: {
+        ADAUSDT: {
+          enabled: true,
+          externalOrdersPolicy: "block",
+        },
+      },
+      enabledSymbols: ["ADAUSDT"],
+      marketPriceStrategyIds: {
+        ADAUSDT: "CG_coinGrabber",
+      },
+      configurationFingerprint: "fingerprint",
+      requiredCapabilities: [],
+    },
+    portfolio: {
+      accountRuntime: {
+        identity: "scenario-account",
+      },
+    },
+    resources,
+  })
+
+  assert.equal(
+    readiness.markets.ADAUSDT.route.required,
+    false,
+    "A Conservative-only market blocked by an unowned external order must not be marked as a required market-data route.",
+  )
+  assert.equal(
+    readiness.strategies[0].markets[0].decision.reasonCode,
+    "EXTERNAL_ORDERS_POLICY_BLOCK",
+    "The strategy readiness report must retain the external-order policy blocker.",
+  )
+})
