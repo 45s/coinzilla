@@ -49,7 +49,22 @@ function createRefreshAccountSnapshot({
 }
 
 function createLprCoverageState(orders) {
-  const { ownershipByClientId, state } = createLprCoverageState(orders)
+  const ownershipByClientId = new Map(orders.map((order) => [
+    order.clientOrderId,
+    {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position",
+      cycleId: "lpr-cycle",
+      purpose: "RECOVERY_SELL",
+    },
+  ]))
+  const state = {
+    registry: {
+      orders,
+      getActiveOrders: () => orders,
+      getOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
+    },
+  }
   return {
     ownershipByClientId,
     state,
@@ -79,22 +94,7 @@ function createLprCoverageHarness({
 } = {}) {
   let currentPosition = position
   const refreshCalls = []
-  const ownershipByClientId = new Map(orders.map((order) => [
-    order.clientOrderId,
-    {
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "lpr-position",
-      cycleId: "lpr-cycle",
-      purpose: "RECOVERY_SELL",
-    },
-  ]))
-  const state = {
-    registry: {
-      orders,
-      getActiveOrders: () => orders,
-      getOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
-    },
-  }
+  const { ownershipByClientId, state } = createLprCoverageState(orders)
   const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
     dependencies: {
       getLegacyPositionReducerMarketMetadata: () => ({
