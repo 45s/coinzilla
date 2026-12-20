@@ -254,6 +254,47 @@ test("retains market runtime dependencies for the post-fill SELL-plan preview", 
     "The SELL preview must retain the last market price and freshness provider from the runtime evaluation.")
 })
 
+test("builds a shutdown SELL-plan preview without a prior runtime evaluation", async () => {
+  const runtime = createDispatch({
+    evaluateBuyDecision: () => ({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_WAIT",
+        explanation: "No order is eligible.",
+      }),
+    }),
+    evaluateSellDecision: () => ({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_SHUTDOWN_SELL_PREVIEW",
+        explanation: "The shutdown preview does not submit an order.",
+      }),
+    }),
+  })
+
+  const result = await runtime.getSellPlan({
+    state: {
+      prices: new Map([[symbol, marketPrice]]),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+      operatorPausedMarkets: new Set(),
+    },
+  })
+
+  assert.equal(result.ok, true, "Shutdown must be able to preview a canonical LPR sell plan before any runtime dispatch.")
+  assert.equal(
+    result.data.snapshot.marketId,
+    marketMetadata.market.id,
+    "The on-demand preview must use canonical market metadata.",
+  )
+  assert.equal(
+    result.data.sellDecision.decision.outcome,
+    "WAIT",
+    "The on-demand preview must return the pure sell decision without submitting an order.",
+  )
+  assert.equal(runtime.getSubmissionInput(), undefined, "A shutdown plan preview must never submit an order.")
+})
+
 test("uses the production market freshness provider when dispatch callers omit a per-event override", async () => {
   let freshnessChecks = 0
   const runtime = createDispatch({
