@@ -10,8 +10,8 @@ import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.j
 const RECONCILIATION_VERSION = 1
 
 function validateCanonicalOrder({ order, symbol, lastOrderId, providerIdentity }) {
-  if (!(order instanceof CanonicalOrder) || order.market.symbol !== symbol || order.market.venue !== "binance") {
-    throw new TypeError(`Binance order history returned a non-canonical or wrong-market order for ${symbol}`)
+  if (!(order instanceof CanonicalOrder) || order.market.symbol !== symbol || order.market.venue !== providerIdentity.providerType) {
+    throw new TypeError(`Broker order history returned a non-canonical or wrong-market order for ${symbol}`)
   }
   validateCanonicalOrderProviderIdentity({
     order,
@@ -24,7 +24,7 @@ function validateCanonicalOrder({ order, symbol, lastOrderId, providerIdentity }
     symbol,
   })
   if (orderId <= lastOrderId) {
-    throw new Error(`Binance order history cursor is not strictly increasing for ${symbol}`)
+    throw new Error(`Broker order history cursor is not strictly increasing for ${symbol}`)
   }
   return orderId
 }
@@ -116,7 +116,7 @@ async function resolveStoredOrderAnchor({ repositories, providerIdentity, enviro
     }
   }
   if (anchorOrderId >= Number.MAX_SAFE_INTEGER) {
-    throw new RangeError(`Stored Binance order history cursor cannot advance for ${symbol}`)
+    throw new RangeError(`Stored Broker order history cursor cannot advance for ${symbol}`)
   }
   return {
     orderId: anchorOrderId,
@@ -327,7 +327,7 @@ async function requestAndValidateOrderPage({
     state.currentOperation = "ORDER_ANCHOR_VALIDATE"
     state.currentBrokerOrderId = anchorOrderId
     if (page.length === 0 || String(page[0].brokerOrderId) !== anchorOrderId) {
-      throw new Error(`Saved Binance ORDER_ID anchor ${anchorOrderId} was not found in history for ${symbol}; checkpoint was not advanced`)
+      throw new Error(`Saved broker ORDER_ID anchor ${anchorOrderId} was not found in history for ${symbol}; checkpoint was not advanced`)
     }
   }
   return {
@@ -555,7 +555,7 @@ async function completeOrderHistoryScan({ cursor, historyOptions } = {}) {
 function advanceOrderHistoryCursor({ lastOrderId, symbol, state } = {}) {
   if (lastOrderId >= Number.MAX_SAFE_INTEGER) {
     state.currentOperation = "ORDER_CURSOR_ADVANCE"
-    throw new RangeError(`Binance order history cannot advance its cursor for ${symbol}`)
+    throw new RangeError(`Broker order history cannot advance its cursor for ${symbol}`)
   }
   return lastOrderId + 1
 }
