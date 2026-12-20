@@ -210,7 +210,13 @@ data: null }),
       }),
     },
     symbols: ["DOGEUSDT"],
-    getMarketMetadata: ({ symbol }) => ({ market: createHistoryOrder(symbol).market }),
+    getMarketMetadata: ({ symbol }) => ({
+      market: new Market({
+        venue: "binance",
+        baseAsset: new Asset(symbol.replace(/USDT$/, "")),
+        quoteAsset: new Asset("USDT"),
+      }),
+    }),
     ...overrides,
   }
 }
