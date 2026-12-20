@@ -85,7 +85,7 @@ function createIncidentOrderFixture() {
 }
 
 function assertIncidentOrdersRemainInReport(error) {
-  assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+  assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN", "An unregistered strategy SELL must fail the final shutdown proof.")
   assert.deepEqual(error.unresolvedOrders.map(summarizeUnresolvedOrder), [
     {
       clientOrderId: "f28f7d8534d34810bc8e2738e0a4dabe",
@@ -298,11 +298,41 @@ test("rejects a known-owned SELL when its strategy has no shutdown participant",
     proveStrategySafety(context),
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
-      assert.equal(error.unresolvedOrders[0].reason, "OWNED_ORDER_NOT_TERMINAL")
-      assert.equal(error.unresolvedOrders[0].strategyId, "legacy-position-reducer")
+      assert.equal(error.unresolvedOrders[0].reason, "OWNED_ORDER_NOT_TERMINAL", "A resting owned SELL must be identified as non-terminal.")
+      assert.equal(error.unresolvedOrders[0].strategyId, "legacy-position-reducer", "The unresolved report must preserve its owner identity.")
       return true
     },
     "A resting SELL cannot bypass shutdown safety when its owner has no registered participant.",
+  )
+})
+
+test("rejects a registered strategy SELL that is not marked as a Recovery SELL", async () => {
+  const order = {
+    clientOrderId: "ordinary-strategy-sell",
+    brokerOrderId: "exchange-ordinary-strategy-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "ADAUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      {
+        strategyId: "CONSERVATIVE",
+        purpose: "STRATEGY_SELL",
+      },
+    ]]),
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN", "A non-recovery strategy SELL must remain unresolved.")
+      assert.equal(error.unresolvedOrders[0].reason, "OWNED_ORDER_NOT_TERMINAL", "A known ordinary SELL must be reported as non-terminal.")
+      return true
+    },
+    "Only an explicitly owned Recovery SELL may bypass the final terminality barrier.",
   )
 })
 
