@@ -273,7 +273,10 @@ test("preserves a covered active owned Recovery SELL during final shutdown proof
     orders: [order],
     ownershipByClientId: new Map([[
       order.clientOrderId,
-      { strategyId: "CONSERVATIVE", purpose: "RECOVERY_SELL" },
+      {
+        strategyId: "CONSERVATIVE",
+        purpose: "RECOVERY_SELL",
+      },
     ]]),
   })
   let sellCancellationCalls = 0
