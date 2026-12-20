@@ -506,15 +506,5 @@ Configure the optional feature only when needed:
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: optional Google OAuth client credentials. The default callback is `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`; override only with an exact loopback callback on `HARVESTER_API_PORT`.
 - `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: comma-separated exact loopback Dashboard origins; defaults to `http://127.0.0.1:4200,http://localhost:4200`.
 - `YOUTUBE_MANAGER_DATABASE_PATH`: optional absolute path override for the dedicated YouTube SQLite file (default `data/youtube-manager/youtube-manager.db`).
+
 The feature creates and migrates its dedicated SQLite database automatically at startup, stores encrypted OAuth credentials and application records through its repositories, and closes its database connection during API shutdown. No backup/restore commands or manual database scripts are required for normal operation.
-
-Manual encrypted backup and offline restore are available through the Harvester workspace:
-
-```bash
-pnpm --filter @coinzilla/harvester youtube-manager:backup
-pnpm --filter @coinzilla/harvester youtube-manager:restore -- <encrypted-backup> <new-youtube-manager-database-path>
-```
-
-Both commands print the exact checkout identity before loading `apps/harvester/.env.development` (when present), otherwise `apps/harvester/.env`, or the path selected by `HARVESTER_ENV_FILE`. Use `pnpm --filter @coinzilla/harvester youtube-manager:backup --version` or `pnpm --filter @coinzilla/harvester youtube-manager:restore -- --version` for side-effect-free version output.
-
-The backup command uses `YOUTUBE_MANAGER_DATABASE_PATH` (or the dedicated default path), not `TRADING_MODE`. Restore refuses an existing destination, verifies only the YouTube migration history, rotates encrypted credentials, revokes restored browser sessions, reopens the one-time pairing gate for the configured code, and marks interrupted submissions UNKNOWN. It creates a separate YouTube Manager database at the new path; set `YOUTUBE_MANAGER_DATABASE_PATH` to that file before starting Harvester. Trading-history data is neither backed up nor restored by these commands.
