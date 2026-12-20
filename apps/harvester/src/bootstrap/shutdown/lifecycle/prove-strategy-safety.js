@@ -376,7 +376,7 @@ function getRemainingShutdownSafetyTimeout({ context, deadlineAt } = {}) {
   if (remainingMs <= 0) {
     throw new ShutdownSafetyProofError({
       code: "STRATEGY_SHUTDOWN_DEADLINE_EXCEEDED",
-      message: "The coordinated strategy shutdown safety deadline expired before terminal owned-order proof completed",
+      message: "The coordinated strategy shutdown safety deadline expired before final owned-order proof completed",
     })
   }
   return remainingMs
@@ -433,7 +433,7 @@ function canReproveAfterOwnedOrderSweep(result) {
     return true
   }
   return blockerCodes.every((code) =>
-    /OWNED.*ORDER|ORDER.*(CANCEL|RECONCIL|TERMINAL|STATE)|CANCEL|RECONCIL|TERMINAL|LATE_BUY_FILL/.test(code))
+    /OWNED.*ORDER|ORDER.*(CANCEL|RECONCIL|TERMINAL|STATE)|CANCEL|RECONCIL|TERMINAL|LATE_BUY_FILL|RECOVERY_SELL_COVERAGE/.test(code))
 }
 
 function assertStrategyShutdownParticipants(context) {
@@ -452,8 +452,9 @@ async function runFinalSafetySweepAndReproof({
   initialResult,
 } = {}) {
   // Even when strategy trading is disabled, a constructed engine may still own
-  // orders from earlier decisions in this process. Never skip the terminality sweep.
-  // Even if a participant reports unsafe, attempt the complete owner-wide sweep.
+  // orders from earlier decisions in this process. Never skip the owned-BUY
+  // cancellation and canonical order-reconciliation sweep.
+  // Even if a participant reports unsafe, attempt that complete owner-wide sweep.
   // The subsequent participant re-proof decides whether the transient failure
   // was resolved; an unsafe participant can never be hidden by a successful sweep.
   const finalSweepTimeoutMs = getRemainingShutdownSafetyTimeout({
