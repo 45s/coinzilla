@@ -2463,7 +2463,7 @@ test("reports the original relational migration failure while retaining legacy p
 })
 
 
-test("reopens an already migrated v5 database without treating its applied migration as unknown", async (t) => {
+test("reopens an already migrated v6 database without treating its applied migrations as unknown", async (t) => {
   const context = await createTestContext({ t })
   const firstPersistence = await preparePersistence({ context })
   assert.equal(firstPersistence.relationalState, "connected", "The first startup must complete all relational migrations.")
@@ -2472,7 +2472,7 @@ test("reopens an already migrated v5 database without treating its applied migra
   context.setPersistence(null)
 
   const reopenedPersistence = await preparePersistence({ context })
-  assert.equal(reopenedPersistence.relationalState, "connected", "A later startup must accept the already applied v5 migration.")
+  assert.equal(reopenedPersistence.relationalState, "connected", "A later startup must accept the already applied v6 reconciliation migration.")
   assert.ok(reopenedPersistence.relationalDatabase, "The existing relational database must remain available after a clean reopen.")
   assert.equal(reopenedPersistence.relationalDatabase.state, "connected", "The relational provider must be connected after migration validation.")
 })
