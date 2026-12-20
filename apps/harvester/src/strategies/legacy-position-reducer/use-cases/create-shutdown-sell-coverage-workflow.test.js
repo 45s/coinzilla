@@ -102,6 +102,53 @@ function createLprCoveragePlanResult({
   }
 }
 
+function createLprCoverageDependencies({
+  planResult,
+  refreshResult,
+  onRefresh,
+  onReconcile,
+  refreshCalls,
+  reconcileCalls,
+  orders,
+  ownershipByClientId,
+  getCurrentPosition,
+  setPosition,
+} = {}) {
+  return {
+    getLegacyPositionReducerMarketMetadata: () => ({
+      market: {
+        id: "market-ada",
+        symbol: "ADAUSDT",
+      },
+    }),
+    reconcileOwnedOrders: async (options) => {
+      reconcileCalls.push(options)
+      await onReconcile?.({
+        orders,
+        options,
+      })
+      return {
+        ok: true,
+        data: { reconciled: orders.length },
+      }
+    },
+    refreshAccountSnapshot: createRefreshAccountSnapshot({
+      refreshResult,
+      onRefresh,
+      refreshCalls,
+      orders,
+      ownershipByClientId,
+      setPosition,
+    }),
+    getLegacyPositionReducerSellPlan: async () => createLprCoveragePlanResult({
+      planResult,
+      currentPosition: getCurrentPosition(),
+      orders,
+      ownershipByClientId,
+    }),
+  }
+}
+
 function createLprCoverageHarness({
   position = { quantity: { amount: "9" } },
   orders = [createLprSellOrder()],
@@ -126,39 +173,22 @@ function createLprCoverageHarness({
   const refreshCalls = []
   const reconcileCalls = []
   const { ownershipByClientId, state } = createLprCoverageState(orders)
-  const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
-    dependencies: {
-      getLegacyPositionReducerMarketMetadata: () => ({
-        market: {
-           id: "market-ada",
-           symbol: "ADAUSDT",
-         },
-      }),
-      reconcileOwnedOrders: async (options) => {
-        reconcileCalls.push(options)
-        await onReconcile?.({
-          orders,
-          options,
-        })
-        return { ok: true, data: { reconciled: orders.length } }
-      },
-      refreshAccountSnapshot: createRefreshAccountSnapshot({
-        refreshResult,
-        onRefresh,
-        refreshCalls,
-        orders,
-        ownershipByClientId,
-        setPosition: (value) => {
-          currentPosition = value
-        },
-      }),
-      getLegacyPositionReducerSellPlan: async () => createLprCoveragePlanResult({
-        planResult,
-        currentPosition,
-        orders,
-        ownershipByClientId,
-      }),
+  const dependencies = createLprCoverageDependencies({
+    planResult,
+    refreshResult,
+    onRefresh,
+    onReconcile,
+    refreshCalls,
+    reconcileCalls,
+    orders,
+    ownershipByClientId,
+    getCurrentPosition: () => currentPosition,
+    setPosition: (value) => {
+      currentPosition = value
     },
+  })
+  const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
+    dependencies,
   })
   return {
     reconcileCalls,
