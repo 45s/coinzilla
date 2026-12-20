@@ -133,6 +133,16 @@ function getRefreshedLprCoverageInventory({ snapshot, symbol } = {}) {
   }
 }
 
+function isSuccessfulAccountSnapshotRefresh(result) {
+  if (result?.ok === false) {
+    return false
+  }
+  return result?.ok === true ||
+    (Array.isArray(result?.balances) &&
+      typeof result.sourceTime === "number" &&
+      Number.isFinite(result.sourceTime))
+}
+
 async function refreshLprShutdownAccount({ dependencies, symbol } = {}) {
   if (typeof dependencies.refreshAccountSnapshot !== "function" ||
       typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
