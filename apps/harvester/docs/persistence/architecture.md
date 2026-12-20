@@ -88,6 +88,7 @@ The Operational State Store and Journal are deliberately not part of the SQLite/
 ## 4. Ledger provider configuration
 
 MongoDB is the only active Ledger provider. Provider selection is fixed by the Ledger profile; SQLite cannot be selected as the Ledger provider and is rejected before a provider is opened.
+
 - `HARVESTER_LEDGER_MONGODB_URI`
 - `HARVESTER_LEDGER_MONGODB_DATABASE` (default `coinzilla_ledger`)
 
