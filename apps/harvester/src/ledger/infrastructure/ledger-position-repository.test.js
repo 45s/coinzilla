@@ -235,6 +235,49 @@ executedAt: 102 }),
 })
 
 
+it("rejects a preserved position from a different account scope", async () => {
+  const database = createDatabase()
+  const repository = createLedgerPositionRepository({ database })
+  const preservedPosition = {
+    ...scope,
+    symbol: market.symbol,
+    market,
+    marketId: market.id,
+    summary: {
+      totalBoughtQuantity: "1",
+      totalBoughtValue: "10",
+      remainingQuantity: "1",
+      remainingCostBasis: "10",
+    },
+    lastOrderId: "10",
+    lastTradeId: "100",
+    lastExecutedAt: 100,
+    coverage: {
+      status: "available_history_only",
+      complete: false,
+      retentionVerified: false,
+      reason: "Broker history retention boundary is not verifiable.",
+    },
+    projectionVersion: 1,
+    updatedAt: "2026-12-19T03:00:00.000Z",
+  }
+  await assert.rejects(
+    repository.beginRebuild({
+      scope,
+      symbol: market.symbol,
+      updatedAt: "2026-12-19T03:01:00.000Z",
+      preservedPosition: {
+        ...preservedPosition,
+        accountId: "different-account",
+      },
+    }),
+    /does not match its account and market scope/,
+    "A position from another account must never seed a rebuild for the current account.",
+  )
+  assert.equal(database.collections.get("ledger_position_rebuilds"), undefined,
+    "A rejected cross-account seed must not create rebuild staging.")
+})
+
 it("seeds rebuild staging from the active summary and appends only newer broker fills", async () => {
   const database = createDatabase()
   const repository = createLedgerPositionRepository({ database })

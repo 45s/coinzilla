@@ -5544,6 +5544,11 @@
           "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
           "name": "treats an already-running account synchronization as a benign startup outcome",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-position-repository.test.js",
+          "name": "rejects a preserved position from a different account scope",
+          "kind": "failure"
         }
       ]
     },
@@ -9774,6 +9779,60 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/sync-orders.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/application/ports/ledger-execution-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/application/ports/ledger-order-history-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-execution-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-position-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/prepare-ledger-persistence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/subscribe-live-ledger-executions.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
