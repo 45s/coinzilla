@@ -14,6 +14,19 @@ const PENDING_ORDER_STATUSES = new Set([
   "UNKNOWN",
 ])
 
+function createBestEffortProgressCallback(onProgress) {
+  if (typeof onProgress !== "function") {
+    return undefined
+  }
+  return async (diagnostics) => {
+    try {
+      await onProgress(diagnostics)
+    } catch {
+      // Progress is observational; a status-store outage must not abort broker-history retrieval.
+    }
+  }
+}
+
 function createInput(input = {}) {
   const repositories = input.repositories ?? {
     orderRepository: input.orderRepository,
@@ -22,6 +35,7 @@ function createInput(input = {}) {
   }
   return {
     ...input,
+    onProgress: createBestEffortProgressCallback(input.onProgress),
     repositories,
     orderRepository: input.orderRepository ?? repositories.orderRepository,
     fillRepository: input.fillRepository ?? repositories.fillRepository,
