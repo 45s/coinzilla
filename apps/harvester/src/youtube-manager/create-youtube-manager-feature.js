@@ -89,7 +89,7 @@ async function initializeCredentialStorage({ database, cipher, credentials, oaut
   }
 }
 
-function createApplicationServices({ config, database, repositories, logger }) {
+function createApplicationServices({ config, database, repositories }) {
   const { cipher, accounts, oauthTransactions } = repositories
   const googleAccountUseCases = config.googleOAuth && cipher && accounts && oauthTransactions
     ? createGoogleAccountUseCases({
@@ -196,7 +196,7 @@ async function initializeYoutubeManagerApplication({ config, database } = {}) {
  * Initialize the optional YouTube application against its own SQLite database.
  * The database is independent of trading-history and Ledger persistence.
  *
- * @param {{ env?: object, logger?: object }} input
+ * @param {{ env?: object }} input
  * @returns {Promise<{ requestHandler: Function, close: () => Promise<void> }>}
  */
 export async function createYoutubeManagerFeature({ env = process.env } = {}) {

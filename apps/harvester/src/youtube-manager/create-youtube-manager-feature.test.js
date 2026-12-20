@@ -184,7 +184,6 @@ test("closes its independent database when YouTube initialization fails", async 
     createYoutubeManagerFeature({
       env: createFeatureEnvironment({
         databasePath: filename,
-        backupDirectory: path.join(directory, "backups"),
       }),
     }),
     /already exists/,
