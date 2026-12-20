@@ -17,7 +17,7 @@ function getActiveLprRecoverySells({ snapshot, symbol } = {}) {
     order.ownership?.purpose === "RECOVERY_SELL")
 }
 
-function getRegisteredActiveLprRecoverySells({ state, symbol } = {}) {
+function getRegisteredActiveLprSellOrders({ state, symbol } = {}) {
   const registry = state?.registry
   if (!Array.isArray(registry?.orders)) {
     return null
@@ -32,8 +32,7 @@ function getRegisteredActiveLprRecoverySells({ state, symbol } = {}) {
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     }) ?? order.ownership
-    return ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
-      ownership?.purpose === "RECOVERY_SELL"
+    return ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER
   })
 }
 
@@ -372,7 +371,7 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   // actually resting. A position with no active SELL remains in the account
   // and can be managed by the next process; there is no order to cancel or
   // preserve, and a fresh market price must not be fabricated just to stop.
-  const registeredActiveSells = getRegisteredActiveLprRecoverySells({
+  const registeredActiveSells = getRegisteredActiveLprSellOrders({
     state,
     symbol,
   })
@@ -385,6 +384,20 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   }
   if (registeredActiveSells.length === 0) {
     return createNoActiveRecoverySellResult({ symbol })
+  }
+  const unscopedSell = registeredActiveSells.find((order) => {
+    const ownership = state.registry.getOwnership?.({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    }) ?? order.ownership
+    return ownership?.purpose !== "RECOVERY_SELL"
+  })
+  if (unscopedSell) {
+    return createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_OWNERSHIP_UNVERIFIED",
+      message: "An active LPR SELL without explicit Recovery SELL ownership cannot be preserved during shutdown",
+    })
   }
   const auditSnapshot = async () => {
     const planResult = await getLprShutdownSellPlanResult({
