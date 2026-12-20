@@ -2104,7 +2104,8 @@ function readNoActionScenarioObservations({ marketResult, scenarioContext, marke
   const strategyHealthTransition = scenarioContext.loggerRecords.find(({ record }) =>
     record?.message === "Harvester strategy market status changed" &&
     record.strategyId === "legacy-position-reducer" &&
-    record.symbol === market.symbol)
+    record.symbol === market.symbol &&
+    record.reasonCode === decision?.reasonCode)
   return Object.freeze({
     decisionOutcome: decision?.outcome ?? null,
     decisionReasonCode: decision?.reasonCode ?? null,
@@ -2190,13 +2191,19 @@ export async function executeLegacyPositionReducerHarvesterNoActionScenario({
   const expected = definition.then
   const assertions = createNoActionScenarioAssertions({ actual, expected })
   const passed = assertions.every(({ passed: assertionPassed }) => assertionPassed)
+  const output = Object.freeze({
+    ...actual,
+    expected,
+    assertions,
+    passed,
+  })
   return Object.freeze({
     runId,
-    strategyId: "legacy-position-reducer",
+    strategyId: "LPR",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
-    output: actual,
+    output,
     expected,
     assertions,
     passed,
