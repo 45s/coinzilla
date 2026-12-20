@@ -231,6 +231,38 @@ nodeTest("fails closed when the active LPR Recovery SELL no longer matches the r
   assert.equal(result.errors[0].code, "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED")
 })
 
+nodeTest("fails closed when the refreshed LPR snapshot omits active-order evidence", async () => {
+  const harness = createLprCoverageHarness({
+    planResult: {
+      ok: true,
+      data: {
+        sellDecision: {
+          decision: { outcome: "STOP" },
+        },
+        snapshot: {
+          cycleState: {
+            positionId: "lpr-position",
+            cycleId: "lpr-cycle",
+          },
+          recoveryPosition: undefined,
+        },
+      },
+    },
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false, "Missing active-order evidence must never prove that no Recovery SELL is required.")
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNVERIFIED",
+    "An incomplete canonical snapshot must remain a shutdown blocker.",
+  )
+})
+
 nodeTest("fails closed when the canonical LPR snapshot does not match the active SELL Position and cycle", async () => {
   const harness = createLprCoverageHarness({
     planResult: {
