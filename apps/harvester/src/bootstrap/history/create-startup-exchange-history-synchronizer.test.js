@@ -508,3 +508,141 @@ test("does not block startup when skip diagnostics cannot be logged", async () =
 
   assert.equal(fixture.logs.error.length, 0)
 })
+
+test("skips startup history when the required Ledger store is unavailable", async () => {
+  const fixture = createHistoryFixture()
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => ({
+      available: false,
+      missingRequiredStores: ["mongodb"],
+    }),
+    createLedgerSynchronization: () => {
+      throw new Error("unavailable stores must not create a synchronizer")
+    },
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(fixture.logs.warn.length, 1)
+  assert.equal(fixture.logs.info.length, 0)
+})
+
+test("skips startup history when the synchronization factory returns no service", async () => {
+  const fixture = createHistoryFixture()
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => null,
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(fixture.logs.warn.length, 1)
+  assert.equal(fixture.logs.error.length, 0)
+})
+
+test("reports an already-running startup synchronization without starting another run", async () => {
+  const fixture = createHistoryFixture()
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => ({
+        status: "already_running",
+        runId: "existing-run",
+      }),
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(fixture.logs.info.length, 1)
+  assert.equal(fixture.logs.error.length, 0)
+})
+
+test("uses resolved market symbols before configured fallback symbols", async () => {
+  const fixture = createHistoryFixture()
+  fixture.startup.executionSymbols = []
+  fixture.startup.marketSymbols = ["ETHUSDT"]
+  fixture.startup.appConfig.marketSymbols = ["BTCUSDT"]
+  let receivedSymbols = []
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async (input) => {
+        receivedSymbols = input.symbols
+        return createCompletedStatus({
+          marketsAttempted: input.symbols,
+          marketsQueried: input.symbols,
+        })
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.deepEqual(receivedSymbols, ["ETHUSDT"])
+
+  fixture.startup.marketSymbols = []
+  fixture.startup.appConfig.marketSymbols = ["DOGEUSDT"]
+  await synchronize(fixture)
+
+  assert.deepEqual(receivedSymbols, ["DOGEUSDT"])
+})
+
+test("preserves safe diagnostics and provider error codes from unexpected failures", async () => {
+  const fixture = createHistoryFixture()
+  const error = new Error("private broker response")
+  error.code = "BROKER_TIMEOUT"
+  error.historyDiagnostics = {
+    currentMarket: "ETHUSDT",
+    marketsAttempted: ["BTCUSDT", "ETHUSDT"],
+    marketsFailed: ["ETHUSDT"],
+    failures: [],
+  }
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => {
+        throw error
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  const [failure] = fixture.logs.error
+  assert.equal(failure.errorName, "AccountHistorySynchronizationError")
+  assert.equal(failure.errorCode, "BROKER_TIMEOUT")
+  assert.equal(failure.symbol, "ETHUSDT")
+  assert.deepEqual(failure.historyDiagnostics.failures, [])
+})
+
+test("sanitizes generic errors returned in a failed synchronization status", async () => {
+  const fixture = createHistoryFixture()
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => ({
+        status: "failed",
+        errors: [new Error("private broker response")],
+        historyDiagnostics: {
+          marketsAttempted: ["BTCUSDT"],
+          marketsFailed: ["BTCUSDT"],
+          failures: [{
+            market: "BTCUSDT",
+            errorMessage: "private broker response",
+          }],
+        },
+      }),
+    }),
+  })
+
+  await synchronize(fixture)
+
+  const [failure] = fixture.logs.error
+  assert.equal(failure.errorName, "Error")
+  assert.equal(failure.errorMessage, "Account history synchronization failed")
+  assert.equal(
+    failure.historyDiagnostics.failures[0].errorMessage,
+    "Broker history synchronization failed; inspect structured error metadata.",
+  )
+})
