@@ -190,7 +190,10 @@ function buildShutdownRecoveryInventory({
   const recoveryLedger = getRecoveryLedger({
     marketId: metadata.market.id,
   })
-  const activeSells = getActiveConservativeRecoverySells({ state, marketId: metadata.market.id })
+  const activeSells = getActiveConservativeRecoverySells({
+    state,
+    marketId: metadata.market.id,
+  })
   if (!position && activeSells.length === 0) {
     return {
       symbol,
