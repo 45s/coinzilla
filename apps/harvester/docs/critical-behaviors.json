@@ -1237,6 +1237,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
           "name": "uses the LPR pair external-order policy for LPR-only markets",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
+          "name": "preserves the shared-market policy fallback and explicit LPR policy overrides",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",

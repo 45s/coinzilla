@@ -540,3 +540,10 @@ After a confirmed BUY fill, a refreshed target that does not produce an eligible
 - `RS_SHARED_MARKET_VOLATILITY_CONFIGURATION_MUST_AGREE`: strategies sharing a market data stream must agree on the market-level volatility configuration; conflicting values fail readiness rather than allowing strategy-dependent interpretation of one shared market event.
 
 These identifiers are the scenario registry's traceability keys. Each mapped scenario still needs its own expected business result and execution evidence; the identifiers alone do not prove behavior.
+
+
+## External open orders and LPR market readiness
+
+The account-wide open-orders audit is an aggregate account-readiness record. Its BLOCKED status does not, by itself, suppress every LPR market evaluation. LPR evaluates the symbol-scoped unowned-order signal for the current market. When the effective LPR external-order policy for that market is BLOCK and an unowned order exists on that same symbol, reconciliation is incomplete: the LPR domain decision must be BLOCK / RECONCILIATION_INCOMPLETE before creating an order intent. The final submission gate repeats the strategy-aware symbol check.
+
+An explicit LPR pair externalOrdersPolicy takes precedence. When an LPR pair omits the optional policy, the existing shared-market policy remains the fallback, preserving current behavior for markets also used by Conservative. An explicit IGNORE is not overridden by another strategy's BLOCK. External orders remain unowned and untouched; this policy never authorizes adoption, cancellation, or modification.

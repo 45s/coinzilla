@@ -75,6 +75,67 @@ nodeTest("uses the LPR pair external-order policy for LPR-only markets", () => {
   )
 })
 
+nodeTest("preserves the shared-market policy fallback and explicit LPR policy overrides", () => {
+  const context = createConservativeEngineBaseContext({
+    dependencies: {
+      appConfig: {
+        strategies: {
+          [StrategyId.COIN_GRABBER]: {
+            settings: {},
+            pairs: {
+              ADAUSDT: {
+                enabled: true,
+                externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
+              },
+              DOGEUSDT: {
+                enabled: true,
+                externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.BLOCK,
+              },
+            },
+          },
+        },
+      },
+      legacyPositionReducerPairs: {
+        ADAUSDT: {
+          enabled: true,
+        },
+        DOGEUSDT: {
+          enabled: true,
+          externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
+        },
+      },
+      getMarketMetadata: async () => undefined,
+      hasUnownedOpenOrdersForSymbol: () => true,
+      initialState: {},
+    },
+  })
+
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }),
+    false,
+    "When LPR omits the optional policy, preserve the shared-market policy; the current ADA configuration inherits IGNORE.",
+  )
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "DOGEUSDT",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }),
+    false,
+    "An explicit LPR IGNORE policy must take precedence over another strategy's BLOCK policy.",
+  )
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "DOGEUSDT",
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    true,
+    "The LPR override must not weaken the Conservative strategy's own BLOCK policy.",
+  )
+})
+
 nodeTest("serializes concurrent transition tasks and continues after a rejected task", async () => {
   const runTransition = createSerializedTransitionQueue()
   const calls = []
