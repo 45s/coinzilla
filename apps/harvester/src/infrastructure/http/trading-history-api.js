@@ -20,6 +20,8 @@ const LEDGER_SYNC_STATUS_ROUTE = `${LEDGER_ROUTE}/sync-status`
 const LEDGER_STORAGE_STATUS_ROUTE = `${LEDGER_ROUTE}/storage-status`
 const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
 const DEFAULT_HOST = "127.0.0.1"
+const IPV6_LOOPBACK_HOST = "::1"
+const IPV6_LOOPBACK_UNAVAILABLE_CODES = new Set(["EAFNOSUPPORT", "EADDRNOTAVAIL", "ENETUNREACH"])
 const DEFAULT_PORT = 4201
 const MAX_HEADER_SIZE = 8_192
 const REQUEST_TIMEOUT_MS = 5_000
@@ -1202,11 +1204,11 @@ export async function startTradingHistoryApiServer({
     try {
       await listenServer({
         server: ipv6Listener.server,
-        host: "::1",
+        host: IPV6_LOOPBACK_HOST,
         port: boundPort,
       })
     } catch (error) {
-      if (!["EAFNOSUPPORT", "EADDRNOTAVAIL", "ENETUNREACH"].includes(error?.code)) {
+      if (!IPV6_LOOPBACK_UNAVAILABLE_CODES.has(error?.code)) {
         throw error
       }
       await closeApiListeners([ipv6Listener])
