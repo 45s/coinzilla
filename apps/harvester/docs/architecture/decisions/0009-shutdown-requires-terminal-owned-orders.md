@@ -1,6 +1,8 @@
 # ADR-0009: Process shutdown requires terminal proof for every Harvester-owned order
 
-- **Status:** Accepted
+> **Historical decision only:** The global requirement that every Harvester-owned order be terminal was superseded by ADR-0010. It must not be used to justify generic SELL cancellation or to block a strategy-approved, covered Recovery SELL.
+
+- **Status:** Superseded by [ADR-0010](0010-preserve-strategy-verified-resting-sells-on-shutdown.md) (2026-12-20)
 - **Date:** 2026-12-14
 - **Owners:** Harvester
 - **Related:** [ADR-0004](0004-startup-open-orders-are-external.md), [ADR-0006](0006-market-pause-cancels-owned-buys.md), [ADR-0008](0008-strategy-safety-pause-cancels-owned-buys.md), [issue #1186](https://github.com/45s/coinzilla/issues/1186), [incident #2123](https://github.com/45s/coinzilla/issues/2123)
