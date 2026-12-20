@@ -15,7 +15,7 @@ describe('YouTubeManagerApi', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: YOUTUBE_MANAGER_API_BASE_URL, useValue: 'http://127.0.0.1:4300/api/v1' },
+        { provide: YOUTUBE_MANAGER_API_BASE_URL, useValue: 'http://127.0.0.1:4201/api/v1/youtube-manager' },
       ],
     });
     api = TestBed.inject(YouTubeManagerApi);
@@ -30,7 +30,7 @@ describe('YouTubeManagerApi', () => {
 
   it('uses credentialed local session and pairing requests without browser token storage', async () => {
     const session = api.getSession();
-    const sessionRequest = http.expectOne('http://127.0.0.1:4300/api/v1/session');
+    const sessionRequest = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/session');
     expect(sessionRequest.request.method).toBe('GET');
     expect(sessionRequest.request.withCredentials).toBe(true);
     expect(sessionRequest.request.headers.has('Authorization')).toBe(false);
@@ -38,7 +38,7 @@ describe('YouTubeManagerApi', () => {
     await expect(session).resolves.toEqual({ authenticated: true });
 
     const pairing = api.pair('deployment-one-time-pairing-secret');
-    const pairingRequest = http.expectOne('http://127.0.0.1:4300/api/v1/pairing');
+    const pairingRequest = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/pairing');
     expect(pairingRequest.request.method).toBe('POST');
     expect(pairingRequest.request.withCredentials).toBe(true);
     expect(pairingRequest.request.body).toEqual({ pairingCode: 'deployment-one-time-pairing-secret' });
@@ -48,7 +48,7 @@ describe('YouTubeManagerApi', () => {
 
   it('sends the readable CSRF cookie only as a mutation header', async () => {
     const result = api.logout();
-    const request = http.expectOne('http://127.0.0.1:4300/api/v1/session');
+    const request = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/session');
     expect(request.request.method).toBe('DELETE');
     expect(request.request.withCredentials).toBe(true);
     expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-token-test-0123456789');
@@ -59,7 +59,7 @@ describe('YouTubeManagerApi', () => {
 
   it('submits exactly one confirmed draft with an idempotency key', async () => {
     const result = api.submitDraft('draft-1', 'confirmation-key-0001');
-    const request = http.expectOne('http://127.0.0.1:4300/api/v1/drafts/draft-1/submit');
+    const request = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/drafts/draft-1/submit');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
       confirmed: true,

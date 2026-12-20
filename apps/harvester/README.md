@@ -492,3 +492,30 @@ MongoDB Ledger is independently controlled by `components.ledger.enabled` (enabl
 ## Dashboard operator controls
 
 The local Dashboard Operator workspace reads status, markets, portfolio positions, open orders, and balances from the running Harvester process. It also exposes confirmed BUY pause/resume commands (`pause`, `unpause`, `pauseallbuys`, `resumeallbuys`) through the same operator facade used by Telegram. The local API remains unauthenticated and must not be exposed beyond `127.0.0.1`. Browser access is restricted to HTTP origins on `localhost` or `127.0.0.1`; any valid local port is accepted because Angular CLI may select the next available port when `4200` is occupied. The API listener remains fixed to the loopback address `127.0.0.1` (default port `4201`). If relational trading-history persistence is disabled or unavailable, the runtime API still starts: operator status, markets and provider-account snapshots remain live, while persisted orders/fills/commissions return HTTP 503 rather than fabricated empty data.
+
+### YouTube Manager integration
+
+The canonical feature contract is in the [Harvester-hosted YouTube Manager integration specification](./docs/youtube-manager-integration.md).
+
+The optional YouTube Manager is mounted on the same `127.0.0.1:4201` Harvester API listener at `/api/v1/youtube-manager`. It uses Harvester's already-connected relational database and its own `youtube_manager_schema_migrations` history table; the optional migration is applied after trading-history migrations and is not part of the trading migration sequence. If the database is unavailable or the YouTube migration/configuration fails, YouTube endpoints return HTTP 503 while Harvester trading and the existing API continue. For a custom fixed port, set `HARVESTER_API_PORT` and update the Dashboard `harvester-api-port` meta value to the same port; OAuth callbacks must remain exact loopback URLs.
+
+Configure the optional feature only when needed:
+
+- `YOUTUBE_MANAGER_PAIRING_CODE`: one-time local pairing secret (32–512 characters).
+- `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: JSON key ring of versioned 32-byte base64url AES keys and the active version. Google OAuth is disabled unless this deployment-managed key ring is valid.
+- `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: optional Google OAuth client credentials. The default callback is `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`; override only with an exact loopback callback on `HARVESTER_API_PORT`.
+- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: comma-separated exact loopback Dashboard origins; defaults to `http://127.0.0.1:4200,http://localhost:4200`.
+- `YOUTUBE_MANAGER_BACKUP_DIRECTORY`, `YOUTUBE_MANAGER_BACKUP_RETENTION` and `YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS`: optional encrypted backup location, retention and schedule.
+
+The feature never owns a listener or database connection. Harvester closes its backup scheduler with the API lifecycle and remains the sole owner of the shared database handle. Encrypted backups are full Harvester database snapshots, including trading history and YouTube data, not YouTube-only exports. Restore only through a stopped-Harvester database recovery procedure; never overwrite a live trading database or treat the snapshot as a separate YouTube database.
+
+Manual encrypted backup and offline restore are available through the Harvester workspace:
+
+```bash
+pnpm --filter @coinzilla/harvester youtube-manager:backup
+pnpm --filter @coinzilla/harvester youtube-manager:restore -- <encrypted-backup> <new-harvester-database-path>
+```
+
+Both commands print the exact checkout identity before loading `apps/harvester/.env` or opening the database. Use `pnpm --filter @coinzilla/harvester youtube-manager:backup --version` or `pnpm --filter @coinzilla/harvester youtube-manager:restore -- --version` for side-effect-free version output.
+
+The backup command selects the database using `TRADING_MODE`. Restore refuses an existing destination, verifies both Harvester and YouTube migration histories, rotates encrypted credentials, revokes restored browser sessions, reopens the one-time pairing gate for the configured code, and marks interrupted submissions UNKNOWN. It creates a complete Harvester database at the new path; stop Harvester before replacing the active database. Backups from the removed standalone YouTube Manager are not shared-database restore points.

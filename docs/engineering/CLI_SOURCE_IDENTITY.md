@@ -13,6 +13,8 @@ The canonical policy is defined in [Engineering Standards](../../ENGINEERING_STA
 | `@coinzilla/brokers` | `bitunix:healthcheck` | `packages/brokers/scripts/bitunix/run-healthcheck.js` | Prints identity before mode parsing or environment-file loading; `--version` does not load credentials or contact Bitunix. |
 | `@coinzilla/notifiers` | `test:telegram-smoke` | `packages/notifiers/scripts/telegram-smoke.js` | Prints identity before lazy-loading the Telegram adapter; `--version` does not require credentials or send a message. |
 | `@coinzilla/harvester` | `legacy-position-reducer:stop` | `apps/harvester/scripts/legacy-position-reducer-stop.js` | Prints identity before parsing/authentication; `--version` does not inspect OS identity, read evidence, create a store, or resolve STOP. |
+| `@coinzilla/harvester` | `youtube-manager:backup` | `apps/harvester/scripts/youtube-manager-backup.js` | Prints identity before loading `.env` or opening SQLite; `--version` does not read credentials, open the database or create a backup. |
+| `@coinzilla/harvester` | `youtube-manager:restore` | `apps/harvester/scripts/youtube-manager-restore.js` | Prints identity before loading `.env` or validating restore inputs; `--version` does not read credentials, inspect backup files or mutate a database. |
 
 ## Compatibility entrypoints
 
@@ -26,6 +28,7 @@ This is an incremental inventory, not a claim that every repository script is a 
 
 - Shared helper: `node --test scripts/cli-identity.test.js`.
 - Harvester STOP command: `node --test apps/harvester/src/application/operator/legacy-position-reducer-stop-command.test.js` and `node apps/harvester/scripts/legacy-position-reducer-stop.js --version`.
+- YouTube Manager backup/restore CLIs: `node --test apps/harvester/scripts/youtube-manager-cli-identity.test.js` and both package commands with `--version`.
 - Notifiers: `pnpm --filter @coinzilla/notifiers test`.
 - Brokers: `pnpm --filter @coinzilla/brokers test`.
 - Repository JavaScript syntax and strict ESLint checks are required on the exact PR head.

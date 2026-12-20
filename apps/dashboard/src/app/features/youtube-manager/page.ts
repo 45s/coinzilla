@@ -29,7 +29,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
     }).error;
     const message = payload?.error?.message;
     if (typeof message === 'string' && message.trim() !== '') return message;
-    if (getErrorStatus(error) === 0) return 'YouTube Manager is unavailable. Check that its local service is running.';
+    if (getErrorStatus(error) === 0) return "Harvester's local API is unavailable. Check that Harvester is running.";
   }
   return fallback;
 }
@@ -96,7 +96,7 @@ export class YouTubeManagerComponent {
         return;
       }
       this.pairingState.set('unavailable');
-      this.errorMessage.set(getErrorMessage(error, 'The local YouTube Manager session could not be checked.'));
+      this.errorMessage.set(getErrorMessage(error, "The Harvester-hosted YouTube Manager endpoint could not be checked."));
       this.showOAuthCallbackResult(callbackResult);
     }
   }
@@ -139,7 +139,7 @@ export class YouTubeManagerComponent {
       await this.refreshData();
       this.noticeMessage.set('This Dashboard is paired with the local YouTube Manager.');
     } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'Pairing failed. Check the one-time code and local service configuration.'));
+      this.errorMessage.set(getErrorMessage(error, "Pairing failed. Check the one-time code and Harvester configuration."));
     } finally {
       this.saving.set(false);
     }
@@ -377,7 +377,7 @@ export class YouTubeManagerComponent {
       this.errorMessage.set('Google authorization was not completed. You can try connecting the account again.');
     }
     if (result === 'unavailable') {
-      this.errorMessage.set('Google OAuth is not configured on the local YouTube Manager service.');
+      this.errorMessage.set("Google OAuth is not configured in Harvester's YouTube Manager settings.");
     }
   }
 }

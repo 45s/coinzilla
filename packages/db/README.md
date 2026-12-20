@@ -527,6 +527,8 @@ The migration callback receives a transaction-scoped SQL handle with `exec(sql)`
 - Repeated migration calls are idempotent. Independent connections serialize migration attempts through SQLite write locking; the second connection observes versions committed by the first instead of applying them again.
 - Migration callbacks must be synchronous. An async function or a returned Promise/thenable is rejected and its transaction is rolled back.
 
+An application may maintain more than one independent relational schema in the same SQLite file by passing a validated history-table name: `database.migrate(migrations, { historyTable: "feature_schema_migrations" })`. The default remains `schema_migrations`. Each history table has independent versions, names and checksums, so an optional feature can evolve its own schema without changing the owning application's core migration history. Migration checksums cover the `up` callback source and optional `checksumSource` text; provide `checksumSource` when a callback executes DDL or other SQL held in a closure. History-table names are restricted to SQL identifier characters; never pass untrusted input.
+
 Migration validation and history mismatches reject with actionable errors. A failure thrown by an application migration callback is propagated as the original error; if SQLite rollback also fails, the transaction lifecycle reports both failures through an `AggregateError`.
 
 ### Generic CRUD versus SQLite-specific SQL
