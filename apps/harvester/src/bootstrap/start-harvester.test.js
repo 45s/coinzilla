@@ -2223,6 +2223,7 @@ test("emits per-execution debug audit records with commission and before/after a
 // Preserve both independent TRADING_MODE startup regressions.
 
 function configureStartupHistoryBroker({ broker, calls }) {
+  broker.capabilities = createBinanceCapabilities()
   broker.getCanonicalOrderHistory = async ({ symbol, orderId }) => {
     calls.push(`history:orders:${symbol}:${orderId}`)
     return {

@@ -48,6 +48,24 @@ function createHistoryFailureError({ error } = {}) {
   }
 }
 
+function createSafeHistoryDiagnostics({ diagnostics } = {}) {
+  if (!diagnostics || typeof diagnostics !== "object") {
+    return diagnostics
+  }
+  const failures = Array.isArray(diagnostics.failures)
+    ? diagnostics.failures.map((failure) => ({
+      ...failure,
+      ...(failure.errorMessage !== undefined
+        ? { errorMessage: "Broker history synchronization failed; inspect structured error metadata." }
+        : {}),
+    }))
+    : undefined
+  return Object.freeze({
+    ...diagnostics,
+    ...(failures ? { failures: Object.freeze(failures) } : {}),
+  })
+}
+
 function logHistorySyncFailure({ startup, identity, error } = {}) {
   startup.logger.error?.({
     message: "Broker history synchronization failed; compact Ledger coverage is incomplete",
@@ -59,7 +77,7 @@ function logHistorySyncFailure({ startup, identity, error } = {}) {
     ...createHistoryFailureError({ error }),
     component: "synchronize-account-history",
     operation: "synchronizeStartupExchangeHistory",
-    historyDiagnostics: error?.historyDiagnostics,
+    historyDiagnostics: createSafeHistoryDiagnostics({ diagnostics: error?.historyDiagnostics }),
   })
 }
 
