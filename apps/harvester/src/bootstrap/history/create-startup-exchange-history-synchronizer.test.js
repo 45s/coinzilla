@@ -129,16 +129,21 @@ test("startup history synchronization is independent of recovery switches", asyn
   assert.equal(calls, 1, "Startup Ledger history synchronization must not depend on recovery or process-restart switches.")
 })
 
-test("uses canonical broker history capabilities for non-Binance providers", async () => {
+test("uses canonical history capabilities for non-Binance providers without open-order snapshots", async () => {
   let calls = 0
+  let receivedInput
   const fixture = createHistoryFixture({ providerType: "bitunix" })
+  fixture.resources.broker.capabilities = createHistoryCapabilities({
+    READ_OPEN_ORDERS: "UNSUPPORTED",
+  })
   const { create } = createAvailableCoordinator()
   const synchronize = createStartupExchangeHistorySynchronizer({
     createLedgerStoreCoordinator: create,
     createLedgerSynchronization: () => ({
-      synchronize: async () => {
+      synchronize: async (input) => {
         calls += 1
-        return createCompletedStatus()
+        receivedInput = input
+        return createCompletedStatus({ openOrdersSnapshotAvailable: false })
       },
     }),
   })
@@ -146,7 +151,8 @@ test("uses canonical broker history capabilities for non-Binance providers", asy
   await synchronize(fixture)
 
   assert.equal(calls, 1, "Startup synchronization must not contain a Binance-only provider gate.")
-  assert.equal(fixture.logs.warn.length, 0)
+  assert.equal(receivedInput.skipOpenOrdersSnapshot, true)
+  assert.match(fixture.logs.warn[0].message, /without a current open-order snapshot/)
 })
 
 test("skips providers that do not declare canonical history capabilities", async () => {
