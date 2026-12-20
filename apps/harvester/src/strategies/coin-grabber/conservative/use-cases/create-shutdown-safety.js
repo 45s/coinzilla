@@ -12,18 +12,6 @@ const UNRESOLVED_BUY_STATUSES = new Set([
   "PARTIALLY_FILLED",
   "PARTIAL",
 ])
-const UNRESOLVED_SELL_STATUSES = new Set([
-  "PENDING",
-  "PENDING_SUBMISSION",
-  "SUBMISSION_UNKNOWN",
-  "UNKNOWN",
-  "CANCEL_PENDING",
-  "CANCEL_UNKNOWN",
-  "OPEN",
-  "NEW",
-  "PARTIALLY_FILLED",
-  "PARTIAL",
-])
 
 function addBlocker({ blockers, reason } = {}) {
   if (typeof reason === "string" && reason.trim() && !blockers.includes(reason)) {
@@ -51,13 +39,6 @@ function addOwnedOrderBlockers({
     addBlocker({
       blockers,
       reason: "OWNED_BUY_ORDER_UNRESOLVED",
-    })
-  }
-  if (ownedOrders.some((order) =>
-    order.side === "SELL" && UNRESOLVED_SELL_STATUSES.has(order.status))) {
-    addBlocker({
-      blockers,
-      reason: "OWNED_SELL_ORDER_UNRESOLVED",
     })
   }
   if (ownedOrders.some((order) =>
