@@ -1486,6 +1486,52 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A failed market must not advance its order checkpoint.")
 })
 
+test("does not mark final reconciliation complete when terminal-order cleanup fails", async () => {
+  const repositories = createRepositories()
+  let reconciliationWrites = 0
+  const saveReconciliation = repositories.cursorRepository.markHistoryReconciled
+  repositories.cursorRepository.markHistoryReconciled = async (input) => {
+    reconciliationWrites += 1
+    return saveReconciliation(input)
+  }
+  repositories.orderRepository.listPendingOrders = async () => [{
+    id: "terminal-order-10",
+    providerType: identity.providerType,
+    providerInstanceId: identity.providerInstanceId,
+    accountId: identity.accountId,
+    environment: "testnet",
+    market,
+    brokerOrderId: "10",
+    status: "FILLED",
+    executedQuantity: "0.1",
+    reconciledFillQuantity: "0.1",
+  }]
+  repositories.orderRepository.canRemoveReconciledTerminalOrder = async () => true
+  repositories.orderRepository.removeReconciledTerminalOrder = async () => {
+    throw new Error("terminal order cleanup unavailable")
+  }
+  const broker = createPagedBroker({
+    orders: [],
+    fills: [],
+    calls: { orders: [], fills: [] },
+  })
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, false, "Failed terminal-order reconciliation must keep market history incomplete.")
+  assert.equal(reconciliationWrites, 0, "The durable reconciliation version must not advance before terminal-order cleanup succeeds.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.reconciliationVersion ?? 0, 0)
+})
+
 test("restores current broker open orders even when the all-orders history page omits them", async () => {
   const repositories = createRepositories()
   const calls = { orders: [],

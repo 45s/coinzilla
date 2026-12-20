@@ -289,6 +289,14 @@ async function synchronizeMarketFillsAfterOrderCursor({
 
 async function completeMarketHistoryReconciliation({ input, symbol, state } = {}) {
   state.currentHistoryType = "fills"
+  state.currentOperation = "TERMINAL_ORDER_RECONCILIATION"
+  await removeReconciledTerminalOrders({
+    repositories: input.repositories,
+    providerIdentity: input.providerIdentity,
+    environment: input.environment,
+    symbol,
+    state,
+  })
   state.currentOperation = "MARKET_HISTORY_RECONCILIATION"
   await input.repositories.cursorRepository.markHistoryReconciled({
     providerIdentity: input.providerIdentity,
@@ -296,13 +304,6 @@ async function completeMarketHistoryReconciliation({ input, symbol, state } = {}
     symbol,
     version: 1,
     updatedAt: new Date(input.now()).toISOString(),
-  })
-  await removeReconciledTerminalOrders({
-    repositories: input.repositories,
-    providerIdentity: input.providerIdentity,
-    environment: input.environment,
-    symbol,
-    state,
   })
   state.marketsQueried.push(symbol)
   resetCurrentMarketContext(state)
