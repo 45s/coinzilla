@@ -46,7 +46,9 @@ function createLprCoverageHarness({
     },
   },
   refreshResult = { ok: true },
+  onRefresh,
 } = {}) {
+  let currentPosition = position
   const refreshCalls = []
   const ownershipByClientId = new Map(orders.map((order) => [
     order.clientOrderId,
@@ -70,10 +72,14 @@ function createLprCoverageHarness({
         market: { id: "market-ada", symbol: "ADAUSDT" },
       }),
       getPortfolio: () => ({
-        getPosition: () => position,
+        getPosition: () => currentPosition,
       }),
       refreshAccountSnapshot: async (options) => {
         refreshCalls.push(options)
+        if (refreshResult.ok === true) {
+          const refreshed = await onRefresh?.({ orders, ownershipByClientId, setPosition: (value) => { currentPosition = value } })
+          void refreshed
+        }
         return refreshResult
       },
       getLegacyPositionReducerSellPlan: async () => planResult,
@@ -157,4 +163,32 @@ nodeTest("allows shutdown when the LPR market has neither a position nor an acti
   assert.equal(result.ok, true)
   assert.equal(result.data.symbols[0].noRecoveryRequired, true)
   assert.equal(harness.refreshCalls.length, 0, "No account refresh is needed without an LPR position.")
+})
+
+
+nodeTest("refreshes canonical LPR position and order state before deciding that no Recovery SELL is required", async () => {
+  const harness = createLprCoverageHarness({
+    position: null,
+    orders: [],
+    onRefresh: ({ orders, ownershipByClientId, setPosition }) => {
+      const order = createLprSellOrder({ quantity: "9" })
+      orders.push(order)
+      ownershipByClientId.set(order.clientOrderId, {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        positionId: "lpr-position",
+        cycleId: "lpr-cycle",
+        purpose: "RECOVERY_SELL",
+      })
+      setPosition({ quantity: { amount: "9" } })
+    },
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(harness.refreshCalls.length, 1, "Shutdown coverage must refresh canonical account state before accepting a no-position/no-SELL result.")
+  assert.equal(result.ok, true, "A newly visible position with its matching resting SELL must pass the refreshed coverage proof.")
+  assert.equal(result.data.symbols[0].clientOrderId, "lpr-sell", "Coverage must use the post-refresh registry order rather than stale pre-refresh inventory.")
 })
