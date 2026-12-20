@@ -216,7 +216,17 @@ export function createLegacyPositionReducerShutdownSellCoverageWorkflow({
           : await task()
         results.set(symbol, result)
       }
-      const errors = [...results.values()].flatMap((result) => result?.errors ?? [])
+      const errors = []
+      for (const [symbol, result] of results) {
+        if (result?.ok === true && result.data?.covered === true) {
+          continue
+        }
+        if (result?.errors?.length > 0) {
+          errors.push(...result.errors)
+          continue
+        }
+        errors.push(new Error(`LPR shutdown SELL coverage was not proven for ${symbol}`))
+      }
       return errors.length > 0
         ? {
           ok: false,
