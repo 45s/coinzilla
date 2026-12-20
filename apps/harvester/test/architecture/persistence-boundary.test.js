@@ -69,6 +69,7 @@ it("keeps provider construction inside owning infrastructure boundaries", async 
   const allowedPrefixes = [
     join(sourceRoot, "persistence", "infrastructure"),
     join(sourceRoot, "ledger", "infrastructure"),
+    join(sourceRoot, "youtube-manager", "infrastructure", "persistence"),
   ]
   const providerImports = [
     /from\s+["']@coinzilla\/db["']/u,

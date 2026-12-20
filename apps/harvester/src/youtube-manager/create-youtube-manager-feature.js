@@ -8,11 +8,13 @@ import { createCommentSubmissionRepository } from "./infrastructure/persistence/
 import { createLocalSessionRepository } from "./infrastructure/persistence/create-local-session-repository.js"
 import { createOAuthTransactionRepository } from "./infrastructure/persistence/create-oauth-transaction-repository.js"
 import { createYoutubeAccountRepository } from "./infrastructure/persistence/create-youtube-account-repository.js"
-import { initializeYoutubeManagerPersistence } from "./infrastructure/persistence/initialize-youtube-manager-persistence.js"
+import { createYoutubeManagerDatabase } from "./infrastructure/persistence/create-youtube-manager-database.js"
+import {
+  initializeYoutubeManagerPersistence,
+} from "./infrastructure/persistence/initialize-youtube-manager-persistence.js"
 import { createYoutubeDataApi } from "./infrastructure/youtube/create-youtube-data-api.js"
 import { createCommentSubmissionUseCases } from "./application/create-comment-submission-use-cases.js"
 import { createGoogleAccountUseCases } from "./application/create-google-account-use-cases.js"
-import { createYoutubeManagerBackupService } from "./operations/create-youtube-manager-backup-service.js"
 
 const GOOGLE_OAUTH_SCOPES = Object.freeze([
   "openid",
@@ -87,7 +89,7 @@ async function initializeCredentialStorage({ database, cipher, credentials, oaut
   }
 }
 
-function createApplicationServices({ config, database, repositories, logger }) {
+function createApplicationServices({ config, database, repositories }) {
   const { cipher, accounts, oauthTransactions } = repositories
   const googleAccountUseCases = config.googleOAuth && cipher && accounts && oauthTransactions
     ? createGoogleAccountUseCases({
@@ -103,21 +105,6 @@ function createApplicationServices({ config, database, repositories, logger }) {
   const drafts = createCommentDraftRepository({ database })
   const submissions = createCommentSubmissionRepository({ database })
   submissions.markInterruptedPendingUnknown()
-  const backupService = cipher
-    ? createYoutubeManagerBackupService({
-      database,
-      cipher,
-      backupDirectory: config.backupDirectory,
-      retentionCount: config.backupRetention,
-      intervalMs: config.backupIntervalMs,
-      onError: (error) => logger?.error?.({
-        message: "YouTube Manager scheduled backup failed.",
-        component: "youtube-manager",
-        operation: "scheduled-backup",
-        errorCode: error?.code ?? "YOUTUBE_MANAGER_BACKUP_FAILED",
-      }),
-    })
-    : null
   const submissionUseCases = googleAccountUseCases
     ? createCommentSubmissionUseCases({
       submissions,
@@ -129,17 +116,11 @@ function createApplicationServices({ config, database, repositories, logger }) {
     googleAccountUseCases,
     drafts,
     submissions,
-    backupService,
     submissionUseCases,
   }
 }
 
-function createServerDependencies({
-  config,
-  database,
-  sessions,
-  application,
-}) {
+function createServerDependencies({ config, database, sessions, application }) {
   const { googleAccountUseCases, drafts, submissions, submissionUseCases } = application
   return {
     isReady: () => database.state === "connected",
@@ -158,36 +139,26 @@ function createServerDependencies({
     completeOAuthAuthorization: googleAccountUseCases
       ? (input) => googleAccountUseCases.completeAuthorization(input)
       : undefined,
-    listAccounts: googleAccountUseCases
-      ? (input) => googleAccountUseCases.listAccounts(input)
-      : undefined,
-    disconnectAccount: googleAccountUseCases
-      ? (input) => googleAccountUseCases.disconnectAccount(input)
-      : undefined,
+    listAccounts: googleAccountUseCases ? (input) => googleAccountUseCases.listAccounts(input) : undefined,
+    disconnectAccount: googleAccountUseCases ? (input) => googleAccountUseCases.disconnectAccount(input) : undefined,
     createDraft: (input) => drafts.create(input),
     listDrafts: (input) => drafts.list(input),
     updateDraft: (input) => drafts.update(input),
     markDraftReady: (input) => drafts.markReady(input),
     cancelDraft: (input) => drafts.cancel(input),
-    submitComment: submissionUseCases
-      ? (input) => submissionUseCases.confirmAndSubmit(input)
-      : undefined,
+    submitComment: submissionUseCases ? (input) => submissionUseCases.confirmAndSubmit(input) : undefined,
     listSubmissionHistory: (input) => submissions.list(input),
     allowedDashboardOrigins: config.dashboardOrigins,
   }
 }
 
-/**
- * Initialize the optional YouTube application against Harvester's shared relational database.
- *
- * @param {{ database: object, env?: object, logger?: object }} input
- * @returns {Promise<{ requestHandler: Function, close: () => Promise<void> }>}
- */
-export async function createYoutubeManagerFeature({ database, env = process.env, logger } = {}) {
-  if (!database || database.state !== "connected") {
-    throw new Error("Harvester relational persistence is unavailable.")
+async function closeYoutubeManagerResources({ database } = {}) {
+  if (database && database.state !== "closed") {
+    await database.close()
   }
-  const config = resolveServerConfig({ env })
+}
+
+async function initializeYoutubeManagerApplication({ config, database } = {}) {
   await initializeYoutubeManagerPersistence({ database })
   const sessions = createLocalSessionRepository({
     database,
@@ -206,7 +177,6 @@ export async function createYoutubeManagerFeature({ database, env = process.env,
     config,
     database,
     repositories,
-    logger,
   })
   const requestHandler = createYoutubeManagerRequestHandler(
     createServerDependencies({
@@ -216,19 +186,43 @@ export async function createYoutubeManagerFeature({ database, env = process.env,
       application,
     }),
   )
-  if (application.backupService) {
-    application.backupService.start()
-    void application.backupService.backupNow().catch((error) => {
-      logger?.error?.({
-        message: "YouTube Manager initial database backup failed.",
-        component: "youtube-manager",
-        operation: "initial-backup",
-        errorCode: error?.code ?? "YOUTUBE_MANAGER_BACKUP_FAILED",
-      })
-    })
-  }
-  return Object.freeze({
+  return {
     requestHandler,
-    close: async () => application.backupService?.stop(),
-  })
+  }
+}
+
+/**
+ * Initialize the optional YouTube application against its own SQLite database.
+ * The database is independent of trading-history and Ledger persistence.
+ *
+ * @param {{ env?: object }} input
+ * @returns {Promise<{ requestHandler: Function, close: () => Promise<void> }>}
+ */
+export async function createYoutubeManagerFeature({ env = process.env } = {}) {
+  const config = resolveServerConfig({ env })
+  if (!config.pairingCode) {
+    throw new TypeError("YOUTUBE_MANAGER_PAIRING_CODE is required to initialize the local YouTube Manager.")
+  }
+  const database = await createYoutubeManagerDatabase({ env })
+  try {
+    const { requestHandler } = await initializeYoutubeManagerApplication({
+      config,
+      database,
+    })
+    return Object.freeze({
+      requestHandler,
+      close: () => closeYoutubeManagerResources({ database }),
+    })
+  } catch (error) {
+    try {
+      await closeYoutubeManagerResources({ database })
+    } catch (closeError) {
+      throw new AggregateError(
+        [error, closeError],
+        "YouTube Manager initialization and SQLite cleanup both failed",
+        { cause: closeError },
+      )
+    }
+    throw error
+  }
 }

@@ -1,5 +1,10 @@
 import assert from "node:assert/strict"
+import { mkdtemp, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
 import test from "node:test"
+import { EventBus } from "@coinzilla/event-bus"
+import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { startTradingHistoryApiServer } from "./trading-history-api.js"
 
 function createQueries() {
@@ -77,38 +82,51 @@ test("returns an explicit unavailable response when optional YouTube initializat
   }
 })
 
-
-test("composes the real YouTube feature on the shared Harvester database and listener", async () => {
-  const { createSqliteDatabase } = await import("@coinzilla/db")
-  const { HARVESTER_RELATIONAL_MIGRATIONS } = await import("../../persistence/infrastructure/relational-migrations.js")
-  const { createYoutubeManagerFeature } = await import("../../youtube-manager/create-youtube-manager-feature.js")
-  const database = createSqliteDatabase({ filename: ":memory:" })
-  await database.connect()
-  await database.migrate(HARVESTER_RELATIONAL_MIGRATIONS)
-  const feature = await createYoutubeManagerFeature({
-    database,
-    env: {},
-  })
-  const api = await startTradingHistoryApiServer({
-    queries: createQueries(),
-    environment: "testnet",
-    port: 0,
-    youtubeManagerRequestHandler: feature.requestHandler,
+test("starts YouTube Manager through Harvester composition without trading-history persistence", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-youtube-api-"))
+  const eventBus = new EventBus()
+  const pairingCode = "test-only-pairing-code-32-characters"
+  const api = await startTradingHistoryApi({
+    database: null,
+    eventBus,
+    env: {
+      TRADING_MODE: "testnet",
+      NODE_ENV: "test",
+      HARVESTER_API_PORT: "4201",
+      YOUTUBE_MANAGER_DATABASE_PATH: path.join(directory, "youtube-manager.sqlite"),
+      YOUTUBE_MANAGER_PAIRING_CODE: pairingCode,
+    },
+    logger: {
+      info() {},
+      warn() {},
+    },
+    startServer: (input) => startTradingHistoryApiServer({
+      ...input,
+      port: 0,
+    }),
   })
   try {
     const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/health/ready`)
-    assert.equal(response.status, 200)
-    assert.deepEqual(
-      database.prepare("SELECT version FROM schema_migrations ORDER BY version").all().map(({ version }) => version),
-      [1, 2, 3, 4, 5, 6],
-    )
-    assert.deepEqual(
-      database.prepare("SELECT version FROM youtube_manager_schema_migrations ORDER BY version").all().map(({ version }) => version),
-      [1],
-    )
+    assert.equal(response.status, 200,
+      "YouTube readiness must depend on its own connected SQLite database, not trading-history persistence.")
+    const pairingResponse = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/pairing`, {
+      method: "POST",
+      headers: {
+        Origin: "http://127.0.0.1:4200",
+        "sec-fetch-site": "same-site",
+        "sec-fetch-mode": "cors",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ pairingCode }),
+    })
+    assert.equal(pairingResponse.status, 200,
+      "Harvester must pair the local Dashboard while its trading-history database is absent.")
   } finally {
     await api.close()
-    await feature.close()
-    await database.close()
+    await eventBus.close()
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })

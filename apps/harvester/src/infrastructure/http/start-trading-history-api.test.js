@@ -1227,7 +1227,7 @@ test("automatically synchronizes MongoDB Ledger history during API startup and s
 })
 
 
-test("keeps Harvester API startup available when optional YouTube persistence cannot initialize", async () => {
+test("keeps Harvester API startup available when YouTube pairing is not configured", async () => {
   const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
     platform: "linux",
     nodeEnvironment: "production",
@@ -1239,6 +1239,52 @@ test("keeps Harvester API startup available when optional YouTube persistence ca
       "An unavailable optional YouTube database must not be mounted as a partially initialized handler.",
     )
     assert.equal(service.address.port, 4201, "The existing Harvester API listener must still start.")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})
+
+
+test("keeps Harvester API startup available when its independent YouTube SQLite database cannot initialize", async () => {
+  const eventBus = new EventBus()
+  let serverInput
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    env: {
+      TRADING_MODE: "testnet",
+      NODE_ENV: "test",
+      YOUTUBE_MANAGER_PAIRING_CODE: "test-only-pairing-code-32-characters",
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({
+        v1: Buffer.alloc(32, 9).toString("base64url"),
+      }),
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
+      YOUTUBE_MANAGER_DATABASE_PATH: "relative-youtube-manager.db",
+    },
+    logger: {
+      info() {},
+      warn() {},
+    },
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
+  })
+  try {
+    assert.equal(
+      serverInput.youtubeManagerRequestHandler,
+      undefined,
+      "An invalid independent YouTube database path must fail closed without mounting a partial feature.",
+    )
+    assert.equal(service.address.port, 4201,
+      "An optional YouTube database initialization failure must not prevent the shared Harvester API from starting.")
   } finally {
     await service.close()
     await eventBus.close()

@@ -1,9 +1,8 @@
 import { createSqliteDatabase } from "@coinzilla/db"
-import { HARVESTER_RELATIONAL_MIGRATIONS } from "../src/persistence/infrastructure/relational-migrations.js"
 import { initializeYoutubeManagerPersistence } from "../src/youtube-manager/infrastructure/persistence/initialize-youtube-manager-persistence.js"
 
 /**
- * Create an in-memory or temporary Harvester database with the optional YouTube schema.
+ * Create an isolated in-memory or temporary YouTube Manager database.
  *
  * @param {{ filename?: string, timeout?: number }} options
  * @returns {Promise<ReturnType<typeof createSqliteDatabase>>}
@@ -18,7 +17,6 @@ export async function createYoutubeManagerTestDatabase({
   })
   try {
     await database.connect()
-    await database.migrate(HARVESTER_RELATIONAL_MIGRATIONS)
     await initializeYoutubeManagerPersistence({ database })
     return database
   } catch (error) {

@@ -1,6 +1,6 @@
 /**
- * Optional YouTube Manager schema. Kept separate from trading-history migrations
- * so YouTube initialization cannot make trading persistence unavailable.
+ * Dedicated YouTube Manager SQLite schema. It is never applied to the
+ * trading-history database or MongoDB Ledger persistence.
  */
 const YOUTUBE_MANAGER_SCHEMA_SQL = `
     CREATE TABLE youtube_accounts (
