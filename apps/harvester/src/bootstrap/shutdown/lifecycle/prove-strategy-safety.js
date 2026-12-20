@@ -240,7 +240,10 @@ const FINAL_OWNED_ORDER_SWEEP_MAX_PASSES = 2
 async function executeOwnedOrderSweepPass({ tradingEngine, strategyShutdownCoordinator, operations, pass } = {}) {
   let ordersBeforePass = []
   try {
-    ordersBeforePass = getUnresolvedOwnedOrders({ tradingEngine })
+    ordersBeforePass = getUnresolvedOwnedOrders({
+      tradingEngine,
+      strategyShutdownCoordinator,
+    })
   } catch {
     // The final reconciliation below must recover the registry before success.
   }
