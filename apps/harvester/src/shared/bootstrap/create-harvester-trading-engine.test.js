@@ -188,8 +188,8 @@ test("resolves the LPR order trace flag only from the bootstrap environment", ()
   }
 })
 
-test("composes LPR shutdown coverage from configured pairs and canonical planner dependencies", async () => {
-  const order = {
+function createLprShutdownCompositionFixture() {
+const order = {
     clientOrderId: "lpr-sell",
     brokerOrderId: "exchange-lpr-sell",
     side: "SELL",
@@ -226,7 +226,10 @@ test("composes LPR shutdown coverage from configured pairs and canonical planner
         },
       }),
       getLegacyPositionReducerMarketMetadata: () => ({
-        market: { id: "market-ada", symbol: "ADAUSDT" },
+        market: {
+        id: "market-ada",
+        symbol: "ADAUSDT",
+      },
       }),
       getPortfolio: () => ({
         getPosition: () => ({ quantity: { amount: "9" } }),
@@ -246,6 +249,16 @@ test("composes LPR shutdown coverage from configured pairs and canonical planner
     },
   }
 
+
+  return {
+    dependencies,
+    state,
+  }
+}
+
+test("composes LPR shutdown coverage from configured pairs and canonical planner dependencies", async () => {
+  const { dependencies, state } = createLprShutdownCompositionFixture()
+
   assert.deepEqual(
     dependencies.getLegacyPositionReducerShutdownSymbols(),
     ["ADAUSDT"],
@@ -256,5 +269,5 @@ test("composes LPR shutdown coverage from configured pairs and canonical planner
     symbols: ["ADAUSDT"],
   })
   assert.equal(result.ok, true, "The shared engine composition must expose the LPR Recovery SELL audit.")
-  assert.equal(result.data.covered, true)
+  assert.equal(result.data.covered, true, "The composed LPR Recovery SELL must be proven covered.")
 })
