@@ -3,6 +3,7 @@ import nodeTest from "node:test"
 import { createHarvesterPersistenceComposition } from "../persistence/infrastructure/architecture/persistence-composition.js"
 import {
   acquireEnvironmentProcessLocks,
+  acquireProcessStartupResources,
   ensureProcessJournalReady,
   prepareOrderHistoryPersistenceResources,
   prepareProcessLedgerPersistence,
@@ -371,4 +372,68 @@ nodeTest("reports incomplete process-lock rollback when acquired locks cannot re
       return true
     },
   )
+})
+
+nodeTest("records operational-state initialization failure before failing startup", async () => {
+  const resources = {}
+  const appConfig = {
+    brokers: {
+      instances: [{
+        providerInstanceId: "binance-primary",
+        providerType: "binance",
+        accountId: "account-one",
+        environment: "testnet",
+        credentials: {
+          apiKeyEnv: "BINANCE_API_KEY",
+          apiSecretEnv: "BINANCE_API_SECRET_KEY",
+        },
+      }],
+    },
+    components: {
+      recoveryOperationStore: { enabled: true },
+      ledger: { enabled: false },
+      localTradingHistory: { enabled: false },
+    },
+    strategies: {},
+  }
+
+  await assert.rejects(
+    acquireProcessStartupResources({
+      options: {
+        createEventBus: () => ({}),
+        loadConfig: async () => appConfig,
+        env: {
+          TRADING_MODE: "testnet",
+          BINANCE_API_KEY: "test-key",
+          BINANCE_API_SECRET_KEY: "test-secret",
+        },
+        acquireProcessLock: async () => ({
+          ok: true,
+          release: async () => ({
+            ok: true,
+            released: true,
+          }),
+        }),
+        logger: {},
+        processIdentity: {
+          runtimeSessionId: "operational-state-failure-test",
+        },
+        providerAdapterFactories: {
+          binance: () => ({}),
+        },
+        createOperationalStateStore: async () => {
+          throw new Error("operational state store unavailable")
+        },
+      },
+      resources,
+      processStartedDataResult: {
+        ok: true,
+        data: {},
+      },
+    }),
+    /operational state store unavailable/,
+  )
+
+  assert.ok(resources.persistenceComposition)
+  assert.equal(resources.operationalStateStore, undefined)
 })
