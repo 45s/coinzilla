@@ -62,7 +62,7 @@ export function validateCanonicalOrderProviderIdentity({ order, providerIdentity
     order.providerType !== providerIdentity.providerType ||
     order.accountId !== providerIdentity.accountId
   ) {
-    throw new Error(`Binance order provider identity conflicts for ${symbol}:${order.brokerOrderId}`)
+    throw new Error(`Broker order provider identity conflicts for ${symbol}:${order.brokerOrderId}`)
   }
 }
 
@@ -82,14 +82,14 @@ export function createEnrichedFill({ fill, clientOrderId, providerIdentity }) {
       fill.providerType !== providerIdentity.providerType ||
       fill.accountId !== providerIdentity.accountId)
   ) {
-    throw new Error(`Binance fill provider identity conflicts for ${fill.market.symbol}:${fill.tradeId}`)
+    throw new Error(`Broker fill provider identity conflicts for ${fill.market.symbol}:${fill.tradeId}`)
   }
   if (
     fill.clientOrderId !== undefined &&
     clientOrderId !== undefined &&
     fill.clientOrderId !== clientOrderId
   ) {
-    throw new Error(`Binance fill client-order identity conflicts for ${fill.market.symbol}:${fill.tradeId}`)
+    throw new Error(`Broker fill client-order identity conflicts for ${fill.market.symbol}:${fill.tradeId}`)
   }
   return new Fill({
     tradeId: fill.tradeId,
