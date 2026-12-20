@@ -5584,6 +5584,31 @@
           "path": "src/ledger/infrastructure/ledger-position-repository.test.js",
           "name": "rejects a preserved position from a different account scope",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "maps canonical orders into account-scoped history records",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "enriches a canonical fill with its stored order identity and account scope",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "rejects a fill whose supplied account identity conflicts with the synchronization scope",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "rejects a fill whose client order identity conflicts with its stored order",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "maps fill commissions with and without quote valuation",
+          "kind": "normal"
         }
       ]
     },
