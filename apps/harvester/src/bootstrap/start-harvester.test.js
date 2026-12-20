@@ -220,6 +220,53 @@ function createLegacyPositionReducerStartupConfig({
     },
   }
 }
+function createSkippedLprEvaluator() {
+  const evaluate = async () => ({
+    ok: true,
+    data: { skipped: true },
+  })
+  evaluate.getSellPlan = async ({ symbol = "LINEAUSDT" } = {}) => {
+    const market = createMarketMetadata(symbol).market
+    const positionId = `test-lpr-position-${symbol}`
+    const cycleId = `test-lpr-cycle-${symbol}`
+    const clientOrderId = `test-lpr-recovery-sell-${symbol}`
+    const brokerOrderId = `test-broker-recovery-sell-${symbol}`
+    const quantity = "25000"
+    const price = "1"
+    const type = "LIMIT_MAKER"
+    return {
+      ok: true,
+      data: {
+        snapshot: {
+          cycleState: { positionId, cycleId },
+          recoveryPosition: { positionId, quantity },
+          activeOrders: [{
+            clientOrderId,
+            brokerOrderId,
+            market,
+            side: "SELL",
+            status: "OPEN",
+            type,
+            originalQuantity: { amount: quantity },
+            executedQuantity: { amount: "0" },
+            limitPrice: { amount: price },
+            ownership: {
+              strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+              purpose: "RECOVERY_SELL",
+              positionId,
+              cycleId,
+            },
+          }],
+        },
+        sellDecision: {
+          decision: { outcome: "SUBMIT" },
+          orderIntent: { quantity, price, type },
+        },
+      },
+    }
+  }
+  return evaluate
+}
 
 test("composes the default market-price error handler with resolved LPR ownership", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
@@ -565,12 +612,7 @@ test("starts an LPR-only provider account without a Conservative execution route
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateLegacyPositionReducerTransition: async () => ({
-        ok: true,
-        data: {
-          skipped: true,
-        },
-      }),
+      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
       logger: {
         info() {},
         error() {},
@@ -611,12 +653,7 @@ test("keeps startup incomplete and the user-data gate closed until deferred mark
       }],
       marketDataSymbols: ["LINEAUSDT"],
       deferMarketDataStart: true,
-      evaluateLegacyPositionReducerTransition: async () => ({
-        ok: true,
-        data: {
-            skipped: true,
-          },
-      }),
+      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
       logger: { info() {},
 error() {} },
     })
