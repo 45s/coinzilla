@@ -66,6 +66,7 @@ function createInitialState({ symbols, onProgress, startedAt } = {}) {
     ordersPersisted: 0,
     fillsObserved: 0,
     fillsPersisted: 0,
+    openOrdersSnapshotAvailable: true,
     lastPersistedOrderId: null,
     lastPersistedOrderMarket: null,
     lastPersistedTradeId: null,
