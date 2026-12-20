@@ -76,7 +76,8 @@ export function createLegacyPositionReducerShutdownParticipant({
         blockers: result?.covered === true
           ? []
           : [{
-            code: lastFailure?.cause?.code ?? "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+            code: "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+            reasonCode: lastFailure?.cause?.code ?? null,
             message: lastFailure?.message ?? "LPR Recovery SELL coverage has not been proven",
           }],
       }
