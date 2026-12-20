@@ -16,7 +16,7 @@ This document consolidates and supersedes the former standalone application's `S
 
 The runtime remains the existing Dashboard + Harvester pair. Dashboard owns the page, framework-independent client use cases and typed HTTP adapter. Harvester owns the YouTube application, OAuth/session lifecycle, owner-scoped repositories, encryption, YouTube Data API adapter and routes. Shared Google OAuth transport remains in `@coinzilla/google-services`.
 
-The feature is mounted at `/api/v1/youtube-manager` on Harvester's existing loopback-only HTTP listener (default `127.0.0.1:4201`). It owns no process, listener or database connection. There is no standalone `apps/youtube-manager` workspace. The feature must not import or alter trading strategies, brokers, exchange adapters, order lifecycle or trading decisions.
+The feature is mounted at `/api/v1/youtube-manager` on Harvester's existing dual-loopback HTTP listener (default IPv4 endpoint `127.0.0.1:4201`, plus the `localhost`/`::1` alias when IPv6 loopback is available). It owns no process, listener or database connection. There is no standalone `apps/youtube-manager` workspace. The feature must not import or alter trading strategies, brokers, exchange adapters, order lifecycle or trading decisions.
 
 ### Local deployment configuration and diagnostics
 
