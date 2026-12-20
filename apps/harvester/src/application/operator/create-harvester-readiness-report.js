@@ -1480,6 +1480,175 @@ function createMarketReadiness({ market, input = {}, runtime, observedAt, accoun
   })
 }
 
+function hasHealthyStrategyMarkets(strategyMarkets) {
+  return strategyMarkets.some((market) => ["READY", "IDLE"].includes(market.status))
+}
+
+function hasStrategyHealthWarnings({ strategyBlockers, strategyWarnings } = {}) {
+  return strategyBlockers.length > 0 || strategyWarnings.length > 0
+}
+
+function resolveReportStatus({
+  runtime,
+  runtimeBlockers,
+  enabledMarkets,
+  readyMarkets,
+  blockedMarkets,
+  strategyMarkets,
+  strategyBlockers,
+  strategyWarnings,
+  warnings,
+  marketSnapshotRequired = true,
+} = {}) {
+  if (runtimeBlockers.length > 0) {
+    return "BLOCKED"
+  }
+  if (runtime.tradingEnabled !== true) {
+    return "OBSERVATION_ONLY"
+  }
+  if (enabledMarkets.length === 0 && marketSnapshotRequired === false) {
+    return hasHealthyStrategyMarkets(strategyMarkets) &&
+      !hasStrategyHealthWarnings({ strategyBlockers,
+strategyWarnings })
+      ? "HEALTHY"
+      : "DEGRADED"
+  }
+  if (enabledMarkets.length === 0 || readyMarkets.length === 0) {
+    if (marketSnapshotRequired === false) {
+      return "DEGRADED"
+    }
+    return "BLOCKED"
+  }
+  if (blockedMarkets.length > 0 || hasStrategyHealthWarnings({ strategyBlockers,
+strategyWarnings }) ||
+      warnings.length > 0) {
+    return "DEGRADED"
+  }
+  return "HEALTHY"
+}
+
+function createReportSummary({
+  runtimeChecks,
+  marketReports,
+  strategies,
+  runtimeBlockers,
+  blockedMarkets,
+  readyMarkets,
+  strategyBlockers,
+  strategyWarnings,
+  warnings,
+} = {}) {
+  const marketChecks = marketReports.flatMap((market) => market.checks)
+  const allChecks = [...runtimeChecks, ...marketChecks]
+  const passed = allChecks.filter((check) => check.status === "PASS").length
+  const skipped = allChecks.filter((check) => check.status === "NOT_APPLICABLE").length
+  const enabledMarkets = marketReports.filter((market) => market.enabled)
+  const strategyMarkets = strategies.flatMap((strategy) => strategy.markets)
+  return {
+    passed,
+    warnings: warnings.length,
+    blocked: runtimeBlockers.length + blockedMarkets.length + strategyBlockers.length,
+    skipped,
+    configuredMarkets: marketReports.length,
+    enabledMarkets: enabledMarkets.length,
+    readyMarkets: readyMarkets.length,
+    blockedMarkets: blockedMarkets.length,
+    configuredStrategies: strategies.length,
+    strategyMarkets: strategyMarkets.length,
+    readyStrategyMarkets: strategyMarkets.filter((market) => market.status === "READY").length,
+    idleStrategyMarkets: strategyMarkets.filter((market) => market.status === "IDLE").length,
+    waitingStrategyMarkets: strategyMarkets.filter((market) => market.status === "WAITING").length,
+    blockedStrategyMarkets: strategyBlockers.length,
+    skippedStrategyMarkets: strategyWarnings.length,
+  }
+}
+
+function createRuntimeReadinessChecks({ runtime, readinessInputs, marketCount, observedAt } = {}) {
+  const checks = createRuntimeChecks({
+    runtime,
+    inputs: readinessInputs,
+    observedAt,
+  })
+  const enabledMarkets = readinessInputs.configuration?.enabledMarkets
+  const configuredMarketsExist = Array.isArray(enabledMarkets) && enabledMarkets.length > 0
+  const marketSnapshotRequired = readinessInputs.configuration?.marketSnapshotRequired !== false
+  const snapshotsMissing = marketSnapshotRequired && (
+    readinessInputs.marketSnapshotAvailable === false ||
+    (configuredMarketsExist && marketCount === 0)
+  )
+  if (snapshotsMissing) {
+    checks.push(createEngineSnapshotCheck({ readinessInputs,
+observedAt }))
+  }
+  if (!marketSnapshotRequired && configuredMarketsExist) {
+    checks.push(createCheck({
+      id: "runtime.conservative-market-snapshot",
+      scope: "RUNTIME",
+      status: "WARNING",
+      code: "CONSERVATIVE_MARKET_SNAPSHOT_NOT_APPLICABLE",
+      message: "No Conservative execution route is configured; the Conservative engine market snapshot is not required. Existing non-Conservative strategy admission remains authoritative.",
+      expected: "A Conservative engine market snapshot when a Conservative execution route is enabled.",
+      remediation: "Use the existing strategy-owned readiness and safety diagnostics for non-Conservative routes; do not infer Conservative engine readiness.",
+      observedAt,
+      blocksTrading: false,
+      details: {
+        enabledMarkets,
+        marketSnapshotRequired: false,
+      },
+    }))
+  }
+  if (readinessInputs.startupFailure) {
+    checks.push(createStartupFailureCheck({
+      startupFailure: readinessInputs.startupFailure,
+      observedAt,
+    }))
+  }
+  return checks
+}
+
+function resolveAccountReadinessStatus({ blockers, warnings } = {}) {
+  if (blockers.length > 0) {
+    return "BLOCKED"
+  }
+  if (warnings.length > 0) {
+    return "WARNING"
+  }
+  return "READY"
+}
+
+function createAccountReadinessSummary({ runtimeChecks } = {}) {
+  const checks = runtimeChecks.filter((check) =>
+    check.scope === "ACCOUNT" && ["BLOCKED", "WARNING"].includes(check.status))
+  const blockers = checks
+    .filter((check) => check.status === "BLOCKED")
+    .map((check) => check.code)
+  const warnings = checks
+    .filter((check) => check.status === "WARNING")
+    .map((check) => check.code)
+  return {
+    scope: "ACCOUNT",
+    status: resolveAccountReadinessStatus({ blockers,
+warnings }),
+    blocksTrading: checks.some((check) => check.status === "BLOCKED" && check.blocksTrading === true),
+    blockers,
+    warnings,
+  }
+}
+
+function createMissingMarketSnapshot({ symbol } = {}) {
+  return {
+    symbol,
+    enabled: true,
+    marketMetadataReady: false,
+    priceFresh: false,
+    priceTimestamp: null,
+    bookFresh: false,
+    bookTimestamp: null,
+    blockers: ["MARKET_SNAPSHOT_UNAVAILABLE"],
+  }
+}
+
+
 function createMarketReports({ markets, readinessInputs, runtime, observedAt, accountReadiness } = {}) {
   const marketSnapshots = Array.isArray(markets) ? [...markets] : []
   const marketInputs = readinessInputs.markets ?? {}
