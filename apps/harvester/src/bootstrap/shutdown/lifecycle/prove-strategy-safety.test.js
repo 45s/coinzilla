@@ -25,8 +25,14 @@ function createContext({ orders = [],
         strategyId: "CONSERVATIVE",
         status: "SAFE_TO_SHUTDOWN",
         markets: [
-          { symbol: "DOGEUSDT", status: "SAFE_TO_SHUTDOWN" },
-          { symbol: "ADAUSDT", status: "SAFE_TO_SHUTDOWN" },
+          {
+            symbol: "DOGEUSDT",
+            status: "SAFE_TO_SHUTDOWN",
+          },
+          {
+            symbol: "ADAUSDT",
+            status: "SAFE_TO_SHUTDOWN",
+          },
         ],
       }],
       getRegisteredStrategyIds: () => ["CONSERVATIVE"],
