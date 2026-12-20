@@ -55,7 +55,6 @@ function createHistoryFailureError({ error } = {}) {
   return {
     errorName: error?.name ?? "Error",
     errorCode: error?.code ?? "HARVESTER_HISTORY_SYNC_FAILED",
-    errorMessage: error?.message ?? "Exchange history synchronization failed",
   }
 }
 
@@ -76,7 +75,6 @@ function logHistorySyncFailure({ startup, identity, result } = {}) {
     component: "synchronize-account-history",
     operation: "synchronizeStartupExchangeHistory",
     historyDiagnostics: error?.historyDiagnostics,
-    errors: result?.errors,
   })
 }
 
