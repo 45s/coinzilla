@@ -273,6 +273,7 @@ test("builds a shutdown SELL-plan preview without a prior runtime evaluation", a
   })
 
   const result = await runtime.getSellPlan({
+    isMarketPriceFresh: () => true,
     state: {
       prices: new Map([[symbol, marketPrice]]),
       paused: new Set(),
