@@ -259,6 +259,61 @@ async function saveCompletedOrderHistoryCursor({ input, symbol, orderCursor, sta
   })
 }
 
+function restoreOrderCursorFailureState({ state, orderCursor } = {}) {
+  state.currentHistoryType = "orders"
+  state.currentOperation = "ORDER_CURSOR_SAVE"
+  state.currentPageCursor = String(orderCursor.orderId)
+  state.currentRecordIndex = null
+  state.currentBrokerOrderId = null
+  state.currentClientOrderId = null
+  state.currentTradeId = null
+}
+
+async function synchronizeMarketFillsAfterOrderCursor({
+  input,
+  symbol,
+  market,
+  orderCursor,
+  state,
+} = {}) {
+  let orderCursorError
+  try {
+    await saveCompletedOrderHistoryCursor({
+      input,
+      symbol,
+      orderCursor,
+      state,
+    })
+  } catch (error) {
+    orderCursorError = error
+  }
+  try {
+    await fetchAndPersistMarketFills({
+      input,
+      symbol,
+      market,
+      orderCursor,
+      state,
+    })
+  } catch (error) {
+    if (orderCursorError) {
+      throw new AggregateError(
+        [orderCursorError, error],
+        "Order cursor persistence and trade-history synchronization both failed",
+        { cause: orderCursorError },
+      )
+    }
+    throw error
+  }
+  if (orderCursorError) {
+    restoreOrderCursorFailureState({
+      state,
+      orderCursor,
+    })
+    throw orderCursorError
+  }
+}
+
 async function completeMarketHistoryReconciliation({ input, symbol, state } = {}) {
   state.currentHistoryType = "fills"
   state.currentOperation = "MARKET_HISTORY_RECONCILIATION"
@@ -300,13 +355,7 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     input,
     symbol,
   })
-  await saveCompletedOrderHistoryCursor({
-    input,
-    symbol,
-    orderCursor,
-    state,
-  })
-  await fetchAndPersistMarketFills({
+  await synchronizeMarketFillsAfterOrderCursor({
     input,
     symbol,
     market,
