@@ -288,7 +288,9 @@ nodeTest("allows shutdown when an LPR position has no active Recovery SELL to pr
   })
 
   assert.equal(result.ok, true, "A resting Recovery SELL is the order that must be preserved; an LPR position without an active order does not require an order-plan proof.")
-  assert.equal(result.data.symbols[0].noRecoveryRequired, true)
+  assert.equal(result.data.symbols[0].noActiveRecoverySell, true)
+  assert.equal(result.data.symbols[0].noRecoveryRequired, undefined,
+    "A legacy position may remain even when there is no resting order to preserve.")
   assert.equal(harness.refreshCalls.length, 1, "The account must still be refreshed before proving that no active Recovery SELL exists.")
 })
 
