@@ -1,5 +1,6 @@
 import { describeProcessError } from "../../infrastructure/logging/describe-process-error.js"
 import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "../../ledger/infrastructure/prepare-ledger-persistence.js"
+import { resolveRequiredLedgerStores } from "../../ledger/infrastructure/resolve-required-ledger-stores.js"
 import {
   createExchangeAccountReaders as createExchangeAccountReadersDefault,
   createExchangeAccountUpdateSubscription as createExchangeAccountUpdateSubscriptionDefault,
@@ -118,18 +119,6 @@ async function startTradingHistoryApiService({
   }
 }
 
-function resolveRequiredLedgerStores({ resources } = {}) {
-  const components = resources.appConfig?.components ?? {}
-  const persistenceConfig = resources.persistenceConfig ?? {}
-  const requiredStores = []
-  if (components.ledger?.enabled === true && persistenceConfig.ledger?.enabled !== false) {
-    requiredStores.push("mongodb")
-  }
-  if (components.localTradingHistory?.enabled === true && persistenceConfig.tradingHistory?.enabled !== false) {
-    requiredStores.push("sqlite")
-  }
-  return requiredStores
-}
 
 function logMissingRelationalHistory({ database, options, environment } = {}) {
   if (database) {
@@ -248,7 +237,10 @@ async function prepareTradingHistoryApiPersistence({
     options,
     environment,
   })
-  const requiredStores = resolveRequiredLedgerStores({ resources })
+  const requiredStores = resolveRequiredLedgerStores({
+    appConfig: resources.appConfig,
+    persistenceConfig: resources.persistenceConfig,
+  })
   const ledgerPersistence = requiredStores.includes("mongodb")
     ? await initializeConfiguredLedgerPersistence({ options,
 resources,
