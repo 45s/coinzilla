@@ -187,6 +187,15 @@ async function synchronizeStartupHistory({
     return
   }
   if (status.status === "completed") {
+    if (status.openOrdersSnapshotAvailable === false) {
+      startup.logger.warn?.({
+        message: "Broker history synchronized without a current open-order snapshot; pending-order coverage may be incomplete",
+        providerType: identity.providerType,
+        providerInstanceId: identity.providerInstanceId,
+        accountId: identity.accountId,
+        environment: startup.tradingMode,
+      })
+    }
     logHistorySyncSuccess({ startup, identity, status })
     return
   }
@@ -207,17 +216,6 @@ export function createStartupExchangeHistorySynchronizer({
     if (!shouldSynchronizeStartupHistory({ symbols })) {
       return
     }
-    const capabilities = resolveHistoryCapabilities({
-      broker: resources.broker,
-    })
-    if (capabilities.missingRequired.length > 0) {
-      logHistorySyncSkipped({
-        startup,
-        identity,
-        reason: `Broker does not declare required canonical history capabilities: ${capabilities.missingRequired.join(", ")}`,
-      })
-      return
-    }
     const dependencies = resolveStartupHistoryDependencies({
       startup,
       createLedgerStoreCoordinator,
@@ -231,6 +229,17 @@ export function createStartupExchangeHistorySynchronizer({
         startup,
         identity,
         reason: dependencies.reason,
+      })
+      return
+    }
+    const capabilities = resolveHistoryCapabilities({
+      broker: resources.broker,
+    })
+    if (capabilities.missingRequired.length > 0) {
+      logHistorySyncSkipped({
+        startup,
+        identity,
+        reason: `Broker does not declare required canonical history capabilities: ${capabilities.missingRequired.join(", ")}`,
       })
       return
     }
