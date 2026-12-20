@@ -489,7 +489,7 @@ test("logs a safe structured failure when startup synchronization throws", async
   const [failure] = fixture.logs.error
   assert.equal(failure.errorName, "AccountHistorySynchronizationError")
   assert.equal(failure.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED")
-  assert.match(failure.errorMessage, /Account history synchronization failed/)
+  assert.match(failure.errorMessage, /Account history synchronization could not complete/)
   assert.equal(
     failure.historyDiagnostics.failures[0].failureStage,
     "STARTUP_HISTORY_SYNCHRONIZATION",
@@ -632,7 +632,7 @@ test("sanitizes generic errors returned in a failed synchronization status", asy
   assert.equal(failure.errorName, "AccountHistorySynchronizationError")
   assert.match(
     failure.errorMessage,
-    /Account history synchronization could not complete/,
+    /Account history synchronization failed for 1 of 1 configured markets/,
   )
   assert.equal(
     failure.historyDiagnostics.failures[0].errorMessage,
