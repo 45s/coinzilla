@@ -12,7 +12,8 @@ export const YOUTUBE_MANAGER_API_BASE_URL = new InjectionToken<string>(
     providedIn: 'root',
     factory: () => {
       const document = inject(DOCUMENT);
-      const localHost = '127.0.0.1';
+      const hostname = document.location?.hostname;
+      const localHost = hostname === 'localhost' ? 'localhost' : '127.0.0.1';
       const configuredPort = document.querySelector('meta[name="harvester-api-port"]')?.getAttribute('content');
       const port = configuredPort && /^\d{1,5}$/.test(configuredPort) && Number(configuredPort) > 0 && Number(configuredPort) <= 65_535
         ? configuredPort
