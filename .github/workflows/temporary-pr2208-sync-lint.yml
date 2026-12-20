@@ -1,0 +1,46 @@
+name: Temporary PR 2208 sync and lint
+
+on:
+  push:
+    branches:
+      - feat/harvester-strategy-health-observability-2202
+
+permissions:
+  contents: write
+
+jobs:
+  sync-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/harvester-strategy-health-observability-2202
+          fetch-depth: 0
+      - name: Rebase onto current develop
+        shell: bash
+        run: |
+          git fetch origin develop
+          git rebase origin/develop
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Apply safe ESLint fixes to changed JavaScript
+        shell: bash
+        run: |
+          mapfile -t FILES < <(git diff --name-only --diff-filter=ACM origin/develop...HEAD -- '*.js' '*.mjs' '*.cjs')
+          if [ "${#FILES[@]}" -gt 0 ]; then
+            pnpm exec eslint --fix "${FILES[@]}" || true
+            git add -- "${FILES[@]}"
+            if ! git diff --cached --quiet; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -m "style(harvester): apply safe ESLint fixes"
+            fi
+          fi
+      - name: Push synchronized branch
+        run: git push --force-with-lease origin HEAD:feat/harvester-strategy-health-observability-2202
