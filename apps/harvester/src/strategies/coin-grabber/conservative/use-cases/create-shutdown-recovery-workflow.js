@@ -29,6 +29,46 @@ function isConservativeOwnedSell({ state, order } = {}) {
   }
 }
 
+function getConservativeRecoverySellCancellationScope({ state, activeSells, symbol } = {}) {
+  const ownerships = activeSells.map((order) => {
+    try {
+      return state.registry.getOwnership?.({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+    } catch {
+      return undefined
+    }
+  })
+  const first = ownerships[0]
+  const sameScope = ownerships.length > 0 &&
+    ownerships.every((ownership) =>
+      ownership?.strategyId === StrategyId.COIN_GRABBER &&
+      ownership.positionId === first?.positionId &&
+      ownership.cycleId === first?.cycleId)
+  if (!sameScope || typeof first?.positionId !== "string" || !first.positionId.trim()) {
+    const error = Object.assign(
+      new Error("Conservative Recovery SELL cancellation requires one canonical strategy/position/cycle ownership scope"),
+      {
+        code: "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED",
+        symbol,
+      },
+    )
+    return {
+      ok: false,
+      error,
+    }
+  }
+  return {
+    ok: true,
+    scope: {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId: first.positionId,
+      cycleId: first.cycleId,
+    },
+  }
+}
+
 function getShutdownRecoveryOrders({ dependencies, symbol, portfolio } = {}) {
   const activeOrdersForSymbol = dependencies.state.registry.orders.filter((order) =>
     order.market.symbol === symbol &&
@@ -415,10 +455,20 @@ async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessme
       assessment,
       canceledStaleSell: false }
   }
+  const cancellationScope = getConservativeRecoverySellCancellationScope({
+    state,
+    activeSells,
+    symbol,
+  })
+  if (!cancellationScope.ok) {
+    return toResult({
+      error: cancellationScope.error,
+    })
+  }
   const cancellation = await cancelAndReconcileRecoverySells({
     symbol,
     marketId: metadata.market.id,
-    strategyId: StrategyId.COIN_GRABBER,
+    ...cancellationScope.scope,
   })
   if (!cancellation?.ok || cancellation.data?.deferred === true) {
     return {
