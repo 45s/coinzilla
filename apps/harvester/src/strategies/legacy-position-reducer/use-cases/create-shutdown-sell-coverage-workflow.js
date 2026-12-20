@@ -295,6 +295,8 @@ async function getLprShutdownSellPlanResult({ dependencies, state, symbol } = {}
   const result = await dependencies.getLegacyPositionReducerSellPlan({
     state,
     symbol,
+    isStopping: () => true,
+    hasBlockingOpenOrdersForSymbol: () => false,
   })
   return result?.ok === true && hasCanonicalLprCoverageSnapshot(result.data?.snapshot)
     ? { data: result.data }
