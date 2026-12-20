@@ -452,47 +452,104 @@ async function persistRebuildRecord({ database, id, record, existing } = {}) {
   }
 }
 
+function validatePreservedPosition({ preservedPosition, scope, symbol } = {}) {
+  if (!preservedPosition) {
+    return
+  }
+  const expectedIdentity = {
+    environment: scope.environment,
+    providerType: scope.providerIdentity.providerType,
+    providerInstanceId: scope.providerIdentity.providerInstanceId,
+    accountId: scope.providerIdentity.accountId,
+    symbol,
+  }
+  for (const [field, expected] of Object.entries(expectedIdentity)) {
+    if (preservedPosition[field] !== expected) {
+      throw new TypeError("Ledger rebuild preserved position does not match its account and market scope")
+    }
+  }
+  if (preservedPosition.marketId !== preservedPosition.market?.id
+    || preservedPosition.market?.symbol !== symbol) {
+    throw new TypeError("Ledger rebuild preserved position market identity is invalid")
+  }
+}
+
+async function persistPreservedPosition({ database, scope, symbol, existing, preservedPosition } = {}) {
+  if (existing || !preservedPosition) {
+    return existing
+  }
+  const preservedId = createPositionId({
+    scope,
+    marketId: preservedPosition.marketId,
+  })
+  await persistPositionRecord({
+    database,
+    collection: POSITION_COLLECTION,
+    record: {
+      ...preservedPosition,
+      id: preservedId,
+    },
+    existing: null,
+  })
+  return database.readOne({
+    collection: POSITION_COLLECTION,
+    id: preservedId,
+  })
+}
+
 async function beginRebuild({ database, input } = {}) {
   const scope = resolveScope({ scope: input.scope })
-  const symbol = assertString({ value: input.symbol, field: "symbol" })
-  const id = createRebuildId({ scope, symbol })
+  const symbol = assertString({
+    value: input.symbol,
+    field: "symbol",
+  })
+  const id = createRebuildId({
+    scope,
+    symbol,
+  })
   const activePositions = await database.readMany({
     collection: POSITION_COLLECTION,
-    query: { filter: { ...scope, symbol } },
+    query: {
+      filter: {
+        ...scope,
+        symbol,
+      },
+    },
   })
   if (activePositions.length > 1) {
     throw new Error("Ledger compact position scope contains more than one active market summary")
   }
-  let existing = activePositions[0] ?? null
+  const existing = activePositions[0] ?? null
   const preservedPosition = input.preservedPosition ?? null
-  if (preservedPosition) {
-    for (const field of ["environment", "providerType", "providerInstanceId", "accountId", "symbol"]) {
-      const expected = field === "environment" ? scope.environment
-        : field === "providerType" ? scope.providerIdentity.providerType
-          : field === "providerInstanceId" ? scope.providerIdentity.providerInstanceId
-            : field === "accountId" ? scope.providerIdentity.accountId : symbol
-      if (preservedPosition[field] !== expected) {
-        throw new TypeError("Ledger rebuild preserved position does not match its account and market scope")
-      }
-    }
-    if (preservedPosition.marketId !== preservedPosition.market?.id
-      || preservedPosition.market?.symbol !== symbol) {
-      throw new TypeError("Ledger rebuild preserved position market identity is invalid")
-    }
-  }
-  if (!existing && preservedPosition) {
-    const preservedId = createPositionId({ scope, marketId: preservedPosition.marketId })
-    await persistPositionRecord({
-      database,
-      collection: POSITION_COLLECTION,
-      record: { ...preservedPosition, id: preservedId },
-      existing: null,
-    })
-    existing = await database.readOne({ collection: POSITION_COLLECTION, id: preservedId })
-  }
-  const seedPosition = preservedPosition ?? existing
-  const record = createRebuildRecord({ id, scope, symbol, input, existing: seedPosition })
-  return persistRebuildRecord({ database, id, record, existing: await database.readOne({ collection: REBUILD_COLLECTION, id }) })
+  validatePreservedPosition({
+    preservedPosition,
+    scope,
+    symbol,
+  })
+  const seedPosition = await persistPreservedPosition({
+    database,
+    scope,
+    symbol,
+    existing,
+    preservedPosition,
+  })
+  const record = createRebuildRecord({
+    id,
+    scope,
+    symbol,
+    input,
+    existing: preservedPosition ?? seedPosition,
+  })
+  const existingRebuild = await database.readOne({
+    collection: REBUILD_COLLECTION,
+    id,
+  })
+  return persistRebuildRecord({
+    database,
+    id,
+    record,
+    existing: existingRebuild,
+  })
 }
 
 async function updateActiveCoverage({ database, scope, symbol, input } = {}) {
