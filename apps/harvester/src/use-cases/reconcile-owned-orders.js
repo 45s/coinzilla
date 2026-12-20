@@ -76,12 +76,18 @@ function validateOwnedOrderSnapshotParity({
   snapshots,
   requestedSymbols = null,
   requestedClientOrderIds = null,
+  initialRegistryClientOrderIds = null,
 }) {
   const snapshotOrderIds = new Set(snapshots.map(({ ownedOrder }) => ownedOrder.brokerOrderId))
   const currentOrders = context.state.registry.orders.filter((order) =>
     (requestedSymbols === null || requestedSymbols.has(order.market.symbol)) &&
     (requestedClientOrderIds === null || requestedClientOrderIds.has(order.clientOrderId)))
-  for (const currentOrder of currentOrders) {
+  const newlyAddedOrders = initialRegistryClientOrderIds === null
+    ? []
+    : context.state.registry.orders.filter((order) =>
+      (requestedSymbols === null || requestedSymbols.has(order.market.symbol)) &&
+      !initialRegistryClientOrderIds.has(order.clientOrderId))
+  for (const currentOrder of [...currentOrders, ...newlyAddedOrders]) {
     validateCurrentOrderSnapshotIdentity({
       context,
       currentOrder,
@@ -443,6 +449,7 @@ export async function applyOwnedOrderSnapshots({
   recoveryMode,
   requestedSymbols = null,
   requestedClientOrderIds = null,
+  initialRegistryClientOrderIds = null,
 }) {
   const [firstSymbol] = symbols
   context.affectedSymbol = firstSymbol
@@ -452,6 +459,7 @@ export async function applyOwnedOrderSnapshots({
       snapshots,
       requestedSymbols,
       requestedClientOrderIds,
+      initialRegistryClientOrderIds,
     })
     const result = await applyOwnedOrderSnapshotTransitions({
       context,
@@ -689,6 +697,7 @@ async function collectAndApplyOwnedOrderSnapshots({
   beforeApply,
   requestedSymbols,
   requestedClientOrderIds,
+  initialRegistryClientOrderIds,
 }) {
   let snapshots
   try {
@@ -721,6 +730,7 @@ async function collectAndApplyOwnedOrderSnapshots({
       recoveryMode,
       requestedSymbols,
       requestedClientOrderIds,
+      initialRegistryClientOrderIds,
     }),
   })
 }
@@ -779,6 +789,7 @@ function reconcileCollectedOwnedOrderSnapshots({
   requestedSymbols,
   recoveryMode,
   beforeApply,
+  initialRegistryClientOrderIds,
 } = {}) {
   const symbols = [...new Set(ownedOrders.map((order) => order.market.symbol))]
   if (ownedOrders.length === 0) {
@@ -795,6 +806,7 @@ function reconcileCollectedOwnedOrderSnapshots({
     symbols,
     requestedSymbols,
     requestedClientOrderIds: new Set(ownedOrders.map((order) => order.clientOrderId)),
+    initialRegistryClientOrderIds,
     recoveryMode,
     beforeApply,
   })
@@ -825,6 +837,12 @@ export async function reconcileOwnedOrdersTransition({ context, options }) {
           strategyId: options.strategyId,
           activeOnly: options.activeOnly === true,
         }),
+        initialRegistryClientOrderIds: new Set(
+          context.state.registry.orders
+            .filter((order) =>
+              requestedSymbols === null || requestedSymbols.has(order.market.symbol))
+            .map((order) => order.clientOrderId),
+        ),
       },
     }),
   })
@@ -859,6 +877,7 @@ export async function reconcileOwnedOrdersTransition({ context, options }) {
     requestedSymbols,
     recoveryMode: options.recoveryMode === undefined ? false : options.recoveryMode,
     beforeApply: options.beforeApply,
+    initialRegistryClientOrderIds: initialOrdersResult.data.initialRegistryClientOrderIds,
   })
 }
 
