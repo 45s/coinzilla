@@ -4,6 +4,7 @@ import { evaluateLegacyPositionReducerSellDecision } from "../../../../src/strat
 import {
   createLegacyPositionReducerHarvesterOptions,
   executeLegacyPositionReducerHarvesterRuntimeScenario,
+  executeLegacyPositionReducerHarvesterNoActionRuntimeScenario,
   applyLegacyPositionReducerProductionGraphEvent,
   captureLegacyPositionReducerProductionGraphEvidence,
   evaluateLegacyPositionReducerProductionGraphGuard,
@@ -266,6 +267,11 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
         modulePath: "./unknown-sell-reconciliation.js",
         exportName: "executeUnknownSellReconciliationScenario",
       }),
+    },
+    {
+      executorId: "legacy-position-reducer.production-runtime-no-action",
+      createHarvesterOptions: createLegacyPositionReducerHarvesterOptions,
+      execute: executeLegacyPositionReducerHarvesterNoActionRuntimeScenario,
     },
     {
       executorId: "recovery-seller.production-runtime",

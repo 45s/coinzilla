@@ -394,9 +394,11 @@ test("builds the runtime snapshot from canonical market, account and stop state"
 
 test("does not submit when an owned active order is awaiting reconciliation", async () => {
   let checkedSymbol
+  let checkedStrategyId
   const runtime = createRuntime({
-    hasBlockingOpenOrdersForSymbol: ({ symbol: requestedSymbol }) => {
+    hasBlockingOpenOrdersForSymbol: ({ symbol: requestedSymbol, strategyId }) => {
       checkedSymbol = requestedSymbol
+      checkedStrategyId = strategyId
       return true
     },
   })
@@ -408,6 +410,8 @@ test("does not submit when an owned active order is awaiting reconciliation", as
     "A new LPR order must not be submitted while an owned active order is awaiting reconciliation.")
   assert.equal(checkedSymbol, symbol,
     "The runtime must check unresolved owned orders for the exact market being evaluated.")
+  assert.equal(checkedStrategyId, StrategyId.LEGACY_POSITION_REDUCER,
+    "The LPR runtime must select the LPR-specific external-order policy instead of inheriting the Conservative policy.")
   assert.equal(snapshotInput.strategyStopped, false)
   assert.equal(snapshotInput.marketPaused, false)
   assert.equal(snapshotInput.reconciliationComplete, false)

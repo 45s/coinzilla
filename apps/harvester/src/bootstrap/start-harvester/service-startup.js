@@ -277,12 +277,15 @@ function resolveStrategyMarketDataPairs({
   hasUnownedOpenOrdersForSymbol,
   logger,
 } = {}) {
-  const marketDataSubscriptionSymbols = new Set(
-    strategyPolicy.getMarketDataSubscriptionSymbols({
+  const marketDataSubscriptionSymbols = new Set([
+    ...strategyPolicy.getMarketDataSubscriptionSymbols({
       pairs,
       hasUnownedOpenOrdersForSymbol,
     }),
-  )
+    ...executionRoutes
+      .filter((route) => route.strategyId === StrategyId.LEGACY_POSITION_REDUCER)
+      .map((route) => route.symbol),
+  ])
   const strategyIdsBySymbol = new Map()
   for (const route of executionRoutes) {
     const strategyIds = strategyIdsBySymbol.get(route.symbol) ?? new Set()

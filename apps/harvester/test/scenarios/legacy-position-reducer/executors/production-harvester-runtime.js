@@ -1,6 +1,7 @@
 import { createLegacyPositionReducerHarvesterRuntimeOptions } from "./production-harvester-runtime-ports.js"
 import {
   executeLegacyPositionReducerHarvesterScenario,
+  executeLegacyPositionReducerHarvesterNoActionScenario,
   applyLegacyPositionReducerProductionGraphEvent,
   captureLegacyPositionReducerProductionGraphEvidence,
   evaluateLegacyPositionReducerProductionGraphGuard,
@@ -22,4 +23,8 @@ export {
   applyLegacyPositionReducerProductionGraphEvent,
   captureLegacyPositionReducerProductionGraphEvidence,
   evaluateLegacyPositionReducerProductionGraphGuard,
+}
+
+export function executeLegacyPositionReducerHarvesterNoActionRuntimeScenario(request) {
+  return executeLegacyPositionReducerHarvesterNoActionScenario(request)
 }

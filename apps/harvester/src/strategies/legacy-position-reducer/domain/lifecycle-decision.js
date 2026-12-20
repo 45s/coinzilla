@@ -24,7 +24,20 @@ function isNonEmptyString(value) {
   return typeof value === "string" && value.trim().length > 0
 }
 
-function validateOrderIdentity({ outcome, orderIdentity }) {
+function isIdentityFreeReconciliationWait({ outcome, reasonCode, orderIdentity }) {
+  return outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT &&
+    reasonCode === "RECONCILIATION_INCOMPLETE" &&
+    orderIdentity === undefined
+}
+
+function validateOrderIdentity({ outcome, reasonCode, orderIdentity }) {
+  if (isIdentityFreeReconciliationWait({
+    outcome,
+    reasonCode,
+    orderIdentity,
+  })) {
+    return undefined
+  }
   if (outcome !== LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT &&
       outcome !== LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.RECONCILE) {
     if (orderIdentity !== undefined) {
@@ -68,12 +81,23 @@ function isValidLifecycleDecision(decision) {
   try {
     const orderIdentity = validateOrderIdentity({
       outcome: decision.outcome,
+      reasonCode: decision.reasonCode,
       orderIdentity: decision.orderIdentity,
     })
-    return decision.outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT ||
+    if (isIdentityFreeReconciliationWait({
+      outcome: decision.outcome,
+      reasonCode: decision.reasonCode,
+      orderIdentity: decision.orderIdentity,
+    })) {
+      return true
+    }
+    if (
+      decision.outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT ||
       decision.outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.RECONCILE
-      ? orderIdentity !== undefined
-      : true
+    ) {
+      return orderIdentity !== undefined
+    }
+    return true
   } catch {
     return false
   }
@@ -83,13 +107,14 @@ function isValidLifecycleDecision(decision) {
  * Create one immutable, deterministic LPR lifecycle outcome.
  *
  * - SUBMIT: permission to hand one eligible new order intent to the shared engine.
- * - WAIT: an acknowledged, known active order remains untouched pending its next update.
+ * - WAIT: no new trading action until an acknowledged active order updates or account reconciliation completes.
  * - BLOCK: no new trading action is permitted for this evaluation.
  * - RECONCILE: only non-trading reconciliation of an existing order may continue.
  *
- * WAIT requires both client and broker order identities. RECONCILE always
- * requires the original client identity and accepts a broker identity when
- * one is known.
+ * WAIT for an existing order requires both client and broker identities.
+ * WAIT / RECONCILIATION_INCOMPLETE has no order identity because it waits for
+ * account reconciliation, not for an owned order. RECONCILE always requires
+ * the original client identity and accepts a broker identity when one is known.
  *
  * @param {object} input
  * @param {"SUBMIT"|"WAIT"|"BLOCK"|"RECONCILE"} input.outcome Lifecycle outcome.
@@ -116,6 +141,7 @@ export function createLegacyPositionReducerLifecycleDecision({
 
   const validatedOrderIdentity = validateOrderIdentity({
     outcome,
+    reasonCode,
     orderIdentity,
   })
   return Object.freeze({

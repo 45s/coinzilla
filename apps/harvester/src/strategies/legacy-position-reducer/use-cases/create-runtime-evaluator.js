@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
@@ -69,7 +70,10 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     symbol,
   })
   const reconciliationComplete =
-    hasBlockingOpenOrdersForSymbol({ symbol }) === false &&
+    hasBlockingOpenOrdersForSymbol({
+      symbol,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }) === false &&
     isMarketPriceFresh(marketPrice) === true &&
     state.requiresReconciliation !== true &&
     state.safetyHaltRequired !== true &&
