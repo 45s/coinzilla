@@ -2336,14 +2336,7 @@ function createHistoryCursorFailureOrder() {
 
 function createHistoryCursorFailureFixture({ calls } = {}) {
   const broker = createBroker(calls)
-  broker.capabilities = {
-    getStatus: ({ type }) => [
-      "READ_CANONICAL_ORDER_HISTORY",
-      "READ_CANONICAL_ORDER",
-      "READ_OPEN_ORDERS",
-      "READ_FILLS",
-    ].includes(type) ? "SUPPORTED" : "UNKNOWN",
-  }
+  broker.capabilities = createBinanceCapabilities()
   configureStartupHistoryBroker({
     broker,
     calls,
