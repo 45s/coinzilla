@@ -19,7 +19,11 @@ function getActiveLegacyPositionReducerSells({ state, symbol, marketId } = {}) {
     state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
-    })?.strategyId === StrategyId.LEGACY_POSITION_REDUCER)
+    })?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
+    state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })?.purpose === "RECOVERY_SELL")
 }
 
 function createCoverageFailure({ symbol, code, message, cause } = {}) {
