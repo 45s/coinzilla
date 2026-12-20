@@ -11,10 +11,9 @@ function requireIdentifier({ value, field }) {
 
 function validateBroker({ broker } = {}) {
   if (typeof broker?.getCanonicalOrderHistory !== "function"
-    || typeof broker?.getOpenOrders !== "function"
     || typeof broker?.getCanonicalOrder !== "function"
     || typeof broker?.getFills !== "function") {
-    throw new TypeError("Account history synchronization requires canonical order history, current open-order, canonical order lookup and fill-history readers")
+    throw new TypeError("Account history synchronization requires canonical order history, canonical order lookup and fill-history readers")
   }
 }
 
@@ -81,6 +80,9 @@ function validatePagination({ limit, requestDelayMs, sleep, now } = {}) {
 export function validateOptions(input) {
   if (input.forceRebuild !== undefined && typeof input.forceRebuild !== "boolean") {
     throw new TypeError("Account history forceRebuild must be a boolean")
+  }
+  if (input.skipOpenOrdersSnapshot !== undefined && typeof input.skipOpenOrdersSnapshot !== "boolean") {
+    throw new TypeError("Account history skipOpenOrdersSnapshot must be a boolean")
   }
   validateBroker(input)
   validateSymbols(input)
