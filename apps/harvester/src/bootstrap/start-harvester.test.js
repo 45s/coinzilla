@@ -17,6 +17,8 @@ import {
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createLedgerHistoryRepositories } from "../ledger/infrastructure/ledger-history-repositories.js"
+import { createLedgerExecutionRepository } from "../ledger/infrastructure/ledger-execution-repository.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
@@ -2217,28 +2219,87 @@ function configureStartupHistoryBroker({ broker, calls }) {
   }
 }
 
-function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
+function createFakeLedgerDatabase() {
+  const collections = new Map()
+  function recordsFor(collection) {
+    if (!collections.has(collection)) {
+      collections.set(collection, new Map())
+    }
+    return collections.get(collection)
+  }
   return {
-    orderRepository: {
-      upsertHistorical: async (record) => persistedOrders.push(record),
-      findByExchangeOrderIdentity: async () => null,
-      getOldestPendingOrderId: async () => null,
+    async create({ collection, record }) {
+      const records = recordsFor(collection)
+      if (records.has(record.id)) {
+        const error = new Error("Duplicate record")
+        error.code = "DB_RECORD_CONFLICT"
+        throw error
+      }
+      records.set(record.id, structuredClone(record))
+      return structuredClone(record)
     },
-    fillRepository: {
-      upsert: async (input) => persistedFills.push(input),
+    async readOne({ collection, id }) {
+      const record = recordsFor(collection).get(id)
+      return record === undefined ? null : structuredClone(record)
     },
-    historySyncCursorRepository: {
-      get: async () => ({
-        lastOrderId: null,
-        lastTradeId: null,
-      }),
-      saveOrderCursor: async () => {},
-      saveTradeCursor: async () => {},
-      beginHistoryReconciliation: async () => {},
-      markHistoryReconciled: async () => {},
+    async readMany({ collection, query = {} }) {
+      let records = [...recordsFor(collection).values()]
+      for (const [field, value] of Object.entries(query.filter ?? {})) {
+        records = records.filter((record) => record[field] === value)
+      }
+      return records.map((record) => structuredClone(record))
+    },
+    async update({ collection, id, changes }) {
+      const records = recordsFor(collection)
+      const current = records.get(id)
+      if (!current) {
+        return null
+      }
+      const updated = {
+        ...current,
+        ...structuredClone(changes),
+        id,
+      }
+      records.set(id, updated)
+      return structuredClone(updated)
+    },
+    async delete({ collection, id }) {
+      return recordsFor(collection).delete(id)
+    },
+    collections,
+  }
+}
+
+function createStartupLedgerPersistence({ database, failOrderCursorForSymbol } = {}) {
+  const repositories = createLedgerHistoryRepositories({ database })
+  const cursorRepository = {
+    ...repositories.cursorRepository,
+    async saveOrderCursor(input) {
+      if (input.symbol === failOrderCursorForSymbol) {
+        const error = new Error("simulated cursor write failure")
+        error.code = "HARVESTER_HISTORY_CURSOR_WRITE_FAILED"
+        throw error
+      }
+      return repositories.cursorRepository.saveOrderCursor(input)
+    },
+  }
+  return {
+    available: true,
+    databaseName: "startup-ledger",
+    positionRepository: repositories.positionRepository,
+    orderRepository: repositories.orderRepository,
+    cursorRepository,
+    executionRepository: createLedgerExecutionRepository({ database }),
+    async getStorageStatus() {
+      return {
+        state: "connected",
+        configured: true,
+        provider: "mongodb",
+      }
     },
   }
 }
+
 
 function createHistoryCursorFailureOrder() {
   const metadata = createMarketMetadata("BTCUSDT")
@@ -2285,24 +2346,15 @@ function createHistoryCursorFailureFixture({ calls } = {}) {
       data: symbol === "BTCUSDT" ? [historicalOrder] : [],
     }
   }
-  const persistedOrders = []
-  const persistedFills = []
-  const orderHistoryPersistence = createStartupHistoryPersistence({
-    persistedOrders,
-    persistedFills,
+  const database = createFakeLedgerDatabase()
+  const ledgerPersistence = createStartupLedgerPersistence({
+    database,
+    failOrderCursorForSymbol: "BTCUSDT",
   })
-  const cursorError = new Error("simulated cursor write failure")
-  cursorError.code = "HARVESTER_HISTORY_CURSOR_WRITE_FAILED"
-  orderHistoryPersistence.historySyncCursorRepository.saveOrderCursor = async ({ symbol }) => {
-    if (symbol === "BTCUSDT") {
-      throw cursorError
-    }
-  }
   return {
     broker,
-    orderHistoryPersistence,
-    persistedOrders,
-    persistedFills,
+    database,
+    ledgerPersistence,
   }
 }
 
