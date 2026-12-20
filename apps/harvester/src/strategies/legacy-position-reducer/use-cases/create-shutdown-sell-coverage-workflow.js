@@ -8,9 +8,10 @@ const TERMINAL_ORDER_STATUSES = new Set([
   "REJECTED",
 ])
 
-function getActiveLprRecoverySells({ snapshot } = {}) {
+function getActiveLprRecoverySells({ snapshot, symbol } = {}) {
   return (snapshot?.activeOrders ?? []).filter((order) =>
     order.side === "SELL" &&
+    order.market?.symbol === symbol &&
     !TERMINAL_ORDER_STATUSES.has(order.status) &&
     order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     order.ownership?.purpose === "RECOVERY_SELL")
@@ -115,7 +116,10 @@ function createInventoryFailure({ symbol, code, message } = {}) {
 }
 
 function getRefreshedLprCoverageInventory({ snapshot, symbol } = {}) {
-  const activeSells = getActiveLprRecoverySells({ snapshot })
+  const activeSells = getActiveLprRecoverySells({
+    snapshot,
+    symbol,
+  })
   const quantity = snapshot?.recoveryPosition?.quantity ?? "0"
   if (compareDecimal({
     left: quantity,
