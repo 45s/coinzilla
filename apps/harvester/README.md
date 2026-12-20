@@ -51,8 +51,10 @@ Tests:
 ```sh
 pnpm --filter @coinzilla/harvester test
 pnpm --filter @coinzilla/harvester test:coverage
+pnpm --filter @coinzilla/harvester test:targeted
 ```
 
+The full `test` and `test:coverage` commands discover both package integration tests under `test/` and source-level unit tests under `src/`. `test:targeted` runs the curated critical regression manifest one file at a time with an individual timeout.
 The offline DOGE/ZRO Conservative runtime replay and its simulated Binance harness live in [`test/replays/`](./test/replays/). They exercise the real Harvester composition without connecting to Binance or placing exchange orders.
 
 The ADR-0001 Step 7 offline market audit is available through `pnpm --filter @coinzilla/harvester recovery:market -- --context ./recovery-evidence/linkusdt.json`. Audit-only is the default; `--confirm` explicitly appends an operational record to the Operational State Store and requires an already initialized store. The command does not connect to Binance, place/cancel orders, or enable startup restoration. See the [recovery operator guide](./docs/recovery/README.md) for the evidence schema and safety contract.

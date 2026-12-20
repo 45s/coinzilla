@@ -124,7 +124,7 @@ The Harvester regression suite keeps the persistence boundaries independently te
 - `src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js` — startup capability and persistence-store composition. `test/main.test.js` also verifies that enabling local SQLite history preserves the normal TESTNET startup path without a disabled-profile diagnostic. It verifies fallback from empty execution/market-symbol projections to configured strategy pair keys, including disabled markets.
 - `src/ledger/use-cases/synchronize-ledger.test.js` — durable status, best-effort progress and per-market failure isolation.
 
-These files are included in Harvester's configured targeted regression manifest and run again as part of the full Harvester unit and coverage workflows. The authoritative critical behavior/test mapping and per-module coverage floors are maintained in `docs/critical-behaviors.json`.
+The full `test` and `test:coverage` commands discover both `test/` and `src/` test files; the configured `test:targeted` manifest also runs the critical regression files one at a time. These files are included in Harvester's configured targeted regression manifest and run again as part of the full Harvester unit and coverage workflows. The authoritative critical behavior/test mapping and per-module coverage floors are maintained in `docs/critical-behaviors.json`.
 
 ## Accounting read model
 
