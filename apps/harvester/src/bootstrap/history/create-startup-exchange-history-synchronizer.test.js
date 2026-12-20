@@ -248,6 +248,25 @@ test("passes canonical broker, account, market and compact-store dependencies to
   assert.equal(fixture.logs.info[0].ordersObserved, 4)
 })
 
+test("treats an already-running account synchronization as a benign startup outcome", async () => {
+  const fixture = createHistoryFixture()
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => ({
+        status: "already_running",
+        runId: "existing-run",
+      }),
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(fixture.logs.error.length, 0)
+  assert.match(fixture.logs.info[0].message, /already-running account sync/)
+  assert.equal(fixture.logs.info[0].runId, "existing-run")
+})
+
 test("logs structured partial history failures without blocking runtime startup", async () => {
   const fixture = createHistoryFixture()
   const { create } = createAvailableCoordinator()
