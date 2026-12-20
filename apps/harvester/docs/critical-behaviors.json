@@ -5662,6 +5662,11 @@
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "replays a page after an order write failure without advancing its durable cursor",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "resumes from durable per-market cursors without re-persisting prior pages",
+          "kind": "normal"
         }
       ]
     }
