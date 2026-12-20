@@ -98,7 +98,7 @@ Before broker acknowledgement, use the opaque clientOrderId only as a submission
 
 Follow the authoritative [Harvester architecture](./docs/architecture.md) for use-case factories, ports, adapters, bootstrap composition, and dependency direction. Reuse existing entity and broker contracts; do not introduce parallel domain models or adapter-specific details into strategy/domain code.
 
-- YouTube Manager owns a dedicated SQLite database and persistence lifecycle under `src/youtube-manager/`; never pass or reuse the trading-history database, and never gate YouTube persistence on `components.localTradingHistory.enabled`. Keep its migrations, backup/restore, startup and shutdown independent from trading-history and Ledger persistence.
+- YouTube Manager owns a dedicated SQLite database and persistence lifecycle under `src/youtube-manager/`; never pass or reuse the trading-history database, and never gate YouTube persistence on `components.localTradingHistory.enabled`. Keep its migrations, startup and shutdown independent from trading-history and Ledger persistence.
 - Dependency direction is enforced by `test/architecture/layer-dependency-direction.test.js`: Domain depends only on Domain; Application/use-cases may depend on Domain and Application contracts but not Infrastructure or Bootstrap; Infrastructure may depend inward but not on Bootstrap; Bootstrap and the `src/index.js` entrypoint are composition roots. Pass OS identity verification, Operational State projection, broker I/O, and other concrete effects through injected ports. Do not add allowlist exceptions; fix the owning boundary or update the documented layer model and fitness test together.
 
 ## Logging

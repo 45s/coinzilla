@@ -506,9 +506,7 @@ Configure the optional feature only when needed:
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: optional Google OAuth client credentials. The default callback is `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`; override only with an exact loopback callback on `HARVESTER_API_PORT`.
 - `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: comma-separated exact loopback Dashboard origins; defaults to `http://127.0.0.1:4200,http://localhost:4200`.
 - `YOUTUBE_MANAGER_DATABASE_PATH`: optional absolute path override for the dedicated YouTube SQLite file (default `data/youtube-manager/youtube-manager.db`).
-- `YOUTUBE_MANAGER_BACKUP_DIRECTORY`, `YOUTUBE_MANAGER_BACKUP_RETENTION` and `YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS`: optional encrypted YouTube-only backup location, retention and schedule.
-
-The feature owns its dedicated SQLite connection and backup scheduler; Harvester closes both with the API lifecycle. Encrypted backups contain only the YouTube Manager database and never include trading-history or Ledger records. Restore creates a separate YouTube database file; it must not overwrite the trading-history database.
+The feature creates and migrates its dedicated SQLite database automatically at startup, stores encrypted OAuth credentials and application records through its repositories, and closes its database connection during API shutdown. No backup/restore commands or manual database scripts are required for normal operation.
 
 Manual encrypted backup and offline restore are available through the Harvester workspace:
 
