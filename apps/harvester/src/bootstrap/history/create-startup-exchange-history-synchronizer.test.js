@@ -91,7 +91,14 @@ function createAvailableCoordinator() {
     missingRequiredStores: [],
     executionRepository: { name: "execution" },
     orderRepository: { name: "orders" },
-    cursorRepository: { name: "cursors" },
+    cursorRepository: {
+      name: "cursors",
+      get: async () => ({}),
+      saveOrderCursor: async () => null,
+      saveTradeCursor: async () => null,
+      beginHistoryReconciliation: async () => null,
+      markHistoryReconciled: async () => null,
+    },
     positionRepositories: [{ name: "positions" }],
   }
   return {
@@ -182,6 +189,27 @@ test("skips providers that do not declare canonical history capabilities", async
 
   assert.equal(calls, 0, "Unsupported broker capabilities must be skipped before persistence or history access.")
   assert.match(fixture.logs.warn[0].reason, /READ_CANONICAL_ORDER_HISTORY/)
+})
+
+test("skips history synchronization when cursor reconciliation methods are missing", async () => {
+  let calls = 0
+  const fixture = createHistoryFixture()
+  const { coordinator } = createAvailableCoordinator()
+  delete coordinator.cursorRepository.markHistoryReconciled
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => {
+        calls += 1
+        return createCompletedStatus()
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(calls, 0, "Startup must not admit synchronization without the complete durable cursor contract.")
+  assert.match(fixture.logs.warn[0].reason, /markHistoryReconciled/)
 })
 
 test("warns and skips when no required compact Ledger store is available", async () => {

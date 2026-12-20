@@ -328,6 +328,7 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     forceRebuild: input.forceRebuild === true,
     skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
   })
+  state.orderMarketsQueried.push(symbol)
   await synchronizeMarketFillsAfterOrderCursor({
     input,
     symbol,
@@ -335,13 +336,12 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     orderCursor,
     state,
   })
+  state.fillMarketsQueried.push(symbol)
   await completeMarketHistoryReconciliation({
     input,
     symbol,
     state,
   })
-  state.orderMarketsQueried.push(symbol)
-  state.fillMarketsQueried.push(symbol)
 }
 
 function createMarketFailureCheckpoint({ state } = {}) {

@@ -5754,7 +5754,8 @@
         "src/bootstrap/history/create-startup-exchange-history-synchronizer.js",
         "src/use-cases/synchronize-account-history/sync-orders.js",
         "src/use-cases/synchronize-account-history/sync-acc-history.js",
-        "src/use-cases/synchronize-account-history/account-history-synchronization-error.js"
+        "src/use-cases/synchronize-account-history/account-history-synchronization-error.js",
+        "src/ledger/application/ports/ledger-history-cursor-repository.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,

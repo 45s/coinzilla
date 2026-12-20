@@ -1,5 +1,6 @@
 import { resolveBrokerHistoryCapabilities } from "../../use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
 import { AccountHistorySynchronizationError } from "../../use-cases/synchronize-account-history/account-history-synchronization-error.js"
+import { assertLedgerHistoryCursorRepository } from "../../ledger/application/ports/ledger-history-cursor-repository.js"
 
 function shouldSynchronizeStartupHistory({ symbols } = {}) {
   return Array.isArray(symbols) && symbols.length > 0
@@ -153,6 +154,16 @@ async function createStartupHistorySynchronization({ startup, identity, dependen
       identity,
       reason: "Required compact Ledger persistence is unavailable",
       missingRequiredStores: storeCoordinator.missingRequiredStores,
+    })
+    return null
+  }
+  try {
+    assertLedgerHistoryCursorRepository({ repository: storeCoordinator.cursorRepository })
+  } catch (error) {
+    logHistorySyncSkipped({
+      startup,
+      identity,
+      reason: error.message,
     })
     return null
   }

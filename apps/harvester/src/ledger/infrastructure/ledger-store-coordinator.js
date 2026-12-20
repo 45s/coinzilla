@@ -135,6 +135,7 @@ async function beginCompositeHistoryReconciliation({ positionRepositories, curso
 }
 
 async function markCompositeHistoryReconciled({ positionRepositories, cursorRepositories, input } = {}) {
+  const version = input.version ?? 1
   const updatedAt = input.updatedAt ?? new Date().toISOString()
   const scope = createReconciliationScope(input)
   await writeToAllStores({
@@ -156,6 +157,7 @@ async function markCompositeHistoryReconciled({ positionRepositories, cursorRepo
     operation: "markHistoryReconciled",
     input: {
       ...input,
+      version,
       updatedAt,
     },
   })

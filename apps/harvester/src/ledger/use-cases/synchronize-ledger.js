@@ -43,7 +43,7 @@ function validateBrokerHistoryReaders({ broker } = {}) {
   ]
   const hasAllReaders = requiredMethods.every((method) => typeof broker?.[method] === "function")
   if (!hasAllReaders) {
-    throw new TypeError("Ledger synchronization requires canonical broker order-history, order-lookup and fill readers; current open-order snapshots are optional")
+    throw new TypeError("Ledger synchronization requires canonical broker order and fill readers (order-history and order-lookup); current open-order snapshots are optional")
   }
 }
 
