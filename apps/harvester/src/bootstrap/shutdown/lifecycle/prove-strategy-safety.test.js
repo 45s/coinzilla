@@ -261,6 +261,36 @@ test("does not skip owned-order terminality when strategy trading is disabled", 
   assert.deepEqual(calls, ["cancel-buys", "cancel-sells", "reconcile"])
 })
 
+test("preserves a covered active owned Recovery SELL during final shutdown proof", async () => {
+  const order = {
+    clientOrderId: "covered-recovery-sell",
+    brokerOrderId: "exchange-covered-recovery-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "DOGEUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      { strategyId: "CONSERVATIVE", purpose: "RECOVERY_SELL" },
+    ]]),
+  })
+  let sellCancellationCalls = 0
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    sellCancellationCalls += 1
+    return { ok: true }
+  }
+
+  await assert.doesNotReject(
+    proveStrategySafety(context),
+    "A strategy-approved covered Recovery SELL must not prevent safe shutdown.",
+  )
+
+  assert.equal(sellCancellationCalls, 0, "The final shutdown sweep must not cancel a valid resting SELL.")
+  assert.equal(order.status, "OPEN", "A covered Recovery SELL must remain resting after shutdown proof.")
+})
+
 test("rejects shutdown when any strategy-owned SELL remains OPEN after participant proof", async () => {
   const order = {
     clientOrderId: "owned-sell-client",
