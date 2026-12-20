@@ -140,10 +140,12 @@ function createLegacyPositionReducerShutdownCoverageDependencies({
     state,
     symbols = getLegacyPositionReducerShutdownSymbols(),
     runTransition,
+    reconcileOwnedOrders,
   } = {}) => workflow.audit({
     state,
     symbols,
     runTransition,
+    reconcileOwnedOrders,
   })
   return {
     getLegacyPositionReducerShutdownSymbols,
