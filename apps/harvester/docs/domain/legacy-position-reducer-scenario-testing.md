@@ -3112,3 +3112,6 @@ The effective external-order policy is selected per strategy and market. An expl
 This HSR scenario uses the operator-maintained ADAUSDT LPR pair values and token precision, plus a deterministic offline external open-order snapshot. The scenario explicitly sets the already-supported LPR externalOrdersPolicy to BLOCK, starts the real startHarvester composition, starts the market-data intake, and injects a fresh ADAUSDT price event. It must observe the LPR domain decision BLOCK / RECONCILIATION_INCOMPLETE, the corresponding completed-evaluation outcome and reason, an account-wide open-orders readiness summary of BLOCKED, and zero submitted orders. The external order must remain untouched.
 
 This is a production-composition safety scenario, not evidence of a live trade and not a claim that the operator's current ADA LPR pair explicitly sets BLOCK. Current ADA configuration omits the LPR policy and inherits the shared-market IGNORE policy from Conservative; the separate policy-selection unit test covers that fallback.
+
+
+When a unit test isolates the per-market external-order submission gate, explicitly disable the unrelated shutdown-buy gate and provide a non-stopping runtime. Otherwise the shutdown-only SELL policy correctly defers the request before the external-order callback is reached, and the test does not prove the intended blocker.
