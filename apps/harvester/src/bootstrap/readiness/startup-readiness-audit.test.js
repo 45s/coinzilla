@@ -223,6 +223,44 @@ test("logs per-strategy and strategy-market status with account-wide scope", asy
   assert.deepEqual(globalMarketLog.accountWarnings, ["ACCOUNT_SNAPSHOT_STALE"])
 })
 
+function createStrategyMarketReasonFixture({
+  symbol,
+  receivedCount,
+  evaluationReasonCode,
+  eventDeliveryReasonCode,
+} = {}) {
+  return {
+    strategyId: "coin-grabber",
+    symbol,
+    status: "WAITING",
+    eventDelivery: {
+      receivedCount,
+      reasonCode: eventDeliveryReasonCode,
+    },
+    evaluation: {
+      count: receivedCount,
+      reasonCode: evaluationReasonCode,
+    },
+    decision: {
+      action: null,
+      reasonCode: null,
+    },
+  }
+}
+
+function assertStrategyMarketReasonFallbacks({ logs } = {}) {
+  const marketLog = logs.system.find((record) =>
+    record.message === "[HEALTH] [WAITING] coin-grabber/BTCUSDT")
+  assert.ok(marketLog)
+  assert.equal(marketLog.reasonCode, "MARKET_EVENT_NOT_RECEIVED")
+  const evaluationLog = logs.system.find((record) =>
+    record.message === "[HEALTH] [WAITING] coin-grabber/ETHUSDT")
+  assert.ok(evaluationLog)
+  assert.equal(evaluationLog.reasonCode, "EVALUATION_WAITING")
+  assert.equal(evaluationLog.effectiveStatus, "WAITING")
+  assert.equal(evaluationLog.accountScope, "NOT_REPORTED")
+}
+
 test("falls back to event-delivery reason when strategy decision and evaluation have none", async () => {
   const fixture = createReadinessFixture()
   fixture.report.strategies = [{
@@ -231,60 +269,29 @@ test("falls back to event-delivery reason when strategy decision and evaluation 
     runtime: "INITIALIZED",
     status: "WAITING",
     effectiveStatus: "WAITING",
-    marketCount: 1,
+    marketCount: 2,
     blockers: [],
     warnings: [],
-    markets: [{
-      strategyId: "coin-grabber",
-      symbol: "BTCUSDT",
-      status: "WAITING",
-      effectiveStatus: "WAITING",
-      eventDelivery: {
+    markets: [
+      createStrategyMarketReasonFixture({
+        symbol: "BTCUSDT",
         receivedCount: 0,
-        reasonCode: "MARKET_EVENT_NOT_RECEIVED",
-      },
-      evaluation: {
-        count: 0,
-        reasonCode: null,
-      },
-      decision: {
-        action: null,
-        reasonCode: null,
-      },
-    }, {
-      strategyId: "coin-grabber",
-      symbol: "ETHUSDT",
-      status: "WAITING",
-      eventDelivery: {
+        eventDeliveryReasonCode: "MARKET_EVENT_NOT_RECEIVED",
+      }),
+      createStrategyMarketReasonFixture({
+        symbol: "ETHUSDT",
         receivedCount: 1,
-        reasonCode: "MARKET_EVENT_NOT_RECEIVED",
-      },
-      evaluation: {
-        count: 1,
-        reasonCode: "EVALUATION_WAITING",
-      },
-      decision: {
-        action: null,
-        reasonCode: null,
-      },
-    }],
+        eventDeliveryReasonCode: "MARKET_EVENT_NOT_RECEIVED",
+        evaluationReasonCode: "EVALUATION_WAITING",
+      }),
+    ],
   }]
 
   await runHarvesterStartupReadinessAudit({
     ...fixture,
     createReadinessReport: () => fixture.report,
   })
-
-  const marketLog = fixture.logs.system.find((record) =>
-    record.message === "[HEALTH] [WAITING] coin-grabber/BTCUSDT")
-  assert.ok(marketLog)
-  assert.equal(marketLog.reasonCode, "MARKET_EVENT_NOT_RECEIVED")
-  const evaluationLog = fixture.logs.system.find((record) =>
-    record.message === "[HEALTH] [WAITING] coin-grabber/ETHUSDT")
-  assert.ok(evaluationLog)
-  assert.equal(evaluationLog.reasonCode, "EVALUATION_WAITING")
-  assert.equal(evaluationLog.effectiveStatus, "WAITING")
-  assert.equal(evaluationLog.accountScope, "NOT_REPORTED")
+  assertStrategyMarketReasonFallbacks({ logs: fixture.logs })
 })
 
 test("uses the information logger when no system logger or market snapshot provider exists", async () => {
