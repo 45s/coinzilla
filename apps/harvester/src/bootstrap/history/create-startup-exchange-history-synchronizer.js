@@ -1,10 +1,23 @@
+const REQUIRED_HISTORY_CAPABILITIES = Object.freeze([
+  "READ_CANONICAL_ORDER_HISTORY",
+  "READ_CANONICAL_ORDER",
+  "READ_OPEN_ORDERS",
+  "READ_FILLS",
+])
+
+function resolveMissingHistoryCapabilities({ broker } = {}) {
+  const getStatus = broker?.capabilities?.getStatus
+  return REQUIRED_HISTORY_CAPABILITIES.filter((type) =>
+    typeof getStatus !== "function" || getStatus.call(broker.capabilities, { type }) !== "SUPPORTED")
+}
+
 function shouldSynchronizeStartupHistory({ symbols } = {}) {
   return Array.isArray(symbols) && symbols.length > 0
 }
 
 function logHistorySyncSkipped({ startup, identity, reason, missingRequiredStores = [] } = {}) {
   startup.logger.warn?.({
-    message: "Broker history synchronization skipped because no required compact Ledger store is available",
+    message: "Broker history synchronization skipped because required capabilities or compact Ledger stores are unavailable",
     providerInstanceId: identity?.providerInstanceId,
     environment: startup.tradingMode,
     reason,
@@ -186,6 +199,17 @@ export function createStartupExchangeHistorySynchronizer({
     const identity = startup.providerIdentity ?? portfolio.accountRuntime.identity
     const symbols = startup.executionSymbols
     if (!shouldSynchronizeStartupHistory({ symbols })) {
+      return
+    }
+    const missingCapabilities = resolveMissingHistoryCapabilities({
+      broker: resources.broker,
+    })
+    if (missingCapabilities.length > 0) {
+      logHistorySyncSkipped({
+        startup,
+        identity,
+        reason: `Broker does not declare required canonical history capabilities: ${missingCapabilities.join(", ")}`,
+      })
       return
     }
     const dependencies = resolveStartupHistoryDependencies({
