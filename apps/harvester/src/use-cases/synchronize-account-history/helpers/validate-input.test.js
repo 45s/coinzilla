@@ -173,7 +173,7 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
 })
 
 test("allows brokers without a current open-order snapshot capability", () => {
-  const broker = createValidOptions().broker
+  const { broker } = createValidOptions()
   delete broker.getOpenOrders
   assert.doesNotThrow(
     () => validateOptions(createValidOptions({ broker })),
