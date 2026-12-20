@@ -153,25 +153,12 @@ function createFakeEngineOrderOperations({ calls } = {}) {
     orderOperationInputs,
     getOrders: () => [],
     getOrderOwnership: () => undefined,
-    async cancelOwnedSellsForShutdown() {
-      return { ok: true }
-    },
     async reconcileRecoverySellsForShutdown({ symbols } = {}) {
       calls.push(`recovery:${symbols[0]}`)
       return { ok: true }
     },
     async auditShutdownRecoverySellCoverage({ symbols } = {}) {
       calls.push(`coverage:${symbols[0]}`)
-      return {
-        ok: true,
-        data: {
-          covered: true,
-          findings: [],
-        },
-      }
-    },
-    async auditOwnedSellTerminality({ symbols } = {}) {
-      calls.push(`terminality:${symbols[0]}`)
       return {
         ok: true,
         data: {
