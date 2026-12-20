@@ -5521,6 +5521,11 @@
           "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
           "name": "preserves method-based compatibility when capability metadata is absent",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "treats an already-running account synchronization as a benign startup outcome",
+          "kind": "normal"
         }
       ]
     },
