@@ -264,7 +264,10 @@ async function executeOwnedOrderSweepPass({ tradingEngine, strategyShutdownCoord
   let registryUnresolvedOrders
   let registryReadSucceeded = false
   try {
-    registryUnresolvedOrders = getUnresolvedOwnedOrders({ tradingEngine, strategyShutdownCoordinator })
+    registryUnresolvedOrders = getUnresolvedOwnedOrders({
+      tradingEngine,
+      strategyShutdownCoordinator,
+    })
     registryReadSucceeded = true
   } catch (error) {
     registryUnresolvedOrders = ordersBeforePass
