@@ -37,23 +37,30 @@ function getRemainingSellQuantity({ order } = {}) {
   })
 }
 
-function hasValidSellPlanIdentity({
-  order,
-  ownership,
-  sellDecision,
-} = {}) {
-  const orderIntent = sellDecision?.orderIntent
-  return sellDecision?.decision?.outcome === "SUBMIT" &&
-    Boolean(orderIntent) &&
-    Boolean(order.brokerOrderId) &&
-    ["OPEN", "PARTIALLY_FILLED"].includes(order.status) &&
-    ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
+function hasActiveSellOrderIdentity({ order } = {}) {
+  return Boolean(order?.brokerOrderId) &&
+    ["OPEN", "PARTIALLY_FILLED"].includes(order.status)
+}
+
+function hasRecoverySellOwnership({ ownership } = {}) {
+  return ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     ownership?.purpose === "RECOVERY_SELL" &&
     Boolean(ownership.positionId) &&
-    Boolean(ownership.cycleId) &&
-    typeof orderIntent.quantity === "string" &&
+    Boolean(ownership.cycleId)
+}
+
+function hasCanonicalSellOrderIntent({ orderIntent } = {}) {
+  return typeof orderIntent?.quantity === "string" &&
     typeof orderIntent.price === "string" &&
     typeof orderIntent.type === "string"
+}
+
+function hasValidSellPlanIdentity({ order, ownership, sellDecision } = {}) {
+  const { orderIntent } = sellDecision ?? {}
+  return sellDecision?.decision?.outcome === "SUBMIT" &&
+    hasActiveSellOrderIdentity({ order }) &&
+    hasRecoverySellOwnership({ ownership }) &&
+    hasCanonicalSellOrderIntent({ orderIntent })
 }
 
 function hasExactSellQuantity({ order, orderIntent } = {}) {
@@ -218,19 +225,45 @@ function auditRefreshedLprSellPlan({ symbol, inventory, snapshot, sellDecision }
   })
 }
 
+function getLprShutdownMarketMetadata({ dependencies, symbol } = {}) {
+  const metadata = dependencies.getLegacyPositionReducerMarketMetadata?.({ symbol }) ??
+    dependencies.getCurrentMarketMetadata?.({ symbol })
+  return metadata?.market?.id
+    ? { data: metadata }
+    : {
+      error: createCoverageFailure({
+        symbol,
+        code: "LEGACY_POSITION_REDUCER_SHUTDOWN_MARKET_UNAVAILABLE",
+        message: "LPR shutdown cannot verify SELL coverage without canonical market metadata",
+      }),
+    }
+}
+
+async function getLprShutdownSellPlanResult({ dependencies, state, symbol } = {}) {
+  const result = await dependencies.getLegacyPositionReducerSellPlan({
+    state,
+    symbol,
+  })
+  return result?.ok === true && result.data?.snapshot
+    ? { data: result.data }
+    : {
+      error: createCoverageFailure({
+        symbol,
+        code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNVERIFIED",
+        message: "LPR shutdown could not produce a canonical Recovery SELL plan and refreshed position snapshot",
+        cause: result?.errors?.[0],
+      }),
+    }
+}
+
 async function auditLegacyPositionReducerSellCoverageForSymbol({
   dependencies,
   state,
   symbol,
 } = {}) {
-  const metadata = dependencies.getLegacyPositionReducerMarketMetadata?.({ symbol }) ??
-    dependencies.getCurrentMarketMetadata?.({ symbol })
-  if (!metadata?.market?.id) {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_MARKET_UNAVAILABLE",
-      message: "LPR shutdown cannot verify SELL coverage without canonical market metadata",
-    })
+  const marketResult = getLprShutdownMarketMetadata({ dependencies, symbol })
+  if (marketResult.error) {
+    return marketResult.error
   }
   const refreshFailure = await refreshLprShutdownAccount({
     dependencies,
@@ -239,19 +272,15 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   if (refreshFailure) {
     return refreshFailure
   }
-  const planResult = await dependencies.getLegacyPositionReducerSellPlan({
+  const planResult = await getLprShutdownSellPlanResult({
+    dependencies,
     state,
     symbol,
   })
-  if (planResult?.ok !== true || !planResult.data?.snapshot) {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNVERIFIED",
-      message: "LPR shutdown could not produce a canonical Recovery SELL plan and refreshed position snapshot",
-      cause: planResult?.errors?.[0],
-    })
+  if (planResult.error) {
+    return planResult.error
   }
-  const { snapshot } = planResult.data
+  const { snapshot, sellDecision } = planResult.data
   const inventory = getRefreshedLprCoverageInventory({
     snapshot,
     symbol,
@@ -266,7 +295,7 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
     symbol,
     inventory,
     snapshot,
-    sellDecision: planResult.data.sellDecision,
+    sellDecision,
   })
 }
 
