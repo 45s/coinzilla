@@ -169,7 +169,7 @@ Record identifiers are URL path segments and must be percent-encoded by clients 
 
 ## Real-time WebSocket messages
 
-Connect to `ws://127.0.0.1:4201/api/v1/trading/events` on the same host and port as the local API. The socket is mounted on the existing loopback listener and does not start a second process, database connection, or broker connection.
+Connect to `ws://localhost:4201/api/v1/trading/events` when the Dashboard is served from `localhost`, or `ws://127.0.0.1:4201/api/v1/trading/events` when it is served from the IPv4 address. Use the same hostname and port as the local API to preserve same-site browser behavior. The socket is mounted on the existing dual-loopback listener and does not start a second process, database connection, or broker connection.
 
 ### Live exchange-account snapshots
 
