@@ -33,7 +33,6 @@ function createOwnedRecoveryCoverageState({
   activeOrders,
   positionId = "cg-position",
   ownershipPositionId = "cg-position",
-  cycleId = "cg-cycle",
 } = {}) {
   const ownershipByClientId = new Map([
     ["cg-recovery-sell", {
@@ -80,13 +79,11 @@ function createOwnedRecoveryCoverageHarness({
   cancelAndReconcileRecoverySells = async () => ({ ok: true }),
   positionId,
   ownershipPositionId,
-  cycleId,
 } = {}) {
   const { calls, position, state } = createOwnedRecoveryCoverageState({
     activeOrders,
     positionId,
     ownershipPositionId,
-    cycleId,
   })
   const workflow = createShutdownRecoveryWorkflow({
     runTransition: async ({ task }) => task(),
