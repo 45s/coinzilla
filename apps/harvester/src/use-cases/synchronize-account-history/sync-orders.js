@@ -242,12 +242,10 @@ async function persistOrderPage({ orders, repositories, providerIdentity, enviro
 }
 
 async function persistAndAdvanceOrderPage({
-  page,
   validated,
   repositories,
   providerIdentity,
   environment,
-  symbol,
   now,
   state,
   orderPageCursor,
@@ -345,12 +343,10 @@ async function reconcileOrderHistoryPage({
     requireAnchor,
   })
   const nextOrderId = await persistAndAdvanceOrderPage({
-    page: result.page,
     validated: result.validated,
     repositories,
     providerIdentity,
     environment,
-    symbol,
     now,
     state,
     orderPageCursor: String(orderId),
