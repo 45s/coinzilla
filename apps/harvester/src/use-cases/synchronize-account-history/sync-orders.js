@@ -241,22 +241,6 @@ async function persistOrderPage({ orders, repositories, providerIdentity, enviro
   }
 }
 
-async function saveOrderPageCursor({ page, lastOrderId, repositories, providerIdentity, environment, symbol, now, state, orderPageCursor }) {
-  if (page.length === 0) {
-    return
-  }
-  state.currentHistoryType = "orders"
-  state.currentOperation = "ORDER_CURSOR_SAVE"
-  state.currentPageCursor = orderPageCursor
-  await repositories.cursorRepository.saveOrderCursor({
-    providerIdentity,
-    environment,
-    symbol,
-    lastOrderId: String(lastOrderId),
-    updatedAt: new Date(now()).toISOString(),
-  })
-}
-
 async function persistAndAdvanceOrderPage({
   page,
   validated,
@@ -278,22 +262,11 @@ async function persistAndAdvanceOrderPage({
     orderPageCursor,
   })
   const { lastOrderId } = validated
-  state.currentOperation = "ORDER_CURSOR_SAVE"
+  state.currentOperation = "ORDER_PAGE_COMPLETE"
   state.currentRecordIndex = null
   state.currentBrokerOrderId = null
   state.currentClientOrderId = null
   state.currentTradeId = null
-  await saveOrderPageCursor({
-    page,
-    lastOrderId,
-    repositories,
-    providerIdentity,
-    environment,
-    symbol,
-    now,
-    state,
-    orderPageCursor,
-  })
   await state.onProgress?.(createHistoryDiagnostics({
     state,
     historyPagesComplete: false,
@@ -546,10 +519,14 @@ async function reconcileNextOrderHistoryPage({ historyOptions, cursor, orderId, 
   })
 }
 
-async function completeOrderHistoryScan({ cursor, historyOptions } = {}) {
-  return fetchCurrentOpenOrders({
+async function completeOrderHistoryScan({ cursor, lastOrderId, historyOptions } = {}) {
+  await fetchCurrentOpenOrders({
     ...historyOptions,
-  }).then(() => cursor)
+  })
+  return {
+    ...cursor,
+    lastOrderId: lastOrderId < 0 ? cursor.lastOrderId ?? null : String(lastOrderId),
+  }
 }
 
 function advanceOrderHistoryCursor({ lastOrderId, symbol, state } = {}) {
@@ -609,6 +586,7 @@ async function fetchOrderHistoryForMarket(input) {
     if (pageLength < historyOptions.limit) {
       return completeOrderHistoryScan({
         cursor,
+        lastOrderId,
         historyOptions,
       })
     }
