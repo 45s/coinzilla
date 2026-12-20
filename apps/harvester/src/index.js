@@ -8,7 +8,6 @@ import { TelegramNotifier } from "@coinzilla/notifiers"
 import { acquireHarvesterProcessLocks } from "./infrastructure/process-lock/acquire-harvester-process-locks.js"
 import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-broker-adapter.js"
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
-import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
 import { configureTelegramNotifications } from "./bootstrap/notifications/configure-process-telegram-notifications.js"
 import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-event-dtos.js"
 import { defaultLogger } from "@coinzilla/utils"
@@ -18,9 +17,6 @@ import { configureHarvesterLogging } from "./infrastructure/logging/configure-ha
 import { createLedgerConsoleRecordPresentation } from "./ledger/infrastructure/logging/create-ledger-console-presentation.js"
 import { createLogCommandInterface } from "./infrastructure/logging/create-log-command-interface.js"
 import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./persistence/infrastructure/prepare-order-history-persistence.js"
-import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
-import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
-import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
 import {
   closeObservability,
   createDefaultJournalService,
@@ -33,7 +29,6 @@ import {
 } from "./bootstrap/process-startup-resources.js"
 import { publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
 import { cleanupProcessStartupFailure } from "./infrastructure/process/process-startup-failure-cleanup.js"
-import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./infrastructure/http/start-trading-history-api.js"
 
 
 
@@ -46,8 +41,8 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
       ledgerPersistence: resources.ledgerPersistence,
       requiredLedgerStores: resources.requiredLedgerStores,
       persistenceConfig: resources.persistenceConfig,
-      createLedgerStoreCoordinator,
-      createLedgerSynchronization,
+      createLedgerStoreCoordinator: options.createLedgerStoreCoordinator,
+      createLedgerSynchronization: options.createLedgerSynchronization,
       processIdentity: options.processIdentity,
     }),
     appConfig: resources.appConfig,
@@ -66,11 +61,14 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
     eventPublisher: resources.eventPublisher,
     logger: options.logger,
   })
-  await startOptionalTradingHistoryApi({
-    options,
-    resources,
-    runtime,
-  })
+  if (typeof options.startTradingHistoryApi === "function") {
+    const { startOptionalTradingHistoryApi } = await import("./bootstrap/trading-history/start-optional-trading-history-api.js")
+    await startOptionalTradingHistoryApi({
+      options,
+      resources,
+      runtime,
+    })
+  }
   if (typeof runtime.stop === "function") {
     const shutdown = createRuntimeShutdownHandler({
       runtime,
@@ -106,11 +104,14 @@ function resolveTradingHistoryApiStarter({ start, override } = {}) {
     return override
   }
   if (start === startHarvester) {
-    return startTradingHistoryApiDefault
+    return async (input) => {
+      const { startTradingHistoryApi } = await import("./infrastructure/http/start-trading-history-api.js")
+      return startTradingHistoryApi(input)
+    }
   }
   // An injected runtime adapter is a test/embedding boundary, not a request to
   // bind the production HTTP listener as an unrelated process side effect.
-  return async () => null
+  return null
 }
 
 function resolveOrderHistoryPersistencePreparer({
@@ -139,9 +140,32 @@ function resolveLedgerPersistencePreparer({ start, override } = {}) {
     return override
   }
   if (start === startHarvester) {
-    return prepareLedgerPersistenceDefault
+    return async (input) => {
+      const { prepareLedgerPersistence } = await import("./ledger/infrastructure/prepare-ledger-persistence.js")
+      return prepareLedgerPersistence(input)
+    }
   }
   return async () => null
+}
+
+function resolveLedgerStoreCoordinatorFactory({ start } = {}) {
+  if (start !== startHarvester) {
+    return undefined
+  }
+  return async (input) => {
+    const { createLedgerStoreCoordinator } = await import("./ledger/infrastructure/ledger-store-coordinator.js")
+    return createLedgerStoreCoordinator(input)
+  }
+}
+
+function resolveLedgerSynchronizationFactory({ start } = {}) {
+  if (start !== startHarvester) {
+    return undefined
+  }
+  return async (input) => {
+    const { createLedgerSynchronization } = await import("./ledger/use-cases/synchronize-ledger.js")
+    return createLedgerSynchronization(input)
+  }
 }
 
 function createMainDependencies({ options }) {
@@ -189,6 +213,8 @@ function createMainDependencies({ options }) {
       start,
       override: prepareLedgerOverride,
     }),
+    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
+    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
     startTradingHistoryApi: resolveTradingHistoryApiStarter({
       start,
       override: startApiOverride,
