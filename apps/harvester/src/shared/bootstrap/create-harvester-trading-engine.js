@@ -117,6 +117,36 @@ export function validateLegacyPositionReducerCancellationScope({
   })
 }
 
+function createLegacyPositionReducerShutdownCoverageDependencies({
+  canonicalOptions,
+  getLegacyPositionReducerSellPlan,
+} = {}) {
+  const legacyPositionReducerPairs =
+    canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs ?? {}
+  const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
+    dependencies: {
+      ...canonicalOptions,
+      getLegacyPositionReducerSellPlan,
+    },
+  })
+  const getLegacyPositionReducerShutdownSymbols = () =>
+    Object.entries(legacyPositionReducerPairs)
+      .filter(([, pair]) => pair?.enabled !== false)
+      .map(([symbol]) => symbol)
+  const auditLegacyPositionReducerShutdownSellCoverage = ({
+    state,
+    symbols = getLegacyPositionReducerShutdownSymbols(),
+    runTransition,
+  } = {}) => workflow.audit({
+    state,
+    symbols,
+    runTransition,
+  })
+  return {
+    ...legacyPositionReducerShutdownCoverage,
+  }
+}
+
 /**
  * Build strategy-aware dependencies before validating the public engine options.
  * @param {object} input Composition options.
@@ -151,28 +181,11 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
   const getLegacyPositionReducerSellPlan =
     canonicalOptions.getLegacyPositionReducerSellPlan ??
     evaluateLegacyPositionReducerTransition?.getSellPlan
-  const legacyPositionReducerPairs =
-    canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs ?? {}
-  const legacyPositionReducerShutdownSellCoverageWorkflow =
-    createLegacyPositionReducerShutdownSellCoverageWorkflow({
-      dependencies: {
-        ...canonicalOptions,
-        getLegacyPositionReducerSellPlan,
-      },
+  const legacyPositionReducerShutdownCoverage =
+    createLegacyPositionReducerShutdownCoverageDependencies({
+      canonicalOptions,
+      getLegacyPositionReducerSellPlan,
     })
-  const getLegacyPositionReducerShutdownSymbols = () =>
-    Object.entries(legacyPositionReducerPairs)
-      .filter(([, pair]) => pair?.enabled !== false)
-      .map(([symbol]) => symbol)
-  const auditLegacyPositionReducerShutdownSellCoverage = ({
-    state,
-    symbols = getLegacyPositionReducerShutdownSymbols(),
-    runTransition,
-  } = {}) => legacyPositionReducerShutdownSellCoverageWorkflow.audit({
-    state,
-    symbols,
-    runTransition,
-  })
 
   return {
     ...canonicalOptions,
