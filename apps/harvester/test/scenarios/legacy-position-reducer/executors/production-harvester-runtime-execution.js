@@ -2097,15 +2097,27 @@ async function evaluateNoActionScenarioMarketEvent({ harvester, scenarioContext,
   return marketResult
 }
 
-function readNoActionScenarioObservations({ marketResult, scenarioContext, market } = {}) {
-  const decision = marketResult?.data?.legacyPositionReducer?.decision
-  const openOrdersAudit = scenarioContext.loggerRecords.find(({ record }) =>
+function findScenarioOpenOrdersAudit(loggerRecords) {
+  return loggerRecords.find(({ record }) =>
     record?.message === "Account-wide open-orders snapshot recorded; unowned orders remain external and untouched")
-  const strategyHealthTransition = scenarioContext.loggerRecords.find(({ record }) =>
+}
+
+function findScenarioStrategyHealthTransition({ loggerRecords, symbol, reasonCode }) {
+  return loggerRecords.find(({ record }) =>
     record?.message === "Harvester strategy market status changed" &&
     record.strategyId === "legacy-position-reducer" &&
-    record.symbol === market.symbol &&
-    record.reasonCode === decision?.reasonCode)
+    record.symbol === symbol &&
+    record.reasonCode === reasonCode)
+}
+
+function readNoActionScenarioObservations({ marketResult, scenarioContext, market } = {}) {
+  const decision = marketResult?.data?.legacyPositionReducer?.decision
+  const openOrdersAudit = findScenarioOpenOrdersAudit(scenarioContext.loggerRecords)
+  const strategyHealthTransition = findScenarioStrategyHealthTransition({
+    loggerRecords: scenarioContext.loggerRecords,
+    symbol: market.symbol,
+    reasonCode: decision?.reasonCode,
+  })
   return Object.freeze({
     decisionOutcome: decision?.outcome ?? null,
     decisionReasonCode: decision?.reasonCode ?? null,
@@ -2176,7 +2188,10 @@ export async function executeLegacyPositionReducerHarvesterNoActionScenario({
   if (!harvester || !scenarioContext) {
     throw new TypeError("Production LPR no-action scenarios require the started Harvester runtime and simulation ports.")
   }
-  setScenarioOrderOwnershipReader({ harvester, scenarioContext })
+  setScenarioOrderOwnershipReader({
+    harvester,
+    scenarioContext,
+  })
   const marketResult = await evaluateNoActionScenarioMarketEvent({
     harvester,
     scenarioContext,
@@ -2189,7 +2204,10 @@ export async function executeLegacyPositionReducerHarvesterNoActionScenario({
     market,
   })
   const expected = definition.then
-  const assertions = createNoActionScenarioAssertions({ actual, expected })
+  const assertions = createNoActionScenarioAssertions({
+    actual,
+    expected,
+  })
   const passed = assertions.every(({ passed: assertionPassed }) => assertionPassed)
   const output = Object.freeze({
     ...actual,

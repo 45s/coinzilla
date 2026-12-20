@@ -168,8 +168,14 @@ nodeTest("uses explicit LPR external-order policies ahead of shared Conservative
   const strategies = createHarvesterStrategyReadinessInputs({
     startup: {
       executionRoutes: [
-        { symbol: "ADAUSDT", strategyId: "legacy-position-reducer" },
-        { symbol: "DOGEUSDT", strategyId: "legacy-position-reducer" },
+        {
+          symbol: "ADAUSDT",
+          strategyId: "legacy-position-reducer",
+        },
+        {
+          symbol: "DOGEUSDT",
+          strategyId: "legacy-position-reducer",
+        },
       ],
       legacyPositionReducerPairs: {
         ADAUSDT: { externalOrdersPolicy: "BLOCK" },
@@ -188,11 +194,11 @@ nodeTest("uses explicit LPR external-order policies ahead of shared Conservative
       },
     },
   })
-  const markets = strategies[0].markets
+  const [{ markets }] = strategies
 
   assert.equal(markets.find(({ symbol }) => symbol === "ADAUSDT").status, "BLOCKED")
   assert.equal(
-    markets.find(({ symbol }) => symbol === "DOGEUSDT").status,
+    markets.find(({ symbol }) => symbol === "DOGEUSDT").decision.status,
     "WAITING",
     "An explicit LPR IGNORE policy must override the shared Conservative BLOCK policy.",
   )

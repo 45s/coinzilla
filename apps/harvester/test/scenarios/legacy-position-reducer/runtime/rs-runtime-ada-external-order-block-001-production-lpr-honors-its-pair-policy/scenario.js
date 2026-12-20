@@ -15,7 +15,6 @@ export const scenario = defineScenario({
     "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md",
   ],
   layer: "APPLICATION",
-  configFields: ["externalOrdersPolicy"],
   covers: {
     rules: [
       "RS_RECONCILIATION_CONTINUES",

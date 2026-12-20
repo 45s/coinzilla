@@ -108,12 +108,23 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
   const {
     getAdditionalTrackedBaseQuantity = () => [],
     getAdditionalTrackedQuoteCashFlow = () => [],
-    hasUnownedOpenOrdersForSymbol = () => false,
+    hasUnownedOpenOrdersForSymbol: suppliedHasUnownedOpenOrdersForSymbol,
+    accountSnapshotManagerRef,
     isMarketBookFresh = () => false,
     now = Date.now,
     logger,
     initialState = {},
   } = canonicalOptions
+  const hasUnownedOpenOrdersForSymbol = typeof suppliedHasUnownedOpenOrdersForSymbol === "function"
+    ? suppliedHasUnownedOpenOrdersForSymbol
+    : ({ symbol } = {}) => {
+      const accountSnapshotManager = accountSnapshotManagerRef?.current
+      const reader = accountSnapshotManager?.hasUnownedOpenOrdersForSymbol
+      if (typeof reader !== "function") {
+        return true
+      }
+      return reader.call(accountSnapshotManager, { symbol }) === true
+    }
   const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
   const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
     canonicalOptions,

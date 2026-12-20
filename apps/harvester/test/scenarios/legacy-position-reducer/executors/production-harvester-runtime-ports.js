@@ -888,7 +888,7 @@ function createScenarioBrokerState({
   providerIdentity,
   now,
 }) {
-  const externalOpenOrderSymbol = input.externalOpenOrderSymbol
+  const { externalOpenOrderSymbol } = input
   const externalOpenOrders = externalOpenOrderSymbol
     ? [createOpenOrderSnapshot({
       order: new CanonicalOrder({

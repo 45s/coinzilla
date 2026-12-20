@@ -515,3 +515,8 @@ The canonical HSR scenario RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 now exercises
 
 
 The #2202 observability work (PR #2208) is merged into develop and is reused here. Its status mapping now preserves domain WAIT as WAITING and domain BLOCK as BLOCKED, rather than collapsing WAIT into evaluated-idle or BLOCK into ready. The production scenario asserts the INFO-level per-strategy/per-market status transition and reason code.
+
+
+A further production-composition regression found that the account snapshot manager's `hasUnownedOpenOrdersForSymbol` reader was not wired into `createHarvesterTradingEngineDependencies`. The dependency silently defaulted to `() => false`, even though the account-wide audit had recorded unowned orders. The engine now derives the reader from `accountSnapshotManagerRef.current`; if neither an explicit reader nor the manager method exists, it fails closed for BLOCK policies. Strategy identity is then used to select the LPR pair policy before evaluating the symbol-scoped unowned-order result.
+
+The merged #2202 readiness report now includes LPR-only markets and applies an explicit LPR `externalOrdersPolicy` ahead of the shared Conservative fallback. This keeps startup readiness aligned with the effective strategy route rather than using only the Conservative pair map.

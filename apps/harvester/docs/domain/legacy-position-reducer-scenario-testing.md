@@ -3115,3 +3115,6 @@ This is a production-composition safety scenario, not evidence of a live trade a
 
 
 When a unit test isolates the per-market external-order submission gate, explicitly disable the unrelated shutdown-buy gate and provide a non-stopping runtime. Otherwise the shutdown-only SELL policy correctly defers the request before the external-order callback is reached, and the test does not prove the intended blocker.
+
+
+Startup readiness is strategy-aware: the market inventory includes LPR-only configured pairs, and an LPR route uses its explicit pair-level external-order policy before falling back to the shared Conservative market policy. The production HSR scenario additionally proves that the real engine receives the account snapshot manager's unowned-order reader; without that wiring the offline scenario attempted an order despite the account audit reporting an unowned ADAUSDT order.

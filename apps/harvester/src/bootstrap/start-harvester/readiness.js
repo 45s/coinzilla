@@ -150,8 +150,13 @@ function createMarketReadinessInput({ symbol, pairConfig, startup, resources, ac
   }]
 }
 function createHarvesterMarketReadinessInputs({ startup, resources, account, accountSnapshotManager } = {}) {
-  const entries = Object.entries(startup.pairs ?? {})
-  return Object.fromEntries(entries.map(([symbol, pairConfig]) =>
+  const pairConfigs = new Map(Object.entries(startup.pairs ?? {}))
+  for (const [symbol, pairConfig] of Object.entries(startup.legacyPositionReducerPairs ?? {})) {
+    if (!pairConfigs.has(symbol)) {
+      pairConfigs.set(symbol, pairConfig)
+    }
+  }
+  return Object.fromEntries([...pairConfigs.entries()].map(([symbol, pairConfig]) =>
     createMarketReadinessInput({
       symbol,
       pairConfig,
@@ -163,7 +168,11 @@ function createHarvesterMarketReadinessInputs({ startup, resources, account, acc
 }
 
 function createHarvesterReadinessConfiguration({ startup } = {}) {
-  const enabledMarkets = startup.enabledSymbols ?? Object.keys(startup.pairs ?? {})
+  const configuredMarkets = new Set([
+    ...Object.keys(startup.pairs ?? {}),
+    ...Object.keys(startup.legacyPositionReducerPairs ?? {}),
+  ])
+  const enabledMarkets = startup.enabledSymbols ?? [...configuredMarkets]
   const executionRoutes = Array.isArray(startup.executionRoutes) ? startup.executionRoutes : []
   const hasOnlyLegacyPositionReducerRoutes = executionRoutes.length > 0 &&
     executionRoutes.every((route) => isLegacyPositionReducerStrategyId(route.strategyId))
@@ -254,7 +263,7 @@ function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}
   }
 }
 
-function createStrategyMarketReadiness({ route, strategyId, resources, marketReadinessInputs } = {}) {
+function createStrategyMarketReadiness({ route, strategyId, resources, marketReadinessInputs, startup } = {}) {
   const intake = resources.marketPriceIntake.get(route.symbol) ?? {}
   const state = intake.strategyHealth?.[strategyId]
   const initial = createInitialStrategyMarketReadiness({
@@ -265,7 +274,12 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
   const market = state ? { ...initial,
 ...state } : initial
   const marketInput = marketReadinessInputs?.[route.symbol] ?? {}
-  const blockedByExternalOrders = marketInput.externalOrdersPolicy === "BLOCK" &&
+  const strategyPairConfig = isLegacyPositionReducerStrategyId(strategyId)
+    ? startup?.legacyPositionReducerPairs?.[route.symbol]
+    : undefined
+  const externalOrdersPolicy = strategyPairConfig?.externalOrdersPolicy ??
+    marketInput.externalOrdersPolicy
+  const blockedByExternalOrders = externalOrdersPolicy === "BLOCK" &&
     marketInput.unownedOrderObserved === true
   const blockedByMarketData = intake.marketPriceSubscriptionReady !== true
 
@@ -291,7 +305,7 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
       reasonCode,
     }
   } else if (
-    marketInput.externalOrdersPolicy === "IGNORE" &&
+    externalOrdersPolicy === "IGNORE" &&
     marketInput.unownedOrderObserved === true
   ) {
     market.warnings = [...(market.warnings ?? []), "EXTERNAL_ORDERS_IGNORED_BY_POLICY"]
@@ -324,6 +338,7 @@ export function createHarvesterStrategyReadinessInputs({
         strategyId,
         resources,
         marketReadinessInputs,
+        startup,
       }))
     }
     strategies.set(strategyId, strategy)
