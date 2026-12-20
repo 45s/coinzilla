@@ -405,7 +405,10 @@ test("keeps a covered Recovery SELL resting instead of canceling it during shutd
     return { ok: true }
   }
 
-  const participant = createParticipant({ engine, calls })
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
   participant.beginShutdown()
   await participant.waitUntilSafe()
 
