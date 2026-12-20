@@ -197,7 +197,10 @@ function createReconciliationContext({
         data: {},
       }
     },
-    processUserDataEventTransition: async () => ({ ok: true, data: {} }),
+    processUserDataEventTransition: async () => ({
+      ok: true,
+      data: {},
+    }),
     pause: async ({ symbol, reason, error }) => {
       calls.push({
         type: "pause",
