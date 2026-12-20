@@ -129,7 +129,7 @@ function createCursorRepository({ cursors }) {
       lastOrderId: null,
       lastTradeId: null,
       lastExecutedAt: null,
-      reconciliationVersion: null,
+      reconciliationVersion: 0,
     },
     saveOrderCursor: async ({ symbol, lastOrderId }) => {
       const current = cursors.get(symbol) ?? {}
@@ -233,7 +233,7 @@ test("reconciles an existing legacy Ledger non-destructively from the oldest ava
     lastOrderId: "999",
     lastTradeId: "5000",
     lastExecutedAt: 200,
-    reconciliationVersion: null,
+    reconciliationVersion: 0,
   })
   const preservedExecution = { fill: { fillId: "pre-existing-execution" } }
   repositories.fills.push(preservedExecution)
