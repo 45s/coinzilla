@@ -213,3 +213,49 @@ test("logs per-strategy and strategy-market status with account-wide scope", asy
   assert.deepEqual(marketLog.accountBlockers, ["ACCOUNT_SAFETY_HALT_REQUIRED"])
 })
 
+test("falls back to event-delivery reason when strategy decision and evaluation have none", async () => {
+  const fixture = createReadinessFixture()
+  fixture.report.strategies = [{
+    strategyId: "coin-grabber",
+    configured: "ENABLED",
+    runtime: "INITIALIZED",
+    status: "WAITING",
+    effectiveStatus: "WAITING",
+    marketCount: 1,
+    blockers: [],
+    warnings: [],
+    markets: [{
+      strategyId: "coin-grabber",
+      symbol: "BTCUSDT",
+      status: "WAITING",
+      effectiveStatus: "WAITING",
+      eventDelivery: {
+        receivedCount: 0,
+        reasonCode: "MARKET_EVENT_NOT_RECEIVED",
+      },
+      evaluation: {
+        count: 0,
+        reasonCode: null,
+      },
+      decision: {
+        action: null,
+        reasonCode: null,
+      },
+      accountReadiness: {
+        status: "READY",
+        blockers: [],
+        warnings: [],
+      },
+    }],
+  }]
+
+  await runHarvesterStartupReadinessAudit({
+    ...fixture,
+    createReadinessReport: () => fixture.report,
+  })
+
+  const marketLog = fixture.logs.system.find((record) =>
+    record.message === "[HEALTH] [WAITING] coin-grabber/BTCUSDT")
+  assert.ok(marketLog)
+  assert.equal(marketLog.reasonCode, "MARKET_EVENT_NOT_RECEIVED")
+})
