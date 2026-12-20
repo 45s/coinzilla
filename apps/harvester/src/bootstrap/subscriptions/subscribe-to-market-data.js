@@ -478,6 +478,71 @@ reason: "STOPPING" } })
   }
 }
 
+function getMarketPriceProcessingDuration(startedAt) {
+  return Math.max(
+    0,
+    Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
+  )
+}
+
+function logMarketPriceProcessingResult({
+  logger,
+  symbol,
+  sourcedPriceEvent,
+  processed,
+  executionRoutes,
+  intakeState,
+  now,
+  durationMs,
+  priceFresh,
+} = {}) {
+  logMarketPriceEvaluation({
+    logger,
+    symbol,
+    priceEvent: sourcedPriceEvent,
+    processed,
+    executionRoutes,
+    intakeState,
+    now,
+    durationMs,
+    priceFresh,
+  })
+}
+
+function updateMarketPriceIntakeAfterProcessing({ processed, freshWebSocketPriceEvent, intakeState } = {}) {
+  if (processed.ok && freshWebSocketPriceEvent) {
+    intakeState.hasFreshWebSocketPrice = true
+    intakeState.initialPriceSeeded = false
+  }
+}
+
+function handleMarketPriceProcessingFailure({
+  error,
+  symbol,
+  logger,
+  intakeState,
+  executionRoutes,
+  now,
+  sourcedPriceEvent,
+  startedAt,
+  reportPriceError,
+} = {}) {
+  const processed = { ok: false, errors: [error] }
+  logMarketPriceProcessingResult({
+    logger,
+    symbol,
+    sourcedPriceEvent,
+    processed,
+    executionRoutes,
+    intakeState,
+    now,
+    durationMs: getMarketPriceProcessingDuration(startedAt),
+    priceFresh: false,
+  })
+  reportPriceError({ symbol, error })
+  return processed
+}
+
 async function processMarketPriceEvent({
   symbol,
   pairConfig,
@@ -499,50 +564,38 @@ async function processMarketPriceEvent({
       pairConfig,
       settings,
     })
-    const durationMs = Math.max(
-      0,
-      Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
-    )
-    logMarketPriceEvaluation({
+    logMarketPriceProcessingResult({
       logger,
       symbol,
-      priceEvent: sourcedPriceEvent,
+      sourcedPriceEvent,
       processed,
       executionRoutes,
       intakeState,
       now,
-      durationMs,
+      durationMs: getMarketPriceProcessingDuration(startedAt),
       priceFresh: freshWebSocketPriceEvent,
     })
     if (!processed.ok) {
-      reportPriceError({ symbol,
-errors: processed.errors })
-    } else if (freshWebSocketPriceEvent) {
-      intakeState.hasFreshWebSocketPrice = true
-      intakeState.initialPriceSeeded = false
+      reportPriceError({ symbol, errors: processed.errors })
     }
+    updateMarketPriceIntakeAfterProcessing({
+      processed,
+      freshWebSocketPriceEvent,
+      intakeState,
+    })
     return processed
   } catch (error) {
-    const durationMs = Math.max(
-      0,
-      Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
-    )
-    logMarketPriceEvaluation({
-      logger,
+    return handleMarketPriceProcessingFailure({
+      error,
       symbol,
-      priceEvent: sourcedPriceEvent,
-      processed: { ok: false,
-errors: [error] },
-      executionRoutes,
+      logger,
       intakeState,
+      executionRoutes,
       now,
-      durationMs,
-      priceFresh: false,
+      sourcedPriceEvent,
+      startedAt,
+      reportPriceError,
     })
-    reportPriceError({ symbol,
-error })
-    return { ok: false,
-errors: [error] }
   }
 }
 
@@ -750,41 +803,18 @@ function resetMarketPriceIntakeState({ marketPriceIntake, symbol } = {}) {
   return intakeState
 }
 
-async function subscribeToMarketPrice({
+async function createAndRegisterMarketPriceSubscription({
   broker,
+  symbol,
+  handler,
+  eventPublisher,
+  brokerName,
   providerInstanceId,
   sourceIdentity,
-  brokerName,
-  eventPublisher,
   logger,
-  symbol,
-  pairConfig,
-  settings,
-  processMarketPrice,
-  isMarketPriceFresh,
-  isStopped,
-  reportPriceError,
   subscriptions,
-  marketPriceIntake,
-  executionRoutes,
-  now,
-}) {
-  const intakeState = resetMarketPriceIntakeState({ marketPriceIntake,
-symbol })
-  const handler = createMarketPriceHandler({
-    symbol,
-    pairConfig,
-    settings,
-    processMarketPrice,
-    isMarketPriceFresh,
-    isStopped,
-    reportPriceError,
-    logger,
-    intakeState,
-    sourceIdentity,
-    executionRoutes,
-    now,
-  })
+  intakeState,
+} = {}) {
   const result = await requestMarketPriceSubscription({
     broker,
     symbol,
@@ -808,6 +838,54 @@ symbol })
     },
     logger,
     symbol,
+    subscriptions,
+    intakeState,
+  })
+}
+
+async function subscribeToMarketPrice({
+  broker,
+  providerInstanceId,
+  sourceIdentity,
+  brokerName,
+  eventPublisher,
+  logger,
+  symbol,
+  pairConfig,
+  settings,
+  processMarketPrice,
+  isMarketPriceFresh,
+  isStopped,
+  reportPriceError,
+  subscriptions,
+  marketPriceIntake,
+  executionRoutes,
+  now,
+}) {
+  const intakeState = resetMarketPriceIntakeState({ marketPriceIntake, symbol })
+  const handler = createMarketPriceHandler({
+    symbol,
+    pairConfig,
+    settings,
+    processMarketPrice,
+    isMarketPriceFresh,
+    isStopped,
+    reportPriceError,
+    logger,
+    intakeState,
+    sourceIdentity,
+    executionRoutes,
+    now,
+  })
+  await createAndRegisterMarketPriceSubscription({
+    broker,
+    symbol,
+    handler,
+    eventPublisher,
+    brokerName,
+    providerInstanceId,
+    sourceIdentity,
+    logger,
     subscriptions,
     intakeState,
   })
