@@ -57,7 +57,7 @@ function createOrderIdentityContext(data) {
   }
   for (const field of ["quantity", "price"]) {
     const value = data[field]
-    if (typeof value === "string" && /^\\d+(?:\\.\\d+)?$/.test(value) && value.length <= 80) {
+    if (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value) && value.length <= 80) {
       context[field] = value
     }
   }
@@ -65,9 +65,9 @@ function createOrderIdentityContext(data) {
 }
 
 function getSafeStackLocation(error) {
-  const frames = typeof error?.stack === "string" ? error.stack.split("\\n").slice(1) : []
+  const frames = typeof error?.stack === "string" ? error.stack.split("\n").slice(1) : []
   for (const frame of frames) {
-    const match = frame.match(/(?:^|\\()([^()\\s]+\\.js:\\d+:\\d+)\\)?$/)
+    const match = frame.match(/(?:^|\()([^()\s]+\.js:\d+:\d+)\)?$/)
     if (match) {
       return match[1].split("/").at(-1)
     }
