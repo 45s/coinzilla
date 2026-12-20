@@ -471,12 +471,12 @@ async function fetchCurrentOpenOrders({
   state,
   skipOpenOrdersSnapshot = false,
 }) {
+  resetOpenOrderProgress(state)
   if (skipOpenOrdersSnapshot || typeof broker.getOpenOrders !== "function") {
     state.openOrdersSnapshotAvailable = false
     return
   }
   state.openOrdersSnapshotAvailable = true
-  resetOpenOrderProgress(state)
   await waitBeforeRequest({
     state,
     requestDelayMs,
