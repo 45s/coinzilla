@@ -90,7 +90,7 @@ The endpoint reads the already-connected Binance Spot account runtime for config
 
 ## Local-only security boundary
 
-The HTTP and WebSocket endpoints have no authentication. This is a deliberate local-only tradeoff for a single-user development machine, not a production or remote-host configuration. The listener is fixed to loopback (`127.0.0.1` and `::1` when available); HTTP CORS, WebSocket upgrades, and operator commands accept only HTTP origins on exact `localhost` or `127.0.0.1` hosts, on any valid port. External and LAN origins remain rejected. Do not expose this listener through a reverse proxy, container port mapping, LAN interface, or public host.
+The trading-history/operator HTTP resources and WebSocket have no authentication. This is a deliberate local-only tradeoff for a single-user development machine, not a production or remote-host configuration. The optional YouTube Manager routes are a separately secured exception: they require local pairing and a session cookie, CSRF validation and strict Host/Origin checks. The listener is fixed to loopback (`127.0.0.1` and `::1` when available); HTTP CORS, WebSocket upgrades, and operator commands accept only HTTP origins on exact `localhost` or `127.0.0.1` hosts, on any valid port. External and LAN origins remain rejected. Do not expose this listener through a reverse proxy, container port mapping, LAN interface, or public host.
 
 Persisted-history resources are read-only. The same local server also exposes the existing operator-control contract, limited to explicit BUY pause/resume commands; it does not submit or cancel exchange orders.
 
