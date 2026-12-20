@@ -382,6 +382,38 @@ test("activates the BUY gate and starts owned BUY cancellation before draining u
   assert.equal(orders.every((order) => order.status === "CANCELED"), true)
 })
 
+test("keeps a covered Recovery SELL resting instead of canceling it during shutdown", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const recoverySell = {
+    clientOrderId: "covered-recovery-sell",
+    brokerOrderId: "exchange-covered-recovery-sell",
+    side: "SELL",
+    status: "OPEN",
+    remainingQuantity: { amount: "10" },
+    market: { symbol: "DOGEUSDT" },
+  }
+  engine.getOrders = () => [recoverySell]
+  engine.getOrderOwnership = () => ({
+    strategyId: StrategyId.COIN_GRABBER,
+    purpose: "RECOVERY_SELL",
+  })
+  let sellCancellationCalls = 0
+  engine.cancelOwnedSellsForShutdown = async () => {
+    sellCancellationCalls += 1
+    recoverySell.status = "CANCELED"
+    return { ok: true }
+  }
+
+  const participant = createParticipant({ engine, calls })
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(sellCancellationCalls, 0, "The Conservative participant must not cancel a covered Recovery SELL.")
+  assert.equal(recoverySell.status, "OPEN", "A covered Recovery SELL must remain live after safety is proven.")
+  assert.equal(participant.isSafeToShutdown(), true, "A covered resting Recovery SELL is compatible with safe shutdown.")
+})
+
 test("invalidates recovery coverage when a late BUY fill races owned SELL cancellation", async () => {
   const calls = []
   const engine = createFakeEngine({ calls })
