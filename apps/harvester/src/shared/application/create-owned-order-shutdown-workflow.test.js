@@ -121,7 +121,7 @@ nodeTest("cancels owned BUYs while preserving a canonical active Recovery SELL",
   assert.deepEqual(harness.calls.cancelSells, [], "The shared shutdown workflow must never cancel a SELL.")
 })
 
-nodeTest("reconciles all owned orders without requiring a valid active SELL to become terminal", async () => {
+nodeTest("skips SELL-only owners in the final owned-BUY reconciliation pass", async () => {
   const sell = createOrder({
     clientOrderId: "sell-ada",
     side: "SELL",
@@ -134,18 +134,17 @@ nodeTest("reconciles all owned orders without requiring a valid active SELL to b
     symbols: ["ADAUSDT"],
   })
 
-  assert.equal(result.ok, true, "Canonical reconciliation may succeed while a valid SELL remains OPEN.")
-  assert.equal(sell.status, "OPEN", "Reconciliation must not cancel or terminalize the active SELL.")
-  assert.equal(harness.calls.reconcile.length, 1, "The active SELL must still receive canonical state reconciliation.")
-  assert.equal(harness.calls.reconcile[0].recoveryMode, true, "Shutdown reconciliation must not run ordinary strategy transitions.")
-  assert.equal(harness.calls.reconcile[0].activeOnly, true, "Shutdown reconciliation must remain scoped to active owned orders.")
+  assert.equal(result.ok, true, "A SELL-only owner must not block the owned-BUY reconciliation pass.")
+  assert.equal(sell.status, "OPEN", "The active SELL must remain resting for its owning strategy participant.")
+  assert.equal(harness.calls.reconcile.length, 0, "The shared final sweep must not REST-reconcile SELL-only owners.")
+  assert.deepEqual(result.data.reconciledStrategyIds, [], "Only strategies with non-terminal owned BUYs belong in this pass.")
   assert.deepEqual(harness.calls.cancelSells, [], "Order reconciliation must not invoke SELL cancellation.")
 })
 
 nodeTest("keeps shutdown incomplete when canonical order reconciliation fails", async () => {
   const sell = createOrder({
-    clientOrderId: "sell-ada",
-    side: "SELL",
+    clientOrderId: "buy-ada",
+    side: "BUY",
   })
   const harness = createShutdownHarness({
     orders: [sell],
