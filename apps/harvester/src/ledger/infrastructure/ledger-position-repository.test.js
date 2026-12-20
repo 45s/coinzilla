@@ -245,9 +245,15 @@ it("seeds rebuild staging from the active summary and appends only newer broker 
     lastTradeId: "200",
     lastExecutedAt: 200,
     updatedAt,
-    fills: [createFill({ tradeId: 200, brokerOrderId: 20, quantity: "5", quoteQuantity: "50", executedAt: 200 })],
+    fills: [createFill({ tradeId: 200,
+brokerOrderId: 20,
+quantity: "5",
+quoteQuantity: "50",
+executedAt: 200 })],
   })
-  await repository.beginRebuild({ scope, symbol: "DOGEUSDT", updatedAt: "2026-12-19T03:01:00.000Z" })
+  await repository.beginRebuild({ scope,
+symbol: "DOGEUSDT",
+updatedAt: "2026-12-19T03:01:00.000Z" })
   await repository.applyFillPage({
     scope,
     market,
@@ -255,8 +261,16 @@ it("seeds rebuild staging from the active summary and appends only newer broker 
     lastExecutedAt: 201,
     updatedAt: "2026-12-19T03:01:00.000Z",
     fills: [
-      createFill({ tradeId: 10, brokerOrderId: 1, quantity: "1", quoteQuantity: "8", executedAt: 10 }),
-      createFill({ tradeId: 201, brokerOrderId: 21, quantity: "1", quoteQuantity: "12", executedAt: 201 }),
+      createFill({ tradeId: 10,
+brokerOrderId: 1,
+quantity: "1",
+quoteQuantity: "8",
+executedAt: 10 }),
+      createFill({ tradeId: 201,
+brokerOrderId: 21,
+quantity: "1",
+quoteQuantity: "12",
+executedAt: 201 }),
     ],
   })
   const completed = await repository.completeRebuild({

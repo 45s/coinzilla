@@ -161,12 +161,12 @@ async function initializeConfiguredLedgerPersistence({ options, resources, prepa
 
 function logUnavailableLedgerPersistence({ options, ledgerPersistence, orderHistoryPersistence, requiredStores, environment } = {}) {
   const availableStores = []
-  if (requiredStores.includes("mongodb") && ledgerPersistence?.available === true) availableStores.push("mongodb")
+  if (requiredStores.includes("mongodb") && ledgerPersistence?.available === true) {availableStores.push("mongodb")}
   if (requiredStores.includes("sqlite")
     && orderHistoryPersistence?.database?.state !== "closed"
-    && typeof orderHistoryPersistence?.database?.create === "function") availableStores.push("sqlite")
+    && typeof orderHistoryPersistence?.database?.create === "function") {availableStores.push("sqlite")}
   const missingRequiredStores = requiredStores.filter((store) => !availableStores.includes(store))
-  if (missingRequiredStores.length === 0) return
+  if (missingRequiredStores.length === 0) {return}
   logOptionalTradingHistoryApi({
     logger: options.logger,
     level: "warn",
@@ -199,7 +199,10 @@ async function prepareTradingHistoryApiPersistence({
   })
   const requiredStores = resolveRequiredLedgerStores({ resources })
   const ledgerPersistence = requiredStores.includes("mongodb")
-    ? await initializeConfiguredLedgerPersistence({ options, resources, prepareLedgerPersistence, environment })
+    ? await initializeConfiguredLedgerPersistence({ options,
+resources,
+prepareLedgerPersistence,
+environment })
     : null
   logUnavailableLedgerPersistence({
     options,

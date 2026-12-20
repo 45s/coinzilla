@@ -1133,7 +1133,7 @@ code: "USDT" }),
       "completed",
       `Live-fill history synchronization must complete successfully: ${JSON.stringify(synchronizationStatuses)}`,
     )
-    let snapshot = await serverInput.ledger.getSnapshot()
+    const snapshot = await serverInput.ledger.getSnapshot()
     assert.equal(snapshot.executions.length, 0,
       "Live fill events must never create permanent per-fill Ledger records.")
     assert.equal(snapshot.marketSummaries.length, 1)

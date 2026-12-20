@@ -184,7 +184,8 @@ function createFillRepository({ scope, counters, positionRepositories, orderRepo
       const [{ market }] = canonicalFills
       const writes = await Promise.allSettled(positionRepositories.map((positionRepository) =>
         positionRepository.applyFillPage({
-          scope: { providerIdentity: scope.providerIdentity, environment },
+          scope: { providerIdentity: scope.providerIdentity,
+environment },
           market,
           lastTradeId,
           lastExecutedAt,
@@ -200,9 +201,10 @@ function createFillRepository({ scope, counters, positionRepositories, orderRepo
       }
       await orderRepository.applyFillPage({ fills: canonicalFills })
       const applied = writes.some((result) => result.value?.applied === true)
-      if (applied) counters.executionsInserted += canonicalFills.length
-      else counters.executionsDuplicate += canonicalFills.length
-      return Object.freeze({ applied, stores: Object.freeze(writes.map((result) => result.value)) })
+      if (applied) {counters.executionsInserted += canonicalFills.length}
+      else {counters.executionsDuplicate += canonicalFills.length}
+      return Object.freeze({ applied,
+stores: Object.freeze(writes.map((result) => result.value)) })
     },
   })
 }
@@ -508,7 +510,8 @@ function createStatusFromSynchronization({
   now,
 } = {}) {
   const diagnostics = resolveDiagnostics({ result })
-  const resolvedStatus = resolveFinalStatus({ result, diagnostics })
+  const resolvedStatus = resolveFinalStatus({ result,
+diagnostics })
   const status = result?.ok === true && missingRequiredStores.length > 0
     ? "partially_completed"
     : resolvedStatus

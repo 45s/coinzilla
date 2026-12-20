@@ -618,20 +618,34 @@ async function promoteRebuild({ database, stage, record } = {}) {
 
 async function completeRebuild({ database, input } = {}) {
   const scope = resolveScope({ scope: input.scope })
-  const symbol = assertString({ value: input.symbol, field: "symbol" })
-  const id = createRebuildId({ scope, symbol })
-  const stage = await database.readOne({ collection: REBUILD_COLLECTION, id })
+  const symbol = assertString({ value: input.symbol,
+field: "symbol" })
+  const id = createRebuildId({ scope,
+symbol })
+  const stage = await database.readOne({ collection: REBUILD_COLLECTION,
+id })
   if (!stage) {
-    return { promoted: false, reason: "no_rebuild" }
+    return { promoted: false,
+reason: "no_rebuild" }
   }
   if (!stage.summary || !stage.market) {
-    await database.delete({ collection: REBUILD_COLLECTION, id })
-    await updateActiveCoverage({ database, scope, symbol, input })
-    return { promoted: false, reason: "no_reconciled_fills" }
+    await database.delete({ collection: REBUILD_COLLECTION,
+id })
+    await updateActiveCoverage({ database,
+scope,
+symbol,
+input })
+    return { promoted: false,
+reason: "no_reconciled_fills" }
   }
-  const record = createPromotedPositionRecord({ stage, scope, input })
-  await promoteRebuild({ database, stage, record })
-  return { promoted: true, summary: record.summary }
+  const record = createPromotedPositionRecord({ stage,
+scope,
+input })
+  await promoteRebuild({ database,
+stage,
+record })
+  return { promoted: true,
+summary: record.summary }
 }
 
 async function getPosition({ database, input } = {}) {

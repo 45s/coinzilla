@@ -109,7 +109,8 @@ it("copies an existing position into a returning store before an unverified rebu
     providerInstanceId: "binance-primary",
     accountId: "account-one",
   }
-  const scope = { environment: "testnet", providerIdentity }
+  const scope = { environment: "testnet",
+providerIdentity }
   const pendingOrderData = {
       providerType: "binance",
       providerInstanceId: "binance-primary",
@@ -119,8 +120,10 @@ it("copies an existing position into a returning store before an unverified rebu
         id: "binance:DOGEUSDT",
         venue: "binance",
         symbol: "DOGEUSDT",
-        baseAsset: { id: "doge", code: "DOGE" },
-        quoteAsset: { id: "usdt", code: "USDT" },
+        baseAsset: { id: "doge",
+code: "DOGE" },
+        quoteAsset: { id: "usdt",
+code: "USDT" },
       },
       symbol: "DOGEUSDT",
       side: "BUY",
@@ -149,8 +152,10 @@ it("copies an existing position into a returning store before an unverified rebu
     id: "binance:DOGEUSDT",
     venue: "binance",
     symbol: "DOGEUSDT",
-    baseAsset: { id: "doge", code: "DOGE" },
-    quoteAsset: { id: "usdt", code: "USDT" },
+    baseAsset: { id: "doge",
+code: "DOGE" },
+    quoteAsset: { id: "usdt",
+code: "USDT" },
   }
   const id = createHash("sha256").update(`ledger-position:${JSON.stringify([
     "testnet", "binance", "binance-primary", "account-one", market.id,
@@ -204,10 +209,13 @@ it("copies an existing position into a returning store before an unverified rebu
       ...mongoRepositories,
       executionRepository: createLedgerExecutionRepository({ database: mongoDatabase }),
       async getStorageStatus() {
-        return { state: "connected", configured: true, provider: "mongodb" }
+        return { state: "connected",
+configured: true,
+provider: "mongodb" }
       },
     },
-    orderHistoryPersistence: { database: sqliteDatabase, databaseName: "harvester.db" },
+    orderHistoryPersistence: { database: sqliteDatabase,
+databaseName: "harvester.db" },
     requiredStores: ["mongodb", "sqlite"],
   })
   await coordinator.cursorRepository.beginHistoryReconciliation({
@@ -223,8 +231,10 @@ it("copies an existing position into a returning store before an unverified rebu
   const convergence = await coordinator.getProjectionConvergence(scope)
   assert.equal(convergence.state, "converged")
   assert.deepEqual(convergence.stores, {
-    mongodb: { positions: 1, pendingOrders: 1 },
-    sqlite: { positions: 1, pendingOrders: 1 },
+    mongodb: { positions: 1,
+pendingOrders: 1 },
+    sqlite: { positions: 1,
+pendingOrders: 1 },
   })
   assert.equal(sqliteDatabase.collections.get("ledger_orders").size, 1, "A returning store must receive unresolved orders before the rebuild checkpoint is reset.")
   const [restoredPendingOrder] = [...sqliteDatabase.collections.get("ledger_orders").values()]

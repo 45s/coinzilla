@@ -96,12 +96,14 @@ function createSynchronizationRepositories({ savedStatuses, savedExecutions, sav
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
       beginHistoryReconciliation: async (input) => positionRepository.beginRebuild({
-        scope: { providerIdentity: input.providerIdentity, environment: input.environment },
+        scope: { providerIdentity: input.providerIdentity,
+environment: input.environment },
         symbol: input.symbol,
         updatedAt: input.updatedAt,
       }),
       markHistoryReconciled: async (input) => positionRepository.completeRebuild({
-        scope: { providerIdentity: input.providerIdentity, environment: input.environment },
+        scope: { providerIdentity: input.providerIdentity,
+environment: input.environment },
         symbol: input.symbol,
         updatedAt: input.updatedAt,
         coverage: {
@@ -198,8 +200,10 @@ function createSyncInput(overrides = {}) {
         ok: true,
         data: [],
       }),
-      getOpenOrders: async () => ({ ok: true, data: [] }),
-      getCanonicalOrder: async () => ({ ok: true, data: null }),
+      getOpenOrders: async () => ({ ok: true,
+data: [] }),
+      getCanonicalOrder: async () => ({ ok: true,
+data: null }),
       getFills: async () => ({
         ok: true,
         data: [],
