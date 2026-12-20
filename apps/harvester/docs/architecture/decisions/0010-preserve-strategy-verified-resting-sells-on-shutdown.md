@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-20
 - **Owners:** Harvester runtime and strategy maintainers
-- **Related:** [ADR-0009](0009-shutdown-requires-terminal-owned-orders.md) (superseded), [JOURNAL_OPERATIONS.md](../../JOURNAL_OPERATIONS.md), [shutdown contract #1186](https://github.com/45s/coinzilla/issues/1186)
+- **Related:** [ADR-0009](0009-shutdown-requires-terminal-owned-orders.md) (superseded), [JOURNAL_OPERATIONS.md](../../JOURNAL_OPERATIONS.md), [shutdown contract #1186](https://github.com/45s/coinzilla/issues/1186), [implementation PR #2215](https://github.com/45s/coinzilla/pull/2215)
 
 ## Context
 
