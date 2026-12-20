@@ -1,6 +1,7 @@
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import { createHarvesterReadinessReport } from "./create-harvester-readiness-report.js"
+import { createStrategyHealthReports } from "./create-strategy-health-report.js"
 
 const test = (...args) => nodeTest(`[create-strategy-health-report.test.js] ${args[0]}`, ...args.slice(1))
 
@@ -209,3 +210,49 @@ test("shows account-wide blockers separately from market-local readiness", () =>
   assert.deepEqual(market.accountReadiness.blockers, ["ACCOUNT_WIDE_SAFETY_HALT"])
 })
 
+test("preserves explicit READY, DEGRADED, DISABLED, FAILED and SKIPPED strategy states", () => {
+  const reports = createStrategyHealthReports({
+    accountReadiness: {
+      status: "WARNING",
+      blocksTrading: false,
+      warnings: ["ACCOUNT_HISTORY_INCOMPLETE"],
+    },
+    strategies: [
+      {
+        strategyId: "coin-grabber",
+        configured: "ENABLED",
+        runtime: "INITIALIZED",
+        markets: [{
+          symbol: "BTCUSDT",
+          eventDelivery: { status: "RECEIVED", receivedCount: 1 },
+          evaluation: { status: "READY", count: 1 },
+          decision: { status: "READY", action: "BUY" },
+        }],
+      },
+      {
+        strategyId: "coin-grabber-aggressive",
+        configured: "DISABLED",
+        runtime: "NOT_INITIALIZED",
+        markets: [],
+      },
+      {
+        strategyId: "legacy-position-reducer",
+        configured: "ENABLED",
+        runtime: "FAILED",
+        markets: [],
+      },
+      {
+        strategyId: "future-strategy",
+        configured: "ENABLED",
+        runtime: "INITIALIZED",
+        markets: [],
+      },
+    ],
+  })
+
+  assert.equal(reports[0].status, "READY")
+  assert.equal(reports[0].effectiveStatus, "DEGRADED")
+  assert.equal(reports[1].status, "DISABLED")
+  assert.equal(reports[2].status, "FAILED")
+  assert.equal(reports[3].status, "SKIPPED")
+})
