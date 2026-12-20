@@ -89,7 +89,11 @@ function matchesSellOwnership({ snapshot, ownership } = {}) {
 }
 
 function isSellPlanCovered({ order, ownership, sellDecision, snapshot } = {}) {
-  if (!hasValidSellPlanIdentity({ order, ownership, sellDecision })) {
+  if (!hasValidSellPlanIdentity({
+    order,
+    ownership,
+    sellDecision,
+  })) {
     return false
   }
   const { orderIntent } = sellDecision
@@ -265,7 +269,10 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   state,
   symbol,
 } = {}) {
-  const marketResult = getLprShutdownMarketMetadata({ dependencies, symbol })
+  const marketResult = getLprShutdownMarketMetadata({
+    dependencies,
+    symbol,
+  })
   if (marketResult.error) {
     return marketResult.error
   }
