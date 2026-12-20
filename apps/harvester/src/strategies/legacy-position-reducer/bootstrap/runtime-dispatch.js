@@ -119,22 +119,26 @@ export function createLegacyPositionReducerRuntimeDispatch(dependencies = {}) {
   }
   dispatch.getSellPlan = (input = {}) => {
     const runtime = runtimeEvaluators.get(input.symbol)
-    if (!runtime) {
-      return toResult({
-        error: new Error("Legacy Position Reducer SELL-plan preview requires a prior runtime evaluation for the symbol"),
-      })
-    }
-    const prices = new Map(runtime.input.state?.prices ?? [])
+    const runtimeInput = runtime?.input ?? input
+    const prices = new Map(runtimeInput.state?.prices ?? [])
     for (const [priceSymbol, price] of input.state?.prices ?? []) {
       prices.set(priceSymbol, price)
     }
     const state = {
-      ...runtime.input.state,
+      ...runtimeInput.state,
       ...input.state,
       prices,
     }
-    return runtime.evaluator.getSellPlan({
-      ...runtime.input,
+    const evaluator = runtime?.evaluator ?? createEvaluator({
+      ...input,
+      isStopping: input.isStopping ?? (() => false),
+      hasBlockingOpenOrdersForSymbol: input.hasBlockingOpenOrdersForSymbol ?? (() => false),
+      submitLegacyPositionReducerOrder: async () => toResult({
+        error: new Error("Shutdown SELL-plan preview cannot submit orders"),
+      }),
+    })
+    return evaluator.getSellPlan({
+      ...runtimeInput,
       ...input,
       state,
     })
