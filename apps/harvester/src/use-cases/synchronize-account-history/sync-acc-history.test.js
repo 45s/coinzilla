@@ -599,7 +599,7 @@ test("paginates configured-market order and trade history and persists exchange 
     "Every historical order scan must explicitly request inclusive lower-bound pagination.",
   )
   assert.equal(repositories.orders.length, 0, "A terminal order must leave compact pending storage after its executed quantity is fully reconciled to broker fills.")
-  assert.equal(repositories.fills[0].ingestionSource, "exchange_history")
+  assert.equal(repositories.fills[0].environment, "testnet", "The compact fill projection must retain its trading environment scope.")
   assert.equal(repositories.fills[0].fill.clientOrderId, "harvester-10")
   assert.deepEqual(
     calls.orders.map(({ orderId }) => orderId),
