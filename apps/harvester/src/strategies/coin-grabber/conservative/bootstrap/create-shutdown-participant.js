@@ -578,6 +578,7 @@ async function reconcileOwnedOrders({
       operation: () => engine.reconcileOwnedOrders({
         symbol,
         strategyId: StrategyId.COIN_GRABBER,
+        recoveryMode: true,
       }),
     },
     {
@@ -585,6 +586,7 @@ async function reconcileOwnedOrders({
       operation: () => engine.cancelOwnedBuyOrdersForShutdown({
         symbol,
         strategyId: StrategyId.COIN_GRABBER,
+        recoveryMode: true,
       }),
     },
     {
@@ -592,6 +594,7 @@ async function reconcileOwnedOrders({
       operation: () => engine.reconcileOwnedOrders({
         symbol,
         strategyId: StrategyId.COIN_GRABBER,
+        recoveryMode: true,
       }),
     },
   ]
@@ -700,6 +703,7 @@ async function reconcileRecoverySells({
     operation: () => engine.reconcileOwnedOrders({
         symbol,
         strategyId: StrategyId.COIN_GRABBER,
+        recoveryMode: true,
       }),
     signal,
     symbol,
