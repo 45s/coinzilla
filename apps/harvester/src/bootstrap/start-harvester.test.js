@@ -19,6 +19,8 @@ import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/b
 import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
 import { createLedgerHistoryRepositories } from "../ledger/infrastructure/ledger-history-repositories.js"
 import { createLedgerExecutionRepository } from "../ledger/infrastructure/ledger-execution-repository.js"
+import { createLedgerStoreCoordinator } from "../ledger/infrastructure/ledger-store-coordinator.js"
+import { createLedgerSynchronization } from "../ledger/use-cases/synchronize-ledger.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
@@ -2411,6 +2413,8 @@ test("logs partial startup history diagnostics when an order cursor write fails"
     },
     ledgerPersistence: fixture.ledgerPersistence,
     requiredLedgerStores: ["mongodb"],
+    createLedgerStoreCoordinator,
+    createLedgerSynchronization,
     brokerAdapterFactory: () => fixture.broker,
     logger: {
       info() {},
@@ -2907,6 +2911,8 @@ test("keeps startup account-history synchronization independent of recovery swit
     },
     ledgerPersistence: fixture.ledgerPersistence,
     requiredLedgerStores: ["mongodb"],
+    createLedgerStoreCoordinator,
+    createLedgerSynchronization,
     brokerAdapterFactory: () => fixture.broker,
     logger: {
       info() {},
