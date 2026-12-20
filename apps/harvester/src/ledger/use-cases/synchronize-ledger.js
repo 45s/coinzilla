@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { defaultLogger } from "@coinzilla/utils"
 import { synchronizeAccountHistory } from "../../use-cases/synchronize-account-history/index.js"
+import { resolveBrokerHistoryCapabilities } from "../../use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
 import { assertLedgerExecutionRepository } from "../application/ports/ledger-execution-repository.js"
 import { assertLedgerOrderHistoryRepository } from "../application/ports/ledger-order-history-repository.js"
 import { assertLedgerHistoryCursorRepository } from "../application/ports/ledger-history-cursor-repository.js"
@@ -42,7 +43,7 @@ function validateBrokerHistoryReaders({ broker } = {}) {
   ]
   const hasAllReaders = requiredMethods.every((method) => typeof broker?.[method] === "function")
   if (!hasAllReaders) {
-    throw new TypeError("Ledger synchronization requires canonical order-history, canonical order-lookup and fill readers; current open-order snapshots are optional")
+    throw new TypeError("Ledger synchronization requires canonical broker order-history, order-lookup and fill readers; current open-order snapshots are optional")
   }
 }
 
@@ -456,7 +457,8 @@ async function runAccountHistorySynchronization({
     }),
     cursorRepository,
     now,
-    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
+    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot
+      ?? resolveBrokerHistoryCapabilities({ broker: input.broker }).skipOpenOrdersSnapshot,
     onProgress: createProgressStatusObserver({
       input,
       scope,

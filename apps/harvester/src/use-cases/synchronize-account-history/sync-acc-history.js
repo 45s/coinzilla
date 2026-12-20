@@ -390,25 +390,24 @@ function resolveMarketDurationMs({ state } = {}) {
   return Math.max(0, completedAt - startedAt)
 }
 
-function createMarketFailureErrorFields({ cause, error, state } = {}) {
-  const fields = {
+function createSafeErrorIdentityFields({ cause, error } = {}) {
+  return {
     errorName: cause?.name ?? error?.name ?? "Error",
     errorCode: cause?.code ?? error?.code ?? null,
-    errorMessage: cause?.message ?? error?.message ?? "Broker history synchronization failed",
+    errorMessage: "Broker history synchronization failed; inspect the structured error code and safe cause metadata.",
     retryable: cause?.retryable === true,
+    ...(error?.cause instanceof Error ? { causeName: error.cause.name } : {}),
   }
-  if (error?.cause instanceof Error) {
-    fields.causeName = error.cause.name
-  }
+}
+
+function createMarketFailureErrorFields({ cause, error, state } = {}) {
   const stackLocation = getSafeStackLocation(error)
-  if (stackLocation) {
-    fields.stackLocation = stackLocation
-  }
   const marketDurationMs = resolveMarketDurationMs({ state })
-  if (marketDurationMs !== undefined) {
-    fields.marketDurationMs = marketDurationMs
+  return {
+    ...createSafeErrorIdentityFields({ cause, error }),
+    ...(stackLocation ? { stackLocation } : {}),
+    ...(marketDurationMs !== undefined ? { marketDurationMs } : {}),
   }
-  return fields
 }
 
 function createMarketFailureRecord({ symbol, error, state } = {}) {

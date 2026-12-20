@@ -275,10 +275,8 @@ test("treats an already-running account synchronization as a benign startup outc
   assert.equal(fixture.logs.info[0].runId, "existing-run")
 })
 
-test("logs structured partial history failures without blocking runtime startup", async () => {
-  const fixture = createHistoryFixture()
-  const { create } = createAvailableCoordinator()
-  const status = {
+function createPartialHistoryFailureStatus() {
+  return {
     status: "partially_completed",
     errorCode: "HISTORY_PAGE_FAILED",
     marketsAttempted: ["BTCUSDT", "ETHUSDT"],
@@ -310,6 +308,12 @@ test("logs structured partial history failures without blocking runtime startup"
       }],
     },
   }
+}
+
+test("logs structured partial history failures without blocking runtime startup", async () => {
+  const fixture = createHistoryFixture()
+  const { create } = createAvailableCoordinator()
+  const status = createPartialHistoryFailureStatus()
   const synchronize = createStartupExchangeHistorySynchronizer({
     createLedgerStoreCoordinator: create,
     createLedgerSynchronization: () => ({

@@ -325,7 +325,10 @@ test("reports broker connection failure before rethrowing the original startup e
     )
     assertBrokerConnectionFailureWasLogged(healthRecords)
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 
