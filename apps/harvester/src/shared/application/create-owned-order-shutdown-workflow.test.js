@@ -121,6 +121,8 @@ nodeTest("reconciles all owned orders without requiring a valid active SELL to b
   assert.equal(result.ok, true, "Canonical reconciliation may succeed while a valid SELL remains OPEN.")
   assert.equal(sell.status, "OPEN", "Reconciliation must not cancel or terminalize the active SELL.")
   assert.equal(harness.calls.reconcile.length, 1, "The active SELL must still receive canonical state reconciliation.")
+  assert.equal(harness.calls.reconcile[0].recoveryMode, true, "Shutdown reconciliation must not run ordinary strategy transitions.")
+  assert.equal(harness.calls.reconcile[0].activeOnly, true, "Shutdown reconciliation must remain scoped to active owned orders.")
   assert.deepEqual(harness.calls.cancelSells, [], "Order reconciliation must not invoke SELL cancellation.")
 })
 
@@ -145,6 +147,7 @@ nodeTest("keeps shutdown incomplete when canonical order reconciliation fails", 
 
   assert.equal(result.ok, false, "A SELL with unverified canonical state must remain a shutdown blocker.")
   assert.equal(sell.status, "OPEN", "A failed lookup must not trigger an unsafe SELL cancellation.")
+  assert.equal(harness.calls.reconcile.every((options) => options.recoveryMode === true), true, "Every bounded shutdown reconciliation attempt must use recovery mode.")
   assert.equal(result.errors[0].stage, "SHUTDOWN_OWNED_ORDER_RECONCILIATION", "The failure must identify the reconciliation barrier.")
 })
 
@@ -170,6 +173,7 @@ nodeTest("keeps shutdown incomplete while an owned BUY remains non-terminal", as
   assert.equal(buy.status, "OPEN", "The unresolved BUY must remain visible as a blocker.")
   assert.equal(sell.status, "OPEN", "The independent covered SELL must remain untouched.")
   assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED", "The blocker must identify BUY cancellation.")
+  assert.equal(harness.calls.reconcile.every((options) => options.recoveryMode === true), true, "BUY cancellation follow-up reconciliation must use recovery mode.")
 })
 
 nodeTest("does not expose generic owned-SELL cancellation or SELL-terminality operations", () => {
