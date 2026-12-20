@@ -62,8 +62,6 @@ function createShutdownSafetyOperations({ context } = {}) {
   const {
     cancelOwnedBuysForShutdown,
     reconcileOwnedOrdersForShutdown,
-    cancelOwnedSellsForShutdown,
-    auditOwnedSellTerminality,
   } = ownedOrderShutdown
   const scopeBySymbol = (options) =>
     typeof options.symbol === "string" ? { symbol: options.symbol } : {}
@@ -105,14 +103,6 @@ function createShutdownSafetyOperations({ context } = {}) {
     reason: "ALL_OWNED_ORDER_RECONCILIATION",
     getScope: scopeSymbolAsSymbols,
   })
-  context.cancelOwnedSellsForShutdown = createShutdownOperation({
-    context,
-    operation: cancelOwnedSellsForShutdown,
-    reason: "OWNED_SELL_CANCELLATION",
-    getScope: scopeBySymbols,
-  })
-  context.auditOwnedSellTerminality = (options = {}) =>
-    auditOwnedSellTerminality(options)
   context.resumeDeferredEvaluations = createResumeDeferredEvaluations({ context })
 }
 
