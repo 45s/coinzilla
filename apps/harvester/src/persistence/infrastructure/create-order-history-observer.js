@@ -80,7 +80,7 @@ function getSafeStackLocation(error) {
   for (const frame of frames) {
     const match = frame.match(/(?:^|\()([^()\s]+\.js:\d+:\d+)\)?$/)
     if (match) {
-      return match[1].split("/").at(-1)
+      return match[1].split(/[\\/]/).at(-1)
     }
   }
   return undefined
