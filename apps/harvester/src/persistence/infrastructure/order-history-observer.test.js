@@ -366,7 +366,7 @@ test("includes safe lifecycle correlation, cause location and write duration on 
   const failure = new TypeError("Cannot read properties of undefined (reading 'status')")
   failure.stack = [
     "TypeError: Cannot read properties of undefined (reading 'status')",
-    "    at upsertOrderHistoryRecord (apps/harvester/src/persistence/infrastructure/order-history-repository.js:123:45)",
+    "    at upsertOrderHistoryRecord (C:\\apps\\harvester\\src\\persistence\\infrastructure\\order-history-repository.js:123:45)",
   ].join("\n")
   const observer = createOrderHistoryObserver({
     eventBus,
@@ -430,5 +430,6 @@ test("includes safe lifecycle correlation, cause location and write duration on 
   assert.equal(Number.isFinite(diagnostic.durationMs), true)
   assert.equal(diagnostic.retryable, false)
   assert.equal(JSON.stringify(diagnostic).includes("C:/"), false)
+  assert.equal(JSON.stringify(diagnostic).includes("C:\\\\"), false)
 })
 
