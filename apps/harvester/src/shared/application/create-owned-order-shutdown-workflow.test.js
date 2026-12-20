@@ -18,6 +18,22 @@ function createOrder({ clientOrderId, side, status = "OPEN" } = {}) {
   }
 }
 
+function createShutdownActions({
+  orders,
+  calls,
+  cancelOwnedBuyOrdersForShutdown,
+  reconcileOwnedOrders,
+} = {}) {
+  return {
+    ...createShutdownActions({
+      orders,
+      calls,
+      cancelOwnedBuyOrdersForShutdown,
+      reconcileOwnedOrders,
+    }),
+  }
+}
+
 function createShutdownHarness({
   orders = [],
   cancelOwnedBuyOrdersForShutdown,
