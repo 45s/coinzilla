@@ -215,6 +215,20 @@ function resolveEvaluationCompletion({ failed, skipped } = {}) {
   return skipped ? "SKIPPED" : "COMPLETED"
 }
 
+function isStrategyEvaluationFailed(processed) {
+  return processed?.ok !== true
+}
+
+function isStrategyEvaluationSkipped({ strategyResult, decision, hasDecision } = {}) {
+  return strategyResult?.skipped === true ||
+    decision?.outcome === "SKIPPED" ||
+    !hasDecision
+}
+
+function isStrategyEvaluationBlocked(decision) {
+  return decision?.outcome === "BLOCKED" || decision?.status === "BLOCKED"
+}
+
 function resolveStrategyEvaluation({ strategyId, processed } = {}) {
   const strategyResult = getStrategyEvaluationResult({ strategyId,
 processed })
@@ -222,9 +236,13 @@ processed })
   const hasDecision = Boolean(decision)
   const action = resolveStrategyAction({ decision,
 hasDecision })
-  const failed = processed?.ok !== true
-  const skipped = strategyResult?.skipped === true || decision?.outcome === "SKIPPED" || !hasDecision
-  const blocked = decision?.outcome === "BLOCKED" || decision?.status === "BLOCKED"
+  const failed = isStrategyEvaluationFailed(processed)
+  const skipped = isStrategyEvaluationSkipped({
+    strategyResult,
+    decision,
+    hasDecision,
+  })
+  const blocked = isStrategyEvaluationBlocked(decision)
   const errorCode = processed?.errors?.[0]?.code
   const status = resolveStrategyEvaluationStatus({
     failed,
