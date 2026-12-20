@@ -173,8 +173,7 @@ it("copies an existing position into a returning store before an unverified rebu
     accountId: "account-one",
   }
   const scope = { environment: "testnet", providerIdentity }
-  const pendingOrder = createOrderHistoryRecord({
-    order: {
+  const pendingOrderData = {
       providerType: "binance",
       providerInstanceId: "binance-primary",
       accountId: "account-one",
@@ -196,7 +195,9 @@ it("copies an existing position into a returning store before an unverified rebu
       remainingQuantity: "5",
       brokerOrderId: "77",
       createdAt: Date.parse("2026-12-19T02:56:00.000Z"),
-    },
+  }
+  const pendingOrder = createOrderHistoryRecord({
+    order: pendingOrderData,
     sourceEvent: {
       id: "event-77",
       name: "order.updated",
@@ -249,7 +250,7 @@ it("copies an existing position into a returning store before an unverified rebu
   })
   const sqliteRepositories = createLedgerHistoryRepositories({ database: sqliteDatabase })
   const stalePendingOrder = createOrderHistoryRecord({
-    order: pendingOrder.order,
+    order: pendingOrderData,
     sourceEvent: {
       id: "event-76",
       name: "order.updated",
