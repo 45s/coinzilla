@@ -587,7 +587,9 @@ diagnostics })
     result,
   })
   return status
-}async function initializeSynchronizationStatus({
+}
+
+async function initializeSynchronizationStatus({
   executionRepository,
   scope,
   runId,
@@ -615,7 +617,7 @@ function createExecutionCounters() {
   }
 }
 
-function logSynchronizationRunStarted({ logger, input, scope, runId, startedAt, now } = {}) {
+function logSynchronizationStart({ logger, input, scope, runId, startedAt, now } = {}) {
   logSynchronizationRunStarted({
     logger,
     input,
@@ -642,7 +644,7 @@ async function executeSynchronization({
   const startedAt = now()
   const counters = createExecutionCounters()
   let lastSuccessfulSyncAt = null
-  logSynchronizationStart({
+  logSynchronizationRunStarted({
     logger,
     input,
     scope,
