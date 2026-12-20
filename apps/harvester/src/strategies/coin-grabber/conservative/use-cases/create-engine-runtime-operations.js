@@ -49,10 +49,8 @@ function createOwnedOrderShutdownOperations({ context } = {}) {
     state: context.state,
     pairs: context.pairs ?? {},
     isStopping: dependencies.isStopping ?? (() => context.state?.shutdownBuyGate === true),
-    getCurrentMarketMetadata: context.getCurrentMarketMetadata ?? (() => undefined),
     cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
     reconcileOwnedOrders: context.reconcileOwnedOrders,
-    cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
     runTransition: context.runTransition,
   })
 }
