@@ -183,6 +183,36 @@ nodeTest("fails closed when the active LPR Recovery SELL no longer matches the r
   assert.equal(result.errors[0].code, "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED")
 })
 
+nodeTest("fails closed when the canonical LPR sell plan omits exact Position and cycle identity", async () => {
+  const harness = createLprCoverageHarness({
+    planResult: {
+      ok: true,
+      data: {
+        sellDecision: {
+          decision: { outcome: "SUBMIT" },
+          orderIntent: {
+            quantity: "9",
+            price: "12",
+            type: "LIMIT_MAKER",
+          },
+        },
+      },
+    },
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false, "A Recovery SELL without exact Position/cycle linkage must not prove shutdown coverage.")
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED",
+    "The missing Position/cycle proof must remain an explicit coverage blocker.",
+  )
+})
+
 nodeTest("allows shutdown when the LPR market has neither a position nor an active SELL", async () => {
   const harness = createLprCoverageHarness({
     position: null,
