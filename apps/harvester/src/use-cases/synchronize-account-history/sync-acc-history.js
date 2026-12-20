@@ -342,6 +342,7 @@ function createMarketFailureRecord({ symbol, error, state } = {}) {
     ...(state.currentConflictDetails ?? {}),
     errorName: error?.name ?? "Error",
     errorCode: error?.code,
+    errorMessage: error?.message ?? "Broker history synchronization failed",
   }
 }
 
