@@ -18,7 +18,6 @@ function createContext({ orders = [],
       getOrders: () => orders,
       getOrderOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
       cancelOwnedBuysForShutdown: async () => ({ ok: true }),
-      cancelOwnedSellsForShutdown: async () => ({ ok: true }),
       reconcileOwnedOrdersForShutdown: async () => ({ ok: true }),
     },
     strategyShutdownCoordinator: {
@@ -225,10 +224,6 @@ test("does not skip owned-order terminality when strategy trading is disabled", 
     calls.push("cancel-buys")
     return { ok: true }
   }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
-    return { ok: true }
-  }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     calls.push("reconcile")
     return { ok: true }
@@ -362,10 +357,6 @@ test("runs the final owned-BUY cancellation and reconciliation sweep before part
     calls.push("cancel-buys")
     return { ok: true }
   }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
-    return { ok: true }
-  }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     calls.push("reconcile")
     return { ok: true }
@@ -401,10 +392,6 @@ test("runs the owner-wide sweep after an initial participant failure and accepts
     calls.push("cancel-buys")
     return { ok: true }
   }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
-    return { ok: true }
-  }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     calls.push("reconcile")
     return { ok: true }
@@ -429,10 +416,6 @@ test("does not let a successful order sweep override a participant that remains 
   context.strategyShutdownCoordinator.isSafeToShutdown = () => false
   context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
     calls.push("cancel-buys")
-    return { ok: true }
-  }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
     return { ok: true }
   }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
@@ -542,10 +525,6 @@ test("attempts owned BUY cancellation and reconciliation even when cancellation 
         }],
       })],
     }
-  }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
-    return { ok: true }
   }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     calls.push("reconcile")
