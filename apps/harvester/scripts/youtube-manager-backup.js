@@ -1,4 +1,7 @@
 import { lstat } from "node:fs/promises"
+import { dirname, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { printCliIdentity } from "../../../scripts/cli-identity.js"
 import { createSqliteDatabase } from "@coinzilla/db"
 import { createCredentialCipher } from "../src/youtube-manager/infrastructure/crypto/create-credential-cipher.js"
 import { resolveServerConfig } from "../src/youtube-manager/config/resolve-server-config.js"
@@ -43,7 +46,28 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+const scriptDirectory = dirname(fileURLToPath(import.meta.url))
+const packageRoot = resolve(scriptDirectory, "..")
+const repositoryRoot = resolve(packageRoot, "../..")
+
+async function runCli() {
+  printCliIdentity({
+    packageRoot,
+    repositoryRoot,
+    scriptName: "youtube-manager:backup",
+  })
+  const args = process.argv.slice(2)
+  if (args.includes("--version")) {
+    if (args.length !== 1) {
+      throw new Error("--version must be the only argument.")
+    }
+    return
+  }
+  process.loadEnvFile(resolve(packageRoot, ".env"))
+  await main()
+}
+
+runCli().catch((error) => {
   process.stderr.write(`Unable to create YouTube Manager backup: ${error.message}\n`)
   process.exitCode = 1
 })

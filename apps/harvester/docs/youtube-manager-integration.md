@@ -25,11 +25,11 @@ YouTube is optional. Its configuration, key, OAuth, migration or API failures mu
 This release supports one local installation owner, not remote Coinzilla identity or multiple human users. A deployment-managed one-time pairing secret establishes that owner. The owner may connect multiple independent Google accounts. Localhost access alone is not authentication.
 
 - Bind through Harvester's existing loopback listener; do not add a network listener or expose the feature publicly.
-- Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata on browser mutations.
+- Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata on browser mutations. Defaults allow `http://127.0.0.1:4200` and `http://localhost:4200`; custom Dashboard ports must be explicitly configured.
 - Require double-submit CSRF for authenticated browser mutations. Initial pairing uses the one-time code plus strict local request-context checks; the OAuth callback uses one-time state and PKCE.
 - Use an HttpOnly, Secure, SameSite=Strict session cookie and a separate readable CSRF cookie echoed in the request header.
 - Persist only hashes of pairing, session, CSRF and OAuth state secrets. Sessions expire and can be revoked.
-- Keep Google access tokens in process memory only. Never expose access/refresh tokens, client secrets, PKCE verifiers or raw OAuth state in browser code, API responses, logs or diagnostics.
+- Keep Google access tokens in process memory only. Never expose access/refresh tokens, client secrets or PKCE verifiers in browser code, API responses, logs or diagnostics. OAuth state appears only in the one-time authorization URL required for the browser redirect; do not persist it in browser storage or log it.
 - Encrypt refresh tokens and PKCE verifiers with versioned deployment-managed AES-256-GCM keys and identity/state-bound associated data. Missing historical keys fail closed.
 
 ## Google account lifecycle
@@ -64,6 +64,8 @@ Commands (run with Harvester stopped for restore):
 pnpm --filter @coinzilla/harvester youtube-manager:backup
 pnpm --filter @coinzilla/harvester youtube-manager:restore -- <encrypted-backup> <new-harvester-database-path>
 ```
+
+Both executable commands print package/command identity, full checkout revision, worktree state and Node version before loading the Harvester `.env` or opening the database. Their `--version` paths are side-effect-free.
 
 Restore refuses an existing destination, verifies both Harvester and YouTube migration histories, rotates encrypted credentials, marks interrupted submissions unknown, revokes restored browser sessions and reopens the one-time pairing gate for the configured pairing secret. It creates a complete Harvester database at the new destination; it is not a YouTube-only database restore.
 

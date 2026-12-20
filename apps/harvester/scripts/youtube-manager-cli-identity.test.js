@@ -1,14 +1,23 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
-const repositoryRoot = resolve(scriptDirectory, "../../..")
+const packageRoot = resolve(scriptDirectory, "..")
+const repositoryRoot = resolve(packageRoot, "../../")
+const packageManifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json"), "utf8"))
 const commands = [
-  { name: "youtube-manager:backup", filename: "youtube-manager-backup.js" },
-  { name: "youtube-manager:restore", filename: "youtube-manager-restore.js" },
+  {
+    name: "youtube-manager:backup",
+    filename: "youtube-manager-backup.js",
+  },
+  {
+    name: "youtube-manager:restore",
+    filename: "youtube-manager-restore.js",
+  },
 ]
 
 for (const command of commands) {
@@ -35,3 +44,16 @@ for (const command of commands) {
     )
   })
 }
+
+test("package commands defer .env loading until after the source identity banner", () => {
+  assert.equal(
+    packageManifest.scripts["youtube-manager:backup"],
+    "node scripts/youtube-manager-backup.js",
+    "The backup package command must not preload credentials before the executable can print identity.",
+  )
+  assert.equal(
+    packageManifest.scripts["youtube-manager:restore"],
+    "node scripts/youtube-manager-restore.js",
+    "The restore package command must not preload credentials before the executable can print identity.",
+  )
+})

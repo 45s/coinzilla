@@ -504,7 +504,7 @@ Configure the optional feature only when needed:
 - `YOUTUBE_MANAGER_PAIRING_CODE`: one-time local pairing secret (32–512 characters).
 - `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: JSON key ring of versioned 32-byte base64url AES keys and the active version. Google OAuth is disabled unless this deployment-managed key ring is valid.
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: optional Google OAuth client credentials. The default callback is `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`; override only with an exact loopback callback on `HARVESTER_API_PORT`.
-- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: comma-separated exact loopback Dashboard origins; defaults to `http://127.0.0.1:4200`.
+- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: comma-separated exact loopback Dashboard origins; defaults to `http://127.0.0.1:4200,http://localhost:4200`.
 - `YOUTUBE_MANAGER_BACKUP_DIRECTORY`, `YOUTUBE_MANAGER_BACKUP_RETENTION` and `YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS`: optional encrypted backup location, retention and schedule.
 
 The feature never owns a listener or database connection. Harvester closes its backup scheduler with the API lifecycle and remains the sole owner of the shared database handle. Encrypted backups are full Harvester database snapshots, including trading history and YouTube data, not YouTube-only exports. Restore only through a stopped-Harvester database recovery procedure; never overwrite a live trading database or treat the snapshot as a separate YouTube database.
@@ -515,5 +515,7 @@ Manual encrypted backup and offline restore are available through the Harvester 
 pnpm --filter @coinzilla/harvester youtube-manager:backup
 pnpm --filter @coinzilla/harvester youtube-manager:restore -- <encrypted-backup> <new-harvester-database-path>
 ```
+
+Both commands print the exact checkout identity before loading `apps/harvester/.env` or opening the database. Use `pnpm --filter @coinzilla/harvester youtube-manager:backup --version` or `pnpm --filter @coinzilla/harvester youtube-manager:restore -- --version` for side-effect-free version output.
 
 The backup command selects the database using `TRADING_MODE`. Restore refuses an existing destination, verifies both Harvester and YouTube migration histories, rotates encrypted credentials, revokes restored browser sessions, reopens the one-time pairing gate for the configured code, and marks interrupted submissions UNKNOWN. It creates a complete Harvester database at the new path; stop Harvester before replacing the active database. Backups from the removed standalone YouTube Manager are not shared-database restore points.

@@ -149,4 +149,18 @@ describe('YouTubeManagerComponent', () => {
     await fixture.componentInstance.refreshData();
     expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
   });
+
+  it('describes the optional Harvester-hosted feature when its API is unavailable', async () => {
+    fixture.destroy();
+    api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 503 }));
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('unavailable'));
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Start Harvester and verify the optional YouTube Manager configuration');
+    expect(text).not.toContain('isolated YouTube Manager service');
+    expect(text).not.toContain('does not use Harvester');
+  });
 });
