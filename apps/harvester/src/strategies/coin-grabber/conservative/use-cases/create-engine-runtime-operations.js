@@ -85,19 +85,17 @@ function createLegacyPositionReducerShutdownCoverageOperations({ context } = {})
   }
 }
 
-function createShutdownSafetyOperations({ context } = {}) {
-  const ownedOrderShutdown = createOwnedOrderShutdownOperations({ context })
-  const {
-    cancelOwnedBuysForShutdown,
-    reconcileOwnedOrdersForShutdown,
-  } = ownedOrderShutdown
+function createOwnedOrderShutdownOperationAdapters({
+  context,
+  cancelOwnedBuysForShutdown,
+  reconcileOwnedOrdersForShutdown,
+} = {}) {
   const scopeBySymbol = (options) =>
     typeof options.symbol === "string" ? { symbol: options.symbol } : {}
   const scopeBySymbols = (options) =>
     Array.isArray(options.symbols) ? { symbols: options.symbols } : {}
   const scopeSymbolAsSymbols = (options) =>
     typeof options.symbol === "string" ? { symbols: [options.symbol] } : {}
-
   context.reconcileOwnedOrders = createShutdownOperation({
     context,
     operation: context.reconcileOwnedOrders,
@@ -130,6 +128,19 @@ function createShutdownSafetyOperations({ context } = {}) {
     operation: reconcileOwnedOrdersForShutdown,
     reason: "ALL_OWNED_ORDER_RECONCILIATION",
     getScope: scopeSymbolAsSymbols,
+  })
+}
+
+function createShutdownSafetyOperations({ context } = {}) {
+  const ownedOrderShutdown = createOwnedOrderShutdownOperations({ context })
+  const {
+    cancelOwnedBuysForShutdown,
+    reconcileOwnedOrdersForShutdown,
+  } = ownedOrderShutdown
+  createOwnedOrderShutdownOperationAdapters({
+    context,
+    cancelOwnedBuysForShutdown,
+    reconcileOwnedOrdersForShutdown,
   })
   context.resumeDeferredEvaluations = createResumeDeferredEvaluations({ context })
   createLegacyPositionReducerShutdownCoverageOperations({ context })
