@@ -295,7 +295,7 @@ async function initializeOperationalStateResources({
   assertRequiredPersistenceReady({ status: operationalStateHealth })
 }
 
-async function prepareProcessLedgerPersistence({ resources, options, logger } = {}) {
+export async function prepareProcessLedgerPersistence({ resources, options, logger } = {}) {
   resources.requiredLedgerStores = resolveRequiredLedgerStores({
     appConfig: resources.appConfig,
     persistenceConfig: resources.persistenceConfig,
