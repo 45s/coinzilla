@@ -412,6 +412,7 @@ async function runAccountHistorySynchronization({
       orderRepository,
     }),
     cursorRepository,
+    now,
     onProgress: async (diagnostics) => {
       const status = createRunningStatus({
         runId,
