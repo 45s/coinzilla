@@ -36,7 +36,7 @@ Each enabled store is health-checked independently. If one required store is una
 
 ## Relational history startup failure diagnostics — issue #1854
 
-When `components.localTradingHistory.enabled` is explicitly true and its environment override is not `false`, Harvester prepares the legacy order-history store and relational `orders`/`fills` projection during startup. With the default disabled setting, Harvester does not open SQLite, run migrations, subscribe persistence observers, or write history; existing database files remain untouched. If relational migration/setup fails, the current compatibility behavior retains legacy order history but leaves `relationalDatabase` unavailable. In that degraded state, exchange-history synchronization and the local trading-history API are skipped; this is not a successful relational-history startup and must not be mistaken for an empty history result.
+When `components.localTradingHistory.enabled` is true (the default) and its environment override is not `false`, Harvester prepares the SQLite relational `orders`/`fills` store during startup. Explicitly disabling the component prevents database path resolution, SQLite connection, migrations, observer subscription, and writes; existing database files remain untouched. If relational migration/setup fails, the SQLite peer is marked unavailable while the independent MongoDB Ledger store remains usable. Canonical synchronization continues through healthy enabled stores, reports `partially_completed`, names the unavailable store, and does not claim projection convergence. The relational trading-history API reports unavailable rather than fabricating empty results.
 
 The relational preparation failure is logged once at its owning fallback boundary. The diagnostic includes the original error object (so the logger can retain its cause/stack), concrete error message, stable error code/name, and the typed error's safe scalar context/stage when present. A SQLite migration error may identify a failed constraint or migration operation. Do not copy secrets, raw environment dumps, database contents, or private account data into an issue.
 
@@ -67,7 +67,7 @@ pnpm run db:export live
 
 Pass exactly one environment argument: `testnet` or `live`. The command uses Harvester's existing database-path resolver, including the optional `HARVESTER_DATABASE_DIRECTORY` override. It never infers the environment from `NODE_ENV` or silently defaults to either database.
 
-The output is written beside the selected trading-history database as `database-dump.json`. This export covers `harvester.db`; it does not include the separate Ledger SQLite file `ledger.db`:
+The output is written beside the selected trading-history database as `database-dump.json`. This export covers the active `harvester.db` SQLite peer used by local Trading History and compact Ledger projections; it does not include the separate legacy Ledger migration file `ledger.db`:
 
 - TESTNET: `apps/harvester/data/testnet/database-dump.json`
 - LIVE: `apps/harvester/data/production/database-dump.json`
@@ -189,7 +189,7 @@ These fields improve diagnosis of future projection failures. Historical log ent
 - OrderRegistry remains authoritative for in-process order state and ownership.
 - Journal remains the ordered lifecycle-evidence store. The relational projection is not a second event ledger.
 - Harvester ADR-0001 remains authoritative and unchanged for its existing recovery-facts boundary.
-- SQLite is a non-authoritative historical/reporting projection. It does not restore, adopt, replay, or authorize orders after restart.
+- SQLite is a non-authoritative historical/reporting projection and one peer for compact Ledger projections. It does not restore, adopt, replay, or authorize orders after restart.
 
 ## 6. Delivery phases and exclusions
 
