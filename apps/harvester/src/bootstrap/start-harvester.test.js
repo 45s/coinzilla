@@ -2361,12 +2361,11 @@ function createHistoryCursorFailureFixture({ calls } = {}) {
 function assertHistoryCursorFailureDiagnostics({
   errors,
   runtime,
-  persistedOrders,
-  persistedFills,
+  database,
   calls,
 } = {}) {
   const failure = errors.find((entry) =>
-    entry.message === "Exchange history synchronization failed; historical coverage is incomplete")
+    entry.message === "Broker history synchronization failed; compact Ledger coverage is incomplete")
   assert.ok(failure, "A failed startup cursor write must emit an actionable history-sync error.")
   assert.equal(failure.errorName, "AccountHistorySynchronizationError", "The aggregate startup error type must be stable.")
   assert.equal(failure.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED", "The aggregate startup error code must be stable.")
@@ -2390,8 +2389,8 @@ function assertHistoryCursorFailureDiagnostics({
   assert.equal(failure.historyDiagnostics.failures[0].lastPersistedOrderId, "100", "Diagnostics must retain the last persisted order ID.")
   assert.equal(failure.historyDiagnostics.historyPagesComplete, false, "Any market failure must keep overall history incomplete.")
   assert.equal(runtime.tradingEnabled, true, "A history-projection failure must remain visible without becoming trading-state authority.")
-  assert.equal(persistedOrders.length, 1, "The page's order must remain persisted when only cursor advancement fails.")
-  assert.equal(persistedFills.length, 0, "Fill history must not start after the order cursor write fails.")
+  assert.equal(database.collections.get("ledger_orders")?.size ?? 0, 1, "The page's order must remain persisted when only cursor advancement fails.")
+  assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0, "Compact Ledger synchronization must not create permanent per-fill records.")
   assert.equal(calls.includes("history:fills:BTCUSDT:0"), true, "The failed market's order fills must be reconciled before the order checkpoint write.")
   assert.equal(calls.includes("history:fills:ETHUSDT:0"), false, "A market with no orders must not issue an unscoped fill-history query.")
 }
@@ -2410,7 +2409,8 @@ test("logs partial startup history diagnostics when an order cursor write fails"
       providerType: "binance",
       accountId: "binance-primary",
     },
-    orderHistoryPersistence: fixture.orderHistoryPersistence,
+    ledgerPersistence: fixture.ledgerPersistence,
+    requiredLedgerStores: ["mongodb"],
     brokerAdapterFactory: () => fixture.broker,
     logger: {
       info() {},
@@ -2423,8 +2423,7 @@ test("logs partial startup history diagnostics when an order cursor write fails"
     assertHistoryCursorFailureDiagnostics({
       errors,
       runtime,
-      persistedOrders: fixture.persistedOrders,
-      persistedFills: fixture.persistedFills,
+      database: fixture.database,
       calls,
     })
   } finally {
@@ -2917,8 +2916,8 @@ test("keeps startup account-history synchronization independent of recovery swit
 
   try {
     assert.equal(calls.includes("history:orders:BTCUSDT:0"), true, "The Operational State Store and process-restart strategy switches must not suppress account-history synchronization.")
-    assert.equal(fixture.persistedOrders.length, 1, "Historical orders must still be projected when local history persistence is injected.")
-    assert.equal(fixture.persistedFills.length, 0, "The failed order cursor checkpoint must still prevent fill-history advancement.")
+    assert.equal(fixture.database.collections.get("ledger_orders")?.size ?? 0, 1, "Historical orders must still be projected into compact Ledger storage.")
+    assert.equal(fixture.database.collections.get("ledger_executions")?.size ?? 0, 0, "Startup history synchronization must not create permanent per-fill records.")
   } finally {
     await runtime.stop()
   }
