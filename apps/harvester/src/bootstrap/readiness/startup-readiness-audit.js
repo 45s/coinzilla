@@ -116,7 +116,7 @@ function logHarvesterReadinessSummary({ logger, summaryWriter, report } = {}) {
 function logHarvesterReadinessReport({ logger, report } = {}) {
   const summaryWriter = logger.system ?? logger.info
   summaryWriter?.call(logger, {
-    message: " [HARVESTER] Startup Preflight Summary — readiness audit".trim(),
+    message: "[HARVESTER] Startup Preflight Summary — readiness audit",
     component: "harvester-startup-readiness",
     observedAt: report.observedAt,
   })
