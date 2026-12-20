@@ -239,6 +239,9 @@ function createCompletedStatus({
     lastExecutedAt: diagnostics.lastExecutedAt ?? null,
     lastSuccessfulSyncAt: status === "completed" ? completedAtIso : lastSuccessfulSyncAt,
     errorCode: errorCode ?? null,
+    ...(Array.isArray(diagnostics.failures) && diagnostics.failures.length > 0
+      ? { historyDiagnostics: Object.freeze({ ...diagnostics }) }
+      : {}),
   })
 }
 
