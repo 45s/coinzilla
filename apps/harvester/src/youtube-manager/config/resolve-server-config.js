@@ -26,26 +26,6 @@ function resolvePairingCode(env) {
   return pairingCode
 }
 
-function resolveBackupConfig(env) {
-  const backupDirectory = env.YOUTUBE_MANAGER_BACKUP_DIRECTORY ?? "./backups"
-  if (typeof backupDirectory !== "string" || backupDirectory.trim() === "" || backupDirectory !== backupDirectory.trim()) {
-    throw new TypeError("YOUTUBE_MANAGER_BACKUP_DIRECTORY must be a non-empty path.")
-  }
-  const retention = Number(env.YOUTUBE_MANAGER_BACKUP_RETENTION ?? 7)
-  if (!Number.isSafeInteger(retention) || retention < 1 || retention > 90) {
-    throw new TypeError("YOUTUBE_MANAGER_BACKUP_RETENTION must be an integer between 1 and 90.")
-  }
-  const intervalHours = Number(env.YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS ?? 24)
-  if (!Number.isSafeInteger(intervalHours) || intervalHours < 1 || intervalHours > 168) {
-    throw new TypeError("YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS must be an integer between 1 and 168.")
-  }
-  return Object.freeze({
-    backupDirectory,
-    backupRetention: retention,
-    backupIntervalMs: intervalHours * 60 * 60 * 1_000,
-  })
-}
-
 function isCredentialKeyValid({ version, value }) {
   return /^[A-Za-z0-9._-]{1,64}$/.test(version)
     && typeof value === "string"
@@ -162,7 +142,7 @@ function resolveDashboardOrigins(env) {
  * Resolve the YouTube Manager listener and persistence configuration.
  *
  * @param {{ env?: Record<string, unknown> }} [options]
- * @returns {{ port: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, backupDirectory: string, backupRetention: number, backupIntervalMs: number, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
+ * @returns {{ port: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
  */
 export function resolveServerConfig({ env = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
@@ -170,13 +150,11 @@ export function resolveServerConfig({ env = {} } = {}) {
   }
   const port = resolveApiPort(env)
   const credentialKeyRing = resolveCredentialKeyRing(env)
-  const backupConfig = resolveBackupConfig(env)
   return Object.freeze({
     port,
     pairingCode: resolvePairingCode(env),
     dashboardOrigins: resolveDashboardOrigins(env),
     credentialKeyRing,
-    ...backupConfig,
     googleOAuth: resolveGoogleOAuthConfig({ env,
 port,
 credentialKeyRing }),
