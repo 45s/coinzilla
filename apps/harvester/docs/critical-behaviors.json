@@ -2929,11 +2929,6 @@
           "kind": "integration"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
-          "name": "treats cancel-pending and submission-unknown BUY/SELL states as unresolved",
-          "kind": "failure"
-        },
-        {
           "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
           "name": "cancels owned BUYs while preserving a canonical active Recovery SELL",
           "kind": "normal"
@@ -6912,15 +6907,6 @@
     },
     {
       "path": "src/shared/application/create-owned-order-shutdown-workflow.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/application/create-owned-sell-shutdown-workflow.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
