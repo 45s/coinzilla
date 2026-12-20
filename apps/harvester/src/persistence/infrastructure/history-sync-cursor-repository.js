@@ -15,16 +15,18 @@ function requireCursor({ value, field }) {
   if (value === null || value === undefined) {
     return null
   }
+  if (typeof value === "number" && (!Number.isSafeInteger(value) || value < 0)) {
+    throw new TypeError(`History-sync cursor ${field} numeric values must be safe non-negative integers; use a decimal string for large identifiers`)
+  }
   const cursor = requireString({
     value: String(value),
     field,
   })
-  if (!/^\d+$/.test(cursor)) {
+  if (!/^\\d+$/.test(cursor)) {
     throw new TypeError(`History-sync cursor ${field} must contain only decimal digits`)
   }
-  return cursor
+  return cursor.replace(/^0+(?=\\d)/, "")
 }
-
 function requireUpdatedAt(updatedAt) {
   const timestamp = requireString({
     value: updatedAt,
@@ -117,7 +119,11 @@ function saveCursor({
     ON CONFLICT(id) DO UPDATE SET
       ${cursorColumn} = CASE
         WHEN ${cursorColumn} IS NULL OR
-          CAST(excluded.${cursorColumn} AS INTEGER) > CAST(${cursorColumn} AS INTEGER)
+          length(excluded.${cursorColumn}) > length(${cursorColumn}) OR
+          (
+            length(excluded.${cursorColumn}) = length(${cursorColumn}) AND
+            excluded.${cursorColumn} > ${cursorColumn}
+          )
         THEN excluded.${cursorColumn}
         ELSE ${cursorColumn}
       END,
