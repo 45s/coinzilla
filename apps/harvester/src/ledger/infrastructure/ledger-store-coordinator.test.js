@@ -38,79 +38,16 @@ function createDatabase() {
       if (!current) {
         return null
       }
-      const updated = { ...current,
-...structuredClone(changes),
-id }
+      const updated = {
+        ...current,
+        ...structuredClone(changes),
+        id,
+      }
       records.set(id, updated)
       return structuredClone(updated)
     },
     async delete({ collection, id }) {
       return recordsFor(collection).delete(id)
-    },
-  }
-}
-
-function createMongoPositionRepository() {
-  return {
-    async applyFillPage() {},
-    async beginRebuild() {},
-    async completeRebuild() {},
-    async listPositions() {
-      return []
-    },
-  }
-}
-
-function createMongoOrderRepository() {
-  return {
-    async upsertHistorical() {},
-    async findByExchangeOrderIdentity() {
-      return null
-    },
-    async getOldestPendingOrderId() {
-      return null
-    },
-    async listPendingOrders() {
-      return []
-    },
-    async applyFillPage() {
-      return {
-        ordersUpdated: 0,
-        fillsReconciled: 0,
-      }
-    },
-    async canRemoveReconciledTerminalOrder() {
-      return true
-    },
-    async removeReconciledTerminalOrder() {},
-  }
-}
-
-function createMongoCursorRepository() {
-  return {
-    async get() {
-      return {
-        lastOrderId: null,
-        lastTradeId: null,
-        lastExecutedAt: null,
-        reconciliationVersion: null,
-      }
-    },
-    async saveOrderCursor() {},
-    async saveTradeCursor() {},
-    async beginHistoryReconciliation() {},
-    async markHistoryReconciled() {},
-  }
-}
-
-function createMongoExecutionRepository() {
-  return {
-    async listExecutions() {
-      return []
-    },
-    async saveSyncStatus() {},
-    async getSyncStatus() {
-      return null
     },
   }
 }
