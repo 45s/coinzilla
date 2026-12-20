@@ -37,3 +37,4 @@ export { canReconcileLegacyPositionReducerUnknownSell } from "./use-cases/unknow
 export { createLegacyPositionReducerOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"
 
 export { createLegacyPositionReducerShutdownSellCoverageWorkflow } from "./use-cases/create-shutdown-sell-coverage-workflow.js"
+export { createLegacyPositionReducerShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
