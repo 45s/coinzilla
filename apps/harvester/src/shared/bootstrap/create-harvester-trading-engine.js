@@ -123,8 +123,17 @@ function createLegacyPositionReducerShutdownCoverageDependencies({
 } = {}) {
   const legacyPositionReducerPairs =
     canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs ?? {}
-  const refreshAccountSnapshot = canonicalOptions.refreshAccountSnapshot ??
-    canonicalOptions.accountSnapshotManagerRef?.current?.refreshAccountSnapshot
+  const refreshAccountSnapshot = canonicalOptions.refreshAccountSnapshot ?? (async (options = {}) => {
+    const accountSnapshotManager = canonicalOptions.accountSnapshotManagerRef?.current
+    const refresh = accountSnapshotManager?.refreshAccountSnapshot
+    if (typeof refresh !== "function") {
+      return {
+        ok: false,
+        errors: [new Error("LPR shutdown cannot refresh the canonical account snapshot because the account snapshot manager is unavailable")],
+      }
+    }
+    return refresh.call(accountSnapshotManager, options)
+  })
   const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
     dependencies: {
       ...canonicalOptions,
