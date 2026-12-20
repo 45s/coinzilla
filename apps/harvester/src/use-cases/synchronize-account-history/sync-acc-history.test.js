@@ -1219,7 +1219,8 @@ test("rechecks a pending order behind the cursor and links its later offline fil
   assert.equal(first.ok, true, first.errors?.map((error) => error.message).join("; "))
   assert.equal(first.data.ordersPersisted, 1)
   assert.equal(second.ok, true, second.errors?.map((error) => error.message).join("; "))
-  assert.equal(second.data.ordersObserved, 1)
+  assert.equal(second.data.ordersObserved, 2,
+    "The pending order is observed once in order history and again in the current open-order snapshot.")
   assert.equal(second.data.fillsPersisted, 1)
   assert.equal(repositories.orders.length, 0, "The terminal order may be removed only after its broker fill quantity is reconciled.")
   assert.equal(repositories.fills[0].fill.clientOrderId, "harvester-10")
