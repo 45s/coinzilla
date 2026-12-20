@@ -63,6 +63,48 @@ After the local API listener and at least one enabled Ledger store initialize, H
 
 Concurrent requests for the same provider/account/environment return `already_running`; different account scopes are independent. A failed run releases its in-process guard. After process interruption, the guard is naturally lost. An unfinished legacy backfill restarts from the earliest queryable order; after completion, the next run re-reads the last saved ORDER_ID inclusively. Immutable execution IDs make order/fill replay idempotent.
 
+### Durable page/checkpoint sequence
+
+The diagram shows the canonical synchronization boundary. Store selection is performed before the run; a missing required peer is recorded as partial availability. For each page, the checkpoint follows—not precedes—the durable writes. If any currently available store rejects a write, the shared checkpoint remains unchanged and replay is safe.
+
+```mermaid
+sequenceDiagram
+  participant Trigger as Startup / live fill / Dashboard
+  participant Sync as Account history synchronizer
+  participant Broker as BrokerPort
+  participant Stores as Available SQLite / MongoDB stores
+  participant Cursor as Composite cursor
+
+  Trigger->>Sync: synchronize(provider, account, environment)
+  Sync->>Stores: resolve enabled and available stores
+  Stores-->>Sync: available stores + missing-store diagnostics
+  Sync->>Cursor: read conservative per-market cursor
+  loop Canonical order-history pages
+    Sync->>Broker: getCanonicalOrderHistory(symbol, cursor)
+    Broker-->>Sync: canonical order page
+    Sync->>Stores: persist every order in the page
+    alt every available store persisted
+      Sync->>Cursor: save order-page cursor
+    else any store write failed
+      Note over Sync,Cursor: Do not advance; retry the same page
+    end
+  end
+  loop Canonical trade-history pages
+    Sync->>Broker: getFills(symbol, trade cursor)
+    Broker-->>Sync: canonical fill page
+    Sync->>Stores: persist compact position projection
+    Sync->>Stores: reconcile pending-order fill watermarks
+    alt every available store persisted
+      Sync->>Cursor: save trade-page cursor
+    else any store write failed
+      Note over Sync,Cursor: Do not advance; replay is idempotent
+    end
+  end
+  Sync->>Stores: reconcile terminal orders
+  Sync->>Cursor: mark market reconciliation complete
+  Sync-->>Trigger: completed / partially completed / failed
+```
+
 ## Live fill triggers
 
 A successfully applied broker fill event triggers the canonical broker-history synchronization service for the matching account. The service rereads authoritative broker history and updates compact position and pending-order projections in every available enabled store; the event payload is not a second accounting source and is never stored as a permanent per-fill Ledger record. A missing required store is recorded as partial completion rather than silently treated as converged. Live-trigger and startup/manual synchronization share the same concurrency guard. Failures remain visible in sync status and are recoverable by the next broker-history scan. This does not change trading accounting, order lifecycle or strategy behavior.
@@ -70,6 +112,19 @@ A successfully applied broker fill event triggers the canonical broker-history s
 ## Issue #2207 implementation
 
 The compact dual-store model above supersedes the former per-execution persistence design. The only per-fill values used during a synchronization are transient broker-page inputs to the pure accounting projection; they are not persisted as durable Ledger records. Both stores receive identical aggregate positions, unresolved orders, cursors and sync status. Coverage remains incomplete unless the provider exposes and verifies its retention boundary.
+
+## Verification and regression coverage
+
+The Harvester regression suite keeps the persistence boundaries independently testable:
+
+- `src/ledger/infrastructure/ledger-store-coordinator.test.js` — independent store enablement, conservative composite cursor selection, timestamp disagreement and returning-store convergence.
+- `src/ledger/infrastructure/ledger-position-repository.test.js` — compact exact-decimal aggregation, idempotent replay, staged rebuild preservation and rejection of a preserved position from another account.
+- `src/ledger/infrastructure/ledger-history-repositories.test.js` — canonical order identity, immutable conflicts, monotonic cursors, fill reconciliation and terminal-order retention.
+- `src/use-cases/synchronize-account-history/sync-acc-history.test.js` — page-before-checkpoint ordering, order/trade cursor failure replay, late fills, open-order capability optionality and incomplete final reconciliation.
+- `src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js` — startup capability and persistence-store composition.
+- `src/ledger/use-cases/synchronize-ledger.test.js` — durable status, best-effort progress and per-market failure isolation.
+
+These files are included in Harvester's configured targeted regression manifest and run again as part of the full Harvester unit and coverage workflows. The authoritative critical behavior/test mapping and per-module coverage floors are maintained in `docs/critical-behaviors.json`.
 
 ## Accounting read model
 
