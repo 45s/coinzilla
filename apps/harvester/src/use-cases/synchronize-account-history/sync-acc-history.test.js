@@ -1717,6 +1717,9 @@ test("fails closed when the current open-order snapshot is invalid", async () =>
     ok: false,
     errors: [],
   })
+  broker.capabilities = {
+    getStatus: () => "SUPPORTED",
+  }
 
   const result = await synchronizeAccountHistory({
     broker,
