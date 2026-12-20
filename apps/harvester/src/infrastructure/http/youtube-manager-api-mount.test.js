@@ -118,7 +118,7 @@ test("composes the real YouTube feature on the shared Harvester database and lis
       "A Dashboard opened at localhost must pair through the IPv6 loopback listener without violating the same-site Host/Origin checks.")
     assert.equal((await pairingResponse.json()).authenticated, true,
       "The localhost pairing request must establish the local YouTube Manager session.")
-    const setCookie = pairingResponse.headers.get("set-cookie") ?? ""
+    const setCookie = pairingResponse.headers.getSetCookie().join(", ")
     const sessionCookie = setCookie.match(/youtube_manager_session=[^;,]+/)?.[0]
     const csrfCookie = setCookie.match(/youtube_manager_csrf=[^;,]+/)?.[0]
     assert.ok(sessionCookie,
