@@ -3101,15 +3101,15 @@ A STOP response is accepted as latched only when the workflow returns both `ok: 
 
 ## 2026-12-20 — LPR external-order policy coverage
 
-External-order readiness coverage must distinguish the account-wide audit summary from the per-market strategy gate. A canonical production-composed LPR-only scenario with an unowned order and an explicit LPR externalOrdersPolicy BLOCK must produce a RECONCILIATION_INCOMPLETE domain decision and no LPR intent or submission. The same symbol-scoped policy must be checked again by the final submission gate; external orders remain untouched. The production-composition scenario must reuse the existing HSR runtime ports and registry rather than introduce a second runner.
+External-order readiness coverage must distinguish the account-wide audit summary from the per-market strategy gate. A canonical production-composed LPR-only scenario with an unowned order and an explicit LPR externalOrdersPolicy BLOCK must produce WAIT / RECONCILIATION_INCOMPLETE and no LPR intent or submission. The same symbol-scoped policy must be checked again by the final submission gate; external orders remain untouched. The production-composition scenario must reuse the existing HSR runtime ports and registry rather than introduce a second runner.
 
 
 The effective external-order policy is selected per strategy and market. An explicit LPR pair policy wins; when absent, the shared-market policy remains the fallback so existing CG/LPR markets do not silently weaken their established safety behavior. The same strategy identity must reach both the LPR runtime snapshot and the final shared submission gate.
 
 
-## RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 — production LPR no-action decision
+## RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 — production LPR waiting decision
 
-This HSR scenario uses the operator-maintained ADAUSDT LPR pair values and token precision, plus a deterministic offline external open-order snapshot. The scenario explicitly sets the already-supported LPR externalOrdersPolicy to BLOCK, starts the real startHarvester composition, starts the market-data intake, and injects a fresh ADAUSDT price event. It must observe the LPR domain decision BLOCK / RECONCILIATION_INCOMPLETE, the corresponding completed-evaluation outcome and reason, an account-wide open-orders readiness summary of BLOCKED, and zero submitted orders. The external order must remain untouched.
+This HSR scenario uses the operator-maintained ADAUSDT LPR pair values and token precision, plus a deterministic offline external open-order snapshot. The scenario explicitly sets the already-supported LPR externalOrdersPolicy to BLOCK, starts the real startHarvester composition, starts the market-data intake, and injects a fresh ADAUSDT price event. It must observe the LPR domain decision WAIT / RECONCILIATION_INCOMPLETE, the merged #2202 health report's WAITING status with the same reason code and evaluation count 1, an account-wide open-orders readiness summary of BLOCKED, and zero submitted orders. Event delivery must be RECEIVED and evaluation COMPLETED, distinguishing an evaluated wait from a disabled or undispatched strategy. The external order must remain untouched.
 
 This is a production-composition safety scenario, not evidence of a live trade and not a claim that the operator's current ADA LPR pair explicitly sets BLOCK. Current ADA configuration omits the LPR policy and inherits the shared-market IGNORE policy from Conservative; the separate policy-selection unit test covers that fallback.
 
