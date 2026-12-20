@@ -525,7 +525,7 @@ async function completeOrderHistoryScan({ cursor, lastOrderId, historyOptions } 
   })
   return {
     ...cursor,
-    lastOrderId: lastOrderId < 0 ? cursor.lastOrderId ?? null : String(lastOrderId),
+    lastOrderId: lastOrderId < 0 ? null : String(lastOrderId),
   }
 }
 
