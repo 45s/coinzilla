@@ -4,13 +4,13 @@
 
 Harvester owns the Ledger schema, accounting and synchronization. The generic `@coinzilla/db` package provides provider-neutral CRUD and SQLite/MongoDB adapters only. **Broker history is the source of truth.** One canonical account-history workflow writes the same compact position, unresolved-order, cursor and synchronization-status projections to every explicitly enabled store.
 
-Local SQLite Trading History and MongoDB Ledger are independent configuration switches. The default Harvester configuration explicitly enables both: SQLite uses the existing mode-isolated `harvester.db`; MongoDB uses `coinzilla_ledger`. Every enabled store is health-checked independently. If one required store is unavailable, the other available store continues receiving broker projections and the run is recorded as `partially_completed` with the missing store named; it is never reported as a successful dual-store sync. A page write failure in an available store prevents the shared checkpoint from advancing, and successful writes are replay-safe on retry.
+Local SQLite Trading History and MongoDB Ledger are independent configuration switches. MongoDB Ledger is enabled by default; local SQLite Trading History is opt-in and uses the existing mode-isolated `harvester.db` when enabled. MongoDB uses `coinzilla_ledger`. Every enabled store is health-checked independently. If one required store is unavailable, the other available store continues receiving broker projections and the run is recorded as `partially_completed` with the missing store named; it is never reported as a successful dual-store sync. A page write failure in an available store prevents the shared checkpoint from advancing, and successful writes are replay-safe on retry.
 
 The compact model does not create permanent per-fill Ledger records. Existing legacy `ledger_executions` records are preserved and may be read for compatibility, but new synchronization never writes or deletes them. Existing SQLite files and relational order/fill history are preserved; no reset or destructive migration is part of this workflow.
 
 ## Configuration and startup behavior
 
-- `components.localTradingHistory.enabled` — explicitly enables the local SQLite Trading History projection.
+- `components.localTradingHistory.enabled` — explicitly enables the local SQLite Trading History projection; defaults to `false`.
 - `HARVESTER_LOCAL_TRADING_HISTORY_ENABLED` — optional override; set to exactly `false` to disable SQLite without disabling MongoDB.
 - `HARVESTER_LOCAL_TRADING_HISTORY_PROVIDER` — `sqlite` (the currently supported local Trading History provider).
 - `components.ledger.enabled` — independently enables MongoDB Ledger.
