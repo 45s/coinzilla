@@ -263,7 +263,9 @@ function createFailedStatus({
     errorCode: errorCode ?? "LEDGER_SYNCHRONIZATION_FAILED",
     lastSuccessfulSyncAt,
   })
-}function describeSynchronizationErrorChain(error) {
+}
+
+function describeSynchronizationErrorChain(error) {
   const pending = [error]
   const chain = []
   while (pending.length > 0 && chain.length < 8) {
@@ -442,7 +444,9 @@ async function runAccountHistorySynchronization({
       }
     },
   })
-}async function handleSynchronizationFailure({
+}
+
+async function handleSynchronizationFailure({
   error,
   executionRepository,
   scope,
