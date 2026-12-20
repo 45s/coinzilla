@@ -247,12 +247,23 @@ function getLprShutdownMarketMetadata({ dependencies, symbol } = {}) {
     }
 }
 
+function hasCanonicalLprCoverageSnapshot(snapshot) {
+  const cycleState = snapshot?.cycleState
+  const recoveryPosition = snapshot?.recoveryPosition
+  return Array.isArray(snapshot?.activeOrders) &&
+    typeof cycleState?.positionId === "string" &&
+    typeof cycleState.cycleId === "string" &&
+    (!recoveryPosition ||
+      (typeof recoveryPosition.positionId === "string" &&
+        typeof recoveryPosition.quantity === "string"))
+}
+
 async function getLprShutdownSellPlanResult({ dependencies, state, symbol } = {}) {
   const result = await dependencies.getLegacyPositionReducerSellPlan({
     state,
     symbol,
   })
-  return result?.ok === true && result.data?.snapshot
+  return result?.ok === true && hasCanonicalLprCoverageSnapshot(result.data?.snapshot)
     ? { data: result.data }
     : {
       error: createCoverageFailure({
