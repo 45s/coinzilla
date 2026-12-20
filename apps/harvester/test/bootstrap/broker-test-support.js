@@ -77,6 +77,12 @@ export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => O
     selectedMode: tradingMode,
     nodeEnvSelectsEndpoint: false,
   }),
+  getStatus: ({ type }) => [
+    "READ_CANONICAL_ORDER_HISTORY",
+    "READ_CANONICAL_ORDER",
+    "READ_OPEN_ORDERS",
+    "READ_FILLS",
+  ].includes(type) ? "SUPPORTED" : "UNKNOWN",
 })
 
 export function createBrokerTestState({ externalOpenOrders }) {
