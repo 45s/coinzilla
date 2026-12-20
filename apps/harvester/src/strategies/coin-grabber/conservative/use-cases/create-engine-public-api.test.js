@@ -3,7 +3,7 @@ import nodeTest from "node:test"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createConservativeEnginePublicApi } from "./create-engine-public-api.js"
 
-nodeTest("returns a frozen public facade backed by live strategy state projections", () => {
+function createPublicApiContextFixture() {
   const ownedOrder = {
     clientOrderId: "cg-owned",
     market: {
@@ -55,8 +55,13 @@ nodeTest("returns a frozen public facade backed by live strategy state projectio
       lastBuyPrices: new Map([["ADAUSDT", "0.5"]]),
     },
   }
+  return context
+}
 
+nodeTest("returns a frozen public facade backed by live strategy state projections", () => {
+  const context = createPublicApiContextFixture()
   const api = createConservativeEnginePublicApi({ context })
+
 
   assert.equal(Object.isFrozen(api), true, "The public engine API must be immutable.")
   assert.equal(api.getOrders()[0], ownedOrder, "Order queries must expose the canonical registry order.")
