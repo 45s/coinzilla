@@ -2,6 +2,7 @@ import { fetchAccountTradeHistory } from "../fetch-account-trade-history.js"
 import { toResult } from "@coinzilla/utils"
 import { DEFAULT_PAGE_SIZE, DEFAULT_REQUEST_DELAY_MS } from "./constants.js"
 import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
+import { resolveBrokerHistoryCapabilities } from "./helpers/resolve-broker-history-capabilities.js"
 import { requireNumericCursor, validateOptions } from "./helpers/validate-input.js"
 import { persistMarketFillPage } from "./sync-fills.js"
 import { fetchOrderHistoryForMarket } from "./sync-orders.js"
@@ -41,6 +42,8 @@ function createInput(input = {}) {
     fillRepository: input.fillRepository ?? repositories.fillRepository,
     cursorRepository: input.cursorRepository ?? repositories.cursorRepository,
     forceRebuild: input.forceRebuild ?? false,
+    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot
+      ?? resolveBrokerHistoryCapabilities({ broker: input.broker }).skipOpenOrdersSnapshot,
     getMarketMetadata: input.getMarketMetadata ?? input.broker?.getMarketMetadata,
     limit: input.limit ?? DEFAULT_PAGE_SIZE,
     requestDelayMs: input.requestDelayMs ?? DEFAULT_REQUEST_DELAY_MS,
