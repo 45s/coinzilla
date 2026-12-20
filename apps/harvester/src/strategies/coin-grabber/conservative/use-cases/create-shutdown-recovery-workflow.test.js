@@ -29,7 +29,7 @@ function createShutdownRecoveryHarness({ stopping = true } = {}) {
 }
 
 
-function createOwnedRecoveryCoverageHarness({ activeOrders = [], cancelAndReconcileRecoverySells = async () => ({ ok: true }) } = {}) {
+function createOwnedRecoveryCoverageState(activeOrders) {
   const ownershipByClientId = new Map([
     ["cg-recovery-sell", {
       strategyId: StrategyId.COIN_GRABBER,
@@ -62,6 +62,18 @@ function createOwnedRecoveryCoverageHarness({ activeOrders = [], cancelAndReconc
       getOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
     },
   }
+  return {
+    calls,
+    position,
+    state,
+  }
+}
+
+function createOwnedRecoveryCoverageHarness({
+  activeOrders = [],
+  cancelAndReconcileRecoverySells = async () => ({ ok: true }),
+} = {}) {
+  const { calls, position, state } = createOwnedRecoveryCoverageState(activeOrders)
   const workflow = createShutdownRecoveryWorkflow({
     runTransition: async ({ task }) => task(),
     isStopping: () => true,
@@ -73,7 +85,10 @@ function createOwnedRecoveryCoverageHarness({ activeOrders = [], cancelAndReconc
     },
     state,
     getCurrentMarketMetadata: () => ({
-      market: { id: "market-ada", symbol: "ADAUSDT" },
+      market: {
+        id: "market-ada",
+        symbol: "ADAUSDT",
+      },
     }),
     getPortfolio: () => ({
       getPosition: ({ strategyId }) => strategyId === StrategyId.COIN_GRABBER
