@@ -120,6 +120,14 @@ properties: Object.freeze({
         type: "string",
         pattern: "^(?:BLOCK|IGNORE)$",
       }),
+      externalOpenOrderSymbols: Object.freeze({
+        type: "array",
+        uniqueItems: true,
+        items: Object.freeze({
+          type: "string",
+          pattern: "^[A-Z0-9]{3,20}$",
+        }),
+      }),
       conservativeBuyEnabled: Object.freeze({
         type: "boolean",
       }),
@@ -170,6 +178,7 @@ properties: Object.freeze({
     legacyQuantity: 50,
     enableVolatilityProtection: false,
     externalOrdersPolicy: "BLOCK",
+    externalOpenOrderSymbols: Object.freeze([]),
     conservativeBuyEnabled: false,
     conservativeInvestment: 100,
     conservativeOrderQuantity: 5,
@@ -283,4 +292,21 @@ export const RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInp
   priceIncrement: "0.000001",
   quantityIncrement: "1",
   minQuantity: "1",
+})
+
+
+// ADAUSDT uses operator-maintained LPR pair values and token precision.
+// The scenario explicitly selects the supported BLOCK policy to prove the
+// production runtime honors LPR-owned external-order safety.
+export const RUNTIME_ADAUSDT_EXTERNAL_ORDER_BLOCK_INPUT = Object.freeze({
+  ...createProductionPairInput({
+    symbol: "ADAUSDT",
+    baseAssetCode: "ADA",
+    marketPrice: "0.131",
+    priceIncrement: "0.0001",
+    quantityIncrement: "0.1",
+    minQuantity: "0.1",
+  }),
+  externalOrdersPolicy: "BLOCK",
+  externalOpenOrderSymbols: Object.freeze(["ADAUSDT"]),
 })

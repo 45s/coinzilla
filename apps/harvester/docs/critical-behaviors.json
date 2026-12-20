@@ -4861,6 +4861,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
           "name": "rejects conflicting canonical and historical evaluators",
           "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-external-order-block-001-production-lpr-honors-its-pair-policy/execution.test.js",
+          "name": "RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production LPR no-action decision through HSR",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",

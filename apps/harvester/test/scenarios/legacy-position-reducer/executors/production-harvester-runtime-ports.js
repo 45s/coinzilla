@@ -880,8 +880,21 @@ function createScenarioBalanceUpdater({ account }) {
 }
 
 function createScenarioBrokerState({ input }) {
+  const externalOpenOrders = (input.externalOpenOrderSymbols ?? []).map((symbol, index) => ({
+    clientOrderId: `external-client-${symbol}-${index + 1}`,
+    id: `external-broker-${symbol}-${index + 1}`,
+    symbol,
+    side: "BUY",
+    type: "LIMIT",
+    price: input.marketPrice,
+    originalPrice: input.marketPrice,
+    quantity: "1",
+    originalQuantity: "1",
+    executedQuantity: "0",
+    status: "NEW",
+  }))
   return {
-    state: createBrokerTestState({ externalOpenOrders: [] }),
+    state: createBrokerTestState({ externalOpenOrders }),
     calls: [],
     submissions: [],
     orderOwnershipReader: { current: undefined },

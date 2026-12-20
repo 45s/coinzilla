@@ -509,3 +509,6 @@ The strategy-owned event flow is split into `create-order-event-workflow.js`, `c
 ## 2026-12-20 — LPR external-order policy is strategy-aware
 
 The shared external-order gate now receives the actual strategy identity for both LPR evaluation and final submission. An explicit LPR pair externalOrdersPolicy takes precedence; if it is omitted, the existing shared-market policy remains the fallback. This preserves ADAUSDT's current CG IGNORE behavior while ensuring an LPR-only market with an explicit BLOCK policy cannot evaluate or submit through the Conservative pair map. A BLOCK decision is RECONCILIATION_INCOMPLETE and creates no order intent. External orders remain unowned and untouched. Unit regressions cover evaluator and submitter paths; the production-composed HSR scenario is tracked under issue #2210.
+
+
+The canonical HSR scenario RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 now exercises the complete production startHarvester composition with an offline ADAUSDT external order. Its required no-action result is BLOCK / RECONCILIATION_INCOMPLETE with no LPR submission. This validates that account-wide open-order readiness is aggregate while the LPR evaluator and final submission gate use the effective per-market strategy policy. The scenario is intentionally not a LIVE/TESTNET exchange mutation.
