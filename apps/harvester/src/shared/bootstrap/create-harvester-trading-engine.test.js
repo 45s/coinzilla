@@ -234,7 +234,11 @@ const order = {
       getPortfolio: () => ({
         getPosition: () => ({ quantity: { amount: "9" } }),
       }),
-      refreshAccountSnapshot: async () => ({ ok: true }),
+      accountSnapshotManagerRef: {
+        current: {
+          refreshAccountSnapshot: async () => ({ ok: true }),
+        },
+      },
     },
   })
   const state = {
