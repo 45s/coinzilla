@@ -7,7 +7,7 @@ import test from "node:test"
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
 const packageRoot = resolve(scriptDirectory, "..")
-const repositoryRoot = resolve(packageRoot, "../../")
+const repositoryRoot = resolve(packageRoot, "../..")
 const packageManifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json"), "utf8"))
 const commands = [
   {
