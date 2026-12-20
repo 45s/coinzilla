@@ -1,10 +1,15 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
-const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting/rs-002-002-buy-policy-blocks-known-readiness-failures-and-l/execution.test.js"
+const testFile = [
+  "apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting/",
+  "rs-002-002-buy-policy-blocks-known-readiness-failures-and-l/",
+  "execution.test.js",
+].join("")
 
 export const scenario = makeBuyCase({
     id: "RS-002-002",
-    name: "BUY policy blocks known stops, waits for incomplete reconciliation and latches STOP for missing or orphaned evidence",
+    name: "BUY policy blocks known stops, waits for incomplete reconciliation " +
+      "and latches STOP for missing or orphaned evidence",
     layer: "DOMAIN",
     stepType: "evaluate-recovery-buy-policy-scenario",
     input: {
@@ -100,6 +105,6 @@ export const scenario = makeBuyCase({
         evidence: null,
       },
     ],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-002-buy-policy-blocks-known-readiness-failures-and-l/execution.test.js",
-    caseTestTitle: "RS-002-002 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
+      caseTestFile: testFile,
+    caseTestTitle: "RS-002-002 executes its canonical LPR readiness WAIT behavior through HSR",
 })
