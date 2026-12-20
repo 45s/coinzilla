@@ -5,7 +5,88 @@ import {
   acquireEnvironmentProcessLocks,
   ensureProcessJournalReady,
   prepareOrderHistoryPersistenceResources,
+  prepareProcessLedgerPersistence,
 } from "./process-startup-resources.js"
+
+nodeTest("prepares required Ledger persistence before startup history preflight", async () => {
+  const persistenceComposition = createHarvesterPersistenceComposition({
+    env: {},
+    components: {
+      ledger: { enabled: true },
+      localTradingHistory: { enabled: false },
+    },
+  })
+  const ledgerPersistence = { available: true }
+  const resources = {
+    appConfig: {
+      components: {
+        ledger: { enabled: true },
+        localTradingHistory: { enabled: false },
+      },
+    },
+    persistenceConfig: persistenceComposition.profiles,
+    persistenceComposition,
+    runtimeConfig: {
+      tradingMode: "testnet",
+    },
+  }
+  let preparationCalls = 0
+  await prepareProcessLedgerPersistence({
+    resources,
+    options: {
+      env: { TRADING_MODE: "testnet" },
+      prepareLedgerPersistence: async (input) => {
+        preparationCalls += 1
+        assert.equal(input.tradingMode, "testnet")
+        assert.equal(input.persistenceComposition, persistenceComposition)
+        return ledgerPersistence
+      },
+    },
+    logger: {},
+  })
+
+  assert.deepEqual(resources.requiredLedgerStores, ["mongodb"])
+  assert.equal(resources.ledgerPersistence, ledgerPersistence)
+  assert.equal(preparationCalls, 1)
+  const cached = await persistenceComposition.initializeOnce("ledger", async () => ({ available: false }))
+  assert.equal(cached, ledgerPersistence, "The post-runtime API must reuse the same preflight Ledger connection.")
+})
+
+nodeTest("does not prepare Ledger persistence when no Ledger store is required", async () => {
+  const persistenceComposition = createHarvesterPersistenceComposition({
+    env: {},
+    components: {
+      ledger: { enabled: false },
+      localTradingHistory: { enabled: false },
+    },
+  })
+  const resources = {
+    appConfig: {
+      components: {
+        ledger: { enabled: false },
+        localTradingHistory: { enabled: false },
+      },
+    },
+    persistenceConfig: persistenceComposition.profiles,
+    persistenceComposition,
+  }
+  let preparationCalls = 0
+  await prepareProcessLedgerPersistence({
+    resources,
+    options: {
+      env: {},
+      prepareLedgerPersistence: async () => {
+        preparationCalls += 1
+        return { available: true }
+      },
+    },
+    logger: {},
+  })
+
+  assert.deepEqual(resources.requiredLedgerStores, [])
+  assert.equal(resources.ledgerPersistence, null)
+  assert.equal(preparationCalls, 0)
+})
 
 nodeTest("requires Journal readiness and durable flush capability before process startup", async () => {
   await assert.rejects(
