@@ -68,7 +68,11 @@ export function validateCanonicalOrderProviderIdentity({ order, providerIdentity
     order.providerType !== providerIdentity.providerType ||
     order.accountId !== providerIdentity.accountId
   ) {
-    throw new BrokerHistoryIdentityError({ entity: "order", symbol, recordId: order.brokerOrderId })
+    throw new BrokerHistoryIdentityError({
+      entity: "order",
+      symbol,
+      recordId: order.brokerOrderId,
+    })
   }
 }
 
@@ -88,14 +92,23 @@ export function createEnrichedFill({ fill, clientOrderId, providerIdentity }) {
       fill.providerType !== providerIdentity.providerType ||
       fill.accountId !== providerIdentity.accountId)
   ) {
-    throw new BrokerHistoryIdentityError({ entity: "fill", symbol: fill.market.symbol, recordId: fill.tradeId })
+    throw new BrokerHistoryIdentityError({
+      entity: "fill",
+      symbol: fill.market.symbol,
+      recordId: fill.tradeId,
+    })
   }
   if (
     fill.clientOrderId !== undefined &&
     clientOrderId !== undefined &&
     fill.clientOrderId !== clientOrderId
   ) {
-    throw new Error(`Broker fill client-order identity conflicts for ${fill.market.symbol}:${fill.tradeId}`)
+    throw new BrokerHistoryIdentityError({
+      entity: "fill",
+      symbol: fill.market.symbol,
+      recordId: fill.tradeId,
+      field: "clientOrderId",
+    })
   }
   return new Fill({
     tradeId: fill.tradeId,

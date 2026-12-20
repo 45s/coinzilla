@@ -1,11 +1,16 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
 export class BrokerHistoryIdentityError extends SystemCustomError {
-  constructor({ entity, symbol, recordId, cause } = {}) {
-    super(`Broker ${entity} provider identity conflicts for ${symbol}:${recordId}`, {
+  constructor({ entity, symbol, recordId, field = null, cause } = {}) {
+    super(`Broker ${entity} history identity conflicts for ${symbol}:${recordId}`, {
       cause,
       code: "HARVESTER_BROKER_HISTORY_IDENTITY_CONFLICT",
-      context: { entity, symbol, recordId },
+      context: {
+        entity,
+        symbol,
+        recordId,
+        field,
+      },
       retryable: false,
     })
   }

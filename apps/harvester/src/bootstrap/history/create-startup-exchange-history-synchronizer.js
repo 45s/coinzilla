@@ -1,4 +1,5 @@
 import { resolveBrokerHistoryCapabilities } from "../../use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
+import { AccountHistorySynchronizationError } from "../../use-cases/synchronize-account-history/account-history-synchronization-error.js"
 
 function shouldSynchronizeStartupHistory({ symbols } = {}) {
   return Array.isArray(symbols) && symbols.length > 0
@@ -27,6 +28,12 @@ function createHistoryFailureIdentity({ error } = {}) {
   }
 }
 
+function resolveHistorySynchronizationErrorCode(code) {
+  return typeof code === "string" && code.trim().length > 0
+    ? code
+    : "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED"
+}
+
 function createHistoryFailureError({ error } = {}) {
   const errorMessage = error?.name === "AccountHistorySynchronizationError" &&
     typeof error.message === "string" &&
@@ -36,7 +43,7 @@ function createHistoryFailureError({ error } = {}) {
   return {
     errorName: error?.name ?? "Error",
     errorCode: error?.code ?? "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
-    errorMessage: error?.message ?? "Account history synchronization failed",
+    errorMessage: errorMessage ?? "Account history synchronization failed",
   }
 }
 
@@ -52,7 +59,6 @@ function logHistorySyncFailure({ startup, identity, error } = {}) {
     component: "synchronize-account-history",
     operation: "synchronizeStartupExchangeHistory",
     historyDiagnostics: error?.historyDiagnostics,
-    errors: [error],
   })
 }
 
@@ -74,33 +80,43 @@ function createStartupHistorySynchronizationError({ status, symbols } = {}) {
   const unavailableStores = status.missingRequiredStores ?? []
   const message = failedMarkets.length > 0
     ? `Account history synchronization failed for ${failedMarkets.length} of ${attemptedMarkets.length} configured markets`
-    : `Account history synchronization completed with unavailable required Ledger stores: ${unavailableStores.join(", ")}`
-  const error = new Error(message)
-  error.name = "AccountHistorySynchronizationError"
-  error.code = status.errorCode ?? "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED"
-  error.historyDiagnostics = diagnostics
-  return error
+    : `Account history synchronization is unavailable for required stores: ${unavailableStores.join(", ")}`
+  return new AccountHistorySynchronizationError({
+    message,
+    code: resolveHistorySynchronizationErrorCode(status.errorCode),
+    context: {
+      attemptedMarketCount: attemptedMarkets.length,
+      failedMarketCount: failedMarkets.length,
+      missingRequiredStores: unavailableStores.join(","),
+    },
+    historyDiagnostics: diagnostics,
+  })
 }
 
 function createUnexpectedStartupHistoryError({ error, symbols } = {}) {
-  const wrapped = new Error(`Account history synchronization could not complete for ${symbols.length} configured markets: ${error?.message ?? String(error)}`)
-  wrapped.name = "AccountHistorySynchronizationError"
-  wrapped.code = error?.code ?? "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED"
-  wrapped.cause = error
-  wrapped.historyDiagnostics = error?.historyDiagnostics ?? {
+  const historyDiagnostics = error?.historyDiagnostics ?? {
     marketsAttempted: symbols,
     marketsQueried: [],
     marketsFailed: symbols,
     currentMarket: null,
     failures: [{
-      market: symbols[0],
+      market: symbols[0] ?? null,
       failureStage: "STARTUP_HISTORY_SYNCHRONIZATION",
       errorName: error?.name ?? "Error",
-      errorCode: error?.code,
-      errorMessage: error?.message ?? String(error),
+      errorCode: error?.code ?? null,
     }],
   }
-  return wrapped
+  return new AccountHistorySynchronizationError({
+    message: `Account history synchronization could not complete for ${symbols.length} configured markets`,
+    code: resolveHistorySynchronizationErrorCode(error?.code),
+    cause: error,
+    context: {
+      attemptedMarketCount: symbols.length,
+      failedMarketCount: symbols.length,
+      missingRequiredStores: "",
+    },
+    historyDiagnostics,
+  })
 }
 
 function resolveStartupHistoryDependencies({
