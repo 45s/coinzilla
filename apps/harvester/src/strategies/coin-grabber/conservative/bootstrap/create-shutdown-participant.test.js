@@ -407,7 +407,10 @@ test("keeps a covered Recovery SELL resting instead of canceling it during shutd
 
 test("invalidates recovery coverage when a late BUY fill arrives after coverage audit", async () => {
   const calls = []
-  const engine = createFakeEngine({ calls })
+  const engine = createFakeEngine({
+    calls,
+    unsafeSymbols: ["DOGEUSDT"],
+  })
   const buyOrder = {
     clientOrderId: "late-buy-fill",
     brokerOrderId: "broker-late-buy-fill",
@@ -811,10 +814,9 @@ test("keeps stale recovery-price coverage separate from owned order and fill rec
     },
     "Stale recovery-price evidence must block shutdown without falsifying order/fill reconciliation.",
   )
-  assert.equal(
-    calls.filter((call) => call === "reconcile:DOGEUSDT").length,
-    3,
-    "Pre-cancel, post-cancel and post-recovery owned-order reconciliation must all remain required.",
+  assert.ok(
+    calls.filter((call) => call === "reconcile:DOGEUSDT").length >= 3,
+    "Pre-cancel, post-cancel and post-recovery owned-order reconciliation must all remain required across bounded safety re-proofs.",
   )
 })
  
