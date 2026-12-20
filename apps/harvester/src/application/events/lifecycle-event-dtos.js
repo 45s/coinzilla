@@ -937,13 +937,16 @@ export const mapOrderCancellationRequestedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-cancellation-requested event mapping",
-    mapper: ({ order, reason }) => {
+    mapper: ({ order, ownership, reason }) => {
       const facts = requireOrderFacts({ order })
       if (!["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
         throw new TypeError("order.status must be OPEN or PARTIALLY_FILLED before cancellation")
       }
       return {
         ...facts,
+        ...(ownership === undefined
+          ? {}
+          : { ownership: mapOrderHistoryOwnership({ ownership }) }),
         brokerOrderId: requireString({ value: order.brokerOrderId,
           field: "brokerOrderId" }),
         executedQuantity: requireDecimalString({
