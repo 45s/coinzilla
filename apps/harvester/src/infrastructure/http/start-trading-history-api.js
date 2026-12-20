@@ -603,10 +603,13 @@ async function createStartedBitunixConsole({ env, logger }) {
   return tradingConsole
 }
 
-async function initializeOptionalYoutubeManager({ database, env, logger } = {}) {
+async function initializeOptionalYoutubeManager({ env, logger } = {}) {
+  if (typeof env?.YOUTUBE_MANAGER_PAIRING_CODE !== "string"
+    || env.YOUTUBE_MANAGER_PAIRING_CODE.length < 32) {
+    return null
+  }
   try {
     return await createYoutubeManagerFeature({
-      database,
       env,
       logger,
     })
@@ -643,7 +646,6 @@ async function openConfiguredTradingHistoryApi(options = {}) {
   let youtubeManager
   try {
     youtubeManager = await initializeOptionalYoutubeManager({
-      database: options.database,
       env: options.env,
       logger: options.logger,
     })
