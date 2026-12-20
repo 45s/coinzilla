@@ -42,10 +42,14 @@ function createTradingHistoryApiStartInput({
   exchangeAccounts,
   subscribeExchangeAccountUpdates,
   ledgerPersistence,
+  orderHistoryPersistence,
   runtime,
+  requiredStores,
 } = {}) {
   return {
     database,
+    orderHistoryPersistence,
+    requiredStores,
     environment,
     env: options.env,
     logger: options.logger,
@@ -67,7 +71,9 @@ async function startTradingHistoryApiService({
   exchangeAccounts,
   subscribeExchangeAccountUpdates,
   ledgerPersistence,
+  orderHistoryPersistence,
   runtime,
+  requiredStores,
 } = {}) {
   try {
     const service = await options.startTradingHistoryApi(
@@ -80,7 +86,9 @@ async function startTradingHistoryApiService({
         exchangeAccounts,
         subscribeExchangeAccountUpdates,
         ledgerPersistence,
+        orderHistoryPersistence,
         runtime,
+        requiredStores,
       }),
     )
     resources.tradingHistoryApi = service
@@ -110,6 +118,73 @@ async function startTradingHistoryApiService({
   }
 }
 
+function resolveRequiredLedgerStores({ resources } = {}) {
+  const components = resources.appConfig?.components ?? {}
+  const persistenceConfig = resources.persistenceConfig ?? {}
+  const requiredStores = []
+  if (components.ledger?.enabled === true && persistenceConfig.ledger?.enabled !== false) {
+    requiredStores.push("mongodb")
+  }
+  if (components.localTradingHistory?.enabled === true && persistenceConfig.tradingHistory?.enabled !== false) {
+    requiredStores.push("sqlite")
+  }
+  return requiredStores
+}
+
+function logMissingRelationalHistory({ database, options, environment } = {}) {
+  if (database) {
+    return
+  }
+  logOptionalTradingHistoryApi({
+    logger: options.logger,
+    level: "warn",
+    details: {
+      message: "Legacy relational order/fill history is unavailable; compact Ledger stores are health-checked independently.",
+      environment: environment ?? "unknown",
+    },
+  })
+}
+
+async function initializeConfiguredLedgerPersistence({ options, resources, prepareLedgerPersistence, environment } = {}) {
+  const initialize = () => prepareLedgerPersistence({
+    env: options.env,
+    tradingMode: environment,
+    persistenceConfig: resources.persistenceConfig,
+    persistenceComposition: resources.persistenceComposition,
+    logger: options.logger,
+  })
+  if (resources.persistenceComposition) {
+    return resources.persistenceComposition.initializeOnce("ledger", initialize)
+  }
+  return initialize()
+}
+
+function logUnavailableLedgerPersistence({ options, ledgerPersistence, orderHistoryPersistence, requiredStores, environment } = {}) {
+  const availableStores = []
+  if (requiredStores.includes("mongodb") && ledgerPersistence?.available === true) availableStores.push("mongodb")
+  if (requiredStores.includes("sqlite")
+    && orderHistoryPersistence?.database?.state !== "closed"
+    && typeof orderHistoryPersistence?.database?.create === "function") availableStores.push("sqlite")
+  const missingRequiredStores = requiredStores.filter((store) => !availableStores.includes(store))
+  if (missingRequiredStores.length === 0) return
+  logOptionalTradingHistoryApi({
+    logger: options.logger,
+    level: "warn",
+    details: {
+      message: availableStores.length > 0
+        ? "One or more required Ledger stores are unavailable; healthy stores remain active and synchronization will report partial completion."
+        : "No enabled Ledger store is available; Dashboard Ledger routes will return HTTP 503.",
+      code: ledgerPersistence?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
+      missingRequiredStores,
+      availableStores,
+      failure: ledgerPersistence?.available === false
+        ? describeLedgerPersistenceFailure({ ledgerPersistence })
+        : null,
+      environment: environment ?? "unknown",
+    },
+  })
+}
+
 async function prepareTradingHistoryApiPersistence({
   options,
   resources,
@@ -117,42 +192,28 @@ async function prepareTradingHistoryApiPersistence({
 } = {}) {
   const database = resources.orderHistoryPersistence?.relationalDatabase
   const environment = resources.runtimeConfig?.tradingMode ?? options.env.TRADING_MODE
-  if (!database) {
-    logOptionalTradingHistoryApi({
-      logger: options.logger,
-      level: "warn",
-      details: {
-        message: "Relational trading-history persistence is unavailable; the local runtime API will start with persisted-history routes returning HTTP 503.",
-        environment: environment ?? "unknown",
-      },
-    })
-  }
-  const initializeLedgerPersistence = () => prepareLedgerPersistence({
-    env: options.env,
-    tradingMode: environment,
-    persistenceConfig: resources.persistenceConfig,
-    persistenceComposition: resources.persistenceComposition,
-    logger: options.logger,
+  logMissingRelationalHistory({
+    database,
+    options,
+    environment,
   })
-  const ledgerPersistence = resources.persistenceComposition
-    ? await resources.persistenceComposition.initializeOnce("ledger", initializeLedgerPersistence)
-    : await initializeLedgerPersistence()
-  if (!ledgerPersistence.available) {
-    logOptionalTradingHistoryApi({
-      logger: options.logger,
-      level: "warn",
-      details: {
-        message: "Ledger persistence is unavailable; Dashboard Ledger routes will return HTTP 503.",
-        code: ledgerPersistence.code,
-        failure: describeLedgerPersistenceFailure({ ledgerPersistence }),
-        environment: environment ?? "unknown",
-      },
-    })
-  }
+  const requiredStores = resolveRequiredLedgerStores({ resources })
+  const ledgerPersistence = requiredStores.includes("mongodb")
+    ? await initializeConfiguredLedgerPersistence({ options, resources, prepareLedgerPersistence, environment })
+    : null
+  logUnavailableLedgerPersistence({
+    options,
+    ledgerPersistence,
+    orderHistoryPersistence: resources.orderHistoryPersistence,
+    requiredStores,
+    environment,
+  })
   return {
     database,
+    orderHistoryPersistence: resources.orderHistoryPersistence,
     environment,
     ledgerPersistence,
+    requiredStores,
   }
 }
 
