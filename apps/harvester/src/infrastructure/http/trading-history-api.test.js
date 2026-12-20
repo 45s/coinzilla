@@ -446,6 +446,34 @@ test("serves only active Harvester provider accounts through the read-only excha
   assert.equal(missing.status, 404)
 })
 
+test("serves the localhost IPv6 loopback alias without dropping the IPv4 API listener", async (t) => {
+  const { queries } = createQueries()
+  const { baseUrl, api } = await startApi({
+    t,
+    queries,
+  })
+  const port = api.address.port
+  const localhostResponse = await fetch(
+    `http://[::1]:${port}/api/v1/youtube-manager/health/live`,
+    {
+      headers: {
+        Origin: "http://localhost:4200",
+        Host: `localhost:${port}`,
+        "sec-fetch-site": "same-site",
+      },
+    },
+  )
+
+  assert.equal(localhostResponse.status, 503,
+    "The localhost IPv6 listener must route YouTube requests to the optional feature boundary instead of refusing the connection.")
+  assert.equal((await localhostResponse.json()).error.code, "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE",
+    "The localhost IPv6 listener must reach the existing Harvester API even when the optional YouTube feature is not initialized.")
+
+  const ipv4Response = await fetch(`${baseUrl}/api/v1/trading/metadata`)
+  assert.equal(ipv4Response.status, 200,
+    "Adding the localhost IPv6 listener must preserve the existing IPv4 API listener.")
+})
+
 test("allows the Dashboard HTTP API from a dynamically selected localhost port", async (t) => {
   const { queries } = createQueries()
   const { baseUrl } = await startApi({
