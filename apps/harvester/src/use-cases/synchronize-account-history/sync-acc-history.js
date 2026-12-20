@@ -243,7 +243,6 @@ async function fetchAndPersistMarketFills({ input, symbol, market, orderCursor, 
   if (tradeHistory.ok !== true) {
     throw tradeHistory.errors?.[0] ?? new Error(`Unable to fetch complete available broker trade history for ${symbol}`)
   }
-  state.fillMarketsQueried.push(symbol)
 }
 
 async function saveCompletedOrderHistoryCursor({ input, symbol, orderCursor, state } = {}) {
@@ -266,10 +265,6 @@ async function saveCompletedOrderHistoryCursor({ input, symbol, orderCursor, sta
   })
 }
 
-function isHistoryIdentityConflict({ error } = {}) {
-  return resolveMarketFailureCause({ error })?.code === "HARVESTER_BROKER_HISTORY_IDENTITY_CONFLICT"
-}
-
 async function synchronizeMarketFillsAfterOrderCursor({
   input,
   symbol,
@@ -277,52 +272,19 @@ async function synchronizeMarketFillsAfterOrderCursor({
   orderCursor,
   state,
 } = {}) {
-  let fillError
-  try {
-    await fetchAndPersistMarketFills({
-      input,
-      symbol,
-      market,
-      orderCursor,
-      state,
-    })
-  } catch (error) {
-    fillError = error
-  }
-  if (!fillError || isHistoryIdentityConflict({ error: fillError })) {
-    const fillFailureState = fillError ? {
-      currentHistoryType: state.currentHistoryType,
-      currentOperation: state.currentOperation,
-      currentPageCursor: state.currentPageCursor,
-      currentRecordIndex: state.currentRecordIndex,
-      currentBrokerOrderId: state.currentBrokerOrderId,
-      currentClientOrderId: state.currentClientOrderId,
-      currentTradeId: state.currentTradeId,
-    } : null
-    try {
-      await saveCompletedOrderHistoryCursor({
-        input,
-        symbol,
-        orderCursor,
-        state,
-      })
-    } catch (cursorError) {
-      if (fillError) {
-        throw new AggregateError(
-          [fillError, cursorError],
-          "Broker fill validation and order cursor persistence both failed",
-          { cause: cursorError },
-        )
-      }
-      throw cursorError
-    }
-    if (fillFailureState) {
-      Object.assign(state, fillFailureState)
-    }
-  }
-  if (fillError) {
-    throw fillError
-  }
+  await fetchAndPersistMarketFills({
+    input,
+    symbol,
+    market,
+    orderCursor,
+    state,
+  })
+  await saveCompletedOrderHistoryCursor({
+    input,
+    symbol,
+    orderCursor,
+    state,
+  })
 }
 
 async function completeMarketHistoryReconciliation({ input, symbol, state } = {}) {
@@ -366,7 +328,6 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     forceRebuild: input.forceRebuild === true,
     skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
   })
-  state.orderMarketsQueried.push(symbol)
   await synchronizeMarketFillsAfterOrderCursor({
     input,
     symbol,
@@ -379,6 +340,8 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     symbol,
     state,
   })
+  state.orderMarketsQueried.push(symbol)
+  state.fillMarketsQueried.push(symbol)
 }
 
 function createMarketFailureCheckpoint({ state } = {}) {
@@ -418,20 +381,34 @@ function getSafeStackLocation(error) {
   return undefined
 }
 
+function resolveMarketDurationMs({ state } = {}) {
+  const startedAt = Number(state.currentMarketStartedAt)
+  const completedAt = Number(state.now())
+  if (!Number.isFinite(startedAt) || !Number.isFinite(completedAt)) {
+    return undefined
+  }
+  return Math.max(0, completedAt - startedAt)
+}
+
 function createMarketFailureErrorFields({ cause, error, state } = {}) {
-  const stackLocation = getSafeStackLocation(error)
-  const marketDurationMs = Number.isSafeInteger(state.currentMarketStartedAt)
-    ? Math.max(0, state.now() - state.currentMarketStartedAt)
-    : undefined
-  return {
+  const fields = {
     errorName: cause?.name ?? error?.name ?? "Error",
-    ...(error?.cause instanceof Error ? { causeName: error.cause.name } : {}),
-    ...(stackLocation ? { stackLocation } : {}),
-    ...(marketDurationMs === undefined ? {} : { marketDurationMs }),
-    retryable: cause?.retryable === true,
     errorCode: cause?.code ?? error?.code ?? null,
     errorMessage: cause?.message ?? error?.message ?? "Broker history synchronization failed",
+    retryable: cause?.retryable === true,
   }
+  if (error?.cause instanceof Error) {
+    fields.causeName = error.cause.name
+  }
+  const stackLocation = getSafeStackLocation(error)
+  if (stackLocation) {
+    fields.stackLocation = stackLocation
+  }
+  const marketDurationMs = resolveMarketDurationMs({ state })
+  if (marketDurationMs !== undefined) {
+    fields.marketDurationMs = marketDurationMs
+  }
+  return fields
 }
 
 function createMarketFailureRecord({ symbol, error, state } = {}) {
@@ -442,7 +419,11 @@ function createMarketFailureRecord({ symbol, error, state } = {}) {
     failureStage: state.currentOperation ?? "MARKET_HISTORY_SYNC",
     ...createMarketFailureCheckpoint({ state }),
     ...(state.currentConflictDetails ?? {}),
-    ...createMarketFailureErrorFields({ cause, error, state }),
+    ...createMarketFailureErrorFields({
+      cause,
+      error,
+      state,
+    }),
   }
 }
 

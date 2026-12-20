@@ -259,6 +259,7 @@ async function persistAndAdvanceOrderPage({
   repositories,
   providerIdentity,
   environment,
+  symbol,
   now,
   state,
   orderPageCursor,
@@ -273,11 +274,23 @@ async function persistAndAdvanceOrderPage({
     orderPageCursor,
   })
   const { lastOrderId } = validated
+  if (Number.isFinite(Number(lastOrderId)) && Number(lastOrderId) >= 0) {
+    state.currentHistoryType = "orders"
+    state.currentOperation = "ORDER_CURSOR_SAVE"
+    state.currentPageCursor = orderPageCursor
+    state.currentRecordIndex = null
+    state.currentBrokerOrderId = null
+    state.currentClientOrderId = null
+    state.currentTradeId = null
+    await repositories.cursorRepository.saveOrderCursor({
+      providerIdentity,
+      environment,
+      symbol,
+      lastOrderId: String(lastOrderId),
+      updatedAt: new Date(now()).toISOString(),
+    })
+  }
   state.currentOperation = "ORDER_PAGE_COMPLETE"
-  state.currentRecordIndex = null
-  state.currentBrokerOrderId = null
-  state.currentClientOrderId = null
-  state.currentTradeId = null
   await state.onProgress?.(createHistoryDiagnostics({
     state,
     historyPagesComplete: false,
@@ -360,6 +373,7 @@ async function reconcileOrderHistoryPage({
     repositories,
     providerIdentity,
     environment,
+    symbol,
     now,
     state,
     orderPageCursor: String(orderId),
