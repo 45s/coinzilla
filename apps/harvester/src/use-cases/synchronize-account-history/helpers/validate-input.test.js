@@ -118,7 +118,6 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
       getCanonicalOrderHistory() {},
       getCanonicalOrder() {},
       getOpenOrders() {},
-      getFills() {},
     },
   ]) {
     assert.throws(
