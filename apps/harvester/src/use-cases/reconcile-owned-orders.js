@@ -436,7 +436,14 @@ async function applyOwnedOrderSnapshotTransitions({ context, snapshots, recovery
  * @param {Set<string>|null} [options.requestedSymbols] - Explicitly requested market scope, when present.
  * @returns {Promise<object>} Result describing applied, deferred, or failed reconciliation.
  */
-export async function applyOwnedOrderSnapshots({ context, snapshots, symbols, recoveryMode, requestedSymbols = null }) {
+export async function applyOwnedOrderSnapshots({
+  context,
+  snapshots,
+  symbols,
+  recoveryMode,
+  requestedSymbols = null,
+  requestedClientOrderIds = null,
+}) {
   const [firstSymbol] = symbols
   context.affectedSymbol = firstSymbol
   try {
@@ -444,6 +451,7 @@ export async function applyOwnedOrderSnapshots({ context, snapshots, symbols, re
       context,
       snapshots,
       requestedSymbols,
+      requestedClientOrderIds,
     })
     const result = await applyOwnedOrderSnapshotTransitions({
       context,
@@ -673,7 +681,15 @@ async function reconcilePendingOwnedOrders({ context, pendingOrders }) {
   return undefined
 }
 
-async function collectAndApplyOwnedOrderSnapshots({ context, ownedOrders, symbols, recoveryMode, beforeApply, requestedSymbols }) {
+async function collectAndApplyOwnedOrderSnapshots({
+  context,
+  ownedOrders,
+  symbols,
+  recoveryMode,
+  beforeApply,
+  requestedSymbols,
+  requestedClientOrderIds,
+}) {
   let snapshots
   try {
     snapshots = await context.collectOwnedOrderSnapshots({
@@ -704,6 +720,7 @@ async function collectAndApplyOwnedOrderSnapshots({ context, ownedOrders, symbol
       ...snapshots,
       recoveryMode,
       requestedSymbols,
+      requestedClientOrderIds,
     }),
   })
 }
@@ -777,6 +794,7 @@ function reconcileCollectedOwnedOrderSnapshots({
     ownedOrders,
     symbols,
     requestedSymbols,
+    requestedClientOrderIds: new Set(ownedOrders.map((order) => order.clientOrderId)),
     recoveryMode,
     beforeApply,
   })
