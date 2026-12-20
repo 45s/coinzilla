@@ -102,6 +102,33 @@ function createShutdownSafetyOperations({ context } = {}) {
     getScope: scopeSymbolAsSymbols,
   })
   context.resumeDeferredEvaluations = createResumeDeferredEvaluations({ context })
+  context.getLegacyPositionReducerShutdownSymbols =
+    context.dependencies?.getLegacyPositionReducerShutdownSymbols ?? (() => [])
+  context.auditLegacyPositionReducerShutdownSellCoverage = (options = {}) => {
+    const symbols = options.symbols ?? context.getLegacyPositionReducerShutdownSymbols()
+    if (symbols.length === 0) {
+      return toResult({
+        data: {
+          covered: true,
+          symbols: [],
+        },
+      })
+    }
+    const audit = context.dependencies?.auditLegacyPositionReducerShutdownSellCoverage
+    if (typeof audit !== "function") {
+      return toResult({
+        error: Object.assign(
+          new Error("Configured LPR markets require a shutdown Recovery SELL coverage audit"),
+          { code: "RECOVERY_SELL_COVERAGE_UNVERIFIED" },
+        ),
+      })
+    }
+    return audit({
+      state: context.state,
+      symbols,
+      runTransition: context.runTransition,
+    })
+  }
 }
 
 function createAggressiveStopOperations({ context } = {}) {
