@@ -156,8 +156,8 @@ test("provides fail-closed defaults for optional account and market capabilities
   )
   assert.equal(
     dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
-    false,
-    "Missing external-order observations must not invent unowned open orders.",
+    true,
+    "Missing external-order ownership evidence must fail closed for BLOCK policies.",
   )
   assert.equal(
     dependencies.isMarketBookFresh({ symbol: "ADAUSDT" }),
@@ -186,4 +186,26 @@ test("resolves the LPR order trace flag only from the bootstrap environment", ()
     assert.equal(disabled.debugLprSellOrder, false,
       `Unexpected environment value ${String(value)} must leave diagnostics disabled.`)
   }
+})
+
+
+test("uses the account snapshot manager's unowned-order reader when no override is supplied", () => {
+  const observedSymbols = []
+  const accountSnapshotManager = {
+    hasUnownedOpenOrdersForSymbol: ({ symbol }) => {
+      observedSymbols.push(symbol)
+      return symbol === "ADAUSDT"
+    },
+  }
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: accountSnapshotManager,
+      },
+    },
+  })
+
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "DOGEUSDT" }), false)
+  assert.deepEqual(observedSymbols, ["ADAUSDT", "DOGEUSDT"])
 })

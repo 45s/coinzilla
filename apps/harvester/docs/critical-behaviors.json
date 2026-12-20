@@ -1252,6 +1252,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
           "name": "preserves the shared-market policy fallback and explicit LPR policy overrides",
           "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
+          "name": "uses the account snapshot manager's unowned-order reader when no override is supplied",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -5655,6 +5660,16 @@
         {
           "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
           "name": "records domain BLOCK decisions as BLOCKED in strategy health",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "uses explicit LPR external-order policies ahead of shared Conservative policies",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "includes LPR-only markets in startup readiness and applies their external-order policy",
           "kind": "failure"
         }
       ]
