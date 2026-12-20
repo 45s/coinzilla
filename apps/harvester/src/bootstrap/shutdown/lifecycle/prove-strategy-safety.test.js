@@ -355,7 +355,7 @@ test("LINK-like and ADA-like open BUYs remain in the final report without cancel
   )
 })
 
-test("runs the final owner-wide order sweep and re-proves participants before the last registry read", async () => {
+test("runs the final owned-BUY cancellation and reconciliation sweep before participant re-proof", async () => {
   const calls = []
   const context = createContext()
   context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
@@ -414,7 +414,6 @@ test("runs the owner-wide sweep after an initial participant failure and accepts
   assert.deepEqual(calls, [
     "participant-proof",
     "cancel-buys",
-    "cancel-sells",
     "reconcile",
     "participant-proof",
   ])
@@ -448,7 +447,6 @@ test("does not let a successful order sweep override a participant that remains 
   assert.deepEqual(calls, [
     "participant-proof",
     "cancel-buys",
-    "cancel-sells",
     "reconcile",
     "participant-proof",
   ])
@@ -528,7 +526,7 @@ test("retains unresolved order identity after an incomplete shutdown and retries
   assert.equal(order.status, "CANCELED")
 })
 
-test("attempts every owned-order cancellation and reconciliation operation even when an earlier operation fails", async () => {
+test("attempts owned BUY cancellation and reconciliation even when cancellation fails", async () => {
   const calls = []
   const context = createContext()
   context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
@@ -568,7 +566,7 @@ test("attempts every owned-order cancellation and reconciliation operation even 
     },
   )
 
-  assert.deepEqual(calls, ["cancel-buys", "cancel-sells", "reconcile"])
+  assert.deepEqual(calls, ["cancel-buys", "reconcile"])
 })
 
 
