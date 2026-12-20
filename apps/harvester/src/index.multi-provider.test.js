@@ -197,7 +197,11 @@ function assertLegacyPositionReducerProviderRouting({ started }) {
       strategyId: "legacy-position-reducer",
       symbol: "ARBUSDT",
     },
-  ], "The TESTNET account must receive all explicitly routed TESTNET RS execution routes.")
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "ADAUSDT",
+    },
+  ], "The TESTNET account must receive all explicitly routed TESTNET LPR execution routes.")
   assert.deepEqual(started[1].executionRoutes.filter(({ strategyId }) => strategyId === "legacy-position-reducer"), [],
     "The LIVE account must not receive an RS route for TESTNET-only LINEAUSDT.")
 }
@@ -243,10 +247,21 @@ function createMarketDataTestConfiguration(providerInstances) {
       providerInstanceId,
     })),
   ]
+  // Market data is symbol-scoped: when CG and LPR share a market, subscribe
+  // once through the same source provider while retaining both execution routes.
+  const marketDataRoutesBySymbol = new Map()
+  for (const route of [...routes, ...legacyPositionReducerRoutes]) {
+    const existingRoute = marketDataRoutesBySymbol.get(route.symbol)
+    if (existingRoute && existingRoute.providerInstanceId !== route.providerInstanceId) {
+      throw new Error(`Conflicting market-data providers for shared symbol ${route.symbol}`)
+    }
+    marketDataRoutesBySymbol.set(route.symbol, route)
+  }
+
   return {
     configuredPairs,
     configuredLegacyPositionReducerPairs,
-    routes: [...routes, ...legacyPositionReducerRoutes],
+    routes: [...marketDataRoutesBySymbol.values()],
     executionRoutes,
   }
 }

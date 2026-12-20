@@ -441,6 +441,10 @@ test("routes default LINEAUSDT Recovery Seller only to the TESTNET provider", ()
         strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "ARBUSDT",
       },
+      {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "ADAUSDT",
+      },
     ],
     "TESTNET must select all enabled TESTNET LPR markets from the default app configuration.",
   )

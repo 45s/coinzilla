@@ -143,7 +143,7 @@ The default production adapter-factory map currently registers Binance only. Mul
 
 **Status:** complete and merged in [PR #1455](https://github.com/45s/coinzilla/pull/1455), merge commit `fdc951468648efa1fa17c93dd8c3f6ea78a23d84`; exact-head CI passed.
 
-Each enabled `(strategyId, symbol)` resolves to exactly one configured execution provider instance. Each execution runtime contains only its assigned markets. Market-data source selection is independent and may resolve to a different configured provider instance. Missing, duplicate, disabled-market, unknown-provider and environment-incompatible routes fail closed; there is no implicit default, fallback, failover or cross-provider retry.
+Each enabled `(strategyId, symbol)` resolves to exactly one configured execution provider instance. Each execution runtime contains only its assigned markets. Market-data source selection is independent and may resolve to a different configured provider instance. When multiple strategies use the same symbol, they retain separate strategy-scoped execution routes but share exactly one symbol-scoped market-data route; that route must select one compatible provider instance. Missing, duplicate, disabled-market, unknown-provider and environment-incompatible routes fail closed; there is no implicit default, fallback, failover or cross-provider retry.
 
 Production bootstrap resolves provider/account identities and routing before startup, establishes provider connections, and only then starts cross-provider market-data subscriptions. The execution runtime retains its own BrokerPort for snapshots, order submission, user-data, cancellation, fills and reconciliation while the selected market-data BrokerPort supplies prices and candles.
 

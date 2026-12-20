@@ -542,7 +542,7 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
   assert.equal(lprConfig.enabled, true, "The configured LPR strategy must remain explicitly enabled.")
   assert.deepEqual(
     Object.keys(lprConfig.pairs).sort(),
-    ["ARBUSDT", "LINEAUSDT"],
+    ["ADAUSDT", "ARBUSDT", "LINEAUSDT"],
     "The rename must preserve the existing operator-authorized markets.",
   )
   assert.equal(
