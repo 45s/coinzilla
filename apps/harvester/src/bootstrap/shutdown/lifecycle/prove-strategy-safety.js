@@ -82,15 +82,33 @@ function isRetainedOwnedSell({
   return marketSnapshot?.status === "SAFE_TO_SHUTDOWN"
 }
 
-function getUnresolvedOrderReason({ ownership } = {}) {
+function getUnresolvedOrderReason({
+  ownership,
+  order,
+  requireParticipantCoverage = false,
+  registeredStrategyIds = [],
+} = {}) {
   const hasStrategyOwner = typeof ownership?.strategyId === "string" &&
     ownership.strategyId.trim().length > 0
+  if (hasStrategyOwner &&
+      requireParticipantCoverage &&
+      order?.side === "SELL" &&
+      ["OPEN", "PARTIALLY_FILLED"].includes(order.status) &&
+      ownership.purpose === "RECOVERY_SELL" &&
+      registeredStrategyIds.includes(ownership.strategyId)) {
+    return "RECOVERY_SELL_MARKET_COVERAGE_UNPROVEN"
+  }
   return hasStrategyOwner
     ? "OWNED_ORDER_NOT_TERMINAL"
     : "ORDER_OWNERSHIP_UNPROVEN"
 }
 
-function snapshotUnresolvedOwnedOrder({ tradingEngine, order } = {}) {
+function snapshotUnresolvedOwnedOrder({
+  tradingEngine,
+  order,
+  requireParticipantCoverage = false,
+  registeredStrategyIds = [],
+} = {}) {
   const ownership = getOrderOwnershipSafely({
     tradingEngine,
     order,
@@ -102,7 +120,12 @@ function snapshotUnresolvedOwnedOrder({ tradingEngine, order } = {}) {
     clientOrderId: order?.clientOrderId ?? null,
     brokerOrderId: order?.brokerOrderId ?? null,
     status: order?.status ?? null,
-    reason: getUnresolvedOrderReason({ ownership }),
+    reason: getUnresolvedOrderReason({
+      ownership,
+      order,
+      requireParticipantCoverage,
+      registeredStrategyIds,
+    }),
   })
 }
 
@@ -113,6 +136,7 @@ function getUnresolvedOwnedOrders({
   strategySafetySnapshots = [],
 } = {}) {
   const orders = getOwnedOrderRegistry({ tradingEngine })
+  const registeredStrategyIds = strategyShutdownCoordinator?.getRegisteredStrategyIds?.() ?? []
   return Object.freeze(orders
     .filter((order) =>
       !TERMINAL_ORDER_STATUSES.has(order?.status) &&
@@ -126,6 +150,8 @@ function getUnresolvedOwnedOrders({
     .map((order) => snapshotUnresolvedOwnedOrder({
       tradingEngine,
       order,
+      requireParticipantCoverage,
+      registeredStrategyIds,
     })))
 }
 
