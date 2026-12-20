@@ -192,6 +192,13 @@ test("resolves the LPR order trace flag only from the bootstrap environment", ()
 test("uses the account snapshot manager's unowned-order reader when no override is supplied", () => {
   const observedSymbols = []
   const accountSnapshotManager = {
+    getReadinessSnapshot: () => ({
+      openOrders: {
+        completed: true,
+        readiness: "BLOCKED",
+        unownedSymbols: ["ADAUSDT"],
+      },
+    }),
     hasUnownedOpenOrdersForSymbol: ({ symbol }) => {
       observedSymbols.push(symbol)
       return symbol === "ADAUSDT"
@@ -208,4 +215,47 @@ test("uses the account snapshot manager's unowned-order reader when no override 
   assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
   assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "DOGEUSDT" }), false)
   assert.deepEqual(observedSymbols, ["ADAUSDT", "DOGEUSDT"])
+})
+
+
+test("fails closed while the account-wide open-orders snapshot is incomplete", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({
+            openOrders: {
+              completed: false,
+              readiness: "UNKNOWN",
+            },
+          }),
+          hasUnownedOpenOrdersForSymbol: () => false,
+        },
+      },
+    },
+  })
+
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
+})
+
+test("scopes a completed account-wide BLOCKED audit to the symbol with an unowned order", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({
+            openOrders: {
+              completed: true,
+              readiness: "BLOCKED",
+              unownedSymbols: ["LINKUSDT"],
+            },
+          }),
+          hasUnownedOpenOrdersForSymbol: ({ symbol }) => symbol === "LINKUSDT",
+        },
+      },
+    },
+  })
+
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), false)
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "LINKUSDT" }), true)
 })

@@ -1257,6 +1257,16 @@
           "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
           "name": "uses the account snapshot manager's unowned-order reader when no override is supplied",
           "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
+          "name": "fails closed while the account-wide open-orders snapshot is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
+          "name": "scopes a completed account-wide BLOCKED audit to the symbol with an unowned order",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
