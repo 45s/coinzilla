@@ -28,6 +28,11 @@ import {
   ensureProcessJournalReady,
 } from "./bootstrap/process-startup-resources.js"
 import { publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
+import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
+import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./infrastructure/http/start-trading-history-api.js"
+import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
+import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
+import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
 import { cleanupProcessStartupFailure } from "./infrastructure/process/process-startup-failure-cleanup.js"
 
 
@@ -91,7 +96,6 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
     logger: options.logger,
   })
   if (typeof options.startTradingHistoryApi === "function") {
-    const { startOptionalTradingHistoryApi } = await import("./bootstrap/trading-history/start-optional-trading-history-api.js")
     await startOptionalTradingHistoryApi({
       options,
       resources,
@@ -148,10 +152,7 @@ function resolveLedgerPersistencePreparer({ start, override } = {}) {
     return override
   }
   if (start === startHarvester) {
-    return async (input) => {
-      const { prepareLedgerPersistence } = await import("./ledger/infrastructure/prepare-ledger-persistence.js")
-      return prepareLedgerPersistence(input)
-    }
+    return prepareLedgerPersistenceDefault
   }
   return async () => null
 }
@@ -160,20 +161,14 @@ function resolveLedgerStoreCoordinatorFactory({ start } = {}) {
   if (start !== startHarvester) {
     return undefined
   }
-  return async (input) => {
-    const { createLedgerStoreCoordinator } = await import("./ledger/infrastructure/ledger-store-coordinator.js")
-    return createLedgerStoreCoordinator(input)
-  }
+  return createLedgerStoreCoordinator
 }
 
 function resolveLedgerSynchronizationFactory({ start } = {}) {
   if (start !== startHarvester) {
     return undefined
   }
-  return async (input) => {
-    const { createLedgerSynchronization } = await import("./ledger/use-cases/synchronize-ledger.js")
-    return createLedgerSynchronization(input)
-  }
+  return createLedgerSynchronization
 }
 
 function createMainDependencies({ options }) {
