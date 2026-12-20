@@ -256,6 +256,23 @@ nodeTest("accepts the canonical AccountSnapshot returned by the runtime snapshot
   assert.equal(result.data.covered, true, "The resting Recovery SELL must still satisfy the canonical LPR plan.")
 })
 
+nodeTest("fails closed when the canonical order registry is unavailable", async () => {
+  const harness = createLprCoverageHarness({
+    orders: [],
+  })
+
+  const result = await harness.workflow.audit({
+    state: {},
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_REGISTRY_UNAVAILABLE",
+  )
+})
+
 nodeTest("allows shutdown when an LPR position has no active Recovery SELL to preserve", async () => {
   const harness = createLprCoverageHarness({
     orders: [],
