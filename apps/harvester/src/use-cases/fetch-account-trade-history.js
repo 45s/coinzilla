@@ -317,7 +317,7 @@ async function runTradeHistoryPageLoop(input) {
       break
     }
     if (lastTradeId >= Number.MAX_SAFE_INTEGER) {
-      throw new RangeError(`Account trade history cannot safely advance the Binance trade cursor for ${input.market.symbol}`)
+      throw new RangeError(`Account trade history cannot safely advance the broker trade cursor for ${input.market.symbol}`)
     }
     nextFromId = lastTradeId + 1
     firstPage = false
