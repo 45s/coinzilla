@@ -154,7 +154,7 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   const refreshResult = await dependencies.refreshAccountSnapshot({
     reason: "SHUTDOWN_RECOVERY_SELL_COVERAGE",
   })
-  if (refreshResult?.ok === false) {
+  if (refreshResult?.ok !== true) {
     return createCoverageFailure({
       symbol,
       code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
