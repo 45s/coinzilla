@@ -34,26 +34,56 @@ function createScopeKey({ scope } = {}) {
   ])
 }
 
-function validateSynchronizationInput({ input } = {}) {
-  if (typeof input?.broker?.getCanonicalOrderHistory !== "function"
-    || typeof input?.broker?.getOpenOrders !== "function"
-    || typeof input?.broker?.getCanonicalOrder !== "function"
-    || typeof input?.broker?.getFills !== "function") {
+function validateBrokerHistoryReaders({ broker } = {}) {
+  const requiredMethods = [
+    "getCanonicalOrderHistory",
+    "getOpenOrders",
+    "getCanonicalOrder",
+    "getFills",
+  ]
+  const hasAllReaders = requiredMethods.every((method) => typeof broker?.[method] === "function")
+  if (!hasAllReaders) {
     throw new TypeError("Ledger synchronization requires canonical broker order and fill readers (order history, current open orders, canonical order lookup and fills)")
   }
-  if (typeof input.getMarketMetadata !== "function") {
+}
+
+function validateMarketMetadataReader({ getMarketMetadata } = {}) {
+  if (typeof getMarketMetadata !== "function") {
     throw new TypeError("Ledger synchronization requires canonical market metadata for configured symbols")
   }
-  if (!Array.isArray(input.symbols) || input.symbols.length === 0
-    || input.symbols.some((symbol) => typeof symbol !== "string" || symbol.trim() === "")) {
+}
+
+function validateConfiguredSymbols({ symbols } = {}) {
+  const validSymbols = Array.isArray(symbols)
+    && symbols.length > 0
+    && symbols.every((symbol) => typeof symbol === "string" && symbol.trim() !== "")
+  if (!validSymbols) {
     throw new TypeError("Ledger synchronization requires configured market symbols")
   }
-  if (new Set(input.symbols).size !== input.symbols.length) {
+  if (new Set(symbols).size !== symbols.length) {
     throw new TypeError("Ledger synchronization market symbols must be unique")
   }
-  if (input.forceRebuild !== undefined && typeof input.forceRebuild !== "boolean") {
+}
+
+function validateRebuildOption({ forceRebuild } = {}) {
+  if (forceRebuild !== undefined && typeof forceRebuild !== "boolean") {
     throw new TypeError("Ledger synchronization forceRebuild must be a boolean")
   }
+}
+
+function validateSynchronizationInput({ input } = {}) {
+  validateBrokerHistoryReaders({
+    broker: input?.broker,
+  })
+  validateMarketMetadataReader({
+    getMarketMetadata: input?.getMarketMetadata,
+  })
+  validateConfiguredSymbols({
+    symbols: input?.symbols,
+  })
+  validateRebuildOption({
+    forceRebuild: input?.forceRebuild,
+  })
 }
 
 function toNullableStatusValue(value) {
@@ -461,7 +491,14 @@ async function runAccountHistorySynchronization({
       : error,
   })
   return status
-}function createStatusFromSynchronization({
+}function resolveFinalStatusErrorCode({ result, missingRequiredStores } = {}) {
+  if (result?.ok !== true) {
+    return resolveSynchronizationResultErrorCode({ result })
+  }
+  return missingRequiredStores.length > 0 ? "LEDGER_REQUIRED_STORE_UNAVAILABLE" : null
+}
+
+function createStatusFromSynchronization({
   result,
   runId,
   startedAt,
@@ -482,9 +519,10 @@ async function runAccountHistorySynchronization({
     status,
     diagnostics,
     counters,
-    errorCode: result?.ok === true
-      ? missingRequiredStores.length > 0 ? "LEDGER_REQUIRED_STORE_UNAVAILABLE" : null
-      : resolveSynchronizationResultErrorCode({ result }),
+    errorCode: resolveFinalStatusErrorCode({
+      result,
+      missingRequiredStores,
+    }),
     lastSuccessfulSyncAt,
   })
   return Object.freeze({
