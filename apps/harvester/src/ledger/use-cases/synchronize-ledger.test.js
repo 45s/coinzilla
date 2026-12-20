@@ -210,7 +210,7 @@ data: null }),
       }),
     },
     symbols: ["DOGEUSDT"],
-    getMarketMetadata: () => ({ market: { symbol: "DOGEUSDT" } }),
+    getMarketMetadata: ({ symbol }) => ({ market: createHistoryOrder(symbol).market }),
     ...overrides,
   }
 }
