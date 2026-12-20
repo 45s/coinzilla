@@ -42,35 +42,115 @@ function getRemainingSellQuantity({ order } = {}) {
   })
 }
 
-function isSellPlanCovered({ order, ownership, sellDecision } = {}) {
+function hasValidSellPlanIdentity({ order, ownership, sellDecision } = {}) {
   const orderIntent = sellDecision?.orderIntent
-  if (sellDecision?.decision?.outcome !== "SUBMIT" ||
-      !orderIntent ||
-      !order.brokerOrderId ||
-      !["OPEN", "PARTIALLY_FILLED"].includes(order.status) ||
-      !ownership?.positionId ||
-      !ownership?.cycleId ||
-      typeof orderIntent.quantity !== "string" ||
-      typeof orderIntent.price !== "string" ||
-      typeof orderIntent.type !== "string") {
-    return false
-  }
+  return sellDecision?.decision?.outcome === "SUBMIT" &&
+    Boolean(orderIntent) &&
+    Boolean(order.brokerOrderId) &&
+    ["OPEN", "PARTIALLY_FILLED"].includes(order.status) &&
+    Boolean(ownership?.positionId) &&
+    Boolean(ownership?.cycleId) &&
+    typeof orderIntent.quantity === "string" &&
+    typeof orderIntent.price === "string" &&
+    typeof orderIntent.type === "string"
+}
+
+function hasExactSellQuantity({ order, orderIntent } = {}) {
   const remainingQuantity = getRemainingSellQuantity({ order })
+  return remainingQuantity !== undefined &&
+    compareDecimal({
+      left: remainingQuantity,
+      right: orderIntent.quantity,
+    }) === 0
+}
+
+function meetsRequiredSellPrice({ order, orderIntent } = {}) {
   const sellPrice = order.limitPrice?.amount ?? order.price?.amount
-  if (remainingQuantity === undefined || typeof sellPrice !== "string") {
-    return false
-  }
-  return compareDecimal({
-    left: remainingQuantity,
-    right: orderIntent.quantity,
-  }) === 0 &&
+  return typeof sellPrice === "string" &&
     compareDecimal({
       left: sellPrice,
       right: orderIntent.price,
-    }) >= 0 &&
-    order.type === orderIntent.type &&
-    (!orderIntent.positionId || orderIntent.positionId === ownership.positionId) &&
+    }) >= 0
+}
+
+function matchesSellOwnership({ orderIntent, ownership } = {}) {
+  return (!orderIntent.positionId || orderIntent.positionId === ownership.positionId) &&
     (!orderIntent.cycleId || orderIntent.cycleId === ownership.cycleId)
+}
+
+function isSellPlanCovered({ order, ownership, sellDecision } = {}) {
+  if (!hasValidSellPlanIdentity({ order, ownership, sellDecision })) {
+    return false
+  }
+  const orderIntent = sellDecision.orderIntent
+  return hasExactSellQuantity({ order, orderIntent }) &&
+    meetsRequiredSellPrice({ order, orderIntent }) &&
+    order.type === orderIntent.type &&
+    matchesSellOwnership({ orderIntent, ownership })
+}
+
+function getRefreshedLprCoverageInventory({ dependencies, state, symbol, marketId } = {}) {
+  const portfolio = dependencies.getPortfolio()
+  if (!portfolio || typeof portfolio.getPosition !== "function") {
+    return {
+      error: createCoverageFailure({
+        symbol,
+        code: "LEGACY_POSITION_REDUCER_SHUTDOWN_PORTFOLIO_UNAVAILABLE",
+        message: "LPR shutdown cannot verify SELL coverage without the refreshed strategy portfolio",
+      }),
+    }
+  }
+  const position = portfolio.getPosition({
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    marketId,
+    symbol,
+  })
+  const activeSells = getActiveLegacyPositionReducerSells({
+    state,
+    symbol,
+    marketId,
+  })
+  const quantity = position?.quantity?.amount ?? "0"
+  if (compareDecimal({ left: quantity, right: "0" }) <= 0) {
+    return activeSells.length === 0
+      ? { noRecoveryRequired: true }
+      : {
+        error: createCoverageFailure({
+          symbol,
+          code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_WITHOUT_POSITION",
+          message: "An active LPR SELL has no remaining LPR Position to cover",
+        }),
+      }
+  }
+  if (activeSells.length !== 1) {
+    return {
+      error: createCoverageFailure({
+        symbol,
+        code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED",
+        message: `LPR Position requires exactly one active Recovery SELL; found ${activeSells.length}`,
+      }),
+    }
+  }
+  const [order] = activeSells
+  const ownership = state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
+      !ownership.positionId ||
+      !ownership.cycleId) {
+    return {
+      error: createCoverageFailure({
+        symbol,
+        code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_OWNERSHIP_UNVERIFIED",
+        message: "The active LPR Recovery SELL has no complete strategy/position/cycle ownership identity",
+      }),
+    }
+  }
+  return {
+    order,
+    ownership,
+  }
 }
 
 async function auditLegacyPositionReducerSellCoverageForSymbol({
@@ -87,69 +167,13 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
       message: "LPR shutdown cannot verify SELL coverage without canonical market metadata",
     })
   }
-  const portfolio = dependencies.getPortfolio?.()
-  if (!portfolio || typeof portfolio.getPosition !== "function") {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_PORTFOLIO_UNAVAILABLE",
-      message: "LPR shutdown cannot verify SELL coverage without the strategy portfolio",
-    })
-  }
-  const position = portfolio.getPosition({
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    marketId: metadata.market.id,
-    symbol,
-  })
-  const activeSells = getActiveLegacyPositionReducerSells({
-    state,
-    symbol,
-    marketId: metadata.market.id,
-  })
-  const quantity = position?.quantity?.amount ?? "0"
-  if (compareDecimal({ left: quantity, right: "0" }) <= 0) {
-    if (activeSells.length === 0) {
-      return toResult({
-        data: {
-          symbol,
-          covered: true,
-          noRecoveryRequired: true,
-          activeSellCount: 0,
-        },
-      })
-    }
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_WITHOUT_POSITION",
-      message: "An active LPR SELL has no remaining LPR Position to cover",
-    })
-  }
-  if (activeSells.length !== 1) {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED",
-      message: `LPR Position requires exactly one active Recovery SELL; found ${activeSells.length}`,
-    })
-  }
-  const order = activeSells[0]
-  const ownership = state.registry.getOwnership({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-  })
-  if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
-      !ownership.positionId ||
-      !ownership.cycleId) {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_OWNERSHIP_UNVERIFIED",
-      message: "The active LPR Recovery SELL has no complete strategy/position/cycle ownership identity",
-    })
-  }
-  if (typeof dependencies.refreshAccountSnapshot !== "function" ||
+  if (typeof dependencies.getPortfolio !== "function" ||
+      typeof dependencies.refreshAccountSnapshot !== "function" ||
       typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
     return createCoverageFailure({
       symbol,
       code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNAVAILABLE",
-      message: "LPR shutdown requires an account refresh and the canonical Recovery SELL planner",
+      message: "LPR shutdown requires a portfolio, canonical account refresh and the Recovery SELL planner",
     })
   }
   const refreshResult = await dependencies.refreshAccountSnapshot({
@@ -161,6 +185,25 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
       code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
       message: "LPR shutdown could not refresh canonical account state before SELL coverage proof",
       cause: refreshResult.errors?.[0],
+    })
+  }
+  const inventory = getRefreshedLprCoverageInventory({
+    dependencies,
+    state,
+    symbol,
+    marketId: metadata.market.id,
+  })
+  if (inventory.error) {
+    return inventory.error
+  }
+  if (inventory.noRecoveryRequired) {
+    return toResult({
+      data: {
+        symbol,
+        covered: true,
+        noRecoveryRequired: true,
+        activeSellCount: 0,
+      },
     })
   }
   const planResult = await dependencies.getLegacyPositionReducerSellPlan({
@@ -177,8 +220,8 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   }
   const sellDecision = planResult.data?.sellDecision
   if (!isSellPlanCovered({
-    order,
-    ownership,
+    order: inventory.order,
+    ownership: inventory.ownership,
     sellDecision,
   })) {
     return createCoverageFailure({
@@ -192,10 +235,10 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
       symbol,
       covered: true,
       activeSellCount: 1,
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-      positionId: ownership.positionId,
-      cycleId: ownership.cycleId,
+      clientOrderId: inventory.order.clientOrderId,
+      brokerOrderId: inventory.order.brokerOrderId,
+      positionId: inventory.ownership.positionId,
+      cycleId: inventory.ownership.cycleId,
     },
   })
 }
