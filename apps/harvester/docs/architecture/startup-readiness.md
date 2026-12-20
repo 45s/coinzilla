@@ -51,6 +51,12 @@ Account/runtime blockers remain distinct from market-local blockers. A Conservat
 
 Health, trading enablement, operator authorization and restart-recovery permission remain separate. In particular, a verified connection or healthy report does not grant trading authorization, and a prior process never becomes restored by this report.
 
+## Harvester-owned market-data health summary
+
+The per-market `market.data-health` check is an aggregate diagnostic built entirely inside Harvester from the existing `market.route`, `market.price`, `market.book`, and `market.volatility` checks. It exposes each stream's status and stable code, plus counts of blocked and degraded inputs, in one operator-facing summary.
+
+This is deliberately not a new Broker API capability or provider health callback. Harvester does not infer transport heartbeat, exchange sequence continuity, or provider recovery from data it does not receive. The existing accepted-event, freshness, subscription, candle-history, and engine submission checks remain authoritative. The aggregate is read-only (`blocksTrading: false`) and is excluded from blocker calculation so it cannot become a second trading gate or duplicate the original blocker. It is `NOT_APPLICABLE` when trading is disabled or the market route is intentionally suppressed.
+
 ## Safety invariants
 
 - No health diagnostic places, cancels, modifies or adopts an exchange order.

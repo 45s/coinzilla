@@ -21,6 +21,10 @@ The December 14 API and LINK order-history provider failures still require the s
 
 The supplied 2026-12-16 terminal output still omitted the canonical execution ID and execution timestamp even though the structured accounting error already carries both. [PR #2174](https://github.com/45s/coinzilla/pull/2174) adds these fields to the bounded operator summary and regression coverage. This improves identification of the exact persisted ZRO/DOGE records; it does not claim to repair their underlying history or accounting discrepancy without those records.
 
+## Market-data health diagnostics — [#2205](https://github.com/45s/coinzilla/issues/2205) / [PR #2206](https://github.com/45s/coinzilla/pull/2206)
+
+The scope is Harvester-only. The per-market `market.data-health` operator check summarizes existing route, accepted-price, required-book and volatility readiness evidence. It introduces no shared Entities contract, Broker API change, provider adapter change, or new trading gate. The underlying existing checks remain authoritative and market-local. See [startup readiness diagnostics](docs/architecture/startup-readiness.md#harvester-owned-market-data-health-summary).
+
 ## Current priorities
 
 ### P0 — LPR BUY-fill to recovery SELL evaluation (active 2026-12-14)
@@ -624,7 +628,6 @@ The first exact-head CI run exposed fixture compositions that omitted the now-re
 The production strategy contains 49 JavaScript modules, each with a colocated unit test. Application integration coverage is kept under `apps/harvester/test/application/legacy-position-reducer/`; strategy-specific business scenarios and their HSR executions remain under `apps/harvester/test/scenarios/legacy-position-reducer/`. The DSR runner remains strategy-neutral. Scenario mappings and successful execution are evidence of TEST-MAPPED coverage only; #1780 remains authoritative for PARTIAL/BLOCKED/UNSUPPORTED acceptance and no scenario family is promoted to VERIFIED by inventory count alone.
 
  The first complete targeted-test run then narrowed the remaining LPR submitter failures to warning identity serialization (the action-side client ID is not always a primitive string) and a known-rejection outcome path under corrupted cycle state; the warning now prefers the canonical pending-order client ID and the test captures the durable-outcome call stack for the latter.
-
 ## YouTube integration — PR #2179 (Harvester-hosted implementation)
 
 The current behavior and ownership contract is maintained in [Harvester-hosted YouTube Manager integration](docs/youtube-manager-integration.md).
