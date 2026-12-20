@@ -10,7 +10,7 @@ import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.j
 const RECONCILIATION_VERSION = 1
 
 function validateCanonicalOrder({ order, symbol, lastOrderId, providerIdentity }) {
-  if (!(order instanceof CanonicalOrder) || order.market.symbol !== symbol || order.market.venue !== providerIdentity.providerType) {
+  if (!(order instanceof CanonicalOrder) || order.market.symbol !== symbol) {
     throw new TypeError(`Broker order history returned a non-canonical or wrong-market order for ${symbol}`)
   }
   validateCanonicalOrderProviderIdentity({
