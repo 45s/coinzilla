@@ -419,6 +419,25 @@ function compareShutdownRecoverySell({ inventory, plannedSell, state } = {}) {
   }
 }
 
+function createNoRecoveryRequiredAssessment({ inventory, symbol, pairs } = {}) {
+  const common = inventory.common ?? {
+    activeQuantity: inventory.position?.quantity.amount ?? "0",
+    keepQuantity: String(pairs[symbol]?.keepQuantity ?? "0"),
+    sellableQuantity: "0",
+    outstandingRecoveryAmount: "0",
+    activeSellCount: 0,
+    committedQuantity: "0",
+  }
+  return {
+    covered: true,
+    symbol,
+    ...common,
+    reason: common.outstandingRecoveryAmount !== "0"
+      ? "KEEP_QUANTITY_RETAINED"
+      : null,
+  }
+}
+
 function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
   const { pairs } = dependencies
   const inventory = getShutdownRecoveryInventory({ dependencies,
@@ -432,22 +451,7 @@ function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
     }
   }
   if (inventory.noRecoveryRequired) {
-    const common = inventory.common ?? {
-      activeQuantity: inventory.position?.quantity.amount ?? "0",
-      keepQuantity: String(pairs[symbol]?.keepQuantity ?? "0"),
-      sellableQuantity: "0",
-      outstandingRecoveryAmount: "0",
-      activeSellCount: 0,
-      committedQuantity: "0",
-    }
-    return {
-      covered: true,
-      symbol,
-      ...common,
-      reason: common.outstandingRecoveryAmount !== "0"
-        ? "KEEP_QUANTITY_RETAINED"
-        : null,
-    }
+    return createNoRecoveryRequiredAssessment({ inventory, symbol, pairs })
   }
   if (!inventory.metadata?.market) {
     return { covered: false,
