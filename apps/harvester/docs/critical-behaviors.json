@@ -5549,11 +5549,6 @@
           "path": "src/ledger/infrastructure/ledger-position-repository.test.js",
           "name": "rejects a preserved position from a different account scope",
           "kind": "failure"
-        },
-        {
-          "path": "test/main.test.js",
-          "name": "reports successful Binance TESTNET startup without claiming a workflow ran",
-          "kind": "normal"
         }
       ]
     },
