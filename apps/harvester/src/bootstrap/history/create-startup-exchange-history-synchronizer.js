@@ -105,7 +105,7 @@ function resolveStartupHistoryDependencies({
   const coordinatorFactory = createLedgerStoreCoordinator ?? startup.createLedgerStoreCoordinator
   const synchronizationFactory = createLedgerSynchronization ?? startup.createLedgerSynchronization
   if (!Array.isArray(requiredStores) || requiredStores.length === 0) {
-    return { reason: "No compact Ledger store is enabled" }
+    return null
   }
   if (typeof coordinatorFactory !== "function" || typeof synchronizationFactory !== "function") {
     return { reason: "Ledger persistence adapters are unavailable in this runtime" }
@@ -193,6 +193,9 @@ export function createStartupExchangeHistorySynchronizer({
       createLedgerStoreCoordinator,
       createLedgerSynchronization,
     })
+    if (dependencies === null) {
+      return
+    }
     if (dependencies.reason) {
       logHistorySyncSkipped({
         startup,
