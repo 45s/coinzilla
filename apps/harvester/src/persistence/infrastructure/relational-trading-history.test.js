@@ -502,7 +502,7 @@ async function assertBackupAndRollback({ filename, backupFilename, legacyRecord 
 
 function createInterruptedMigration() {
   return {
-    version: 6,
+    version: 7,
     name: "harvester-relational-interrupted-test",
     up(transaction) {
       transaction.exec("CREATE TABLE interrupted_probe (id TEXT PRIMARY KEY)")
@@ -513,7 +513,7 @@ function createInterruptedMigration() {
 
 function createRetryMigration() {
   return {
-    version: 6,
+    version: 7,
     name: "harvester-relational-interrupted-test",
     up(transaction) {
       transaction.exec("CREATE TABLE retry_probe (id TEXT PRIMARY KEY)")
@@ -545,7 +545,7 @@ async function assertMigrationRetry({ database } = {}) {
   ])
   const applied = database.prepare(
     "SELECT COUNT(*) AS count FROM schema_migrations WHERE version = ?",
-  ).get(4)
+  ).get(7)
   assert.equal(applied.count, 1, "A repaired migration must apply once and remain idempotent on repetition.")
 }
 
