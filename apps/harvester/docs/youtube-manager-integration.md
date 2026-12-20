@@ -20,7 +20,7 @@ The feature is mounted at `/api/v1/youtube-manager` on Harvester's existing loop
 
 ### Local deployment configuration and diagnostics
 
-The Dashboard always calls the Harvester API through the IPv4 loopback address `127.0.0.1`, matching the listener bind address. This remains true when the Dashboard page itself is opened as `http://localhost:4200`; do not derive the API host from the Dashboard page hostname. The default API port is `4201`. If `HARVESTER_API_PORT` is changed, the Dashboard's `meta[name="harvester-api-port"]` value must be changed to the same port.
+The Dashboard keeps the API hostname aligned with the page hostname: `localhost` when opened as `http://localhost:4200`, and `127.0.0.1` when opened through the IPv4 address. This is required for the strict same-site session cookies and the YouTube API's Host/Origin checks. Harvester listens on both IPv4 loopback (`127.0.0.1`) and IPv6 loopback (`::1`) at the same port when IPv6 loopback is available; it never binds to wildcard or non-loopback interfaces. The default API port is `4201`. If `HARVESTER_API_PORT` is changed, the Dashboard's `meta[name="harvester-api-port"]` value must be changed to the same port. If Harvester logs `HARVESTER_TRADING_HISTORY_API_IPV6_LOOPBACK_UNAVAILABLE`, use the Dashboard's `127.0.0.1` URL or restore IPv6 loopback support on the local machine.
 
 Configure the following values in Harvester's local `.env.development` (never commit real secrets):
 
