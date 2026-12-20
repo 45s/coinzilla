@@ -189,8 +189,21 @@ test("maps fill commissions with and without quote valuation", () => {
   const fill = createCanonicalFill()
   const record = mapCanonicalFill({
     fill: {
-      ...fill,
       id: "fill-456",
+      tradeId: fill.tradeId,
+      brokerOrderId: fill.brokerOrderId,
+      clientOrderId: fill.clientOrderId,
+      providerInstanceId: fill.providerInstanceId,
+      providerType: fill.providerType,
+      accountId: fill.accountId,
+      market: fill.market,
+      side: fill.side,
+      price: fill.price,
+      quantity: fill.quantity,
+      quoteQuantity: fill.quoteQuantity,
+      liquidityRole: fill.liquidityRole,
+      commissionStatus: fill.commissionStatus,
+      executedAt: fill.executedAt,
       commissions: [{
         amount: new Money({
           amount: "0.01",
