@@ -37,7 +37,7 @@ The local runtime API starts whenever the Harvester runtime and EventBus are ava
 
 The API starts with Harvester at port `4201`, reachable through `http://127.0.0.1:4201` and, when IPv6 loopback is available, `http://localhost:4201`. It uses Harvester's selected `TRADING_MODE` and `HARVESTER_DATABASE_DIRECTORY`; TESTNET and LIVE remain separate database files. No API token or Dashboard credential is needed.
 
-The `HARVESTER_API_PORT` setting can change the listener port. The host is fixed to `127.0.0.1`. The API starts when the active runtime and EventBus are available; relational history persistence is required only for persisted-history resources. The Dashboard may be served from any valid HTTP port on `localhost` or `127.0.0.1`. Harvester closes the API listener before closing the shared database connection.
+The `HARVESTER_API_PORT` setting can change the listener port. Harvester binds the same port on `127.0.0.1` and `::1` when IPv6 loopback is available; it never binds a wildcard or non-loopback interface. The API starts when the active runtime and EventBus are available; relational history persistence is required only for persisted-history resources. The Dashboard may be served from any valid HTTP port on `localhost` or `127.0.0.1` and must use the matching hostname for its API requests. Harvester closes both loopback listeners before closing the shared database connection.
 
 Identical API failures are rate-limited to one error per 60 seconds per method, route, operation and safe provider cause. Every request still receives its original failure response. The next report includes the suppressed count, and the first successful 2xx response for the same route emits an explicit recovery log and clears the failure state.
 
