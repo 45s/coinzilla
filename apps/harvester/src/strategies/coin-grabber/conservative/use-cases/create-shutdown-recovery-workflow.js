@@ -14,12 +14,30 @@ function getShutdownRecoveryMetadata({ dependencies, symbol } = {}) {
   }
 }
 
+function isConservativeOwnedSell({ state, order } = {}) {
+  if (order?.side !== "SELL") {
+    return false
+  }
+  try {
+    const ownership = state.registry.getOwnership?.({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    return ownership?.strategyId === StrategyId.COIN_GRABBER
+  } catch {
+    return false
+  }
+}
+
 function getShutdownRecoveryOrders({ dependencies, symbol, portfolio } = {}) {
   const activeOrdersForSymbol = dependencies.state.registry.orders.filter((order) =>
     order.market.symbol === symbol &&
     ["PENDING", "OPEN", "PARTIALLY_FILLED", "UNKNOWN"].includes(order.status))
   return {
-    activeSellsForSymbol: activeOrdersForSymbol.filter((order) => order.side === "SELL"),
+    activeSellsForSymbol: activeOrdersForSymbol.filter((order) => isConservativeOwnedSell({
+      state: dependencies.state,
+      order,
+    })),
     positionBySymbol: portfolio.getPosition({ strategyId: StrategyId.COIN_GRABBER,
       symbol }),
   }
@@ -123,7 +141,7 @@ function buildShutdownRecoveryInventory({
   })
   const activeSells = state.registry.getActiveOrders({
     marketId: metadata.market.id,
-  }).filter((order) => order.side === "SELL")
+  }).filter((order) => isConservativeOwnedSell({ state, order }))
   if (!position && activeSells.length === 0) {
     return {
       symbol,
@@ -391,7 +409,7 @@ async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessme
   const { state, getCurrentMarketMetadata, cancelAndReconcileRecoverySells } = dependencies
   const metadata = getCurrentMarketMetadata({ symbol })
   const activeSells = state.registry.getActiveOrders({ marketId: metadata.market.id })
-    .filter((order) => order.side === "SELL")
+    .filter((order) => isConservativeOwnedSell({ state, order }))
   if (activeSells.length === 0) {
     return { ok: true,
       assessment,
@@ -400,6 +418,7 @@ async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessme
   const cancellation = await cancelAndReconcileRecoverySells({
     symbol,
     marketId: metadata.market.id,
+    strategyId: StrategyId.COIN_GRABBER,
   })
   if (!cancellation?.ok || cancellation.data?.deferred === true) {
     return {
