@@ -179,10 +179,17 @@ test("rejects a fill whose supplied account identity conflicts with the synchron
 
 test("rejects a fill whose client order identity conflicts with its stored order", () => {
   assert.throws(() => createEnrichedFill({
-    fill: createCanonicalFill(),
+    fill: {
+      providerInstanceId: providerIdentity.providerInstanceId,
+      providerType: providerIdentity.providerType,
+      accountId: providerIdentity.accountId,
+      market,
+      tradeId: "456",
+      clientOrderId: "client-123",
+    },
     clientOrderId: "different-client",
     providerIdentity,
-  }), /clientOrderId/)
+  }), (error) => error.context.field === "clientOrderId")
 })
 
 test("maps fill commissions with and without quote valuation", () => {
