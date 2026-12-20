@@ -118,7 +118,7 @@ properties: Object.freeze({
       }),
       externalOrdersPolicy: Object.freeze({
         type: "string",
-        pattern: "^(?:BLOCK|IGNORE)$",
+        pattern: "^(?:BLOCK|IGNORE|block|ignore)$",
       }),
       externalOpenOrderSymbol: Object.freeze({
         type: "string",
@@ -173,7 +173,7 @@ properties: Object.freeze({
     legacyInvested: 100,
     legacyQuantity: 50,
     enableVolatilityProtection: false,
-    externalOrdersPolicy: "BLOCK",
+    externalOrdersPolicy: "ignore",
     conservativeBuyEnabled: false,
     conservativeInvestment: 100,
     conservativeOrderQuantity: 5,
@@ -302,6 +302,6 @@ export const RUNTIME_ADAUSDT_EXTERNAL_ORDER_BLOCK_INPUT = Object.freeze({
     quantityIncrement: "0.1",
     minQuantity: "0.1",
   }),
-  externalOrdersPolicy: "BLOCK",
+  externalOrdersPolicy: "block",
   externalOpenOrderSymbol: "ADAUSDT",
 })

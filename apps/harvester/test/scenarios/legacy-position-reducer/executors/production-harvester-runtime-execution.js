@@ -2142,10 +2142,18 @@ function readNoActionScenarioObservations({ marketResult, scenarioContext, marke
     symbol: market.symbol,
     reasonCode: decision.reasonCode,
   })
+  const operationalStateRecords = scenarioContext.store.getRecords()
+  const brokerMutationCount = scenarioContext.brokerBoundaryTrace.filter(({ type, operation }) =>
+    type === "SIMULATED_BROKER_OPERATION" &&
+    ["placeOrder", "cancelOrder"].includes(operation)).length
   return Object.freeze({
     ...createDecisionObservations(decision),
     ...createStrategyHealthObservations(strategyHealthTransition),
     ...createOpenOrdersObservations(openOrdersAudit),
+    externalOpenOrderCount: scenarioContext.brokerState.externalOpenOrders.length,
+    submissionIntentCount: operationalStateRecords.filter(({ factType }) =>
+      factType === "ORDER_SUBMISSION_INTENT").length,
+    brokerMutationCount,
     submittedOrderCount: scenarioContext.submissions.length,
   })
 }

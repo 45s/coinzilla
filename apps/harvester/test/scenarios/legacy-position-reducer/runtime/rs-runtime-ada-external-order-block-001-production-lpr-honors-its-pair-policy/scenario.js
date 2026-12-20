@@ -39,9 +39,12 @@ export const scenario = defineScenario({
     decisionReasonCode: "RECONCILIATION_INCOMPLETE",
     strategyHealthStatus: "WAITING",
     strategyHealthReasonCode: "RECONCILIATION_INCOMPLETE",
-    strategyEvaluationCount: 1,
+    strategyEvaluationCount: 2,
     accountOpenOrdersReadiness: "BLOCKED",
     externalOrderSymbols: ["ADAUSDT"],
+    externalOpenOrderCount: 1,
+    submissionIntentCount: 0,
+    brokerMutationCount: 0,
     submittedOrderCount: 0,
   },
   mustNot: [

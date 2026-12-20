@@ -51,6 +51,27 @@ test("creates distinct immutable SUBMIT, WAIT, BLOCK and RECONCILE decisions", (
   assert.equal(Object.isFrozen(wait.orderIdentity), true, "Existing-order identity must be immutable while waiting.")
 })
 
+test("allows identity-free WAIT only for incomplete account reconciliation", () => {
+  const reconciliationWait = makeDecision({
+    outcome: "WAIT",
+    reasonCode: "RECONCILIATION_INCOMPLETE",
+  })
+  assert.equal(reconciliationWait.outcome, "WAIT")
+  assert.equal(reconciliationWait.reasonCode, "RECONCILIATION_INCOMPLETE")
+  assert.equal(reconciliationWait.orderIdentity, undefined)
+  const result = applyLegacyPositionReducerLifecycleTransition({
+    stopState: createLegacyPositionReducerStopState(),
+    nextDecision: reconciliationWait,
+  })
+  assert.equal(result.decision, reconciliationWait)
+  assert.equal(result.stopState.status, "CLEAR")
+  assert.throws(
+    () => makeDecision({ outcome: "WAIT", reasonCode: "WAIT_EXISTING" }),
+    /WAIT requires clientOrderId and brokerOrderId/,
+    "WAIT for an existing order must retain both authoritative identities.",
+  )
+})
+
 test("rejects unsupported outcomes, missing reason codes and incomplete order identities", () => {
   assert.throws(
     () => createLegacyPositionReducerLifecycleDecision({

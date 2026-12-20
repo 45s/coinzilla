@@ -1,4 +1,5 @@
 import { AccountSnapshot } from "../../../../src/domain/account/account-snapshot.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import {
   addDecimal,
   subtractDecimal,
@@ -195,7 +196,7 @@ function resolveScenarioMarketConfiguration({ definition } = {}) {
     return undefined
   }
   const pairEntries = Object.entries(configuration.pairs ?? {})
-  if (configuration.strategy !== "legacy-position-reducer" ||
+  if (configuration.strategy !== StrategyId.LEGACY_POSITION_REDUCER ||
       configuration.enabled !== true || pairEntries.length !== 1) {
     throw new TypeError("HSR requires one enabled, scenario-owned Legacy Position Reducer pair configuration.")
   }
@@ -348,14 +349,14 @@ function createScenarioLegacyPositionReducerPairs({ configuration, input }) {
         orderQuantity: input.orderQuantity,
         priceStepPercent: input.priceStepPercent,
         keepQuantity: input.keepQuantity,
-        externalOrdersPolicy: input.externalOrdersPolicy,
+        externalOrdersPolicy: input.externalOrdersPolicy?.toLowerCase(),
         pricePrecision: input.pricePrecision,
         quantityPrecision: input.quantityPrecision,
       },
     }
   }
   const pairEntries = Object.entries(configuration.pairs ?? {})
-  if (configuration.strategy !== "legacy-position-reducer" ||
+  if (configuration.strategy !== StrategyId.LEGACY_POSITION_REDUCER ||
       configuration.enabled !== true || pairEntries.length !== 1) {
     throw new TypeError("HSR requires the complete Legacy Position Reducer configuration owned by the canonical scenario.")
   }
@@ -374,7 +375,7 @@ function createScenarioOperationalConfig({ definition, input }) {
   })
   return {
     strategies: {
-      CG_coinGrabber: {
+      [StrategyId.COIN_GRABBER]: {
         enabled: true,
         settings: {
           conservative: { enabled: true },
@@ -382,7 +383,7 @@ function createScenarioOperationalConfig({ definition, input }) {
         },
         pairs: {},
       },
-      "legacy-position-reducer": {
+      [StrategyId.LEGACY_POSITION_REDUCER]: {
         enabled: true,
         pairs,
       },
@@ -1092,11 +1093,11 @@ function createHarvesterStartupOptions({
     deferMarketDataStart: true,
     executionRoutes: [
       ...(input.conservativeBuyEnabled === true ? [{
-        strategyId: "CG_coinGrabber",
+        strategyId: StrategyId.COIN_GRABBER,
         symbol: input.symbol,
       }] : []),
       {
-        strategyId: "legacy-position-reducer",
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: input.symbol,
       },
     ],

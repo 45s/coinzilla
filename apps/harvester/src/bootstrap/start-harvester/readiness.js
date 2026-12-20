@@ -1,5 +1,6 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import { isLegacyPositionReducerStrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
 import { createHarvesterUserDataState, getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
@@ -110,13 +111,14 @@ function getMarketPriceSource({ intake } = {}) {
 
 function createMarketReadinessInput({ symbol, pairConfig, startup, resources, account, accountSnapshotManager } = {}) {
   const intake = resources.marketPriceIntake.get(symbol) ?? {}
-  const externalOrdersPolicy = pairConfig.externalOrdersPolicy ?? "IGNORE"
+  const externalOrdersPolicy = pairConfig.externalOrdersPolicy ?? EXTERNAL_ORDERS_POLICIES.IGNORE
   const unownedOrderObserved = hasUnownedOpenOrdersForMarket({
     symbol,
     account,
     accountSnapshotManager,
   })
-  const routeRequired = !(unownedOrderObserved && externalOrdersPolicy === "BLOCK")
+  // External-order policy gates strategy evaluation/submission, not market-data intake.
+  const routeRequired = true
   const volatilityEnabled = pairConfig.enableVolatilityProtection !== false
   const volatilitySnapshot = getCandleHistoryReadinessSnapshot({
     resources,
@@ -291,7 +293,7 @@ function applyStrategyMarketReadinessBlock({ market, reasonCode } = {}) {
 }
 
 function addIgnoredExternalOrderWarning({ market, externalOrdersPolicy, marketInput } = {}) {
-  if (externalOrdersPolicy === "IGNORE" && marketInput.unownedOrderObserved === true) {
+  if (externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.IGNORE && marketInput.unownedOrderObserved === true) {
     market.warnings = [...(market.warnings ?? []), "EXTERNAL_ORDERS_IGNORED_BY_POLICY"]
   }
 }
@@ -317,7 +319,7 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     startup,
     marketInput,
   })
-  const blockedByExternalOrders = externalOrdersPolicy === "BLOCK" &&
+  const blockedByExternalOrders = externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
     marketInput.unownedOrderObserved === true
   const blockedByMarketData = intake.marketPriceSubscriptionReady !== true
 

@@ -140,7 +140,7 @@ strategyId: "legacy-position-reducer" },
     resources,
     marketReadinessInputs: {
       DOGEUSDT: {
-        externalOrdersPolicy: "BLOCK",
+        externalOrdersPolicy: "block",
         unownedOrderObserved: true,
       },
     },
@@ -178,18 +178,18 @@ nodeTest("uses explicit LPR external-order policies ahead of shared Conservative
         },
       ],
       legacyPositionReducerPairs: {
-        ADAUSDT: { externalOrdersPolicy: "BLOCK" },
-        DOGEUSDT: { externalOrdersPolicy: "IGNORE" },
+        ADAUSDT: { externalOrdersPolicy: "block" },
+        DOGEUSDT: { externalOrdersPolicy: "ignore" },
       },
     },
     resources,
     marketReadinessInputs: {
       ADAUSDT: {
-        externalOrdersPolicy: "IGNORE",
+        externalOrdersPolicy: "ignore",
         unownedOrderObserved: true,
       },
       DOGEUSDT: {
-        externalOrdersPolicy: "BLOCK",
+        externalOrdersPolicy: "block",
         unownedOrderObserved: true,
       },
     },
@@ -234,7 +234,7 @@ nodeTest("includes LPR-only markets in startup readiness and applies their exter
       }],
       legacyPositionReducerPairs: {
         ADAUSDT: {
-          externalOrdersPolicy: "BLOCK",
+          externalOrdersPolicy: "block",
         },
       },
       pairs: {},
@@ -256,8 +256,12 @@ nodeTest("includes LPR-only markets in startup readiness and applies their exter
     resources,
   })
 
-  assert.equal(readiness.markets.ADAUSDT.externalOrdersPolicy, "BLOCK")
-  assert.equal(readiness.markets.ADAUSDT.route.required, false)
+  assert.equal(readiness.markets.ADAUSDT.externalOrdersPolicy, "block")
+  assert.equal(
+    readiness.markets.ADAUSDT.route.required,
+    true,
+    "An external-order BLOCK policy must keep market data subscribed so LPR can evaluate and report WAIT.",
+  )
   assert.equal(readiness.strategies[0].markets[0].status, "BLOCKED")
   assert.equal(
     readiness.strategies[0].markets[0].decision.reasonCode,
