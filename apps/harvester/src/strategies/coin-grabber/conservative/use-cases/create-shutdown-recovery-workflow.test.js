@@ -35,6 +35,7 @@ function createOwnedRecoveryCoverageState(activeOrders) {
       strategyId: StrategyId.COIN_GRABBER,
       purpose: "RECOVERY_SELL",
       positionId: "cg-position",
+      cycleId: "cg-cycle",
     }],
     ["lpr-recovery-sell", {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
@@ -47,6 +48,7 @@ function createOwnedRecoveryCoverageState(activeOrders) {
     cancel: [],
   }
   const position = {
+    positionId: "cg-position",
     quantity: { amount: "10" },
     spent: { amount: "100" },
   }
