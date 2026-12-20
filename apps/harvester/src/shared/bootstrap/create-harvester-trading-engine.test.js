@@ -236,7 +236,10 @@ const order = {
       }),
       accountSnapshotManagerRef: {
         current: {
-          refreshAccountSnapshot: async () => ({ ok: true }),
+          refreshAccountSnapshot: async () => ({
+            balances: [],
+            sourceTime: 123,
+          }),
         },
       },
     },
