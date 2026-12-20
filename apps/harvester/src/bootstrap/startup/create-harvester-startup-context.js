@@ -159,6 +159,8 @@ export async function createHarvesterStartupContext({ options } = {}) {
   return {
     ...startupState.startupOptions,
     processContinuity: startupState.processContinuity,
+    appConfig: resolved.appConfig,
+    persistenceConfig: dependencies.persistenceConfig,
     env: dependencies.env,
     brokerAdapterFactory: dependencies.brokerAdapterFactory,
     orderHistoryPersistence: dependencies.orderHistoryPersistence,
