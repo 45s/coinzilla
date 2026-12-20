@@ -149,6 +149,7 @@ async function reconcileOwnedStrategyForShutdown({
         ...(symbol === undefined ? {} : { symbol }),
         strategyId,
         activeOnly: true,
+        recoveryMode: true,
       },
     })
     unresolvedOrders = getUnresolvedOrdersForStrategy({
@@ -280,6 +281,7 @@ async function reconcileAfterOwnedBuyCancellation({
     input: {
       ...cancellationInput,
       activeOnly: true,
+      recoveryMode: true,
     },
   })
   const lastAttempt = attempts[attempts.length - 1]
