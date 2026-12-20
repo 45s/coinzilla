@@ -199,8 +199,14 @@ function createSyncInput(overrides = {}) {
         ok: true,
         data: [],
       }),
-      getOpenOrders: async () => ({ ok: true, data: [] }),
-      getCanonicalOrder: async () => ({ ok: true, data: null }),
+      getOpenOrders: async () => ({
+        ok: true,
+        data: [],
+      }),
+      getCanonicalOrder: async () => ({
+        ok: true,
+        data: null,
+      }),
       getFills: async () => ({
         ok: true,
         data: [],
