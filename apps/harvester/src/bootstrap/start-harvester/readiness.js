@@ -117,8 +117,11 @@ function createMarketReadinessInput({ symbol, pairConfig, startup, resources, ac
     account,
     accountSnapshotManager,
   })
-  // External-order policy gates strategy evaluation/submission, not market-data intake.
-  const routeRequired = true
+  const hasLegacyPositionReducerRoute = (startup.executionRoutes ?? []).some((route) =>
+    route.symbol === symbol && isLegacyPositionReducerStrategyId(route.strategyId))
+  // LPR needs market data to evaluate and report WAIT; retain Conservative-only BLOCK behavior.
+  const routeRequired = hasLegacyPositionReducerRoute ||
+    !(unownedOrderObserved && externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK)
   const volatilityEnabled = pairConfig.enableVolatilityProtection !== false
   const volatilitySnapshot = getCandleHistoryReadinessSnapshot({
     resources,
