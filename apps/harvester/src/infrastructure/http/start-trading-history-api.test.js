@@ -1225,3 +1225,22 @@ test("automatically synchronizes MongoDB Ledger history during API startup and s
     await fixture.eventBus.close()
   }
 })
+
+
+test("keeps Harvester API startup available when optional YouTube persistence cannot initialize", async () => {
+  const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
+    platform: "linux",
+    nodeEnvironment: "production",
+  })
+  try {
+    assert.equal(
+      serverInput.youtubeManagerRequestHandler,
+      undefined,
+      "An unavailable optional YouTube database must not be mounted as a partially initialized handler.",
+    )
+    assert.equal(service.address.port, 4201, "The existing Harvester API listener must still start.")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})

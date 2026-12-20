@@ -29,7 +29,7 @@
   } @else if (pairingState() === 'unavailable') {
     <section class="state-panel error-state">
       <strong>Local YouTube Manager unavailable</strong>
-      <p>Start the isolated YouTube Manager service, then retry. This workspace does not use Harvester or trading APIs.</p>
+      <p>Start Harvester and verify the optional YouTube Manager configuration, then retry. The feature runs inside Harvester and never submits trading commands.</p>
       <button type="button" class="quiet-button" (click)="initialize()">Retry connection</button>
     </section>
   } @else if (pairingState() === 'unpaired') {
@@ -37,7 +37,7 @@
       <div class="panel-heading">
         <div>
           <h2>Pair this local Dashboard</h2>
-          <p>Enter the one-time pairing code provisioned by the local YouTube Manager service operator.</p>
+          <p>Enter the one-time pairing code configured for this Harvester instance.</p>
         </div>
         <span class="status-tag">NOT PAIRED</span>
       </div>

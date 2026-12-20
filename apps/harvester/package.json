@@ -15,7 +15,8 @@
     "@coinzilla/journal": "workspace:*",
     "@coinzilla/notifiers": "workspace:*",
     "@coinzilla/utils": "workspace:*",
-    "@coinzilla/db": "workspace:*"
+    "@coinzilla/db": "workspace:*",
+    "@coinzilla/google-services": "workspace:*"
   },
   "config": {
     "targetedTestFiles": [
@@ -266,7 +267,6 @@
       "src/infrastructure/http/scenario-runner-api.test.js",
       "src/infrastructure/http/scenario-runner-process-acceptance.test.js",
       "src/application/operator/create-harvester-readiness-report.test.js",
-      "src/application/operator/create-strategy-health-report.test.js",
       "src/use-cases/operator-control/read-operator-state.test.js",
       "src/bootstrap/user-data/subscribe-to-user-data.test.js",
       "src/bootstrap/harvester-runtime-setup.test.js",
@@ -352,7 +352,32 @@
       "src/application/logging/emit-safe-order-diagnostic.test.js",
       "src/domain/orders/sanitize-order-diagnostic.test.js",
       "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
-      "src/shared/bootstrap/create-harvester-trading-engine.test.js"
+      "src/shared/bootstrap/create-harvester-trading-engine.test.js",
+      "src/youtube-manager/application/create-comment-submission-use-cases.test.js",
+      "src/youtube-manager/application/create-google-account-use-cases.test.js",
+      "src/youtube-manager/config/resolve-server-config.test.js",
+      "src/youtube-manager/domain/parse-youtube-video-id.test.js",
+      "src/youtube-manager/infrastructure/crypto/create-credential-cipher.test.js",
+      "src/youtube-manager/infrastructure/http/create-youtube-manager-server.test.js",
+      "src/youtube-manager/infrastructure/http/draft-submission-routes.test.js",
+      "src/youtube-manager/infrastructure/http/oauth-account-routes.test.js",
+      "src/youtube-manager/infrastructure/http/pairing-session.test.js",
+      "src/youtube-manager/infrastructure/http/server-route-failure-modes.test.js",
+      "src/youtube-manager/infrastructure/http/session-authentication.test.js",
+      "src/youtube-manager/infrastructure/http/youtube-manager-integration.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-account-credential-repository.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-comment-draft-repository.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-comment-submission-repository.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-local-session-repository.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-oauth-transaction-repository.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-youtube-account-repository.test.js",
+      "src/youtube-manager/infrastructure/persistence/youtube-manager-persistence.test.js",
+      "src/youtube-manager/infrastructure/youtube/create-youtube-data-api.test.js",
+      "src/youtube-manager/operations/create-youtube-manager-backup-service.test.js",
+      "src/infrastructure/http/youtube-manager-api-mount.test.js",
+      "src/youtube-manager/create-youtube-manager-feature.test.js",
+      "scripts/youtube-manager-cli-identity.test.js",
+      "src/application/operator/create-strategy-health-report.test.js"
     ]
   },
   "scripts": {
@@ -389,6 +414,8 @@
     "recovery:account-blockers": "node scripts/recovery-account-blockers.js",
     "archive:debug:publish": "node --env-file=.env.development scripts/archive-debug-publish.js",
     "test:hsr": "node --test --test-reporter=spec test/scenarios/shared/hsr-acceptance.scenario.test.js",
-    "ledger:migrate-provider": "node scripts/migrate-ledger-provider.js"
+    "ledger:migrate-provider": "node scripts/migrate-ledger-provider.js",
+    "youtube-manager:backup": "node scripts/youtube-manager-backup.js",
+    "youtube-manager:restore": "node scripts/youtube-manager-restore.js"
   }
 }

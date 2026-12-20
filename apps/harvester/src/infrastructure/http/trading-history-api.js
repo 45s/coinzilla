@@ -6,6 +6,7 @@ import { handleExchangeAccountRequest } from "./exchange-account-api.js"
 import { handleTradingConsoleRequest } from "../../trading-console/infrastructure/trading-console-api.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
+import { isYoutubeManagerRequest } from "../../youtube-manager/infrastructure/http/create-youtube-manager-server.js"
 import {
   describeSafeDatabaseProviderCauseChain,
   findSafeDatabaseProviderContext,
@@ -871,6 +872,32 @@ function handleRequestFailure({ error, logger, request, response, route } = {}) 
   })
 }
 
+async function handleOptionalYoutubeManagerRequest({
+  request,
+  response,
+  youtubeManagerRequestHandler,
+  getServer,
+} = {}) {
+  if (!isYoutubeManagerRequest(request)) {
+    return false
+  }
+  if (typeof youtubeManagerRequestHandler !== "function") {
+    sendApiError({
+      response,
+      status: 503,
+      code: "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE",
+      message: "The optional YouTube integration is unavailable.",
+    })
+    return true
+  }
+  await youtubeManagerRequestHandler({
+    request,
+    response,
+    server: getServer(),
+  })
+  return true
+}
+
 function createRequestHandler({ queries,
    environment,
    logger,
@@ -881,7 +908,9 @@ function createRequestHandler({ queries,
    scenarioRunnerCatalog,
    scenarioWorkspace,
    tradingConsoles,
-   ledger } = {}) {
+   ledger,
+   youtubeManagerRequestHandler,
+   getServer } = {}) {
   return async (...requestArguments) => {
     const [request, response] = requestArguments
     const requestRoute = attachRequestRecoveryLogging({
@@ -894,6 +923,14 @@ function createRequestHandler({ queries,
       : undefined
     response.scenarioRunnerOrigin = response.tradingHistoryOrigin
     try {
+      if (await handleOptionalYoutubeManagerRequest({
+        request,
+        response,
+        youtubeManagerRequestHandler,
+        getServer,
+      })) {
+        return
+      }
       await handleTradingHistoryRequest({
         request,
         response,
@@ -991,7 +1028,9 @@ function createConfiguredServer({ queries,
    scenarioRunnerCatalog,
    scenarioWorkspace,
    tradingConsoles,
-   ledger } = {}) {
+   ledger,
+   youtubeManagerRequestHandler } = {}) {
+  const serverReference = { server: null }
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
   }, createRequestHandler({
@@ -1006,7 +1045,10 @@ function createConfiguredServer({ queries,
     scenarioWorkspace,
     tradingConsoles,
     ledger,
+    youtubeManagerRequestHandler,
+    getServer: () => serverReference.server,
   }))
+  serverReference.server = server
   server.requestTimeout = REQUEST_TIMEOUT_MS
   server.headersTimeout = HEADERS_TIMEOUT_MS
   server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS
@@ -1045,7 +1087,8 @@ function createTradingHistoryApiServer({ configuration,
    scenarioRunnerCatalog,
   scenarioWorkspace,
   tradingConsoles,
-   ledger }) {
+   ledger,
+   youtubeManagerRequestHandler }) {
   const server = createConfiguredServer({
     queries: configuration.queries,
     environment: configuration.environment,
@@ -1058,6 +1101,7 @@ function createTradingHistoryApiServer({ configuration,
     scenarioWorkspace,
     tradingConsoles,
     ledger,
+    youtubeManagerRequestHandler,
   })
   const websocket = eventBus
     ? attachTradingHistoryWebSocket({
@@ -1088,6 +1132,7 @@ export async function startTradingHistoryApiServer({
   scenarioWorkspace,
   tradingConsoles,
   ledger,
+  youtubeManagerRequestHandler,
 } = {}) {
   const configuration = validateApiServerConfiguration({
     queries,
@@ -1109,6 +1154,7 @@ export async function startTradingHistoryApiServer({
     scenarioWorkspace,
     tradingConsoles,
     ledger,
+    youtubeManagerRequestHandler,
   })
   try {
     await listenServer({

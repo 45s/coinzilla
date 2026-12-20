@@ -239,6 +239,9 @@ importers:
       '@coinzilla/event-bus':
         specifier: workspace:*
         version: link:../../packages/event-bus
+      '@coinzilla/google-services':
+        specifier: workspace:*
+        version: link:../../packages/google-services
       '@coinzilla/indicators':
         specifier: workspace:*
         version: link:../../packages/indicators
@@ -251,19 +254,6 @@ importers:
       '@coinzilla/utils':
         specifier: workspace:*
         version: link:../../packages/utils
-
-  apps/youtube-manager:
-    dependencies:
-      '@coinzilla/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@coinzilla/utils':
-        specifier: workspace:*
-        version: link:../../packages/utils
-      '@coinzilla/google-services':
-        specifier: workspace:*
-        version: link:../../packages/google-services
-
   packages/google-services: {}
 
   packages/brokers:
