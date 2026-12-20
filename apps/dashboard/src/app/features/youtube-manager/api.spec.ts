@@ -23,10 +23,10 @@ describe('YOUTUBE_MANAGER_API_BASE_URL', () => {
       }],
     });
 
-    expect(TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL)).toBe(
-      'http://127.0.0.1:4201/api/v1/youtube-manager',
+    expect(
+      TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL),
       'YouTube Manager must target Harvester’s IPv4-only listener even when Dashboard uses the localhost hostname.',
-    );
+    ).toBe('http://127.0.0.1:4201/api/v1/youtube-manager');
   });
 
   it('honors the configured Harvester API port while keeping the IPv4 loopback host', () => {
@@ -42,10 +42,10 @@ describe('YOUTUBE_MANAGER_API_BASE_URL', () => {
       }],
     });
 
-    expect(TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL)).toBe(
-      'http://127.0.0.1:4321/api/v1/youtube-manager',
+    expect(
+      TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL),
       'The configured Harvester API port must be retained without switching to localhost DNS resolution.',
-    );
+    ).toBe('http://127.0.0.1:4321/api/v1/youtube-manager');
   });
 });
 
