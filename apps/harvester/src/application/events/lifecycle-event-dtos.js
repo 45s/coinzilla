@@ -892,7 +892,7 @@ export const mapOrderSubmissionFailedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-submission-failed event mapping",
-    mapper: ({ order, outcome, error }) => {
+    mapper: ({ order, ownership, outcome, error }) => {
       if (!["REJECTED", "REJECTED_OR_UNKNOWN", "UNKNOWN"].includes(outcome)) {
         throw new TypeError("outcome must be REJECTED, REJECTED_OR_UNKNOWN, or UNKNOWN")
       }
@@ -903,6 +903,9 @@ export const mapOrderSubmissionFailedData = (input = {}) =>
           value: order,
           field: "order",
         }),
+        ...(ownership === undefined
+          ? {}
+          : { ownership: mapOrderHistoryOwnership({ ownership }) }),
         symbol: requireString({ value: order?.market?.symbol,
           field: "symbol" }),
         side: order?.side === "BUY" || order?.side === "SELL"
