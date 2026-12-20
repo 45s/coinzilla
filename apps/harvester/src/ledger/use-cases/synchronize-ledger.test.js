@@ -192,17 +192,15 @@ function createHistoryOrder(symbol) {
 }
 
 function createSyncInput(overrides = {}) {
-  return {
+  const input = {
     ...scope,
     broker: {
       getCanonicalOrderHistory: async () => ({
         ok: true,
         data: [],
       }),
-      getOpenOrders: async () => ({ ok: true,
-data: [] }),
-      getCanonicalOrder: async () => ({ ok: true,
-data: null }),
+      getOpenOrders: async () => ({ ok: true, data: [] }),
+      getCanonicalOrder: async () => ({ ok: true, data: null }),
       getFills: async () => ({
         ok: true,
         data: [],
@@ -225,6 +223,21 @@ data: null }),
     }),
     ...overrides,
   }
+  const methodByCapability = {
+    READ_CANONICAL_ORDER_HISTORY: "getCanonicalOrderHistory",
+    READ_CANONICAL_ORDER: "getCanonicalOrder",
+    READ_FILLS: "getFills",
+    READ_OPEN_ORDERS: "getOpenOrders",
+  }
+  input.broker.capabilities = {
+    getStatus: ({ type }) => {
+      const method = methodByCapability[type]
+      return method && typeof input.broker[method] === "function"
+        ? "SUPPORTED"
+        : "UNSUPPORTED"
+    },
+  }
+  return input
 }
 
 function createSuccessfulSynchronization() {

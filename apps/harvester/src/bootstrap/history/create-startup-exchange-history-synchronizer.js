@@ -311,6 +311,16 @@ function resolveStartupHistorySymbols({ startup } = {}) {
   if (Array.isArray(marketSymbols) && marketSymbols.length > 0) {
     return marketSymbols
   }
+  const configuredSymbols = [
+    ...(Array.isArray(startup?.appConfig?.marketSymbols)
+      ? startup.appConfig.marketSymbols
+      : []),
+    ...Object.values(startup?.appConfig?.strategies ?? {})
+      .flatMap((strategy) => Object.keys(strategy?.pairs ?? {})),
+  ]
+  if (configuredSymbols.length > 0) {
+    return [...new Set(configuredSymbols)]
+  }
   return Array.isArray(startup?.enabledSymbols) ? startup.enabledSymbols : []
 }
 
