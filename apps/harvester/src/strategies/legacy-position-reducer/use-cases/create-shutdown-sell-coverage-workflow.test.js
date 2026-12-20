@@ -90,7 +90,10 @@ function createLprCoverageHarness({
   const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
     dependencies: {
       getLegacyPositionReducerMarketMetadata: () => ({
-        market: { id: "market-ada", symbol: "ADAUSDT" },
+        market: {
+           id: "market-ada",
+           symbol: "ADAUSDT",
+         },
       }),
       getPortfolio: () => ({
         getPosition: () => currentPosition,
