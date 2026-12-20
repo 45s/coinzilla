@@ -10,9 +10,11 @@ function requireIdentifier({ value, field }) {
 }
 
 function validateBroker({ broker } = {}) {
-  if (typeof broker?.getCanonicalOrderHistory !== "function" ||
-      typeof broker?.getFills !== "function") {
-    throw new TypeError("Account history synchronization requires canonical order and fill history methods")
+  if (typeof broker?.getCanonicalOrderHistory !== "function"
+    || typeof broker?.getOpenOrders !== "function"
+    || typeof broker?.getCanonicalOrder !== "function"
+    || typeof broker?.getFills !== "function") {
+    throw new TypeError("Account history synchronization requires canonical order history, current open-order, canonical order lookup and fill-history readers")
   }
 }
 
@@ -41,11 +43,15 @@ function validateProviderIdentity({ providerIdentity } = {}) {
 function hasOrderRepository({ orderRepository } = {}) {
   return typeof orderRepository?.upsertHistorical === "function" &&
     typeof orderRepository?.findByExchangeOrderIdentity === "function" &&
-    typeof orderRepository?.getOldestPendingOrderId === "function"
+    typeof orderRepository?.getOldestPendingOrderId === "function" &&
+    typeof orderRepository?.listPendingOrders === "function" &&
+    typeof orderRepository?.applyFillPage === "function" &&
+    typeof orderRepository?.canRemoveReconciledTerminalOrder === "function" &&
+    typeof orderRepository?.removeReconciledTerminalOrder === "function"
 }
 
 function hasFillRepository({ fillRepository } = {}) {
-  return typeof fillRepository?.upsert === "function"
+  return typeof fillRepository?.upsertPage === "function"
 }
 
 function hasCursorRepository({ cursorRepository } = {}) {
@@ -75,9 +81,15 @@ function validatePagination({ limit, requestDelayMs, sleep, now } = {}) {
 }
 
 export function validateOptions(input) {
+  if (input.forceRebuild !== undefined && typeof input.forceRebuild !== "boolean") {
+    throw new TypeError("Account history forceRebuild must be a boolean")
+  }
   validateBroker(input)
   validateSymbols(input)
   validateProviderIdentity(input)
+  if (typeof input.getMarketMetadata !== "function") {
+    throw new TypeError("Account history synchronization requires canonical market metadata for every configured symbol")
+  }
   if (!["testnet", "live"].includes(input.environment)) {
     throw new TypeError("Account history synchronization environment must be testnet or live")
   }

@@ -43,16 +43,11 @@ subscriptions: [] }),
 logger });
 
   assert.deepEqual(messages, [
-    ['info', {
-      message: 'Trading-history persistence is disabled by configuration.',
-      persistenceProfile: 'tradingHistory',
-      persistenceProvider: 'sqlite',
-    }],
     [
       'system',
       'Connected; subscribed to 0 enabled market(s). Conservative TESTNET trading is enabled; waiting for validated market prices and user-data readiness.',
     ],
-  ], 'Successful startup must report the optional disabled history profile without suppressing the normal startup message.');
+  ], 'Successful startup must preserve the normal startup message when the optional local history profile is enabled.');
 });
 
 test('reports startup failure and sets a non-zero exit code', async (t) => {

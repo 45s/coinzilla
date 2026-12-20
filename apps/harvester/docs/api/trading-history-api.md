@@ -381,3 +381,18 @@ The local listener exposes a separate operator-facing trading-console contract:
 The HTTP adapter is broker-neutral: it enforces the loopback Dashboard origin, bounded JSON input, explicit order confirmation, safe error serialization and unknown-outcome reporting. It does not encode exchange symbols, market rules, provider error codes or exchange transport. Provider-specific order validation and exchange communication belong to the configured broker adapter and the existing `@coinzilla/brokers` implementation.
 
 This delivery configures the Bitunix Futures adapter only. It delegates exchange reads and order submission to `BitunixFuturesBroker`; the existing Binance implementation and Binance broker behavior are unchanged. The console remains isolated from strategy/provider admission. Bitunix Futures is LIVE-only, connection is disabled by default, and live order mutations require the separate explicit server-side opt-in. No automated test or CI job submits a LIVE order.
+
+
+## Compact Ledger API and full rebuild
+
+| Method | Route | Responsibility |
+| --- | --- | --- |
+| GET | `/api/v1/trading/ledger` | Read compact market summaries, active/closed positions, pending/unresolved orders, coverage and projection convergence. Existing legacy execution records are read-only compatibility data. |
+| GET | `/api/v1/trading/ledger/sync-status` | Read durable per-account progress, last successful sync, stable failures and missing required stores. |
+| GET | `/api/v1/trading/ledger/storage-status` | Read independent MongoDB/SQLite health, collection presence and required-store availability. |
+| POST | `/api/v1/trading/ledger/sync` | Start incremental broker-history reconciliation. |
+| POST | `/api/v1/trading/ledger/rebuild` | Start a deterministic staged broker-history reconciliation. |
+
+The sync and rebuild POSTs use the same synchronization service and account-scoped concurrency guard. HTTP 202 means accepted, not completed. When one required store is unavailable but another is healthy, the healthy store continues and the durable run status is `partially_completed`; the unavailable store is named and the UI does not claim convergence. When all stores are available, page writes are fanned out to each before a shared cursor advances. A failed write causes the page to be replayed safely.
+
+A rebuild seeds its staging aggregate from the most advanced consistent existing position across available stores, then replays broker history. The repository applies only fills newer than that baseline watermark. This prevents a broker-retention-limited response from replacing known older accounting or skipping newer fills. A new store without a baseline is built from the earliest history the broker returns. A failed or interrupted rebuild never replaces the active projection. Coverage remains `available_history_only` unless the broker proves the earliest retention boundary; successful pagination is not a claim of lifetime completeness.

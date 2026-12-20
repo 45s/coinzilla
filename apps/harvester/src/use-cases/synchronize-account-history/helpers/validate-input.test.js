@@ -61,6 +61,8 @@ function createValidOptions(overrides = {}) {
   return {
     broker: {
       getCanonicalOrderHistory() {},
+      getCanonicalOrder() {},
+      getOpenOrders() {},
       getFills() {},
     },
     symbols: ["BTCUSDT"],
@@ -70,13 +72,20 @@ function createValidOptions(overrides = {}) {
       accountId: "account-one",
     },
     environment: "testnet",
+    getMarketMetadata() {
+      return { market: { symbol: "BTCUSDT" } }
+    },
     orderRepository: {
       upsertHistorical() {},
       findByExchangeOrderIdentity() {},
       getOldestPendingOrderId() {},
+      listPendingOrders() {},
+      applyFillPage() {},
+      canRemoveReconciledTerminalOrder() {},
+      removeReconciledTerminalOrder() {},
     },
     fillRepository: {
-      upsert() {},
+      upsertPage() {},
     },
     cursorRepository: {
       get() {},
@@ -107,11 +116,14 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
     {},
     {
       getCanonicalOrderHistory() {},
+      getCanonicalOrder() {},
+      getOpenOrders() {},
+      getFills() {},
     },
   ]) {
     assert.throws(
       () => validateOptions(createValidOptions({ broker })),
-      /canonical order and fill history methods/,
+      /canonical order history, current open-order, canonical order lookup and fill-history readers/,
     )
   }
 
@@ -162,14 +174,22 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
 })
 
 test("requires every order, fill and cursor repository operation", () => {
-  for (const method of ["upsertHistorical", "findByExchangeOrderIdentity", "getOldestPendingOrderId"]) {
+  for (const method of [
+    "upsertHistorical",
+    "findByExchangeOrderIdentity",
+    "getOldestPendingOrderId",
+    "listPendingOrders",
+    "applyFillPage",
+    "canRemoveReconciledTerminalOrder",
+    "removeReconciledTerminalOrder",
+  ]) {
     const options = createValidOptions()
     delete options.orderRepository[method]
     assert.throws(() => validateOptions(options), /history and cursor repositories/)
   }
 
   const withoutFillRepository = createValidOptions()
-  delete withoutFillRepository.fillRepository.upsert
+  delete withoutFillRepository.fillRepository.upsertPage
   assert.throws(() => validateOptions(withoutFillRepository), /history and cursor repositories/)
 
   for (const method of [

@@ -16,6 +16,10 @@ it("validates all application-owned Ledger repository contracts", () => {
     upsertHistorical() {},
     findByExchangeOrderIdentity() {},
     getOldestPendingOrderId() {},
+    listPendingOrders() {},
+    applyFillPage() {},
+    canRemoveReconciledTerminalOrder() {},
+    removeReconciledTerminalOrder() {},
   }
   const cursorRepository = {
     get() {},

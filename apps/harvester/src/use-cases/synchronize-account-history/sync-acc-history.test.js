@@ -8,6 +8,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
+import { addDecimal, compareDecimal } from "@coinzilla/utils"
 import { synchronizeAccountHistory } from "./index.js"
 
 const identity = Object.freeze({
@@ -30,7 +31,7 @@ const market = new Market({
   quoteAsset,
 })
 
-function createOrder({ orderId = "10", executed = "0.1", orderMarket = market, clientOrderId, providerIdentity = identity } = {}) {
+function createOrder({ orderId = "10", executed = "0.1", orderMarket = market, clientOrderId, providerIdentity = identity, status = executed === "0" ? "OPEN" : "FILLED" } = {}) {
   return new CanonicalOrder({
     ...providerIdentity,
     clientOrderId: clientOrderId ?? `harvester-${orderId}`,
@@ -50,7 +51,7 @@ function createOrder({ orderId = "10", executed = "0.1", orderMarket = market, c
       amount: executed,
       asset: orderMarket.baseAsset,
     }),
-    status: executed === "0" ? "OPEN" : "FILLED",
+    status,
     createdAt: 100,
     updatedAt: 200,
     completedAt: 200,
@@ -84,46 +85,182 @@ function createFill({ tradeId = "1", orderId = "10", fillMarket = market, client
   })
 }
 
+function findStoredOrder({ orders, record } = {}) {
+  return orders.find((candidate) => candidate.id === record.id) ?? null
+}
+
+function canRemoveStoredOrder({ orders, record, fillsReconciled } = {}) {
+  const current = findStoredOrder({
+    orders,
+    record,
+  })
+  if (!current) {
+    return true
+  }
+  if (fillsReconciled !== true
+    || !["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED"].includes(current.status)) {
+    return false
+  }
+  return compareDecimal({
+    left: String(current.executedQuantity ?? "0"),
+    right: String(current.reconciledFillQuantity ?? "0"),
+  }) === 0
+}
+
+function upsertStoredOrder({ orders, orderIdentities, record } = {}) {
+  const existingIndex = orders.findIndex(({ id }) => id === record.id)
+  const current = existingIndex === -1 ? null : orders[existingIndex]
+  const persisted = {
+    ...record,
+    reconciledFillQuantity: current?.reconciledFillQuantity ?? "0",
+    lastReconciledTradeId: current?.lastReconciledTradeId ?? null,
+  }
+  if (existingIndex === -1) {
+    orders.push(persisted)
+  } else {
+    orders[existingIndex] = persisted
+  }
+  orderIdentities.set(`${record.market.id}:${record.brokerOrderId}`, record.clientOrderId)
+}
+
+function listStoredPendingOrders({ orders, providerIdentity, environment } = {}) {
+  return orders.filter((order) =>
+    order.providerType === providerIdentity.providerType
+    && order.providerInstanceId === providerIdentity.providerInstanceId
+    && order.accountId === providerIdentity.accountId
+    && order.environment === environment)
+}
+
+function groupFillsByOrder(fills) {
+  const grouped = new Map()
+  for (const fill of fills) {
+    const key = `${fill.market.id}:${fill.brokerOrderId}`
+    const group = grouped.get(key) ?? []
+    group.push(fill)
+    grouped.set(key, group)
+  }
+  return grouped
+}
+
+function reconcileStoredOrderFills({ orders, key, fills } = {}) {
+  const current = orders.find((order) => `${order.market.id}:${order.brokerOrderId}` === key)
+  if (!current) {
+    return 0
+  }
+  const cursor = current.lastReconciledTradeId
+  const newFills = fills.filter((fill) =>
+    cursor === null || cursor === undefined || BigInt(fill.tradeId) > BigInt(cursor))
+  if (newFills.length === 0) {
+    return 0
+  }
+  const addedQuantity = newFills.reduce((...pair) => {
+    const [total, fill] = pair
+    return addDecimal({
+      left: total,
+      right: fill.quantity.amount,
+    })
+  }, "0")
+  current.reconciledFillQuantity = addDecimal({
+    left: current.reconciledFillQuantity ?? "0",
+    right: addedQuantity,
+  })
+  current.lastReconciledTradeId = String(newFills.at(-1).tradeId)
+  return newFills.length
+}
+
+function applyStoredOrderFillPage({ orders, fills } = {}) {
+  let ordersUpdated = 0
+  let fillsReconciled = 0
+  for (const [key, orderFills] of groupFillsByOrder(fills)) {
+    const reconciled = reconcileStoredOrderFills({
+      orders,
+      key,
+      fills: orderFills,
+    })
+    if (reconciled > 0) {
+      ordersUpdated += 1
+      fillsReconciled += reconciled
+    }
+  }
+  return {
+    ordersUpdated,
+    fillsReconciled,
+  }
+}
+
+function removeStoredOrder({ orders, record, fillsReconciled } = {}) {
+  if (!canRemoveStoredOrder({
+    orders,
+    record,
+    fillsReconciled,
+  })) {
+    return false
+  }
+  const index = orders.findIndex(({ id }) => id === record.id)
+  if (index === -1) {
+    return false
+  }
+  orders.splice(index, 1)
+  return true
+}
+
 function createOrderRepository({ orders, orderIdentities }) {
   return {
-    upsertHistorical: async (record) => {
-      const existingIndex = orders.findIndex(({ id }) => id === record.id)
-      if (existingIndex === -1) {
-        orders.push(record)
-      } else {
-        orders[existingIndex] = record
-      }
-      orderIdentities.set(`${record.market.id}:${record.brokerOrderId}`, record.clientOrderId)
-    },
+    upsertHistorical: async (record) => upsertStoredOrder({
+      orders,
+      orderIdentities,
+      record,
+    }),
     findByExchangeOrderIdentity: async ({ marketId, brokerOrderId }) =>
       orderIdentities.get(`${marketId}:${brokerOrderId}`) ?? null,
     getOldestPendingOrderId: async ({ symbol }) => {
-      const pendingOrders = orders.filter((order) =>
-        order.market.symbol === symbol &&
-        ["NEW", "OPEN", "PENDING", "PARTIALLY_FILLED", "UNKNOWN"].includes(order.status),
-      )
-      const oldestOrderId = Math.min(
-        ...pendingOrders.map(({ brokerOrderId }) => Number(brokerOrderId)),
-      )
+      const unresolvedOrders = orders.filter((order) => order.market.symbol === symbol)
+      const oldestOrderId = Math.min(...unresolvedOrders.map(({ brokerOrderId }) => Number(brokerOrderId)))
       return Number.isFinite(oldestOrderId) ? String(oldestOrderId) : null
     },
+    listPendingOrders: async (input) => listStoredPendingOrders({
+      orders,
+      ...input,
+    }),
+    applyFillPage: async ({ fills }) => applyStoredOrderFillPage({
+      orders,
+      fills,
+    }),
+    canRemoveReconciledTerminalOrder: async (input) => canRemoveStoredOrder({
+      orders,
+      ...input,
+    }),
+    removeReconciledTerminalOrder: async (input) => removeStoredOrder({
+      orders,
+      ...input,
+    }),
   }
 }
 
-function createFillRepository({ fills }) {
+function createFillRepository({ fills, orderRepository }) {
   return {
-    upsert: async (input) => {
-      const existingIndex = fills.findIndex(({ fill }) => fill.fillId === input.fill.fillId)
-      if (existingIndex === -1) {
-        fills.push(input)
-      } else {
-        fills[existingIndex] = input
+    upsertPage: async ({ canonicalFills, environment }) => {
+      for (const canonicalFill of canonicalFills) {
+        const input = {
+          fill: {
+            ...canonicalFill,
+            fillId: canonicalFill.id,
+          },
+          environment,
+        }
+        const existingIndex = fills.findIndex(({ fill }) => fill.fillId === input.fill.fillId)
+        if (existingIndex === -1) {
+          fills.push(input)
+        } else {
+          fills[existingIndex] = input
+        }
       }
+      await orderRepository.applyFillPage({ fills: canonicalFills })
     },
   }
 }
 
-function createCursorRepository({ cursors }) {
+function createCursorRepository({ cursors, rebuilds }) {
   return {
     get: async ({ symbol }) => cursors.get(symbol) ?? {
       lastOrderId: null,
@@ -147,6 +284,7 @@ function createCursorRepository({ cursors }) {
       })
     },
     beginHistoryReconciliation: async ({ symbol }) => {
+      rebuilds.push(symbol)
       cursors.set(symbol, {
         lastOrderId: null,
         lastTradeId: null,
@@ -168,55 +306,94 @@ function createRepositories() {
   const orders = []
   const fills = []
   const cursors = new Map()
+  const rebuilds = []
   const orderIdentities = new Map()
+  const orderRepository = createOrderRepository({
+    orders,
+    orderIdentities,
+  })
+  const fillRepository = createFillRepository({
+    fills,
+    orderRepository,
+  })
   return {
     orders,
     fills,
     cursors,
-    orderRepository: createOrderRepository({
-      orders,
-      orderIdentities,
-    }),
-    fillRepository: createFillRepository({
-      fills,
-    }),
+    rebuilds,
+    orderRepository,
+    fillRepository,
     cursorRepository: createCursorRepository({
       cursors,
+      rebuilds,
     }),
   }
+}
+
+function resolvePagedBrokerMarket({ orders, fills, symbol } = {}) {
+  const existing = [...orders, ...fills].find((record) => record.market.symbol === symbol)?.market
+  if (existing) {
+    return existing
+  }
+  const baseCode = symbol.replace(/USDT$/, "")
+  return new Market({
+    venue: "binance",
+    symbol,
+    baseAsset: new Asset({
+      id: baseCode.toLowerCase(),
+      code: baseCode,
+    }),
+    quoteAsset,
+  })
+}
+
+function compareTradeIds(trades = []) {
+  const [left, right] = trades
+  return Number(left.tradeId) - Number(right.tradeId)
 }
 
 function createPagedBroker({ orders, fills, calls }) {
   return {
-    getCanonicalOrderHistory: async ({ symbol, orderId, limit, includeFollowingOrders }) => {
-      calls.orders.push({
+    getMarketMetadata: ({ symbol }) => ({
+      market: resolvePagedBrokerMarket({
+        orders,
+        fills,
         symbol,
-        orderId,
-        limit,
-        includeFollowingOrders,
-      })
+      }),
+    }),
+    getOpenOrders: async ({ symbol }) => ({
+      ok: true,
+      data: orders.filter((order) =>
+        order.market.symbol === symbol && ["OPEN", "NEW", "PARTIALLY_FILLED"].includes(order.status))
+        .map((order) => ({
+          id: order.brokerOrderId,
+          symbol,
+          market: order.market,
+        })),
+    }),
+    getCanonicalOrder: async ({ symbol, orderId }) => ({
+      ok: true,
+      data: orders.find((order) =>
+        order.market.symbol === symbol && String(order.brokerOrderId) === String(orderId)) ?? null,
+    }),
+    getCanonicalOrderHistory: async (input) => {
+      calls.orders.push(input)
       const page = orders
-        .filter((order) => order.market.symbol === symbol && Number(order.brokerOrderId) >= orderId)
-        .slice(0, limit)
+        .filter((order) => order.market.symbol === input.symbol && Number(order.brokerOrderId) >= input.orderId)
+        .slice(0, input.limit)
       return {
         ok: true,
         data: page,
       }
     },
-    getFills: async ({ symbol, orderId, fromId, limit }) => {
-      calls.fills.push({
-        symbol,
-        orderId,
-        fromId,
-        limit,
-      })
+    getFills: async (input) => {
+      calls.fills.push(input)
       const page = fills
         .filter((fill) =>
-          fill.market.symbol === symbol &&
-          (orderId === undefined || fill.brokerOrderId === String(orderId)) &&
-          (fromId === undefined || Number(fill.tradeId) >= fromId),
-        )
-        .slice(0, limit)
+          fill.market.symbol === input.symbol
+          && (input.fromId === undefined || Number(fill.tradeId) >= input.fromId))
+        .sort((...trades) => compareTradeIds(trades))
+        .slice(0, input.limit)
       return {
         ok: true,
         data: page,
@@ -224,7 +401,6 @@ function createPagedBroker({ orders, fills, calls }) {
     },
   }
 }
-
 
 
 test("reconciles an existing legacy Ledger non-destructively from the oldest available order history", async () => {
@@ -326,7 +502,7 @@ test("fails closed when the saved ORDER_ID anchor is absent from broker history"
   assert.equal(calls.fills.length, 0, "The synchronizer must not continue to executions after losing the anchor.")
 })
 
-test("reconciles executions by re-reading the saved order anchor instead of skipping to the next trade ID", async () => {
+test("reconciles late fills for an older order through the symbol-wide trade cursor", async () => {
   const repositories = createRepositories()
   repositories.cursors.set("BTCUSDT", {
     lastOrderId: "10",
@@ -345,12 +521,14 @@ test("reconciles executions by re-reading the saved order anchor instead of skip
     ],
     fills: [
       createFill({
-        tradeId: "1",
+        tradeId: "1000",
         orderId: "10",
+        executedAt: 201,
       }),
       createFill({
-        tradeId: "2",
+        tradeId: "1001",
         orderId: "11",
+        executedAt: 202,
       }),
     ],
     calls,
@@ -372,14 +550,14 @@ test("reconciles executions by re-reading the saved order anchor instead of skip
   assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
   assert.equal(calls.orders[0].orderId, 10, "The last persisted ORDER_ID must be fetched inclusively as the reconciliation anchor.")
   assert.deepEqual(
-    calls.fills.map(({ orderId }) => orderId),
-    ["10", "11"],
-    "Every order must have its own execution-history query; a global trade-ID cursor cannot recover earlier missing executions.",
+    calls.fills.map(({ fromId }) => fromId),
+    [1000],
+    "The account trade reader must resume once per market from the durable global trade cursor.",
   )
   assert.deepEqual(
     repositories.fills.map(({ fill }) => fill.tradeId).sort(),
-    ["1", "2"],
-    "A missing execution on the saved anchor order must be re-imported even when its trade ID is behind the old cursor.",
+    ["1000", "1001"],
+    "Late fills on an older pending order are recovered by their globally increasing broker trade IDs.",
   )
   assert.equal(repositories.cursors.get("BTCUSDT").lastOrderId, "11")
 })
@@ -420,7 +598,7 @@ test("paginates configured-market order and trade history and persists exchange 
     calls.orders.every(({ includeFollowingOrders }) => includeFollowingOrders === true),
     "Every historical order scan must explicitly request inclusive lower-bound pagination.",
   )
-  assert.equal(repositories.orders[0].ownership, undefined)
+  assert.equal(repositories.orders.length, 0, "A terminal order must leave compact pending storage after its executed quantity is fully reconciled to broker fills.")
   assert.equal(repositories.fills[0].ingestionSource, "exchange_history")
   assert.equal(repositories.fills[0].fill.clientOrderId, "harvester-10")
   assert.deepEqual(
@@ -429,7 +607,7 @@ test("paginates configured-market order and trade history and persists exchange 
   )
   assert.deepEqual(
     calls.fills.map(({ fromId }) => fromId),
-    [0, 2],
+    [undefined, 2],
   )
 })
 
@@ -630,13 +808,15 @@ function createFillWriteFailureScenario() {
     ],
     calls,
   })
-  const originalUpsert = repositories.fillRepository.upsert
-  let failSecondFill = true
-  repositories.fillRepository.upsert = async (input) => {
-    if (failSecondFill && input.fill.tradeId === "2") {
-      throw new Error("simulated second-fill persistence failure")
+  const originalUpsertPage = repositories.fillRepository.upsertPage
+  let failSecondPage = true
+  let pageCount = 0
+  repositories.fillRepository.upsertPage = async (input) => {
+    pageCount += 1
+    if (failSecondPage && pageCount === 2) {
+      throw new Error("simulated second trade-page persistence failure")
     }
-    await originalUpsert(input)
+    await originalUpsertPage(input)
   }
   return {
     repositories,
@@ -649,12 +829,12 @@ function createFillWriteFailureScenario() {
       orderRepository: repositories.orderRepository,
       fillRepository: repositories.fillRepository,
       cursorRepository: repositories.cursorRepository,
-      limit: 2,
+      limit: 1,
       requestDelayMs: 0,
       now: () => 300,
     },
     allowRetry: () => {
-      failSecondFill = false
+      failSecondPage = false
     },
   }
 }
@@ -665,28 +845,28 @@ function assertFillWriteFailure({ failed, repositories }) {
   const { historyDiagnostics: diagnostics } = failureResult
   const [failure] = diagnostics.failures
   assert.equal(diagnostics.failureCount, 1, "The failed trade page must produce one market failure.")
-  assert.equal(failure.historyType, "trades", "The failure must identify trade history.")
-  assert.equal(failure.failureStage, "FILL_RECORD_PERSIST", "The failure must identify fill-record persistence.")
-  assert.equal(failure.pageCursor, "order:10/trade:0", "The failed order-scoped trade page must retain its original cursor.")
-  assert.equal(failure.recordIndex, 2, "The failure must identify the 1-based second fill position.")
+  assert.equal(failure.historyType, "fills", "The failure must identify symbol-wide trade history.")
+  assert.equal(failure.failureStage, "FILL_PAGE_PERSIST", "The failure must identify compact fill-page persistence.")
+  assert.equal(failure.pageCursor, "2", "The failed symbol-wide trade page must retain its exact cursor.")
+  assert.equal(failure.recordIndex, 1, "The failure must identify the 1-based record position within the failed page.")
   assert.equal(failure.tradeId, "2", "The failure must retain the exchange trade ID.")
   assert.equal(failure.brokerOrderId, "10", "The failed fill must retain its exchange order ID.")
   assert.equal(failure.lastPersistedTradeId, "1", "The failure must retain the last successfully persisted trade ID.")
-  assert.equal(diagnostics.fillPagesChecked, 1, "The failed trade page request must count as checked.")
+  assert.equal(diagnostics.fillPagesChecked, 2, "Both the successful and failed trade-page requests must count as checked.")
   assert.equal(diagnostics.fillsPersisted, 1, "The successful first fill write must be counted.")
-  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, null, "A partial fill page write must not advance the trade cursor.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, "1", "The cursor may advance through the last fully persisted page, but not the failed page.")
   assert.equal(repositories.fills.length, 1, "The successful first fill must remain available for idempotent replay.")
 }
 
 function assertFillWriteReplay({ retried, calls, repositories }) {
   assert.equal(retried.ok, true, "A retried trade page must complete after persistence recovers.")
   assert.deepEqual(
-    calls.fills.slice(0, 2).map(({ fromId }) => fromId),
-    [0, 0],
-    "The failed trade page must be requested again from its original cursor.",
+    calls.fills.map(({ fromId }) => fromId),
+    [undefined, 2, undefined, 2, 3],
+    "The failed page must be replayed after the deterministic rebuild resets the interrupted projection.",
   )
   assert.equal(repositories.fills.length, 2, "Replay must leave exactly one row for each canonical fill.")
-  assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "2", "The cursor may advance only after the complete trade page is persisted.")
+  assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "2", "The cursor may advance only after every symbol-wide page is persisted.")
 }
 
 test("replays a trade page after a fill write failure without advancing its durable cursor", async () => {
@@ -738,7 +918,9 @@ test("rejects a historical fill carrying a different provider or account identit
   const [error] = result.errors
   assert.match(error.cause.errors[0].message, /provider identity conflicts/i, "The failure must identify the provider-identity conflict.")
   assert.equal(repositories.fills.length, 0, "A foreign-account fill must never be persisted under the configured account.")
-  assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A rejected fill must not advance the order checkpoint.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, "10", "The independently persisted order-history checkpoint may advance after its records are durable.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, null, "A rejected fill must not advance the trade checkpoint.")
+  assert.equal(repositories.orders.length, 1, "The terminal order must remain unresolved until its fill quantity is reconciled.")
 })
 
 test("replays a fully persisted order page when its cursor write fails", async () => {
@@ -830,7 +1012,7 @@ test("replays a fully persisted trade page when its cursor write fails", async (
   const [failureResult] = failed.errors
   const [failure] = failureResult.historyDiagnostics.failures
   assert.equal(failure.failureStage, "TRADE_CURSOR_SAVE", "Diagnostics must distinguish cursor persistence from fill-record persistence.")
-  assert.equal(failure.pageCursor, "order:10/trade:0", "Trade cursor failures must retain the order-scoped page start.")
+  assert.equal(failure.pageCursor, "1", "Trade cursor failures must retain the exact symbol-wide page cursor.")
   assert.equal(failure.lastPersistedTradeId, "1", "Trade cursor failures must report the final persisted trade before advancement.")
   assert.equal(repositories.fills.length, 1, "The fill page may be fully persisted before its cursor write fails.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, null, "The failed trade cursor write must leave the durable cursor unchanged.")
@@ -838,7 +1020,7 @@ test("replays a fully persisted trade page when its cursor write fails", async (
   failCursorWrite = false
   const retried = await synchronizeAccountHistory(input)
   assert.equal(retried.ok, true, "The fully persisted trade page must replay successfully after cursor storage recovers.")
-  assert.deepEqual(calls.fills.map(({ fromId }) => fromId), [0, 0, 2], "The order-scoped trade page must replay from its original cursor before advancing.")
+  assert.deepEqual(calls.fills.map(({ fromId }) => fromId), [undefined, undefined, 2], "The symbol-wide trade page must replay from the original full-history baseline before advancing.")
   assert.equal(repositories.fills.length, 1, "The replay must remain idempotent at the execution identity.")
   assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "1", "The trade cursor may advance after the replayed page is complete.")
 })
@@ -846,6 +1028,11 @@ test("replays a fully persisted trade page when its cursor write fails", async (
 test("fails closed when an exchange history cursor does not advance", async () => {
   const repositories = createRepositories()
   const broker = {
+    getMarketMetadata: () => ({ market }),
+    getOpenOrders: async () => ({ ok: true,
+data: [] }),
+    getCanonicalOrder: async () => ({ ok: true,
+data: null }),
     getCanonicalOrderHistory: async () => ({
       ok: true,
       data: [
@@ -983,10 +1170,11 @@ test("resumes from durable per-market cursors without re-persisting prior pages"
   )
   assert.deepEqual(
     calls.fills.map(({ fromId }) => fromId),
-    [0, 2, 0, 2],
+    [undefined, 2, 2],
   )
   assert.equal(second.data.ordersPersisted, 1, "The saved order anchor is deliberately re-read and idempotently upserted.")
-  assert.equal(second.data.fillsPersisted, 1, "The anchor order's fills are replayed to discover late partial executions.")
+  assert.equal(second.data.fillsPersisted, 0, "An unchanged global trade cursor must not re-persist prior pages.")
+  assert.equal(repositories.fills.length, 1, "Repeated synchronization must retain one canonical fill in the test adapter.")
 })
 
 
@@ -1033,7 +1221,7 @@ test("rechecks a pending order behind the cursor and links its later offline fil
   assert.equal(second.ok, true, second.errors?.map((error) => error.message).join("; "))
   assert.equal(second.data.ordersObserved, 1)
   assert.equal(second.data.fillsPersisted, 1)
-  assert.equal(repositories.orders.at(-1).status, "FILLED")
+  assert.equal(repositories.orders.length, 0, "The terminal order may be removed only after its broker fill quantity is reconciled.")
   assert.equal(repositories.fills[0].fill.clientOrderId, "harvester-10")
 })
 
@@ -1045,9 +1233,9 @@ function assertPendingOrderAnchorRewind({ calls, repaired, repositories }) {
     "The next scan must rewind to the oldest pending order, then continue through the saved checkpoint.",
   )
   assert.deepEqual(
-    calls.fills.slice(2).map(({ orderId }) => orderId),
-    ["8", "8", "10"],
-    "The full first page for order 8 must be followed by its terminal empty page before order 10 is queried.",
+    calls.fills.slice(1).map(({ fromId }) => fromId),
+    [undefined, 2],
+    "A later fill on the older pending order must be recovered from the symbol-wide trade cursor.",
   )
   assert.equal(repaired.data.fillsPersisted, 1,
     "The newly visible execution on the older pending order must be imported.")
@@ -1156,7 +1344,23 @@ test("links later fills to a stored order after its order cursor has advanced", 
 
 
 function createMarketFailureBroker({ calls, orderFailure, tradeFailure }) {
+  function marketForSymbol(symbol) {
+    return symbol === "BTCUSDT" ? market : new Market({
+      venue: "binance",
+      symbol,
+      baseAsset: new Asset({
+        id: "eth",
+        code: "ETH",
+      }),
+      quoteAsset,
+    })
+  }
   return {
+    getMarketMetadata: ({ symbol }) => ({ market: marketForSymbol(symbol) }),
+    getOpenOrders: async () => ({ ok: true,
+data: [] }),
+    getCanonicalOrder: async () => ({ ok: true,
+data: null }),
     getCanonicalOrderHistory: async ({ symbol, orderId }) => {
       calls.orders.push({
         symbol,
@@ -1270,13 +1474,95 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.ok(error.cause instanceof AggregateError, "The aggregate error must retain an AggregateError cause.")
   assert.equal(error.cause.errors[0], tradeFailure, "The original trade-history error object must remain the cause.")
   assert.deepEqual(calls.orders.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"], "Both configured markets must receive an order-history attempt.")
-  assert.deepEqual(calls.fills.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"], "The later market must still receive an order-scoped fill-history attempt.")
-  assert.deepEqual(diagnostics.orderMarketsQueried, ["ETHUSDT"], "A market is reported as queried only after every order and its order-scoped executions have been reconciled and checkpointed.")
+  assert.deepEqual(calls.fills.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"], "The later market must still receive a symbol-wide fill-history attempt.")
+  assert.deepEqual(diagnostics.orderMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Order history is reported independently from the market trade-history result.")
   assert.deepEqual(diagnostics.fillMarketsQueried, ["ETHUSDT"], "Only the later market may complete fill history.")
   assert.deepEqual(diagnostics.marketsQueried, ["ETHUSDT"], "Only fully synchronized markets may be marked queried.")
   assert.deepEqual(diagnostics.marketsFailed, ["BTCUSDT"], "The failed market must remain in diagnostics.")
-  assert.equal(diagnostics.failures[0].historyType, "trades", "The failure record must identify trade history.")
-  assert.equal(diagnostics.failures[0].failureStage, "ORDER_TRADE_PAGE_FETCH", "The failure record must identify the order-scoped trade-page fetch stage.")
-  assert.equal(diagnostics.failures[0].pageCursor, "order:10/trade:0", "The failure record must preserve the failed order-scoped trade-page cursor.")
+  assert.equal(diagnostics.failures[0].historyType, "fills", "The failure record must identify symbol-wide fill history.")
+  assert.equal(diagnostics.failures[0].failureStage, "TRADE_HISTORY_FETCH", "The failure record must identify the symbol-wide trade-history fetch stage.")
+  assert.equal(diagnostics.failures[0].pageCursor, "start", "A failed initial full-history request must identify its baseline cursor.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A failed market must not advance its order checkpoint.")
+})
+
+test("restores current broker open orders even when the all-orders history page omits them", async () => {
+  const repositories = createRepositories()
+  const calls = { orders: [],
+fills: [] }
+  const openOrder = createOrder({
+    orderId: "77",
+    executed: "0",
+    status: "NEW",
+  })
+  const broker = createPagedBroker({
+    orders: [openOrder],
+    fills: [],
+    calls,
+  })
+  broker.getCanonicalOrderHistory = async ({ symbol, orderId }) => {
+    calls.orders.push({ symbol,
+orderId })
+    return { ok: true,
+data: [] }
+  }
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
+  assert.equal(repositories.orders.length, 1)
+  assert.equal(repositories.orders[0].brokerOrderId, "77")
+  assert.equal(repositories.orders[0].status, "NEW")
+  assert.equal(repositories.orders[0].reconciledFillQuantity, "0")
+})
+
+test("forces a deterministic full broker-history rebuild from the earliest available order and trade", async () => {
+  const repositories = createRepositories()
+  repositories.cursors.set("BTCUSDT", {
+    lastOrderId: "999",
+    lastTradeId: "5000",
+    lastExecutedAt: 200,
+    reconciliationVersion: 1,
+  })
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [createOrder({ orderId: "10" })],
+    fills: [createFill({ tradeId: "1",
+orderId: "10" })],
+    calls,
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    forceRebuild: true,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
+  assert.deepEqual(repositories.rebuilds, ["BTCUSDT"], "A forced rebuild must begin a fresh staged projection for every requested market.")
+  assert.equal(calls.orders[0].orderId, 0, "A forced rebuild must ignore the saved order anchor.")
+  assert.equal(calls.fills[0].fromId, undefined, "A forced rebuild must fetch fills from the earliest broker-supported cursor.")
+  assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "1")
+  assert.equal(repositories.cursors.get("BTCUSDT").reconciliationVersion, 1)
 })
