@@ -122,7 +122,7 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
   ]) {
     assert.throws(
       () => validateOptions(createValidOptions({ broker })),
-      /canonical order history, current open-order, canonical order lookup and fill-history readers/,
+      /canonical order history, canonical order lookup and fill-history readers/,
     )
   }
 
@@ -169,6 +169,19 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
   assert.throws(
     () => validateOptions(createValidOptions({ environment: "paper" })),
     /environment must be testnet or live/,
+  )
+})
+
+test("allows brokers without a current open-order snapshot capability", () => {
+  const broker = createValidOptions().broker
+  delete broker.getOpenOrders
+  assert.doesNotThrow(
+    () => validateOptions(createValidOptions({ broker })),
+    "Canonical order history and fills remain usable when the broker has no common open-order snapshot.",
+  )
+  assert.throws(
+    () => validateOptions(createValidOptions({ skipOpenOrdersSnapshot: "yes" })),
+    /skipOpenOrdersSnapshot must be a boolean/,
   )
 })
 
