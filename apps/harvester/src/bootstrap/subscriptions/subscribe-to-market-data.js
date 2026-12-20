@@ -368,10 +368,7 @@ function logMarketPriceEvaluation({
     return
   }
   const { decision } = processed.data ?? {}
-  const action = decision?.action ??
-    (decision?.actions?.length
-      ? decision.actions.map(({ side }) => side).join("+")
-      : "NO_ACTION")
+  const action = resolveStrategyAction({ decision, hasDecision: true })
   logger.debug?.({
     message: "Market price evaluated",
     symbol,
