@@ -43,6 +43,7 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
       orderHistoryPersistence: resources.orderHistoryPersistence,
       ledgerPersistence: resources.ledgerPersistence,
       requiredLedgerStores: resources.requiredLedgerStores,
+      persistenceConfig: resources.persistenceConfig,
       processIdentity: options.processIdentity,
     }),
     appConfig: resources.appConfig,
