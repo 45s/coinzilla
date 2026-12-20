@@ -439,7 +439,11 @@ nodeTest("records operational-state initialization failure before failing startu
         data: {},
       },
     }),
-    /operational state store unavailable/,
+    (error) => {
+      assert.equal(error.code, "PROCESS_OPERATIONAL_STATE_STORE_CREATE_FAILED")
+      assert.equal(error.cause.message, "operational state store unavailable")
+      return true
+    },
   )
 
   assert.ok(resources.persistenceComposition)
