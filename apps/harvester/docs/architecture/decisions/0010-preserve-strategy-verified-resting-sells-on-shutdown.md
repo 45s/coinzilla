@@ -26,7 +26,7 @@ This could cancel a SELL that already covered the final recovery obligation, rem
 
 4. **Re-prove coverage after accepted user-data work drains.** After Recovery SELL replanning, audit remaining quantity and net proceeds against the final recovery obligation and configured profit target, including actual commissions. Drain accepted user-data events and verify that no late BUY evidence invalidated the coverage. Late evidence requires reconciliation, Recovery SELL replanning and a new coverage proof.
 
-5. **The application-wide final sweep cancels owned BUYs only.** It performs canonical order reconciliation but does not generically cancel SELLs. A known-owned OPEN or PARTIALLY_FILLED SELL may remain only after its owning strategy participant reports SAFE_TO_SHUTDOWN with its strategy-specific coverage and accounting proof. Ownership-ambiguous orders and SELLs in PENDING, UNKNOWN, cancellation-pending or otherwise unverifiable states remain blockers. External/manual orders are never adopted, canceled or modified by shutdown.
+5. **The application-wide final sweep cancels owned BUYs only.** It performs canonical order reconciliation with `recoveryMode: true` (so reconciliation cannot run ordinary strategy transitions) but does not generically cancel SELLs. A known-owned OPEN or PARTIALLY_FILLED SELL may remain only after its owning strategy participant reports SAFE_TO_SHUTDOWN with its strategy-specific coverage and accounting proof. Ownership-ambiguous orders and SELLs in PENDING, UNKNOWN, cancellation-pending or otherwise unverifiable states remain blockers. External/manual orders are never adopted, canceled or modified by shutdown.
 
 6. **Retain the final shutdown barriers.** After the BUY cancellation/reconciliation sweep, re-prove every strategy participant, fence new market callbacks, drain accepted market and user-data work, re-prove safety, and durably publish CLOSING. Publish STOPPED and release process locks only after runtime services and Journal cleanup are confirmed. If any proof fails, retain the required services and locks and report the exact blocker.
 
@@ -45,7 +45,8 @@ The implementation is enforced by:
 
 - `src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js`: final Recovery SELL coverage proof and accepted user-data drain; no generic SELL cancellation/terminality pass.
 - `src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js`: strategy-scoped Recovery SELL reconciliation and coverage.
-- `src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js`: owned-BUY cancellation, canonical order reconciliation and preservation of known-owned resting SELLs for strategy re-proof.
+- `src/shared/application/create-owned-buy-shutdown-workflow.js`: owned-BUY cancellation and side-effect-free canonical reconciliation with `recoveryMode: true`; active SELLs are reconciled but do not need to become terminal.
+- `src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js`: preserves known-owned resting SELLs only for registered strategy participants, then re-proves strategy safety.
 - `src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js` and `src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js`: regression coverage for preserving a covered active SELL, rejecting ownership-ambiguous SELLs and invalidating coverage after late BUY evidence.
 
 The offline regression suite is the acceptance boundary. No LIVE or TESTNET order mutation, exchange cancellation, or process control is part of this change.
