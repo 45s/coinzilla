@@ -29,7 +29,7 @@ export function createEnrichedFill({
   }
   const identity = validateProviderIdentity(providerIdentity)
   for (const field of ["providerType", "providerInstanceId", "accountId"]) {
-    if (fill[field] !== identity[field]) {
+    if (fill[field] !== undefined && fill[field] !== identity[field]) {
       throw new TypeError(`Broker fill provider identity conflicts with the requested account scope: ${field}`)
     }
   }
