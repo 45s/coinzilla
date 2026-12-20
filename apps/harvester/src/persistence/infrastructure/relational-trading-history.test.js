@@ -1517,6 +1517,62 @@ test("keeps durable history cursors isolated by provider, account, environment, 
   })
 })
 
+test("compares large exchange cursors exactly without SQLite integer precision loss", async (t) => {
+  const context = await createTestContext({ t })
+  const persistence = await preparePersistence({ context })
+  const providerIdentity = {
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
+  }
+  const repository = persistence.historySyncCursorRepository
+  const identity = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "BTCUSDT",
+  }
+  await repository.saveOrderCursor({
+    ...identity,
+    lastOrderId: "90071992547409931235",
+    updatedAt: "2026-11-20T04:00:00.000Z",
+  })
+  await repository.saveOrderCursor({
+    ...identity,
+    lastOrderId: "90071992547409931234",
+    updatedAt: "2026-11-20T04:00:01.000Z",
+  })
+  await repository.saveOrderCursor({
+    ...identity,
+    lastOrderId: "00090071992547409931236",
+    updatedAt: "2026-11-20T04:00:02.000Z",
+  })
+  await repository.saveTradeCursor({
+    ...identity,
+    lastTradeId: "99999999999999999999",
+    updatedAt: "2026-11-20T04:00:03.000Z",
+  })
+  await repository.saveTradeCursor({
+    ...identity,
+    lastTradeId: "100000000000000000000",
+    updatedAt: "2026-11-20T04:00:04.000Z",
+  })
+
+  await assert.rejects(
+    repository.saveOrderCursor({
+      ...identity,
+      lastOrderId: Number.MAX_SAFE_INTEGER + 1,
+      updatedAt: "2026-11-20T04:00:05.000Z",
+    }),
+    /safe non-negative integers/,
+    "Unsafe JavaScript numbers must not silently round exchange identifiers.",
+  )
+  assert.deepEqual(await repository.get(identity), {
+    lastOrderId: "90071992547409931236",
+    lastTradeId: "100000000000000000000",
+    reconciliationVersion: 0,
+  })
+})
+
 test("persists history cursor reconciliation state without losing existing cursors", async (t) => {
   const context = await createTestContext({ t })
   const persistence = await preparePersistence({ context })
