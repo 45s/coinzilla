@@ -1,9 +1,53 @@
+import { DOCUMENT } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { YouTubeManagerApi, YOUTUBE_MANAGER_API_BASE_URL } from './api';
+
+
+describe('YOUTUBE_MANAGER_API_BASE_URL', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('uses the IPv4 loopback listener when Dashboard is opened through localhost', () => {
+    TestBed.configureTestingModule({
+      providers: [{
+        provide: DOCUMENT,
+        useValue: {
+          location: { hostname: 'localhost' },
+          querySelector: () => null,
+        } as unknown as Document,
+      }],
+    });
+
+    expect(TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL)).toBe(
+      'http://127.0.0.1:4201/api/v1/youtube-manager',
+      'YouTube Manager must target Harvester’s IPv4-only listener even when Dashboard uses the localhost hostname.',
+    );
+  });
+
+  it('honors the configured Harvester API port while keeping the IPv4 loopback host', () => {
+    TestBed.configureTestingModule({
+      providers: [{
+        provide: DOCUMENT,
+        useValue: {
+          location: { hostname: 'localhost' },
+          querySelector: () => ({
+            getAttribute: () => '4321',
+          }),
+        } as unknown as Document,
+      }],
+    });
+
+    expect(TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL)).toBe(
+      'http://127.0.0.1:4321/api/v1/youtube-manager',
+      'The configured Harvester API port must be retained without switching to localhost DNS resolution.',
+    );
+  });
+});
 
 describe('YouTubeManagerApi', () => {
   let api: YouTubeManagerApi;
