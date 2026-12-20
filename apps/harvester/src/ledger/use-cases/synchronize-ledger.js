@@ -39,7 +39,7 @@ function validateSynchronizationInput({ input } = {}) {
     || typeof input?.broker?.getOpenOrders !== "function"
     || typeof input?.broker?.getCanonicalOrder !== "function"
     || typeof input?.broker?.getFills !== "function") {
-    throw new TypeError("Ledger synchronization requires canonical order history, current open-order, canonical order lookup and fill-history readers")
+    throw new TypeError("Ledger synchronization requires canonical broker order and fill readers (order history, current open orders, canonical order lookup and fills)")
   }
   if (typeof input.getMarketMetadata !== "function") {
     throw new TypeError("Ledger synchronization requires canonical market metadata for configured symbols")
