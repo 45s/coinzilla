@@ -1,4 +1,5 @@
 import { fetchAccountTradeHistory } from "../fetch-account-trade-history.js"
+import { AccountHistorySynchronizationError } from "./account-history-synchronization-error.js"
 import { toResult } from "@coinzilla/utils"
 import { DEFAULT_PAGE_SIZE, DEFAULT_REQUEST_DELAY_MS } from "./constants.js"
 import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
@@ -490,15 +491,10 @@ export async function synchronizeAccountHistory(options = {}) {
       state,
     })
     if (marketErrors.length > 0) {
-      const cause = new AggregateError(
-        marketErrors,
-        "One or more configured markets failed broker-history synchronization",
-      )
-      const error = new Error("Account history synchronization failed for one or more markets", {
-        cause,
+      throw new AccountHistorySynchronizationError({
+        errors: marketErrors,
+        marketCount: input.symbols.length,
       })
-      error.code = "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED"
-      throw error
     }
     return toResult({
       data: Object.freeze({

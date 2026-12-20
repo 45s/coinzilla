@@ -52,7 +52,7 @@ export class AccountHistorySynchronizationError extends SystemCustomError {
     Object.defineProperty(this, "historyDiagnostics", {
       value: historyDiagnostics,
       enumerable: true,
-      writable: false,
+      writable: true,
       configurable: false,
     })
   }
