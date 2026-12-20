@@ -37,6 +37,19 @@ function getOrderOwnershipSafely({ tradingEngine, order } = {}) {
   }
 }
 
+function isRetainedOwnedSell({ tradingEngine, order } = {}) {
+  if (order?.side !== "SELL" ||
+      !["OPEN", "PARTIALLY_FILLED"].includes(order?.status)) {
+    return false
+  }
+  const ownership = getOrderOwnershipSafely({
+    tradingEngine,
+    order,
+  })
+  return typeof ownership?.strategyId === "string" &&
+    ownership.strategyId.trim().length > 0
+}
+
 function getUnresolvedOrderReason({ ownership } = {}) {
   const hasStrategyOwner = typeof ownership?.strategyId === "string" &&
     ownership.strategyId.trim().length > 0
@@ -64,7 +77,12 @@ function snapshotUnresolvedOwnedOrder({ tradingEngine, order } = {}) {
 function getUnresolvedOwnedOrders({ tradingEngine } = {}) {
   const orders = getOwnedOrderRegistry({ tradingEngine })
   return Object.freeze(orders
-    .filter((order) => !TERMINAL_ORDER_STATUSES.has(order?.status))
+    .filter((order) =>
+      !TERMINAL_ORDER_STATUSES.has(order?.status) &&
+      !isRetainedOwnedSell({
+        tradingEngine,
+        order,
+      }))
     .map((order) => snapshotUnresolvedOwnedOrder({
       tradingEngine,
       order,
@@ -274,7 +292,6 @@ async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = 
 async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   const operations = [
     "cancelOwnedBuysForShutdown",
-    "cancelOwnedSellsForShutdown",
     "reconcileOwnedOrdersForShutdown",
   ]
   const failures = []
@@ -318,7 +335,7 @@ async function runFinalOwnedOrderSweep({ context, timeoutMs } = {}) {
     }),
     timeoutMs,
     stage: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
-    message: "The final cross-strategy owned-order cancellation and reconciliation sweep failed",
+    message: "The final owned-BUY cancellation and order reconciliation sweep failed",
     auditReason: "FINAL_OWNED_ORDER_TERMINALITY_UNPROVEN",
   })
   if (result?.ok === false) {
@@ -461,8 +478,8 @@ async function runFinalSafetySweepAndReproof({
     context,
     timeoutMs: reproofTimeoutMs,
   })
-  // The shared registry is the final cross-strategy barrier: no owner may leave
-  // an active or unknown exchange order behind, and unclassifiable orders fail closed.
+  // Strategy participants re-prove the coverage of valid resting SELLs. The shared
+  // registry barrier still rejects unresolved BUYs and ownership-ambiguous orders.
   assertNoUnresolvedOwnedOrders(context)
   if (!context.strategyShutdownCoordinator.isSafeToShutdown()) {
     throw new ShutdownSafetyProofError({
