@@ -1415,22 +1415,37 @@ function resolveMarketReadinessState({ runtime, blockers } = {}) {
   return blockers.length > 0 ? "BLOCKED" : "READY"
 }
 
-function createMarketReadiness({ market, input = {}, runtime, observedAt, accountReadiness } = {}) {
-  if (market.enabled === false) {
-    return freezeValue(createDisabledMarketReport({ market,
-observedAt }))
-  }
-  const routeRequired = input.route?.required !== false
-  const bookRequired = getBookRequired({ market,
-input,
-runtime })
-  const engineBlockers = Array.isArray(market.blockers) ? [...market.blockers] : []
+function createMarketEngineBlockers({ market, runtime } = {}) {
+  const blockers = Array.isArray(market.blockers) ? [...market.blockers] : []
   const userDataNotReady = runtime.tradingEnabled === true &&
     runtime.userData?.ready !== true &&
     runtime.startupBoundary !== true
-  if (userDataNotReady && !engineBlockers.includes("USER_DATA_NOT_READY")) {
-    engineBlockers.push("USER_DATA_NOT_READY")
+  if (userDataNotReady && !blockers.includes("USER_DATA_NOT_READY")) {
+    blockers.push("USER_DATA_NOT_READY")
   }
+  return blockers
+}
+
+function resolveEffectiveMarketReadiness({ readiness, accountReadiness } = {}) {
+  if (
+    readiness === "BLOCKED" ||
+    (accountReadiness?.status === "BLOCKED" && accountReadiness.blocksTrading === true)
+  ) {
+    return "BLOCKED"
+  }
+  if (accountReadiness?.status === "WARNING") {
+    return "DEGRADED"
+  }
+  return readiness
+}
+
+function createMarketReadiness({ market, input = {}, runtime, observedAt, accountReadiness } = {}) {
+  if (market.enabled === false) {
+    return freezeValue(createDisabledMarketReport({ market, observedAt }))
+  }
+  const routeRequired = input.route?.required !== false
+  const bookRequired = getBookRequired({ market, input, runtime })
+  const engineBlockers = createMarketEngineBlockers({ market, runtime })
   const checks = createMarketReadinessChecks({
     market,
     input,
@@ -1452,209 +1467,17 @@ runtime })
     startupBoundary: runtime.startupBoundary,
   })
   const warnings = getMarketReadinessWarnings({ input })
-  const readiness = resolveMarketReadinessState({ runtime,
-blockers })
-  const accountBlocked = accountReadiness?.status === "BLOCKED" &&
-    accountReadiness.blocksTrading === true
-  let effectiveReadiness = readiness
-  if (accountReadiness?.status === "WARNING") {
-    effectiveReadiness = "DEGRADED"
-  }
-  if (accountBlocked || readiness === "BLOCKED") {
-    effectiveReadiness = "BLOCKED"
-  }
+  const readiness = resolveMarketReadinessState({ runtime, blockers })
   return freezeValue({
     symbol: market.symbol,
     enabled: true,
     readiness,
-    effectiveReadiness,
+    effectiveReadiness: resolveEffectiveMarketReadiness({ readiness, accountReadiness }),
     accountReadiness,
     blockers,
     warnings,
     checks,
   })
-}
-
-function hasHealthyStrategyMarkets(strategyMarkets) {
-  return strategyMarkets.some((market) => ["READY", "IDLE"].includes(market.status))
-}
-
-function hasStrategyHealthWarnings({ strategyBlockers, strategyWarnings } = {}) {
-  return strategyBlockers.length > 0 || strategyWarnings.length > 0
-}
-
-function resolveReportStatus({
-  runtime,
-  runtimeBlockers,
-  enabledMarkets,
-  readyMarkets,
-  blockedMarkets,
-  strategyMarkets,
-  strategyBlockers,
-  strategyWarnings,
-  warnings,
-  marketSnapshotRequired = true,
-} = {}) {
-  if (runtimeBlockers.length > 0) {
-    return "BLOCKED"
-  }
-  if (runtime.tradingEnabled !== true) {
-    return "OBSERVATION_ONLY"
-  }
-  if (enabledMarkets.length === 0 && marketSnapshotRequired === false) {
-    return hasHealthyStrategyMarkets(strategyMarkets) &&
-      !hasStrategyHealthWarnings({ strategyBlockers,
-strategyWarnings })
-      ? "HEALTHY"
-      : "DEGRADED"
-  }
-  if (enabledMarkets.length === 0 || readyMarkets.length === 0) {
-    if (marketSnapshotRequired === false) {
-      return "DEGRADED"
-    }
-    return "BLOCKED"
-  }
-  if (blockedMarkets.length > 0 || hasStrategyHealthWarnings({ strategyBlockers,
-strategyWarnings }) ||
-      warnings.length > 0) {
-    return "DEGRADED"
-  }
-  return "HEALTHY"
-}
-
-function createReportSummary({
-  runtimeChecks,
-  marketReports,
-  strategies,
-  runtimeBlockers,
-  blockedMarkets,
-  readyMarkets,
-  strategyBlockers,
-  strategyWarnings,
-  warnings,
-} = {}) {
-  const marketChecks = marketReports.flatMap((market) => market.checks)
-  const allChecks = [...runtimeChecks, ...marketChecks]
-  const passed = allChecks.filter((check) => check.status === "PASS").length
-  const skipped = allChecks.filter((check) => check.status === "NOT_APPLICABLE").length
-  const enabledMarkets = marketReports.filter((market) => market.enabled)
-  const strategyMarkets = strategies.flatMap((strategy) => strategy.markets)
-  return {
-    passed,
-    warnings: warnings.length,
-    blocked: runtimeBlockers.length + blockedMarkets.length + strategyBlockers.length,
-    skipped,
-    configuredMarkets: marketReports.length,
-    enabledMarkets: enabledMarkets.length,
-    readyMarkets: readyMarkets.length,
-    blockedMarkets: blockedMarkets.length,
-    configuredStrategies: strategies.length,
-    strategyMarkets: strategyMarkets.length,
-    readyStrategyMarkets: strategyMarkets.filter((market) => market.status === "READY").length,
-    idleStrategyMarkets: strategyMarkets.filter((market) => market.status === "IDLE").length,
-    waitingStrategyMarkets: strategyMarkets.filter((market) => market.status === "WAITING").length,
-    blockedStrategyMarkets: strategyBlockers.length,
-    skippedStrategyMarkets: strategyWarnings.length,
-  }
-}
-
-/**
- * Build an immutable, read-only startup readiness projection from authoritative runtime snapshots.
- *
- * The report never mutates the engine, authorizes trading, restores process state or performs
- * broker operations. The existing user-data readiness flag and per-market engine submission
- * guards remain the only trading admission controls.
- *
- * @param {object} options
- * @param {object} options.runtime - Current Harvester process/runtime snapshot.
- * @param {Array<object>} options.markets - Current engine market snapshots.
- * @param {object} options.readinessInputs - Bootstrap-owned snapshots from existing services.
- * @param {number} [options.observedAt] - Observation time in epoch milliseconds.
- * @returns {Readonly<object>} Immutable global and per-market readiness report.
- */
-function createRuntimeReadinessChecks({ runtime, readinessInputs, marketCount, observedAt } = {}) {
-  const checks = createRuntimeChecks({
-    runtime,
-    inputs: readinessInputs,
-    observedAt,
-  })
-  const enabledMarkets = readinessInputs.configuration?.enabledMarkets
-  const configuredMarketsExist = Array.isArray(enabledMarkets) && enabledMarkets.length > 0
-  const marketSnapshotRequired = readinessInputs.configuration?.marketSnapshotRequired !== false
-  const snapshotsMissing = marketSnapshotRequired && (
-    readinessInputs.marketSnapshotAvailable === false ||
-    (configuredMarketsExist && marketCount === 0)
-  )
-  if (snapshotsMissing) {
-    checks.push(createEngineSnapshotCheck({ readinessInputs,
-observedAt }))
-  }
-  if (!marketSnapshotRequired && configuredMarketsExist) {
-    checks.push(createCheck({
-      id: "runtime.conservative-market-snapshot",
-      scope: "RUNTIME",
-      status: "WARNING",
-      code: "CONSERVATIVE_MARKET_SNAPSHOT_NOT_APPLICABLE",
-      message: "No Conservative execution route is configured; the Conservative engine market snapshot is not required. Existing non-Conservative strategy admission remains authoritative.",
-      expected: "A Conservative engine market snapshot when a Conservative execution route is enabled.",
-      remediation: "Use the existing strategy-owned readiness and safety diagnostics for non-Conservative routes; do not infer Conservative engine readiness.",
-      observedAt,
-      blocksTrading: false,
-      details: {
-        enabledMarkets,
-        marketSnapshotRequired: false,
-      },
-    }))
-  }
-  if (readinessInputs.startupFailure) {
-    checks.push(createStartupFailureCheck({
-      startupFailure: readinessInputs.startupFailure,
-      observedAt,
-    }))
-  }
-  return checks
-}
-
-function resolveAccountReadinessStatus({ blockers, warnings } = {}) {
-  if (blockers.length > 0) {
-    return "BLOCKED"
-  }
-  if (warnings.length > 0) {
-    return "WARNING"
-  }
-  return "READY"
-}
-
-function createAccountReadinessSummary({ runtimeChecks } = {}) {
-  const checks = runtimeChecks.filter((check) =>
-    check.scope === "ACCOUNT" && ["BLOCKED", "WARNING"].includes(check.status))
-  const blockers = checks
-    .filter((check) => check.status === "BLOCKED")
-    .map((check) => check.code)
-  const warnings = checks
-    .filter((check) => check.status === "WARNING")
-    .map((check) => check.code)
-  return {
-    scope: "ACCOUNT",
-    status: resolveAccountReadinessStatus({ blockers,
-warnings }),
-    blocksTrading: checks.some((check) => check.status === "BLOCKED" && check.blocksTrading === true),
-    blockers,
-    warnings,
-  }
-}
-
-function createMissingMarketSnapshot({ symbol } = {}) {
-  return {
-    symbol,
-    enabled: true,
-    marketMetadataReady: false,
-    priceFresh: false,
-    priceTimestamp: null,
-    bookFresh: false,
-    bookTimestamp: null,
-    blockers: ["MARKET_SNAPSHOT_UNAVAILABLE"],
-  }
 }
 
 function createMarketReports({ markets, readinessInputs, runtime, observedAt, accountReadiness } = {}) {
@@ -1737,13 +1560,12 @@ function createReportFacts({ runtimeChecks, marketReports, strategies = [] } = {
  * @param {number} [options.observedAt] - Observation time in epoch milliseconds.
  * @returns {Readonly<object>} Immutable global and per-market readiness report.
  */
-export function createHarvesterReadinessReport({
-  runtime = {},
-  markets = [],
-  readinessInputs = {},
-  observedAt = runtime.observedAt ?? Date.now(),
+function createHarvesterReadinessReportContext({
+  runtime,
+  normalizedMarkets,
+  readinessInputs,
+  observedAt,
 } = {}) {
-  const normalizedMarkets = Array.isArray(markets) ? markets : []
   const runtimeChecks = createRuntimeReadinessChecks({
     runtime,
     readinessInputs,
@@ -1767,7 +1589,11 @@ export function createHarvesterReadinessReport({
     marketReports,
     strategies,
   })
-  const status = resolveReportStatus({
+  return { runtimeChecks, strategies, marketReports, facts }
+}
+
+function createHarvesterReadinessReportStatus({ runtime, readinessInputs, facts } = {}) {
+  return resolveReportStatus({
     runtime,
     runtimeBlockers: facts.runtimeBlockers,
     enabledMarkets: facts.enabledMarkets,
@@ -1779,7 +1605,10 @@ export function createHarvesterReadinessReport({
     warnings: facts.warnings,
     marketSnapshotRequired: readinessInputs.configuration?.marketSnapshotRequired !== false,
   })
-  const summary = createReportSummary({
+}
+
+function createHarvesterReadinessReportSummary({ runtimeChecks, marketReports, strategies, facts } = {}) {
+  return createReportSummary({
     runtimeChecks,
     marketReports,
     strategies,
@@ -1790,10 +1619,51 @@ export function createHarvesterReadinessReport({
     strategyWarnings: facts.strategyWarnings,
     warnings: facts.warnings,
   })
-  const marketBlockers = facts.blockedMarkets.map((market) => ({
+}
+
+function createMarketBlockerSummary(blockedMarkets) {
+  return blockedMarkets.map((market) => ({
     symbol: market.symbol,
     blockers: market.blockers,
   }))
+}
+
+/**
+ * Build an immutable, read-only startup readiness projection from authoritative runtime snapshots.
+ *
+ * The report never mutates the engine, authorizes trading, restores process state or performs
+ * broker operations. The existing user-data readiness flag and per-market engine submission
+ * guards remain the only trading admission controls.
+ *
+ * @param {object} options
+ * @param {object} options.runtime - Current Harvester process/runtime snapshot.
+ * @param {Array<object>} options.markets - Current engine market snapshots.
+ * @param {object} options.readinessInputs - Bootstrap-owned snapshots from existing services.
+ * @param {number} [options.observedAt] - Observation time in epoch milliseconds.
+ * @returns {Readonly<object>} Immutable global and per-market readiness report.
+ */
+export function createHarvesterReadinessReport({
+  runtime = {},
+  markets = [],
+  readinessInputs = {},
+  observedAt = runtime.observedAt ?? Date.now(),
+} = {}) {
+  const normalizedMarkets = Array.isArray(markets) ? markets : []
+  const context = createHarvesterReadinessReportContext({
+    runtime,
+    normalizedMarkets,
+    readinessInputs,
+    observedAt,
+  })
+  const { runtimeChecks, strategies, marketReports, facts } = context
+  const status = createHarvesterReadinessReportStatus({ runtime, readinessInputs, facts })
+  const summary = createHarvesterReadinessReportSummary({
+    runtimeChecks,
+    marketReports,
+    strategies,
+    facts,
+  })
+  const marketBlockers = createMarketBlockerSummary(facts.blockedMarkets)
   return freezeValue({
     observedAt,
     status,
