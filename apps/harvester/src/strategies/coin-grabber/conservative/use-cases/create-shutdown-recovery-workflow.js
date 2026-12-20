@@ -181,7 +181,10 @@ function buildShutdownRecoveryInventory({
   })
   const activeSells = state.registry.getActiveOrders({
     marketId: metadata.market.id,
-  }).filter((order) => isConservativeOwnedSell({ state, order }))
+  }).filter((order) => isConservativeOwnedSell({
+    state,
+    order,
+  }))
   if (!position && activeSells.length === 0) {
     return {
       symbol,
