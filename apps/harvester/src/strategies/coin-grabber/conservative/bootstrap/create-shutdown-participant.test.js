@@ -415,9 +415,10 @@ test("keeps a covered Recovery SELL resting instead of canceling it during shutd
   assert.equal(sellCancellationCalls, 0, "The Conservative participant must not cancel a covered Recovery SELL.")
   assert.equal(recoverySell.status, "OPEN", "A covered Recovery SELL must remain live after safety is proven.")
   assert.equal(participant.isSafeToShutdown(), true, "A covered resting Recovery SELL is compatible with safe shutdown.")
+  assert.equal(calls.includes("terminality:DOGEUSDT"), false, "A covered Recovery SELL must not be subjected to a generic SELL terminality audit.")
 })
 
-test("invalidates recovery coverage when a late BUY fill arrives during final user-data drain", async () => {
+test("invalidates recovery coverage when a late BUY fill arrives after coverage audit", async () => {
   const calls = []
   const engine = createFakeEngine({ calls })
   const buyOrder = {
