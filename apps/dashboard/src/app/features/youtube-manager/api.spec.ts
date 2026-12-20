@@ -28,7 +28,7 @@ describe('YOUTUBE_MANAGER_API_BASE_URL', () => {
     ).toBe('http://localhost:4201/api/v1/youtube-manager');
   });
 
-  it('honors the configured Harvester API port while keeping the IPv4 loopback host', () => {
+  it('honors the configured Harvester API port while preserving the same-site hostname', () => {
     TestBed.configureTestingModule({
       providers: [{
         provide: DOCUMENT,
