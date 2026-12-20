@@ -202,7 +202,7 @@ test("passes canonical broker, account and repository dependencies to history sy
 
 test("logs a structured failure without turning incomplete history into a startup exception", async () => {
   const fixture = createHistoryFixture()
-  const failure = new Error("history page failed")
+  const failure = new Error("private provider payload must not enter operator logs")
   failure.code = "HISTORY_PAGE_FAILED"
   failure.historyDiagnostics = {
     currentMarket: "BTCUSDT",
@@ -212,6 +212,11 @@ test("logs a structured failure without turning incomplete history into a startu
       clientOrderId: "client-order-1",
       tradeId: "trade-1",
       failureStage: "TRADE_PAGE",
+      errorName: "TypeError",
+      causeName: "TypeError",
+      stackLocation: "history-sync-cursor-repository.js:123:45",
+      marketDurationMs: 17,
+      retryable: false,
     }],
   }
   const synchronize = createStartupExchangeHistorySynchronizer({
@@ -240,4 +245,16 @@ test("logs a structured failure without turning incomplete history into a startu
     "trade-1",
     "The failure log must preserve the affected execution identity",
   )
+  assert.equal(
+    fixture.logs.error[0].historyDiagnostics.failures[0].stackLocation,
+    "history-sync-cursor-repository.js:123:45",
+    "The failure log must preserve a safe source location without the full path.",
+  )
+  assert.equal(fixture.logs.error[0].historyDiagnostics.failures[0].marketDurationMs, 17)
+  assert.equal(fixture.logs.error[0].historyDiagnostics.failures[0].retryable, false)
+  assert.equal(Object.hasOwn(fixture.logs.error[0], "errors"), false,
+    "Raw error objects and stacks must not be copied into operator logs.")
+  assert.equal(Object.hasOwn(fixture.logs.error[0], "errorMessage"), false,
+    "Unrestricted provider error messages must not be copied into operator logs.")
+  assert.equal(JSON.stringify(fixture.logs.error[0]).includes("private provider payload"), false)
 })
