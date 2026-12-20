@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { createHarvesterMarketDataFreshness, createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
+import { createHarvesterMarketDataFreshness, createHarvesterPortfolioWorkflow, initializeHarvesterMarketMetadata } from "./start-harvester-runtime-contexts.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 
 nodeTest("evaluates market price and book freshness against the injected startup clock", () => {
@@ -62,4 +62,64 @@ nodeTest("composes strategy-owned capabilities for the trading-engine Portfolio 
       `The trading-engine Portfolio workflow must compose ${capability}.`,
     )
   }
+})
+
+nodeTest("fails when a configured LPR market has no loaded metadata", async () => {
+  const portfolio = {
+    marketMetadata: new Map(),
+    legacyPositionReducerMarketMetadata: new Map(),
+    legacyPositionReducerWorkflow: {
+      initializeLegacyPositions: async () => ({ ok: true }),
+    },
+  }
+  await assert.rejects(
+    initializeHarvesterMarketMetadata({
+      startup: {
+        pairs: {},
+        legacyPositionReducerPairs: {
+          BTCUSDT: {
+            legacyPosition: { invested: "10", quantity: "0.1" },
+          },
+        },
+        eventPublisher: {},
+        logger: {},
+      },
+      portfolio,
+      resources: { broker: {} },
+    }),
+    /Legacy Position Reducer market metadata is unavailable for BTCUSDT/,
+  )
+})
+
+nodeTest("surfaces durable LPR basis initialization failures and their fallback error", async () => {
+  const createInput = (initializeLegacyPositions) => ({
+    startup: {
+      pairs: {},
+      legacyPositionReducerPairs: {},
+      eventPublisher: {},
+      logger: {},
+    },
+    portfolio: {
+      marketMetadata: new Map(),
+      legacyPositionReducerMarketMetadata: new Map(),
+      legacyPositionReducerWorkflow: { initializeLegacyPositions },
+    },
+    resources: { broker: {} },
+  })
+  const persistenceFailure = new Error("legacy basis append failed")
+  await assert.rejects(
+    initializeHarvesterMarketMetadata(createInput({
+      initializeLegacyPositions: async ({ records }) => {
+        assert.deepEqual(records, [])
+        return { ok: false, errors: [persistenceFailure] }
+      },
+    })),
+    persistenceFailure,
+  )
+  await assert.rejects(
+    initializeHarvesterMarketMetadata(createInput({
+      initializeLegacyPositions: async () => ({ ok: false, errors: [] }),
+    })),
+    /Legacy Position Reducer legacy basis initialization was not committed/,
+  )
 })
