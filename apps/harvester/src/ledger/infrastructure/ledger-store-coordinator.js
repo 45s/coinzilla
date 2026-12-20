@@ -110,7 +110,10 @@ async function beginCompositeHistoryReconciliation({ positionRepositories, curso
   }
   const existingPositions = await Promise.all(positionRepositories.map((repository) =>
     repository.listPositions({ scope })))
-  const preservedPosition = choosePreservedPosition({ positions: existingPositions, symbol: input.symbol })
+  const preservedPosition = choosePreservedPosition({
+    positions: existingPositions,
+    symbol: input.symbol,
+  })
   await writeToAllStores({
     stores: positionRepositories,
     operation: "beginRebuild",
@@ -218,9 +221,13 @@ function comparePendingOrders(orders = []) {
 
 function getOrderSnapshotTimestamp(record) {
   for (const value of [record.lastSourceEventTimestamp, record.updatedAt, record.lastSeenAt]) {
-    if (typeof value === "number" && Number.isFinite(value)) return value
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value
+    }
     const timestamp = Date.parse(value ?? "")
-    if (Number.isFinite(timestamp)) return timestamp
+    if (Number.isFinite(timestamp)) {
+      return timestamp
+    }
   }
   return 0
 }
@@ -258,7 +265,12 @@ async function listMergedPendingOrders({ repositories, input } = {}) {
   for (const page of pages) {
     for (const record of page) {
       const current = records.get(record.id)
-      records.set(record.id, current ? chooseNewestPendingOrder({ current, candidate: record }) : record)
+      records.set(record.id, current
+        ? chooseNewestPendingOrder({
+          current,
+          candidate: record,
+        })
+        : record)
     }
   }
   return [...records.values()].sort((...orders) => comparePendingOrders(orders))
@@ -384,13 +396,19 @@ function createStoreStatusReader({ ledgerPersistence, orderHistoryPersistence, s
     const [mongodb, sqlite] = await Promise.all([
       ledgerPersistence?.getStorageStatus?.()
         ?? (requiredStores.includes("mongodb")
-          ? createUnavailableRequiredStoreStatus({ provider: "mongodb", databaseName: ledgerPersistence?.databaseName })
+          ? createUnavailableRequiredStoreStatus({
+            provider: "mongodb",
+            databaseName: ledgerPersistence?.databaseName,
+          })
           : createNotConfiguredStatus({ provider: "mongodb" })),
       sqliteStatusReader
         ? sqliteStatusReader()
         : orderHistoryPersistence?.getStorageStatus?.()
           ?? (requiredStores.includes("sqlite")
-            ? createUnavailableRequiredStoreStatus({ provider: "sqlite", databaseName: orderHistoryPersistence?.databaseName })
+            ? createUnavailableRequiredStoreStatus({
+              provider: "sqlite",
+              databaseName: orderHistoryPersistence?.databaseName,
+            })
             : createNotConfiguredStatus({ provider: "sqlite" })),
     ])
     const configured = [mongodb, sqlite].filter((status) => status.configured === true)
@@ -594,7 +612,10 @@ export function createLedgerStoreCoordinator({
   const primary = stores.find((store) => store.name === "mongodb") ?? stores[0]
   const positionRepositories = stores.map((store) => store.positionRepository)
   const orderRepository = createCompositeOrderRepository({ stores })
-  const cursorRepository = createCompositeCursorRepository({ stores, orderRepository })
+  const cursorRepository = createCompositeCursorRepository({
+    stores,
+    orderRepository,
+  })
   return Object.freeze({
     available: true,
     code: missingRequiredStores.length > 0 ? "LEDGER_REQUIRED_STORE_UNAVAILABLE" : null,
@@ -603,7 +624,10 @@ export function createLedgerStoreCoordinator({
     missingRequiredStores: Object.freeze(missingRequiredStores),
     positionRepositories: Object.freeze(positionRepositories),
     positionRepository: primary.positionRepository,
-    executionRepository: createCompositeExecutionRepository({ stores, primary }),
+    executionRepository: createCompositeExecutionRepository({
+      stores,
+      primary,
+    }),
     orderRepository,
     cursorRepository,
     getStorageStatus,
