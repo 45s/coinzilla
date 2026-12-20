@@ -81,6 +81,7 @@ nodeTest("exposes LPR shutdown sell coverage through the shared engine runtime",
   assert.equal(auditCalls.length, 1)
   assert.equal(auditCalls[0].state, state, "The LPR audit must use the live account-wide runtime state.")
   assert.equal(auditCalls[0].runTransition, runTransition, "The LPR audit must serialize through the shared transition queue.")
+  assert.equal(auditCalls[0].reconcileOwnedOrders, context.reconcileOwnedOrders, "The LPR audit must reconcile its own active orders before proving coverage.")
 })
 
 nodeTest("keeps deferred strategy evaluations closed after the shutdown BUY gate is latched", async () => {
