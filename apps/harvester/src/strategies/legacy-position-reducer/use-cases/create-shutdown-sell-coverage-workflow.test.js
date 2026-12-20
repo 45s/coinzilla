@@ -83,8 +83,6 @@ function createLprCoverageHarness({
           quantity: "9",
           price: "12",
           type: "LIMIT_MAKER",
-          positionId: "lpr-position",
-          cycleId: "lpr-cycle",
         },
       },
     },
@@ -103,9 +101,6 @@ function createLprCoverageHarness({
            symbol: "ADAUSDT",
          },
       }),
-      getPortfolio: () => ({
-        getPosition: () => currentPosition,
-      }),
       refreshAccountSnapshot: createRefreshAccountSnapshot({
         refreshResult,
         onRefresh,
@@ -116,7 +111,29 @@ function createLprCoverageHarness({
           currentPosition = value
         },
       }),
-      getLegacyPositionReducerSellPlan: async () => planResult,
+      getLegacyPositionReducerSellPlan: async () => ({
+        ...planResult,
+        data: {
+          ...planResult.data,
+          snapshot: planResult.data?.snapshot ?? {
+            cycleState: {
+              positionId: "lpr-position",
+              cycleId: "lpr-cycle",
+            },
+            recoveryPosition: currentPosition
+              ? {
+                positionId: "lpr-position",
+                quantity: currentPosition.quantity?.amount ??
+                  currentPosition.baseQuantity?.amount ?? "0",
+              }
+              : undefined,
+            activeOrders: orders.map((order) => ({
+              ...order,
+              ownership: ownershipByClientId.get(order.clientOrderId),
+            })),
+          },
+        },
+      }),
     },
   })
   return {
