@@ -1235,7 +1235,6 @@ Conservative recovery-cycle SELL validation lives in `src/strategies/coin-grabbe
 
 The Conservative owned-BUY cancellation workflow reconciles authoritative broker fill history before completing cancellation. When a caller owns the market safety-pause lifecycle, it passes `pauseOnFailure: false`; the cancellation workflow must return reconciliation failures without starting a nested pause. The outer cancellation coordinator retains the most specific failure reason and persists/publishes exactly one market pause after the cancellation sweep. Direct cancellation callers retain the default behavior; safety-pause callers disable nested finalization and leave the original safety-pause workflow as the sole owner. Unknown cancellation outcomes remain fail-closed and require authoritative reconciliation before another cancellation attempt.
 
-
 ## Strategy and market readiness observability — issue #2202
 
 Operator readiness is a read-only projection of the actual runtime composition. `createHarvesterReadinessInputs()` supplies each enabled `executionRoute` and its market-intake/evaluation state to `createStrategyHealthReports()`. The operator report exposes every strategy and routed market, including event receipt count/time, evaluation count/duration/result, decision/action/reason, and explicit intent, authorization, submission, order and accounting states where those facts are available. It does not invent lifecycle facts when a stage has not been observed.
