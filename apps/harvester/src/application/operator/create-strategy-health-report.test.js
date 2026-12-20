@@ -79,6 +79,60 @@ function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
   }
 }
 
+function createReadinessMarketSnapshot(symbol) {
+  return {
+    symbol,
+    enabled: true,
+    marketMetadataReady: true,
+    priceFresh: true,
+    priceTimestamp: 49_999,
+    bookFresh: true,
+    bookTimestamp: 49_999,
+    blockers: [],
+  }
+}
+
+function createReadinessMarketSnapshots({ includeEthMarketSnapshot } = {}) {
+  const markets = [createReadinessMarketSnapshot("BTCUSDT")]
+  if (includeEthMarketSnapshot) {
+    markets.push(createReadinessMarketSnapshot("ETHUSDT"))
+  }
+  return markets
+}
+
+function createStrategyReadinessInputs({ strategyMarkets, includeAccountBlocker } = {}) {
+  return {
+    configuration: {
+      validated: true,
+      enabledMarkets: ["BTCUSDT", "ETHUSDT"],
+      marketSnapshotRequired: true,
+    },
+    accountSafety: includeAccountBlocker
+      ? { blocker: { scope: "ACCOUNT", reason: "ACCOUNT_WIDE_SAFETY_HALT" } }
+      : undefined,
+    strategies: [
+      {
+        strategyId: "coin-grabber",
+        configured: "ENABLED",
+        runtime: "INITIALIZED",
+        markets: strategyMarkets.coinGrabber,
+      },
+      {
+        strategyId: "legacy-position-reducer",
+        configured: "ENABLED",
+        runtime: "INITIALIZED",
+        markets: strategyMarkets.legacyPositionReducer,
+      },
+      {
+        strategyId: "coin-grabber-aggressive",
+        configured: "ENABLED",
+        runtime: "INITIALIZED",
+        markets: strategyMarkets.coinGrabberAggressive,
+      },
+    ],
+  }
+}
+
 function createStrategyHealthReport({
   includeUnsafeDiagnostic = false,
   includeEthMarketSnapshot = true,
@@ -92,59 +146,11 @@ function createStrategyHealthReport({
       tradingEnabled: true,
       userData: { ready: true },
     },
-    markets: [
-      {
-        symbol: "BTCUSDT",
-        enabled: true,
-        marketMetadataReady: true,
-        priceFresh: true,
-        priceTimestamp: 49_999,
-        bookFresh: true,
-        bookTimestamp: 49_999,
-        blockers: [],
-      },
-      ...(includeEthMarketSnapshot ? [{
-        symbol: "ETHUSDT",
-        enabled: true,
-        marketMetadataReady: true,
-        priceFresh: true,
-        priceTimestamp: 49_999,
-        bookFresh: true,
-        bookTimestamp: 49_999,
-        blockers: [],
-      }] : []),
-    ],
-    readinessInputs: {
-      configuration: {
-        validated: true,
-        enabledMarkets: ["BTCUSDT", "ETHUSDT"],
-        marketSnapshotRequired: true,
-      },
-      accountSafety: includeAccountBlocker
-        ? { blocker: { scope: "ACCOUNT",
-reason: "ACCOUNT_WIDE_SAFETY_HALT" } }
-        : undefined,
-      strategies: [
-        {
-          strategyId: "coin-grabber",
-          configured: "ENABLED",
-          runtime: "INITIALIZED",
-          markets: strategyMarkets.coinGrabber,
-        },
-        {
-          strategyId: "legacy-position-reducer",
-          configured: "ENABLED",
-          runtime: "INITIALIZED",
-          markets: strategyMarkets.legacyPositionReducer,
-        },
-        {
-          strategyId: "coin-grabber-aggressive",
-          configured: "ENABLED",
-          runtime: "INITIALIZED",
-          markets: strategyMarkets.coinGrabberAggressive,
-        },
-      ],
-    },
+    markets: createReadinessMarketSnapshots({ includeEthMarketSnapshot }),
+    readinessInputs: createStrategyReadinessInputs({
+      strategyMarkets,
+      includeAccountBlocker,
+    }),
   })
 }
 
