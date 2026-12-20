@@ -19,6 +19,7 @@ import {
   createBrokerPriceStreamPorts,
   createBrokerTestState,
   createBrokerUserDataPorts,
+  createOpenOrderSnapshot,
 } from "../../../bootstrap/broker-test-support.js"
 
 function createScenarioLogger() {
@@ -879,22 +880,44 @@ function createScenarioBalanceUpdater({ account }) {
   }
 }
 
-function createScenarioBrokerState({ input }) {
+function createScenarioBrokerState({
+  input,
+  market,
+  baseAsset,
+  quoteAsset,
+  providerIdentity,
+  now,
+}) {
   const externalOpenOrderSymbol = input.externalOpenOrderSymbol
   const externalOpenOrders = externalOpenOrderSymbol
-    ? [{
-      clientOrderId: `external-client-${externalOpenOrderSymbol}`,
-      id: `external-broker-${externalOpenOrderSymbol}`,
-      symbol: externalOpenOrderSymbol,
-      side: "BUY",
-      type: "LIMIT",
-      price: input.marketPrice,
-      originalPrice: input.marketPrice,
-      quantity: "1",
-      originalQuantity: "1",
-      executedQuantity: "0",
-      status: "NEW",
-    }]
+    ? [createOpenOrderSnapshot({
+      order: new CanonicalOrder({
+        clientOrderId: `external-client-${externalOpenOrderSymbol}`,
+        brokerOrderId: `external-broker-${externalOpenOrderSymbol}`,
+        providerInstanceId: providerIdentity.providerInstanceId,
+        providerType: providerIdentity.providerType,
+        accountId: providerIdentity.accountId,
+        market,
+        side: "BUY",
+        type: "LIMIT",
+        limitPrice: new Money({
+          amount: input.marketPrice,
+          asset: quoteAsset,
+        }),
+        originalQuantity: new Quantity({
+          amount: "1",
+          asset: baseAsset,
+        }),
+        executedQuantity: new Quantity({
+          amount: "0",
+          asset: baseAsset,
+        }),
+        status: "OPEN",
+        createdAt: now(),
+        acknowledgedAt: now(),
+        updatedAt: now(),
+      }),
+    })]
     : []
   return {
     state: createBrokerTestState({ externalOpenOrders }),
@@ -953,7 +976,14 @@ function createScenarioBroker({
   providerIdentity,
   now,
 }) {
-  const brokerState = createScenarioBrokerState({ input })
+  const brokerState = createScenarioBrokerState({
+    input,
+    market,
+    baseAsset,
+    quoteAsset,
+    providerIdentity,
+    now,
+  })
   const dependencies = {
     input,
     market,
