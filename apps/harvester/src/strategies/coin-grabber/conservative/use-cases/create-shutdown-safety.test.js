@@ -339,7 +339,14 @@ test("fails closed when Recovery SELL coverage is not proven", async () => {
     symbol: "BTCUSDT",
     reconciliationComplete: true,
     journalDurable: true,
-    coverageResult: { ok: false, data: { covered: false, symbols: ["BTCUSDT"], findings: [] } },
+    coverageResult: {
+      ok: false,
+      data: {
+        covered: false,
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
   })
   assert.equal(result.data.markets[0].status, "UNSAFE", "An active SELL without authoritative owner coverage must keep shutdown incomplete.")
   assert.ok(result.data.markets[0].blockers.includes("RECOVERY_SELL_COVERAGE_UNVERIFIED"), "The failure must identify missing Recovery SELL coverage rather than generic SELL terminality.")
