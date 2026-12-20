@@ -306,6 +306,36 @@ test("rejects a known-owned SELL when its strategy has no shutdown participant",
   )
 })
 
+test("rejects a registered Recovery SELL whose broker state is UNKNOWN", async () => {
+  const order = {
+    clientOrderId: "unknown-recovery-sell",
+    brokerOrderId: "exchange-unknown-recovery-sell",
+    side: "SELL",
+    status: "UNKNOWN",
+    market: { symbol: "ADAUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      {
+        strategyId: "CONSERVATIVE",
+        purpose: "RECOVERY_SELL",
+      },
+    ]]),
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN", "An UNKNOWN Recovery SELL must remain a shutdown blocker.")
+      assert.equal(error.unresolvedOrders[0].reason, "OWNED_ORDER_NOT_TERMINAL", "An UNKNOWN order must not be treated as an eligible resting SELL.")
+      return true
+    },
+    "Only OPEN or PARTIALLY_FILLED Recovery SELLs may be exempted from the terminality barrier.",
+  )
+})
+
 test("rejects a registered strategy SELL that is not marked as a Recovery SELL", async () => {
   const order = {
     clientOrderId: "ordinary-strategy-sell",
