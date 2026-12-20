@@ -259,6 +259,10 @@ nodeTest("accepts the canonical AccountSnapshot returned by the runtime snapshot
 nodeTest("allows shutdown when an LPR position has no active Recovery SELL to preserve", async () => {
   const harness = createLprCoverageHarness({
     orders: [],
+    planResult: {
+      ok: false,
+      errors: [new Error("A sell-plan preview must not be required without a resting SELL.")],
+    },
   })
 
   const result = await harness.workflow.audit({
