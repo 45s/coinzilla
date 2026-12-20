@@ -81,6 +81,34 @@ function createVolatilityProtectedDependencies() {
   return dependencies
 }
 
+test("passes strategy ownership to the per-market external-order submission gate", () => {
+  const dependencies = createDependencies()
+  let observedInput
+  dependencies.hasBlockingOpenOrdersForSymbol = (input) => {
+    observedInput = input
+    return true
+  }
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "SELL" }),
+    purpose: "RECOVERY_SELL",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
+    },
+  })
+
+  assert.equal(result.allowed, false,
+    "An unowned order covered by the LPR pair policy must block LPR submission.")
+  assert.equal(result.reason, "UNOWNED_OPEN_ORDERS_PRESENT",
+    "The final submission gate must identify the unowned external-order blocker.")
+  assert.deepEqual(observedInput, {
+    symbol: "DOGEUSDT",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  }, "The shared submission gate must pass the actual strategy owner to the external-order policy lookup.")
+})
+
 test("market-owned volatility protection blocks Legacy Position Reducer recovery BUY submissions", () => {
   const gate = createSubmissionGate(createVolatilityProtectedDependencies())
   const result = gate({
