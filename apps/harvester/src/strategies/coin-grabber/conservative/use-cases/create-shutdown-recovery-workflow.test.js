@@ -206,6 +206,8 @@ nodeTest("scopes stale Recovery SELL cancellation to the Conservative strategy o
   assert.equal(harness.calls.cancel.length, 1, "Only the stale Conservative SELL scope may be sent to cancellation.")
   assert.equal(harness.calls.cancel[0].strategyId, StrategyId.COIN_GRABBER, "The cancellation request must carry the Conservative strategy owner.")
   assert.equal(harness.calls.cancel[0].symbol, "ADAUSDT", "The cancellation request must retain its exact market scope.")
+  assert.equal(harness.calls.cancel[0].positionId, "cg-position", "The cancellation request must retain the exact Recovery SELL position scope.")
+  assert.equal(harness.calls.cancel[0].cycleId, undefined, "The cancellation request must not invent a cycle identity.")
 })
 
 nodeTest("reconciles an empty market scope only while stopping", async () => {
