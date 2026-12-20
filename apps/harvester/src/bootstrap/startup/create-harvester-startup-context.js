@@ -143,6 +143,65 @@ async function resolveHarvesterStartupConfiguration({ dependencies }) {
   return { resolved: providerResolved }
 }
 
+function assembleHarvesterStartupContext({
+  dependencies,
+  resolved,
+  startupState,
+  runtimeStartedAt,
+  operationalStateCallbacks,
+  accountSnapshotManagerRef,
+  onCommissionAsset,
+} = {}) {
+  return {
+      ...startupState.startupOptions,
+      processContinuity: startupState.processContinuity,
+      appConfig: resolved.appConfig,
+      persistenceConfig: dependencies.persistenceConfig,
+      env: dependencies.env,
+      brokerAdapterFactory: dependencies.brokerAdapterFactory,
+      orderHistoryPersistence: dependencies.orderHistoryPersistence,
+      ledgerPersistence: dependencies.ledgerPersistence,
+      requiredLedgerStores: dependencies.requiredLedgerStores,
+      createLedgerStoreCoordinator: dependencies.createLedgerStoreCoordinator,
+      createLedgerSynchronization: dependencies.createLedgerSynchronization,
+      providerIdentity: dependencies.providerIdentity,
+      providerRequired: dependencies.providerRequired !== false,
+      marketDataProviderInstanceId: dependencies.marketDataProviderInstanceId,
+      marketDataSymbols: dependencies.marketDataSymbols,
+      executionSymbols: resolved.executionSymbols,
+      marketSymbols: resolved.marketSymbols,
+      legacyPositionReducerPairs: resolved.legacyPositionReducerPairs,
+      evaluateLegacyPositionReducerTransition: dependencies.evaluateLegacyPositionReducerTransition,
+      executionRoutes: Object.freeze([...(resolved.executionRoutes ?? [])]),
+      marketDataSources: dependencies.marketDataSources,
+      marketDataProviderTypes: dependencies.marketDataProviderTypes,
+      marketDataProviderIdentities: dependencies.marketDataProviderIdentities,
+      getMarketDataBroker: dependencies.getMarketDataBroker,
+      onBrokerConnected: dependencies.onBrokerConnected,
+      requiredCapabilities: dependencies.requiredCapabilities ?? [],
+      deferMarketDataStart: dependencies.deferMarketDataStart === true,
+      evaluateStrategy: dependencies.evaluateStrategy,
+      logger: dependencies.logger,
+      eventPublisher: dependencies.eventPublisher,
+      onMarketPriceError: dependencies.onMarketPriceError ?? createMarketPriceErrorHandler({
+        logger: dependencies.logger,
+        strategyIdsBySymbol: resolved.marketPriceStrategyIds,
+      }),
+      onUserDataEvent: dependencies.onUserDataEvent,
+      onUserDataStatus: dependencies.onUserDataStatus,
+      now: dependencies.now,
+      runtimeStartedAt,
+      runtimeSessionId: dependencies.runtimeSessionId,
+      strategyShutdownParticipants: dependencies.strategyShutdownParticipants,
+      operatorControlLifecycle: startupState.operatorControlLifecycle,
+      operationalStateStore: startupState.operationalStateStore,
+      legacyPositionReducerStopWorkflow: startupState.legacyPositionReducerStopWorkflow,
+      accountSnapshotManagerRef,
+      onCommissionAsset,
+      ...operationalStateCallbacks,
+    }
+}
+
 export async function createHarvesterStartupContext({ options } = {}) {
   const dependencies = resolveHarvesterStartupDependencies({ options })
   const runtimeStartedAt = dependencies.now()
@@ -156,53 +215,14 @@ export async function createHarvesterStartupContext({ options } = {}) {
   })
   const accountSnapshotManagerRef = { current: null }
   const onCommissionAsset = createCommissionAssetPublisher({ accountSnapshotManagerRef })
-  return {
-    ...startupState.startupOptions,
-    processContinuity: startupState.processContinuity,
-    appConfig: resolved.appConfig,
-    persistenceConfig: dependencies.persistenceConfig,
-    env: dependencies.env,
-    brokerAdapterFactory: dependencies.brokerAdapterFactory,
-    orderHistoryPersistence: dependencies.orderHistoryPersistence,
-    ledgerPersistence: dependencies.ledgerPersistence,
-    requiredLedgerStores: dependencies.requiredLedgerStores,
-    createLedgerStoreCoordinator: dependencies.createLedgerStoreCoordinator,
-    createLedgerSynchronization: dependencies.createLedgerSynchronization,
-    providerIdentity: dependencies.providerIdentity,
-    providerRequired: dependencies.providerRequired !== false,
-    marketDataProviderInstanceId: dependencies.marketDataProviderInstanceId,
-    marketDataSymbols: dependencies.marketDataSymbols,
-    executionSymbols: resolved.executionSymbols,
-    marketSymbols: resolved.marketSymbols,
-    legacyPositionReducerPairs: resolved.legacyPositionReducerPairs,
-    evaluateLegacyPositionReducerTransition: dependencies.evaluateLegacyPositionReducerTransition,
-    executionRoutes: Object.freeze([...(resolved.executionRoutes ?? [])]),
-    marketDataSources: dependencies.marketDataSources,
-    marketDataProviderTypes: dependencies.marketDataProviderTypes,
-    marketDataProviderIdentities: dependencies.marketDataProviderIdentities,
-    getMarketDataBroker: dependencies.getMarketDataBroker,
-    onBrokerConnected: dependencies.onBrokerConnected,
-    requiredCapabilities: dependencies.requiredCapabilities ?? [],
-    deferMarketDataStart: dependencies.deferMarketDataStart === true,
-    evaluateStrategy: dependencies.evaluateStrategy,
-    logger: dependencies.logger,
-    eventPublisher: dependencies.eventPublisher,
-    onMarketPriceError: dependencies.onMarketPriceError ?? createMarketPriceErrorHandler({
-      logger: dependencies.logger,
-      strategyIdsBySymbol: resolved.marketPriceStrategyIds,
-    }),
-    onUserDataEvent: dependencies.onUserDataEvent,
-    onUserDataStatus: dependencies.onUserDataStatus,
-    now: dependencies.now,
+  return assembleHarvesterStartupContext({
+    dependencies,
+    resolved,
+    startupState,
     runtimeStartedAt,
-    runtimeSessionId: dependencies.runtimeSessionId,
-    strategyShutdownParticipants: dependencies.strategyShutdownParticipants,
-    operatorControlLifecycle: startupState.operatorControlLifecycle,
-    operationalStateStore: startupState.operationalStateStore,
-    legacyPositionReducerStopWorkflow: startupState.legacyPositionReducerStopWorkflow,
+    operationalStateCallbacks,
     accountSnapshotManagerRef,
     onCommissionAsset,
-    ...operationalStateCallbacks,
-  }
+  })
 }
 
