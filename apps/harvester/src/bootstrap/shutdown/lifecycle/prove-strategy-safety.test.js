@@ -372,6 +372,7 @@ test("does not retain a Recovery SELL outside its owner's proven shutdown market
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.equal(error.unresolvedOrders[0].market, "LINEAUSDT")
+      assert.equal(error.unresolvedOrders[0].reason, "RECOVERY_SELL_MARKET_COVERAGE_UNPROVEN")
       return true
     },
     "A participant that did not audit an order's market cannot authorize retaining that Recovery SELL.",
