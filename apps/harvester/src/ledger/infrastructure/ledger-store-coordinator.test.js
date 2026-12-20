@@ -400,6 +400,11 @@ it("copies an existing position into a returning store before an unverified rebu
 
 it("reports divergent projections and the explicit single-store state", async () => {
   const fixture = await createReturningStoreFixture()
+  await fixture.coordinator.cursorRepository.beginHistoryReconciliation({
+    ...fixture.scope,
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-12-19T03:01:00.000Z",
+  })
   const [sqlitePosition] = await fixture.sqliteRepositories.positionRepository.listPositions({
     scope: fixture.scope,
   })

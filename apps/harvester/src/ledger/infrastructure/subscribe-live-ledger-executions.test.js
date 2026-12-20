@@ -175,10 +175,7 @@ test("does not route an ambiguous account match or an incomplete fill event", as
   const bus = createEventBus()
   const duplicateAccount = {
     ...account,
-    providerIdentity: {
-      ...account.providerIdentity,
-      accountId: "account-two",
-    },
+    environment: "live",
   }
   const captured = createLogger()
   const { unsubscribe } = subscribeLiveLedgerExecutions({
@@ -193,7 +190,13 @@ test("does not route an ambiguous account match or an incomplete fill event", as
     logger: captured.logger,
   })
 
-  await bus.deliver()
+  await bus.deliver({
+    ...event,
+    data: {
+      ...event.data,
+      environment: undefined,
+    },
+  })
   await bus.deliver({
     ...event,
     data: {
