@@ -302,26 +302,22 @@ async function synchronizeStartupHistory({
   })
 }
 
+function resolveConfiguredHistorySymbols({ appConfig } = {}) {
+  const directSymbols = Array.isArray(appConfig?.marketSymbols)
+    ? appConfig.marketSymbols
+    : []
+  const strategySymbols = Object.values(appConfig?.strategies ?? {})
+    .flatMap((strategy) => Object.keys(strategy?.pairs ?? {}))
+  return [...new Set([...directSymbols, ...strategySymbols])]
+}
+
 function resolveStartupHistorySymbols({ startup } = {}) {
-  const executionSymbols = startup?.executionSymbols
-  if (Array.isArray(executionSymbols) && executionSymbols.length > 0) {
-    return executionSymbols
-  }
-  const marketSymbols = startup?.marketSymbols
-  if (Array.isArray(marketSymbols) && marketSymbols.length > 0) {
-    return marketSymbols
-  }
-  const configuredSymbols = [
-    ...(Array.isArray(startup?.appConfig?.marketSymbols)
-      ? startup.appConfig.marketSymbols
-      : []),
-    ...Object.values(startup?.appConfig?.strategies ?? {})
-      .flatMap((strategy) => Object.keys(strategy?.pairs ?? {})),
-  ]
-  if (configuredSymbols.length > 0) {
-    return [...new Set(configuredSymbols)]
-  }
-  return Array.isArray(startup?.enabledSymbols) ? startup.enabledSymbols : []
+  return [
+    startup?.executionSymbols,
+    startup?.marketSymbols,
+    resolveConfiguredHistorySymbols({ appConfig: startup?.appConfig }),
+    startup?.enabledSymbols,
+  ].find((symbols) => Array.isArray(symbols) && symbols.length > 0) ?? []
 }
 
 export function createStartupExchangeHistorySynchronizer({
