@@ -8,9 +8,6 @@ test("uses the existing Harvester API port and local Dashboard origin", () => {
     pairingCode: null,
     dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
     credentialKeyRing: null,
-    backupDirectory: "./backups",
-    backupRetention: 7,
-    backupIntervalMs: 86_400_000,
     googleOAuth: null,
   })
 })
@@ -129,26 +126,17 @@ test("rejects Google OAuth without key management or with a nonlocal callback", 
   }
 })
 
-test("validates backup directory, retention and scheduling configuration", () => {
+test("does not expose backup configuration for the YouTube Manager runtime", () => {
   const config = resolveServerConfig({
     env: {
-      YOUTUBE_MANAGER_BACKUP_DIRECTORY: "/var/lib/coinzilla/backups",
+      YOUTUBE_MANAGER_BACKUP_DIRECTORY: "/unused/backups",
       YOUTUBE_MANAGER_BACKUP_RETENTION: "14",
       YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS: "12",
     },
   })
-  assert.equal(config.backupDirectory, "/var/lib/coinzilla/backups")
-  assert.equal(config.backupRetention, 14)
-  assert.equal(config.backupIntervalMs, 43_200_000)
-  for (const env of [
-    { YOUTUBE_MANAGER_BACKUP_DIRECTORY: " " },
-    { YOUTUBE_MANAGER_BACKUP_RETENTION: "0" },
-    { YOUTUBE_MANAGER_BACKUP_RETENTION: "91" },
-    { YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS: "0" },
-    { YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS: "169" },
-  ]) {
-    assert.throws(() => resolveServerConfig({ env }), /YOUTUBE_MANAGER_BACKUP/)
-  }
+  assert.equal(Object.hasOwn(config, "backupDirectory"), false, "YouTube Manager runtime configuration must not expose unused backup directories.")
+  assert.equal(Object.hasOwn(config, "backupRetention"), false, "YouTube Manager runtime configuration must not expose unused backup retention settings.")
+  assert.equal(Object.hasOwn(config, "backupIntervalMs"), false, "YouTube Manager runtime configuration must not expose unused backup scheduling settings.")
 })
 
 test("allows the Dashboard localhost origin by default", () => {
