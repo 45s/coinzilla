@@ -230,6 +230,18 @@ test("does not treat duplicate strategy registrations as independent policies", 
   )
 })
 
+test("exposes immutable registered strategy identities for final owned-order safety checks", () => {
+  const coordinator = createStrategyShutdownCoordinator({
+    participants: ["CONSERVATIVE", "RECOVERY_SELLER"].map((strategyId) =>
+      createSafeSnapshotParticipant({ strategyId })),
+  })
+
+  const strategyIds = coordinator.getRegisteredStrategyIds()
+
+  assert.deepEqual(strategyIds, ["CONSERVATIVE", "RECOVERY_SELLER"])
+  assert.equal(Object.isFrozen(strategyIds), true, "Registered strategy identities must be immutable.")
+})
+
 test("an empty participant list is safe at the coordinator level", () => {
   const coordinator = createStrategyShutdownCoordinator()
   assert.equal(
