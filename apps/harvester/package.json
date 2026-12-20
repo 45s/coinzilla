@@ -377,7 +377,8 @@
       "src/infrastructure/http/youtube-manager-api-mount.test.js",
       "src/youtube-manager/create-youtube-manager-feature.test.js",
       "scripts/youtube-manager-cli-identity.test.js",
-      "src/application/operator/create-strategy-health-report.test.js"
+      "src/application/operator/create-strategy-health-report.test.js",
+      "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js"
     ]
   },
   "scripts": {
