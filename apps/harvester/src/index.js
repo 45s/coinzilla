@@ -33,32 +33,32 @@ import { cleanupProcessStartupFailure } from "./infrastructure/process/process-s
 
 
 async function registerRuntimeShutdown({ runtime, options, resources } = {}) {
-    if (typeof runtime.stop === "function") {
-      const shutdown = createRuntimeShutdownHandler({
-        runtime,
-        eventPublisher: resources.eventPublisher,
-        eventBus: resources.eventBus,
-        telegramNotifications: resources.telegramNotifications,
-        journalService: resources.journalService,
-        processLock: resources.processLock,
-        runtimeSessionId: options.processIdentity.runtimeSessionId,
-        logger: options.logger,
-        closeLogger: options.closeLogger,
-        setIntervalFn: options.setIntervalFn,
-        clearIntervalFn: options.clearIntervalFn,
-        closeObservability: (cleanupOptions) => closeObservability({
-          ...cleanupOptions,
-          orderHistoryPersistence: resources.orderHistoryPersistence,
-          ledgerPersistence: resources.ledgerPersistence,
-          tradingHistoryApi: resources.tradingHistoryApi,
-        }),
-        logTelegramNotificationSummary,
-      })
-      options.registerSignalHandler("SIGINT", () => shutdown("SIGINT"))
-      options.registerSignalHandler("SIGTERM", () => shutdown("SIGTERM"))
-    } else {
-      await options.closeLogger()
-    }
+  if (typeof runtime.stop === "function") {
+    const shutdown = createRuntimeShutdownHandler({
+      runtime,
+      eventPublisher: resources.eventPublisher,
+      eventBus: resources.eventBus,
+      telegramNotifications: resources.telegramNotifications,
+      journalService: resources.journalService,
+      processLock: resources.processLock,
+      runtimeSessionId: options.processIdentity.runtimeSessionId,
+      logger: options.logger,
+      closeLogger: options.closeLogger,
+      setIntervalFn: options.setIntervalFn,
+      clearIntervalFn: options.clearIntervalFn,
+      closeObservability: (cleanupOptions) => closeObservability({
+        ...cleanupOptions,
+        orderHistoryPersistence: resources.orderHistoryPersistence,
+        ledgerPersistence: resources.ledgerPersistence,
+        tradingHistoryApi: resources.tradingHistoryApi,
+      }),
+      logTelegramNotificationSummary,
+    })
+    options.registerSignalHandler("SIGINT", () => shutdown("SIGINT"))
+    options.registerSignalHandler("SIGTERM", () => shutdown("SIGTERM"))
+  } else {
+    await options.closeLogger()
+  }
 }
 
 async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } = {}) {
