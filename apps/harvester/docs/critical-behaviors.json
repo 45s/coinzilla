@@ -1252,21 +1252,6 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
           "name": "preserves the shared-market policy fallback and explicit LPR policy overrides",
           "kind": "failure"
-        },
-        {
-          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
-          "name": "uses the account snapshot manager's unowned-order reader when no override is supplied",
-          "kind": "failure"
-        },
-        {
-          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
-          "name": "fails closed while the account-wide open-orders snapshot is incomplete",
-          "kind": "failure"
-        },
-        {
-          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
-          "name": "scopes a completed account-wide BLOCKED audit to the symbol with an unowned order",
-          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -2590,11 +2575,12 @@
         "src/infrastructure/process/harvester-process-shutdown.js",
         "src/shared/application/create-owned-buy-shutdown-workflow.js",
         "src/shared/application/create-owned-order-shutdown-workflow.js",
-        "src/shared/application/create-owned-sell-shutdown-workflow.js",
         "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
+        "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js"
       ],
       "tests": [
         {
@@ -2938,11 +2924,6 @@
           "kind": "failure"
         },
         {
-          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
-          "name": "cancels an owned open SELL and verifies terminality before shutdown can pass",
-          "kind": "normal"
-        },
-        {
           "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
           "name": "repeats the final sweep when authoritative reconciliation discovers a new owned order",
           "kind": "integration"
@@ -2951,6 +2932,16 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
           "name": "treats cancel-pending and submission-unknown BUY/SELL states as unresolved",
           "kind": "failure"
+        },
+        {
+          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+          "name": "cancels owned BUYs while preserving a canonical active Recovery SELL",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "preserves a covered active owned Recovery SELL during final shutdown proof",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -5466,11 +5457,12 @@
         "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/shared/application/create-owned-buy-shutdown-workflow.js",
         "src/shared/application/create-owned-order-shutdown-workflow.js",
-        "src/shared/application/create-owned-sell-shutdown-workflow.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
         "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
+        "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -5495,16 +5487,6 @@
           "kind": "failure"
         },
         {
-          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
-          "name": "processes proven-owned SELLs across markets without cancelling unknown-owner orders",
-          "kind": "integration"
-        },
-        {
-          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
-          "name": "cancels BUYs for every registered strategy owner through owner-scoped workflows",
-          "kind": "integration"
-        },
-        {
           "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
           "name": "activates the BUY gate and starts owned BUY cancellation before draining user data",
           "kind": "normal"
@@ -5515,16 +5497,6 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
-          "name": "invalidates recovery coverage when a late BUY fill races owned SELL cancellation",
-          "kind": "failure"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
-          "name": "treats every open or partially filled owned SELL as unsafe at process shutdown",
-          "kind": "failure"
-        },
-        {
           "path": "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
           "name": "reconciles a filled aggressive grid SELL without completing a Conservative recovery cycle",
           "kind": "integration"
@@ -5532,6 +5504,31 @@
         {
           "path": "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
           "name": "reconciles a filled Legacy Position Reducer SELL without completing a Conservative recovery cycle",
+          "kind": "integration"
+        },
+        {
+          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+          "name": "cancels owned BUYs while preserving a canonical active Recovery SELL",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+          "name": "skips SELL-only owners in the final owned-BUY reconciliation pass",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "invalidates recovery coverage when a late BUY fill arrives after coverage audit",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "rejects a registered Recovery SELL whose broker state is UNKNOWN",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "preserves a covered active owned Recovery SELL during final shutdown proof",
           "kind": "integration"
         }
       ],
@@ -5541,7 +5538,7 @@
         "Only the owning strategy may cancel/reconcile its orders and apply strategy-specific fill accounting; unowned/manual orders are never cancelled.",
         "New BUY decisions are gated before cancellation. Late and partial fills are drained, reconciled and included in a fresh recovery-coverage proof.",
         "A failed or timed-out safety participant remains incomplete unless a new authoritative proof after an order-related recovery succeeds; non-order durability failures cannot be cleared by an order sweep.",
-        "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order.",
+        "The final cross-strategy barrier blocks every pending, unknown or ownership-ambiguous order and every active SELL without registered owner coverage; a canonical active Recovery SELL may remain only while its owner proves fresh market coverage.",
         "A bounded retry may repeat only markets with owned-order reconciliation, cancellation or SELL-terminality blockers, and only after fresh reconciliation while that market remains unsafe; Journal durability, user-data drain, recovery-input and recovery-coverage failures remain immediate fail-closed blockers."
       ]
     },
