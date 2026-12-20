@@ -52,9 +52,15 @@ function createHistoryFailureIdentity({ error } = {}) {
 }
 
 function createHistoryFailureError({ error } = {}) {
+  const errorMessage = error?.name === "AccountHistorySynchronizationError" &&
+    typeof error.message === "string" &&
+    error.message.length <= 200
+    ? error.message
+    : undefined
   return {
     errorName: error?.name ?? "Error",
     errorCode: error?.code ?? "HARVESTER_HISTORY_SYNC_FAILED",
+    ...(errorMessage ? { errorMessage } : {}),
   }
 }
 
