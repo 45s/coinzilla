@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import {
   createHarvesterBrokerCapabilitySnapshot,
   createHarvesterReadinessConfiguration,
@@ -170,7 +171,7 @@ nodeTest("uses explicit LPR external-order policies ahead of shared Conservative
       executionRoutes: [
         {
           symbol: "ADAUSDT",
-          strategyId: "legacy-position-reducer",
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         },
         {
           symbol: "DOGEUSDT",
@@ -208,6 +209,33 @@ nodeTest("uses explicit LPR external-order policies ahead of shared Conservative
   )
 })
 
+nodeTest("keeps Conservative-only BLOCK routes optional when an unowned order is present", () => {
+  const resources = createHarvesterRuntimeResources()
+  const accountSnapshotManager = {
+    getReadinessSnapshot: () => ({ openOrders: { unownedSymbols: ["ADAUSDT"] } }),
+    hasUnownedOpenOrdersForSymbol: ({ symbol }) => symbol === "ADAUSDT",
+  }
+  const readiness = createHarvesterReadinessInputs({
+    startup: {
+      accountSnapshotManagerRef: { current: accountSnapshotManager },
+      executionRoutes: [{
+        symbol: "ADAUSDT",
+        strategyId: StrategyId.COIN_GRABBER,
+      }],
+      pairs: { ADAUSDT: { externalOrdersPolicy: "block" } },
+      legacyPositionReducerPairs: {},
+      enabledSymbols: ["ADAUSDT"],
+      marketPriceStrategyIds: { ADAUSDT: StrategyId.COIN_GRABBER },
+      marketDataProviderIdentities: {},
+      configurationFingerprint: "fingerprint",
+      requiredCapabilities: [],
+    },
+    portfolio: { accountRuntime: { identity: "scenario-account" } },
+    resources,
+  })
+  assert.equal(readiness.markets.ADAUSDT.route.required, false)
+})
+
 nodeTest("includes LPR-only markets in startup readiness and applies their external-order policy", () => {
   const resources = createHarvesterRuntimeResources()
   resources.tradingEngine = {}
@@ -240,7 +268,7 @@ nodeTest("includes LPR-only markets in startup readiness and applies their exter
       pairs: {},
       enabledSymbols: ["ADAUSDT"],
       marketPriceStrategyIds: {
-        ADAUSDT: "legacy-position-reducer",
+        ADAUSDT: StrategyId.LEGACY_POSITION_REDUCER,
       },
       marketDataProviderIdentities: {
         ADAUSDT: "lpr-provider",
