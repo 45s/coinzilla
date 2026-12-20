@@ -29,9 +29,6 @@ function validateSymbols({ symbols } = {}) {
 }
 
 function validateProviderIdentity({ providerIdentity } = {}) {
-  if (providerIdentity?.providerType !== "binance") {
-    throw new TypeError("Account history synchronization currently supports Binance only")
-  }
   for (const field of ["providerInstanceId", "providerType", "accountId"]) {
     requireIdentifier({
       value: providerIdentity[field],
@@ -100,11 +97,11 @@ export function validateOptions(input) {
 export function requireNumericCursor({ value, field, symbol }) {
   const text = String(value)
   if (!/^\d+$/.test(text)) {
-    throw new TypeError(`Binance ${field} is invalid for ${symbol}`)
+    throw new TypeError(`Broker ${field} is invalid for ${symbol}`)
   }
   const cursor = Number(text)
   if (!Number.isSafeInteger(cursor) || cursor < 0) {
-    throw new RangeError(`Binance ${field} exceeds the safe pagination range for ${symbol}`)
+    throw new RangeError(`Broker ${field} exceeds the safe pagination range for ${symbol}`)
   }
   return cursor
 }
@@ -115,12 +112,12 @@ export function validatePage({ result, symbol, limit, historyType }) {
     const details = providerErrors.map((error) => error?.message ?? String(error)).join("; ")
     const [providerError] = providerErrors
     throw new Error(
-      `Unable to fetch Binance ${historyType} history for ${symbol}${details ? `: ${details}` : ""}`,
+      `Unable to fetch broker ${historyType} history for ${symbol}${details ? `: ${details}` : ""}`,
       { cause: providerError },
     )
   }
   if (result.data.length > limit) {
-    throw new Error(`Binance ${historyType} history exceeded the requested page size for ${symbol}`)
+    throw new Error(`Broker ${historyType} history exceeded the requested page size for ${symbol}`)
   }
   return result.data
 }
