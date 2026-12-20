@@ -100,74 +100,66 @@ it("supports local SQLite Trading History independently when MongoDB Ledger is d
   assert.deepEqual(coordinator.stores.map((store) => store.name), ["sqlite"])
 })
 
-it("copies an existing position into a returning store before an unverified rebuild is finalized", async () => {
-  const mongoDatabase = createDatabase()
-  const sqliteDatabase = createDatabase()
-  const mongoRepositories = createLedgerHistoryRepositories({ database: mongoDatabase })
-  const providerIdentity = {
+function createPendingOrderData() {
+  return {
     providerType: "binance",
     providerInstanceId: "binance-primary",
     accountId: "account-one",
-  }
-  const scope = { environment: "testnet",
-providerIdentity }
-  const pendingOrderData = {
-      providerType: "binance",
-      providerInstanceId: "binance-primary",
-      accountId: "account-one",
-      clientOrderId: "client-77",
-      market: {
-        id: "binance:DOGEUSDT",
-        venue: "binance",
-        symbol: "DOGEUSDT",
-        baseAsset: { id: "doge",
-code: "DOGE" },
-        quoteAsset: { id: "usdt",
-code: "USDT" },
-      },
+    clientOrderId: "client-77",
+    market: {
+      id: "binance:DOGEUSDT",
+      venue: "binance",
       symbol: "DOGEUSDT",
-      side: "BUY",
-      type: "LIMIT",
-      status: "NEW",
-      quantity: "5",
-      originalQuantity: "5",
-      executedQuantity: "0",
-      remainingQuantity: "5",
-      brokerOrderId: "77",
-      createdAt: Date.parse("2026-12-19T02:56:00.000Z"),
+      baseAsset: {
+        id: "doge",
+        code: "DOGE",
+      },
+      quoteAsset: {
+        id: "usdt",
+        code: "USDT",
+      },
+    },
+    symbol: "DOGEUSDT",
+    side: "BUY",
+    type: "LIMIT",
+    status: "NEW",
+    quantity: "5",
+    originalQuantity: "5",
+    executedQuantity: "0",
+    remainingQuantity: "5",
+    brokerOrderId: "77",
+    createdAt: Date.parse("2026-12-19T02:56:00.000Z"),
   }
-  const pendingOrder = createOrderHistoryRecord({
-    order: pendingOrderData,
+}
+
+function createPendingOrderSnapshot({ order, eventId, timestamp } = {}) {
+  return createOrderHistoryRecord({
+    order,
     sourceEvent: {
-      id: "event-77",
+      id: eventId,
       name: "order.updated",
       source: "broker-history",
-      timestamp: "2026-12-19T02:58:00.000Z",
+      timestamp,
     },
     environment: "testnet",
     includeUnfilled: true,
   })
-  await mongoRepositories.orderRepository.upsertHistorical(pendingOrder)
-  const market = {
-    id: "binance:DOGEUSDT",
-    venue: "binance",
-    symbol: "DOGEUSDT",
-    baseAsset: { id: "doge",
-code: "DOGE" },
-    quoteAsset: { id: "usdt",
-code: "USDT" },
-  }
+}
+
+async function seedExistingMongoPosition({ database, scope, providerIdentity, market } = {}) {
   const id = createHash("sha256").update(`ledger-position:${JSON.stringify([
-    "testnet", "binance", "binance-primary", "account-one", market.id,
+    "testnet",
+    providerIdentity.providerType,
+    providerIdentity.providerInstanceId,
+    providerIdentity.accountId,
+    market.id,
   ])}`).digest("hex")
-  await mongoDatabase.create({
+  await database.create({
     collection: "ledger_positions",
     record: {
       id,
       ...scope,
-      providerType: providerIdentity.providerType,
-      providerInstanceId: providerIdentity.providerInstanceId,
-      accountId: providerIdentity.accountId,
+      ...providerIdentity,
       market,
       marketId: market.id,
       symbol: market.symbol,
@@ -190,34 +182,81 @@ code: "USDT" },
       updatedAt: "2026-12-19T03:00:00.000Z",
     },
   })
-  const sqliteRepositories = createLedgerHistoryRepositories({ database: sqliteDatabase })
-  const stalePendingOrder = createOrderHistoryRecord({
-    order: pendingOrderData,
-    sourceEvent: {
-      id: "event-76",
-      name: "order.updated",
-      source: "broker-history",
-      timestamp: "2026-12-19T02:57:00.000Z",
-    },
-    environment: "testnet",
-    includeUnfilled: true,
-  })
-  await sqliteRepositories.orderRepository.upsertHistorical({ record: stalePendingOrder })
-  const coordinator = createLedgerStoreCoordinator({
+}
+
+function createReturningStoreCoordinator({ mongoDatabase, sqliteDatabase, mongoRepositories } = {}) {
+  return createLedgerStoreCoordinator({
     ledgerPersistence: {
       available: true,
       ...mongoRepositories,
-      executionRepository: createLedgerExecutionRepository({ database: mongoDatabase }),
+      executionRepository: createLedgerExecutionRepository({
+        database: mongoDatabase,
+      }),
       async getStorageStatus() {
-        return { state: "connected",
-configured: true,
-provider: "mongodb" }
+        return {
+          state: "connected",
+          configured: true,
+          provider: "mongodb",
+        }
       },
     },
-    orderHistoryPersistence: { database: sqliteDatabase,
-databaseName: "harvester.db" },
+    orderHistoryPersistence: {
+      database: sqliteDatabase,
+      databaseName: "harvester.db",
+    },
     requiredStores: ["mongodb", "sqlite"],
   })
+}
+
+async function createReturningStoreFixture() {
+  const mongoDatabase = createDatabase()
+  const sqliteDatabase = createDatabase()
+  const mongoRepositories = createLedgerHistoryRepositories({
+    database: mongoDatabase,
+  })
+  const providerIdentity = {
+    providerType: "binance",
+    providerInstanceId: "binance-primary",
+    accountId: "account-one",
+  }
+  const scope = {
+    environment: "testnet",
+    providerIdentity,
+  }
+  const pendingOrderData = createPendingOrderData()
+  await mongoRepositories.orderRepository.upsertHistorical(createPendingOrderSnapshot({
+    order: pendingOrderData,
+    eventId: "event-77",
+    timestamp: "2026-12-19T02:58:00.000Z",
+  }))
+  const market = pendingOrderData.market
+  await seedExistingMongoPosition({
+    database: mongoDatabase,
+    scope,
+    providerIdentity,
+    market,
+  })
+  const sqliteRepositories = createLedgerHistoryRepositories({
+    database: sqliteDatabase,
+  })
+  await sqliteRepositories.orderRepository.upsertHistorical(createPendingOrderSnapshot({
+    order: pendingOrderData,
+    eventId: "event-76",
+    timestamp: "2026-12-19T02:57:00.000Z",
+  }))
+  return {
+    coordinator: createReturningStoreCoordinator({
+      mongoDatabase,
+      sqliteDatabase,
+      mongoRepositories,
+    }),
+    sqliteDatabase,
+    scope,
+  }
+}
+
+it("copies an existing position into a returning store before an unverified rebuild is finalized", async () => {
+  const { coordinator, sqliteDatabase, scope } = await createReturningStoreFixture()
   await coordinator.cursorRepository.beginHistoryReconciliation({
     ...scope,
     symbol: "DOGEUSDT",
@@ -231,13 +270,18 @@ databaseName: "harvester.db" },
   const convergence = await coordinator.getProjectionConvergence(scope)
   assert.equal(convergence.state, "converged")
   assert.deepEqual(convergence.stores, {
-    mongodb: { positions: 1,
-pendingOrders: 1 },
-    sqlite: { positions: 1,
-pendingOrders: 1 },
+    mongodb: {
+      positions: 1,
+      pendingOrders: 1,
+    },
+    sqlite: {
+      positions: 1,
+      pendingOrders: 1,
+    },
   })
-  assert.equal(sqliteDatabase.collections.get("ledger_orders").size, 1, "A returning store must receive unresolved orders before the rebuild checkpoint is reset.")
-  const [restoredPendingOrder] = [...sqliteDatabase.collections.get("ledger_orders").values()]
+  const sqliteOrders = sqliteDatabase.collections.get("ledger_orders")
+  assert.equal(sqliteOrders.size, 1, "A returning store must receive unresolved orders before the rebuild checkpoint is reset.")
+  const [restoredPendingOrder] = [...sqliteOrders.values()]
   assert.equal(restoredPendingOrder.lastSourceEventId, "event-77", "The newest broker order snapshot must win when stores previously diverged.")
   const sqlitePositions = await coordinator.stores.find((store) => store.name === "sqlite").positionRepository.listPositions({ scope })
   assert.equal(sqlitePositions[0].summary.totalBoughtQuantity, "5", "A returning/lagging store must be seeded from the most advanced consistent projection before rebuilding.")
