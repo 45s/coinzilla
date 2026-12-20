@@ -35,7 +35,7 @@ test('reports successful Binance TESTNET startup without claiming a workflow ran
     system: (message) => messages.push(['system', message]),
   };
 
-  let localHistoryPersistencePrepared = false
+  let localHistoryPersistencePrepared = false;
   await runMain({
     createJournalService: disabledJournalService,
     loadConfig: async () => ({
@@ -48,29 +48,32 @@ test('reports successful Binance TESTNET startup without claiming a workflow ran
       },
     }),
     prepareOrderHistoryPersistence: async () => {
-      localHistoryPersistencePrepared = true
+      localHistoryPersistencePrepared = true;
       return {
         available: true,
-        state: "connected",
-        provider: "sqlite",
+        state: 'connected',
+        provider: 'sqlite',
         close: async () => ({
           ok: true,
           closed: true,
         }),
-      }
+      };
     },
     start: async () => ({
       connected: true,
-      brokerName: "binance",
+      brokerName: 'binance',
       tradingEnabled: true,
-      strategyMode: "conservative",
+      strategyMode: 'conservative',
       subscriptions: [],
     }),
     logger,
-  })
+  });
 
-  assert.equal(localHistoryPersistencePrepared, true,
-    "The test must exercise an enabled local history profile rather than the disabled-by-configuration path.")
+  assert.equal(
+    localHistoryPersistencePrepared,
+    true,
+    'The test must exercise an enabled local history profile rather than the disabled-by-configuration path.',
+  );
   assert.deepEqual(messages, [
     [
       'system',
