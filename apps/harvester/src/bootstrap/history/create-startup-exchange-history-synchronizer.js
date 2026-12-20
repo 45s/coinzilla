@@ -1,6 +1,3 @@
-import { createLedgerStoreCoordinator as createLedgerStoreCoordinatorDefault } from "../../ledger/infrastructure/ledger-store-coordinator.js"
-import { resolveRequiredLedgerStores } from "../../ledger/infrastructure/resolve-required-ledger-stores.js"
-import { createLedgerSynchronization as createLedgerSynchronizationDefault } from "../../ledger/use-cases/synchronize-ledger.js"
 
 function shouldSynchronizeStartupHistory({ symbols } = {}) {
   return Array.isArray(symbols) && symbols.length > 0
@@ -102,8 +99,8 @@ function createUnexpectedStartupHistoryError({ error, symbols } = {}) {
 }
 
 export function createStartupExchangeHistorySynchronizer({
-  createLedgerStoreCoordinator = createLedgerStoreCoordinatorDefault,
-  createLedgerSynchronization = createLedgerSynchronizationDefault,
+  createLedgerStoreCoordinator,
+  createLedgerSynchronization,
 } = {}) {
   return async function synchronizeStartupExchangeHistory({ startup, portfolio, resources } = {}) {
     const identity = startup.providerIdentity ?? portfolio.accountRuntime.identity
@@ -111,11 +108,10 @@ export function createStartupExchangeHistorySynchronizer({
     if (!shouldSynchronizeStartupHistory({ symbols })) {
       return
     }
-    const requiredStores = startup.requiredLedgerStores ?? resolveRequiredLedgerStores({
-      appConfig: startup.appConfig,
-      persistenceConfig: startup.persistenceConfig,
-    })
-    if (requiredStores.length === 0) {
+    const requiredStores = startup.requiredLedgerStores
+    const coordinatorFactory = createLedgerStoreCoordinator ?? startup.createLedgerStoreCoordinator
+    const synchronizationFactory = createLedgerSynchronization ?? startup.createLedgerSynchronization
+    if (!Array.isArray(requiredStores) || requiredStores.length === 0) {
       logHistorySyncSkipped({
         startup,
         identity,
@@ -123,7 +119,15 @@ export function createStartupExchangeHistorySynchronizer({
       })
       return
     }
-    const storeCoordinator = createLedgerStoreCoordinator({
+    if (typeof coordinatorFactory !== "function" || typeof synchronizationFactory !== "function") {
+      logHistorySyncSkipped({
+        startup,
+        identity,
+        reason: "Ledger persistence adapters are unavailable in this runtime",
+      })
+      return
+    }
+    const storeCoordinator = coordinatorFactory({
       ledgerPersistence: startup.ledgerPersistence,
       orderHistoryPersistence: startup.orderHistoryPersistence,
       requiredStores,
@@ -138,7 +142,7 @@ export function createStartupExchangeHistorySynchronizer({
       })
       return
     }
-    const synchronization = createLedgerSynchronization({
+    const synchronization = synchronizationFactory({
       executionRepository: storeCoordinator.executionRepository,
       orderRepository: storeCoordinator.orderRepository,
       cursorRepository: storeCoordinator.cursorRepository,
