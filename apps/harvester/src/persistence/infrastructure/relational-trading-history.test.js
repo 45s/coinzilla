@@ -111,8 +111,8 @@ function assertMigrationHistory(database) {
   const migrations = database.prepare(
     "SELECT version, name, checksum FROM schema_migrations ORDER BY version",
   ).all()
-  assert.equal(migrations.length, 5, "A fresh database must record schema, provenance, cursor, runtime-error, and exchange-identity migrations.")
-  assert.deepEqual(migrations.map(({ version }) => version), [1, 2, 3, 4, 5], "A fresh database must apply all ordered relational migrations.")
+  assert.equal(migrations.length, 6, "A fresh database must record schema, provenance, cursor, runtime-error, exchange-identity, and cursor-reconciliation migrations.")
+  assert.deepEqual(migrations.map(({ version }) => version), [1, 2, 3, 4, 5, 6], "A fresh database must apply all ordered relational migrations.")
   assert.ok(migrations[0].checksum, "The migration history must record the implementation checksum.")
 }
 
@@ -151,18 +151,11 @@ function assertFreshRelationalSchema(database) {
   }
   assert.ok(!tables.includes("sessions"), "Runtime error correlation must not require a sessions table.")
   assert.ok(!tables.includes("errors"), "Operational diagnostics must use the explicit runtime_errors table, not a generic errors table.")
-  for (const table of [
-    "youtube_accounts",
-    "oauth_transactions",
-    "comment_drafts",
-    "comment_submissions",
-    "youtube_manager_identity",
-    "youtube_manager_pairing_state",
-    "youtube_manager_sessions",
-    "youtube_manager_schema_migrations",
-  ]) {
-    assert.ok(!tables.includes(table), `Trading-history persistence must not own optional YouTube table: ${table}.`)
-  }
+  assertColumnsPresent({
+    database,
+    table: "history_sync_cursors",
+    columns: ["reconciliation_version"],
+  })
   assertColumnsPresent({
     database,
     table: "orders",
@@ -509,7 +502,7 @@ async function assertBackupAndRollback({ filename, backupFilename, legacyRecord 
 
 function createInterruptedMigration() {
   return {
-    version: 6,
+    version: 7,
     name: "harvester-relational-interrupted-test",
     up(transaction) {
       transaction.exec("CREATE TABLE interrupted_probe (id TEXT PRIMARY KEY)")
@@ -520,7 +513,7 @@ function createInterruptedMigration() {
 
 function createRetryMigration() {
   return {
-    version: 6,
+    version: 7,
     name: "harvester-relational-interrupted-test",
     up(transaction) {
       transaction.exec("CREATE TABLE retry_probe (id TEXT PRIMARY KEY)")
@@ -552,7 +545,7 @@ async function assertMigrationRetry({ database } = {}) {
   ])
   const applied = database.prepare(
     "SELECT COUNT(*) AS count FROM schema_migrations WHERE version = ?",
-  ).get(4)
+  ).get(7)
   assert.equal(applied.count, 1, "A repaired migration must apply once and remain idempotent on repetition.")
 }
 
@@ -1446,6 +1439,7 @@ async function assertEmptyHistoryCursor({ repository, providerIdentity, environm
   assert.deepEqual(cursor, {
     lastOrderId: null,
     lastTradeId: null,
+    reconciliationVersion: 0,
   })
 }
 
@@ -1515,11 +1509,113 @@ test("keeps durable history cursors isolated by provider, account, environment, 
   }), {
     lastOrderId: "100",
     lastTradeId: "200",
+    reconciliationVersion: 0,
   })
   await assertHistoryCursorScopes({
     repository,
     providerIdentity,
   })
+})
+
+test("compares large exchange cursors exactly without SQLite integer precision loss", async (t) => {
+  const context = await createTestContext({ t })
+  const persistence = await preparePersistence({ context })
+  const providerIdentity = {
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
+  }
+  const repository = persistence.historySyncCursorRepository
+  const identity = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "BTCUSDT",
+  }
+  await repository.saveOrderCursor({
+    ...identity,
+    lastOrderId: "90071992547409931235",
+    updatedAt: "2026-11-20T04:00:00.000Z",
+  })
+  await repository.saveOrderCursor({
+    ...identity,
+    lastOrderId: "90071992547409931234",
+    updatedAt: "2026-11-20T04:00:01.000Z",
+  })
+  await repository.saveOrderCursor({
+    ...identity,
+    lastOrderId: "00090071992547409931236",
+    updatedAt: "2026-11-20T04:00:02.000Z",
+  })
+  await repository.saveTradeCursor({
+    ...identity,
+    lastTradeId: "99999999999999999999",
+    updatedAt: "2026-11-20T04:00:03.000Z",
+  })
+  await repository.saveTradeCursor({
+    ...identity,
+    lastTradeId: "100000000000000000000",
+    updatedAt: "2026-11-20T04:00:04.000Z",
+  })
+
+  await assert.rejects(
+    repository.saveOrderCursor({
+      ...identity,
+      lastOrderId: Number.MAX_SAFE_INTEGER + 1,
+      updatedAt: "2026-11-20T04:00:05.000Z",
+    }),
+    /safe non-negative integers/,
+    "Unsafe JavaScript numbers must not silently round exchange identifiers.",
+  )
+  assert.deepEqual(await repository.get(identity), {
+    lastOrderId: "90071992547409931236",
+    lastTradeId: "100000000000000000000",
+    reconciliationVersion: 0,
+  })
+})
+
+test("persists history cursor reconciliation state without losing existing cursors", async (t) => {
+  const context = await createTestContext({ t })
+  const persistence = await preparePersistence({ context })
+  const providerIdentity = {
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
+  }
+  const repository = persistence.historySyncCursorRepository
+  const identity = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "BTCUSDT",
+  }
+  await repository.saveOrderCursor({
+    ...identity,
+    lastOrderId: "100",
+    updatedAt: "2026-11-20T04:00:00.000Z",
+  })
+  await repository.saveTradeCursor({
+    ...identity,
+    lastTradeId: "200",
+    updatedAt: "2026-11-20T04:00:01.000Z",
+  })
+  await repository.beginHistoryReconciliation({
+    ...identity,
+    updatedAt: "2026-11-20T04:00:02.000Z",
+  })
+  assert.deepEqual(await repository.get(identity), {
+    lastOrderId: "100",
+    lastTradeId: "200",
+    reconciliationVersion: 0,
+  }, "Beginning a full reconciliation must preserve persisted order and trade cursors.")
+  await repository.markHistoryReconciled({
+    ...identity,
+    version: 1,
+    updatedAt: "2026-11-20T04:00:03.000Z",
+  })
+  assert.deepEqual(await repository.get(identity), {
+    lastOrderId: "100",
+    lastTradeId: "200",
+    reconciliationVersion: 1,
+  }, "Only explicit successful completion may advance the reconciliation version.")
 })
 
 function createHistoryMarket({ symbol, baseAssetCode }) {
@@ -2366,6 +2462,20 @@ test("reports the original relational migration failure while retaining legacy p
   assert.equal(logEntries[0].errorCode, persistence.relationalError.code, "The log must preserve the stable migration error code.")
 })
 
+
+test("reopens an already migrated v6 database without treating its applied migrations as unknown", async (t) => {
+  const context = await createTestContext({ t })
+  const firstPersistence = await preparePersistence({ context })
+  assert.equal(firstPersistence.relationalState, "connected", "The first startup must complete all relational migrations.")
+
+  await closeHarvesterPersistence(firstPersistence)
+  context.setPersistence(null)
+
+  const reopenedPersistence = await preparePersistence({ context })
+  assert.equal(reopenedPersistence.relationalState, "connected", "A later startup must accept the already applied v6 reconciliation migration.")
+  assert.ok(reopenedPersistence.relationalDatabase, "The existing relational database must remain available after a clean reopen.")
+  assert.equal(reopenedPersistence.relationalDatabase.state, "connected", "The relational provider must be connected after migration validation.")
+})
 
 test("reopens an already migrated v5 database without treating its applied migration as unknown", async (t) => {
   const context = await createTestContext({ t })

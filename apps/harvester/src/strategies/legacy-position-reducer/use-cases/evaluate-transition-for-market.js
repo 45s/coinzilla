@@ -10,36 +10,39 @@ function shouldEvaluateLegacyPositionReducerTransition({
     options.shutdownRecoveryOnly !== true
 }
 
-function logLegacyPositionReducerEvaluationStarted({ logger, symbol } = {}) {
+function logLegacyPositionReducerEvaluationStarted({ logger, symbol, marketEventId } = {}) {
   logger?.debug?.({
     message: "Harvester Legacy Position Reducer evaluation started",
+    strategyId: "legacy-position-reducer",
     symbol,
+    marketEventId,
   })
 }
 
-function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result } = {}) {
+function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {
   const decision = result.data?.decision
   logger?.debug?.({
     message: "Harvester Legacy Position Reducer evaluation completed",
+    strategyId: "legacy-position-reducer",
     symbol,
+    marketEventId,
     outcome: decision?.outcome ?? (result.data?.skipped === true ? "SKIPPED" : "COMPLETED"),
-    reasonCode: decision?.reasonCode,
+    reasonCode: decision?.reasonCode ?? result.data?.reasonCode ?? result.data?.reason,
     explanation: decision?.explanation,
   })
 }
 
-function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error } = {}) {
+function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error, marketEventId } = {}) {
   logger?.error?.({
     message: "Harvester Legacy Position Reducer evaluation failed",
+    strategyId: "legacy-position-reducer",
     symbol,
+    marketEventId,
     error,
   })
 }
 
 function combineStrategyTransitionResults({ conservativeResult, legacyPositionReducerResult } = {}) {
-  if (legacyPositionReducerResult.data?.skipped === true) {
-    return conservativeResult
-  }
   if (conservativeResult?.ok !== true) {
     return conservativeResult
   }
@@ -88,11 +91,13 @@ function handleLegacyPositionReducerTransitionResult({
   legacyPositionReducerResult,
   logger,
   symbol,
+  marketEventId,
 } = {}) {
   if (legacyPositionReducerResult?.ok !== true) {
     logLegacyPositionReducerEvaluationFailed({
       logger,
       symbol,
+      marketEventId,
       error: legacyPositionReducerResult?.errors?.[0],
     })
     return legacyPositionReducerResult
@@ -100,6 +105,7 @@ function handleLegacyPositionReducerTransitionResult({
   logLegacyPositionReducerEvaluationCompleted({
     logger,
     symbol,
+    marketEventId,
     result: legacyPositionReducerResult,
   })
   return combineStrategyTransitionResults({
@@ -121,9 +127,11 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
   }
   const { symbol } = options
   const logger = dependencies.legacyPositionReducerLogger ?? dependencies.logger
+  const marketEventId = dependencies.state?.marketPriceEventIds?.get(symbol) ?? null
   logLegacyPositionReducerEvaluationStarted({
     logger,
     symbol,
+    marketEventId,
   })
   try {
     const legacyPositionReducerResult = await runLegacyPositionReducerTransition({
@@ -136,11 +144,13 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
       legacyPositionReducerResult,
       logger,
       symbol,
+      marketEventId,
     })
   } catch (error) {
     logLegacyPositionReducerEvaluationFailed({
       logger,
       symbol,
+      marketEventId,
       error,
     })
     return toResult({ error })

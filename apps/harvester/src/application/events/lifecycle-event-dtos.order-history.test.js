@@ -9,7 +9,9 @@ import {
 } from "@coinzilla/entities"
 import {
   mapOrderCancelFailedData,
+  mapOrderCancellationRequestedData,
   mapOrderCancelledData,
+  mapOrderSubmissionFailedData,
   mapOrderSubmittedData,
   mapOrderUpdatedData,
 } from "./lifecycle-event-dtos.js"
@@ -152,3 +154,34 @@ test("publishes cumulative execution for partially filled cancellation outcomes"
   assert.equal(unknown.data.status, "UNKNOWN", "Unconfirmed cancellation must retain the canonical order status.")
   assert.deepEqual(unknown.data.market, unknownOrder.market.value, "Unconfirmed cancellation evidence must retain canonical market identity.")
 })
+
+test("preserves strategy ownership on failed submission and cancellation request events", () => {
+  const order = createOrder()
+  const submissionFailure = mapOrderSubmissionFailedData({
+    order,
+    ownership,
+    outcome: "REJECTED",
+    error: new Error("broker rejected order"),
+  })
+  const cancellationRequest = mapOrderCancellationRequestedData({
+    order,
+    ownership,
+    reason: "STRATEGY_REPLACEMENT",
+  })
+
+  assert.equal(submissionFailure.ok, true)
+  assert.deepEqual(submissionFailure.data.ownership, {
+    strategyId: "CG_coinGrabber",
+    positionId: "position-001",
+    purpose: "INITIAL_BUY",
+    cycleId: "cycle-001",
+  })
+  assert.equal(cancellationRequest.ok, true)
+  assert.deepEqual(cancellationRequest.data.ownership, {
+    strategyId: "CG_coinGrabber",
+    positionId: "position-001",
+    purpose: "INITIAL_BUY",
+    cycleId: "cycle-001",
+  })
+})
+

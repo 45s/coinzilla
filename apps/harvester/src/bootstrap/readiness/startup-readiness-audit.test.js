@@ -160,3 +160,158 @@ test("creates a stable readiness-blocked error with only safe blocker codes", ()
   assert.equal(error.context.blockerCount, 1, "Only validated blocker codes may be included in error context")
   assert.equal(error.context.blockerCodes, "BROKER_NOT_CONNECTED", "The error must expose only the safe blocker vocabulary")
 })
+
+test("logs per-strategy and strategy-market status with account-wide scope", async () => {
+  const fixture = createReadinessFixture()
+  fixture.report.markets[0].effectiveReadiness = "DEGRADED"
+  fixture.report.markets[0].accountReadiness = {
+    status: "WARNING",
+    blockers: [],
+    warnings: ["ACCOUNT_SNAPSHOT_STALE"],
+  }
+  fixture.report.strategies = [{
+    strategyId: "legacy-position-reducer",
+    configured: "ENABLED",
+    runtime: "INITIALIZED",
+    status: "IDLE",
+    effectiveStatus: "BLOCKED",
+    marketCount: 1,
+    blockers: [],
+    warnings: [],
+    markets: [{
+      strategyId: "legacy-position-reducer",
+      symbol: "BTCUSDT",
+      status: "IDLE",
+      effectiveStatus: "BLOCKED",
+      eventDelivery: {
+        receivedCount: 8,
+        reasonCode: null,
+      },
+      evaluation: {
+        count: 2,
+        reasonCode: null,
+      },
+      decision: {
+        action: "NO_ACTION",
+        reasonCode: "NO_REDUCIBLE_POSITION",
+      },
+      accountReadiness: {
+        status: "BLOCKED",
+        blockers: ["ACCOUNT_SAFETY_HALT_REQUIRED"],
+        warnings: [],
+      },
+    }],
+  }]
+
+  await runHarvesterStartupReadinessAudit({
+    ...fixture,
+    createReadinessReport: () => fixture.report,
+  })
+
+  const strategyLog = fixture.logs.system.find((record) =>
+    record.message === "[HEALTH] Strategy legacy-position-reducer: IDLE")
+  const marketLog = fixture.logs.system.find((record) =>
+    record.message === "[HEALTH] [BLOCKED] legacy-position-reducer/BTCUSDT")
+  assert.ok(strategyLog, "The operator summary must identify the strategy and its idle status.")
+  assert.ok(marketLog, "The operator summary must identify the strategy/market effective status.")
+  assert.equal(marketLog.reasonCode, "NO_REDUCIBLE_POSITION")
+  assert.equal(marketLog.accountScope, "BLOCKED")
+  assert.deepEqual(marketLog.accountBlockers, ["ACCOUNT_SAFETY_HALT_REQUIRED"])
+  const globalMarketLog = fixture.logs.system.find((record) =>
+    record.message === "[HEALTH] [DEGRADED] BTCUSDT")
+  assert.equal(globalMarketLog.accountScope, "WARNING")
+  assert.deepEqual(globalMarketLog.accountWarnings, ["ACCOUNT_SNAPSHOT_STALE"])
+})
+
+function createStrategyMarketReasonFixture({
+  symbol,
+  receivedCount,
+  evaluationReasonCode,
+  eventDeliveryReasonCode,
+} = {}) {
+  return {
+    strategyId: "coin-grabber",
+    symbol,
+    status: "WAITING",
+    eventDelivery: {
+      receivedCount,
+      reasonCode: eventDeliveryReasonCode,
+    },
+    evaluation: {
+      count: receivedCount,
+      reasonCode: evaluationReasonCode,
+    },
+    decision: {
+      action: null,
+      reasonCode: null,
+    },
+  }
+}
+
+function assertStrategyMarketReasonFallbacks({ logs } = {}) {
+  const marketLog = logs.system.find((record) =>
+    record.message === "[HEALTH] [WAITING] coin-grabber/BTCUSDT")
+  assert.ok(marketLog)
+  assert.equal(marketLog.reasonCode, "MARKET_EVENT_NOT_RECEIVED")
+  const evaluationLog = logs.system.find((record) =>
+    record.message === "[HEALTH] [WAITING] coin-grabber/ETHUSDT")
+  assert.ok(evaluationLog)
+  assert.equal(evaluationLog.reasonCode, "EVALUATION_WAITING")
+  assert.equal(evaluationLog.effectiveStatus, "WAITING")
+  assert.equal(evaluationLog.accountScope, "NOT_REPORTED")
+}
+
+test("falls back to event-delivery reason when strategy decision and evaluation have none", async () => {
+  const fixture = createReadinessFixture()
+  fixture.report.strategies = [{
+    strategyId: "coin-grabber",
+    configured: "ENABLED",
+    runtime: "INITIALIZED",
+    status: "WAITING",
+    effectiveStatus: "WAITING",
+    marketCount: 2,
+    blockers: [],
+    warnings: [],
+    markets: [
+      createStrategyMarketReasonFixture({
+        symbol: "BTCUSDT",
+        receivedCount: 0,
+        eventDeliveryReasonCode: "MARKET_EVENT_NOT_RECEIVED",
+      }),
+      createStrategyMarketReasonFixture({
+        symbol: "ETHUSDT",
+        receivedCount: 1,
+        eventDeliveryReasonCode: "MARKET_EVENT_NOT_RECEIVED",
+        evaluationReasonCode: "EVALUATION_WAITING",
+      }),
+    ],
+  }]
+
+  await runHarvesterStartupReadinessAudit({
+    ...fixture,
+    createReadinessReport: () => fixture.report,
+  })
+  assertStrategyMarketReasonFallbacks({ logs: fixture.logs })
+})
+
+test("uses the information logger when no system logger or market snapshot provider exists", async () => {
+  const fixture = createReadinessFixture()
+  const infoLogs = []
+  fixture.startup.logger = {
+    info: (record) => infoLogs.push(record),
+    warn: () => {},
+    error: () => {},
+  }
+  fixture.resources.tradingEngine = {}
+  let reportInput
+  await runHarvesterStartupReadinessAudit({
+    ...fixture,
+    createReadinessReport: (input) => {
+      reportInput = input
+      return fixture.report
+    },
+  })
+  assert.equal(reportInput.readinessInputs.marketSnapshotAvailable, false)
+  assert.deepEqual(reportInput.markets, [])
+  assert.ok(infoLogs.some((record) => record.message === "[HEALTH] Result: READY"))
+})
