@@ -29,13 +29,17 @@ function createShutdownRecoveryHarness({ stopping = true } = {}) {
 }
 
 
-function createOwnedRecoveryCoverageState(activeOrders) {
+function createOwnedRecoveryCoverageState(activeOrders, {
+  positionId = "cg-position",
+  ownershipPositionId = "cg-position",
+  cycleId = "cg-cycle",
+} = {}) {
   const ownershipByClientId = new Map([
     ["cg-recovery-sell", {
       strategyId: StrategyId.COIN_GRABBER,
       purpose: "RECOVERY_SELL",
-      positionId: "cg-position",
-      cycleId: "cg-cycle",
+      positionId: ownershipPositionId,
+      cycleId,
     }],
     ["lpr-recovery-sell", {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
@@ -48,7 +52,7 @@ function createOwnedRecoveryCoverageState(activeOrders) {
     cancel: [],
   }
   const position = {
-    positionId: "cg-position",
+    positionId,
     quantity: { amount: "10" },
     spent: { amount: "100" },
   }
@@ -74,8 +78,15 @@ function createOwnedRecoveryCoverageState(activeOrders) {
 function createOwnedRecoveryCoverageHarness({
   activeOrders = [],
   cancelAndReconcileRecoverySells = async () => ({ ok: true }),
+  positionId,
+  ownershipPositionId,
+  cycleId,
 } = {}) {
-  const { calls, position, state } = createOwnedRecoveryCoverageState(activeOrders)
+  const { calls, position, state } = createOwnedRecoveryCoverageState(activeOrders, {
+    positionId,
+    ownershipPositionId,
+    cycleId,
+  })
   const workflow = createShutdownRecoveryWorkflow({
     runTransition: async ({ task }) => task(),
     isStopping: () => true,
@@ -116,6 +127,8 @@ function createOwnedRecoveryCoverageHarness({
   })
   return {
     calls,
+    position,
+    state,
     workflow,
   }
 }
@@ -166,6 +179,31 @@ nodeTest("audits an explicitly empty market scope without inventing Recovery SEL
   assert.deepEqual(result.data.symbols, [], "The audit must preserve the exact requested market scope")
 })
 
+
+nodeTest("rejects a Conservative Recovery SELL owned by a different Position", async () => {
+  const harness = createOwnedRecoveryCoverageHarness({
+    activeOrders: [
+      createRecoverySellOrder({
+        clientOrderId: "cg-recovery-sell",
+        brokerOrderId: "exchange-cg-recovery-sell",
+        remainingQuantity: "9",
+      }),
+    ],
+    ownershipPositionId: "stale-position",
+  })
+
+  const result = await harness.workflow.auditShutdownRecoverySellCoverage({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true, "A failed coverage proof should be returned as an explicit finding.")
+  assert.equal(result.data.covered, false, "A Recovery SELL from another Position must not cover current inventory.")
+  assert.equal(
+    result.data.findings[0].reason,
+    "RECOVERY_SELL_OWNERSHIP_UNVERIFIED",
+    "The mismatch must be reported as an ownership failure rather than a price or quantity mismatch.",
+  )
+})
 
 nodeTest("audits only Conservative-owned Recovery SELLs when another strategy has a resting SELL", async () => {
   const harness = createOwnedRecoveryCoverageHarness({
