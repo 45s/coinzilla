@@ -187,7 +187,6 @@ async function initializeYoutubeManagerApplication({ config, database } = {}) {
     }),
   )
   return {
-    application,
     requestHandler,
   }
 }
@@ -205,16 +204,11 @@ export async function createYoutubeManagerFeature({ env = process.env } = {}) {
     throw new TypeError("YOUTUBE_MANAGER_PAIRING_CODE is required to initialize the local YouTube Manager.")
   }
   const database = await createYoutubeManagerDatabase({ env })
-  let application
   try {
-    const {
-      application: initializedApplication,
-      requestHandler,
-    } = await initializeYoutubeManagerApplication({
+    const { requestHandler } = await initializeYoutubeManagerApplication({
       config,
       database,
     })
-    application = initializedApplication
     return Object.freeze({
       requestHandler,
       close: () => closeYoutubeManagerResources({ database }),
