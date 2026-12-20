@@ -471,7 +471,7 @@ function canReproveAfterOwnedOrderSweep(result) {
     return true
   }
   return blockerCodes.every((code) =>
-    /OWNED.*ORDER|ORDER.*(CANCEL|RECONCIL|TERMINAL|STATE)|CANCEL|RECONCIL|TERMINAL|LATE_BUY_FILL|RECOVERY_SELL_COVERAGE|SELL_COVERAGE/.test(code))
+    /OWNED.*ORDER|ORDER.*(CANCEL|RECONCIL|TERMINAL|STATE)|CANCEL|RECONCIL|TERMINAL|LATE_BUY_FILL|RECOVERY_SELL_COVERAGE|SELL_COVERAGE|LEGACY_POSITION_REDUCER_SHUTDOWN/.test(code))
 }
 
 function assertStrategyShutdownParticipants(context) {
