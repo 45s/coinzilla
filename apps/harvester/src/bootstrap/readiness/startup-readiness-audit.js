@@ -37,71 +37,72 @@ function logHarvesterReadinessCheck({ logger, check, symbol } = {}) {
   })
 }
 
-function logHarvesterReadinessReport({ logger, report } = {}) {
-  const summaryWriter = logger.system ?? logger.info
-  summaryWriter?.call(logger, {
-    message: "[HARVESTER] Startup Preflight Summary — readiness audit",
-    component: "harvester-startup-readiness",
-    observedAt: report.observedAt,
-  })
-  for (const check of report.checks) {
+function logMarketReadiness({ logger, summaryWriter, market } = {}) {
+  for (const check of market.checks) {
     logHarvesterReadinessCheck({
       logger,
       check,
+      symbol: market.symbol,
     })
   }
-  for (const market of report.markets) {
-    for (const check of market.checks) {
-      logHarvesterReadinessCheck({
-        logger,
-        check,
-        symbol: market.symbol,
-      })
-    }
-    summaryWriter?.call(logger, {
-      message: `[HEALTH] [${market.effectiveReadiness ?? market.readiness}] ${market.symbol}`,
-      component: "harvester-startup-readiness",
-      marketReadiness: market.readiness,
-      effectiveReadiness: market.effectiveReadiness ?? market.readiness,
-      accountScope: market.accountReadiness?.status ?? "NOT_REPORTED",
-      accountBlockers: market.accountReadiness?.blockers ?? [],
-      accountWarnings: market.accountReadiness?.warnings ?? [],
-      blockers: market.blockers,
-      warnings: market.warnings,
+  summaryWriter?.call(logger, {
+    message: `[HEALTH] [${market.effectiveReadiness ?? market.readiness}] ${market.symbol}`,
+    component: "harvester-startup-readiness",
+    marketReadiness: market.readiness,
+    effectiveReadiness: market.effectiveReadiness ?? market.readiness,
+    accountScope: market.accountReadiness?.status ?? "NOT_REPORTED",
+    accountBlockers: market.accountReadiness?.blockers ?? [],
+    accountWarnings: market.accountReadiness?.warnings ?? [],
+    blockers: market.blockers,
+    warnings: market.warnings,
+  })
+}
+
+function logStrategyReadiness({ logger, summaryWriter, strategy } = {}) {
+  summaryWriter?.call(logger, {
+    message: `[HEALTH] Strategy ${strategy.strategyId}: ${strategy.status}`,
+    component: "harvester-startup-readiness",
+    strategyId: strategy.strategyId,
+    status: strategy.status,
+    effectiveStatus: strategy.effectiveStatus,
+    configured: strategy.configured,
+    runtime: strategy.runtime,
+    marketCount: strategy.marketCount,
+    blockers: strategy.blockers,
+    warnings: strategy.warnings,
+  })
+  for (const market of strategy.markets) {
+    logStrategyMarketReadiness({
+      logger,
+      summaryWriter,
+      strategy,
+      market,
     })
   }
-  for (const strategy of report.strategies ?? []) {
-    summaryWriter?.call(logger, {
-      message: `[HEALTH] Strategy ${strategy.strategyId}: ${strategy.status}`,
-      component: "harvester-startup-readiness",
-      strategyId: strategy.strategyId,
-      status: strategy.status,
-      effectiveStatus: strategy.effectiveStatus,
-      configured: strategy.configured,
-      runtime: strategy.runtime,
-      marketCount: strategy.marketCount,
-      blockers: strategy.blockers,
-      warnings: strategy.warnings,
-    })
-    for (const market of strategy.markets) {
-      summaryWriter?.call(logger, {
-        message: `[HEALTH] [${market.effectiveStatus ?? market.status}] ${strategy.strategyId}/${market.symbol}`,
-        component: "harvester-startup-readiness",
-        strategyId: strategy.strategyId,
-        symbol: market.symbol,
-        status: market.status,
-        effectiveStatus: market.effectiveStatus ?? market.status,
-        receivedCount: market.eventDelivery.receivedCount,
-        evaluationCount: market.evaluation.count,
-        action: market.decision.action,
-        reasonCode: market.decision.reasonCode ?? market.evaluation.reasonCode ??
-          market.eventDelivery.reasonCode,
-        accountScope: market.accountReadiness?.status ?? "NOT_REPORTED",
-        accountBlockers: market.accountReadiness?.blockers ?? [],
-        accountWarnings: market.accountReadiness?.warnings ?? [],
-      })
-    }
-  }
+}
+
+function logStrategyMarketReadiness({ logger, summaryWriter, strategy, market } = {}) {
+  const reasonCode = market.decision.reasonCode ??
+    market.evaluation.reasonCode ??
+    market.eventDelivery.reasonCode
+  summaryWriter?.call(logger, {
+    message: `[HEALTH] [${market.effectiveStatus ?? market.status}] ${strategy.strategyId}/${market.symbol}`,
+    component: "harvester-startup-readiness",
+    strategyId: strategy.strategyId,
+    symbol: market.symbol,
+    status: market.status,
+    effectiveStatus: market.effectiveStatus ?? market.status,
+    receivedCount: market.eventDelivery.receivedCount,
+    evaluationCount: market.evaluation.count,
+    action: market.decision.action,
+    reasonCode,
+    accountScope: market.accountReadiness?.status ?? "NOT_REPORTED",
+    accountBlockers: market.accountReadiness?.blockers ?? [],
+    accountWarnings: market.accountReadiness?.warnings ?? [],
+  })
+}
+
+function logHarvesterReadinessSummary({ logger, summaryWriter, report } = {}) {
   summaryWriter?.call(logger, {
     message: `[HEALTH] Result: ${report.status}`,
     component: "harvester-startup-readiness",
@@ -110,6 +111,25 @@ function logHarvesterReadinessReport({ logger, report } = {}) {
     tradingGateOpen: report.tradingGateOpen,
     authorizationGrantedByReport: false,
   })
+}
+
+function logHarvesterReadinessReport({ logger, report } = {}) {
+  const summaryWriter = logger.system ?? logger.info
+  summaryWriter?.call(logger, {
+    message: " [HARVESTER] Startup Preflight Summary — readiness audit".trim(),
+    component: "harvester-startup-readiness",
+    observedAt: report.observedAt,
+  })
+  for (const check of report.checks) {
+    logHarvesterReadinessCheck({ logger, check })
+  }
+  for (const market of report.markets) {
+    logMarketReadiness({ logger, summaryWriter, market })
+  }
+  for (const strategy of report.strategies ?? []) {
+    logStrategyReadiness({ logger, summaryWriter, strategy })
+  }
+  logHarvesterReadinessSummary({ logger, summaryWriter, report })
 }
 
 export async function runHarvesterStartupReadinessAudit({
