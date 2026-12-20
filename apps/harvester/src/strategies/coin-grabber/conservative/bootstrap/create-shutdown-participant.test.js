@@ -468,6 +468,11 @@ test("keeps each market safety marker independent and blocks the strategy while 
 
   const snapshot = participant.getSafetySnapshot()
   assert.equal(
+    snapshot.strategyId,
+    StrategyId.COIN_GRABBER,
+    "The Conservative safety snapshot must identify the owner participant for final Recovery SELL proof.",
+  )
+  assert.equal(
     snapshot.markets.find((market) => market.symbol === "DOGEUSDT").status,
     "SAFE_TO_SHUTDOWN",
     "DOGEUSDT must retain its independent safe marker.",
