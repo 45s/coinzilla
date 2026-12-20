@@ -414,7 +414,7 @@ function createStoreStatusReader({ ledgerPersistence, orderHistoryPersistence, s
     const configured = [mongodb, sqlite].filter((status) => status.configured === true)
     const connected = configured.filter((status) => status.state === "connected")
     return Object.freeze({
-      state: resolveCoordinatorStoreHealthState({
+      state: resolveStoreHealthState({
         configured,
         connected,
       }),
