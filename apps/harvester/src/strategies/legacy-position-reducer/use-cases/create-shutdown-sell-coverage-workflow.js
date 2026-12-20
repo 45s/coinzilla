@@ -208,8 +208,7 @@ async function reconcileLprRecoverySellsForShutdown({ dependencies, symbol } = {
 }
 
 async function refreshLprShutdownAccount({ dependencies, symbol } = {}) {
-  if (typeof dependencies.reconcileOwnedOrders !== "function" ||
-      typeof dependencies.refreshAccountSnapshot !== "function" ||
+  if (typeof dependencies.refreshAccountSnapshot !== "function" ||
       typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
     return createCoverageFailure({
       symbol,
