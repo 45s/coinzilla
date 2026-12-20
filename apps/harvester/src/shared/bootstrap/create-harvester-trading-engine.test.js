@@ -216,6 +216,32 @@ function createLprShutdownDependencies() {
       getLegacyPositionReducerSellPlan: async () => ({
         ok: true,
         data: {
+          snapshot: {
+            cycleState: {
+              positionId: "lpr-position",
+              cycleId: "lpr-cycle",
+            },
+            recoveryPosition: {
+              positionId: "lpr-position",
+              quantity: "9",
+            },
+            activeOrders: [{
+              clientOrderId: "lpr-sell",
+              brokerOrderId: "exchange-lpr-sell",
+              side: "SELL",
+              status: "OPEN",
+              type: "LIMIT_MAKER",
+              originalQuantity: { amount: "9" },
+              executedQuantity: { amount: "0" },
+              limitPrice: { amount: "12" },
+              ownership: {
+                strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+                purpose: "RECOVERY_SELL",
+                positionId: "lpr-position",
+                cycleId: "lpr-cycle",
+              },
+            }],
+          },
           sellDecision: {
             decision: { outcome: "SUBMIT" },
             orderIntent: {
