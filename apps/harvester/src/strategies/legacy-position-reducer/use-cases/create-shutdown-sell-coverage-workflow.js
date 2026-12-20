@@ -162,6 +162,16 @@ function getRefreshedLprCoverageInventory({ dependencies, state, symbol, marketI
   }
 }
 
+function isSuccessfulAccountSnapshotRefresh(result) {
+  if (result?.ok === false) {
+    return false
+  }
+  return result?.ok === true ||
+    (Array.isArray(result?.balances) &&
+      typeof result.sourceTime === "number" &&
+      Number.isFinite(result.sourceTime))
+}
+
 async function refreshLprShutdownAccount({ dependencies, symbol } = {}) {
   if (typeof dependencies.getPortfolio !== "function" ||
       typeof dependencies.refreshAccountSnapshot !== "function" ||
@@ -175,7 +185,7 @@ async function refreshLprShutdownAccount({ dependencies, symbol } = {}) {
   const result = await dependencies.refreshAccountSnapshot({
     reason: "SHUTDOWN_RECOVERY_SELL_COVERAGE",
   })
-  return result?.ok === true
+  return isSuccessfulAccountSnapshotRefresh(result)
     ? undefined
     : createCoverageFailure({
       symbol,
