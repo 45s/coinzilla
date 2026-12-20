@@ -37,37 +37,46 @@ function getOrderOwnershipSafely({ tradingEngine, order } = {}) {
   }
 }
 
-function isRetainedOwnedSell({
+function hasNonEmptyShutdownIdentityValue(value) {
+  return typeof value === "string" && value.trim().length > 0
+}
+
+function isRetainableRecoverySellOrder(order) {
+  if (order?.side !== "SELL" ||
+      !["OPEN", "PARTIALLY_FILLED"].includes(order?.status)) {
+    return false
+  }
+  return hasNonEmptyShutdownIdentityValue(order?.clientOrderId) &&
+    hasNonEmptyShutdownIdentityValue(order?.brokerOrderId) &&
+    hasNonEmptyShutdownIdentityValue(order?.market?.symbol)
+}
+
+function getRegisteredRecoverySellOwnership({
   tradingEngine,
   strategyShutdownCoordinator,
   order,
-  requireParticipantCoverage = false,
-  strategySafetySnapshots = [],
 } = {}) {
-  if (order?.side !== "SELL" ||
-      !["OPEN", "PARTIALLY_FILLED"].includes(order?.status) ||
-      typeof order.clientOrderId !== "string" ||
-      order.clientOrderId.trim().length === 0 ||
-      typeof order.brokerOrderId !== "string" ||
-      order.brokerOrderId.trim().length === 0 ||
-      typeof order.market?.symbol !== "string" ||
-      order.market.symbol.trim().length === 0) {
-    return false
-  }
   const ownership = getOrderOwnershipSafely({
     tradingEngine,
     order,
   })
-  if (typeof ownership?.strategyId !== "string" ||
-      ownership.strategyId.trim().length === 0 ||
+  if (!hasNonEmptyShutdownIdentityValue(ownership?.strategyId) ||
       ownership.purpose !== "RECOVERY_SELL") {
-    return false
+    return null
   }
   const registeredStrategyIds = strategyShutdownCoordinator?.getRegisteredStrategyIds?.()
-  if (!Array.isArray(registeredStrategyIds) ||
-      !registeredStrategyIds.includes(ownership.strategyId)) {
-    return false
-  }
+  return Array.isArray(registeredStrategyIds) &&
+    registeredStrategyIds.includes(ownership.strategyId)
+    ? ownership
+    : null
+}
+
+function isParticipantRecoverySellCoverageProven({
+  order,
+  ownership,
+  requireParticipantCoverage = false,
+  strategySafetySnapshots = [],
+} = {}) {
   if (!requireParticipantCoverage) {
     return true
   }
@@ -80,6 +89,29 @@ function isRetainedOwnedSell({
   const marketSnapshot = participantSnapshot?.markets?.find((market) =>
     market?.symbol === order.market.symbol)
   return marketSnapshot?.status === "SAFE_TO_SHUTDOWN"
+}
+
+function isRetainedOwnedSell({
+  tradingEngine,
+  strategyShutdownCoordinator,
+  order,
+  requireParticipantCoverage = false,
+  strategySafetySnapshots = [],
+} = {}) {
+  if (!isRetainableRecoverySellOrder(order)) {
+    return false
+  }
+  const ownership = getRegisteredRecoverySellOwnership({
+    tradingEngine,
+    strategyShutdownCoordinator,
+    order,
+  })
+  return ownership !== null && isParticipantRecoverySellCoverageProven({
+    order,
+    ownership,
+    requireParticipantCoverage,
+    strategySafetySnapshots,
+  })
 }
 
 function getUnresolvedOrderReason({
@@ -103,6 +135,19 @@ function getUnresolvedOrderReason({
     : "ORDER_OWNERSHIP_UNPROVEN"
 }
 
+function createUnresolvedOrderSnapshotFields({ ownership, order } = {}) {
+  const currentOrder = order ?? {}
+  const market = currentOrder.market ?? {}
+  return {
+    strategyId: ownership?.strategyId ?? null,
+    market: market.symbol ?? null,
+    side: currentOrder.side ?? null,
+    clientOrderId: currentOrder.clientOrderId ?? null,
+    brokerOrderId: currentOrder.brokerOrderId ?? null,
+    status: currentOrder.status ?? null,
+  }
+}
+
 function snapshotUnresolvedOwnedOrder({
   tradingEngine,
   order,
@@ -114,12 +159,10 @@ function snapshotUnresolvedOwnedOrder({
     order,
   })
   return Object.freeze({
-    strategyId: ownership?.strategyId ?? null,
-    market: order?.market?.symbol ?? null,
-    side: order?.side ?? null,
-    clientOrderId: order?.clientOrderId ?? null,
-    brokerOrderId: order?.brokerOrderId ?? null,
-    status: order?.status ?? null,
+    ...createUnresolvedOrderSnapshotFields({
+      ownership,
+      order,
+    }),
     reason: getUnresolvedOrderReason({
       ownership,
       order,
