@@ -319,6 +319,7 @@ The PR #1190 regression fixture uses order-specific cancellation quantities: zer
 The runtime enforces this boundary in both the strategy participant and the application-wide final sweep:
 
 - The Conservative participant reconciles the Recovery SELL plan, audits its final coverage, drains accepted user-data events and verifies that no late BUY evidence invalidated the coverage. It does not run a generic SELL-cancellation or SELL-terminality sweep after coverage succeeds.
+- Conservative Recovery SELL coverage and stale-SELL cancellation are scoped by canonical registry ownership to the Conservative strategy. An LPR or GC-aggressive SELL cannot be counted as a duplicate Conservative Recovery SELL or canceled by the Conservative recovery workflow.
 - The application-wide final sweep cancels registered Harvester-owned BUYs and reconciles order state. It retains known-owned OPEN/PARTIALLY_FILLED SELLs for their strategy participants to verify; an ownership-ambiguous SELL or a SELL in PENDING/UNKNOWN/unverifiable state remains a shutdown blocker.
 - After that sweep, every strategy participant is re-proved before the shared order-registry barrier can pass. A covered resting SELL is therefore compatible with shutdown; a failed coverage audit is not.
 
