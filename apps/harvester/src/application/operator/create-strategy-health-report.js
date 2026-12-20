@@ -71,7 +71,9 @@ function createAccountReadiness(accountReadiness) {
   }
   return {
     scope: "ACCOUNT",
-    status: safeStatus({ value: accountReadiness.status, allowed: STRATEGY_HEALTH_STATUSES, fallback: "WAITING" }),
+    status: safeStatus({ value: accountReadiness.status,
+allowed: STRATEGY_HEALTH_STATUSES,
+fallback: "WAITING" }),
     blocksTrading: accountReadiness.blocksTrading === true,
     blockers: Array.isArray(accountReadiness.blockers)
       ? accountReadiness.blockers.map(safeReasonCode).filter(Boolean)
@@ -98,7 +100,9 @@ function createEventDelivery(eventDelivery = {}) {
 
 function createEvaluation(evaluation = {}) {
   return {
-    status: safeStatus({ value: evaluation.status, allowed: STRATEGY_HEALTH_STATUSES, fallback: "WAITING" }),
+    status: safeStatus({ value: evaluation.status,
+allowed: STRATEGY_HEALTH_STATUSES,
+fallback: "WAITING" }),
     count: safeCount(evaluation.count),
     lastEvaluatedAt: safeTimestamp(evaluation.lastEvaluatedAt),
     durationMs: safeDuration(evaluation.durationMs),
@@ -109,7 +113,9 @@ function createEvaluation(evaluation = {}) {
 
 function createDecision(decision = {}) {
   return {
-    status: safeStatus({ value: decision.status, allowed: STRATEGY_HEALTH_STATUSES, fallback: "WAITING" }),
+    status: safeStatus({ value: decision.status,
+allowed: STRATEGY_HEALTH_STATUSES,
+fallback: "WAITING" }),
     action: safeIdentifier(decision.action),
     reasonCode: safeReasonCode(decision.reasonCode),
     evaluationId: safeIdentifier(decision.evaluationId),
@@ -120,7 +126,9 @@ function createDecision(decision = {}) {
 
 function createLifecycleStage({ stage = {}, fallbackStatus = "NOT_REPORTED" } = {}) {
   return {
-    status: safeStatus({ value: stage.status, allowed: LIFECYCLE_STATUSES, fallback: fallbackStatus }),
+    status: safeStatus({ value: stage.status,
+allowed: LIFECYCLE_STATUSES,
+fallback: fallbackStatus }),
     reasonCode: safeReasonCode(stage.reasonCode),
     id: safeIdentifier(stage.id),
     clientOrderId: safeIdentifier(stage.clientOrderId),
@@ -141,7 +149,9 @@ function createOrders(orders = {}) {
       .filter(Boolean)
     : []
   return {
-    status: safeStatus({ value: orders.status, allowed: LIFECYCLE_STATUSES, fallback: "NOT_REPORTED" }),
+    status: safeStatus({ value: orders.status,
+allowed: LIFECYCLE_STATUSES,
+fallback: "NOT_REPORTED" }),
     count: safeCount(orders.count),
     openCount: safeCount(orders.openCount),
     submittedCount: safeCount(orders.submittedCount),
@@ -156,7 +166,9 @@ function createOrders(orders = {}) {
 
 function createAccounting(accounting = {}) {
   return {
-    status: safeStatus({ value: accounting.status, allowed: LIFECYCLE_STATUSES, fallback: "NOT_REPORTED" }),
+    status: safeStatus({ value: accounting.status,
+allowed: LIFECYCLE_STATUSES,
+fallback: "NOT_REPORTED" }),
     persistedCount: safeCount(accounting.persistedCount),
     pendingCount: safeCount(accounting.pendingCount),
     failureCount: safeCount(accounting.failureCount),
@@ -252,9 +264,12 @@ function createStrategyMarketHealth({ market, accountReadiness, strategyId }) {
   const evaluation = createEvaluation(market.evaluation)
   const decision = createDecision(market.decision)
   const noAction = decision.action === "NO_ACTION" || decision.status === "IDLE"
-  const intent = createLifecycleStage({ stage: market.intent, fallbackStatus: noAction ? "NOT_CREATED" : "NOT_REPORTED" })
-  const authorization = createLifecycleStage({ stage: market.authorization, fallbackStatus: noAction ? "NOT_CHECKED" : "NOT_REPORTED" })
-  const submission = createLifecycleStage({ stage: market.submission, fallbackStatus: noAction ? "NOT_ATTEMPTED" : "NOT_REPORTED" })
+  const intent = createLifecycleStage({ stage: market.intent,
+fallbackStatus: noAction ? "NOT_CREATED" : "NOT_REPORTED" })
+  const authorization = createLifecycleStage({ stage: market.authorization,
+fallbackStatus: noAction ? "NOT_CHECKED" : "NOT_REPORTED" })
+  const submission = createLifecycleStage({ stage: market.submission,
+fallbackStatus: noAction ? "NOT_ATTEMPTED" : "NOT_REPORTED" })
   const status = resolveMarketStatus({
     market,
     eventDelivery,
@@ -266,7 +281,8 @@ function createStrategyMarketHealth({ market, accountReadiness, strategyId }) {
     strategyId: safeIdentifier(strategyId),
     symbol: safeIdentifier(market.symbol),
     status,
-    effectiveStatus: resolveEffectiveStatus({ status, accountReadiness }),
+    effectiveStatus: resolveEffectiveStatus({ status,
+accountReadiness }),
     eventDelivery,
     evaluation,
     decision,
@@ -340,7 +356,8 @@ function createStrategyHealthReport({ strategy, accountReadiness }) {
     configured,
     runtime,
     status,
-    effectiveStatus: resolveEffectiveStatus({ status, accountReadiness }),
+    effectiveStatus: resolveEffectiveStatus({ status,
+accountReadiness }),
     marketCount: markets.length,
     markets,
     blockers: markets.flatMap(({ blockers }) => blockers),

@@ -130,8 +130,10 @@ nodeTest("reports every strategy route and preserves market-scoped external-orde
   const strategies = createHarvesterStrategyReadinessInputs({
     startup: {
       executionRoutes: [
-        { symbol: "ADAUSDT", strategyId: "CG_coinGrabber" },
-        { symbol: "DOGEUSDT", strategyId: "legacy-position-reducer" },
+        { symbol: "ADAUSDT",
+strategyId: "CG_coinGrabber" },
+        { symbol: "DOGEUSDT",
+strategyId: "legacy-position-reducer" },
       ],
     },
     resources,

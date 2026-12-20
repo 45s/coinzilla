@@ -143,8 +143,10 @@ function getStrategyHealthState({ intakeState, strategyId } = {}) {
 }
 
 function recordStrategyMarketEvent({ executionRoutes, symbol, intakeState, now } = {}) {
-  for (const strategyId of resolveStrategyRoutes({ executionRoutes, symbol })) {
-    const state = getStrategyHealthState({ intakeState, strategyId })
+  for (const strategyId of resolveStrategyRoutes({ executionRoutes,
+symbol })) {
+    const state = getStrategyHealthState({ intakeState,
+strategyId })
     state.eventDelivery = {
       status: "RECEIVED",
       receivedCount: state.eventDelivery.receivedCount + 1,
@@ -214,10 +216,12 @@ function resolveEvaluationCompletion({ failed, skipped } = {}) {
 }
 
 function resolveStrategyEvaluation({ strategyId, processed } = {}) {
-  const strategyResult = getStrategyEvaluationResult({ strategyId, processed })
+  const strategyResult = getStrategyEvaluationResult({ strategyId,
+processed })
   const decision = strategyResult?.decision
   const hasDecision = Boolean(decision)
-  const action = resolveStrategyAction({ decision, hasDecision })
+  const action = resolveStrategyAction({ decision,
+hasDecision })
   const failed = processed?.ok !== true
   const skipped = strategyResult?.skipped === true || decision?.outcome === "SKIPPED" || !hasDecision
   const blocked = decision?.outcome === "BLOCKED" || decision?.status === "BLOCKED"
@@ -239,7 +243,8 @@ function resolveStrategyEvaluation({ strategyId, processed } = {}) {
       hasDecision,
     }),
     errorCode: isSafeReasonCode(errorCode) ? errorCode : null,
-    evaluationStatus: resolveEvaluationCompletion({ failed, skipped }),
+    evaluationStatus: resolveEvaluationCompletion({ failed,
+skipped }),
     evaluationId: decision?.evaluationId ?? null,
     decisionId: decision?.decisionId ?? null,
   }
@@ -270,7 +275,9 @@ function updateStrategyMarketHealth({ state, result, priceEvent, intakeState, no
     priceFresh: priceFresh === true,
     bookFresh: intakeState.hasFreshWebSocketBook === true,
   }
-  return { previousStatus, previousReasonCode, count }
+  return { previousStatus,
+previousReasonCode,
+count }
 }
 
 function logStrategyMarketStatusTransition({
@@ -309,8 +316,10 @@ function logStrategyMarketEvaluation({
   durationMs,
   priceFresh,
 }) {
-  const state = getStrategyHealthState({ intakeState, strategyId })
-  const result = resolveStrategyEvaluation({ strategyId, processed })
+  const state = getStrategyHealthState({ intakeState,
+strategyId })
+  const result = resolveStrategyEvaluation({ strategyId,
+processed })
   const transition = updateStrategyMarketHealth({
     state,
     result,
@@ -352,7 +361,8 @@ function logMarketPriceEvaluation({
   now,
   durationMs,
 }) {
-  for (const strategyId of resolveStrategyRoutes({ executionRoutes, symbol })) {
+  for (const strategyId of resolveStrategyRoutes({ executionRoutes,
+symbol })) {
     logStrategyMarketEvaluation({
       logger,
       symbol,
@@ -368,7 +378,8 @@ function logMarketPriceEvaluation({
     return
   }
   const { decision } = processed.data ?? {}
-  const action = resolveStrategyAction({ decision, hasDecision: true })
+  const action = resolveStrategyAction({ decision,
+hasDecision: true })
   logger.debug?.({
     message: "Market price evaluated",
     symbol,
@@ -486,7 +497,8 @@ async function processMarketPriceEvent({
       priceFresh: freshWebSocketPriceEvent,
     })
     if (!processed.ok) {
-      reportPriceError({ symbol, errors: processed.errors })
+      reportPriceError({ symbol,
+errors: processed.errors })
     } else if (freshWebSocketPriceEvent) {
       intakeState.hasFreshWebSocketPrice = true
       intakeState.initialPriceSeeded = false
@@ -501,15 +513,18 @@ async function processMarketPriceEvent({
       logger,
       symbol,
       priceEvent: sourcedPriceEvent,
-      processed: { ok: false, errors: [error] },
+      processed: { ok: false,
+errors: [error] },
       executionRoutes,
       intakeState,
       now,
       durationMs,
       priceFresh: false,
     })
-    reportPriceError({ symbol, error })
-    return { ok: false, errors: [error] }
+    reportPriceError({ symbol,
+error })
+    return { ok: false,
+errors: [error] }
   }
 }
 
@@ -529,7 +544,8 @@ function createMarketPriceHandler({
 }) {
   return (priceEvent) => {
     if (isStopped()) {
-      return toResult({ data: { skipped: true, reason: "STOPPING" } })
+      return toResult({ data: { skipped: true,
+reason: "STOPPING" } })
     }
     const sourcedPriceEvent = attachMarketDataSourceIdentity({
       event: priceEvent,
@@ -541,7 +557,10 @@ function createMarketPriceHandler({
     } catch {
       // The trading engine reports malformed events through its normal result.
     }
-    recordStrategyMarketEvent({ executionRoutes, symbol, intakeState, now })
+    recordStrategyMarketEvent({ executionRoutes,
+symbol,
+intakeState,
+now })
     intakeState.latestWebSocketPriceTask = processMarketPriceEvent({
       symbol,
       pairConfig,
@@ -1073,7 +1092,8 @@ async function processInitialMarketPrice({ context,
     priceFresh: true,
   })
   if (!processed.ok) {
-    reportPriceError({ symbol, errors: processed.errors })
+    reportPriceError({ symbol,
+errors: processed.errors })
     return
   }
   intakeState.initialPriceSeeded = true

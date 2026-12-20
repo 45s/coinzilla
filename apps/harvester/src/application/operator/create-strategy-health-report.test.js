@@ -112,7 +112,8 @@ function createStrategyHealthReport({
         marketSnapshotRequired: true,
       },
       accountSafety: includeAccountBlocker
-        ? { blocker: { scope: "ACCOUNT", reason: "ACCOUNT_WIDE_SAFETY_HALT" } }
+        ? { blocker: { scope: "ACCOUNT",
+reason: "ACCOUNT_WIDE_SAFETY_HALT" } }
         : undefined,
       strategies: [
         {

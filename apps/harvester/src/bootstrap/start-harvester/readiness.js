@@ -262,7 +262,8 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     intake,
     resources,
   })
-  const market = state ? { ...initial, ...state } : initial
+  const market = state ? { ...initial,
+...state } : initial
   const marketInput = marketReadinessInputs?.[route.symbol] ?? {}
   const blockedByExternalOrders = marketInput.externalOrdersPolicy === "BLOCK" &&
     marketInput.unownedOrderObserved === true

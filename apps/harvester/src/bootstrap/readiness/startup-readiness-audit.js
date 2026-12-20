@@ -121,15 +121,22 @@ function logHarvesterReadinessReport({ logger, report } = {}) {
     observedAt: report.observedAt,
   })
   for (const check of report.checks) {
-    logHarvesterReadinessCheck({ logger, check })
+    logHarvesterReadinessCheck({ logger,
+check })
   }
   for (const market of report.markets) {
-    logMarketReadiness({ logger, summaryWriter, market })
+    logMarketReadiness({ logger,
+summaryWriter,
+market })
   }
   for (const strategy of report.strategies ?? []) {
-    logStrategyReadiness({ logger, summaryWriter, strategy })
+    logStrategyReadiness({ logger,
+summaryWriter,
+strategy })
   }
-  logHarvesterReadinessSummary({ logger, summaryWriter, report })
+  logHarvesterReadinessSummary({ logger,
+summaryWriter,
+report })
 }
 
 export async function runHarvesterStartupReadinessAudit({

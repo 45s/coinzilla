@@ -1452,7 +1452,8 @@ runtime })
     startupBoundary: runtime.startupBoundary,
   })
   const warnings = getMarketReadinessWarnings({ input })
-  const readiness = resolveMarketReadinessState({ runtime, blockers })
+  const readiness = resolveMarketReadinessState({ runtime,
+blockers })
   const accountBlocked = accountReadiness?.status === "BLOCKED" &&
     accountReadiness.blocksTrading === true
   let effectiveReadiness = readiness
@@ -1502,7 +1503,8 @@ function resolveReportStatus({
   }
   if (enabledMarkets.length === 0 && marketSnapshotRequired === false) {
     return hasHealthyStrategyMarkets(strategyMarkets) &&
-      !hasStrategyHealthWarnings({ strategyBlockers, strategyWarnings })
+      !hasStrategyHealthWarnings({ strategyBlockers,
+strategyWarnings })
       ? "HEALTHY"
       : "DEGRADED"
   }
@@ -1512,7 +1514,8 @@ function resolveReportStatus({
     }
     return "BLOCKED"
   }
-  if (blockedMarkets.length > 0 || hasStrategyHealthWarnings({ strategyBlockers, strategyWarnings }) ||
+  if (blockedMarkets.length > 0 || hasStrategyHealthWarnings({ strategyBlockers,
+strategyWarnings }) ||
       warnings.length > 0) {
     return "DEGRADED"
   }
@@ -1633,7 +1636,8 @@ function createAccountReadinessSummary({ runtimeChecks } = {}) {
     .map((check) => check.code)
   return {
     scope: "ACCOUNT",
-    status: resolveAccountReadinessStatus({ blockers, warnings }),
+    status: resolveAccountReadinessStatus({ blockers,
+warnings }),
     blocksTrading: checks.some((check) => check.status === "BLOCKED" && check.blocksTrading === true),
     blockers,
     warnings,
