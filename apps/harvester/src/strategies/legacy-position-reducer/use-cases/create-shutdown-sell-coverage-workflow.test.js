@@ -217,7 +217,7 @@ nodeTest("fails closed when the active LPR Recovery SELL no longer matches the r
   assert.equal(result.errors[0].code, "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED")
 })
 
-nodeTest("fails closed when the canonical LPR sell plan omits exact Position and cycle identity", async () => {
+nodeTest("fails closed when the canonical LPR snapshot does not match the active SELL Position and cycle", async () => {
   const harness = createLprCoverageHarness({
     planResult: {
       ok: true,
@@ -230,6 +230,25 @@ nodeTest("fails closed when the canonical LPR sell plan omits exact Position and
             type: "LIMIT_MAKER",
           },
         },
+        snapshot: {
+          cycleState: {
+            positionId: "other-position",
+            cycleId: "other-cycle",
+          },
+          recoveryPosition: {
+            positionId: "other-position",
+            quantity: "9",
+          },
+          activeOrders: [{
+            ...createLprSellOrder(),
+            ownership: {
+              strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+              purpose: "RECOVERY_SELL",
+              positionId: "lpr-position",
+              cycleId: "lpr-cycle",
+            },
+          }],
+        },
       },
     },
   })
@@ -239,13 +258,14 @@ nodeTest("fails closed when the canonical LPR sell plan omits exact Position and
     symbols: ["ADAUSDT"],
   })
 
-  assert.equal(result.ok, false, "A Recovery SELL without exact Position/cycle linkage must not prove shutdown coverage.")
+  assert.equal(result.ok, false, "A SELL linked to another Position/cycle must not prove current LPR coverage.")
   assert.equal(
     result.errors[0].code,
-    "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED",
-    "The missing Position/cycle proof must remain an explicit coverage blocker.",
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_OWNERSHIP_UNVERIFIED",
+    "Mismatched canonical Position/cycle ownership must remain an explicit blocker.",
   )
 })
+
 
 nodeTest("allows shutdown when the LPR market has neither a position nor an active SELL", async () => {
   const harness = createLprCoverageHarness({
