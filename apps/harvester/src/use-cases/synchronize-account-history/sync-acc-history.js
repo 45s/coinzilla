@@ -131,7 +131,7 @@ function resolveTradeHistoryCursor({ cursor, symbol } = {}) {
     symbol,
   })
   if (lastTradeId >= Number.MAX_SAFE_INTEGER) {
-    throw new RangeError(`Stored Binance trade history cursor cannot advance for ${symbol}`)
+    throw new RangeError(`Stored broker trade history cursor cannot advance for ${symbol}`)
   }
   return {
     fromIdBySymbol: {
