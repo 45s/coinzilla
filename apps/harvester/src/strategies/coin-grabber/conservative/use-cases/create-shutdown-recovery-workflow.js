@@ -40,7 +40,7 @@ function getConservativeRecoverySellCancellationScope({ state, activeSells, symb
       return undefined
     }
   })
-  const first = ownerships[0]
+  const [first] = ownerships
   const sameScope = ownerships.length > 0 &&
     ownerships.every((ownership) =>
       ownership?.strategyId === StrategyId.COIN_GRABBER &&
@@ -447,9 +447,15 @@ function isShutdownRecoveryInputUnavailable({ assessment } = {}) {
 
 async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessment } = {}) {
   const { state, getCurrentMarketMetadata, cancelAndReconcileRecoverySells } = dependencies
-  const metadata = getCurrentMarketMetadata({ symbol })
-  const activeSells = state.registry.getActiveOrders({ marketId: metadata.market.id })
-    .filter((order) => isConservativeOwnedSell({ state, order }))
+  const metadata = getCurrentMarketMetadata({
+    symbol,
+  })
+  const activeSells = state.registry.getActiveOrders({
+    marketId: metadata.market.id,
+  }).filter((order) => isConservativeOwnedSell({
+    state,
+    order,
+  }))
   if (activeSells.length === 0) {
     return { ok: true,
       assessment,
