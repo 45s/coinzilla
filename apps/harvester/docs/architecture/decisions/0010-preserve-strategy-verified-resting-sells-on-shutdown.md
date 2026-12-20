@@ -45,6 +45,7 @@ The implementation is enforced by:
 
 - `src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js`: final Recovery SELL coverage proof and accepted user-data drain; no generic SELL cancellation/terminality pass.
 - `src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js`: strategy-scoped Recovery SELL reconciliation and coverage.
+- `src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js` and `bootstrap/create-shutdown-participant.js`: refreshed LPR sell-plan coverage proof for enabled LPR markets.
 - `src/shared/application/create-owned-buy-shutdown-workflow.js`: owned-BUY cancellation and side-effect-free canonical reconciliation with `recoveryMode: true`; active SELLs are reconciled but do not need to become terminal.
 - `src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js`: preserves known-owned resting SELLs only for registered strategy participants, then re-proves strategy safety.
 - `src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js` and `src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js`: regression coverage for preserving a covered active SELL, rejecting ownership-ambiguous SELLs and invalidating coverage after late BUY evidence.
