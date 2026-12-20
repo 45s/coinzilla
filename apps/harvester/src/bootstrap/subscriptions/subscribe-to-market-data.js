@@ -154,43 +154,92 @@ function recordStrategyMarketEvent({ executionRoutes, symbol, intakeState, now }
   }
 }
 
-function resolveStrategyEvaluation({ strategyId, processed } = {}) {
-  const strategyResult = isLegacyPositionReducerStrategyId(strategyId)
-    ? processed?.data?.legacyPositionReducer
-    : processed?.data
-  const decision = strategyResult?.decision
-  const hasDecision = Boolean(decision)
-  const action = decision?.action ??
-    (decision?.actions?.length
-      ? decision.actions.map(({ side }) => side).join("+")
-      : hasDecision ? "NO_ACTION" : null)
-  const failed = processed?.ok !== true
-  const skipped = strategyResult?.skipped === true || decision?.outcome === "SKIPPED"
-  const blocked = decision?.outcome === "BLOCKED" || decision?.status === "BLOCKED"
-  const status = failed
-    ? "FAILED"
-    : blocked
-      ? "BLOCKED"
-      : skipped || !hasDecision
-        ? "SKIPPED"
-        : action === "NO_ACTION"
-          ? "IDLE"
-          : "READY"
-  const errorCode = processed?.errors?.[0]?.code
-  const reasonCode = [
+function getStrategyEvaluationResult({ strategyId, processed } = {}) {
+  if (isLegacyPositionReducerStrategyId(strategyId)) {
+    return processed?.data?.legacyPositionReducer
+  }
+  return processed?.data
+}
+
+function resolveStrategyAction({ decision, hasDecision } = {}) {
+  if (decision?.action) {
+    return decision.action
+  }
+  if (Array.isArray(decision?.actions) && decision.actions.length > 0) {
+    return decision.actions.map(({ side }) => side).join("+")
+  }
+  return hasDecision ? "NO_ACTION" : null
+}
+
+function isSafeReasonCode(value) {
+  return typeof value === "string" && /^[A-Z0-9_]{1,80}$/.test(value)
+}
+
+function resolveStrategyReasonCode({ decision, strategyResult, errorCode, skipped, hasDecision } = {}) {
+  const candidates = [
     decision?.reasonCode,
     decision?.reason,
     strategyResult?.reasonCode,
     strategyResult?.reason,
     errorCode,
-  ].find((value) => typeof value === "string" && /^[A-Z0-9_]{1,80}$/.test(value)) ??
-    (skipped || !hasDecision ? "STRATEGY_DECISION_NOT_REPORTED" : null)
+  ]
+  const reasonCode = candidates.find(isSafeReasonCode)
+  if (reasonCode) {
+    return reasonCode
+  }
+  return skipped || !hasDecision ? "STRATEGY_DECISION_NOT_REPORTED" : null
+}
+
+function resolveStrategyEvaluationStatus({ failed, blocked, skipped, action } = {}) {
+  if (failed) {
+    return "FAILED"
+  }
+  if (blocked) {
+    return "BLOCKED"
+  }
+  if (skipped) {
+    return "SKIPPED"
+  }
+  if (action === "NO_ACTION") {
+    return "IDLE"
+  }
+  return "READY"
+}
+
+function resolveEvaluationCompletion({ failed, skipped } = {}) {
+  if (failed) {
+    return "FAILED"
+  }
+  return skipped ? "SKIPPED" : "COMPLETED"
+}
+
+function resolveStrategyEvaluation({ strategyId, processed } = {}) {
+  const strategyResult = getStrategyEvaluationResult({ strategyId, processed })
+  const decision = strategyResult?.decision
+  const hasDecision = Boolean(decision)
+  const action = resolveStrategyAction({ decision, hasDecision })
+  const failed = processed?.ok !== true
+  const skipped = strategyResult?.skipped === true || decision?.outcome === "SKIPPED" || !hasDecision
+  const blocked = decision?.outcome === "BLOCKED" || decision?.status === "BLOCKED"
+  const errorCode = processed?.errors?.[0]?.code
+  const status = resolveStrategyEvaluationStatus({
+    failed,
+    blocked,
+    skipped,
+    action,
+  })
   return {
     status,
     action,
-    reasonCode,
-    errorCode: typeof errorCode === "string" && /^[A-Z0-9_]{1,80}$/.test(errorCode) ? errorCode : null,
-    evaluationStatus: failed ? "FAILED" : skipped || !hasDecision ? "SKIPPED" : "COMPLETED",
+    reasonCode: resolveStrategyReasonCode({
+      decision,
+      strategyResult,
+      errorCode,
+      skipped,
+      hasDecision,
+    }),
+    errorCode: isSafeReasonCode(errorCode) ? errorCode : null,
+    evaluationStatus: resolveEvaluationCompletion({ failed, skipped }),
     evaluationId: decision?.evaluationId ?? null,
     decisionId: decision?.decisionId ?? null,
   }
