@@ -974,6 +974,40 @@ async function closeServer(server) {
   })
 }
 
+async function closeApiListeners(listeners) {
+  const errors = []
+  for (const listener of listeners) {
+    try {
+      await listener.websocket?.close()
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  for (const listener of listeners) {
+    try {
+      await closeServer(listener.server)
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, "Harvester loopback API listener shutdown failed")
+  }
+}
+
+function logIpv6LoopbackUnavailable(logger, error) {
+  try {
+    logger?.warn?.({
+      message: "Harvester API could not bind the optional IPv6 localhost loopback alias; IPv4 loopback remains available.",
+      component: "trading-history-api",
+      errorCode: "HARVESTER_TRADING_HISTORY_API_IPV6_LOOPBACK_UNAVAILABLE",
+      causeCode: error?.code ?? "UNKNOWN",
+    })
+  } catch {
+    // Optional listener diagnostics must not interrupt API startup.
+  }
+}
+
 function validateApiEnvironment(environment) {
   if (environment !== "testnet" && environment !== "live") {
     throw new TypeError("Trading-history API environment must be exactly testnet or live.")
@@ -1140,8 +1174,7 @@ export async function startTradingHistoryApiServer({
     host,
     port,
   })
-  const { server,
-     websocket } = createTradingHistoryApiServer({
+  const listenerOptions = {
     configuration,
     logger,
     eventBus,
@@ -1155,22 +1188,37 @@ export async function startTradingHistoryApiServer({
     tradingConsoles,
     ledger,
     youtubeManagerRequestHandler,
-  })
+  }
+  const ipv4Listener = createTradingHistoryApiServer(listenerOptions)
+  const ipv6Listener = createTradingHistoryApiServer(listenerOptions)
+  const listeners = [ipv4Listener, ipv6Listener]
   try {
     await listenServer({
-      server,
+      server: ipv4Listener.server,
       host: configuration.host,
       port: configuration.port,
     })
+    const boundPort = ipv4Listener.server.address().port
+    try {
+      await listenServer({
+        server: ipv6Listener.server,
+        host: "::1",
+        port: boundPort,
+      })
+    } catch (error) {
+      if (!["EAFNOSUPPORT", "EADDRNOTAVAIL", "ENETUNREACH"].includes(error?.code)) {
+        throw error
+      }
+      await closeApiListeners([ipv6Listener])
+      listeners.pop()
+      logIpv6LoopbackUnavailable(logger, error)
+    }
   } catch (error) {
-    await websocket?.close()
+    await closeApiListeners(listeners)
     throw error
   }
   return Object.freeze({
-    address: server.address(),
-    close: async () => {
-      await websocket?.close()
-      await closeServer(server)
-    },
+    address: ipv4Listener.server.address(),
+    close: () => closeApiListeners(listeners),
   })
 }
