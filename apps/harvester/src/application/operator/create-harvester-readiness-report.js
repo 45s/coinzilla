@@ -1441,11 +1441,15 @@ function resolveEffectiveMarketReadiness({ readiness, accountReadiness } = {}) {
 
 function createMarketReadiness({ market, input = {}, runtime, observedAt, accountReadiness } = {}) {
   if (market.enabled === false) {
-    return freezeValue(createDisabledMarketReport({ market, observedAt }))
+    return freezeValue(createDisabledMarketReport({ market,
+observedAt }))
   }
   const routeRequired = input.route?.required !== false
-  const bookRequired = getBookRequired({ market, input, runtime })
-  const engineBlockers = createMarketEngineBlockers({ market, runtime })
+  const bookRequired = getBookRequired({ market,
+input,
+runtime })
+  const engineBlockers = createMarketEngineBlockers({ market,
+runtime })
   const checks = createMarketReadinessChecks({
     market,
     input,
@@ -1467,12 +1471,14 @@ function createMarketReadiness({ market, input = {}, runtime, observedAt, accoun
     startupBoundary: runtime.startupBoundary,
   })
   const warnings = getMarketReadinessWarnings({ input })
-  const readiness = resolveMarketReadinessState({ runtime, blockers })
+  const readiness = resolveMarketReadinessState({ runtime,
+blockers })
   return freezeValue({
     symbol: market.symbol,
     enabled: true,
     readiness,
-    effectiveReadiness: resolveEffectiveMarketReadiness({ readiness, accountReadiness }),
+    effectiveReadiness: resolveEffectiveMarketReadiness({ readiness,
+accountReadiness }),
     accountReadiness,
     blockers,
     warnings,
@@ -1758,7 +1764,10 @@ function createHarvesterReadinessReportContext({
     marketReports,
     strategies,
   })
-  return { runtimeChecks, strategies, marketReports, facts }
+  return { runtimeChecks,
+strategies,
+marketReports,
+facts }
 }
 
 function createHarvesterReadinessReportStatus({ runtime, readinessInputs, facts } = {}) {
@@ -1825,7 +1834,9 @@ export function createHarvesterReadinessReport({
     observedAt,
   })
   const { runtimeChecks, strategies, marketReports, facts } = context
-  const status = createHarvesterReadinessReportStatus({ runtime, readinessInputs, facts })
+  const status = createHarvesterReadinessReportStatus({ runtime,
+readinessInputs,
+facts })
   const summary = createHarvesterReadinessReportSummary({
     runtimeChecks,
     marketReports,

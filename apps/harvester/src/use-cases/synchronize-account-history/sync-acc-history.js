@@ -112,9 +112,12 @@ function createFailureErrorContext({ error, marketDurationMs } = {}) {
 
 function createFailureSnapshot({ error, symbol, state, fallbackStage, marketDurationMs }) {
   return Object.freeze({
-    ...createFailureMarketContext({ symbol, state, fallbackStage }),
+    ...createFailureMarketContext({ symbol,
+state,
+fallbackStage }),
     ...createFailureRecordContext({ state }),
-    ...createFailureErrorContext({ error, marketDurationMs }),
+    ...createFailureErrorContext({ error,
+marketDurationMs }),
   })
 }
 

@@ -527,7 +527,8 @@ function handleMarketPriceProcessingFailure({
   startedAt,
   reportPriceError,
 } = {}) {
-  const processed = { ok: false, errors: [error] }
+  const processed = { ok: false,
+errors: [error] }
   logMarketPriceProcessingResult({
     logger,
     symbol,
@@ -539,7 +540,8 @@ function handleMarketPriceProcessingFailure({
     durationMs: getMarketPriceProcessingDuration(startedAt),
     priceFresh: false,
   })
-  reportPriceError({ symbol, error })
+  reportPriceError({ symbol,
+error })
   return processed
 }
 
@@ -576,7 +578,8 @@ async function processMarketPriceEvent({
       priceFresh: freshWebSocketPriceEvent,
     })
     if (!processed.ok) {
-      reportPriceError({ symbol, errors: processed.errors })
+      reportPriceError({ symbol,
+errors: processed.errors })
     }
     updateMarketPriceIntakeAfterProcessing({
       processed,
@@ -862,7 +865,8 @@ async function subscribeToMarketPrice({
   executionRoutes,
   now,
 }) {
-  const intakeState = resetMarketPriceIntakeState({ marketPriceIntake, symbol })
+  const intakeState = resetMarketPriceIntakeState({ marketPriceIntake,
+symbol })
   const handler = createMarketPriceHandler({
     symbol,
     pairConfig,

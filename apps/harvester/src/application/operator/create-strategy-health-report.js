@@ -243,16 +243,22 @@ function resolveMarketStatus({ market, eventDelivery, evaluation, decision, auth
   if (STRATEGY_HEALTH_STATUSES.has(market.status)) {
     return market.status
   }
-  if (isMarketFailed({ market, evaluation, decision })) {
+  if (isMarketFailed({ market,
+evaluation,
+decision })) {
     return "FAILED"
   }
-  if (isMarketBlocked({ decision, authorization })) {
+  if (isMarketBlocked({ decision,
+authorization })) {
     return "BLOCKED"
   }
-  if (isMarketSkipped({ evaluation, decision })) {
+  if (isMarketSkipped({ evaluation,
+decision })) {
     return "SKIPPED"
   }
-  if (isMarketWaiting({ eventDelivery, evaluation, decision })) {
+  if (isMarketWaiting({ eventDelivery,
+evaluation,
+decision })) {
     return "WAITING"
   }
   if (isMarketIdle(decision)) {
