@@ -169,8 +169,10 @@ symbol: "DOGEUSDT",
 updatedAt: "2026-12-19T03:01:00.000Z" })
   const rebuilds = await database.readMany({ collection: "ledger_position_rebuilds" })
   assert.equal(rebuilds.length, 1)
-  assert.equal(rebuilds[0].summary, null)
-  assert.equal(rebuilds[0].lastTradeId, null)
+  assert.equal(rebuilds[0].summary.totalBoughtQuantity, "1",
+    "Restarting an interrupted rebuild must seed from the last known active projection.")
+  assert.equal(rebuilds[0].lastTradeId, "90",
+    "An interrupted staging checkpoint must never replace the active broker checkpoint.")
 
   await repository.completeRebuild({
     scope,
