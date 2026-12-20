@@ -151,6 +151,25 @@ function createLegacyPositionReducerShutdownCoverageDependencies({
   }
 }
 
+function createLegacyPositionReducerRuntimeDependencies({
+  canonicalOptions,
+  historicalEvaluateRecoverySellerTransition,
+  logger,
+  debugLprSellOrder,
+} = {}) {
+  const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
+    canonicalOptions,
+    historicalEvaluateRecoverySellerTransition,
+    logger,
+    debugLprSellOrder,
+  })
+  return {
+    evaluateLegacyPositionReducerTransition,
+    getLegacyPositionReducerSellPlan: canonicalOptions.getLegacyPositionReducerSellPlan ??
+      evaluateLegacyPositionReducerTransition?.getSellPlan,
+  }
+}
+
 /**
  * Build strategy-aware dependencies before validating the public engine options.
  * @param {object} input Composition options.
@@ -176,15 +195,16 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
     accountSnapshotManagerRef,
   })
   const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
-  const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
+  const legacyPositionReducerRuntime = createLegacyPositionReducerRuntimeDependencies({
     canonicalOptions,
     historicalEvaluateRecoverySellerTransition,
     logger,
     debugLprSellOrder,
   })
-  const getLegacyPositionReducerSellPlan =
-    canonicalOptions.getLegacyPositionReducerSellPlan ??
-    evaluateLegacyPositionReducerTransition?.getSellPlan
+  const {
+    evaluateLegacyPositionReducerTransition,
+    getLegacyPositionReducerSellPlan,
+  } = legacyPositionReducerRuntime
   const legacyPositionReducerShutdownCoverage =
     createLegacyPositionReducerShutdownCoverageDependencies({
       canonicalOptions,
