@@ -1,6 +1,6 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
-import { isLegacyPositionReducerStrategyId } from "../../shared/domain/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
 import { createHarvesterUserDataState, getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 
@@ -224,6 +224,113 @@ function createHarvesterReadinessUserData({ resources } = {}) {
   })
 }
 
+function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}) {
+  return {
+    symbol,
+    eventDelivery: {
+      status: "WAITING",
+      receivedCount: 0,
+      lastReceivedAt: null,
+      reasonCode: "NO_MARKET_EVENT_RECEIVED",
+    },
+    evaluation: {
+      status: "WAITING",
+      count: 0,
+      lastEvaluatedAt: null,
+      durationMs: null,
+      reasonCode: "EVALUATION_NOT_STARTED",
+    },
+    decision: {
+      status: "WAITING",
+      action: null,
+      reasonCode: "EVALUATION_NOT_STARTED",
+    },
+    inputSummary: {
+      priceFresh: intake.hasFreshWebSocketPrice === true || intake.initialPriceSeeded === true,
+      bookFresh: intake.hasFreshWebSocketBook === true,
+      accountReady: resources.userDataState.ready === true,
+      reconciliationComplete: resources.userDataState.requiresReconciliation !== true,
+    },
+  }
+}
+
+function createStrategyMarketReadiness({ route, strategyId, resources, marketReadinessInputs } = {}) {
+  const intake = resources.marketPriceIntake.get(route.symbol) ?? {}
+  const state = intake.strategyHealth?.[strategyId]
+  const initial = createInitialStrategyMarketReadiness({
+    symbol: route.symbol,
+    intake,
+    resources,
+  })
+  const market = state ? { ...initial,
+...state } : initial
+  const marketInput = marketReadinessInputs?.[route.symbol] ?? {}
+  const blockedByExternalOrders = marketInput.externalOrdersPolicy === "BLOCK" &&
+    marketInput.unownedOrderObserved === true
+  const blockedByMarketData = intake.marketPriceSubscriptionReady !== true
+
+  if (blockedByExternalOrders || blockedByMarketData) {
+    const reasonCode = blockedByExternalOrders
+      ? "EXTERNAL_ORDERS_POLICY_BLOCK"
+      : "MARKET_DATA_SUBSCRIPTION_NOT_READY"
+    market.status = "BLOCKED"
+    market.eventDelivery = {
+      status: "BLOCKED",
+      receivedCount: market.eventDelivery.receivedCount,
+      lastReceivedAt: market.eventDelivery.lastReceivedAt,
+      reasonCode,
+    }
+    market.evaluation = {
+      ...market.evaluation,
+      status: "SKIPPED",
+      reasonCode,
+    }
+    market.decision = {
+      status: "BLOCKED",
+      action: null,
+      reasonCode,
+    }
+  } else if (
+    marketInput.externalOrdersPolicy === "IGNORE" &&
+    marketInput.unownedOrderObserved === true
+  ) {
+    market.warnings = [...(market.warnings ?? []), "EXTERNAL_ORDERS_IGNORED_BY_POLICY"]
+  }
+  return market
+}
+
+export function createHarvesterStrategyReadinessInputs({
+  startup,
+  resources,
+  marketReadinessInputs,
+} = {}) {
+  const strategies = new Map()
+  for (const route of startup.executionRoutes ?? []) {
+    if (typeof route.symbol !== "string" || typeof route.strategyId !== "string") {
+      continue
+    }
+    const strategyId = normalizeStrategyId({ strategyId: route.strategyId })
+    const strategy = strategies.get(strategyId) ?? {
+      strategyId,
+      configured: "ENABLED",
+      runtime: resources.tradingEngine ? "INITIALIZED" : "NOT_INITIALIZED",
+      markets: [],
+    }
+    const marketAlreadyIncluded = strategy.markets.some((market) =>
+      market.symbol === route.symbol)
+    if (!marketAlreadyIncluded) {
+      strategy.markets.push(createStrategyMarketReadiness({
+        route,
+        strategyId,
+        resources,
+        marketReadinessInputs,
+      }))
+    }
+    strategies.set(strategyId, strategy)
+  }
+  return [...strategies.values()]
+}
+
 function createHarvesterReadinessInputs({ startup, portfolio, resources } = {}) {
   const accountSnapshotManager = startup.accountSnapshotManagerRef.current
   const account = accountSnapshotManager?.getReadinessSnapshot?.() ?? {}
@@ -253,6 +360,11 @@ function createHarvesterReadinessInputs({ startup, portfolio, resources } = {}) 
       restorationEnabled: false,
     },
     markets: Object.freeze(markets),
+    strategies: Object.freeze(createHarvesterStrategyReadinessInputs({
+      startup,
+      resources,
+      marketReadinessInputs: markets,
+    })),
   })
 }
 

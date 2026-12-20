@@ -148,6 +148,7 @@ async function subscribeHarvesterMarketData({ startup, portfolio, resources, mar
     marketDataProviderTypes: startup.marketDataProviderTypes,
     marketDataProviderIdentities: startup.marketDataProviderIdentities,
     marketDataEnvironment: startup.tradingMode,
+    executionRoutes: startup.executionRoutes,
     subscriptions: resources.subscriptions,
     bookSubscriptions: resources.bookSubscriptions,
     marketPriceIntake: resources.marketPriceIntake,

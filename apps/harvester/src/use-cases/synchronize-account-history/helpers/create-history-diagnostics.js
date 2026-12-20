@@ -22,11 +22,14 @@ const FAILURE_STRING_FIELDS = Object.freeze([
   ["lastPersistedTradeId", 200],
   ["errorName", 200],
   ["errorCode", 200],
+  ["causeName", 200],
+  ["stackLocation", 300],
 ])
 
 const FAILURE_BOOLEAN_FIELDS = Object.freeze([
   "recoverable",
   "coverageIncomplete",
+  "retryable",
 ])
 
 function createSafeHistoryFailure(failure = {}) {
@@ -41,22 +44,28 @@ function createSafeHistoryFailure(failure = {}) {
       safe[field] = failure[field]
     }
   }
+  for (const field of ["durationMs", "marketDurationMs"]) {
+    if (Number.isFinite(failure[field]) && failure[field] >= 0) {
+      safe[field] = failure[field]
+    }
+  }
   if (Number.isSafeInteger(failure.recordIndex) && failure.recordIndex > 0) {
     safe.recordIndex = failure.recordIndex
   }
   return Object.freeze(safe)
 }
 
-export function createHistoryDiagnostics({ state, historyPagesComplete } = {}) {
-  const failures = Object.freeze(state.failures.map(createSafeHistoryFailure))
+export function createHistoryDiagnostics({ state = {}, historyPagesComplete } = {}) {
+  const failures = Object.freeze((Array.isArray(state.failures) ? state.failures : []).map(createSafeHistoryFailure))
+  const readArray = (value) => Object.freeze(Array.isArray(value) ? [...value] : [])
   const pagesComplete = historyPagesComplete === true && failures.length === 0
   return Object.freeze({
     historyScope: "CONFIGURED_MARKETS",
-    marketsAttempted: Object.freeze([...state.marketsAttempted]),
-    orderMarketsQueried: Object.freeze([...state.orderMarketsQueried]),
-    fillMarketsQueried: Object.freeze([...state.fillMarketsQueried]),
-    marketsQueried: Object.freeze([...state.marketsQueried]),
-    marketsFailed: Object.freeze([...state.marketsFailed]),
+    marketsAttempted: readArray(state.marketsAttempted),
+    orderMarketsQueried: readArray(state.orderMarketsQueried),
+    fillMarketsQueried: readArray(state.fillMarketsQueried),
+    marketsQueried: readArray(state.marketsQueried),
+    marketsFailed: readArray(state.marketsFailed),
     currentMarket: state.currentMarket,
     lastPersistedOrderId: state.lastPersistedOrderId,
     lastPersistedOrderMarket: state.lastPersistedOrderMarket,

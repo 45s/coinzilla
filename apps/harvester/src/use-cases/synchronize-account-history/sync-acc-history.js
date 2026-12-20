@@ -298,6 +298,7 @@ async function synchronizeMarketFillsAfterOrderCursor({
       market,
       orderCursor,
       state,
+      marketDurationMs: Math.max(0, Date.now() - startedAt),
     })
   } catch (error) {
     if (orderCursorError) {

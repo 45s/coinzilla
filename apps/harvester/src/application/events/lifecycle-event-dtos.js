@@ -892,7 +892,7 @@ export const mapOrderSubmissionFailedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-submission-failed event mapping",
-    mapper: ({ order, outcome, error }) => {
+    mapper: ({ order, ownership, outcome, error }) => {
       if (!["REJECTED", "REJECTED_OR_UNKNOWN", "UNKNOWN"].includes(outcome)) {
         throw new TypeError("outcome must be REJECTED, REJECTED_OR_UNKNOWN, or UNKNOWN")
       }
@@ -903,6 +903,9 @@ export const mapOrderSubmissionFailedData = (input = {}) =>
           value: order,
           field: "order",
         }),
+        ...(ownership === undefined
+          ? {}
+          : { ownership: mapOrderHistoryOwnership({ ownership }) }),
         symbol: requireString({ value: order?.market?.symbol,
           field: "symbol" }),
         side: order?.side === "BUY" || order?.side === "SELL"
@@ -934,13 +937,16 @@ export const mapOrderCancellationRequestedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-cancellation-requested event mapping",
-    mapper: ({ order, reason }) => {
+    mapper: ({ order, ownership, reason }) => {
       const facts = requireOrderFacts({ order })
       if (!["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
         throw new TypeError("order.status must be OPEN or PARTIALLY_FILLED before cancellation")
       }
       return {
         ...facts,
+        ...(ownership === undefined
+          ? {}
+          : { ownership: mapOrderHistoryOwnership({ ownership }) }),
         brokerOrderId: requireString({ value: order.brokerOrderId,
           field: "brokerOrderId" }),
         executedQuantity: requireDecimalString({
