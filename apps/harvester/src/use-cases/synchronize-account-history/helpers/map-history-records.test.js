@@ -65,9 +65,20 @@ test("rejects an order whose supplied provider identity belongs to another accou
 })
 
 
-const baseAsset = new Asset({ id: "btc", code: "BTC" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
-const market = new Market({ venue: "binance", symbol: "BTCUSDT", baseAsset, quoteAsset })
+const baseAsset = new Asset({
+  id: "btc",
+  code: "BTC",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "binance",
+  symbol: "BTCUSDT",
+  baseAsset,
+  quoteAsset,
+})
 
 function createCanonicalOrder(overrides = {}) {
   return new CanonicalOrder({
@@ -77,9 +88,18 @@ function createCanonicalOrder(overrides = {}) {
     market,
     side: "BUY",
     type: "LIMIT",
-    limitPrice: new Money({ amount: "100", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "1", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: "0.5", asset: baseAsset }),
+    limitPrice: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0.5",
+      asset: baseAsset,
+    }),
     status: "PARTIALLY_FILLED",
     createdAt: 100,
     updatedAt: 200,
@@ -95,9 +115,18 @@ function createCanonicalFill(overrides = {}) {
     clientOrderId: "client-123",
     market,
     side: "BUY",
-    price: new Money({ amount: "100", asset: quoteAsset }),
-    quantity: new Quantity({ amount: "0.5", asset: baseAsset }),
-    quoteQuantity: new Money({ amount: "50", asset: quoteAsset }),
+    price: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "0.5",
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "50",
+      asset: quoteAsset,
+    }),
     liquidityRole: "MAKER",
     executedAt: 200,
     commissions: [],
@@ -163,10 +192,19 @@ test("maps fill commissions with and without quote valuation", () => {
       ...fill,
       id: "fill-456",
       commissions: [{
-        amount: new Money({ amount: "0.01", asset: baseAsset }),
-        quoteValue: new Money({ amount: "1", asset: quoteAsset }),
+        amount: new Money({
+          amount: "0.01",
+          asset: baseAsset,
+        }),
+        quoteValue: new Money({
+          amount: "1",
+          asset: quoteAsset,
+        }),
       }, {
-        amount: new Money({ amount: "0.02", asset: quoteAsset }),
+        amount: new Money({
+          amount: "0.02",
+          asset: quoteAsset,
+        }),
       }],
     },
   })
