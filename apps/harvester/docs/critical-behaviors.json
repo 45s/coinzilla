@@ -5755,13 +5755,15 @@
         "src/use-cases/synchronize-account-history/sync-orders.js",
         "src/use-cases/synchronize-account-history/sync-acc-history.js",
         "src/use-cases/synchronize-account-history/account-history-synchronization-error.js",
-        "src/ledger/application/ports/ledger-history-cursor-repository.js"
+        "src/ledger/application/ports/ledger-history-cursor-repository.js",
+        "src/ledger/infrastructure/ledger-store-coordinator.js",
+        "src/ledger/infrastructure/ledger-history-repositories.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
       "invariants": [
         "The production cursor adapter implements get, saveOrderCursor, saveTradeCursor, beginHistoryReconciliation and markHistoryReconciled before startup synchronization is admitted.",
-        "The reconciliation version remains zero until all required order and trade history pages complete; partial, failed or unmapped history cannot advance it.",
+        "The reconciliation version remains zero until all required order and trade history pages and terminal-order cleanup complete; partial, failed or unmapped history cannot advance it.",
         "Cursor identity is scoped by provider instance, provider type, account, environment and symbol.",
         "The reconciliation metadata migration preserves existing order/trade cursors and does not change trading decisions or broker operations."
       ],
@@ -5785,6 +5787,21 @@
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "resumes from durable per-market cursors without re-persisting prior pages",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "uses the minimum persisted trade cursor and its timestamp when stores disagree",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "fails closed when stores disagree on the timestamp for the same trade cursor",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "does not mark final reconciliation complete when terminal-order cleanup fails",
+          "kind": "failure"
         }
       ]
     }
