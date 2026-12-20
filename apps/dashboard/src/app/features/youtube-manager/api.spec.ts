@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { YouTubeManagerApi, YOUTUBE_MANAGER_API_BASE_URL } from './api';
 
-
 describe('YOUTUBE_MANAGER_API_BASE_URL', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
