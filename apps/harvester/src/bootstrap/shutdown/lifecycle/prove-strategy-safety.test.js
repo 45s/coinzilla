@@ -287,7 +287,10 @@ test("rejects a known-owned SELL when its strategy has no shutdown participant",
     orders: [order],
     ownershipByClientId: new Map([[
       order.clientOrderId,
-      { strategyId: "legacy-position-reducer", purpose: "RECOVERY_SELL" },
+      {
+         strategyId: "legacy-position-reducer",
+         purpose: "RECOVERY_SELL",
+       },
     ]]),
   })
 
