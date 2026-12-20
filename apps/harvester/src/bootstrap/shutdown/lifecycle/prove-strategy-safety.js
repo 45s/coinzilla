@@ -37,9 +37,21 @@ function getOrderOwnershipSafely({ tradingEngine, order } = {}) {
   }
 }
 
-function isRetainedOwnedSell({ tradingEngine, strategyShutdownCoordinator, order } = {}) {
+function isRetainedOwnedSell({
+  tradingEngine,
+  strategyShutdownCoordinator,
+  order,
+  requireParticipantCoverage = false,
+  strategySafetySnapshots = [],
+} = {}) {
   if (order?.side !== "SELL" ||
-      !["OPEN", "PARTIALLY_FILLED"].includes(order?.status)) {
+      !["OPEN", "PARTIALLY_FILLED"].includes(order?.status) ||
+      typeof order.clientOrderId !== "string" ||
+      order.clientOrderId.trim().length === 0 ||
+      typeof order.brokerOrderId !== "string" ||
+      order.brokerOrderId.trim().length === 0 ||
+      typeof order.market?.symbol !== "string" ||
+      order.market.symbol.trim().length === 0) {
     return false
   }
   const ownership = getOrderOwnershipSafely({
@@ -52,8 +64,18 @@ function isRetainedOwnedSell({ tradingEngine, strategyShutdownCoordinator, order
     return false
   }
   const registeredStrategyIds = strategyShutdownCoordinator?.getRegisteredStrategyIds?.()
-  return Array.isArray(registeredStrategyIds) &&
-    registeredStrategyIds.includes(ownership.strategyId)
+  if (!Array.isArray(registeredStrategyIds) ||
+      !registeredStrategyIds.includes(ownership.strategyId)) {
+    return false
+  }
+  if (!requireParticipantCoverage) {
+    return true
+  }
+  const participantSnapshot = strategySafetySnapshots.find((snapshot) =>
+    snapshot?.strategyId === ownership.strategyId)
+  const marketSnapshot = participantSnapshot?.markets?.find((market) =>
+    market?.symbol === order.market.symbol)
+  return marketSnapshot?.status === "SAFE_TO_SHUTDOWN"
 }
 
 function getUnresolvedOrderReason({ ownership } = {}) {
@@ -80,7 +102,12 @@ function snapshotUnresolvedOwnedOrder({ tradingEngine, order } = {}) {
   })
 }
 
-function getUnresolvedOwnedOrders({ tradingEngine, strategyShutdownCoordinator } = {}) {
+function getUnresolvedOwnedOrders({
+  tradingEngine,
+  strategyShutdownCoordinator,
+  requireParticipantCoverage = false,
+  strategySafetySnapshots = [],
+} = {}) {
   const orders = getOwnedOrderRegistry({ tradingEngine })
   return Object.freeze(orders
     .filter((order) =>
@@ -89,6 +116,8 @@ function getUnresolvedOwnedOrders({ tradingEngine, strategyShutdownCoordinator }
         tradingEngine,
         strategyShutdownCoordinator,
         order,
+        requireParticipantCoverage,
+        strategySafetySnapshots,
       }))
     .map((order) => snapshotUnresolvedOwnedOrder({
       tradingEngine,
@@ -100,6 +129,8 @@ function assertNoUnresolvedOwnedOrders(context) {
   const unresolvedOrders = getUnresolvedOwnedOrders({
     tradingEngine: context.tradingEngine,
     strategyShutdownCoordinator: context.strategyShutdownCoordinator,
+    requireParticipantCoverage: true,
+    strategySafetySnapshots: context.strategyShutdownCoordinator.getSafetySnapshot(),
   })
   if (unresolvedOrders.length > 0) {
     throw new ShutdownSafetyProofError({
