@@ -108,3 +108,111 @@ it("persists and retrieves the latest synchronization status for one account sco
 status })
   assert.deepEqual(await repository.getSyncStatus({ scope }), status)
 })
+
+it("validates legacy execution scope and pagination and filters by market", async () => {
+  const database = createFakeDatabase()
+  const repository = createLedgerExecutionRepository({ database })
+  const record = {
+    id: "legacy-doge",
+    environment: "testnet",
+    providerType: "binance",
+    providerInstanceId: "binance-primary",
+    accountId: "account-one",
+    marketId: "binance:DOGEUSDT",
+    tradeId: "10",
+    executedAt: 10,
+  }
+  await database.create({
+    collection: "ledger_executions",
+    record,
+  })
+
+  await assert.rejects(
+    repository.listExecutions({
+      scope: { ...scope, environment: "production" },
+    }),
+    /environment must be testnet or live/,
+  )
+  await assert.rejects(
+    repository.listExecutions({ scope, direction: "sideways" }),
+    /pagination is invalid/,
+  )
+  await assert.rejects(
+    repository.listExecutions({ scope, limit: 10_001 }),
+    /pagination is invalid/,
+  )
+  await assert.rejects(
+    repository.listExecutions({ scope, offset: -1 }),
+    /pagination is invalid/,
+  )
+  assert.deepEqual(
+    await repository.listExecutions({
+      scope,
+      marketId: "binance:DOGEUSDT",
+    }),
+    [record],
+  )
+})
+
+it("updates an existing sync status and returns null for an unknown account", async () => {
+  const database = createFakeDatabase()
+  const repository = createLedgerExecutionRepository({ database })
+  assert.equal(await repository.getSyncStatus({ scope }), null)
+
+  await repository.saveSyncStatus({
+    scope,
+    status: { runId: "run-1", status: "running" },
+  })
+  const nextStatus = {
+    runId: "run-2",
+    status: "completed",
+    completedAt: "2026-12-20T09:00:00.000Z",
+  }
+  await repository.saveSyncStatus({
+    scope,
+    status: nextStatus,
+  })
+
+  assert.deepEqual(await repository.getSyncStatus({ scope }), nextStatus)
+})
+
+it("recovers a concurrent sync-status insert through the update path", async () => {
+  const database = createFakeDatabase()
+  const repository = createLedgerExecutionRepository({ database })
+  const readOne = database.readOne.bind(database)
+  const create = database.create.bind(database)
+  let firstRead = true
+  database.readOne = async (input) => {
+    if (input.collection === "ledger_sync_status" && firstRead) {
+      firstRead = false
+      return null
+    }
+    return readOne(input)
+  }
+  database.create = async (input) => {
+    if (input.collection === "ledger_sync_status") {
+      await create({
+        collection: input.collection,
+        record: {
+          ...input.record,
+          status: { runId: "concurrent", status: "running" },
+        },
+      })
+      throw new DatabaseConflictError({
+        collection: input.collection,
+      })
+    }
+    return create(input)
+  }
+  const status = {
+    runId: "run-after-race",
+    status: "completed",
+  }
+
+  const saved = await repository.saveSyncStatus({
+    scope,
+    status,
+  })
+
+  assert.deepEqual(saved.status, status)
+})

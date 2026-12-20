@@ -397,3 +397,40 @@ it("copies an existing position into a returning store before an unverified rebu
   const sqlitePositions = await sqliteRepositories.positionRepository.listPositions({ scope })
   assert.equal(sqlitePositions[0].summary.totalBoughtQuantity, "5", "A returning/lagging store must be seeded from the most advanced consistent projection before rebuilding.")
 })
+
+it("reports divergent projections and the explicit single-store state", async () => {
+  const fixture = await createReturningStoreFixture()
+  const [sqlitePosition] = await fixture.sqliteRepositories.positionRepository.listPositions({
+    scope: fixture.scope,
+  })
+  await fixture.sqliteDatabase.update({
+    collection: "ledger_positions",
+    id: sqlitePosition.id,
+    changes: {
+      summary: {
+        ...sqlitePosition.summary,
+        remainingQuantity: "4",
+      },
+    },
+  })
+
+  const divergent = await fixture.coordinator.getProjectionConvergence(fixture.scope)
+  assert.equal(divergent.state, "diverged")
+
+  const mongoDatabase = createDatabase()
+  const mongoRepositories = createLedgerHistoryRepositories({
+    database: mongoDatabase,
+  })
+  const singleStore = createLedgerStoreCoordinator({
+    ledgerPersistence: {
+      available: true,
+      ...mongoRepositories,
+      executionRepository: createLedgerExecutionRepository({
+        database: mongoDatabase,
+      }),
+    },
+    requiredStores: ["mongodb"],
+  })
+  const single = await singleStore.getProjectionConvergence(fixture.scope)
+  assert.equal(single.state, "single_store")
+})

@@ -147,3 +147,77 @@ test("waits for an in-flight synchronization trigger before unsubscribing", asyn
   await closing
   assert.equal(bus.isUnsubscribed(), true)
 })
+
+test("logs a failed synchronization safely and tolerates a throwing logger", async () => {
+  const bus = createEventBus()
+  const { unsubscribe } = subscribeLiveLedgerExecutions({
+    eventBus: bus.eventBus,
+    accounts: [account],
+    synchronization: {
+      async start() {
+        throw new Error("private broker failure")
+      },
+    },
+    logger: {
+      error() {
+        throw new Error("logger unavailable")
+      },
+    },
+  })
+
+  await bus.deliver()
+  await unsubscribe()
+  assert.equal(bus.isUnsubscribed(), true)
+})
+
+test("does not route an ambiguous account match or an incomplete fill event", async () => {
+  const calls = []
+  const bus = createEventBus()
+  const duplicateAccount = {
+    ...account,
+    providerIdentity: {
+      ...account.providerIdentity,
+      accountId: "account-two",
+    },
+  }
+  const captured = createLogger()
+  const { unsubscribe } = subscribeLiveLedgerExecutions({
+    eventBus: bus.eventBus,
+    accounts: [account, duplicateAccount],
+    synchronization: {
+      start(input) {
+        calls.push(input)
+        return { status: "started" }
+      },
+    },
+    logger: captured.logger,
+  })
+
+  await bus.deliver()
+  await bus.deliver({
+    ...event,
+    data: {
+      ...event.data,
+      tradeId: undefined,
+    },
+  })
+
+  assert.equal(calls.length, 0)
+  assert.equal(captured.records.warn.length, 2)
+  await unsubscribe()
+})
+
+test("rejects an EventBus subscription without a usable unsubscribe handle", () => {
+  assert.throws(() => subscribeLiveLedgerExecutions({
+    eventBus: {
+      subscribe: () => ({
+        ok: true,
+        subscription: {},
+      }),
+    },
+    accounts: [account],
+    synchronization: {
+      start: async () => ({ status: "started" }),
+    },
+  }), /subscription could not be created/)
+})

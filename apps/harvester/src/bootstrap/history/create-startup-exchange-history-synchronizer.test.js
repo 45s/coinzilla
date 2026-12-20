@@ -413,3 +413,87 @@ test("logs structured partial history failures without blocking runtime startup"
     "Raw error objects and stacks must not be copied into operator logs.")
   assert.equal(JSON.stringify(fixture.logs.error[0]).includes("private provider payload"), false)
 })
+
+test("skips startup history when no configured market scope exists", async () => {
+  const fixture = createHistoryFixture()
+  fixture.startup.executionSymbols = []
+  fixture.startup.marketSymbols = []
+  fixture.startup.enabledSymbols = []
+  fixture.startup.appConfig.marketSymbols = []
+  fixture.startup.appConfig.strategies = {}
+  fixture.startup.providerIdentity = undefined
+  let coordinatorCreated = false
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => {
+      coordinatorCreated = true
+      return createAvailableCoordinator().coordinator
+    },
+    createLedgerSynchronization: () => ({
+      synchronize: async () => createCompletedStatus(),
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(coordinatorCreated, false)
+  assert.equal(fixture.logs.info.length, 0)
+  assert.equal(fixture.logs.warn.length, 0)
+})
+
+test("skips startup history when no Ledger stores are configured", async () => {
+  const fixture = createHistoryFixture({
+    requiredLedgerStores: [],
+  })
+  let coordinatorCreated = false
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => {
+      coordinatorCreated = true
+      return createAvailableCoordinator().coordinator
+    },
+    createLedgerSynchronization: () => ({
+      synchronize: async () => createCompletedStatus(),
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(coordinatorCreated, false)
+  assert.equal(fixture.logs.warn.length, 0)
+})
+
+test("reports unavailable startup persistence adapters without starting synchronization", async () => {
+  const fixture = createHistoryFixture()
+
+  await createStartupExchangeHistorySynchronizer()(fixture)
+
+  assert.equal(fixture.logs.warn.length, 1)
+  assert.match(
+    fixture.logs.warn[0].reason,
+    /Ledger persistence adapters are unavailable/,
+  )
+})
+
+test("logs a safe structured failure when startup synchronization throws", async () => {
+  const fixture = createHistoryFixture()
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => {
+        throw new Error("private broker response")
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  const [failure] = fixture.logs.error
+  assert.equal(failure.errorName, "Error")
+  assert.equal(failure.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED")
+  assert.equal(failure.errorMessage, "Account history synchronization failed")
+  assert.equal(
+    failure.historyDiagnostics.failures[0].failureStage,
+    "STARTUP_HISTORY_SYNCHRONIZATION",
+  )
+  assert.equal(failure.historyDiagnostics.failures[0].market, "BTCUSDT")
+  assert.equal(failure.stack, undefined)
+})

@@ -10,6 +10,7 @@ import {
 } from "@coinzilla/entities"
 import { addDecimal, compareDecimal } from "@coinzilla/utils"
 import { synchronizeAccountHistory } from "./index.js"
+import { persistMarketFillPage } from "./sync-fills.js"
 
 const identity = Object.freeze({
   providerInstanceId: "binance-primary",
@@ -1655,4 +1656,146 @@ test("completes canonical history sync when the broker has no current open-order
   assert.equal(result.ok, true)
   assert.equal(result.data.openOrdersSnapshotAvailable, false)
   assert.equal(calls.orders.length, 1)
+})
+
+test("returns an empty fill page without touching persistence", async () => {
+  const result = await persistMarketFillPage({
+    fills: [],
+  })
+
+  assert.deepEqual(result, {
+    persisted: 0,
+    lastTradeId: null,
+    lastExecutedAt: null,
+  })
+})
+
+test("does not let progress persistence failures interrupt broker history", async () => {
+  const repositories = createRepositories()
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [createOrder({ orderId: "10" })],
+    fills: [createFill({ tradeId: "1", orderId: "10" })],
+    calls,
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+    onProgress: async () => {
+      throw new Error("progress persistence unavailable")
+    },
+  })
+
+  assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
+  assert.equal(repositories.fills.length, 1)
+})
+
+test("fails closed when the current open-order snapshot is invalid", async () => {
+  const repositories = createRepositories()
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [],
+    fills: [],
+    calls,
+  })
+  broker.getOpenOrders = async () => ({
+    ok: false,
+    errors: [],
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /Unable to fetch current open orders/)
+})
+
+test("fails closed when canonical market metadata is missing", async () => {
+  const repositories = createRepositories()
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [],
+    fills: [],
+    calls,
+  })
+  broker.getMarketMetadata = () => null
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /Canonical market metadata is unavailable/)
+})
+
+test("rejects a persisted trade cursor that cannot advance", async () => {
+  const repositories = createRepositories()
+  repositories.cursors.set("BTCUSDT", {
+    lastOrderId: null,
+    lastTradeId: String(Number.MAX_SAFE_INTEGER),
+    lastExecutedAt: 200,
+    reconciliationVersion: 1,
+  })
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [],
+    fills: [],
+    calls,
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /trade history cursor cannot advance/)
 })

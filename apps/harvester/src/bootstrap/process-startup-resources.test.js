@@ -248,3 +248,127 @@ nodeTest("keeps SQLite closed when its component is OFF even if a stale environm
   assert.equal(persistenceComposition.profiles.ledger.enabled, true, "The independent MongoDB Ledger component must remain enabled.")
 })
 
+
+nodeTest("keeps disabled history persistence optional when diagnostic logging throws", async () => {
+  const result = await prepareOrderHistoryPersistenceResources({
+    persistenceConfig: {
+      tradingHistory: {
+        enabled: false,
+        provider: "sqlite",
+      },
+    },
+    logger: {
+      info() {
+        throw new Error("optional logger unavailable")
+      },
+    },
+  })
+
+  assert.equal(result.available, false)
+  assert.equal(result.code, "HARVESTER_TRADING_HISTORY_DISABLED")
+})
+
+nodeTest("keeps persistence initialization failures safe when error logging throws", async () => {
+  const result = await prepareOrderHistoryPersistenceResources({
+    persistenceConfig: {
+      tradingHistory: {
+        enabled: true,
+        provider: "sqlite",
+      },
+    },
+    prepareOrderHistoryPersistence: async () => {
+      const error = new Error("invalid persistence profile")
+      error.code = "HARVESTER_PERSISTENCE_INVALID_PROFILE"
+      throw error
+    },
+    logger: {
+      error() {
+        throw new Error("optional logger unavailable")
+      },
+    },
+  })
+
+  assert.equal(result.available, false)
+  assert.equal(result.state, "misconfigured")
+  assert.equal(result.code, "HARVESTER_PERSISTENCE_INVALID_PROFILE")
+})
+
+nodeTest("keeps Ledger optional when its configured adapter is not installed", async () => {
+  const resources = {
+    appConfig: {
+      components: {
+        ledger: { enabled: true },
+        localTradingHistory: { enabled: false },
+      },
+    },
+    persistenceConfig: {
+      ledger: { enabled: true },
+      tradingHistory: { enabled: false },
+    },
+  }
+
+  await prepareProcessLedgerPersistence({
+    options: {},
+    resources,
+  })
+
+  assert.deepEqual(resources.requiredLedgerStores, ["mongodb"])
+  assert.equal(resources.ledgerPersistence, null)
+})
+
+nodeTest("reports incomplete process-lock rollback when acquired locks cannot release", async () => {
+  const providers = [
+    {
+      providerType: "binance",
+      providerInstanceId: "binance-primary",
+      accountId: "account-one",
+      environment: "testnet",
+    },
+    {
+      providerType: "bitunix",
+      providerInstanceId: "bitunix-primary",
+      accountId: "account-two",
+      environment: "testnet",
+    },
+    {
+      providerType: "okx",
+      providerInstanceId: "okx-primary",
+      accountId: "account-three",
+      environment: "testnet",
+    },
+  ]
+  let acquisitions = 0
+
+  await assert.rejects(
+    acquireEnvironmentProcessLocks({
+      providers,
+      acquireProcessLock: async () => {
+        acquisitions += 1
+        if (acquisitions === 1) {
+          return {
+            ok: true,
+            release: async () => ({
+              ok: false,
+              errors: [],
+            }),
+          }
+        }
+        if (acquisitions === 2) {
+          return {
+            ok: true,
+            release: async () => {
+              throw new Error("release failed")
+            },
+          }
+        }
+        throw new Error("third provider lock failed")
+      },
+    }),
+    (error) => {
+      assert.ok(error instanceof AggregateError)
+      assert.equal(error.errors.length, 3)
+      assert.match(error.message, /rollback cleanup was incomplete/)
+      return true
+    },
+  )
+})

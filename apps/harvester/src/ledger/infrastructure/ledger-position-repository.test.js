@@ -335,3 +335,109 @@ executedAt: 201 }),
   assert.equal(positions[0].coverage.complete, false)
   assert.equal(database.collections.get("ledger_position_rebuilds").size, 0)
 })
+
+it("rejects malformed fill pages and account scopes before changing the position", async () => {
+  const repository = createLedgerPositionRepository({
+    database: createDatabase(),
+  })
+  const updatedAt = "2026-12-19T03:00:00.000Z"
+  const fill = createFill({
+    tradeId: 101,
+    brokerOrderId: 10,
+    quantity: "1",
+    quoteQuantity: "10",
+    executedAt: 101,
+  })
+  const page = {
+    scope,
+    market,
+    lastTradeId: "101",
+    lastExecutedAt: 101,
+    updatedAt,
+    fills: [fill],
+  }
+
+  await assert.rejects(
+    repository.applyFillPage({ ...page, fills: [] }),
+    /must contain canonical fills/,
+  )
+  await assert.rejects(
+    repository.applyFillPage({ ...page, lastTradeId: "102" }),
+    /cursor must match its last canonical fill/,
+  )
+  await assert.rejects(
+    repository.applyFillPage({
+      ...page,
+      scope: { ...scope, environment: "production" },
+    }),
+    /environment must be testnet or live/,
+  )
+  await assert.rejects(
+    repository.applyFillPage({
+      ...page,
+      fills: [{ ...fill, accountId: "another-account" }],
+    }),
+    /mismatched market, account or execution timestamp/,
+  )
+})
+
+it("returns explicit no-rebuild states and promotes only retention-verified coverage", async () => {
+  const database = createDatabase()
+  const repository = createLedgerPositionRepository({ database })
+  const updatedAt = "2026-12-19T03:00:00.000Z"
+
+  const absent = await repository.completeRebuild({
+    scope,
+    symbol: "DOGEUSDT",
+    updatedAt,
+  })
+  assert.equal(absent.promoted, false)
+  assert.equal(absent.reason, "no_rebuild")
+
+  await repository.beginRebuild({
+    scope,
+    symbol: "DOGEUSDT",
+    updatedAt,
+  })
+  const empty = await repository.completeRebuild({
+    scope,
+    symbol: "DOGEUSDT",
+    updatedAt,
+  })
+  assert.equal(empty.promoted, false)
+  assert.equal(empty.reason, "no_reconciled_fills")
+
+  await repository.beginRebuild({
+    scope,
+    symbol: "DOGEUSDT",
+    updatedAt,
+  })
+  await repository.applyFillPage({
+    scope,
+    market,
+    lastTradeId: "102",
+    lastExecutedAt: 102,
+    updatedAt,
+    fills: [createFill({
+      tradeId: 102,
+      brokerOrderId: 10,
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: 102,
+    })],
+  })
+  await repository.completeRebuild({
+    scope,
+    symbol: "DOGEUSDT",
+    updatedAt,
+    coverage: {
+      complete: true,
+      retentionVerified: true,
+      reason: "Broker retention boundary was verified.",
+    },
+  })
+
+  const [position] = await repository.listPositions({ scope })
+  assert.equal(position.coverage.complete, true)
+  assert.equal(position.coverage.retentionVerified, true)
+})
