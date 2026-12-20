@@ -139,7 +139,7 @@ async function refreshLprShutdownAccount({ dependencies, symbol } = {}) {
     return createCoverageFailure({
       symbol,
       code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNAVAILABLE",
-      message: "LPR shutdown requires a portfolio, canonical account refresh and the Recovery SELL planner",
+      message: "LPR shutdown requires a canonical account refresh and the Recovery SELL planner",
     })
   }
   const result = await dependencies.refreshAccountSnapshot({
