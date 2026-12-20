@@ -100,7 +100,7 @@ test("composes the real YouTube feature on the shared Harvester database and lis
     assert.equal(response.status, 200)
     assert.deepEqual(
       database.prepare("SELECT version FROM schema_migrations ORDER BY version").all().map(({ version }) => version),
-      [1, 2, 3, 4, 5],
+      [1, 2, 3, 4, 5, 6],
     )
     assert.deepEqual(
       database.prepare("SELECT version FROM youtube_manager_schema_migrations ORDER BY version").all().map(({ version }) => version),

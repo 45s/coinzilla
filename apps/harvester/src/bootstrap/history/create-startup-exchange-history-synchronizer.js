@@ -19,7 +19,9 @@ function hasHistoryCursorRepository({ persistence } = {}) {
   const repository = persistence?.historySyncCursorRepository
   return typeof repository?.get === "function" &&
     typeof repository?.saveOrderCursor === "function" &&
-    typeof repository?.saveTradeCursor === "function"
+    typeof repository?.saveTradeCursor === "function" &&
+    typeof repository?.beginHistoryReconciliation === "function" &&
+    typeof repository?.markHistoryReconciled === "function"
 }
 
 function hasHistoryPersistence({ persistence } = {}) {
@@ -50,10 +52,15 @@ function createHistoryFailureIdentity({ error } = {}) {
 }
 
 function createHistoryFailureError({ error } = {}) {
+  const errorMessage = error?.name === "AccountHistorySynchronizationError" &&
+    typeof error.message === "string" &&
+    error.message.length <= 200
+    ? error.message
+    : undefined
   return {
     errorName: error?.name ?? "Error",
     errorCode: error?.code ?? "HARVESTER_HISTORY_SYNC_FAILED",
-    errorMessage: error?.message ?? "Exchange history synchronization failed",
+    ...(errorMessage ? { errorMessage } : {}),
   }
 }
 
@@ -74,7 +81,6 @@ function logHistorySyncFailure({ startup, identity, result } = {}) {
     component: "synchronize-account-history",
     operation: "synchronizeStartupExchangeHistory",
     historyDiagnostics: error?.historyDiagnostics,
-    errors: result?.errors,
   })
 }
 

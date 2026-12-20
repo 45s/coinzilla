@@ -28,7 +28,7 @@ test("applies the YouTube schema as an optional migration to Harvester's existin
     const tradingMigrations = database.prepare(
       "SELECT version FROM schema_migrations ORDER BY version",
     ).all().map(({ version }) => version)
-    assert.deepEqual(tradingMigrations, [1, 2, 3, 4, 5])
+    assert.deepEqual(tradingMigrations, [1, 2, 3, 4, 5, 6])
     const youtubeMigrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
@@ -64,7 +64,7 @@ test("a failed optional YouTube migration rolls back without damaging trading ta
     ).get(), undefined)
     assert.deepEqual(
       database.prepare("SELECT version FROM schema_migrations ORDER BY version").all().map(({ version }) => version),
-      [1, 2, 3, 4, 5],
+      [1, 2, 3, 4, 5, 6],
     )
   } finally {
     await database.close()

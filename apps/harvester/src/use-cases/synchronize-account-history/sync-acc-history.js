@@ -48,13 +48,27 @@ function normalizeError(error) {
     : new Error(String(error))
 }
 
-function createFailureSnapshot({ error, symbol, state, fallbackStage }) {
-  return Object.freeze({
-    ...(typeof symbol === "string" ? {
-      market: symbol,
-    } : {}),
+function getSafeStackLocation(error) {
+  const frames = typeof error?.stack === "string" ? error.stack.split("\n").slice(1) : []
+  for (const frame of frames) {
+    const match = frame.match(/(?:^|\()([^()\s]+\.js:\d+:\d+)\)?$/)
+    if (match) {
+      return match[1].split(/[\\/]/).at(-1)
+    }
+  }
+  return undefined
+}
+
+function createFailureMarketContext({ symbol, state, fallbackStage } = {}) {
+  return {
+    ...(typeof symbol === "string" ? { market: symbol } : {}),
     historyType: state.currentHistoryType ?? "unknown",
     failureStage: state.currentOperation ?? fallbackStage,
+  }
+}
+
+function createFailureRecordContext({ state } = {}) {
+  return {
     ...(typeof state.currentPageCursor === "string" ? {
       pageCursor: state.currentPageCursor,
     } : {}),
@@ -80,9 +94,30 @@ function createFailureSnapshot({ error, symbol, state, fallbackStage }) {
     ...(typeof state.lastPersistedTradeId === "string" ? {
       lastPersistedTradeId: state.lastPersistedTradeId,
     } : {}),
+  }
+}
+
+function createFailureErrorContext({ error, marketDurationMs } = {}) {
+  const stackLocation = getSafeStackLocation(error)
+  return {
     errorName: error.name,
+    ...(error.cause instanceof Error ? { causeName: error.cause.name } : {}),
+    ...(stackLocation ? { stackLocation } : {}),
+    ...(Number.isSafeInteger(marketDurationMs) && marketDurationMs >= 0 ? { marketDurationMs } : {}),
+    retryable: error.retryable === true,
     errorCode: typeof error.code === "string" ? error.code : null,
     message: error.message,
+  }
+}
+
+function createFailureSnapshot({ error, symbol, state, fallbackStage, marketDurationMs }) {
+  return Object.freeze({
+    ...createFailureMarketContext({ symbol,
+state,
+fallbackStage }),
+    ...createFailureRecordContext({ state }),
+    ...createFailureErrorContext({ error,
+marketDurationMs }),
   })
 }
 
@@ -98,7 +133,7 @@ function resetCurrentMarketContext(state) {
   state.lastPersistedTradeId = null
 }
 
-function captureMarketFailure({ error, symbol, state }) {
+function captureMarketFailure({ error, symbol, state, marketDurationMs }) {
   const failure = normalizeError(error)
   state.errors.push(failure)
   state.failures.push(createFailureSnapshot({
@@ -106,12 +141,14 @@ function captureMarketFailure({ error, symbol, state }) {
     symbol,
     state,
     fallbackStage: "MARKET_SYNCHRONIZATION",
+    marketDurationMs,
   }))
   state.marketsFailed.push(symbol)
 }
 
 async function synchronizeMarket({ input, state, symbol }) {
   resetCurrentMarketContext(state)
+  const startedAt = Date.now()
   state.currentMarket = symbol
   state.marketsAttempted.push(symbol)
   await state.onProgress?.(createHistoryDiagnostics({
@@ -132,6 +169,7 @@ async function synchronizeMarket({ input, state, symbol }) {
       error,
       symbol,
       state,
+      marketDurationMs: Math.max(0, Date.now() - startedAt),
     })
   } finally {
     state.currentMarket = null

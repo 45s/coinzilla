@@ -73,10 +73,22 @@ backup stages. A persistence-projection failure does not authorize database
 deletion, reset, or repair.
 
 Order-history projection failures additionally show the safe validation `field`,
-market `symbol`, affected `clientOrderId`, and stable `errorCode`. Those fields
-participate in the console duplicate fingerprint, so different validation
-fields or affected orders are not collapsed into one repeated-entry summary;
-exact repeats for the same field/order remain compacted with their repeat count.
+market `symbol`, affected `clientOrderId`, strategy/session/run and lifecycle
+correlation identifiers, exact decimal quantity/price strings, bounded cause
+name, safe source-file/line location, write duration, retryability and stable
+`errorCode`. These are allowlisted fields; arbitrary error messages, full
+stack paths, credentials and provider payloads are not copied into the
+diagnostic. Those fields participate in the console duplicate fingerprint,
+so different validation fields or affected orders are not collapsed into one
+repeated-entry summary; exact repeats for the same field/order remain
+compacted with their repeat count.
+Account-history synchronization failures also retain the safe failing
+market, operation stage, stable error name/code, source-file/line location,
+market duration and retryability in the structured diagnostics. Failure
+snapshots omit unrestricted error messages and stacks; full in-memory causes
+remain available to the owning error path without being copied into the
+bounded operator projection.
+
 Ledger-specific console summaries are owned by `src/ledger/infrastructure/logging/`
 and compose the domain-neutral shared formatter. The Harvester composition root injects the Ledger adapter. The shared infrastructure
 formatter remains domain-neutral. Ledger accounting summaries show the canonical persisted execution ID,
@@ -413,3 +425,37 @@ those message/stack strings are redacted (bot tokens, labelled API keys,
 secrets, authorization values, passwords and URL userinfo); structured context
 continues through the shared logger's sensitive-field redaction. The original
 in-memory Error objects are not mutated.
+
+## Strategy and market readiness
+
+The startup readiness report is strategy-scoped as well as process- and market-scoped. Every configured executable route is represented under `report.strategies[]`, with one entry per strategy/market pair. A missing required Conservative engine snapshot is represented explicitly as `MARKET_SNAPSHOT_UNAVAILABLE`; LPR-only routes remain visible in the strategy report even when a Conservative engine snapshot is not required.
+
+The status fields have distinct meanings:
+
+- `status` describes the strategy/market evaluation itself: `READY`, `IDLE`, `WAITING`, `BLOCKED`, `FAILED`, `SKIPPED`, or `DISABLED`.
+- `effectiveStatus` also accounts for account-wide readiness.
+- `eventDelivery` records received market events and the last receive time.
+- `evaluation` records evaluation count, last evaluation time, duration, result and safe reason/error code.
+- `decision` records the action and stable reason code. A completed no-action decision is `IDLE`, not an error.
+- `intent`, `authorization`, `submission`, `orders` and `accounting` distinguish observed lifecycle facts from stages that were not attempted or not reported.
+
+Account-wide open-order and safety checks retain `scope: "ACCOUNT"`. A market can therefore report market-local `READY` while its `effectiveStatus` is `BLOCKED` or `DEGRADED` due to an account-wide blocker or warning. Do not relabel an account blocker as a market-local failure.
+
+Market-price evaluation emits a DEBUG record for each routed strategy/market evaluation. A change in status or reason emits a compact INFO record, so the first `IDLE`/no-action decision and subsequent meaningful state transitions are visible in the terminal without promoting every market tick to INFO. Records include strategy ID, symbol, action, safe reason code, evaluation/decision identity when available, count and duration.
+
+Example:
+
+```text
+[HEALTH] Strategy legacy-position-reducer: IDLE
+[HEALTH] [BLOCKED] legacy-position-reducer/BTCUSDT
+strategyId=legacy-position-reducer symbol=BTCUSDT action=NO_ACTION
+reasonCode=NO_REDUCIBLE_POSITION accountScope=BLOCKED
+```
+
+These projections and counters are observational only. They must not authorize, suppress, retry, resize, price or otherwise change a trading action. Raw broker payloads, credentials and arbitrary diagnostic objects are not copied into strategy-health records.
+
+## Startup account-history synchronization
+
+The relational history cursor is scoped by provider instance, provider type, account, environment and symbol. Its `reconciliation_version` is zero until a complete order/trade history reconciliation has finished; only then may `markHistoryReconciled` advance it. The production cursor repository implements `get`, `saveOrderCursor`, `saveTradeCursor`, `beginHistoryReconciliation` and `markHistoryReconciled`. The synchronizer checks this complete contract before invoking history retrieval. Migration 6 adds the reconciliation-version column with a safe zero default for existing cursors.
+
+A cursor version must never advance after incomplete pages, provider errors, mapping failures or persistence failures. Intermediate progress diagnostics remain best-effort as defined by PR #2166; final synchronization status and cursor durability retain their existing required boundaries.

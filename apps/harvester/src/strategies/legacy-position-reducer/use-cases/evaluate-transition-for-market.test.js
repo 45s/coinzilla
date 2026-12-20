@@ -146,3 +146,48 @@ nodeTest("maps historical Recovery Seller runtime dependencies only at the compa
   assert.equal(result.data.legacyPositionReducer.submitted, true)
   assert.ok(loggerCalls.length >= 2)
 })
+
+nodeTest("preserves skipped LPR decisions and correlates them to the market event", async () => {
+  const loggerCalls = []
+  const conservativeResult = {
+    ok: true,
+    data: { submittedOrders: [] },
+  }
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      state: {
+        marketPriceEventIds: new Map([["ADAUSDT", "market-event-42"]]),
+      },
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+        error: (event) => loggerCalls.push(event),
+      },
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          skipped: true,
+          reason: "NO_REDUCIBLE_POSITION",
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult,
+  })
+
+  assert.equal(
+    result.data.legacyPositionReducer.reason,
+    "NO_REDUCIBLE_POSITION",
+    "A skipped LPR evaluation must remain visible in the combined strategy result.",
+  )
+  assert.ok(
+    loggerCalls.every((event) => event.marketEventId === "market-event-42"),
+    "LPR evaluation start and completion must carry the engine market-event correlation ID.",
+  )
+  assert.equal(
+    loggerCalls[1].reasonCode,
+    "NO_REDUCIBLE_POSITION",
+    "The skipped reason must be available as a stable diagnostic reason code.",
+  )
+})
+

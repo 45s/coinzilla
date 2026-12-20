@@ -1,6 +1,7 @@
 const HISTORY_SYNC_CURSOR_COLUMNS = Object.freeze({
   order: "last_order_id",
   trade: "last_trade_id",
+  reconciliation: "reconciliation_version",
 })
 
 function requireString({ value, field }) {
@@ -14,6 +15,9 @@ function requireCursor({ value, field }) {
   if (value === null || value === undefined) {
     return null
   }
+  if (typeof value === "number" && (!Number.isSafeInteger(value) || value < 0)) {
+    throw new TypeError(`History-sync cursor ${field} numeric values must be safe non-negative integers; use a decimal string for large identifiers`)
+  }
   const cursor = requireString({
     value: String(value),
     field,
@@ -21,7 +25,19 @@ function requireCursor({ value, field }) {
   if (!/^\d+$/.test(cursor)) {
     throw new TypeError(`History-sync cursor ${field} must contain only decimal digits`)
   }
-  return cursor
+  return cursor.replace(/^0+(?=\d)/, "")
+}
+
+function requireUpdatedAt(updatedAt) {
+  const timestamp = requireString({
+    value: updatedAt,
+    field: "updatedAt",
+  })
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime()) || date.toISOString() !== timestamp) {
+    throw new TypeError("History-sync cursor updatedAt must be canonical UTC ISO-8601")
+  }
+  return timestamp
 }
 
 function resolveCursorIdentity({ providerIdentity, environment, symbol }) {
@@ -68,13 +84,15 @@ function readCursor({ database, identity }) {
   const row = database.prepare(`
     SELECT
       ${HISTORY_SYNC_CURSOR_COLUMNS.order},
-      ${HISTORY_SYNC_CURSOR_COLUMNS.trade}
+      ${HISTORY_SYNC_CURSOR_COLUMNS.trade},
+      ${HISTORY_SYNC_CURSOR_COLUMNS.reconciliation}
     FROM history_sync_cursors
     WHERE id = ?
   `).get(identity.id)
   return {
     lastOrderId: row?.[HISTORY_SYNC_CURSOR_COLUMNS.order] ?? null,
     lastTradeId: row?.[HISTORY_SYNC_CURSOR_COLUMNS.trade] ?? null,
+    reconciliationVersion: row?.[HISTORY_SYNC_CURSOR_COLUMNS.reconciliation] ?? 0,
   }
 }
 
@@ -93,14 +111,7 @@ function saveCursor({
     value: cursorValue,
     field: cursorType,
   })
-  const timestamp = requireString({
-    value: updatedAt,
-    field: "updatedAt",
-  })
-  const date = new Date(timestamp)
-  if (Number.isNaN(date.getTime()) || date.toISOString() !== timestamp) {
-    throw new TypeError("History-sync cursor updatedAt must be canonical UTC ISO-8601")
-  }
+  const timestamp = requireUpdatedAt(updatedAt)
   const insert = database.prepare(`
     INSERT INTO history_sync_cursors (
       id, provider_type, provider_instance_id, account_id, environment,
@@ -109,7 +120,11 @@ function saveCursor({
     ON CONFLICT(id) DO UPDATE SET
       ${cursorColumn} = CASE
         WHEN ${cursorColumn} IS NULL OR
-          CAST(excluded.${cursorColumn} AS INTEGER) > CAST(${cursorColumn} AS INTEGER)
+          length(excluded.${cursorColumn}) > length(${cursorColumn}) OR
+          (
+            length(excluded.${cursorColumn}) = length(${cursorColumn}) AND
+            excluded.${cursorColumn} > ${cursorColumn}
+          )
         THEN excluded.${cursorColumn}
         ELSE ${cursorColumn}
       END,
@@ -128,49 +143,122 @@ function saveCursor({
   )
 }
 
+function saveReconciliationVersion({
+  database,
+  identity,
+  version,
+  updatedAt,
+  reset = false,
+}) {
+  if (!Number.isSafeInteger(version) || version < 0) {
+    throw new TypeError("History-sync reconciliation version must be a non-negative safe integer")
+  }
+  const timestamp = requireUpdatedAt(updatedAt)
+  const updateVersion = reset
+    ? "excluded.reconciliation_version"
+    : "MAX(history_sync_cursors.reconciliation_version, excluded.reconciliation_version)"
+  database.prepare(`
+    INSERT INTO history_sync_cursors (
+      id, provider_type, provider_instance_id, account_id, environment,
+      symbol, updated_at, reconciliation_version
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      reconciliation_version = ${updateVersion},
+      updated_at = excluded.updated_at
+  `).run(
+    identity.id,
+    identity.providerType,
+    identity.providerInstanceId,
+    identity.accountId,
+    identity.environment,
+    identity.symbol,
+    timestamp,
+    version,
+  )
+}
+
+function createGetCursor({ database }) {
+  return async ({ providerIdentity, environment, symbol } = {}) => {
+    const identity = resolveCursorIdentity({
+      providerIdentity,
+      environment,
+      symbol,
+    })
+    return readCursor({
+      database,
+      identity,
+    })
+  }
+}
+
+function createSaveCursorMethod({ database, cursorType }) {
+  return async ({ providerIdentity, environment, symbol, updatedAt, ...values } = {}) => {
+    const identity = resolveCursorIdentity({
+      providerIdentity,
+      environment,
+      symbol,
+    })
+    saveCursor({
+      database,
+      identity,
+      cursorType,
+      cursorValue: values[cursorType === "order" ? "lastOrderId" : "lastTradeId"],
+      updatedAt,
+    })
+  }
+}
+
+function createBeginHistoryReconciliation({ database }) {
+  return async ({ providerIdentity, environment, symbol, updatedAt } = {}) => {
+    const identity = resolveCursorIdentity({
+      providerIdentity,
+      environment,
+      symbol,
+    })
+    saveReconciliationVersion({
+      database,
+      identity,
+      version: 0,
+      updatedAt,
+      reset: true,
+    })
+  }
+}
+
+function createMarkHistoryReconciled({ database }) {
+  return async ({ providerIdentity, environment, symbol, version, updatedAt } = {}) => {
+    const identity = resolveCursorIdentity({
+      providerIdentity,
+      environment,
+      symbol,
+    })
+    if (!Number.isSafeInteger(version) || version < 1) {
+      throw new TypeError("History-sync reconciliation completion requires a positive version")
+    }
+    saveReconciliationVersion({
+      database,
+      identity,
+      version,
+      updatedAt,
+    })
+  }
+}
+
 export function createHistorySyncCursorRepository({ database } = {}) {
   if (!database || typeof database.prepare !== "function") {
     throw new TypeError("History-sync cursor persistence requires a connected SQLite database")
   }
   return Object.freeze({
-    get: async ({ providerIdentity, environment, symbol } = {}) => {
-      const identity = resolveCursorIdentity({
-        providerIdentity,
-        environment,
-        symbol,
-      })
-      return readCursor({
-        database,
-        identity,
-      })
-    },
-    saveOrderCursor: async ({ providerIdentity, environment, symbol, lastOrderId, updatedAt } = {}) => {
-      const identity = resolveCursorIdentity({
-        providerIdentity,
-        environment,
-        symbol,
-      })
-      saveCursor({
-        database,
-        identity,
-        cursorType: "order",
-        cursorValue: lastOrderId,
-        updatedAt,
-      })
-    },
-    saveTradeCursor: async ({ providerIdentity, environment, symbol, lastTradeId, updatedAt } = {}) => {
-      const identity = resolveCursorIdentity({
-        providerIdentity,
-        environment,
-        symbol,
-      })
-      saveCursor({
-        database,
-        identity,
-        cursorType: "trade",
-        cursorValue: lastTradeId,
-        updatedAt,
-      })
-    },
+    get: createGetCursor({ database }),
+    saveOrderCursor: createSaveCursorMethod({
+      database,
+      cursorType: "order",
+    }),
+    saveTradeCursor: createSaveCursorMethod({
+      database,
+      cursorType: "trade",
+    }),
+    beginHistoryReconciliation: createBeginHistoryReconciliation({ database }),
+    markHistoryReconciled: createMarkHistoryReconciled({ database }),
   })
 }

@@ -14,7 +14,9 @@ function assertExternalOrderRemainsUnowned({ runtime, logs, externalOpenOrder })
   assert.ok(audit, "The audit log must explicitly identify external orders as unowned and untouched.")
   assert.equal(audit.readiness, "BLOCKED", "BLOCKED is the account-audit status, not trading-engine readiness.")
   assert.ok(logs.some((entry) =>
-    entry.message === "Conservative TESTNET startup checks passed; current account audit is complete"), "The startup audit must log successful completion after recording external orders.")
+    entry.message === "User-data account audit completed; user-data readiness gate opened"), "The account audit must log its own completion without claiming every startup check passed.")
+  assert.equal(logs.some((entry) =>
+    entry.message.includes("startup checks passed")), false, "Account-audit completion must not be presented as full startup completion.")
   assert.ok(logs.some((entry) =>
     entry.message === "Conservative TESTNET trading engine activated"), "External orders must not prevent the Conservative trading engine from activating under the configured policy.")
   assert.equal(externalOpenOrder.clientOrderId, "manual-client-order", "The external order audit must preserve the broker-reported client order identity.")

@@ -161,3 +161,70 @@ nodeTest("fails closed when a configured Legacy Position Reducer market has no m
     "Legacy Position Reducer initialization must not invent missing exchange market metadata.",
   )
 })
+
+nodeTest("fails when a configured LPR market has no loaded metadata", async () => {
+  const portfolio = {
+    marketMetadata: new Map(),
+    legacyPositionReducerMarketMetadata: new Map(),
+    legacyPositionReducerWorkflow: {
+      initializeLegacyPositions: async () => ({ ok: true }),
+    },
+  }
+  await assert.rejects(
+    initializeHarvesterMarketMetadata({
+      startup: {
+        pairs: {},
+        legacyPositionReducerPairs: {
+          BTCUSDT: {
+            legacyPosition: {
+              invested: "10",
+              quantity: "0.1",
+            },
+          },
+        },
+        eventPublisher: {},
+        logger: {},
+      },
+      portfolio,
+      resources: { broker: {} },
+    }),
+    /Legacy Position Reducer market metadata is unavailable for BTCUSDT/,
+  )
+})
+
+nodeTest("surfaces durable LPR basis initialization failures and their fallback error", async () => {
+  const createInput = (initializeLegacyPositions) => ({
+    startup: {
+      pairs: {},
+      legacyPositionReducerPairs: {},
+      eventPublisher: {},
+      logger: {},
+    },
+    portfolio: {
+      marketMetadata: new Map(),
+      legacyPositionReducerMarketMetadata: new Map(),
+      legacyPositionReducerWorkflow: {
+        initializeLegacyPositions,
+      },
+    },
+    resources: { broker: {} },
+  })
+  const persistenceFailure = new Error("legacy basis append failed")
+  await assert.rejects(
+    initializeHarvesterMarketMetadata(createInput(async ({ records }) => {
+      assert.deepEqual(records, [])
+      return {
+        ok: false,
+        errors: [persistenceFailure],
+      }
+    })),
+    persistenceFailure,
+  )
+  await assert.rejects(
+    initializeHarvesterMarketMetadata(createInput(async () => ({
+      ok: false,
+      errors: [],
+    }))),
+    /Legacy Position Reducer legacy basis initialization was not committed/,
+  )
+})
