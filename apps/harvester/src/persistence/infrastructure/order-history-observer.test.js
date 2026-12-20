@@ -360,6 +360,31 @@ test("retains safe database provider operation context in order-history failure 
     "Database paths and arbitrary provider error messages must never leak into logs.")
 })
 
+function assertOrderHistoryFailureDiagnostic({ diagnostic } = {}) {
+  assert.equal(diagnostic.strategyId, "legacy-position-reducer")
+  assert.equal(diagnostic.sessionId, "session-safe-001")
+  assert.equal(diagnostic.runId, "run-safe-001")
+  assert.equal(diagnostic.marketEventId, "market-event-safe-001")
+  assert.equal(diagnostic.evaluationId, "evaluation-safe-001")
+  assert.equal(diagnostic.decisionId, "decision-safe-001")
+  assert.equal(diagnostic.intentId, "intent-safe-001")
+  assert.equal(diagnostic.executionId, "execution-safe-001")
+  assert.equal(diagnostic.tradeId, "trade-safe-001")
+  assert.equal(diagnostic.side, "SELL")
+  assert.equal(diagnostic.quantity, "0.0100")
+  assert.equal(diagnostic.price, "0.12345678")
+  assert.equal(diagnostic.causeName, "TypeError")
+  assert.equal(
+    diagnostic.stackLocation,
+    "order-history-repository.js:123:45",
+    "The first safe application stack frame must identify the failing source location.",
+  )
+  assert.equal(Number.isFinite(diagnostic.durationMs), true)
+  assert.equal(diagnostic.retryable, false)
+  assert.equal(JSON.stringify(diagnostic).includes("C:/"), false)
+  assert.equal(JSON.stringify(diagnostic).includes("C:\\\\"), false)
+}
+
 test("includes safe lifecycle correlation, cause location and write duration on persistence failure", async (t) => {
   const eventBus = new EventBus()
   const logEntries = []
@@ -408,28 +433,6 @@ test("includes safe lifecycle correlation, cause location and write duration on 
   await eventBus.flush()
   await observer.flush()
 
-  const [diagnostic] = logEntries
-  assert.equal(diagnostic.strategyId, "legacy-position-reducer")
-  assert.equal(diagnostic.sessionId, "session-safe-001")
-  assert.equal(diagnostic.runId, "run-safe-001")
-  assert.equal(diagnostic.marketEventId, "market-event-safe-001")
-  assert.equal(diagnostic.evaluationId, "evaluation-safe-001")
-  assert.equal(diagnostic.decisionId, "decision-safe-001")
-  assert.equal(diagnostic.intentId, "intent-safe-001")
-  assert.equal(diagnostic.executionId, "execution-safe-001")
-  assert.equal(diagnostic.tradeId, "trade-safe-001")
-  assert.equal(diagnostic.side, "SELL")
-  assert.equal(diagnostic.quantity, "0.0100")
-  assert.equal(diagnostic.price, "0.12345678")
-  assert.equal(diagnostic.causeName, "TypeError")
-  assert.equal(
-    diagnostic.stackLocation,
-    "order-history-repository.js:123:45",
-    "The first safe application stack frame must identify the failing source location.",
-  )
-  assert.equal(Number.isFinite(diagnostic.durationMs), true)
-  assert.equal(diagnostic.retryable, false)
-  assert.equal(JSON.stringify(diagnostic).includes("C:/"), false)
-  assert.equal(JSON.stringify(diagnostic).includes("C:\\\\"), false)
+  assertOrderHistoryFailureDiagnostic({ diagnostic: logEntries[0] })
 })
 
