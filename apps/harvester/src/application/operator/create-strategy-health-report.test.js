@@ -183,7 +183,7 @@ test("accounts for configured enabled markets missing from engine snapshots", ()
 
 test("shows account-wide blockers separately from market-local readiness", () => {
   const report = createStrategyHealthReport({ includeAccountBlocker: true })
-  const market = report.markets[0]
+  const [market] = report.markets
   const [strategy] = report.strategies
 
   assert.equal(market.readiness, "READY", "Market-local evidence must remain independently visible.")
