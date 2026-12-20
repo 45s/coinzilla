@@ -29,7 +29,8 @@ function createShutdownRecoveryHarness({ stopping = true } = {}) {
 }
 
 
-function createOwnedRecoveryCoverageState(activeOrders, {
+function createOwnedRecoveryCoverageState({
+  activeOrders,
   positionId = "cg-position",
   ownershipPositionId = "cg-position",
   cycleId = "cg-cycle",
@@ -82,7 +83,8 @@ function createOwnedRecoveryCoverageHarness({
   ownershipPositionId,
   cycleId,
 } = {}) {
-  const { calls, position, state } = createOwnedRecoveryCoverageState(activeOrders, {
+  const { calls, position, state } = createOwnedRecoveryCoverageState({
+    activeOrders,
     positionId,
     ownershipPositionId,
     cycleId,
