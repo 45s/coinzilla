@@ -174,8 +174,42 @@ function isSuccessfulAccountSnapshotRefresh(result) {
       Number.isFinite(result.sourceTime))
 }
 
+async function reconcileLprRecoverySellsForShutdown({ dependencies, symbol } = {}) {
+  if (typeof dependencies.reconcileOwnedOrders !== "function") {
+    return createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_RECONCILIATION_UNAVAILABLE",
+      message: "LPR shutdown requires canonical recovery-mode order reconciliation before SELL coverage proof",
+    })
+  }
+  try {
+    const result = await dependencies.reconcileOwnedOrders({
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      symbol,
+      activeOnly: true,
+      recoveryMode: true,
+    })
+    return result?.ok === true
+      ? undefined
+      : createCoverageFailure({
+        symbol,
+        code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_RECONCILIATION_FAILED",
+        message: "LPR shutdown could not reconcile its active orders in recovery mode",
+        cause: result?.errors?.[0] ?? result?.failure?.error,
+      })
+  } catch (error) {
+    return createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_RECONCILIATION_FAILED",
+      message: "LPR shutdown could not reconcile its active orders in recovery mode",
+      cause: error,
+    })
+  }
+}
+
 async function refreshLprShutdownAccount({ dependencies, symbol } = {}) {
-  if (typeof dependencies.refreshAccountSnapshot !== "function" ||
+  if (typeof dependencies.reconcileOwnedOrders !== "function" ||
+      typeof dependencies.refreshAccountSnapshot !== "function" ||
       typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
     return createCoverageFailure({
       symbol,
@@ -287,6 +321,13 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   if (marketResult.error) {
     return marketResult.error
   }
+  const reconciliationFailure = await reconcileLprRecoverySellsForShutdown({
+    dependencies,
+    symbol,
+  })
+  if (reconciliationFailure) {
+    return reconciliationFailure
+  }
   const refreshFailure = await refreshLprShutdownAccount({
     dependencies,
     symbol,
@@ -325,11 +366,20 @@ export function createLegacyPositionReducerShutdownSellCoverageWorkflow({
   dependencies = {},
 } = {}) {
   return Object.freeze({
-    audit: async ({ state, symbols = [], runTransition } = {}) => {
+    audit: async ({
+      state,
+      symbols = [],
+      runTransition,
+      reconcileOwnedOrders,
+    } = {}) => {
+      const auditDependencies = {
+        ...dependencies,
+        reconcileOwnedOrders: reconcileOwnedOrders ?? dependencies.reconcileOwnedOrders,
+      }
       const results = new Map()
       for (const symbol of symbols) {
         const task = () => auditLegacyPositionReducerSellCoverageForSymbol({
-          dependencies,
+          dependencies: auditDependencies,
           state,
           symbol,
         })
