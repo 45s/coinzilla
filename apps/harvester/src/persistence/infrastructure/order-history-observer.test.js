@@ -360,7 +360,7 @@ test("retains safe database provider operation context in order-history failure 
     "Database paths and arbitrary provider error messages must never leak into logs.")
 })
 
-function assertOrderHistoryFailureDiagnostic({ diagnostic } = {}) {
+function assertOrderHistoryPersistenceFailureDiagnostic({ diagnostic } = {}) {
   assert.equal(diagnostic.strategyId, "legacy-position-reducer")
   assert.equal(diagnostic.sessionId, "session-safe-001")
   assert.equal(diagnostic.runId, "run-safe-001")
@@ -433,6 +433,6 @@ test("includes safe lifecycle correlation, cause location and write duration on 
   await eventBus.flush()
   await observer.flush()
 
-  assertOrderHistoryFailureDiagnostic({ diagnostic: logEntries[0] })
+  assertOrderHistoryPersistenceFailureDiagnostic({ diagnostic: logEntries[0] })
 })
 
