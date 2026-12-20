@@ -108,6 +108,7 @@ export function getLegacyPositionReducerMarketActiveOrders({ state, marketId }) 
       market: order.market,
       side: order.side,
       status: order.status,
+      type: order.type,
       originalQuantity: order.originalQuantity,
       executedQuantity: order.executedQuantity,
       limitPrice: order.limitPrice,
