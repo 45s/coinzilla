@@ -205,6 +205,48 @@ function createLprShutdownOrder() {
   }
 }
 
+function createLprShutdownSellPlanResult() {
+  return {
+    ok: true,
+    data: {
+      snapshot: {
+        cycleState: {
+          positionId: "lpr-position",
+          cycleId: "lpr-cycle",
+        },
+        recoveryPosition: {
+          positionId: "lpr-position",
+          quantity: "9",
+        },
+        activeOrders: [{
+          clientOrderId: "lpr-sell",
+          brokerOrderId: "exchange-lpr-sell",
+          side: "SELL",
+          status: "OPEN",
+          type: "LIMIT_MAKER",
+          originalQuantity: { amount: "9" },
+          executedQuantity: { amount: "0" },
+          limitPrice: { amount: "12" },
+          ownership: {
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+            purpose: "RECOVERY_SELL",
+            positionId: "lpr-position",
+            cycleId: "lpr-cycle",
+          },
+        }],
+      },
+      sellDecision: {
+        decision: { outcome: "SUBMIT" },
+        orderIntent: {
+          quantity: "9",
+          price: "12",
+          type: "LIMIT_MAKER",
+        },
+      },
+    },
+  }
+}
+
 function createLprShutdownDependencies() {
   return createHarvesterTradingEngineDependencies({
     options: {
@@ -213,47 +255,7 @@ function createLprShutdownDependencies() {
         DOGEUSDT: { enabled: false },
       },
       evaluateLegacyPositionReducerTransition: () => ({ ok: true }),
-      getLegacyPositionReducerSellPlan: async () => ({
-        ok: true,
-        data: {
-          snapshot: {
-            cycleState: {
-              positionId: "lpr-position",
-              cycleId: "lpr-cycle",
-            },
-            recoveryPosition: {
-              positionId: "lpr-position",
-              quantity: "9",
-            },
-            activeOrders: [{
-              clientOrderId: "lpr-sell",
-              brokerOrderId: "exchange-lpr-sell",
-              side: "SELL",
-              status: "OPEN",
-              type: "LIMIT_MAKER",
-              originalQuantity: { amount: "9" },
-              executedQuantity: { amount: "0" },
-              limitPrice: { amount: "12" },
-              ownership: {
-                strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-                purpose: "RECOVERY_SELL",
-                positionId: "lpr-position",
-                cycleId: "lpr-cycle",
-              },
-            }],
-          },
-          sellDecision: {
-            decision: { outcome: "SUBMIT" },
-            orderIntent: {
-              quantity: "9",
-              price: "12",
-              type: "LIMIT_MAKER",
-              positionId: "lpr-position",
-              cycleId: "lpr-cycle",
-            },
-          },
-        },
-      }),
+      getLegacyPositionReducerSellPlan: async () => createLprShutdownSellPlanResult(),
       getLegacyPositionReducerMarketMetadata: () => ({
         market: {
           id: "market-ada",
