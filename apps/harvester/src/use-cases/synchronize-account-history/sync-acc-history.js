@@ -239,6 +239,26 @@ async function fetchAndPersistMarketFills({ input, symbol, market, orderCursor, 
   state.fillMarketsQueried.push(symbol)
 }
 
+async function saveCompletedOrderHistoryCursor({ input, symbol, orderCursor, state } = {}) {
+  if (orderCursor.lastOrderId === null || orderCursor.lastOrderId === undefined) {
+    return
+  }
+  state.currentHistoryType = "orders"
+  state.currentOperation = "ORDER_CURSOR_SAVE"
+  state.currentPageCursor = String(orderCursor.lastOrderId)
+  state.currentRecordIndex = null
+  state.currentBrokerOrderId = null
+  state.currentClientOrderId = null
+  state.currentTradeId = null
+  await input.repositories.cursorRepository.saveOrderCursor({
+    providerIdentity: input.providerIdentity,
+    environment: input.environment,
+    symbol,
+    lastOrderId: String(orderCursor.lastOrderId),
+    updatedAt: new Date(input.now()).toISOString(),
+  })
+}
+
 async function completeMarketHistoryReconciliation({ input, symbol, state } = {}) {
   state.currentHistoryType = "fills"
   state.currentOperation = "MARKET_HISTORY_RECONCILIATION"
@@ -284,6 +304,12 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     input,
     symbol,
     market,
+    orderCursor,
+    state,
+  })
+  await saveCompletedOrderHistoryCursor({
+    input,
+    symbol,
     orderCursor,
     state,
   })
@@ -380,7 +406,12 @@ export async function synchronizeAccountHistory(options = {}) {
       startedAt,
       completedAt: failedAt,
     })
-    if (error && typeof error === "object") error.historyDiagnostics = historyDiagnostics
-    return toResult({ error, data: historyDiagnostics })
+    if (error && typeof error === "object") {
+      error.historyDiagnostics = historyDiagnostics
+    }
+    return toResult({
+      error,
+      data: historyDiagnostics,
+    })
   }
 }
