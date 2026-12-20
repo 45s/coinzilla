@@ -50,18 +50,29 @@ function minimumVersion(values) {
   return Math.min(...values)
 }
 
+function resolveCompositeTradeTimestamp({ cursors, lastTradeId } = {}) {
+  if (lastTradeId === null) {
+    return null
+  }
+  const timestamps = cursors
+    .filter((cursor) => cursor.lastTradeId === lastTradeId)
+    .map((cursor) => cursor.lastExecutedAt ?? null)
+  if (new Set(timestamps).size > 1) {
+    throw new TypeError("SQLite and MongoDB disagree on the execution timestamp for the same trade cursor")
+  }
+  return timestamps[0] ?? null
+}
+
 async function readCompositeCursor({ cursorRepositories, input } = {}) {
   const cursors = await Promise.all(cursorRepositories.map((repository) => repository.get(input)))
   const lastTradeId = minimumCursor(cursors.map((cursor) => cursor.lastTradeId))
-  const tradeCursor = cursors.find((cursor) => cursor.lastTradeId === lastTradeId)
-  let lastExecutedAt = null
-  if (lastTradeId !== null) {
-    lastExecutedAt = tradeCursor?.lastExecutedAt ?? null
-  }
   return {
     lastOrderId: minimumCursor(cursors.map((cursor) => cursor.lastOrderId)),
     lastTradeId,
-    lastExecutedAt,
+    lastExecutedAt: resolveCompositeTradeTimestamp({
+      cursors,
+      lastTradeId,
+    }),
     reconciliationVersion: minimumVersion(cursors.map((cursor) => cursor.reconciliationVersion)),
   }
 }

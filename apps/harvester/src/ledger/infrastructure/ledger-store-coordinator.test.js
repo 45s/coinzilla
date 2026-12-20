@@ -255,6 +255,70 @@ async function createReturningStoreFixture() {
   }
 }
 
+async function saveStoreTradeCursor({ coordinator, storeName, scope, lastTradeId, lastExecutedAt } = {}) {
+  const store = coordinator.stores.find((candidate) => candidate.name === storeName)
+  await store.cursorRepository.saveTradeCursor({
+    ...scope,
+    symbol: "DOGEUSDT",
+    lastTradeId,
+    lastExecutedAt,
+    updatedAt: "2026-12-19T03:00:00.000Z",
+  })
+}
+
+it("uses the minimum persisted trade cursor and its timestamp when stores disagree", async () => {
+  const { coordinator, scope } = await createReturningStoreFixture()
+  await saveStoreTradeCursor({
+    coordinator,
+    storeName: "mongodb",
+    scope,
+    lastTradeId: "200",
+    lastExecutedAt: 200,
+  })
+  await saveStoreTradeCursor({
+    coordinator,
+    storeName: "sqlite",
+    scope,
+    lastTradeId: "180",
+    lastExecutedAt: 180,
+  })
+
+  const cursor = await coordinator.cursorRepository.get({
+    ...scope,
+    symbol: "DOGEUSDT",
+  })
+
+  assert.equal(cursor.lastTradeId, "180", "The shared cursor must resume from the least advanced available store.")
+  assert.equal(cursor.lastExecutedAt, 180, "The timestamp must belong to the store that supplied the minimum trade cursor.")
+})
+
+it("fails closed when stores disagree on the timestamp for the same trade cursor", async () => {
+  const { coordinator, scope } = await createReturningStoreFixture()
+  await saveStoreTradeCursor({
+    coordinator,
+    storeName: "mongodb",
+    scope,
+    lastTradeId: "200",
+    lastExecutedAt: 200,
+  })
+  await saveStoreTradeCursor({
+    coordinator,
+    storeName: "sqlite",
+    scope,
+    lastTradeId: "200",
+    lastExecutedAt: 201,
+  })
+
+  await assert.rejects(
+    coordinator.cursorRepository.get({
+      ...scope,
+      symbol: "DOGEUSDT",
+    }),
+    /disagree on the execution timestamp for the same trade cursor/,
+    "A composite cursor must not select an arbitrary timestamp when equal trade IDs disagree.",
+  )
+})
+
 it("copies an existing position into a returning store before an unverified rebuild is finalized", async () => {
   const { coordinator, sqliteDatabase, scope } = await createReturningStoreFixture()
   await coordinator.cursorRepository.beginHistoryReconciliation({
