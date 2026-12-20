@@ -38,6 +38,10 @@ function resolveUnownedOpenOrdersReader({
   }
   return ({ symbol } = {}) => {
     const accountSnapshotManager = accountSnapshotManagerRef?.current
+    const readiness = accountSnapshotManager?.getReadinessSnapshot?.()
+    if (readiness?.openOrders?.completed !== true) {
+      return true
+    }
     const reader = accountSnapshotManager?.hasUnownedOpenOrdersForSymbol
     if (typeof reader !== "function") {
       return true
