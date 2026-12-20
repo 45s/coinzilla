@@ -124,8 +124,8 @@ test("maps canonical orders into account-scoped history records", () => {
   assert.equal(record.originalQuantity, "1")
   assert.equal(record.executedQuantity, "0.5")
   assert.equal(record.remainingQuantity, "0.5")
-  assert.equal(record.lastSourceEvent.source, "binance.exchange-history")
-  assert.equal(record.lastSourceEvent.timestamp, "2026-11-20T00:00:00.000Z")
+  assert.equal(record.lastSourceEventSource, "binance.exchange-history")
+  assert.equal(record.lastSourceEventTimestamp, "2026-11-20T00:00:00.000Z")
 })
 
 test("enriches a canonical fill with its stored order identity and account scope", () => {
