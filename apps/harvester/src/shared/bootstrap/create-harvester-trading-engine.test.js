@@ -251,7 +251,16 @@ function createLprShutdownSellPlanResult() {
   }
 }
 
-function createLprShutdownDependencies() {
+function createLprShutdownDependencies({
+  accountSnapshotManagerRef = {
+    current: {
+      refreshAccountSnapshot: async () => ({
+        balances: [],
+        sourceTime: 123,
+      }),
+    },
+  },
+} = {}) {
   return createHarvesterTradingEngineDependencies({
     options: {
       legacyPositionReducerPairs: {
@@ -273,14 +282,7 @@ function createLprShutdownDependencies() {
       getPortfolio: () => ({
         getPosition: () => ({ quantity: { amount: "9" } }),
       }),
-      accountSnapshotManagerRef: {
-        current: {
-          refreshAccountSnapshot: async () => ({
-            balances: [],
-            sourceTime: 123,
-          }),
-        },
-      },
+      accountSnapshotManagerRef,
     },
   })
 }
@@ -322,4 +324,29 @@ test("composes LPR shutdown coverage from configured pairs and canonical planner
   })
   assert.equal(result.ok, true, "The shared engine composition must expose the LPR Recovery SELL audit.")
   assert.equal(result.data.covered, true, "The composed LPR Recovery SELL must be proven covered.")
+})
+
+
+test("resolves the account snapshot refresh after the manager is attached to its runtime reference", async () => {
+  const accountSnapshotManagerRef = { current: null }
+  const dependencies = createLprShutdownDependencies({
+    accountSnapshotManagerRef,
+  })
+  let refreshCalls = 0
+  accountSnapshotManagerRef.current = {
+    refreshAccountSnapshot: async () => {
+      refreshCalls += 1
+      return {
+        balances: [],
+        sourceTime: 123,
+      }
+    },
+  }
+  const result = await dependencies.auditLegacyPositionReducerShutdownSellCoverage({
+    state: createLprShutdownState(createLprShutdownOrder()),
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, true, "Shutdown coverage must resolve the account snapshot manager after runtime composition.")
+  assert.equal(result.data.covered, true, "The delayed manager attachment must still permit canonical Recovery SELL coverage proof.")
+  assert.equal(refreshCalls, 1, "The canonical account snapshot must be refreshed exactly once.")
 })
