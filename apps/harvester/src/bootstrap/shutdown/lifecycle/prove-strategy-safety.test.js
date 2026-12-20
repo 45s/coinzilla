@@ -23,6 +23,7 @@ function createContext({ orders = [],
     strategyShutdownCoordinator: {
       getSafetySnapshot: () => [{ strategyId: "CONSERVATIVE",
         status: "SAFE_TO_SHUTDOWN" }],
+      getRegisteredStrategyIds: () => ["CONSERVATIVE"],
       waitUntilSafe: async () => ({ ok: true }),
       isSafeToShutdown: () => true,
     },
@@ -272,6 +273,34 @@ test("preserves a covered active owned Recovery SELL during final shutdown proof
 
   assert.equal(sellCancellationCalls, 0, "The final shutdown sweep must not cancel a valid resting SELL.")
   assert.equal(order.status, "OPEN", "A covered Recovery SELL must remain resting after shutdown proof.")
+})
+
+test("rejects a known-owned SELL when its strategy has no shutdown participant", async () => {
+  const order = {
+    clientOrderId: "unregistered-owner-sell",
+    brokerOrderId: "exchange-unregistered-owner-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "ADAUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      { strategyId: "legacy-position-reducer", purpose: "RECOVERY_SELL" },
+    ]]),
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+      assert.equal(error.unresolvedOrders[0].reason, "OWNED_ORDER_NOT_TERMINAL")
+      assert.equal(error.unresolvedOrders[0].strategyId, "legacy-position-reducer")
+      return true
+    },
+    "A resting SELL cannot bypass shutdown safety when its owner has no registered participant.",
+  )
 })
 
 test("rejects an active SELL when its ownership cannot be proven", async () => {
