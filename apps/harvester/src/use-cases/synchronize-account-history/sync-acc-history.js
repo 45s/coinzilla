@@ -320,39 +320,58 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
   })
 }
 
+function recordMarketFailure({ symbol, error, state, marketErrors } = {}) {
+  state.marketsFailed.push(symbol)
+  marketErrors.push(error)
+  state.failures.push({
+    market: symbol,
+    historyType: state.currentHistoryType ?? "orders",
+    failureStage: state.currentOperation ?? "MARKET_HISTORY_SYNC",
+    pageCursor: state.currentPageCursor ?? undefined,
+    brokerOrderId: state.currentBrokerOrderId ?? undefined,
+    clientOrderId: state.currentClientOrderId ?? undefined,
+    tradeId: state.currentTradeId ?? undefined,
+    recordIndex: state.currentRecordIndex ?? undefined,
+    lastPersistedOrderId: state.lastPersistedOrderId ?? undefined,
+    lastPersistedOrderMarket: state.lastPersistedOrderMarket ?? undefined,
+    lastPersistedTradeId: state.lastPersistedTradeId ?? undefined,
+    ...(state.currentConflictDetails ?? {}),
+    errorName: error?.name ?? "Error",
+    errorCode: error?.code ?? undefined,
+  })
+}
+
+async function synchronizeConfiguredMarket({ input, symbol, state, marketErrors } = {}) {
+  state.marketsAttempted.push(symbol)
+  state.currentMarket = symbol
+  try {
+    await synchronizeMarket({
+      input,
+      symbol,
+      state,
+    })
+  } catch (error) {
+    recordMarketFailure({
+      symbol,
+      error,
+      state,
+      marketErrors,
+    })
+  } finally {
+    resetCurrentMarketContext(state)
+    state.currentMarket = null
+  }
+}
+
 async function synchronizeConfiguredMarkets({ input, state } = {}) {
   const marketErrors = []
   for (const symbol of input.symbols) {
-    state.marketsAttempted.push(symbol)
-    state.currentMarket = symbol
-    try {
-      await synchronizeMarket({
-        input,
-        symbol,
-        state,
-      })
-    } catch (error) {
-      state.marketsFailed.push(symbol)
-      marketErrors.push(error)
-      state.failures.push({
-        market: symbol,
-        historyType: state.currentHistoryType ?? "orders",
-        failureStage: state.currentOperation ?? "MARKET_HISTORY_SYNC",
-        pageCursor: state.currentPageCursor ?? undefined,
-        brokerOrderId: state.currentBrokerOrderId ?? undefined,
-        clientOrderId: state.currentClientOrderId ?? undefined,
-        tradeId: state.currentTradeId ?? undefined,
-        recordIndex: state.currentRecordIndex ?? undefined,
-        lastPersistedOrderId: state.lastPersistedOrderId ?? undefined,
-        lastPersistedOrderMarket: state.lastPersistedOrderMarket ?? undefined,
-        lastPersistedTradeId: state.lastPersistedTradeId ?? undefined,
-        ...(state.currentConflictDetails ?? {}),
-        errorName: error?.name ?? "Error",
-        errorCode: error?.code ?? undefined,
-      })
-    }
-    resetCurrentMarketContext(state)
-    state.currentMarket = null
+    await synchronizeConfiguredMarket({
+      input,
+      symbol,
+      state,
+      marketErrors,
+    })
   }
   return marketErrors
 }
