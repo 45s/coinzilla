@@ -386,8 +386,8 @@
     ]
   },
   "scripts": {
-    "test": "node --test --test-reporter=spec test/ src/",
-    "test:coverage": "node --experimental-test-coverage --test --test-reporter=spec test/ src/",
+    "test": "node --test --test-reporter=spec",
+    "test:coverage": "node --experimental-test-coverage --test --test-reporter=spec",
     "start": "node --env-file=.env src/index.js",
     "dev": "node --env-file=.env.development scripts/run-dev-with-log.js",
     "testnet:orders": "node --env-file=.env.development scripts/list-testnet-open-orders.js",
