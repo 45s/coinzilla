@@ -81,6 +81,7 @@ function createLegacyPositionReducerShutdownCoverageOperations({ context } = {})
       state: context.state,
       symbols,
       runTransition: context.runTransition,
+      reconcileOwnedOrders: context.reconcileOwnedOrders,
     })
   }
 }
