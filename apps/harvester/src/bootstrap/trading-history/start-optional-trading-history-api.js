@@ -159,29 +159,80 @@ async function initializeConfiguredLedgerPersistence({ options, resources, prepa
   return initialize()
 }
 
-function logUnavailableLedgerPersistence({ options, ledgerPersistence, orderHistoryPersistence, requiredStores, environment } = {}) {
+function isAvailableSqliteStore({ orderHistoryPersistence } = {}) {
+  const database = orderHistoryPersistence?.database
+  return database?.state !== "closed" && typeof database?.create === "function"
+}
+
+function resolveAvailableLedgerStores({
+  requiredStores,
+  ledgerPersistence,
+  orderHistoryPersistence,
+} = {}) {
   const availableStores = []
-  if (requiredStores.includes("mongodb") && ledgerPersistence?.available === true) {availableStores.push("mongodb")}
-  if (requiredStores.includes("sqlite")
-    && orderHistoryPersistence?.database?.state !== "closed"
-    && typeof orderHistoryPersistence?.database?.create === "function") {availableStores.push("sqlite")}
-  const missingRequiredStores = requiredStores.filter((store) => !availableStores.includes(store))
-  if (missingRequiredStores.length === 0) {return}
+  if (requiredStores.includes("mongodb") && ledgerPersistence?.available === true) {
+    availableStores.push("mongodb")
+  }
+  if (requiredStores.includes("sqlite") && isAvailableSqliteStore({ orderHistoryPersistence })) {
+    availableStores.push("sqlite")
+  }
+  return availableStores
+}
+
+function resolveMissingRequiredStores({ requiredStores, availableStores } = {}) {
+  return requiredStores.filter((store) => !availableStores.includes(store))
+}
+
+function createLedgerAvailabilityDetails({
+  ledgerPersistence,
+  missingRequiredStores,
+  availableStores,
+  environment,
+} = {}) {
+  const message = availableStores.length > 0
+    ? "One or more required Ledger stores are unavailable; healthy stores remain active and synchronization will report partial completion."
+    : "No enabled Ledger store is available; Dashboard Ledger routes will return HTTP 503."
+  const failure = ledgerPersistence?.available === false
+    ? describeLedgerPersistenceFailure({ ledgerPersistence })
+    : null
+  return {
+    message,
+    code: ledgerPersistence?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
+    missingRequiredStores,
+    availableStores,
+    failure,
+    environment: environment ?? "unknown",
+  }
+}
+
+function logUnavailableLedgerPersistence({
+  options,
+  ledgerPersistence,
+  orderHistoryPersistence,
+  requiredStores,
+  environment,
+} = {}) {
+  const availableStores = resolveAvailableLedgerStores({
+    requiredStores,
+    ledgerPersistence,
+    orderHistoryPersistence,
+  })
+  const missingRequiredStores = resolveMissingRequiredStores({
+    requiredStores,
+    availableStores,
+  })
+  if (missingRequiredStores.length === 0) {
+    return
+  }
   logOptionalTradingHistoryApi({
     logger: options.logger,
     level: "warn",
-    details: {
-      message: availableStores.length > 0
-        ? "One or more required Ledger stores are unavailable; healthy stores remain active and synchronization will report partial completion."
-        : "No enabled Ledger store is available; Dashboard Ledger routes will return HTTP 503.",
-      code: ledgerPersistence?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
+    details: createLedgerAvailabilityDetails({
+      ledgerPersistence,
       missingRequiredStores,
       availableStores,
-      failure: ledgerPersistence?.available === false
-        ? describeLedgerPersistenceFailure({ ledgerPersistence })
-        : null,
-      environment: environment ?? "unknown",
-    },
+      environment,
+    }),
   })
 }
 
