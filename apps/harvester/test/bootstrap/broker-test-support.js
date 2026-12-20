@@ -67,7 +67,17 @@ export const createOpenOrderSnapshot = ({ order }) => {
   return openOrder
 }
 
-export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => new BrokerCapabilities({
+function deepFreeze(value) {
+  if (value === null || typeof value !== "object" || Object.isFrozen(value)) {
+    return value
+  }
+  for (const nestedValue of Object.values(value)) {
+    deepFreeze(nestedValue)
+  }
+  return Object.freeze(value)
+}
+
+export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => deepFreeze(new BrokerCapabilities({
   provider: "binance",
   product: "spot",
   environment: {
@@ -102,7 +112,7 @@ export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => n
       guarantee: "Returns canonical Fill values with exact decimal strings and validated trade metadata.",
     },
   ],
-}).toJSON()
+}).toJSON())
 
 export function createBrokerTestState({ externalOpenOrders }) {
   return {

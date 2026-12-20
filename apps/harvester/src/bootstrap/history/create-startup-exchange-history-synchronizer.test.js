@@ -304,6 +304,9 @@ test("logs structured partial history failures without blocking runtime startup"
         errorName: "TypeError",
         errorCode: "HISTORY_PAGE_FAILED",
         errorMessage: "history page failed",
+        stackLocation: "history-sync-cursor-repository.js:123:45",
+        marketDurationMs: 17,
+        retryable: false,
       }],
     },
   }
