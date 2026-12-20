@@ -2,6 +2,19 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createStartupExchangeHistorySynchronizer } from "./create-startup-exchange-history-synchronizer.js"
 
+function createHistoryCapabilities(overrides = {}) {
+  const statuses = new Map([
+    ["READ_CANONICAL_ORDER_HISTORY", "SUPPORTED"],
+    ["READ_CANONICAL_ORDER", "SUPPORTED"],
+    ["READ_OPEN_ORDERS", "SUPPORTED"],
+    ["READ_FILLS", "SUPPORTED"],
+    ...Object.entries(overrides),
+  ])
+  return {
+    getStatus: ({ type }) => statuses.get(type) ?? "UNKNOWN",
+  }
+}
+
 function createHistoryFixture({
   recoveryOperationStoreEnabled = true,
   providerType = "bitunix",
@@ -60,7 +73,7 @@ function createHistoryFixture({
       }),
     },
     resources: {
-      broker: { id: `${providerType}-broker` },
+      broker: { id: `${providerType}-broker`, capabilities: createHistoryCapabilities() },
     },
   }
 }
@@ -134,6 +147,28 @@ test("uses canonical broker history capabilities for non-Binance providers", asy
 
   assert.equal(calls, 1, "Startup synchronization must not contain a Binance-only provider gate.")
   assert.equal(fixture.logs.warn.length, 0)
+})
+
+test("skips providers that do not declare canonical history capabilities", async () => {
+  let calls = 0
+  const fixture = createHistoryFixture({ providerType: "bitunix" })
+  fixture.resources.broker.capabilities = createHistoryCapabilities({
+    READ_CANONICAL_ORDER_HISTORY: "UNSUPPORTED",
+  })
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => {
+      calls += 1
+      return createAvailableCoordinator().coordinator
+    },
+    createLedgerSynchronization: () => ({
+      synchronize: async () => createCompletedStatus(),
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(calls, 0, "Unsupported broker capabilities must be skipped before persistence or history access.")
+  assert.match(fixture.logs.warn[0].reason, /READ_CANONICAL_ORDER_HISTORY/)
 })
 
 test("warns and skips when no required compact Ledger store is available", async () => {
