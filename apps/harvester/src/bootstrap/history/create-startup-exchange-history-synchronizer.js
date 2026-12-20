@@ -1,4 +1,3 @@
-
 function shouldSynchronizeStartupHistory({ symbols } = {}) {
   return Array.isArray(symbols) && symbols.length > 0
 }
@@ -34,8 +33,7 @@ function createHistoryFailureError({ error } = {}) {
   }
 }
 
-function logHistorySyncFailure({ startup, identity, result } = {}) {
-  const error = result?.errors?.[0]
+function logHistorySyncFailure({ startup, identity, error } = {}) {
   startup.logger.error?.({
     message: "Broker history synchronization failed; compact Ledger coverage is incomplete",
     providerType: identity.providerType,
@@ -47,7 +45,7 @@ function logHistorySyncFailure({ startup, identity, result } = {}) {
     component: "synchronize-account-history",
     operation: "synchronizeStartupExchangeHistory",
     historyDiagnostics: error?.historyDiagnostics,
-    errors: result?.errors,
+    errors: [error],
   })
 }
 
@@ -98,6 +96,88 @@ function createUnexpectedStartupHistoryError({ error, symbols } = {}) {
   return wrapped
 }
 
+function resolveStartupHistoryDependencies({
+  startup,
+  createLedgerStoreCoordinator,
+  createLedgerSynchronization,
+} = {}) {
+  const requiredStores = startup.requiredLedgerStores
+  const coordinatorFactory = createLedgerStoreCoordinator ?? startup.createLedgerStoreCoordinator
+  const synchronizationFactory = createLedgerSynchronization ?? startup.createLedgerSynchronization
+  if (!Array.isArray(requiredStores) || requiredStores.length === 0) {
+    return { reason: "No compact Ledger store is enabled" }
+  }
+  if (typeof coordinatorFactory !== "function" || typeof synchronizationFactory !== "function") {
+    return { reason: "Ledger persistence adapters are unavailable in this runtime" }
+  }
+  return {
+    requiredStores,
+    coordinatorFactory,
+    synchronizationFactory,
+  }
+}
+
+async function synchronizeStartupHistory({
+  startup,
+  portfolio,
+  resources,
+  identity,
+  symbols,
+  dependencies,
+} = {}) {
+  const storeCoordinator = dependencies.coordinatorFactory({
+    ledgerPersistence: startup.ledgerPersistence,
+    orderHistoryPersistence: startup.orderHistoryPersistence,
+    requiredStores: dependencies.requiredStores,
+    logger: startup.logger,
+  })
+  if (!storeCoordinator.available) {
+    logHistorySyncSkipped({
+      startup,
+      identity,
+      reason: "Required compact Ledger persistence is unavailable",
+      missingRequiredStores: storeCoordinator.missingRequiredStores,
+    })
+    return
+  }
+  const synchronization = dependencies.synchronizationFactory({
+    executionRepository: storeCoordinator.executionRepository,
+    orderRepository: storeCoordinator.orderRepository,
+    cursorRepository: storeCoordinator.cursorRepository,
+    positionRepositories: storeCoordinator.positionRepositories,
+    missingRequiredStores: storeCoordinator.missingRequiredStores,
+    logger: startup.logger,
+    now: startup.now,
+  })
+  let status
+  try {
+    status = await synchronization.synchronize({
+      broker: resources.broker,
+      getMarketMetadata: portfolio.getMarketMetadata,
+      symbols,
+      providerIdentity: identity,
+      environment: startup.tradingMode,
+      now: startup.now,
+    })
+  } catch (error) {
+    logHistorySyncFailure({
+      startup,
+      identity,
+      error: createUnexpectedStartupHistoryError({ error, symbols }),
+    })
+    return
+  }
+  if (status.status === "completed") {
+    logHistorySyncSuccess({ startup, identity, status })
+    return
+  }
+  logHistorySyncFailure({
+    startup,
+    identity,
+    error: createStartupHistorySynchronizationError({ status, symbols }),
+  })
+}
+
 export function createStartupExchangeHistorySynchronizer({
   createLedgerStoreCoordinator,
   createLedgerSynchronization,
@@ -108,89 +188,26 @@ export function createStartupExchangeHistorySynchronizer({
     if (!shouldSynchronizeStartupHistory({ symbols })) {
       return
     }
-    const requiredStores = startup.requiredLedgerStores
-    const coordinatorFactory = createLedgerStoreCoordinator ?? startup.createLedgerStoreCoordinator
-    const synchronizationFactory = createLedgerSynchronization ?? startup.createLedgerSynchronization
-    if (!Array.isArray(requiredStores) || requiredStores.length === 0) {
-      logHistorySyncSkipped({
-        startup,
-        identity,
-        reason: "No compact Ledger store is enabled",
-      })
-      return
-    }
-    if (typeof coordinatorFactory !== "function" || typeof synchronizationFactory !== "function") {
-      logHistorySyncSkipped({
-        startup,
-        identity,
-        reason: "Ledger persistence adapters are unavailable in this runtime",
-      })
-      return
-    }
-    const storeCoordinator = coordinatorFactory({
-      ledgerPersistence: startup.ledgerPersistence,
-      orderHistoryPersistence: startup.orderHistoryPersistence,
-      requiredStores,
-      logger: startup.logger,
-    })
-    if (!storeCoordinator.available) {
-      logHistorySyncSkipped({
-        startup,
-        identity,
-        reason: "Required compact Ledger persistence is unavailable",
-        missingRequiredStores: storeCoordinator.missingRequiredStores,
-      })
-      return
-    }
-    const synchronization = synchronizationFactory({
-      executionRepository: storeCoordinator.executionRepository,
-      orderRepository: storeCoordinator.orderRepository,
-      cursorRepository: storeCoordinator.cursorRepository,
-      positionRepositories: storeCoordinator.positionRepositories,
-      missingRequiredStores: storeCoordinator.missingRequiredStores,
-      logger: startup.logger,
-      now: startup.now,
-    })
-    let status
-    try {
-      status = await synchronization.synchronize({
-        broker: resources.broker,
-        getMarketMetadata: portfolio.getMarketMetadata,
-        symbols,
-        providerIdentity: identity,
-        environment: startup.tradingMode,
-        now: startup.now,
-      })
-    } catch (error) {
-      logHistorySyncFailure({
-        startup,
-        identity,
-        result: {
-          errors: [createUnexpectedStartupHistoryError({
-            error,
-            symbols,
-          })],
-        },
-      })
-      return
-    }
-    if (status.status === "completed") {
-      logHistorySyncSuccess({
-        startup,
-        identity,
-        status,
-      })
-      return
-    }
-    logHistorySyncFailure({
+    const dependencies = resolveStartupHistoryDependencies({
       startup,
+      createLedgerStoreCoordinator,
+      createLedgerSynchronization,
+    })
+    if (dependencies.reason) {
+      logHistorySyncSkipped({
+        startup,
+        identity,
+        reason: dependencies.reason,
+      })
+      return
+    }
+    await synchronizeStartupHistory({
+      startup,
+      portfolio,
+      resources,
       identity,
-      result: {
-        errors: [createStartupHistorySynchronizationError({
-          status,
-          symbols,
-        })],
-      },
+      symbols,
+      dependencies,
     })
   }
 }
