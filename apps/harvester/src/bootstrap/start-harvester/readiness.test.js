@@ -175,7 +175,7 @@ nodeTest("uses explicit LPR external-order policies ahead of shared Conservative
         },
         {
           symbol: "DOGEUSDT",
-          strategyId: "legacy-position-reducer",
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         },
       ],
       legacyPositionReducerPairs: {
@@ -258,7 +258,7 @@ nodeTest("includes LPR-only markets in startup readiness and applies their exter
       },
       executionRoutes: [{
         symbol: "ADAUSDT",
-        strategyId: "legacy-position-reducer",
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       }],
       legacyPositionReducerPairs: {
         ADAUSDT: {
