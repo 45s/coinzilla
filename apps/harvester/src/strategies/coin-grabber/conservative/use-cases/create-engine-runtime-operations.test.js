@@ -60,7 +60,10 @@ nodeTest("exposes LPR shutdown sell coverage through the shared engine runtime",
           ok: true,
           data: {
             covered: true,
-            symbols: [{ symbol: "ADAUSDT", covered: true }],
+            symbols: [{
+              symbol: "ADAUSDT",
+              covered: true,
+            }],
           },
         }
       },
