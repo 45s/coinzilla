@@ -27,6 +27,27 @@ function createLprSellOrder({
   }
 }
 
+function createRefreshAccountSnapshot({
+  refreshResult,
+  onRefresh,
+  refreshCalls,
+  orders,
+  ownershipByClientId,
+  setPosition,
+} = {}) {
+  return async (options) => {
+    refreshCalls.push(options)
+    if (refreshResult.ok === true) {
+      await onRefresh?.({
+        orders,
+        ownershipByClientId,
+        setPosition,
+      })
+    }
+    return refreshResult
+  }
+}
+
 function createLprCoverageHarness({
   position = { quantity: { amount: "9" } },
   orders = [createLprSellOrder()],
@@ -74,14 +95,16 @@ function createLprCoverageHarness({
       getPortfolio: () => ({
         getPosition: () => currentPosition,
       }),
-      refreshAccountSnapshot: async (options) => {
-        refreshCalls.push(options)
-        if (refreshResult.ok === true) {
-          const refreshed = await onRefresh?.({ orders, ownershipByClientId, setPosition: (value) => { currentPosition = value } })
-          void refreshed
-        }
-        return refreshResult
-      },
+      refreshAccountSnapshot: createRefreshAccountSnapshot({
+        refreshResult,
+        onRefresh,
+        refreshCalls,
+        orders,
+        ownershipByClientId,
+        setPosition: (value) => {
+          currentPosition = value
+        },
+      }),
       getLegacyPositionReducerSellPlan: async () => planResult,
     },
   })
@@ -101,10 +124,10 @@ nodeTest("proves a canonical OPEN LPR Recovery SELL covers the refreshed positio
   })
 
   assert.equal(result.ok, true, "A plan-matching LPR Recovery SELL must be eligible to remain resting.")
-  assert.equal(result.data.covered, true)
-  assert.equal(result.data.symbols[0].clientOrderId, "lpr-sell")
+  assert.equal(result.data.covered, true, "The refreshed LPR Recovery SELL must be proven covered.")
+  assert.equal(result.data.symbols[0].clientOrderId, "lpr-sell", "Coverage must identify the resting order that satisfies the plan.")
   assert.equal(harness.refreshCalls.length, 1, "The LPR sell plan must be computed after a canonical account refresh.")
-  assert.equal(harness.refreshCalls[0].reason, "SHUTDOWN_RECOVERY_SELL_COVERAGE")
+  assert.equal(harness.refreshCalls[0].reason, "SHUTDOWN_RECOVERY_SELL_COVERAGE", "The refresh must be explicitly identified as shutdown coverage proof.")
 })
 
 nodeTest("fails closed when an LPR position has no active Recovery SELL", async () => {
