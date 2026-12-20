@@ -221,6 +221,10 @@ function createLprShutdownSellPlanResult() {
         activeOrders: [{
           clientOrderId: "lpr-sell",
           brokerOrderId: "exchange-lpr-sell",
+          market: {
+            id: "market-ada",
+            symbol: "ADAUSDT",
+          },
           side: "SELL",
           status: "OPEN",
           type: "LIMIT_MAKER",
