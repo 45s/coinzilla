@@ -1455,11 +1455,13 @@ runtime })
   const readiness = resolveMarketReadinessState({ runtime, blockers })
   const accountBlocked = accountReadiness?.status === "BLOCKED" &&
     accountReadiness.blocksTrading === true
-  const effectiveReadiness = accountBlocked || readiness === "BLOCKED"
-    ? "BLOCKED"
-    : accountReadiness?.status === "WARNING"
-      ? "DEGRADED"
-      : readiness
+  let effectiveReadiness = readiness
+  if (accountReadiness?.status === "WARNING") {
+    effectiveReadiness = "DEGRADED"
+  }
+  if (accountBlocked || readiness === "BLOCKED") {
+    effectiveReadiness = "BLOCKED"
+  }
   return freezeValue({
     symbol: market.symbol,
     enabled: true,
@@ -1470,6 +1472,14 @@ runtime })
     warnings,
     checks,
   })
+}
+
+function hasHealthyStrategyMarkets(strategyMarkets) {
+  return strategyMarkets.some((market) => ["READY", "IDLE"].includes(market.status))
+}
+
+function hasStrategyHealthWarnings({ strategyBlockers, strategyWarnings } = {}) {
+  return strategyBlockers.length > 0 || strategyWarnings.length > 0
 }
 
 function resolveReportStatus({
@@ -1491,22 +1501,19 @@ function resolveReportStatus({
     return "OBSERVATION_ONLY"
   }
   if (enabledMarkets.length === 0 && marketSnapshotRequired === false) {
-    const healthyStrategyMarkets = strategyMarkets.filter((market) =>
-      ["READY", "IDLE"].includes(market.status))
-    if (healthyStrategyMarkets.length === 0 || strategyBlockers.length > 0 || strategyWarnings.length > 0) {
-      return "DEGRADED"
-    }
-    return "HEALTHY"
+    return hasHealthyStrategyMarkets(strategyMarkets) &&
+      !hasStrategyHealthWarnings({ strategyBlockers, strategyWarnings })
+      ? "HEALTHY"
+      : "DEGRADED"
   }
   if (enabledMarkets.length === 0 || readyMarkets.length === 0) {
-    return marketSnapshotRequired === false ? "DEGRADED" : "BLOCKED"
+    if (marketSnapshotRequired === false) {
+      return "DEGRADED"
+    }
+    return "BLOCKED"
   }
-  if (
-    blockedMarkets.length > 0 ||
-    strategyBlockers.length > 0 ||
-    strategyWarnings.length > 0 ||
-    warnings.length > 0
-  ) {
+  if (blockedMarkets.length > 0 || hasStrategyHealthWarnings({ strategyBlockers, strategyWarnings }) ||
+      warnings.length > 0) {
     return "DEGRADED"
   }
   return "HEALTHY"
@@ -1605,6 +1612,16 @@ observedAt }))
   return checks
 }
 
+function resolveAccountReadinessStatus({ blockers, warnings } = {}) {
+  if (blockers.length > 0) {
+    return "BLOCKED"
+  }
+  if (warnings.length > 0) {
+    return "WARNING"
+  }
+  return "READY"
+}
+
 function createAccountReadinessSummary({ runtimeChecks } = {}) {
   const checks = runtimeChecks.filter((check) =>
     check.scope === "ACCOUNT" && ["BLOCKED", "WARNING"].includes(check.status))
@@ -1616,7 +1633,7 @@ function createAccountReadinessSummary({ runtimeChecks } = {}) {
     .map((check) => check.code)
   return {
     scope: "ACCOUNT",
-    status: blockers.length > 0 ? "BLOCKED" : warnings.length > 0 ? "WARNING" : "READY",
+    status: resolveAccountReadinessStatus({ blockers, warnings }),
     blocksTrading: checks.some((check) => check.status === "BLOCKED" && check.blocksTrading === true),
     blockers,
     warnings,
@@ -1640,11 +1657,12 @@ function createMarketReports({ markets, readinessInputs, runtime, observedAt, ac
   const marketSnapshots = Array.isArray(markets) ? [...markets] : []
   const marketInputs = readinessInputs.markets ?? {}
   const configuration = readinessInputs.configuration ?? {}
-  const requiredSymbols = configuration.marketSnapshotRequired === false
-    ? []
-    : Array.isArray(configuration.conservativeMarkets)
-      ? configuration.conservativeMarkets
-      : configuration.enabledMarkets ?? []
+  let requiredSymbols = configuration.enabledMarkets ?? []
+  if (configuration.marketSnapshotRequired === false) {
+    requiredSymbols = []
+  } else if (Array.isArray(configuration.conservativeMarkets)) {
+    requiredSymbols = configuration.conservativeMarkets
+  }
   const reportedSymbols = new Set(marketSnapshots.map((market) => market.symbol))
   for (const symbol of requiredSymbols) {
     if (typeof symbol === "string" && !reportedSymbols.has(symbol)) {
