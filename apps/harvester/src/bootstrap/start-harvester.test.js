@@ -268,6 +268,44 @@ test("composes the default market-price error handler with resolved LPR ownershi
   }
 })
 
+function createStartupHealthRecordLogger(healthRecords) {
+  const record = (entry) => healthRecords.push(entry)
+  return {
+    debug: record,
+    info: record,
+    warn: record,
+    error: record,
+    system: record,
+  }
+}
+
+function createBrokerConnectionFailureOptions({ broker, store, healthRecords } = {}) {
+  return {
+    loadConfig: async () => createLegacyPositionReducerStartupConfig(),
+    env: binanceEnv,
+    brokerAdapterFactory: () => broker,
+    operationalStateStore: store,
+    executionSymbols: ["LINEAUSDT"],
+    executionRoutes: [{
+      strategyId: "legacy-position-reducer",
+      symbol: "LINEAUSDT",
+    }],
+    marketDataSymbols: ["LINEAUSDT"],
+    logger: createStartupHealthRecordLogger(healthRecords),
+  }
+}
+
+function assertBrokerConnectionFailureWasLogged(healthRecords) {
+  assert.ok(
+    healthRecords.some((record) => record.code === "BROKER_NOT_CONNECTED"),
+    "The startup audit must log a specific broker connection failure before aborting.",
+  )
+  assert.ok(
+    healthRecords.some((record) => record.message?.includes("Startup Preflight Summary")),
+    "The startup audit must log its terminal summary when broker connection fails.",
+  )
+}
+
 test("reports broker connection failure before rethrowing the original startup error", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const broker = createRsOnlyStartupBroker({ calls: [] })
@@ -278,41 +316,18 @@ test("reports broker connection failure before rethrowing the original startup e
   const healthRecords = []
   try {
     await assert.rejects(
-      startHarvesterForTest({
-        loadConfig: async () => createLegacyPositionReducerStartupConfig(),
-        env: binanceEnv,
-        brokerAdapterFactory: () => broker,
-        operationalStateStore: store,
-        executionSymbols: ["LINEAUSDT"],
-        executionRoutes: [{
-          strategyId: "legacy-position-reducer",
-          symbol: "LINEAUSDT",
-        }],
-        marketDataSymbols: ["LINEAUSDT"],
-        logger: {
-          debug: (record) => healthRecords.push(record),
-          info: (record) => healthRecords.push(record),
-          warn: (record) => healthRecords.push(record),
-          error: (record) => healthRecords.push(record),
-          system: (record) => healthRecords.push(record),
-        },
-      }),
+      startHarvesterForTest(createBrokerConnectionFailureOptions({
+        broker,
+        store,
+        healthRecords,
+      })),
       (error) => error === connectionFailure,
     )
-    assert.ok(
-      healthRecords.some((record) => record.code === "BROKER_NOT_CONNECTED"),
-      "The startup audit must log a specific broker connection failure before aborting.",
-    )
-    assert.ok(
-      healthRecords.some((record) => record.message?.includes("Startup Preflight Summary")),
-      "The startup audit must log its terminal summary when broker connection fails.",
-    )
+    assertBrokerConnectionFailureWasLogged(healthRecords)
   } finally {
-    await rm(directory, { recursive: true,
-force: true })
+    await rm(directory, { recursive: true, force: true })
   }
 })
-
 
 test("retains CG and LPR execution routes and subscriptions when process recovery is disabled", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
@@ -2274,13 +2289,17 @@ function createFakeLedgerDatabase() {
 
 function createStartupLedgerPersistence({ database, failOrderCursorForSymbol } = {}) {
   const repositories = createLedgerHistoryRepositories({ database })
+  let failedOrderCursorWriteCount = 0
   const cursorRepository = {
     ...repositories.cursorRepository,
     async saveOrderCursor(input) {
       if (input.symbol === failOrderCursorForSymbol) {
-        const error = new Error("simulated cursor write failure")
-        error.code = "HARVESTER_HISTORY_CURSOR_WRITE_FAILED"
-        throw error
+        failedOrderCursorWriteCount += 1
+        if (failedOrderCursorWriteCount === 2) {
+          const error = new Error("simulated cursor write failure")
+          error.code = "HARVESTER_HISTORY_CURSOR_WRITE_FAILED"
+          throw error
+        }
       }
       return repositories.cursorRepository.saveOrderCursor(input)
     },
@@ -2301,7 +2320,6 @@ function createStartupLedgerPersistence({ database, failOrderCursorForSymbol } =
     },
   }
 }
-
 
 function createHistoryCursorFailureOrder() {
   const metadata = createMarketMetadata("BTCUSDT")
