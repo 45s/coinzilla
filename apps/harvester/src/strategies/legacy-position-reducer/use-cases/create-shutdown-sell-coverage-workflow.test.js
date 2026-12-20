@@ -256,7 +256,7 @@ nodeTest("accepts the canonical AccountSnapshot returned by the runtime snapshot
   assert.equal(result.data.covered, true, "The resting Recovery SELL must still satisfy the canonical LPR plan.")
 })
 
-nodeTest("fails closed when an LPR position has no active Recovery SELL", async () => {
+nodeTest("allows shutdown when an LPR position has no active Recovery SELL to preserve", async () => {
   const harness = createLprCoverageHarness({
     orders: [],
   })
@@ -266,8 +266,9 @@ nodeTest("fails closed when an LPR position has no active Recovery SELL", async 
     symbols: ["ADAUSDT"],
   })
 
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED")
+  assert.equal(result.ok, true, "A resting Recovery SELL is the order that must be preserved; an LPR position without an active order does not require an order-plan proof.")
+  assert.equal(result.data.symbols[0].noRecoveryRequired, true)
+  assert.equal(harness.refreshCalls.length, 1, "The account must still be refreshed before proving that no active Recovery SELL exists.")
 })
 
 nodeTest("fails closed when an LPR Recovery SELL remains UNKNOWN after canonical reconciliation", async () => {
