@@ -750,7 +750,7 @@ function recordRecoverySellCoverageResult({
     appendRecoverySellCoverageBlockers({
       result,
       blockers,
-      failureStage: result?.data?.failureStage ?? "OWNED_SELL_TERMINALITY",
+      failureStage: result?.data?.failureStage ?? "RECOVERY_SELL_COVERAGE",
     })
   }
   return result
@@ -882,7 +882,13 @@ async function proveRecoverySellCoverage({ engine,
   symbol,
   provenSymbols } = {}) {
   if (provenSymbols.has(symbol)) {
-    return undefined
+    return {
+      ok: true,
+      data: {
+        covered: true,
+        findings: [],
+      },
+    }
   }
   if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
     return createUnavailableSellAuditResult({
@@ -903,41 +909,10 @@ async function proveRecoverySellCoverage({ engine,
     }
   }
   provenSymbols.add(symbol)
-  return undefined
+  return coverage
 }
 
-async function cancelAndAuditOwnedSells({ engine,
-  symbol } = {}) {
-  if (typeof engine.cancelOwnedSellsForShutdown !== "function") {
-    return createUnavailableSellAuditResult({
-      code: "OWNED_SELL_CANCELLATION_UNAVAILABLE",
-      message: "Owned SELL cancellation workflow is unavailable",
-    })
-  }
-  const cancellation = await engine.cancelOwnedSellsForShutdown({
-    symbols: [symbol],
-  })
-  if (cancellation?.ok !== true) {
-    return {
-      ...cancellation,
-      data: {
-        ...cancellation?.data,
-        failureStage: "OWNED_SELL_CANCELLATION",
-      },
-    }
-  }
-  if (typeof engine.auditOwnedSellTerminality !== "function") {
-    return createUnavailableSellAuditResult({
-      code: "OWNED_SELL_TERMINALITY_AUDIT_UNAVAILABLE",
-      message: "Cross-strategy owned SELL terminality audit is unavailable",
-    })
-  }
-  return engine.auditOwnedSellTerminality({
-    symbols: [symbol],
-  })
-}
-
-async function drainUserDataAfterSellCancellation({
+async function drainUserDataAfterRecoverySellCoverage({
   drainUserDataEvents,
   symbol,
   signal,
@@ -979,7 +954,8 @@ function verifyBuyEvidenceUnchanged({
   }
 }
 
-async function runOwnedSellTerminalityPass({
+async function verifyRecoverySellCoverageAfterDrain({
+  coverageResult,
   engine,
   symbol,
   currentBuyEvidenceSignature,
@@ -989,11 +965,7 @@ async function runOwnedSellTerminalityPass({
   recoverySellCoverageProvenSymbols,
   recoverySellCoverageEvidenceSignatures,
 } = {}) {
-  const terminality = await cancelAndAuditOwnedSells({
-    engine,
-    symbol,
-  })
-  const drained = await drainUserDataAfterSellCancellation({
+  const drained = await drainUserDataAfterRecoverySellCoverage({
     drainUserDataEvents,
     symbol,
     signal,
@@ -1004,7 +976,7 @@ async function runOwnedSellTerminalityPass({
       ...drained,
       data: {
         ...drained.data,
-        failureStage: "POST_SELL_CANCELLATION_USER_DATA_DRAIN",
+        failureStage: "POST_RECOVERY_SELL_COVERAGE_USER_DATA_DRAIN",
       },
     }
   }
@@ -1017,23 +989,21 @@ async function runOwnedSellTerminalityPass({
   if (!finalBuyEvidence.ok) {
     return finalBuyEvidence.error
   }
-  if (isSellAuditCovered(terminality)) {
-    recoverySellCoverageEvidenceSignatures.set(
-      symbol,
-      finalBuyEvidence.signature,
-    )
-  }
+  recoverySellCoverageEvidenceSignatures.set(
+    symbol,
+    finalBuyEvidence.signature,
+  )
   return {
-    ...terminality,
+    ...coverageResult,
     data: {
-      ...terminality?.data,
-      failureStage: "OWNED_SELL_TERMINALITY",
+      ...coverageResult?.data,
+      failureStage: "RECOVERY_SELL_COVERAGE",
       buyEvidenceSignature: finalBuyEvidence.signature,
     },
   }
 }
 
-async function auditOwnedSellCoverageAndTerminality({
+async function auditRecoverySellCoverageStability({
   engine,
   symbol,
   drainUserDataEvents,
@@ -1052,15 +1022,16 @@ async function auditOwnedSellCoverageAndTerminality({
     evidenceSignatures: recoverySellCoverageEvidenceSignatures,
     currentSignature: currentBuyEvidenceSignature,
   })
-  const coverageFailure = await proveRecoverySellCoverage({
+  const coverageResult = await proveRecoverySellCoverage({
     engine,
     symbol,
     provenSymbols: recoverySellCoverageProvenSymbols,
   })
-  if (coverageFailure) {
-    return coverageFailure
+  if (!isSellAuditCovered(coverageResult)) {
+    return coverageResult
   }
-  return runOwnedSellTerminalityPass({
+  return verifyRecoverySellCoverageAfterDrain({
+    coverageResult,
     engine,
     symbol,
     currentBuyEvidenceSignature,
@@ -1082,7 +1053,7 @@ async function auditRecoverySellCoverage({
   signal,
   stageDiagnostics,
 } = {}) {
-  const stage = "OWNED_SELL_TERMINALITY"
+  const stage = "RECOVERY_SELL_COVERAGE"
   updateStageDiagnostics({
     stageDiagnostics,
     symbol,
@@ -1099,7 +1070,7 @@ async function auditRecoverySellCoverage({
   try {
     throwIfShutdownAborted(signal)
     const result = await awaitWithShutdownSignal({
-      operation: () => auditOwnedSellCoverageAndTerminality({
+      operation: () => auditRecoverySellCoverageStability({
         engine,
         symbol,
         drainUserDataEvents,
@@ -1343,13 +1314,11 @@ const RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES = Object.freeze([
   "OWNED_BUY_CANCELLATION:",
   "FINAL_OWNED_ORDER_RECONCILIATION:",
   "POST_RECOVERY_OWNED_ORDER_RECONCILIATION:",
-  "OWNED_SELL_CANCELLATION:",
-  "OWNED_SELL_TERMINALITY:",
+  "RECOVERY_SELL_COVERAGE:",
 ])
 
 const RETRYABLE_CONSERVATIVE_SHUTDOWN_DERIVED_BLOCKERS = Object.freeze([
   "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE",
-  "OWNED_SELL_TERMINALITY_UNVERIFIED",
   "RECOVERY_SELL_COVERAGE_UNVERIFIED",
 ])
 
