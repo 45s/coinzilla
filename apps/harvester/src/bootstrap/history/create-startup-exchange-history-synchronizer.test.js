@@ -15,6 +15,21 @@ function createHistoryCapabilities(overrides = {}) {
   }
 }
 
+function createHistoryAppConfig({ recoveryOperationStoreEnabled } = {}) {
+  return {
+    components: {
+      recoveryOperationStore: { enabled: recoveryOperationStoreEnabled },
+    },
+    strategies: {
+      CG_coinGrabber: {
+        settings: {
+          processRecovery: { enabled: false },
+        },
+      },
+    },
+  }
+}
+
 function createHistoryFixture({
   recoveryOperationStoreEnabled = true,
   providerType = "bitunix",
@@ -35,18 +50,7 @@ function createHistoryFixture({
     identity,
     logs,
     startup: {
-      appConfig: {
-        components: {
-          recoveryOperationStore: { enabled: recoveryOperationStoreEnabled },
-        },
-        strategies: {
-          CG_coinGrabber: {
-            settings: {
-              processRecovery: { enabled: false },
-            },
-          },
-        },
-      },
+      appConfig: createHistoryAppConfig({ recoveryOperationStoreEnabled }),
       providerIdentity: identity,
       executionSymbols: ["BTCUSDT"],
       requiredLedgerStores,
@@ -73,7 +77,10 @@ function createHistoryFixture({
       }),
     },
     resources: {
-      broker: { id: `${providerType}-broker`, capabilities: createHistoryCapabilities() },
+      broker: {
+        id: `${providerType}-broker`,
+        capabilities: createHistoryCapabilities(),
+      },
     },
   }
 }
