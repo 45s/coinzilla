@@ -116,10 +116,7 @@ function resolveTradingHistoryApiStarter({ start, override } = {}) {
     return override
   }
   if (start === startHarvester) {
-    return async (input) => {
-      const { startTradingHistoryApi } = await import("./infrastructure/http/start-trading-history-api.js")
-      return startTradingHistoryApi(input)
-    }
+    return startTradingHistoryApiDefault
   }
   // An injected runtime adapter is a test/embedding boundary, not a request to
   // bind the production HTTP listener as an unrelated process side effect.
