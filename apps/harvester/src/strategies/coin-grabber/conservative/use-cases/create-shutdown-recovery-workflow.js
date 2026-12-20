@@ -451,7 +451,11 @@ function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
     }
   }
   if (inventory.noRecoveryRequired) {
-    return createNoRecoveryRequiredAssessment({ inventory, symbol, pairs })
+    return createNoRecoveryRequiredAssessment({
+      inventory,
+      symbol,
+      pairs,
+    })
   }
   if (!inventory.metadata?.market) {
     return { covered: false,
