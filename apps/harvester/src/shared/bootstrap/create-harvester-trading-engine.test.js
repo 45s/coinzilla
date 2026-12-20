@@ -189,6 +189,42 @@ test("resolves the LPR order trace flag only from the bootstrap environment", ()
 })
 
 
+test("prefers an explicit unowned-order reader over the account snapshot manager", () => {
+  const observedSymbols = []
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      hasUnownedOpenOrdersForSymbol: ({ symbol }) => {
+        observedSymbols.push(symbol)
+        return symbol === "ADAUSDT"
+      },
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({ openOrders: { completed: true } }),
+          hasUnownedOpenOrdersForSymbol: () => {
+            throw new Error("The supplied reader must take precedence.")
+          },
+        },
+      },
+    },
+  })
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "DOGEUSDT" }), false)
+  assert.deepEqual(observedSymbols, ["ADAUSDT", "DOGEUSDT"])
+})
+
+test("fails closed when a completed open-orders snapshot has no ownership reader", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({ openOrders: { completed: true } }),
+        },
+      },
+    },
+  })
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
+})
+
 test("uses the account snapshot manager's unowned-order reader when no override is supplied", () => {
   const observedSymbols = []
   const accountSnapshotManager = {
