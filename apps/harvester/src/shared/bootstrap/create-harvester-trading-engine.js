@@ -26,6 +26,7 @@ import {
   createLegacyPositionReducerSubmissionPolicy,
   createLegacyPositionReducerOrderSubmitter,
   createLegacyPositionReducerActionAuthorizer,
+  createLegacyPositionReducerShutdownSellCoverageWorkflow,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
 
@@ -124,12 +125,36 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
   const getLegacyPositionReducerSellPlan =
     canonicalOptions.getLegacyPositionReducerSellPlan ??
     evaluateLegacyPositionReducerTransition?.getSellPlan
+  const legacyPositionReducerPairs =
+    canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs ?? {}
+  const legacyPositionReducerShutdownSellCoverageWorkflow =
+    createLegacyPositionReducerShutdownSellCoverageWorkflow({
+      dependencies: {
+        ...canonicalOptions,
+        getLegacyPositionReducerSellPlan,
+      },
+    })
+  const getLegacyPositionReducerShutdownSymbols = () =>
+    Object.entries(legacyPositionReducerPairs)
+      .filter(([, pair]) => pair?.enabled !== false)
+      .map(([symbol]) => symbol)
+  const auditLegacyPositionReducerShutdownSellCoverage = ({
+    state,
+    symbols = getLegacyPositionReducerShutdownSymbols(),
+    runTransition,
+  } = {}) => legacyPositionReducerShutdownSellCoverageWorkflow.audit({
+    state,
+    symbols,
+    runTransition,
+  })
 
   return {
     ...canonicalOptions,
     debugLprSellOrder,
     evaluateLegacyPositionReducerTransition,
     getLegacyPositionReducerSellPlan,
+    getLegacyPositionReducerShutdownSymbols,
+    auditLegacyPositionReducerShutdownSellCoverage,
     latchLegacyPositionReducerSubmissionFailure,
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
