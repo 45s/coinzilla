@@ -510,4 +510,3 @@ Configure the optional feature only when needed:
 - `YOUTUBE_MANAGER_DATABASE_PATH`: optional absolute path override for the dedicated YouTube SQLite file (default `data/youtube-manager/youtube-manager.db`).
 
 The feature creates and migrates its dedicated SQLite database automatically at startup, stores encrypted OAuth credentials and application records through its repositories, and closes its database connection during API shutdown. No backup/restore commands or manual database scripts are required for normal operation.
-
