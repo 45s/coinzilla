@@ -524,3 +524,37 @@ test("requires cause-fixed acknowledgement before resolving Legacy Position Redu
   assert.match(result.errors[0].message, /cause-fixed acknowledgement/)
   assert.equal(read.data.records.filter((record) => record.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
 })
+
+
+test("starts a fresh LPR STOP state without reading previous-session STOP facts when process recovery is disabled", async () => {
+  let previousSessionReads = 0
+  const operationalStateStore = {
+    append: async () => ({ ok: true, data: { durable: true } }),
+    readAll: async () => {
+      previousSessionReads += 1
+      throw new Error("Previous-session state must not be read for LPR STOP restoration")
+    },
+  }
+
+  const created = await createLegacyPositionReducerStopWorkflow({
+    operationalStateStore,
+    restorePreviousSessionStop: false,
+  })
+
+  assert.equal(created.ok, true, created.errors?.[0]?.message)
+  assert.equal(previousSessionReads, 0,
+    "A fresh process with process-restart recovery disabled must not inspect prior-session LPR STOP facts.")
+  assert.equal(created.data.getStopState().status, "CLEAR")
+  assert.equal(created.data.isBuyAdmissionBlocked(), false)
+  assert.equal(created.data.isSellAdmissionBlocked(), false)
+
+  const currentSessionStop = await created.data.latch({
+    explanation: "A safety failure occurred in the current LPR process session",
+  })
+
+  assert.equal(currentSessionStop.ok, true, currentSessionStop.errors?.[0]?.message)
+  assert.equal(created.data.getStopState().status, "STOPPED")
+  assert.equal(created.data.isBuyAdmissionBlocked(), true,
+    "Ignoring prior-session state must not disable STOP protection raised during this process session.")
+  assert.equal(created.data.isSellAdmissionBlocked(), false)
+})
