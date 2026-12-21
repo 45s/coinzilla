@@ -21,6 +21,6 @@ export const scenario = makeCase({
       basisSource,
       "apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-accounting-state.js",
     ],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-004-operator-declared-legacy-basis-does-not-create-synthet/execution.test.js",
+      caseTestFile: "apps/harvester/test/scenarios/legacy-position-reducer/authorization-custody/rs-001-004-operator-declared-legacy-basis-does-not-create-synthet/execution.test.js",
     caseTestTitle: "RS-001-004 executes its canonical authorization/custody business contract through HSR",
 })

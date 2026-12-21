@@ -9,6 +9,7 @@ import {
 import { calculateLegacyPositionReducerSellPlan } from "./calculate-sell-plan.js"
 import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
 import { createLegacyPositionReducerLifecycleDecision } from "./lifecycle-decision.js"
+import { LegacyPositionReducerSellPolicyEvaluationError } from "./transition-error.js"
 import {
   assertLegacyPositionReducerStopState,
   createLegacyPositionReducerStopDecision,
@@ -44,8 +45,21 @@ function readFilterAmount({ constraints, type, required = false }) {
   return amount
 }
 
+class LegacyPositionReducerSellPolicyTradingRulesUnavailableError extends TypeError {
+  constructor() {
+    super("Legacy Position Reducer SELL policy requires normalized tradingRules.constraints")
+    this.name = "LegacyPositionReducerSellPolicyTradingRulesUnavailableError"
+    this.code = "HARVESTER_LPR_SELL_POLICY_TRADING_RULES_UNAVAILABLE"
+    this.operation = "evaluate-sell-decision.resolveExchangeFilters"
+  }
+}
+
 function resolveExchangeFilters({ marketMetadata }) {
-  const constraints = new Map(marketMetadata.tradingRules.constraints.map((rule) => [
+  const rules = marketMetadata?.tradingRules?.constraints
+  if (!Array.isArray(rules)) {
+    throw new LegacyPositionReducerSellPolicyTradingRulesUnavailableError()
+  }
+  const constraints = new Map(rules.map((rule) => [
     rule.type,
     rule,
   ]))
@@ -205,9 +219,11 @@ function validateSellPolicyContext({ pairConfig, marketMetadata, cycleState }) {
       throw new TypeError(`pairConfig.${field} must be a finite number`)
     }
   }
+  if (!Array.isArray(marketMetadata?.tradingRules?.constraints)) {
+    throw new LegacyPositionReducerSellPolicyTradingRulesUnavailableError()
+  }
   if (!marketMetadata?.market ||
       !Array.isArray(marketMetadata.supportedOrderTypes) ||
-      !Array.isArray(marketMetadata.tradingRules?.constraints) ||
       marketMetadata.tradingRules.market?.id !== marketMetadata.market.id) {
     throw new TypeError("Legacy Position Reducer SELL policy requires matching market metadata and TradingRules")
   }
@@ -234,12 +250,19 @@ function createSellPlan({ planInput, filters, feePolicy, minProfit }) {
   })
 }
 
-function createContextFailure({ stopState, error, operation }) {
-  return createStoppedResult({
+function createContextFailure({ stopState, error, operation, marketMetadata } = {}) {
+  const stopped = createStoppedResult({
     stopState,
     explanation: getFailureExplanation({
       error,
       operation,
+    }),
+  })
+  return Object.freeze({
+    ...stopped,
+    failure: new LegacyPositionReducerSellPolicyEvaluationError({
+      symbol: marketMetadata?.market?.symbol,
+      cause: error,
     }),
   })
 }
@@ -263,6 +286,7 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
       stopState,
       error,
       operation: "policy context validation",
+      marketMetadata,
     })
   }
   if (cycleState.status !== "ACCUMULATING") {
@@ -281,6 +305,7 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
       stopState,
       error,
       operation: "fee policy validation",
+      marketMetadata,
     })
   }
   if (!marketMetadata.supportedOrderTypes.includes(feePolicy.orderType)) {
@@ -303,11 +328,19 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
       stopState,
       error,
       operation: "exchange-filter validation",
+      marketMetadata,
     })
   }
 }
 
-function createSellPlanResult({ stopState, planInput, filters, feePolicy, minProfit }) {
+function createSellPlanResult({
+  stopState,
+  planInput,
+  filters,
+  feePolicy,
+  minProfit,
+  marketMetadata,
+}) {
   let plan
   let filterViolation
   try {
@@ -318,12 +351,11 @@ function createSellPlanResult({ stopState, planInput, filters, feePolicy, minPro
       minProfit,
     }))
   } catch (error) {
-    return createStoppedResult({
+    return createContextFailure({
       stopState,
-      explanation: getFailureExplanation({
-        error,
-        operation: "SELL planning",
-      }),
+      error,
+      operation: "SELL planning",
+      marketMetadata,
     })
   }
   if (filterViolation) {
@@ -392,6 +424,7 @@ export function evaluateLegacyPositionReducerSellDecision({
     filters: context.filters,
     feePolicy: context.feePolicy,
     minProfit: context.minProfit,
+    marketMetadata,
   })
   if (result.decision) {
     return result

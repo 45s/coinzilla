@@ -10,6 +10,7 @@ import {
 import { calculateInitialBuyPrice } from "../../../shared/domain/initial-buy-price.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
+import { LegacyPositionReducerBuyPolicyEvaluationError } from "./transition-error.js"
 import {
   applyLegacyPositionReducerLifecycleTransition,
   createLegacyPositionReducerLifecycleDecision,
@@ -54,8 +55,26 @@ function assertPositiveDecimal({ value, field }) {
   }
 }
 
+class LegacyPositionReducerBuyPolicyTradingRulesUnavailableError extends TypeError {
+  constructor({ ruleType } = {}) {
+    super(
+      `Legacy Position Reducer BUY policy cannot evaluate ${ruleType}: normalized tradingRules.constraints must be an array`,
+    )
+    this.name = "LegacyPositionReducerBuyPolicyTradingRulesUnavailableError"
+    this.code = "HARVESTER_LPR_BUY_POLICY_TRADING_RULES_UNAVAILABLE"
+    this.operation = "evaluate-buy-decision.getRuleAmount"
+    this.ruleType = ruleType
+  }
+}
+
 function getRuleAmount({ marketMetadata, type, required = true }) {
-  const matches = marketMetadata.tradingRules.constraints.filter((rule) => rule.type === type)
+  const constraints = marketMetadata?.tradingRules?.constraints
+  if (!Array.isArray(constraints)) {
+    throw new LegacyPositionReducerBuyPolicyTradingRulesUnavailableError({
+      ruleType: type,
+    })
+  }
+  const matches = constraints.filter((rule) => rule.type === type)
   if (matches.length > 1) {
     throw new Error(`Exchange trading rule is ambiguous: ${type}`)
   }
@@ -126,7 +145,9 @@ function validateMarketMetadata({ marketPrice, marketMetadata }) {
     throw new TypeError("Legacy Position Reducer BUY policy requires a configured orderType")
   }
   if (!Array.isArray(marketMetadata.tradingRules?.constraints)) {
-    throw new TypeError("Legacy Position Reducer BUY policy requires normalized exchange trading rules")
+    throw new LegacyPositionReducerBuyPolicyTradingRulesUnavailableError({
+      ruleType: "NORMALIZED_COLLECTION",
+    })
   }
 }
 
@@ -813,11 +834,19 @@ function createBuyFailureResult({ stopState, activeOrders, marketPrice, error })
   const explanation = error instanceof Error && error.message
     ? `Legacy Position Reducer BUY policy failed closed: ${error.message}`
     : "Legacy Position Reducer BUY policy encountered an unmodeled condition"
-  return createStopAndReconcileIfOrderExists({
+  const failure = new LegacyPositionReducerBuyPolicyEvaluationError({
+    symbol: marketPrice?.symbol,
+    cause: error,
+  })
+  const result = createStopAndReconcileIfOrderExists({
     stopState,
     activeOrders,
     symbol: marketPrice?.symbol,
     explanation,
+  })
+  return Object.freeze({
+    ...result,
+    failure,
   })
 }
 
@@ -1155,57 +1184,59 @@ function evaluateReadyLegacyPositionReducerBuyDecision({
   })
 }
 
-export function evaluateLegacyPositionReducerBuyDecision({
-  stopState,
-  previousDecision,
-  marketPrice,
-  pairConfig,
-  marketMetadata,
-  recoveryPosition,
-  cycleState,
-  cumulativeNetSellProceeds = "0",
-  pendingBuyCommitment = "0",
-  activeOrders = [],
-  strategyStopped,
-  marketPaused,
-  reconciliationComplete,
-  lastBuyPrice,
-} = {}) {
-  assertStopStateProvided({
-    stopState,
+function evaluateBuyDecisionCore(options) {
+  const existingOrderResult = getExistingOrderResult({
+    stopState: options.stopState,
+    previousDecision: options.previousDecision,
+    activeOrders: options.activeOrders,
+    marketPrice: options.marketPrice,
+    cycleState: options.cycleState,
   })
+  if (existingOrderResult) {
+    return existingOrderResult
+  }
+  return evaluateReadyLegacyPositionReducerBuyDecision(options)
+}
+
+function normalizeBuyPolicyOptions(options = {}) {
+  return {
+    ...options,
+    cumulativeNetSellProceeds: options.cumulativeNetSellProceeds === undefined
+      ? "0"
+      : options.cumulativeNetSellProceeds,
+    pendingBuyCommitment: options.pendingBuyCommitment === undefined
+      ? "0"
+      : options.pendingBuyCommitment,
+    activeOrders: options.activeOrders === undefined ? [] : options.activeOrders,
+  }
+}
+
+function createBuyPolicyFailure({ options, error }) {
+  return createBuyFailureResult({
+    stopState: options.stopState,
+    activeOrders: options.activeOrders,
+    marketPrice: options.marketPrice,
+    error,
+  })
+}
+
+export function evaluateLegacyPositionReducerBuyDecision(options = {}) {
+  const policyOptions = normalizeBuyPolicyOptions(options)
   try {
-    const existingOrderResult = getExistingOrderResult({
-      stopState,
-      previousDecision,
-      activeOrders,
-      marketPrice,
-      cycleState,
+    assertStopStateProvided({
+      stopState: policyOptions.stopState,
     })
-    if (existingOrderResult) {
-      return existingOrderResult
-    }
-    return evaluateReadyLegacyPositionReducerBuyDecision({
-      stopState,
-      previousDecision,
-      marketPrice,
-      pairConfig,
-      marketMetadata,
-      recoveryPosition,
-      cycleState,
-      cumulativeNetSellProceeds,
-      pendingBuyCommitment,
-      activeOrders,
-      strategyStopped,
-      marketPaused,
-      reconciliationComplete,
-      lastBuyPrice,
+  } catch (cause) {
+    throw new LegacyPositionReducerBuyPolicyEvaluationError({
+      symbol: policyOptions.marketPrice?.symbol,
+      cause,
     })
+  }
+  try {
+    return evaluateBuyDecisionCore(policyOptions)
   } catch (error) {
-    return createBuyFailureResult({
-      stopState,
-      activeOrders,
-      marketPrice,
+    return createBuyPolicyFailure({
+      options: policyOptions,
       error,
     })
   }

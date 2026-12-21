@@ -4,19 +4,23 @@ const MAX_TEXT_LENGTH = 128
 const MAX_ITEMS = 10
 
 const DECIMAL_FIELDS = new Set([
-  "price", "quantity", "executedQuantity", "executedQuoteQuantity", "marketPrice",
+  "price", "quantity", "executedQuantity", "executedQuoteQuantity", "marketPrice", "timestamp", "sequence",
   "targetPrice", "currentPrice", "minPrice", "expectedQuote", "expectedProfit",
-  "profit", "profitPercent", "spent", "quoteNetCashFlow", "averageBuyPrice",
+  "profit", "profitPercent", "notional", "spent", "quoteNetCashFlow", "averageBuyPrice",
   "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity",
   "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
   "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
-  "minProfit", "gridStep", "priceStep", "minQty", "minNotional", "tickSize", "stepSize",
-  "plannedPrice", "commission", "commissionQuoteValue", "feeQuantity", "feeQuoteValue",
+  "minProfit", "gridStep", "priceStep", "priceStepPercent", "orderQuantity", "investment",
+  "lastBuyPrice", "makerPercent", "takerPercent", "keepQuantity", "configuredQuantity",
+  "quantityStepSize", "minimumQuantity", "minimumNotional", "minimumPrice",
+  "maximumPrice", "maximumQuantity", "maximumNotional", "minQty", "minNotional",
+  "tickSize", "stepSize", "amount", "plannedPrice", "commission",
+  "commissionQuoteValue", "feeQuantity", "feeQuoteValue",
 ])
 
 const ENUM_FIELDS = new Set([
   "reason", "reasonCode", "code", "name", "outcome", "status", "side", "purpose",
-  "type", "stage", "decision", "kind",
+  "type", "stage", "decision", "kind", "branch",
 ])
 
 const SCALAR_FIELDS = new Set([
@@ -24,12 +28,16 @@ const SCALAR_FIELDS = new Set([
   "price", "quantity", "executedQuantity", "executedQuoteQuantity", "clientOrderId",
   "brokerOrderId", "orderId", "strategyId", "positionId", "cycleId", "outcome",
   "reason", "reasonCode", "code", "name", "ok", "durable", "submitted", "deferred",
-  "submittedOrders", "submittedOrdersCount", "durableIntentAttempted",
+  "submittedOrders", "submittedOrdersCount", "branch", "durableIntentAttempted",
   "durableIntentCommitted", "registrationAttempted", "portfolioReaderAvailable",
   "canonicalPortfolioReaderAvailable", "portfolioStateShared",
   "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
+  "openOrdersReconciled", "blockingOpenOrdersPresent", "marketPriceFresh",
+  "requiresReconciliation", "safetyHaltRequired", "accountingFailed",
   "sellAdmissionBlocked", "recoveryMode", "terminalOrder", "waitingForTerminalState",
   "portfolioPositionCount", "canonicalPortfolioPositionCount", "activeOrderCount",
+  "activeOrdersValid", "tradingRulesValid", "tradingRuleCount",
+  "supportedOrderTypesValid", "supportedOrderTypeCount",
   "marketMetadataAvailable", "authorized", "allowed", "reservationStatus",
   "currentStatus", "newStatus", "priceSource", "submissionStatus", "targetPrice",
   "currentPrice", "minPrice", "expectedQuote", "expectedProfit", "profit",
@@ -40,25 +48,45 @@ const SCALAR_FIELDS = new Set([
   "partiallyFilledRecoveryBuyCount", "cycleAccumulating", "strategyRunning",
   "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
   "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
+  "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice",
+  "recoveryInventoryValidationFailed",
 ])
 
 const OBJECT_FIELDS = {
-  marketPrice: ["symbol", "price"],
-  pairConfig: ["minProfit"],
-  marketMetadata: ["symbol", "marketId", "tickSize", "stepSize", "minQty", "minNotional"],
+  marketPrice: ["symbol", "price", "timestamp", "sequence", "source", "eventId"],
+  pairConfig: [
+    "minProfit", "orderQuantity", "sellQuantity", "priceStepPercent", "investment",
+    "makerPercent", "takerPercent", "keepQuantity", "externalOrdersPolicy",
+    "externalOrdersPolicyConfigured", "enableVolatilityProtection",
+  ],
+  legacyPosition: ["invested", "quantity"],
+  marketMetadata: [
+    "symbol", "marketId", "orderType", "baseAssetId", "quoteAssetId",
+    "tickSize", "stepSize", "minQty", "minNotional",
+  ],
   sellDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
   buyDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  buyDisposition: [
+    "status", "reason", "configuredQuantity", "quantityStepSize", "price",
+    "quantity", "notional", "minimumQuantity", "minimumNotional", "minimumPrice",
+    "maximumPrice", "maximumQuantity", "maximumNotional",
+  ],
   authorizationSummary: ["ok", "allowed", "reasonCode"],
   submissionSummary: ["ok", "submitted", "deferred", "reason", "submittedOrderCount"],
   orderIntent: ["side", "type", "quantity", "plannedPrice", "price", "clientOrderId"],
   plan: ["price", "quantity", "minProfit", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
   classification: ["kind", "reasonCode", "executedQuantity"],
-  gates: ["hasBlockingActiveOrders", "partiallyFilledRecoveryBuyCount", "cycleAccumulating",
-    "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
-    "sellAdmissionBlocked", "recoveryInventoryPresent"],
+  gates: [
+    "hasBlockingActiveOrders", "partiallyFilledRecoveryBuyCount", "cycleAccumulating",
+    "marketPaused", "marketUnpaused", "reconciliationComplete", "strategyStopped",
+    "buyAdmissionBlocked", "buyAdmissionOpen", "sellAdmissionBlocked", "sellAdmissionOpen",
+    "stopStateStatus", "recoveryInventoryPresent", "recoveryInventoryValidationFailed",
+    "activeOrdersValid", "activeOrderCount",
+  ],
   order: [
     "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
-    "type", "purpose", "price", "quantity", "executedQuantity", "executedQuoteQuantity",
+    "invalidEntry", "entryType", "type", "purpose", "strategyId", "positionId", "cycleId", "price", "quantity",
+    "executedQuantity", "executedQuoteQuantity",
   ],
   pendingOrder: [
     "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
@@ -81,6 +109,10 @@ const OBJECT_FIELDS = {
     "quantity", "targetPrice", "currentPrice",
   ],
   lifecycleDecision: [
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
+    "quantity", "targetPrice", "currentPrice",
+  ],
+  previousDecision: [
     "outcome", "reason", "code", "side", "purpose", "symbol", "price",
     "quantity", "targetPrice", "currentPrice",
   ],
@@ -111,6 +143,15 @@ const OBJECT_FIELDS = {
     "allowed", "authorized", "reason", "code", "strategyId", "side", "purpose",
   ],
   error: ["name", "code"],
+  readiness: [
+    "strategyStopped", "buyAdmissionBlocked", "sellAdmissionBlocked", "marketPaused",
+    "reconciliationComplete", "openOrdersReconciled", "blockingOpenOrdersPresent",
+    "marketPriceFresh", "requiresReconciliation", "safetyHaltRequired", "accountingFailed",
+    "reconciliationBlockers", "readinessBlockers",
+  ],
+  stopState: ["status", "reasonCode"],
+  stopDecision: ["outcome", "reasonCode", "code"],
+  tradingRule: ["invalidEntry", "entryType", "type", "status", "amount"],
   snapshot: [
     "marketId", "cycleState", "recoveryPosition", "activeOrderCount",
     "marketPaused", "reconciliationComplete", "strategyStopped",
@@ -138,28 +179,59 @@ function isSafeSymbol(value) {
   return /^[A-Z0-9]{1,32}$/.test(value)
 }
 
-function safeStringValue({ key, value }) {
+function isSafeDiagnosticString({ key, value, allowInvalidDecimal }) {
   if (key === "message") {
-    return isSafeTraceMessage(value) ? value : undefined
+    return isSafeTraceMessage(value)
   }
   if (DECIMAL_FIELDS.has(key)) {
-    return isSafeDecimal(value) ? value : undefined
+    return isSafeDecimal(value) ||
+      (allowInvalidDecimal && isSafeDiagnosticText(value))
   }
   if (ENUM_FIELDS.has(key)) {
-    return isSafeToken(value) ? value : undefined
+    return isSafeToken(value)
   }
   if (key === "symbol" || key === "asset") {
-    return isSafeSymbol(value) ? value : undefined
+    return isSafeSymbol(value)
   }
-  return isSafeToken(value) ? value : undefined
+  return isSafeToken(value)
 }
 
-function safeScalar({ key, value }) {
+function safeStringValue({ key, value, allowInvalidDecimal = false }) {
+  return isSafeDiagnosticString({
+    key,
+    value,
+    allowInvalidDecimal,
+  }) ? value : undefined
+}
+
+function isSafeDiagnosticText(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_TEXT_LENGTH &&
+    /^[A-Za-z0-9 _.,:;'"()/-]+$/.test(value) &&
+    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
+}
+
+function isSafeDiagnosticStack(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 2048 &&
+    /^[A-Za-z0-9 _.,:;'"()/\\<>@+\-\n]+$/.test(value) &&
+    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
+}
+
+function safeScalar({ key, value, allowInvalidDecimal = false }) {
   if (value === null || typeof value === "boolean") {
     return value
   }
   if (typeof value === "number") {
-    return Number.isFinite(value) ? value : undefined
+    if (Number.isFinite(value)) {
+      return value
+    }
+    if (allowInvalidDecimal && DECIMAL_FIELDS.has(key) && isSafeDiagnosticText(String(value))) {
+      return String(value)
+    }
+    return undefined
   }
   if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
     return undefined
@@ -167,6 +239,7 @@ function safeScalar({ key, value }) {
   return safeStringValue({
     key,
     value,
+    allowInvalidDecimal,
   })
 }
 
@@ -185,7 +258,7 @@ function createCanonicalOrderDiagnostic({ order } = {}) {
   }
 }
 
-function pickFields({ value, fields }) {
+function pickFields({ value, fields, allowInvalidDecimal = false }) {
   const source = value instanceof CanonicalOrder
     ? createCanonicalOrderDiagnostic({ order: value })
     : value
@@ -200,6 +273,7 @@ function pickFields({ value, fields }) {
     const safe = safeScalar({
       key: field,
       value: source[field],
+      allowInvalidDecimal,
     })
     if (safe !== undefined) {
       result[field] = safe
@@ -236,7 +310,10 @@ function sanitizeResult({ result }) {
   }
   const data = pickFields({
     value: result.data,
-    fields: ["durable", "deferred", "submitted", "submittedOrderCount", "reason", "reasonCode", "outcome", "status"],
+    fields: [
+      "durable", "deferred", "submitted", "submittedOrderCount",
+      "reason", "reasonCode", "outcome", "status",
+    ],
   })
   if (data) {
     sanitized.data = data
@@ -247,6 +324,71 @@ function sanitizeResult({ result }) {
   return sanitized
 }
 
+function createSafeFailureSummary({ failure } = {}) {
+  if (!isRecord(failure)) {
+    return undefined
+  }
+  const summary = {}
+  for (const field of ["name", "code"]) {
+    const safe = safeScalar({
+      key: field,
+      value: failure[field],
+    })
+    if (safe !== undefined) {
+      summary[field] = safe
+    }
+  }
+  if (typeof failure.message === "string" && isSafeDiagnosticText(failure.message)) {
+    summary.message = failure.message
+  }
+  if (typeof failure.stack === "string" && isSafeDiagnosticStack(failure.stack)) {
+    summary.stack = failure.stack.split("\n").slice(0, 8).join(" | ")
+  }
+  return Object.keys(summary).length > 0 ? summary : undefined
+}
+
+function sanitizeFailureFields({ value } = {}) {
+  const sanitized = createSafeFailureSummary({
+    failure: value,
+  })
+  if (!sanitized) {
+    return undefined
+  }
+  if (isRecord(value.cause)) {
+    const cause = createSafeFailureSummary({
+      failure: value.cause,
+    })
+    if (cause) {
+      sanitized.cause = cause
+    }
+  }
+  return sanitized
+}
+
+function sanitizeTradingRules({ rules, allowInvalidDecimal = false } = {}) {
+  const { constraints: normalizedConstraints, constraintCount } = rules ?? {}
+  let constraints
+  if (Array.isArray(rules)) {
+    constraints = rules
+  } else if (Array.isArray(normalizedConstraints)) {
+    constraints = normalizedConstraints
+  } else {
+    return undefined
+  }
+  return {
+    constraints: constraints.slice(0, MAX_ITEMS)
+      .map((rule) => pickFields({
+        value: rule,
+        fields: OBJECT_FIELDS.tradingRule,
+        allowInvalidDecimal,
+      }))
+      .filter(Boolean),
+    constraintCount: Number.isInteger(constraintCount)
+      ? constraintCount
+      : constraints.length,
+  }
+}
+
 function sanitizeErrorCodes({ value }) {
   if (!Array.isArray(value)) {
     return undefined
@@ -255,49 +397,120 @@ function sanitizeErrorCodes({ value }) {
 }
 
 function sanitizeActiveOrders({ orders }) {
-  if (!Array.isArray(orders)) {
+  const { activeOrders: normalizedActiveOrders, activeOrderCount } = orders ?? {}
+  let activeOrders
+  if (Array.isArray(orders)) {
+    activeOrders = orders
+  } else if (Array.isArray(normalizedActiveOrders)) {
+    activeOrders = normalizedActiveOrders
+  } else {
     return undefined
   }
   return {
-    activeOrders: orders.slice(0, MAX_ITEMS)
+    activeOrders: activeOrders.slice(0, MAX_ITEMS)
       .map((order) => pickFields({
         value: order,
         fields: OBJECT_FIELDS.order,
       }))
       .filter(Boolean),
-    activeOrderCount: orders.length,
+    activeOrderCount: Number.isInteger(activeOrderCount)
+      ? activeOrderCount
+      : activeOrders.length,
   }
 }
 
-function sanitizeScalarEntry({ key, value }) {
+function sanitizeScalarEntry({ key, value, allowInvalidDecimal = false }) {
   const safe = safeScalar({
     key,
     value,
+    allowInvalidDecimal,
   })
   return safe === undefined ? [] : [[key, safe]]
 }
 
-function sanitizeObjectEntry({ key, value, fields }) {
+function sanitizeObjectEntry({ key, value, fields, allowInvalidDecimal = false }) {
+  if (value === null) {
+    return [[key, null]]
+  }
   const safe = pickFields({
     value,
     fields,
+    allowInvalidDecimal,
   })
+  if (key === "readiness" && isRecord(value)) {
+    const reconciliationBlockers = sanitizeReadinessBlockerArray({
+      value: value.reconciliationBlockers,
+    })
+    const readinessBlockers = sanitizeReadinessBlockerArray({
+      value: value.readinessBlockers,
+    })
+    if (reconciliationBlockers) {
+      safe.reconciliationBlockers = reconciliationBlockers
+    }
+    if (readinessBlockers) {
+      safe.readinessBlockers = readinessBlockers
+    }
+  }
   return safe ? [[key, safe]] : []
 }
 
-function sanitizeSpecialEntry({ key, value }) {
+function sanitizeSafeTokenArray({ value } = {}) {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  const safe = value
+    .slice(0, MAX_ITEMS)
+    .filter((item) => isSafeToken(item))
+  return safe.length ? safe : undefined
+}
+
+function sanitizeReadinessBlockerArray({ value } = {}) {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  return value
+    .slice(0, MAX_ITEMS)
+    .filter((item) => isSafeToken(item))
+}
+
+function sanitizeFailureOrResultEntry({ key, value }) {
+  if (key === "failure") {
+    const safe = sanitizeFailureFields({ value })
+    return safe ? [[key, safe]] : []
+  }
   if (key === "result") {
     const safe = sanitizeResult({ result: value })
     return safe ? [[key, safe]] : []
   }
   if (key === "errors") {
-    const safe = sanitizeErrors({
-      errors: value,
-    })
+    const safe = sanitizeErrors({ errors: value })
     return safe?.length ? [[key, safe]] : []
   }
   if (key === "errorCodes") {
     const safe = sanitizeErrorCodes({ value })
+    return safe ? [[key, safe]] : []
+  }
+  return []
+}
+
+function sanitizeMarketAndOrderEntry({ key, value, allowInvalidDecimal = false }) {
+  if (key === "tradingRules") {
+    const safe = sanitizeTradingRules({
+      rules: value,
+      allowInvalidDecimal,
+    })
+    return safe ? [[key, safe]] : []
+  }
+  if (key === "reconciliationBlockers" || key === "readinessBlockers") {
+    const safe = sanitizeReadinessBlockerArray({
+      value,
+    })
+    return safe ? [[key, safe]] : []
+  }
+  if (key === "supportedOrderTypes") {
+    const safe = sanitizeSafeTokenArray({
+      value,
+    })
     return safe ? [[key, safe]] : []
   }
   if (key === "activeOrders") {
@@ -307,13 +520,29 @@ function sanitizeSpecialEntry({ key, value }) {
   return []
 }
 
-function sanitizeEntry({ key, value }) {
+function sanitizeSpecialEntry({ key, value, allowInvalidDecimal = false }) {
+  const failureOrResult = sanitizeFailureOrResultEntry({
+    key,
+    value,
+  })
+  if (failureOrResult.length > 0) {
+    return failureOrResult
+  }
+  return sanitizeMarketAndOrderEntry({
+    key,
+    value,
+    allowInvalidDecimal,
+  })
+}
+
+function sanitizeEntry({ key, value, allowInvalidDecimal = false }) {
   if (key === "marketPrice") {
     return isRecord(value)
       ? sanitizeObjectEntry({
           key,
           value,
           fields: OBJECT_FIELDS.marketPrice,
+          allowInvalidDecimal,
         })
       : sanitizeScalarEntry({
           key,
@@ -332,11 +561,13 @@ function sanitizeEntry({ key, value }) {
       key,
       value,
       fields,
+      allowInvalidDecimal,
     })
   }
   return sanitizeSpecialEntry({
     key,
     value,
+    allowInvalidDecimal,
   })
 }
 
@@ -351,10 +582,12 @@ export function sanitizeOrderDiagnosticRecord(record = {}) {
   if (!isRecord(record)) {
     return {}
   }
+  const allowInvalidDecimal = isSafeTraceMessage(record.message)
   return Object.fromEntries(
     Object.entries(record).flatMap(([key, value]) => sanitizeEntry({
       key,
       value,
+      allowInvalidDecimal,
     })),
   )
 }

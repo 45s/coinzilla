@@ -2,6 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
+import {
+  assertLprDiagnosticConfiguration,
+  assertLprBuyPolicyInput,
+} from "../../shared/assert-lpr-policy-diagnostics.js"
 
 test("RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production LPR no-action decision through HSR", async () => {
   const result = await executeWithHsr({
@@ -27,15 +31,20 @@ test("RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production 
   const diagnostics = result.output.trace.find((step) => step.id === "diagnostics-1")?.outputs ?? []
   assert.ok(diagnostics.length > 0,
     "The production no-action scenario must expose the LPR decision diagnostics.")
-  const configuration = diagnostics.find((record) =>
-    record.message === "LPR_ORDER_TRACE diagnostics.configuration")
-  assert.equal(configuration?.level, "warn")
-  assert.equal(configuration?.outcome, "ENABLED")
-  assert.ok(diagnostics.every((record) => record.level !== "debug"),
-    `DEBUG_LPR_SELL_ORDER=enabled must promote DEBUG traces; DEBUG records: ${JSON.stringify(diagnostics.filter((record) => record.level === "debug"))}`)
+  assertLprDiagnosticConfiguration({
+    records: diagnostics,
+  })
   assert.ok(diagnostics.some((record) =>
-    record.message === "LPR_ORDER_TRACE buy_decision.output" &&
-    record.buyDecision?.outcome === "WAIT" &&
-    record.buyDecision?.reasonCode === "RECONCILIATION_INCOMPLETE"),
-  "The visible BUY decision trace must explain the exact reconciliation blocker.")
+    record.message === "LPR_ORDER_TRACE transition.input"),
+  "The blocked production runtime must log complete transition inputs before validation.")
+  assert.ok(diagnostics.some((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input"),
+  "The blocked production runtime must log its raw snapshot before validation.")
+  assertLprBuyPolicyInput({
+    records: diagnostics,
+    expectedReconciliationComplete: false,
+    expectedOutcome: "WAIT",
+    expectedReasonCode: "RECONCILIATION_INCOMPLETE",
+    expectedBranch: "RECONCILIATION_GATE",
+  })
 })

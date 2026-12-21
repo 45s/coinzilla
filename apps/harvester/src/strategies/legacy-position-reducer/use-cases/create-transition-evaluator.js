@@ -8,6 +8,28 @@ import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
+import { LegacyPositionReducerSellPolicyEvaluationError } from "../domain/transition-error.js"
+import {
+  createRawTransitionSnapshotDiagnostic,
+  createValidatedTransitionSnapshotDiagnostic,
+} from "./transition-snapshot-diagnostic-data.js"
+import {
+  createOrderActionDiagnostic,
+  getAuthorizationFailure,
+} from "./transition-policy-diagnostic-data.js"
+import {
+  traceAuthorizationInput,
+  traceAuthorizationOutput,
+  traceBuyPolicyInput,
+  traceBuyPolicyOutput,
+  traceSellPolicyInput,
+  traceSellPolicyOutput,
+  traceSubmissionInvoke,
+  traceSubmissionResult,
+  traceTransitionError,
+  traceTransitionInput,
+  traceTransitionStart,
+} from "./transition-diagnostic-tracing.js"
 
 function validateTransitionInput({ symbol, marketPrice, marketMetadata, pairConfig }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
@@ -215,200 +237,6 @@ function evaluateSell({ evaluateSellDecision, snapshot, input }) {
  * @param {Function} [input.evaluateSellDecision] Pure LPR SELL policy override for testing.
  * @returns {Function} Async transition evaluator for createLatestTransitionEvaluator.
  */
-function createOrderActionDiagnostic({ action } = {}) {
-  if (!action) {
-    return null
-  }
-  return {
-    strategyId: action.strategyId,
-    side: action.side,
-    purpose: action.purpose,
-    type: action.type,
-    quantity: action.quantity,
-    price: action.price,
-    plannedPrice: action.plan?.price,
-    positionId: action.positionId,
-    cycleId: action.cycleId,
-  }
-}
-
-function createOrderIntentDiagnostic({ orderIntent } = {}) {
-  if (!orderIntent) {
-    return null
-  }
-  return {
-    side: orderIntent.side,
-    type: orderIntent.type,
-    quantity: orderIntent.quantity,
-    plannedPrice: orderIntent.plan?.price,
-  }
-}
-
-function createPolicyDecisionDiagnostic({ decision } = {}) {
-  const policyDecision = decision?.decision ?? decision ?? {}
-  const orderIntent = createOrderIntentDiagnostic({ orderIntent: decision?.orderIntent })
-  const action = createOrderActionDiagnostic({ action: decision?.action })
-  return {
-    outcome: policyDecision.outcome,
-    reasonCode: policyDecision.reasonCode,
-    explanation: policyDecision.explanation,
-    ...(orderIntent ? { orderIntent } : {}),
-    ...(action ? { action } : {}),
-  }
-}
-
-function createDiagnosticErrorCodes({ errors } = {}) {
-  return Array.isArray(errors)
-    ? errors.map((error) => error?.code ?? error?.name ?? "UNKNOWN")
-    : []
-}
-
-function createAuthorizationDiagnostic({ authorization } = {}) {
-  return {
-    ok: authorization?.ok === true,
-    allowed: authorization?.data?.allowed === true,
-    reasonCode: authorization?.data?.reasonCode ?? authorization?.reasonCode,
-    errorCodes: createDiagnosticErrorCodes({ errors: authorization?.errors }),
-  }
-}
-
-function createSubmittedOrderDiagnostic({ order } = {}) {
-  if (!order) {
-    return null
-  }
-  return {
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-    symbol: order.market?.symbol,
-    side: order.side,
-    status: order.status,
-  }
-}
-
-function createSubmissionDiagnostic({ submission } = {}) {
-  const data = submission?.data ?? {}
-  const submittedOrders = Array.isArray(data.submittedOrders) ? data.submittedOrders : []
-  return {
-    ok: submission?.ok === true,
-    submitted: data.submitted === true,
-    deferred: data.deferred === true,
-    reason: data.reason ?? data.reasonCode ?? null,
-    submittedOrderCount: submittedOrders.length,
-    order: createSubmittedOrderDiagnostic({ order: data.order }),
-    errorCodes: createDiagnosticErrorCodes({ errors: submission?.errors }),
-  }
-}
-
-function createCycleStateDiagnostic({ cycleState } = {}) {
-  if (!cycleState) {
-    return null
-  }
-  return {
-    cycleId: cycleState.cycleId,
-    positionId: cycleState.positionId,
-    status: cycleState.status,
-  }
-}
-
-function createRecoveryPositionDiagnostic({ recoveryPosition } = {}) {
-  if (!recoveryPosition) {
-    return null
-  }
-  return {
-    quantity: recoveryPosition.quantity,
-    spent: recoveryPosition.spent,
-  }
-}
-
-function createPlanInputDiagnostic({ planInput } = {}) {
-  if (!planInput) {
-    return null
-  }
-  return {
-    recoveryQuantity: planInput.recoveryQuantity,
-    configuredLegacyQuantity: planInput.configuredLegacyQuantity,
-    legacyRemainingQuantity: planInput.legacyRemainingQuantity,
-    verifiedUnreservedLegacyQuantity: planInput.verifiedUnreservedLegacyQuantity,
-    recoveryCostBasis: planInput.recoveryCostBasis,
-    legacyAverageCost: planInput.legacyAverageCost,
-  }
-}
-
-function getAuthorizationFailure({ authorization }) {
-  if (authorization?.ok === true && authorization.data?.allowed === true) {
-    return null
-  }
-  if (authorization?.ok === true || authorization?.ok === false) {
-    return authorization
-  }
-  return toResult({
-    error: new TypeError("Legacy Position Reducer action authorization returned an invalid result"),
-  })
-}
-
-function getAuthorizationReasonCode({ authorization } = {}) {
-  return authorization?.data?.reason ??
-    authorization?.data?.reasonCode ??
-    authorization?.reasonCode ??
-    authorization?.errors?.[0]?.code ??
-    null
-}
-
-function traceAuthorizationInput({
-    logger,
-    input,
-    action,
-    lifecycleDecision,
-  }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE authorization.input",
-    symbol: input.symbol,
-    action: createOrderActionDiagnostic({ action }),
-    lifecycleDecision: createPolicyDecisionDiagnostic({ decision: { decision: lifecycleDecision } }),
-  })
-}
-
-function traceAuthorizationOutput({
-    logger,
-    input,
-    authorization,
-  }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE authorization.output",
-    symbol: input.symbol,
-    authorizationSummary: createAuthorizationDiagnostic({ authorization }),
-    reasonCode: getAuthorizationReasonCode({ authorization }),
-  })
-}
-
-function traceSubmissionInvoke({
-    logger,
-    input,
-    action,
-  }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE submission.invoke",
-    symbol: input.symbol,
-    action: createOrderActionDiagnostic({ action }),
-  })
-}
-
-function traceSubmissionResult({
-    logger,
-    input,
-    action,
-    submission,
-  }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE submission.result",
-    symbol: input.symbol,
-    marketEventId: input.marketEventId ?? null,
-    action: createOrderActionDiagnostic({ action }),
-    submissionSummary: createSubmissionDiagnostic({ submission }),
-    reason: submission?.data?.reason ?? submission?.data?.reasonCode ??
-      submission?.errors?.[0]?.code ?? null,
-  })
-}
 
 async function submitAuthorizedAction({
   logger,
@@ -476,11 +304,28 @@ function handleBlockedSellDecision({ logger, input, sellDecision }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.blocked",
     symbol: input.symbol,
-    reason: sellDecision.decision?.reasonCode ??
-      sellDecision.decision?.explanation ?? "NO_SUBMIT_DECISION",
+    outcome: sellDecision.decision?.outcome ?? "NO_DECISION",
+    reasonCode: sellDecision.decision?.reasonCode ?? "NO_SUBMIT_DECISION",
+    explanation: sellDecision.decision?.explanation ?? null,
   })
   return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
 }
+
+function evaluateSellWithErrorContext({ evaluateSellDecision, snapshot, input }) {
+  try {
+    return evaluateSell({
+      evaluateSellDecision,
+      snapshot,
+      input,
+    })
+  } catch (cause) {
+    throw new LegacyPositionReducerSellPolicyEvaluationError({
+      symbol: input.symbol,
+      cause,
+    })
+  }
+}
+
 
 async function evaluateLegacyPositionReducerSellTransition({
   logger,
@@ -490,27 +335,20 @@ async function evaluateLegacyPositionReducerSellTransition({
   authorizeAction,
   evaluateSellDecision,
 }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE sell_decision.input",
-    symbol: input.symbol,
-    cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
-    stopState: { status: snapshot.stopState?.status ?? null },
-    planInput: createPlanInputDiagnostic({ planInput: snapshot.planInput }),
-    pairConfig: { minProfit: String(input.pairConfig.minProfit) },
-    marketMetadata: {
-      symbol: input.marketMetadata.market.symbol,
-      marketId: input.marketMetadata.market.id ?? null,
-    },
+  traceSellPolicyInput({
+    logger,
+    input,
+    snapshot,
   })
-  const sellDecision = evaluateSell({
+  const sellDecision = evaluateSellWithErrorContext({
     evaluateSellDecision,
     snapshot,
     input,
   })
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE sell_decision.output",
-    symbol: input.symbol,
-    sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
+  traceSellPolicyOutput({
+    logger,
+    input,
+    sellDecision,
   })
   const action = createSellActionFromDecision({
     sellDecision,
@@ -548,25 +386,20 @@ async function evaluateLegacyPositionReducerBuyTransition({
   authorizeAction,
   evaluateBuyDecision,
 }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_decision.input",
-    symbol: input.symbol,
-    cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
-    recoveryPosition: createRecoveryPositionDiagnostic({ recoveryPosition: snapshot.recoveryPosition }),
-    marketPrice: {
-      symbol: input.marketPrice.symbol,
-      price: input.marketPrice.price,
-    },
+  traceBuyPolicyInput({
+    logger,
+    input,
+    snapshot,
   })
   const buyDecision = evaluateBuy({
     evaluateBuyDecision,
     snapshot,
     input,
   })
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_decision.output",
-    symbol: input.symbol,
-    buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
+  const branch = traceBuyPolicyOutput({
+    logger,
+    input,
+    buyDecision,
   })
   const action = createBuyAction({
     buyDecision,
@@ -575,8 +408,10 @@ async function evaluateLegacyPositionReducerBuyTransition({
     logger?.debug?.({
       message: "LPR_ORDER_TRACE buy_decision.blocked",
       symbol: input.symbol,
-      reason: buyDecision.decision?.reasonCode ??
-        buyDecision.decision?.explanation ?? "NO_BUY_ACTION",
+      outcome: buyDecision.decision?.outcome ?? "NO_DECISION",
+      reasonCode: buyDecision.decision?.reasonCode ?? "NO_BUY_ACTION",
+      explanation: buyDecision.decision?.explanation ?? null,
+      branch,
     })
     return buyDecision
   }
@@ -595,46 +430,30 @@ async function evaluateLegacyPositionReducerBuyTransition({
     input,
   })
 }
-function createTransitionSnapshotDiagnostic({ snapshot }) {
-  const partiallyFilledRecoveryBuyCount = snapshot.activeOrders.filter((order) =>
-    order.side === "BUY" &&
-    order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
-    order.status === "PARTIALLY_FILLED").length
-  const hasBlockingActiveOrders = snapshot.activeOrders.some((order) =>
-    order.side !== "BUY" ||
-    order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
-    order.status !== "PARTIALLY_FILLED")
-  return {
-    hasBlockingActiveOrders,
-    partiallyFilledRecoveryBuyCount,
-    cycleAccumulating: snapshot.cycleState?.status === "ACCUMULATING",
-    strategyRunning: snapshot.strategyStopped === false,
-    sellAdmissionOpen: snapshot.sellAdmissionBlocked === false,
-    marketUnpaused: snapshot.marketPaused === false,
-    reconciliationComplete: snapshot.reconciliationComplete === true,
-    recoveryInventoryPresent: hasRecoveryInventory({
-      recoveryPosition: snapshot.recoveryPosition,
-    }),
-  }
-}
-
 async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE snapshot.request",
     symbol: input.symbol,
   })
-  const snapshot = validateSnapshot(await getSnapshot(input))
+  const rawSnapshot = await getSnapshot(input)
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE snapshot.input",
+    symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
+    ...createRawTransitionSnapshotDiagnostic({
+      input,
+      snapshot: rawSnapshot,
+    }),
+  })
+  const snapshot = validateSnapshot(rawSnapshot)
   const sellEligibility = canEvaluateSell({ snapshot })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE snapshot.output",
     symbol: input.symbol,
-    activeOrderCount: snapshot.activeOrders.length,
-    cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
-    recoveryPosition: createRecoveryPositionDiagnostic({ recoveryPosition: snapshot.recoveryPosition }),
-    planInput: createPlanInputDiagnostic({ planInput: snapshot.planInput }),
-    pendingBuyCommitment: snapshot.pendingBuyCommitment ?? null,
-    sellEligibility,
-    gates: createTransitionSnapshotDiagnostic({ snapshot }),
+    ...createValidatedTransitionSnapshotDiagnostic({
+      snapshot,
+      sellEligibility,
+    }),
   })
   return {
     snapshot,
@@ -672,35 +491,13 @@ async function evaluateTransitionSnapshot(options) {
   })
 }
 
-function traceTransitionStart({ logger, input }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE transition.start",
-    symbol: input.symbol,
-    marketPrice: {
-      symbol: input.marketPrice?.symbol ?? null,
-      price: input.marketPrice?.price ?? null,
-    },
-    pairConfig: {
-      minProfit: input.pairConfig?.minProfit ?? null,
-    },
-  })
-}
-
-function traceTransitionError({ logger, input, error }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE transition.error",
-    symbol: input?.symbol,
-    error: {
-      name: error?.name,
-      message: error?.message,
-      code: error?.code,
-    },
-  })
-}
-
 async function evaluateLegacyPositionReducerTransition(options) {
   const { logger, input } = options
   try {
+    traceTransitionInput({
+      logger,
+      input,
+    })
     traceTransitionStart({
       logger,
       input,

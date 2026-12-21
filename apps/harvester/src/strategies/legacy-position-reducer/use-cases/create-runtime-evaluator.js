@@ -50,6 +50,116 @@ function isMarketPaused({ state, symbol }) {
     state.operatorPausedMarkets?.has(symbol) === true
 }
 
+function createLprReconciliationBlockers({
+  openOrdersReconciliationResult,
+  marketPriceFreshResult,
+  requiresReconciliation,
+  safetyHaltRequired,
+  accountingFailed,
+} = {}) {
+  const blockers = []
+  if (openOrdersReconciliationResult !== false) {
+    blockers.push(
+      openOrdersReconciliationResult === true
+        ? "BLOCKING_OPEN_ORDERS"
+        : "OPEN_ORDERS_RECONCILIATION_UNKNOWN",
+    )
+  }
+  if (marketPriceFreshResult !== true) {
+    blockers.push(
+      marketPriceFreshResult === false
+        ? "MARKET_PRICE_STALE"
+        : "MARKET_PRICE_FRESHNESS_UNKNOWN",
+    )
+  }
+  if (requiresReconciliation) {
+    blockers.push("RECONCILIATION_REQUIRED")
+  }
+  if (safetyHaltRequired) {
+    blockers.push("SAFETY_HALT_REQUIRED")
+  }
+  if (accountingFailed) {
+    blockers.push("ACCOUNTING_FAILED")
+  }
+  return blockers
+}
+
+function createLprReadinessBlockers({
+  strategyStopped,
+  buyAdmissionBlocked,
+  sellAdmissionBlocked,
+  marketPaused,
+  reconciliationBlockers,
+} = {}) {
+  const blockers = []
+  if (strategyStopped) {
+    blockers.push("STRATEGY_STOPPED")
+  }
+  if (buyAdmissionBlocked) {
+    blockers.push("BUY_ADMISSION_BLOCKED")
+  }
+  if (sellAdmissionBlocked) {
+    blockers.push("SELL_ADMISSION_BLOCKED")
+  }
+  if (marketPaused) {
+    blockers.push("MARKET_PAUSED")
+  }
+  blockers.push(...reconciliationBlockers)
+  return blockers
+}
+
+function createLprReadinessSnapshot({
+  state,
+  symbol,
+  marketPrice,
+  strategyStopped,
+  buyAdmissionBlocked,
+  sellAdmissionBlocked,
+  marketPaused,
+  isMarketPriceFresh,
+  hasBlockingOpenOrdersForSymbol,
+} = {}) {
+  const openOrdersReconciliationResult = hasBlockingOpenOrdersForSymbol({
+    symbol,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+  const marketPriceFreshResult = isMarketPriceFresh(marketPrice)
+  const openOrdersReconciled = openOrdersReconciliationResult === false
+  const marketPriceFresh = marketPriceFreshResult === true
+  const requiresReconciliation = state.requiresReconciliation === true
+  const safetyHaltRequired = state.safetyHaltRequired === true
+  const accountingFailed = state.accountingFailed === true
+  const reconciliationBlockers = createLprReconciliationBlockers({
+    openOrdersReconciliationResult,
+    marketPriceFreshResult,
+    requiresReconciliation,
+    safetyHaltRequired,
+    accountingFailed,
+  })
+  const readinessBlockers = createLprReadinessBlockers({
+    strategyStopped,
+    buyAdmissionBlocked,
+    sellAdmissionBlocked,
+    marketPaused,
+    reconciliationBlockers,
+  })
+  return {
+    strategyStopped,
+    buyAdmissionBlocked,
+    sellAdmissionBlocked,
+    marketPaused,
+    reconciliationComplete: reconciliationBlockers.length === 0,
+    openOrdersReconciled,
+    blockingOpenOrdersPresent: openOrdersReconciliationResult === true,
+    marketPriceFresh,
+    requiresReconciliation,
+    safetyHaltRequired,
+    accountingFailed,
+    reconciliationBlockers,
+    readinessBlockers,
+  }
+}
+
 async function getLegacyPositionReducerRuntimeSnapshot({
   input,
   legacyPositionReducerWorkflow,
@@ -67,35 +177,34 @@ async function getLegacyPositionReducerRuntimeSnapshot({
   ])
   const buyAdmissionBlocked = stopState?.status === "STOPPED" ||
     legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked() === true
-  const sellAdmissionBlocked = legacyPositionReducerStopWorkflow.isSellAdmissionBlocked() === true
-  const strategyStopped = isStopping() === true
-  const marketPaused = isMarketPaused({
+  const sellAdmissionBlocked =
+    legacyPositionReducerStopWorkflow.isSellAdmissionBlocked() === true
+  const readiness = createLprReadinessSnapshot({
     state,
     symbol,
-  })
-  const reconciliationComplete =
-    hasBlockingOpenOrdersForSymbol({
+    marketPrice,
+    strategyStopped: isStopping() === true,
+    buyAdmissionBlocked,
+    sellAdmissionBlocked,
+    marketPaused: isMarketPaused({
+      state,
       symbol,
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    }) === false &&
-    isMarketPriceFresh(marketPrice) === true &&
-    state.requiresReconciliation !== true &&
-    state.safetyHaltRequired !== true &&
-    state.accountingFailed !== true
+    }),
+    isMarketPriceFresh,
+    hasBlockingOpenOrdersForSymbol,
+  })
   const snapshot = legacyPositionReducerWorkflow.getTransitionSnapshot({
     marketMetadata,
     pairConfig,
     accountSnapshot,
     stopState,
-    strategyStopped,
-    buyAdmissionBlocked,
-    sellAdmissionBlocked,
-    marketPaused,
-    reconciliationComplete,
+    ...readiness,
   })
   const portfolioReaderAvailable = typeof legacyPositionReducerWorkflow.getPortfolio === "function"
   const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"
-  const portfolio = portfolioReaderAvailable ? legacyPositionReducerWorkflow.getPortfolio() : undefined
+  const portfolio = portfolioReaderAvailable
+    ? legacyPositionReducerWorkflow.getPortfolio()
+    : undefined
   const canonicalPortfolio = canonicalPortfolioReaderAvailable ? getPortfolio() : undefined
   return {
     ...snapshot,
@@ -127,6 +236,19 @@ function createLegacyPositionReducerPositionDiagnostic({ recoveryPosition }) {
 }
 
 function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
+  if (!order || typeof order !== "object" || Array.isArray(order)) {
+    let entryType = typeof order
+    if (order === null) {
+      entryType = "null"
+    }
+    if (Array.isArray(order)) {
+      entryType = "array"
+    }
+    return Object.freeze({
+      invalidEntry: true,
+      entryType,
+    })
+  }
   return Object.freeze({
     clientOrderId: order.clientOrderId ?? null,
     side: order.side ?? null,
@@ -136,6 +258,8 @@ function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
 }
 
 function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot }) {
+  const activeOrdersValid = Array.isArray(snapshot.activeOrders)
+  const activeOrders = activeOrdersValid ? snapshot.activeOrders : []
   return Object.freeze({
     message: "Harvester Legacy Position Reducer runtime snapshot",
     symbol: input.symbol,
@@ -152,13 +276,25 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
     planInput: snapshot.planInput ?? null,
     portfolioPositionCount: snapshot.portfolioPositionCount ?? 0,
     canonicalPortfolioPositionCount: snapshot.canonicalPortfolioPositionCount ?? 0,
-    activeOrders: Object.freeze(snapshot.activeOrders.map((order) =>
+    activeOrders: Object.freeze(activeOrders.map((order) =>
       createLegacyPositionReducerActiveOrderDiagnostic({ order }))),
+    activeOrdersValid,
+    activeOrderCount: activeOrdersValid ? activeOrders.length : null,
     marketPaused: snapshot.marketPaused,
     reconciliationComplete: snapshot.reconciliationComplete,
     strategyStopped: snapshot.strategyStopped,
     buyAdmissionBlocked: snapshot.buyAdmissionBlocked,
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+    readiness: {
+      openOrdersReconciled: snapshot.openOrdersReconciled,
+      blockingOpenOrdersPresent: snapshot.blockingOpenOrdersPresent,
+      marketPriceFresh: snapshot.marketPriceFresh,
+      requiresReconciliation: snapshot.requiresReconciliation,
+      safetyHaltRequired: snapshot.safetyHaltRequired,
+      accountingFailed: snapshot.accountingFailed,
+      reconciliationBlockers: snapshot.reconciliationBlockers,
+      readinessBlockers: snapshot.readinessBlockers,
+    },
   })
 }
 

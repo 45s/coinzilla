@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
+import { LegacyPositionReducerBuyPolicyEvaluationError } from "../domain/transition-error.js"
 
 const marketPrice = Object.freeze({
   symbol: "ZROUSDT",
@@ -9,7 +10,14 @@ const marketPrice = Object.freeze({
 
 const marketMetadata = Object.freeze({
   market: Object.freeze({
+    id: "binance:ZROUSDT",
     symbol: "ZROUSDT",
+    baseAsset: Object.freeze({
+      id: "ZRO",
+    }),
+    quoteAsset: Object.freeze({
+      id: "USDT",
+    }),
   }),
   tradingRules: Object.freeze({
     constraints: Object.freeze([
@@ -106,17 +114,89 @@ function createBuyDecision({ outcome = "SUBMIT" } = {}) {
   })
 }
 
+async function evaluateSellBranch({ outcome, reasonCode } = {}) {
+  const records = []
+  const baseDecision = createSellDecision()
+  const sellDecision = Object.freeze({
+    ...baseDecision,
+    decision: Object.freeze({
+      ...baseDecision.decision,
+      outcome,
+      reasonCode,
+    }),
+  })
+  const evaluate = createEvaluator({
+    sellDecision,
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+    },
+  })
+
+  return records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.branch")?.branch
+}
+
+async function evaluateBuyBranch({ outcome, reasonCode, failure } = {}) {
+  const records = []
+  const baseDecision = createBuyDecision({
+    outcome,
+  })
+  const buyDecision = Object.freeze({
+    ...baseDecision,
+    decision: Object.freeze({
+      ...baseDecision.decision,
+      reasonCode,
+    }),
+    ...(failure ? { failure } : {}),
+  })
+  const evaluate = createEvaluator({
+    state: {
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    },
+    buyDecision,
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  return records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.branch")?.branch
+}
+
 function createEvaluator({
   state = snapshot,
   sellDecision = createSellDecision(),
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
+  evaluateSellDecision,
   logger,
 } = {}) {
   return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => state,
     logger,
-    evaluateSellDecision: () => sellDecision,
+    evaluateSellDecision: evaluateSellDecision ?? (() => sellDecision),
     evaluateBuyDecision: () => buyDecision,
     submitOrder: async (input) => {
       onSubmit(input)
@@ -358,7 +438,6 @@ test("submits eligible recovery SELL coverage while the owned BUY remains partia
   assert.equal(submitted.action.quantity, "1")
 })
 
-
 test("does not evaluate a first recovery SELL while STOP persistence is unverified", async () => {
   let sellEvaluations = 0
   let submitted = false
@@ -406,7 +485,6 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
   assert.equal(submitted, false,
     "No order may be submitted while STOP persistence is unverified.")
 })
-
 
 test("always emits LPR SELL decision and authorization DEBUG traces", async () => {
   const warnings = []
@@ -701,9 +779,10 @@ test("traces a blocked SELL decision and preserves the policy result", async () 
     assert.equal(result.decision.outcome, "WAIT",
       "A blocked SELL policy decision must be returned unchanged.")
     const blockedDecision = warnings.find((event) =>
-      event.message === "LPR_ORDER_TRACE sell_decision.blocked")
-    assert.equal(blockedDecision.reason, "SELL_POLICY_RESULT",
-      "The DEBUG trace must preserve the policy reason that blocked the SELL.")
+      event.message === "LPR_ORDER_TRACE sell_decision.branch")
+    assert.equal(blockedDecision.branch, "SELL_WAIT")
+    assert.equal(blockedDecision.reasonCode, "SELL_POLICY_RESULT",
+      "The WARN trace must preserve the exact policy reason that blocked the SELL.")
 })
 
 test("traces BUY fallback inputs, policy output and blocked decision when SELL admission is closed", async () => {
@@ -787,7 +866,6 @@ test("keeps enabled LPR traces bounded instead of logging full snapshots and cal
       "The submission trace must expose a safe result summary, not the callback payload.")
 })
 
-
 test("traces transition validation errors without changing the returned failure", async () => {
   const warnings = []
     const evaluate = createLegacyPositionReducerTransitionEvaluator({
@@ -815,7 +893,6 @@ test("traces transition validation errors without changing the returned failure"
     assert.equal(Object.hasOwn(errorTrace.error, "message"), false,
       "The trace must not expose free-form validation messages.")
 })
-
 
 test("records the exact BUY submission deferral reason and market-event correlation", async () => {
   const debugRecords = []
@@ -902,4 +979,409 @@ test("records authorization rejection reason and does not call the order submitt
     "A denied BUY must never reach broker submission.")
   assert.equal(authorizationTrace.reasonCode, "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
     "The exact account-wide authorization rejection must be logged.")
+})
+
+test("logs the complete safe BUY policy input and the selected no-action branch", async () => {
+  const records = []
+  const evaluate = createEvaluator({
+    state: {
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    },
+    buyDecision: createBuyDecision({
+      outcome: "WAIT",
+    }),
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-complete-input",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.input")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.branch")
+
+  assert.equal(input.marketPrice.price, "12.3",
+    "The exact price used by BUY policy must be logged.")
+  assert.equal(input.pairConfig.orderQuantity, "5",
+    "The configured BUY tranche size must be logged.")
+  assert.equal(input.pairConfig.priceStepPercent, "0.05",
+    "The configured BUY price step must be logged.")
+  assert.equal(input.pairConfig.investment, "100",
+    "The pair investment cap must be logged.")
+  assert.equal(input.marketMetadata.marketId, "binance:ZROUSDT",
+    "The canonical market identity must be logged.")
+  assert.equal(input.cycleState.cycleId, cycleState.cycleId,
+    "The exact cycle identity used by BUY policy must be logged.")
+  assert.equal(input.recoveryPosition.quantity, "1",
+    "The recovery inventory quantity used by BUY policy must be logged.")
+  assert.equal(input.cumulativeNetSellProceeds, "0",
+    "The accumulated SELL proceeds used by BUY policy must be logged.")
+  assert.equal(input.pendingBuyCommitment, "0",
+    "The pending BUY commitment used by BUY policy must be logged.")
+  assert.equal(input.readiness.reconciliationComplete, true,
+    "The reconciliation gate value used by BUY policy must be logged.")
+  assert.equal(input.activeOrderCount, 0,
+    "The active-order input count must be logged.")
+  assert.equal(branch.branch, "POLICY_WAIT",
+    "The selected policy branch must be explicit rather than inferred from a generic STOP.")
+  assert.equal(branch.reasonCode, "BUY_POLICY_RESULT",
+    "The selected branch must retain its exact domain reason code.")
+})
+
+test("logs the complete SELL policy input and selected profitable SELL branch", async () => {
+  const records = []
+  const evaluate = createEvaluator({
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-sell-input",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+    },
+  })
+
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.input")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.branch")
+
+  assert.equal(input.marketPrice.price, "12.3",
+    "The exact market price used by SELL policy must be logged.")
+  assert.equal(input.pairConfig.minProfit, "0",
+    "The exact minimum profit input must be logged.")
+  assert.equal(input.cycleState.cycleId, cycleState.cycleId,
+    "The exact recovery cycle identity must be logged.")
+  assert.equal(input.recoveryPosition.quantity, "1",
+    "The exact recovery inventory quantity must be logged.")
+  assert.equal(input.planInput.recoveryQuantity, "1",
+    "The complete SELL planner input must be logged.")
+  assert.equal(input.activeOrderCount, 0,
+    "The active-order set used by SELL eligibility must be logged.")
+  assert.equal(input.readiness.reconciliationComplete, true,
+    "The SELL reconciliation gate must be logged.")
+  assert.equal(branch.branch, "ELIGIBLE_SELL",
+    "The selected profitable SELL branch must be explicit.")
+  assert.equal(branch.reasonCode, "SELL_POLICY_RESULT",
+    "The exact SELL decision reason must be logged.")
+})
+
+test("emits the original LPR BUY policy cause and exact failure branch", async () => {
+  const records = []
+  const cause = new TypeError("Cannot read properties of undefined (reading 'filter')")
+  const failure = new LegacyPositionReducerBuyPolicyEvaluationError({
+    symbol: marketPrice.symbol,
+    cause,
+  })
+  const buyDecision = Object.freeze({
+    ...createBuyDecision({
+      outcome: "BLOCK",
+    }),
+    failure,
+  })
+  const evaluate = createEvaluator({
+    buyDecision,
+    state: {
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    },
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-policy-failure",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  const output = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.output")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.branch")
+
+  assert.equal(output.failure.name, "LegacyPositionReducerBuyPolicyEvaluationError")
+  assert.equal(output.failure.code, "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED")
+  assert.equal(output.failure.cause.name, "TypeError")
+  assert.match(output.failure.cause.message, /reading 'filter'/)
+  assert.equal(branch.branch, "POLICY_FAILURE")
+  assert.equal(branch.reasonCode, "BUY_POLICY_RESULT")
+})
+
+const LPR_BUY_BRANCH_CASES = [
+    {
+      outcome: "WAIT",
+      reasonCode: "RECONCILIATION_INCOMPLETE",
+      expected: "RECONCILIATION_GATE",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "STRATEGY_STOPPED",
+      expected: "READINESS_GATE",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "MARKET_PAUSED",
+      expected: "READINESS_GATE",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "BUY_EXCHANGE_FILTER_REJECTED",
+      expected: "EXCHANGE_FILTER",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "INVESTMENT_LIMIT_REACHED",
+      expected: "INVESTMENT_LIMIT",
+    },
+    {
+      outcome: "WAIT",
+      reasonCode: "WAIT_FOR_EXISTING_RS_BUY",
+      expected: "EXISTING_ORDER_LIFECYCLE",
+    },
+    {
+      outcome: "WAIT",
+      reasonCode: "WAIT_FOR_EXISTING_RS_SELL",
+      expected: "EXISTING_ORDER_LIFECYCLE",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "CYCLE_CLOSED",
+      expected: "CYCLE_LIFECYCLE_BLOCK",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "CYCLE_UNRESOLVED",
+      expected: "CYCLE_LIFECYCLE_BLOCK",
+    },
+    {
+      outcome: "RECONCILE",
+      reasonCode: "OTHER",
+      expected: "ORDER_RECONCILIATION",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "OTHER",
+      expected: "FAIL_CLOSED_STOP",
+    },
+    {
+      outcome: "WAIT",
+      reasonCode: "OTHER",
+      expected: "POLICY_WAIT",
+    },
+    {
+      outcome: "NO_ACTION",
+      reasonCode: "OTHER",
+      expected: "POLICY_NO_ACTION",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
+      failure: {
+        name: "LegacyPositionReducerBuyPolicyEvaluationError",
+        code: "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
+        message: "Policy failure",
+      },
+      expected: "POLICY_FAILURE",
+    },
+  ]
+
+test("classifies every LPR BUY policy branch explicitly", async () => {
+  for (const testCase of LPR_BUY_BRANCH_CASES) {
+    assert.equal(
+      await evaluateBuyBranch(testCase),
+      testCase.expected,
+      `The LPR BUY branch must be explicit for ${testCase.reasonCode}.`,
+    )
+  }
+})
+
+test("classifies every LPR SELL policy branch explicitly", async () => {
+  const cases = [
+    {
+      outcome: "RECONCILE",
+      reasonCode: "OTHER",
+      expected: "ORDER_RECONCILIATION",
+    },
+    {
+      outcome: "WAIT",
+      reasonCode: "OTHER",
+      expected: "SELL_WAIT",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "OTHER",
+      expected: "FAIL_CLOSED_STOP",
+    },
+    {
+      outcome: "NO_ACTION",
+      reasonCode: "OTHER",
+      expected: "SELL_NO_ACTION",
+    },
+  ]
+
+  for (const testCase of cases) {
+    assert.equal(
+      await evaluateSellBranch(testCase),
+      testCase.expected,
+      `The LPR SELL branch must be explicit for ${testCase.outcome}.`,
+    )
+  }
+})
+
+test("logs the raw LPR snapshot before rejecting malformed active-order input", async () => {
+  const records = []
+  let submitted = false
+  const evaluate = createEvaluator({
+    state: {
+      ...snapshot,
+      activeOrders: undefined,
+    },
+    onSubmit: () => {
+      submitted = true
+    },
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  const result = await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-invalid-snapshot",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  const snapshotInput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input")
+  const transitionError = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.error")
+
+  assert.equal(result.ok, false,
+    "A malformed active-order collection must remain fail-closed.")
+  assert.equal(submitted, false,
+    "Malformed snapshot input must never reach broker submission.")
+  assert.equal(snapshotInput.activeOrdersValid, false,
+    "The raw snapshot trace must expose the invalid active-order collection.")
+  assert.equal(snapshotInput.gates.hasBlockingActiveOrders, true,
+    "An invalid active-order collection must be represented as a blocking gate.")
+  assert.equal(transitionError.failure.name, "TypeError",
+    "The original snapshot validation error must retain its native identity.")
+  assert.match(transitionError.failure.message, /activeOrders must be an array/,
+    "The transition trace must explain the exact invalid snapshot field.")
+})
+
+test("logs malformed recovery Position accounting before failing closed", async () => {
+  const records = []
+  let submitted = false
+  const evaluate = createEvaluator({
+    state: {
+      ...snapshot,
+      recoveryPosition: {
+        ...snapshot.recoveryPosition,
+        quantity: "not-a-quantity",
+      },
+    },
+    onSubmit: () => {
+      submitted = true
+    },
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  const result = await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-invalid-recovery-position",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  const snapshotInput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input")
+  const transitionError = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.error")
+
+  assert.equal(result.ok, false,
+    "Malformed recovery accounting must remain fail-closed.")
+  assert.equal(submitted, false,
+    "Malformed recovery accounting must never reach broker submission.")
+  assert.equal(snapshotInput.gates.recoveryInventoryValidationFailed, true,
+    "The raw snapshot must identify invalid recovery inventory accounting.")
+  assert.equal(snapshotInput.recoveryPosition.quantity, "not-a-quantity",
+    "The exact malformed recovery quantity must be logged.")
+  assert.equal(transitionError.failure.name, "TypeError",
+    "The original recovery accounting error must retain its native identity.")
+})
+
+test("wraps LPR SELL policy exceptions with a named error and original cause", async () => {
+  const records = []
+  const cause = new TypeError("SELL policy received invalid recovery accounting.")
+  const evaluate = createEvaluator({
+    evaluateSellDecision: () => {
+      throw cause
+    },
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  const result = await evaluate({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+    },
+  })
+
+  const transitionError = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.error")
+
+  assert.equal(result.ok, false)
+  assert.equal(transitionError.failure.name, "LegacyPositionReducerSellPolicyEvaluationError")
+  assert.equal(transitionError.failure.code, "HARVESTER_LPR_SELL_POLICY_EVALUATION_FAILED")
+  assert.equal(transitionError.failure.cause.name, "TypeError")
+  assert.equal(transitionError.failure.cause.message, cause.message)
+  assert.ok(transitionError.failure.cause.stack,
+    "The original SELL policy stack must remain available in the production trace.")
 })

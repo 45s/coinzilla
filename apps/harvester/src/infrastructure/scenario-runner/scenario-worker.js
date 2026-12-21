@@ -1,6 +1,7 @@
 import { installScenarioWorkerGuards } from "./scenario-worker-guards.js"
 import { createScenarioWorkerDispatcher } from "./scenario-worker-dispatch.js"
 import { createScenarioWorkerMessageHandler } from "./scenario-worker-message-handler.js"
+import { promisify } from "node:util"
 
 function createBootstrapFailureMessage({ error }) {
   const errorCode = typeof error?.code === "string" ? error.code : undefined
@@ -19,12 +20,21 @@ function createBootstrapFailureMessage({ error }) {
   }
 }
 
+function sendScenarioWorkerMessage({ processLike, message } = {}) {
+  if (typeof processLike.send !== "function") {
+    return Promise.resolve()
+  }
+  const send = promisify(processLike.send.bind(processLike))
+  return send(message, undefined, undefined)
+}
+
 export async function startScenarioWorker({
   adapters,
   loadAdapters,
   processLike = process,
+  installGuards = installScenarioWorkerGuards,
 } = {}) {
-  installScenarioWorkerGuards()
+  installGuards()
   try {
     if (loadAdapters !== undefined && typeof loadAdapters !== "function") {
       throw new TypeError("Scenario worker adapter loader must be a function")
@@ -40,19 +50,26 @@ export async function startScenarioWorker({
     })
     const handleWorkerMessage = createScenarioWorkerMessageHandler({
       dispatch: dispatchScenarioWorkerRequest,
-      send: (message) => processLike.send?.(message),
+      send: (message) => sendScenarioWorkerMessage({
+        processLike,
+        message,
+      }),
       disconnect: () => processLike.disconnect?.(),
     })
     processLike.on("message", handleWorkerMessage)
-    processLike.send?.({
-      type: "ready",
+    await sendScenarioWorkerMessage({
+      processLike,
+      message: { type: "ready" },
     })
     return handleWorkerMessage
   } catch (error) {
     const failure = createBootstrapFailureMessage({ error })
     try {
       if (typeof processLike.send === "function") {
-        processLike.send(failure)
+        await sendScenarioWorkerMessage({
+          processLike,
+          message: failure,
+        })
       } else {
         processLike.disconnect?.()
       }

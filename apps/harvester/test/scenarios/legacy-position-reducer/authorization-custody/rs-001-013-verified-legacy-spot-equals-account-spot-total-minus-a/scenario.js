@@ -29,6 +29,6 @@ export const scenario = makeCase({
       "allocate more than the operator-authorized remaining legacy quantity",
     ],
     implementation: [custodySource, "apps/harvester/src/domain/portfolio/portfolio.js"],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-013-verified-legacy-spot-equals-account-spot-total-minus-a/execution.test.js",
+      caseTestFile: "apps/harvester/test/scenarios/legacy-position-reducer/authorization-custody/rs-001-013-verified-legacy-spot-equals-account-spot-total-minus-a/execution.test.js",
     caseTestTitle: "RS-001-013 executes its canonical authorization/custody business contract through HSR",
 })

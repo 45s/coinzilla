@@ -100,20 +100,61 @@ function createSellAdmissionSnapshotFlag({ sellAdmissionBlocked } = {}) {
   return { sellAdmissionBlocked }
 }
 
-export function createLegacyPositionReducerTransitionSnapshot({
-  state,
-  createCycleId,
-  marketMetadata,
-  pairConfig,
-  accountSnapshot,
+function createTransitionSnapshotAccounting({ state, activeOrders, cycleState } = {}) {
+  return {
+    pendingBuyCommitment: calculateLegacyPositionReducerPendingBuyCommitment({
+      activeOrders,
+      cycleId: cycleState.cycleId,
+    }),
+    lastBuyPrice: calculateLegacyPositionReducerBuyExecutionVwap({
+      execution: state.legacyPositionReducerBuyExecutionByCycle.get(cycleState.cycleId),
+    }),
+  }
+}
+
+function createTransitionSnapshotReadiness({
   stopState,
   strategyStopped,
   buyAdmissionBlocked,
   sellAdmissionBlocked,
   marketPaused,
   reconciliationComplete,
-  reservationOperations,
-}) {
+  openOrdersReconciled,
+  blockingOpenOrdersPresent,
+  marketPriceFresh,
+  requiresReconciliation,
+  safetyHaltRequired,
+  accountingFailed,
+  reconciliationBlockers,
+  readinessBlockers,
+} = {}) {
+  return {
+    stopState,
+    strategyStopped,
+    buyAdmissionBlocked,
+    ...createSellAdmissionSnapshotFlag({ sellAdmissionBlocked }),
+    marketPaused,
+    reconciliationComplete,
+    openOrdersReconciled,
+    blockingOpenOrdersPresent,
+    marketPriceFresh,
+    requiresReconciliation,
+    safetyHaltRequired,
+    accountingFailed,
+    reconciliationBlockers: Object.freeze([...(reconciliationBlockers ?? [])]),
+    readinessBlockers: Object.freeze([...(readinessBlockers ?? [])]),
+  }
+}
+
+export function createLegacyPositionReducerTransitionSnapshot(input = {}) {
+  const {
+    state,
+    createCycleId,
+    marketMetadata,
+    pairConfig,
+    accountSnapshot,
+    reservationOperations,
+  } = input
   const market = marketMetadata?.market
   if (!market || !Array.isArray(accountSnapshot?.balances)) {
     throw new TypeError("Legacy Position Reducer transition snapshot requires market metadata and canonical account balances")
@@ -142,17 +183,12 @@ export function createLegacyPositionReducerTransitionSnapshot({
     recoveryPosition,
     planInput,
     cumulativeNetSellProceeds: "0",
-    pendingBuyCommitment: calculateLegacyPositionReducerPendingBuyCommitment({
+    ...createTransitionSnapshotAccounting({
+      state,
       activeOrders,
-      cycleId: cycleState.cycleId,
+      cycleState,
     }),
     activeOrders: Object.freeze(activeOrders),
-    stopState,
-    strategyStopped,
-    buyAdmissionBlocked,
-    ...createSellAdmissionSnapshotFlag({ sellAdmissionBlocked }),
-    marketPaused,
-    reconciliationComplete,
-    lastBuyPrice: calculateLegacyPositionReducerBuyExecutionVwap({ execution: state.legacyPositionReducerBuyExecutionByCycle.get(cycleState.cycleId) }),
+    ...createTransitionSnapshotReadiness(input),
   })
 }

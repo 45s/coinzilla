@@ -84,6 +84,14 @@ function createRuntimeWorkflow({
         sellAdmissionBlocked: input.sellAdmissionBlocked,
         marketPaused: input.marketPaused,
         reconciliationComplete: input.reconciliationComplete,
+        openOrdersReconciled: input.openOrdersReconciled,
+        blockingOpenOrdersPresent: input.blockingOpenOrdersPresent,
+        marketPriceFresh: input.marketPriceFresh,
+        requiresReconciliation: input.requiresReconciliation,
+        safetyHaltRequired: input.safetyHaltRequired,
+        accountingFailed: input.accountingFailed,
+        reconciliationBlockers: input.reconciliationBlockers,
+        readinessBlockers: input.readinessBlockers,
       })
     },
     getSellPlanPreviewInput,
@@ -238,13 +246,97 @@ test("logs the production Legacy Position Reducer snapshot before policy evaluat
   assert.equal(diagnostic.marketEventId, "market-event-runtime-1")
   assert.equal(diagnostic.strategyId, "legacy-position-reducer")
   assert.equal(diagnostic.cycleState.status, "ACCUMULATING")
-  assert.equal(diagnostic.recoveryPosition, undefined)
+  assert.equal(diagnostic.recoveryPosition, null)
   assert.equal(diagnostic.portfolioStateShared, true)
   assert.equal(diagnostic.portfolioPositionCount, 0)
   assert.equal(diagnostic.canonicalPortfolioPositionCount, 0)
   assert.equal(diagnostic.activeOrders.length, 0)
   assert.equal(diagnostic.marketPaused, false)
   assert.equal(diagnostic.reconciliationComplete, true)
+  assert.equal(diagnostic.readiness.openOrdersReconciled, true)
+  assert.equal(diagnostic.readiness.marketPriceFresh, true)
+  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, [])
+})
+
+const EXPECTED_LPR_RECONCILIATION_BLOCKERS = [
+  "BLOCKING_OPEN_ORDERS",
+  "RECONCILIATION_REQUIRED",
+  "SAFETY_HALT_REQUIRED",
+  "ACCOUNTING_FAILED",
+]
+
+async function getLprRuntimeSnapshotDiagnostic(options = {}) {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    ...options,
+  })
+  await runtime.evaluate(runtime.input)
+  return records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+}
+
+function assertLprReadinessBlockers({ diagnostic } = {}) {
+  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, EXPECTED_LPR_RECONCILIATION_BLOCKERS)
+  assert.deepEqual(diagnostic.readiness.readinessBlockers, EXPECTED_LPR_RECONCILIATION_BLOCKERS)
+  assert.equal(diagnostic.readiness.blockingOpenOrdersPresent, true)
+  assert.equal(diagnostic.readiness.marketPriceFresh, true)
+}
+
+test("runtime snapshot diagnostics preserve malformed active-order evidence without throwing", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    activeOrders: null,
+  })
+
+  const result = await runtime.evaluate(runtime.input)
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /activeOrders must be an array/)
+  const diagnostic = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+  assert.ok(diagnostic, "Malformed snapshot evidence must be logged before validation.")
+  assert.deepEqual(diagnostic.activeOrders, [])
+  assert.equal(diagnostic.activeOrdersValid, false)
+  assert.equal(diagnostic.activeOrderCount, null)
+})
+
+test("runtime snapshot diagnostics preserve malformed active-order entries without throwing", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    activeOrders: [null],
+  })
+
+  const result = await runtime.evaluate(runtime.input)
+
+  assert.equal(result.ok, false)
+  const diagnostic = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+  assert.ok(diagnostic, "Malformed order evidence must not prevent the runtime snapshot trace.")
+  assert.deepEqual(diagnostic.activeOrders, [{
+    invalidEntry: true,
+    entryType: "null",
+  }])
+  assert.ok(records.some((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input"),
+  "The raw transition snapshot must still be logged before policy validation.")
+})
+
+test("logs every exact reconciliation blocker before LPR BUY policy evaluation", async () => {
+  const diagnostic = await getLprRuntimeSnapshotDiagnostic({
+    hasBlockingOpenOrdersForSymbol: () => true,
+    isMarketPriceFresh: () => true,
+    stateOverrides: {
+      requiresReconciliation: true,
+      safetyHaltRequired: true,
+      accountingFailed: true,
+    },
+  })
+
+  assert.equal(diagnostic.reconciliationComplete, false)
+  assertLprReadinessBlockers({ diagnostic })
 })
 
 function createPopulatedRuntimeDiagnosticsFixture() {

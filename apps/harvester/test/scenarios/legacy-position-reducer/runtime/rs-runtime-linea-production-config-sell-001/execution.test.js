@@ -3,6 +3,7 @@ import test from "node:test"
 import { compareDecimal } from "@coinzilla/utils"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
+import { assertVisibleLprDecisionDiagnostics } from "../../shared/assert-lpr-policy-diagnostics.js"
 
 function assertExecutionPassed({ execution, result }) {
   assert.equal(
@@ -66,34 +67,6 @@ function assertSellLifecycle({ output }) {
   )
 }
 
-function assertVisibleLprDecisionDiagnostics({ execution }) {
-  const diagnosticStep = execution.trace.find((step) =>
-    step.step === "lpr-decision-diagnostics")
-  assert.ok(diagnosticStep, "The production HSR result must expose LPR decision diagnostics.")
-  const records = diagnosticStep.output
-  assert.ok(records.length > 0, "The production LPR runtime must emit bounded decision traces.")
-  const configuration = records.find((record) =>
-    record.message === "LPR_ORDER_TRACE diagnostics.configuration")
-  assert.equal(configuration?.level, "warn",
-    "The production runtime must confirm that DEBUG_LPR_SELL_ORDER is enabled.")
-  assert.equal(configuration?.outcome, "ENABLED")
-  assert.ok(records.every((record) => record.level !== "debug"),
-    `DEBUG_LPR_SELL_ORDER=enabled must promote DEBUG traces; DEBUG records: ${JSON.stringify(records.filter((record) => record.level === "debug"))}`)
-  for (const message of [
-    "LPR_ORDER_TRACE buy_decision.output",
-    "LPR_ORDER_TRACE authorization.output",
-    "LPR_ORDER_TRACE submission.result",
-  ]) {
-    assert.ok(records.some((record) => record.message === message),
-      `The production trace must include ${message}.`)
-  }
-  assert.ok(records.some((record) =>
-    record.symbol === scenario.input.symbol &&
-    (Number.isSafeInteger(record.marketEventId) ||
-      (typeof record.marketEventId === "string" && record.marketEventId.length > 0))),
-  `Decision traces must retain symbol and market-event correlation: ${JSON.stringify(records)}`)
-}
-
 function assertDurableSellOwnership({ execution, output }) {
   assert.equal(
     output.durableSellIntentRecorded,
@@ -148,7 +121,10 @@ test("RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvest
     execution,
     output,
   })
-  assertVisibleLprDecisionDiagnostics({ execution })
+  assertVisibleLprDecisionDiagnostics({
+    execution,
+    symbol: scenario.input.symbol,
+  })
   assert.ok(
     compareDecimal({
       left: output.action.price,

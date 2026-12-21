@@ -162,7 +162,6 @@ const nestedDiagnosticRecord = {
   sellDecision: {
     outcome: "SUBMIT",
     reasonCode: "PROFITABLE",
-    explanation: "free-form text must not be emitted",
   },
   orderIntent: {
     side: "SELL",
@@ -233,10 +232,120 @@ const expectedNestedDiagnosticRecord = {
   },
 }
 
+test("preserves explicit null LPR input objects as missing-state evidence", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE buy_decision.input",
+    recoveryPosition: null,
+    planInput: null,
+    cycleState: null,
+  })
+
+  assert.equal(sanitized.recoveryPosition, null)
+  assert.equal(sanitized.planInput, null)
+  assert.equal(sanitized.cycleState, null)
+})
+
 test("retains bounded decision, market and fill summaries", () => {
   assert.deepEqual(
     sanitizeOrderDiagnosticRecord(nestedDiagnosticRecord),
     expectedNestedDiagnosticRecord,
     "Safe policy inputs and decisions remain visible without arbitrary nested payloads.",
   )
+})
+
+test("retains stable LPR decision codes and original failure causes without free-form explanations", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    buyDecision: {
+      outcome: "BLOCK",
+      reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
+    },
+    failure: {
+      name: "LegacyPositionReducerBuyPolicyEvaluationError",
+      code: "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
+      message: "Legacy Position Reducer BUY policy evaluation failed.",
+      cause: new TypeError("Cannot read properties of undefined (reading 'filter')"),
+    },
+    accountSnapshot: {
+      apiKey: "must-not-appear",
+    },
+  })
+
+  assert.equal(sanitized.buyDecision.explanation, undefined,
+    "Free-form decision explanations must not bypass the diagnostic text boundary.")
+  assert.equal(sanitized.failure.cause.name, "TypeError",
+    "Native Error names inherited from the Error prototype must remain visible.")
+  assert.equal(sanitized.failure.cause.message, "Cannot read properties of undefined (reading 'filter')")
+  assert.equal(typeof sanitized.failure.cause.stack, "string",
+    "A safe original TypeError stack must remain available for final diagnosis.")
+  delete sanitized.failure.cause.stack
+
+  assert.deepEqual(sanitized, {
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    buyDecision: {
+      outcome: "BLOCK",
+      reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
+    },
+    failure: {
+      name: "LegacyPositionReducerBuyPolicyEvaluationError",
+      code: "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
+      message: "Legacy Position Reducer BUY policy evaluation failed.",
+      cause: {
+        name: "TypeError",
+        message: "Cannot read properties of undefined (reading 'filter')",
+      },
+    },
+  }, "The operator must see the safe original failure and cause without raw account payloads.")
+})
+
+test("preserves safe invalid numeric inputs so LPR validation failures are diagnosable", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE snapshot.input",
+    marketPrice: {
+      symbol: "ADAUSDT",
+      price: "not-a-price",
+    },
+    recoveryPosition: {
+      positionId: "position-1",
+      quantity: "not-a-quantity",
+      spent: "NaN",
+    },
+  })
+
+  assert.equal(sanitized.marketPrice.price, "not-a-price",
+    "A safe malformed market price must remain visible instead of disappearing.")
+  assert.equal(sanitized.recoveryPosition.quantity, "not-a-quantity",
+    "A safe malformed recovery quantity must remain visible.")
+  assert.equal(sanitized.recoveryPosition.spent, "NaN",
+    "Non-finite numeric input must remain visible as a diagnostic string.")
+})
+
+
+test("preserves exchange rules and active orders across repeated diagnostic sanitization", () => {
+  const record = {
+    message: "LPR_ORDER_TRACE sell_decision.input",
+    tradingRules: [{
+      invalidEntry: false,
+      entryType: "object",
+      type: "PRICE_INCREMENT",
+      status: "SUPPORTED",
+      amount: "0.01",
+    }],
+    activeOrders: [{
+      clientOrderId: "lpr-sell-1",
+      side: "SELL",
+      status: "OPEN",
+      ownership: {
+        strategyId: "legacy-position-reducer",
+        cycleId: "cycle-1",
+      },
+    }],
+  }
+  const once = sanitizeOrderDiagnosticRecord(record)
+  const twice = sanitizeOrderDiagnosticRecord(once)
+
+  assert.deepEqual(twice.tradingRules, once.tradingRules)
+  assert.deepEqual(twice.activeOrders, once.activeOrders)
+  assert.equal(twice.tradingRules.constraintCount, 1)
+  assert.equal(twice.activeOrderCount, 1)
 })
