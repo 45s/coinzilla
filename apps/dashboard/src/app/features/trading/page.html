@@ -31,7 +31,10 @@
         </label>
         @if (availableSymbols().length) {
           <label>Market / Symbol
-          <select [value]="symbol()" (change)="selectSymbol($any($event.target).value)" [disabled]="!availableSymbols().length">
+          <select [value]="symbol() === 'Select a market' ? '' : symbol()" (change)="selectSymbol($any($event.target).value)" [disabled]="!availableSymbols().length">
+            @if (availableSymbols().length) {
+              <option value="" disabled>Select a market…</option>
+            }
             @if (!availableSymbols().length) {
               <option value="">{{loading() ? 'Loading markets…' : 'No markets available'}}</option>
             }
