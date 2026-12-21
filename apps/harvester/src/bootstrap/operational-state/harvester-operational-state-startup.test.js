@@ -251,15 +251,15 @@ function createVerifiedOperationalStateStore(records) {
   }
 }
 
-test("recovery-disabled startup excludes Conservative history but preserves LPR and account safety facts", () => {
+test("recovery-disabled startup excludes all previous-session strategy facts and preserves account safety facts", () => {
   const selected = selectOperationalStateFactsWhenRecoveryDisabled(
     createRecoveryDisabledSelectionRecords(),
   )
 
   assert.deepEqual(
     selected.map((record) => record.factId),
-    ["baseline", "started", "lpr-intent", "lpr-fill", "account-blocker", "lpr-stop"],
-    "Disabled Conservative recovery must not replay prior Conservative orders/fills/cycles.",
+    ["baseline", "started", "account-blocker"],
+    "Disabled process-restart recovery must not project prior-session LPR or Conservative orders, fills, accounting, market controls or cycles.",
   )
 })
 

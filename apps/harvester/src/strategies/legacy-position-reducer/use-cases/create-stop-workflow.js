@@ -324,22 +324,26 @@ export async function createLegacyPositionReducerStopWorkflow({
   operationalStateStore,
   isAuthenticatedLocalOperatorIdentity,
   now = () => new Date(),
+  restorePreviousSessionStop = true,
 } = {}) {
   try {
     validateOperationalStateStore({
       operationalStateStore,
     })
-    const read = await operationalStateStore.readAll()
-    if (read?.ok !== true || !Array.isArray(read.data?.records)) {
-      return read?.ok === false
-        ? read
-        : toResult({
-          error: new Error("Legacy Position Reducer STOP startup requires a verified Operational State Store snapshot"),
-        })
+    let blocker
+    if (restorePreviousSessionStop === true) {
+      const read = await operationalStateStore.readAll()
+      if (read?.ok !== true || !Array.isArray(read.data?.records)) {
+        return read?.ok === false
+          ? read
+          : toResult({
+            error: new Error("Legacy Position Reducer STOP startup requires a verified Operational State Store snapshot"),
+          })
+      }
+      blocker = resolveActiveLegacyPositionReducerBlocker({
+        records: read.data.records,
+      })
     }
-    const blocker = resolveActiveLegacyPositionReducerBlocker({
-      records: read.data.records,
-    })
     const state = createLegacyPositionReducerStopWorkflowState({ blocker })
     return toResult({
       data: createLegacyPositionReducerStopWorkflowApi({

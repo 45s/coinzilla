@@ -113,10 +113,32 @@ function createIndependentSafetyAndLprFacts() {
         reason: "ACCOUNTING_INTEGRITY_FAILURE",
       },
     },
+    {
+      factType: "SAFETY_BLOCKER_RAISED",
+      factId: "previous-lpr-stop",
+      runtimeSessionId: "previous-session",
+      sequence: "14",
+      data: {
+        blockerId: "previous-lpr-stop-id",
+        producer: "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
+        scope: "ACCOUNT",
+        reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+      },
+    },
+    {
+      factType: "SAFETY_BLOCKER_RESOLVED",
+      factId: "previous-lpr-stop-resolution",
+      runtimeSessionId: "previous-session",
+      sequence: "15",
+      data: {
+        blockerId: "previous-lpr-stop-id",
+        resolution: "OPERATOR_ACTION",
+      },
+    },
   ]
 }
 
-test("excludes multiple historical Conservative SELLs while preserving LPR and account safety facts", () => {
+test("excludes all prior-session strategy state while preserving process boundaries and generic account safety facts", () => {
   const records = [
     {
       factType: "PROCESS_STARTED",
@@ -143,16 +165,14 @@ test("excludes multiple historical Conservative SELLs while preserving LPR and a
     selectedRecords.map((record) => record.factId),
     [
       "process-started",
-      "lpr-intent",
-      "lpr-fill",
       "account-safety",
       "process-stopped",
     ],
-    "Recovery-off startup must exclude both fully filled historical Conservative SELLs and malformed recovery outcomes while retaining LPR and account safety state.",
+    "Recovery-off startup must exclude all prior-session strategy state and LPR STOP blockers while retaining generic account safety and process-boundary facts.",
   )
   assert.equal(
     records.length,
-    13,
+    15,
     "Selecting startup facts must not delete or mutate the append-only source history.",
   )
 })
