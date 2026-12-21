@@ -418,25 +418,43 @@ async function submitAuthorizedAction({
   snapshot,
   input,
 } = {}) {
-  traceAuthorizationInput({ logger, input, action, lifecycleDecision })
+  traceAuthorizationInput({
+    logger,
+    input,
+    action,
+    lifecycleDecision,
+  })
   const authorization = await authorizeAction({
     action,
     lifecycleDecision,
     snapshot,
     input,
   })
-  traceAuthorizationOutput({ logger, input, authorization })
+  traceAuthorizationOutput({
+    logger,
+    input,
+    authorization,
+  })
   const authorizationFailure = getAuthorizationFailure({ authorization })
   if (authorizationFailure) {
     return authorizationFailure
   }
-  traceSubmissionInvoke({ logger, input, action })
+  traceSubmissionInvoke({
+    logger,
+    input,
+    action,
+  })
   const submission = await submitOrder({
     lifecycleDecision,
     action,
     marketMetadata: input.marketMetadata,
   })
-  traceSubmissionResult({ logger, input, action, submission })
+  traceSubmissionResult({
+    logger,
+    input,
+    action,
+    submission,
+  })
   return submission
 }
 
