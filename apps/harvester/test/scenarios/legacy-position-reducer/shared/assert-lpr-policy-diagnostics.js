@@ -1,0 +1,83 @@
+import assert from "node:assert/strict"
+
+export function assertLprDiagnosticConfiguration({ records } = {}) {
+  const configuration = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE diagnostics.configuration")
+  assert.equal(configuration?.level, "warn",
+    "The production runtime must confirm that DEBUG_LPR_SELL_ORDER is enabled.")
+  assert.equal(configuration?.outcome, "ENABLED")
+  assert.ok(records.every((record) => record.level !== "debug"),
+    "DEBUG_LPR_SELL_ORDER=enabled must promote every LPR trace to WARN.")
+}
+
+export function assertLprBuyPolicyInput({
+  records,
+  expectedReconciliationComplete,
+  expectedOutcome,
+  expectedReasonCode,
+  expectedBranch,
+} = {}) {
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.input")
+  assert.ok(input?.marketPrice?.price && input?.pairConfig?.orderQuantity,
+    "The production BUY trace must expose market price and configured sizing.")
+  assert.ok(input?.marketMetadata?.marketId && input?.tradingRules?.constraints?.length > 0,
+    "The production BUY trace must expose market identity and normalized exchange rules.")
+  assert.ok(input?.cycleState?.cycleId && Object.hasOwn(input, "recoveryPosition"),
+    "The production BUY trace must expose cycle and recovery Position inputs.")
+  assert.ok(input?.readiness,
+    "The production BUY trace must expose every readiness gate.")
+  if (expectedReconciliationComplete !== undefined) {
+    assert.equal(input.readiness.reconciliationComplete, expectedReconciliationComplete)
+  }
+  const output = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.output")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.branch")
+  if (expectedOutcome !== undefined) {
+    assert.equal(output?.buyDecision?.outcome, expectedOutcome)
+  }
+  if (expectedReasonCode !== undefined) {
+    assert.equal(output?.buyDecision?.reasonCode, expectedReasonCode)
+  }
+  if (expectedBranch !== undefined) {
+    assert.equal(branch?.branch, expectedBranch)
+  }
+}
+
+export function assertLprSellPolicyInput({ records } = {}) {
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.input")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.branch")
+  assert.ok(input?.planInput?.recoveryQuantity && input?.recoveryPosition?.quantity,
+    "The production SELL trace must expose recovery Position and complete planner inputs.")
+  assert.ok(input?.tradingRules?.constraints?.length > 0 && input?.readiness,
+    "The production SELL trace must expose exchange rules and readiness gates.")
+  assert.equal(branch?.branch, "ELIGIBLE_SELL",
+    "The production SELL trace must identify the eligible SELL branch.")
+}
+
+export function assertVisibleLprDecisionDiagnostics({ execution, symbol } = {}) {
+  const diagnosticStep = execution.trace.find((step) =>
+    step.step === "lpr-decision-diagnostics")
+  assert.ok(diagnosticStep, "The production HSR result must expose LPR decision diagnostics.")
+  const records = diagnosticStep.output
+  assert.ok(records.length > 0, "The production LPR runtime must emit bounded decision traces.")
+  assertLprDiagnosticConfiguration({ records })
+  for (const message of [
+    "LPR_ORDER_TRACE buy_decision.output",
+    "LPR_ORDER_TRACE authorization.output",
+    "LPR_ORDER_TRACE submission.result",
+  ]) {
+    assert.ok(records.some((record) => record.message === message),
+      `The production trace must include ${message}.`)
+  }
+  assertLprBuyPolicyInput({ records })
+  assertLprSellPolicyInput({ records })
+  assert.ok(records.some((record) =>
+    record.symbol === symbol &&
+    (Number.isSafeInteger(record.marketEventId) ||
+      (typeof record.marketEventId === "string" && record.marketEventId.length > 0))),
+  `Decision traces must retain symbol and market-event correlation: ${JSON.stringify(records)}`)
+}
