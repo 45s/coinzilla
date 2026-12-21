@@ -3,6 +3,7 @@ import nodeTest from "node:test"
 import {
   evaluateLegacyPositionReducerTransitionForMarket,
 } from "./evaluate-transition-for-market.js"
+import { createLprOrderTraceLogger } from "../../../application/logging/create-lpr-order-trace-logger.js"
 
 nodeTest("returns the Conservative result unchanged when the market has no Legacy Position Reducer route", async () => {
   const conservativeResult = {
@@ -360,3 +361,56 @@ nodeTest("preserves a failed Conservative result when LPR evaluation also succee
     "LPR result combination must not hide a failed Conservative transition.")
 })
 
+
+
+nodeTest("promotes correlated LPR route and no-action decision traces to WARN when enabled", async () => {
+  const debugRecords = []
+  const warningRecords = []
+  const logger = createLprOrderTraceLogger({
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+    enabled: true,
+  })
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+      },
+      state: {
+        marketPriceEventIds: new Map([["ADAUSDT", "market-event-visible-1"]]),
+      },
+      legacyPositionReducerLogger: logger,
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          submitted: false,
+          decision: {
+            outcome: "WAIT",
+            reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+          },
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(debugRecords.length, 0)
+  assert.ok(warningRecords.some((record) =>
+    record.message === "LPR_ORDER_TRACE evaluation.started" &&
+    record.marketEventId === "market-event-visible-1"))
+  const completed = warningRecords.find((record) =>
+    record.message === "LPR_ORDER_TRACE evaluation.completed")
+  assert.equal(completed.outcome, "WAIT")
+  assert.equal(completed.reasonCode, "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED")
+  assert.deepEqual(completed.decision, {
+    outcome: "WAIT",
+    code: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+  })
+})
