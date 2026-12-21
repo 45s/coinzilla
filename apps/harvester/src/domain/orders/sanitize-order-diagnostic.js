@@ -64,8 +64,8 @@ const OBJECT_FIELDS = {
     "symbol", "marketId", "orderType", "baseAssetId", "quoteAssetId",
     "tickSize", "stepSize", "minQty", "minNotional",
   ],
-  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose", "explanation"],
-  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose", "explanation"],
+  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
   buyDisposition: [
     "status", "reason", "configuredQuantity", "quantityStepSize", "price",
     "quantity", "notional", "minimumQuantity", "minimumNotional", "minimumPrice",
@@ -150,7 +150,7 @@ const OBJECT_FIELDS = {
     "reconciliationBlockers", "readinessBlockers",
   ],
   stopState: ["status", "reasonCode"],
-  stopDecision: ["outcome", "reasonCode", "code", "explanation"],
+  stopDecision: ["outcome", "reasonCode", "code"],
   tradingRule: ["invalidEntry", "entryType", "type", "status", "amount"],
   snapshot: [
     "marketId", "cycleState", "recoveryPosition", "activeOrderCount",
@@ -179,7 +179,7 @@ function isSafeSymbol(value) {
   return /^[A-Z0-9]{1,32}$/.test(value)
 }
 
-function safeStringValue({ key, value }) {
+function safeStringValue({ key, value, allowInvalidDecimal = false }) {
   if (key === "explanation") {
     return isSafeDiagnosticText(value) ? value : undefined
   }
@@ -190,7 +190,7 @@ function safeStringValue({ key, value }) {
     if (isSafeDecimal(value)) {
       return value
     }
-    return isSafeDiagnosticText(value) ? value : undefined
+    return allowInvalidDecimal && isSafeDiagnosticText(value) ? value : undefined
   }
   if (ENUM_FIELDS.has(key)) {
     return isSafeToken(value) ? value : undefined
@@ -217,7 +217,7 @@ function isSafeDiagnosticStack(value) {
     !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
 }
 
-function safeScalar({ key, value }) {
+function safeScalar({ key, value, allowInvalidDecimal = false }) {
   if (value === null || typeof value === "boolean") {
     return value
   }
@@ -225,7 +225,7 @@ function safeScalar({ key, value }) {
     if (Number.isFinite(value)) {
       return value
     }
-    if (DECIMAL_FIELDS.has(key) && isSafeDiagnosticText(String(value))) {
+    if (allowInvalidDecimal && DECIMAL_FIELDS.has(key) && isSafeDiagnosticText(String(value))) {
       return String(value)
     }
     return undefined
@@ -236,6 +236,7 @@ function safeScalar({ key, value }) {
   return safeStringValue({
     key,
     value,
+    allowInvalidDecimal,
   })
 }
 
@@ -254,7 +255,7 @@ function createCanonicalOrderDiagnostic({ order } = {}) {
   }
 }
 
-function pickFields({ value, fields }) {
+function pickFields({ value, fields, allowInvalidDecimal = false }) {
   const source = value instanceof CanonicalOrder
     ? createCanonicalOrderDiagnostic({ order: value })
     : value
@@ -269,6 +270,7 @@ function pickFields({ value, fields }) {
     const safe = safeScalar({
       key: field,
       value: source[field],
+      allowInvalidDecimal,
     })
     if (safe !== undefined) {
       result[field] = safe
@@ -360,7 +362,7 @@ function sanitizeFailureFields({ value } = {}) {
   return sanitized
 }
 
-function sanitizeTradingRules({ rules } = {}) {
+function sanitizeTradingRules({ rules, allowInvalidDecimal = false } = {}) {
   if (!Array.isArray(rules)) {
     return undefined
   }
@@ -369,6 +371,7 @@ function sanitizeTradingRules({ rules } = {}) {
       .map((rule) => pickFields({
         value: rule,
         fields: OBJECT_FIELDS.tradingRule,
+        allowInvalidDecimal,
       }))
       .filter(Boolean),
     constraintCount: rules.length,
@@ -397,18 +400,20 @@ function sanitizeActiveOrders({ orders }) {
   }
 }
 
-function sanitizeScalarEntry({ key, value }) {
+function sanitizeScalarEntry({ key, value, allowInvalidDecimal = false }) {
   const safe = safeScalar({
     key,
     value,
+    allowInvalidDecimal,
   })
   return safe === undefined ? [] : [[key, safe]]
 }
 
-function sanitizeObjectEntry({ key, value, fields }) {
+function sanitizeObjectEntry({ key, value, fields, allowInvalidDecimal = false }) {
   const safe = pickFields({
     value,
     fields,
+    allowInvalidDecimal,
   })
   return safe ? [[key, safe]] : []
 }
@@ -452,9 +457,9 @@ function sanitizeFailureOrResultEntry({ key, value }) {
   return []
 }
 
-function sanitizeMarketAndOrderEntry({ key, value }) {
+function sanitizeMarketAndOrderEntry({ key, value, allowInvalidDecimal = false }) {
   if (key === "tradingRules") {
-    const safe = sanitizeTradingRules({ rules: value })
+    const safe = sanitizeTradingRules({ rules: value, allowInvalidDecimal })
     return safe ? [[key, safe]] : []
   }
   if (key === "reconciliationBlockers" || key === "readinessBlockers") {
@@ -472,7 +477,7 @@ function sanitizeMarketAndOrderEntry({ key, value }) {
   return []
 }
 
-function sanitizeSpecialEntry({ key, value }) {
+function sanitizeSpecialEntry({ key, value, allowInvalidDecimal = false }) {
   const failureOrResult = sanitizeFailureOrResultEntry({
     key,
     value,
@@ -483,16 +488,18 @@ function sanitizeSpecialEntry({ key, value }) {
   return sanitizeMarketAndOrderEntry({
     key,
     value,
+    allowInvalidDecimal,
   })
 }
 
-function sanitizeEntry({ key, value }) {
+function sanitizeEntry({ key, value, allowInvalidDecimal = false }) {
   if (key === "marketPrice") {
     return isRecord(value)
       ? sanitizeObjectEntry({
           key,
           value,
           fields: OBJECT_FIELDS.marketPrice,
+          allowInvalidDecimal,
         })
       : sanitizeScalarEntry({
           key,
@@ -511,11 +518,13 @@ function sanitizeEntry({ key, value }) {
       key,
       value,
       fields,
+      allowInvalidDecimal,
     })
   }
   return sanitizeSpecialEntry({
     key,
     value,
+    allowInvalidDecimal,
   })
 }
 
@@ -530,10 +539,12 @@ export function sanitizeOrderDiagnosticRecord(record = {}) {
   if (!isRecord(record)) {
     return {}
   }
+  const allowInvalidDecimal = isSafeTraceMessage(record.message)
   return Object.fromEntries(
     Object.entries(record).flatMap(([key, value]) => sanitizeEntry({
       key,
       value,
+      allowInvalidDecimal,
     })),
   )
 }
