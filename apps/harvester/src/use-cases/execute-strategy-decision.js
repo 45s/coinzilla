@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto"
 import { CanonicalOrder } from "@coinzilla/entities"
-import { BROKER_ERROR_CODES } from "@coinzilla/brokers"
 import { toResult } from "@coinzilla/utils"
 import { emitSafeOrderDiagnostic } from "../application/logging/emit-safe-order-diagnostic.js"
 import { createPendingCanonicalOrder } from "../domain/orders/create-pending-canonical-order.js"
@@ -765,10 +764,10 @@ function isDefiniteBrokerRejection({
   }
   const [error] = errors
   return (
-    error?.code === BROKER_ERROR_CODES.DEFINITE_EXCHANGE_FILTER_REJECTED ||
+    error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" ||
     (
       pendingOrder.type === "LIMIT_MAKER" &&
-      error?.code === BROKER_ERROR_CODES.POST_ONLY_WOULD_TAKE
+      error?.code === "POST_ONLY_WOULD_TAKE"
     )
   )
 }
@@ -822,7 +821,7 @@ function findDefiniteFilterRejection({ errors, outcome } = {}) {
     return undefined
   }
   return errors.find((error) =>
-    error?.code === BROKER_ERROR_CODES.DEFINITE_EXCHANGE_FILTER_REJECTED &&
+    error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
     error?.outcomeUnknown !== true)
 }
 
@@ -848,7 +847,7 @@ function createHandledLprFilterRejectionResult({
     data: {
       submitted: false,
       rejected: true,
-      reasonCode: BROKER_ERROR_CODES.DEFINITE_EXCHANGE_FILTER_REJECTED,
+      reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
       errorMessage: definiteFilterRejection.message,
       clientOrderId: pendingOrder.clientOrderId,
     },
