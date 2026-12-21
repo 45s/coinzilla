@@ -166,7 +166,7 @@ test("provides fail-closed defaults for optional account and market capabilities
   )
 })
 
-test("does not require a legacy environment flag for LPR decision diagnostics", () => {
+test("keeps LPR decision diagnostics at DEBUG by default without WARN promotion", () => {
   const dependencies = createHarvesterTradingEngineDependencies({
     options: {},
   })
@@ -376,7 +376,6 @@ test("fails closed when LPR shutdown cannot refresh through an unavailable runti
     "An unavailable account snapshot manager must prevent a resting Recovery SELL from being declared covered.",
   )
 })
-
 
 test("preserves the startup-owned LPR trace logger and diagnostic flag", () => {
   const traceLogger = {
