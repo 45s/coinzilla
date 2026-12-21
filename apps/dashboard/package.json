@@ -20,7 +20,7 @@
     "@angular/compiler-cli": "22.3.3",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.2.0",
-    "typescript": "~6.0.2",
+    "typescript": "~7.1.2",
     "vitest": "^5.1.2"
   },
   "scripts": {
