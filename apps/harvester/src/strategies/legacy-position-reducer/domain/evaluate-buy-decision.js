@@ -1164,21 +1164,48 @@ function evaluateReadyLegacyPositionReducerBuyDecision({
   })
 }
 
-export function evaluateLegacyPositionReducerBuyDecision({
-  stopState,
-  previousDecision,
-  marketPrice,
-  pairConfig,
-  marketMetadata,
-  recoveryPosition,
-  cycleState,
-  cumulativeNetSellProceeds = "0",
-  pendingBuyCommitment = "0",
-  activeOrders = [],
-  strategyStopped,
-  marketPaused,
-  reconciliationComplete,
-  lastBuyPrice,
+function evaluateBuyDecisionCore(options) {
+  const existingOrderResult = getExistingOrderResult({
+    stopState: options.stopState,
+    previousDecision: options.previousDecision,
+    activeOrders: options.activeOrders,
+    marketPrice: options.marketPrice,
+    cycleState: options.cycleState,
+  })
+  if (existingOrderResult) {
+    return existingOrderResult
+  }
+  return evaluateReadyLegacyPositionReducerBuyDecision(options)
+}
+
+function createBuyPolicyFailure({ options, error }) {
+  return createBuyFailureResult({
+    stopState: options.stopState,
+    activeOrders: options.activeOrders,
+    marketPrice: options.marketPrice,
+    error,
+  })
+}
+
+export function evaluateLegacyPositionReducerBuyDecision(options = {}) {
+  try {
+    assertStopStateProvided({
+      stopState: options.stopState,
+    })
+  } catch (cause) {
+    throw new LegacyPositionReducerBuyPolicyEvaluationError({
+      symbol: options.marketPrice?.symbol,
+      cause,
+    })
+  }
+  try {
+    return evaluateBuyDecisionCore(options)
+  } catch (error) {
+    return createBuyPolicyFailure({
+      options,
+      error,
+    })
+  }
 } = {}) {
   try {
     assertStopStateProvided({
