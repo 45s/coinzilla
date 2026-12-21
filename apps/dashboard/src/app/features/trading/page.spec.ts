@@ -245,6 +245,18 @@ describe('TradingComponent', () => {
       'Broker and market selectors must be grouped in the left configuration sidebar',
     ).toContain('Broker');
     expect(
+      sidebar!.textContent,
+      'Market type and Futures market selection must stay beside the broker selector',
+    ).toContain('Market type');
+    expect(
+      sidebar!.textContent,
+      'The active Futures market selector must remain in the configuration sidebar',
+    ).toContain('Futures market');
+    expect(
+      sidebar!.querySelectorAll('select').length,
+      'Broker, market type and available market must remain three configuration controls',
+    ).toBe(3);
+    expect(
       sidebar!.querySelector('select')?.value,
       'The broker selector must remain interactive inside the configuration sidebar',
     ).toBe('bitunix');
@@ -259,6 +271,10 @@ describe('TradingComponent', () => {
     expect(
       workspacePanel!.querySelector('.data-panel'),
       'Exchange snapshots must remain in the right operational workspace',
+    ).not.toBeNull();
+    expect(
+      workspacePanel!.querySelector('.debug'),
+      'Request and response diagnostics must remain in the right operational workspace',
     ).not.toBeNull();
   });
 });
