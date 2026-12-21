@@ -386,7 +386,10 @@ nodeTest("promotes an LPR route skip and its stable reason to WARN when enabled"
       },
       evaluateLegacyPositionReducerTransition: async () => {
         evaluatorCalled = true
-        return { ok: true, data: {} }
+        return {
+          ok: true,
+          data: {},
+        }
       },
     },
     options: { symbol: "ADAUSDT" },
