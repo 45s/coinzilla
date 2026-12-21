@@ -241,13 +241,12 @@ test("retains bounded decision, market and fill summaries", () => {
   )
 })
 
-test("retains safe LPR policy explanations and original failure causes", () => {
+test("retains stable LPR decision codes and original failure causes without free-form explanations", () => {
   const sanitized = sanitizeOrderDiagnosticRecord({
     message: "LPR_ORDER_TRACE buy_decision.output",
     buyDecision: {
       outcome: "BLOCK",
       reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
-      explanation: "Legacy Position Reducer BUY policy failed closed.",
     },
     failure: {
       name: "LegacyPositionReducerBuyPolicyEvaluationError",
@@ -260,6 +259,8 @@ test("retains safe LPR policy explanations and original failure causes", () => {
     },
   })
 
+  assert.equal(sanitized.buyDecision.explanation, undefined,
+    "Free-form decision explanations must not bypass the diagnostic text boundary.")
   assert.equal(sanitized.failure.cause.name, "TypeError",
     "Native Error names inherited from the Error prototype must remain visible.")
   assert.equal(sanitized.failure.cause.message, "Cannot read properties of undefined (reading 'filter')")
