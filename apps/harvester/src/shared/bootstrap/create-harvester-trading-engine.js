@@ -228,7 +228,9 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
       createLegacyPositionReducerOrderSubmitter({
         ...submitterOptions,
         logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
-        debugLprSellOrder: canonicalOptions.debugLprSellOrder === true,
+        debugLprSellOrder: canonicalOptions.debugLprSellOrder !== false,
+        promoteLprSellOrderTraceToWarn:
+          canonicalOptions.promoteLprSellOrderTraceToWarn === true,
       }),
     createLegacyPositionReducerActionAuthorizer,
     validateRecoverySellCancellationScope: validateLegacyPositionReducerCancellationScope,
