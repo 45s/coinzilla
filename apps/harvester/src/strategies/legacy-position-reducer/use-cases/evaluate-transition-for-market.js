@@ -45,20 +45,34 @@ function getLegacyPositionReducerEvaluationOutcome({ result, decision } = {}) {
   return result.data?.skipped === true ? "SKIPPED" : "COMPLETED"
 }
 
+function createLegacyPositionReducerDecisionSummary({ decision } = {}) {
+  if (!decision) {
+    return undefined
+  }
+  return {
+    outcome: decision.outcome,
+    code: decision.reasonCode,
+    side: decision.side,
+    purpose: decision.purpose,
+  }
+}
+
+function getLegacyPositionReducerSubmittedOrderCount({ result } = {}) {
+  const submittedOrders = result.data?.submittedOrders
+  return Array.isArray(submittedOrders) ? submittedOrders.length : 0
+}
+
+function getLegacyPositionReducerEvaluationReasonCode({ result, decision } = {}) {
+  return result.data?.reasonCode ?? decision?.reasonCode ?? result.data?.reason
+}
+
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {
   const decision = result.data?.decision
   const outcome = getLegacyPositionReducerEvaluationOutcome({
     result,
     decision,
   })
-  const decisionSummary = decision
-    ? {
-      outcome: decision.outcome,
-      code: decision.reasonCode,
-      side: decision.side,
-      purpose: decision.purpose,
-    }
-    : undefined
+  const decisionSummary = createLegacyPositionReducerDecisionSummary({ decision })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE evaluation.completed",
     strategyId: "legacy-position-reducer",
@@ -66,12 +80,10 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
     symbol,
     marketEventId,
     outcome,
-    reasonCode: result.data?.reasonCode ?? decision?.reasonCode ?? result.data?.reason,
+    reasonCode: getLegacyPositionReducerEvaluationReasonCode({ result, decision }),
     submitted: result.data?.submitted === true,
     deferred: result.data?.deferred === true,
-    submittedOrderCount: Array.isArray(result.data?.submittedOrders)
-      ? result.data.submittedOrders.length
-      : 0,
+    submittedOrderCount: getLegacyPositionReducerSubmittedOrderCount({ result }),
     ...(decisionSummary ? { decision: decisionSummary } : {}),
   })
 }
