@@ -142,7 +142,7 @@ export function createInitialTradingConsoleState(
     error: null,
     confirm: false,
     side: "BUY",
-    orderType: "MARKET",
+    orderType: "LIMIT",
     qty: "",
     price: "",
     effect: "GTC",
