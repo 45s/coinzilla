@@ -202,6 +202,16 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
     strategyStopped: snapshot.strategyStopped,
     buyAdmissionBlocked: snapshot.buyAdmissionBlocked,
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+    readiness: {
+      openOrdersReconciled: snapshot.openOrdersReconciled,
+      blockingOpenOrdersPresent: snapshot.blockingOpenOrdersPresent,
+      marketPriceFresh: snapshot.marketPriceFresh,
+      requiresReconciliation: snapshot.requiresReconciliation,
+      safetyHaltRequired: snapshot.safetyHaltRequired,
+      accountingFailed: snapshot.accountingFailed,
+      reconciliationBlockers: snapshot.reconciliationBlockers,
+      readinessBlockers: snapshot.readinessBlockers,
+    },
   })
 }
 
