@@ -153,25 +153,12 @@ function createFakeEngineOrderOperations({ calls } = {}) {
     orderOperationInputs,
     getOrders: () => [],
     getOrderOwnership: () => undefined,
-    async cancelOwnedSellsForShutdown() {
-      return { ok: true }
-    },
     async reconcileRecoverySellsForShutdown({ symbols } = {}) {
       calls.push(`recovery:${symbols[0]}`)
       return { ok: true }
     },
     async auditShutdownRecoverySellCoverage({ symbols } = {}) {
       calls.push(`coverage:${symbols[0]}`)
-      return {
-        ok: true,
-        data: {
-          covered: true,
-          findings: [],
-        },
-      }
-    },
-    async auditOwnedSellTerminality({ symbols } = {}) {
-      calls.push(`terminality:${symbols[0]}`)
       return {
         ok: true,
         data: {
@@ -382,9 +369,48 @@ test("activates the BUY gate and starts owned BUY cancellation before draining u
   assert.equal(orders.every((order) => order.status === "CANCELED"), true)
 })
 
-test("invalidates recovery coverage when a late BUY fill races owned SELL cancellation", async () => {
+test("keeps a covered Recovery SELL resting instead of canceling it during shutdown", async () => {
   const calls = []
   const engine = createFakeEngine({ calls })
+  const recoverySell = {
+    clientOrderId: "covered-recovery-sell",
+    brokerOrderId: "exchange-covered-recovery-sell",
+    side: "SELL",
+    status: "OPEN",
+    remainingQuantity: { amount: "10" },
+    market: { symbol: "DOGEUSDT" },
+  }
+  engine.getOrders = () => [recoverySell]
+  engine.getOrderOwnership = () => ({
+    strategyId: StrategyId.COIN_GRABBER,
+    purpose: "RECOVERY_SELL",
+  })
+  let sellCancellationCalls = 0
+  engine.cancelOwnedSellsForShutdown = async () => {
+    sellCancellationCalls += 1
+    recoverySell.status = "CANCELED"
+    return { ok: true }
+  }
+
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(sellCancellationCalls, 0, "The Conservative participant must not cancel a covered Recovery SELL.")
+  assert.equal(recoverySell.status, "OPEN", "A covered Recovery SELL must remain live after safety is proven.")
+  assert.equal(participant.isSafeToShutdown(), true, "A covered resting Recovery SELL is compatible with safe shutdown.")
+  assert.equal(calls.includes("terminality:DOGEUSDT"), false, "A covered Recovery SELL must not be subjected to a generic SELL terminality audit.")
+})
+
+test("invalidates recovery coverage when a late BUY fill arrives after coverage audit", async () => {
+  const calls = []
+  const engine = createFakeEngine({
+    calls,
+    unsafeSymbols: ["DOGEUSDT"],
+  })
   const buyOrder = {
     clientOrderId: "late-buy-fill",
     brokerOrderId: "broker-late-buy-fill",
@@ -396,11 +422,13 @@ test("invalidates recovery coverage when a late BUY fill races owned SELL cancel
   }
   engine.getOrders = () => [buyOrder]
   engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
-  engine.cancelOwnedSellsForShutdown = async () => {
+  const auditRecoverySellCoverage = engine.auditShutdownRecoverySellCoverage
+  engine.auditShutdownRecoverySellCoverage = async (options = {}) => {
+    const result = await auditRecoverySellCoverage(options)
     buyOrder.status = "FILLED"
     buyOrder.executedQuantity = { amount: "1" }
     buyOrder.remainingQuantity = { amount: "0" }
-    return { ok: true }
+    return result
   }
   const participant = createParticipant({
     engine,
@@ -442,6 +470,11 @@ test("keeps each market safety marker independent and blocks the strategy while 
   )
 
   const snapshot = participant.getSafetySnapshot()
+  assert.equal(
+    snapshot.strategyId,
+    StrategyId.COIN_GRABBER,
+    "The Conservative safety snapshot must identify the owner participant for final Recovery SELL proof.",
+  )
   assert.equal(
     snapshot.markets.find((market) => market.symbol === "DOGEUSDT").status,
     "SAFE_TO_SHUTDOWN",
@@ -781,10 +814,9 @@ test("keeps stale recovery-price coverage separate from owned order and fill rec
     },
     "Stale recovery-price evidence must block shutdown without falsifying order/fill reconciliation.",
   )
-  assert.equal(
-    calls.filter((call) => call === "reconcile:DOGEUSDT").length,
-    3,
-    "Pre-cancel, post-cancel and post-recovery owned-order reconciliation must all remain required.",
+  assert.ok(
+    calls.filter((call) => call === "reconcile:DOGEUSDT").length >= 3,
+    "Pre-cancel, post-cancel and post-recovery owned-order reconciliation must all remain required across bounded safety re-proofs.",
   )
 })
  

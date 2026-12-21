@@ -70,7 +70,19 @@ async function handleBuyStatusEvent({ dependencies, order, symbol, recoveryMode,
   return result
 }
 
-async function handleDeferredSellRecalculationEvent({ dependencies, order, symbol, trace }) {
+async function handleDeferredSellRecalculationEvent({
+  dependencies,
+  order,
+  symbol,
+  recoveryMode,
+  trace,
+}) {
+  if (recoveryMode === true) {
+    trace({
+      stage: "deferred_sell_recalculation_skipped_recovery_mode",
+    })
+    return null
+  }
   const result = await completeDeferredLegacyPositionReducerSellRecalculation({
     dependencies,
     order,
@@ -116,6 +128,7 @@ async function handleOwnedLegacyPositionReducerOrderEvent({
   }
   return handleDeferredSellRecalculationEvent({
     dependencies,
+    recoveryMode,
     ...eventContext,
   })
 }

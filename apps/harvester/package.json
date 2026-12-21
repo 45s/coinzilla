@@ -381,7 +381,14 @@
       "src/ledger/infrastructure/ledger-store-coordinator.test.js",
       "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
       "src/domain/fills/create-enriched-fill.test.js",
-      "test/main.test.js"
+      "test/main.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-youtube-manager-database.test.js",
+      "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+      "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+      "src/shared/application/create-owned-buy-shutdown-workflow.test.js",
+      "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.test.js",
+      "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.test.js",
+      "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.test.js"
     ]
   },
   "scripts": {

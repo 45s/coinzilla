@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "./runtime-dispatch.js"
+import {
+  createLegacyPositionReducerRuntimeDispatch,
+  rejectShutdownPreviewSubmission,
+} from "./runtime-dispatch.js"
 
 const symbol = "ZROUSDT"
 const marketPrice = Object.freeze({
@@ -57,14 +60,21 @@ function createLegacyPositionReducerWorkflow({ onSnapshot } = {}) {
   }
 }
 
-function createLegacyPositionReducerStopWorkflow({ onLatch } = {}) {
+function createLegacyPositionReducerStopWorkflow({
+  onLatch,
+  latchResult,
+  latchError,
+} = {}) {
   return {
     getState: async () => stopState,
     isBuyAdmissionBlocked: () => false,
     isSellAdmissionBlocked: () => false,
     latch: async () => {
       onLatch()
-      return {
+      if (latchError) {
+        throw latchError
+      }
+      return latchResult ?? {
         ok: true,
         data: { durable: true },
       }
@@ -72,7 +82,13 @@ function createLegacyPositionReducerStopWorkflow({ onLatch } = {}) {
   }
 }
 
-function createDispatchFixture({ evaluateBuyDecision, evaluateSellDecision, onSubmit } = {}) {
+function createDispatchFixture({
+  evaluateBuyDecision,
+  evaluateSellDecision,
+  onSubmit,
+  latchResult,
+  latchError,
+} = {}) {
   let snapshotInput
   let submissionInput
   let latchCount = 0
@@ -86,6 +102,8 @@ function createDispatchFixture({ evaluateBuyDecision, evaluateSellDecision, onSu
       onLatch: () => {
         latchCount += 1
       },
+      latchResult,
+      latchError,
     }),
     legacyPositionReducerPairs: {
       [symbol]: pairConfig,
@@ -254,6 +272,48 @@ test("retains market runtime dependencies for the post-fill SELL-plan preview", 
     "The SELL preview must retain the last market price and freshness provider from the runtime evaluation.")
 })
 
+test("builds a shutdown SELL-plan preview without a prior runtime evaluation", async () => {
+  const runtime = createDispatch({
+    evaluateBuyDecision: () => ({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_WAIT",
+        explanation: "No order is eligible.",
+      }),
+    }),
+    evaluateSellDecision: () => ({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_SHUTDOWN_SELL_PREVIEW",
+        explanation: "The shutdown preview does not submit an order.",
+      }),
+    }),
+  })
+
+  const result = await runtime.getSellPlan({
+    isMarketPriceFresh: () => true,
+    state: {
+      prices: new Map([[symbol, marketPrice]]),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+      operatorPausedMarkets: new Set(),
+    },
+  })
+
+  assert.equal(result.ok, true, "Shutdown must be able to preview a canonical LPR sell plan before any runtime dispatch.")
+  assert.equal(
+    result.data.snapshot.marketId,
+    marketMetadata.market.id,
+    "The on-demand preview must use canonical market metadata.",
+  )
+  assert.equal(
+    result.data.sellDecision.decision.outcome,
+    "WAIT",
+    "The on-demand preview must return the pure sell decision without submitting an order.",
+  )
+  assert.equal(runtime.getSubmissionInput(), undefined, "A shutdown plan preview must never submit an order.")
+})
+
 test("uses the production market freshness provider when dispatch callers omit a per-event override", async () => {
   let freshnessChecks = 0
   const runtime = createDispatch({
@@ -276,6 +336,78 @@ test("uses the production market freshness provider when dispatch callers omit a
 
   assert.equal(result.ok, true, "The shared runtime freshness provider must satisfy the LPR evaluator contract.")
   assert.ok(freshnessChecks > 0, "The LPR evaluator must check the current market price through the shared provider.")
+})
+
+test("reports a durable STOP failure when the missing authorizer latch throws", async () => {
+  const runtime = createDispatch({
+    evaluateBuyDecision: () => ({
+      decision: Object.freeze({
+        outcome: "SUBMIT",
+        reasonCode: "TEST_SUBMIT",
+        explanation: "Test-only order.",
+      }),
+      action: Object.freeze({
+        side: "BUY",
+        purpose: "RECOVERY_BUY",
+        cycleId: "rs-cycle-1",
+        positionId: "rs-position-1",
+        quantity: "1",
+        price: "10",
+      }),
+    }),
+    latchError: new Error("STOP storage unavailable"),
+  })
+
+  const result = await runtime.dispatch()
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /could not be latched/)
+  assert.equal(runtime.getSubmissionInput(), undefined)
+})
+
+test("reports a non-durable STOP acknowledgement when the missing authorizer cannot confirm persistence", async () => {
+  const runtime = createDispatch({
+    evaluateBuyDecision: () => ({
+      decision: Object.freeze({
+        outcome: "SUBMIT",
+        reasonCode: "TEST_SUBMIT",
+        explanation: "Test-only order.",
+      }),
+      action: Object.freeze({
+        side: "BUY",
+        purpose: "RECOVERY_BUY",
+        cycleId: "rs-cycle-1",
+        positionId: "rs-position-1",
+        quantity: "1",
+        price: "10",
+      }),
+    }),
+    latchResult: {
+      ok: false,
+      errors: [new Error("durable STOP rejected")],
+    },
+  })
+
+  const result = await runtime.dispatch()
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /STOP could not be confirmed/)
+  assert.equal(runtime.getSubmissionInput(), undefined)
+})
+
+test("rejects any attempt to submit an order from the shutdown SELL-plan preview", async () => {
+  const result = await rejectShutdownPreviewSubmission()
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /preview cannot submit orders/)
+})
+
+test("rejects a non-function market-price freshness provider", () => {
+  const runtime = createDispatch()
+  assert.throws(
+    () => runtime.setMarketPriceFreshness(true),
+    /freshness provider must be a function/,
+  )
 })
 
 test("latches STOP and withholds an LPR order when the shared reservation allocator is missing", async () => {

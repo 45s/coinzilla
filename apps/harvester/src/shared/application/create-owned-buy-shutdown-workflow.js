@@ -83,7 +83,8 @@ const OWNED_ORDER_SHUTDOWN_RECONCILIATION_MAX_ATTEMPTS = 3
 
 function getUnresolvedOrdersForStrategy({ state, strategyId, symbol } = {}) {
   return state.registry.orders.filter((order) => {
-    if (TERMINAL_BUY_ORDER_STATUSES.has(order.status) ||
+    if (order.side !== "BUY" ||
+        TERMINAL_BUY_ORDER_STATUSES.has(order.status) ||
         (symbol !== undefined && order.market?.symbol !== symbol)) {
       return false
     }
@@ -105,7 +106,7 @@ function snapshotUnresolvedOrdersForStrategy({ orders, strategyId, symbol } = {}
 function createOwnedOrderReconciliationFailure({ strategyId, unresolvedOrders, attempts } = {}) {
   const error = createOwnedOrderShutdownError({
     code: "SHUTDOWN_OWNED_ORDER_RECONCILIATION_UNRESOLVED",
-    message: `Owned orders for strategy ${strategyId} remained unresolved after ${attempts.length} bounded reconciliation attempt(s): ${JSON.stringify(unresolvedOrders)}`,
+    message: `Owned BUY orders for strategy ${strategyId} remained unresolved after ${attempts.length} bounded reconciliation attempt(s): ${JSON.stringify(unresolvedOrders)}; canonical reconciliation attempts: ${JSON.stringify(attempts)}`,
   })
   error.unresolvedOrders = Object.freeze(unresolvedOrders)
   error.reconciliationAttempts = Object.freeze(attempts)
@@ -148,6 +149,7 @@ async function reconcileOwnedStrategyForShutdown({
         ...(symbol === undefined ? {} : { symbol }),
         strategyId,
         activeOnly: true,
+        recoveryMode: true,
       },
     })
     unresolvedOrders = getUnresolvedOrdersForStrategy({
@@ -189,11 +191,12 @@ async function reconcileOwnedOrdersForShutdown({ dependencies, symbol, strategyI
       }),
     })
   }
-  // Reconcile only non-terminal owner orders; replaying terminal history can
-  // re-apply completed strategy accounting transitions.
+  // Reconcile non-terminal BUY owners only. Recovery SELL state is reconciled
+  // and proven by its owning strategy participant; terminal history is never replayed.
   const strategyIds = getOwnedStrategyIdsForShutdown({
     state,
     symbol,
+    side: "BUY",
     strategyId,
   })
   const failures = []
@@ -279,6 +282,7 @@ async function reconcileAfterOwnedBuyCancellation({
     input: {
       ...cancellationInput,
       activeOnly: true,
+      recoveryMode: true,
     },
   })
   const lastAttempt = attempts[attempts.length - 1]

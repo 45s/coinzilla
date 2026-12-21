@@ -2,14 +2,23 @@ import { toResult } from "@coinzilla/utils"
 import { createConservativeOperatorMarketSnapshotsGetter } from "./create-operator-market-snapshots.js"
 import { createMarketEventOperations } from "./create-market-event-operations.js"
 import { createOwnedOrderShutdownWorkflow } from "../../../../shared/application/create-owned-order-shutdown-workflow.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 
-function createShutdownOperation({ context, operation, reason, getScope } = {}) {
+function createShutdownOperation({
+  context,
+  operation,
+  reason,
+  getScope,
+  shouldInvalidate = () => true,
+} = {}) {
   return (options = {}) => {
-    context.invalidateShutdownSafety({
-      ...getScope(options),
-      reason,
-    })
+    if (shouldInvalidate(options)) {
+      context.invalidateShutdownSafety({
+        ...getScope(options),
+        reason,
+      })
+    }
     return operation(options)
   }
 }
@@ -49,29 +58,54 @@ function createOwnedOrderShutdownOperations({ context } = {}) {
     state: context.state,
     pairs: context.pairs ?? {},
     isStopping: dependencies.isStopping ?? (() => context.state?.shutdownBuyGate === true),
-    getCurrentMarketMetadata: context.getCurrentMarketMetadata ?? (() => undefined),
     cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
     reconcileOwnedOrders: context.reconcileOwnedOrders,
-    cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
     runTransition: context.runTransition,
   })
 }
 
-function createShutdownSafetyOperations({ context } = {}) {
-  const ownedOrderShutdown = createOwnedOrderShutdownOperations({ context })
-  const {
-    cancelOwnedBuysForShutdown,
-    reconcileOwnedOrdersForShutdown,
-    cancelOwnedSellsForShutdown,
-    auditOwnedSellTerminality,
-  } = ownedOrderShutdown
+function createLegacyPositionReducerShutdownCoverageOperations({ context } = {}) {
+  context.getLegacyPositionReducerShutdownSymbols =
+    context.dependencies?.getLegacyPositionReducerShutdownSymbols ?? (() => [])
+  context.auditLegacyPositionReducerShutdownSellCoverage = (options = {}) => {
+    const symbols = options.symbols ?? context.getLegacyPositionReducerShutdownSymbols()
+    if (symbols.length === 0) {
+      return toResult({
+        data: {
+          covered: true,
+          symbols: [],
+        },
+      })
+    }
+    const audit = context.dependencies?.auditLegacyPositionReducerShutdownSellCoverage
+    if (typeof audit !== "function") {
+      return toResult({
+        error: Object.assign(
+          new Error("Configured LPR markets require a shutdown Recovery SELL coverage audit"),
+          { code: "RECOVERY_SELL_COVERAGE_UNVERIFIED" },
+        ),
+      })
+    }
+    return audit({
+      state: context.state,
+      symbols,
+      runTransition: context.runTransition,
+      reconcileOwnedOrders: context.reconcileOwnedOrders,
+    })
+  }
+}
+
+function createOwnedOrderShutdownOperationAdapters({
+  context,
+  cancelOwnedBuysForShutdown,
+  reconcileOwnedOrdersForShutdown,
+} = {}) {
   const scopeBySymbol = (options) =>
     typeof options.symbol === "string" ? { symbol: options.symbol } : {}
   const scopeBySymbols = (options) =>
     Array.isArray(options.symbols) ? { symbols: options.symbols } : {}
   const scopeSymbolAsSymbols = (options) =>
     typeof options.symbol === "string" ? { symbols: [options.symbol] } : {}
-
   context.reconcileOwnedOrders = createShutdownOperation({
     context,
     operation: context.reconcileOwnedOrders,
@@ -80,6 +114,8 @@ function createShutdownSafetyOperations({ context } = {}) {
       ...scopeBySymbol(options),
       ...scopeBySymbols(options),
     }),
+    shouldInvalidate: ({ strategyId } = {}) =>
+      strategyId !== StrategyId.LEGACY_POSITION_REDUCER,
   })
   context.cancelOwnedBuyOrdersForShutdown = createShutdownOperation({
     context,
@@ -105,15 +141,21 @@ function createShutdownSafetyOperations({ context } = {}) {
     reason: "ALL_OWNED_ORDER_RECONCILIATION",
     getScope: scopeSymbolAsSymbols,
   })
-  context.cancelOwnedSellsForShutdown = createShutdownOperation({
+}
+
+function createShutdownSafetyOperations({ context } = {}) {
+  const ownedOrderShutdown = createOwnedOrderShutdownOperations({ context })
+  const {
+    cancelOwnedBuysForShutdown,
+    reconcileOwnedOrdersForShutdown,
+  } = ownedOrderShutdown
+  createOwnedOrderShutdownOperationAdapters({
     context,
-    operation: cancelOwnedSellsForShutdown,
-    reason: "OWNED_SELL_CANCELLATION",
-    getScope: scopeBySymbols,
+    cancelOwnedBuysForShutdown,
+    reconcileOwnedOrdersForShutdown,
   })
-  context.auditOwnedSellTerminality = (options = {}) =>
-    auditOwnedSellTerminality(options)
   context.resumeDeferredEvaluations = createResumeDeferredEvaluations({ context })
+  createLegacyPositionReducerShutdownCoverageOperations({ context })
 }
 
 function createAggressiveStopOperations({ context } = {}) {

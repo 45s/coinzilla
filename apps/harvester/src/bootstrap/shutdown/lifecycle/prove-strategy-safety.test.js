@@ -18,12 +18,24 @@ function createContext({ orders = [],
       getOrders: () => orders,
       getOrderOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
       cancelOwnedBuysForShutdown: async () => ({ ok: true }),
-      cancelOwnedSellsForShutdown: async () => ({ ok: true }),
       reconcileOwnedOrdersForShutdown: async () => ({ ok: true }),
     },
     strategyShutdownCoordinator: {
-      getSafetySnapshot: () => [{ strategyId: "CONSERVATIVE",
-        status: "SAFE_TO_SHUTDOWN" }],
+      getSafetySnapshot: () => [{
+        strategyId: "CONSERVATIVE",
+        status: "SAFE_TO_SHUTDOWN",
+        markets: [
+          {
+            symbol: "DOGEUSDT",
+            status: "SAFE_TO_SHUTDOWN",
+          },
+          {
+            symbol: "ADAUSDT",
+            status: "SAFE_TO_SHUTDOWN",
+          },
+        ],
+      }],
+      getRegisteredStrategyIds: () => ["CONSERVATIVE"],
       waitUntilSafe: async () => ({ ok: true }),
       isSafeToShutdown: () => true,
     },
@@ -70,18 +82,10 @@ function createIncidentOrderFixture() {
       status: "OPEN",
       market: { symbol: "ADAUSDT" },
     },
-    {
-      clientOrderId: "gc-aggressive-sell-client",
-      brokerOrderId: "gc-aggressive-sell-777",
-      side: "SELL",
-      status: "PARTIALLY_FILLED",
-      market: { symbol: "ZROUSDT" },
-    },
   ]
   const ownershipByClientId = new Map([
     [orders[0].clientOrderId, { strategyId: "CG_coinGrabber" }],
     [orders[1].clientOrderId, { strategyId: "legacy-position-reducer" }],
-    [orders[2].clientOrderId, { strategyId: "GC-aggressive" }],
   ])
   return {
     orders,
@@ -93,7 +97,7 @@ function createIncidentOrderFixture() {
 }
 
 function assertIncidentOrdersRemainInReport(error) {
-  assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+  assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN", "An unregistered strategy SELL must fail the final shutdown proof.")
   assert.deepEqual(error.unresolvedOrders.map(summarizeUnresolvedOrder), [
     {
       clientOrderId: "f28f7d8534d34810bc8e2738e0a4dabe",
@@ -106,12 +110,6 @@ function assertIncidentOrdersRemainInReport(error) {
       brokerOrderId: "202333",
       market: "ADAUSDT",
       status: "OPEN",
-    },
-    {
-      clientOrderId: "gc-aggressive-sell-client",
-      brokerOrderId: "gc-aggressive-sell-777",
-      market: "ZROUSDT",
-      status: "PARTIALLY_FILLED",
     },
   ])
   return true
@@ -174,11 +172,10 @@ test("shares one 120-second deadline across participant proof, final sweep and r
     return { ok: true }
   }
   context.tradingEngine.cancelOwnedBuysForShutdown = async () => ({ ok: true })
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     currentTime += 80_000
     return { ok: true }
   }
-  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => ({ ok: true })
   context.failureRecorder.runPhaseSafely = async ({ phase, operation, timeoutMs }) => {
     phases.push({
       phase,
@@ -240,10 +237,6 @@ test("does not skip owned-order terminality when strategy trading is disabled", 
     calls.push("cancel-buys")
     return { ok: true }
   }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
-    return { ok: true }
-  }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     calls.push("reconcile")
     return { ok: true }
@@ -258,13 +251,49 @@ test("does not skip owned-order terminality when strategy trading is disabled", 
     },
   )
 
-  assert.deepEqual(calls, ["cancel-buys", "cancel-sells", "reconcile"])
+  assert.deepEqual(calls, ["cancel-buys", "reconcile"])
 })
 
-test("rejects shutdown when any strategy-owned SELL remains OPEN after participant proof", async () => {
+test("retries LPR shutdown blockers after the final owned-BUY sweep", async () => {
+  const context = createContext()
+  const calls = []
+  let proofAttempts = 0
+  context.strategyShutdownCoordinator.waitUntilSafe = async () => {
+    proofAttempts += 1
+    if (proofAttempts === 1) {
+      throw Object.assign(new Error("LPR Recovery SELL coverage is not yet proven"), {
+        strategyBlockers: [{
+          strategyId: "legacy-position-reducer",
+          markets: [{
+            symbol: "ADAUSDT",
+            blockers: [{
+              code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
+            }],
+          }],
+        }],
+      })
+    }
+    return { ok: true }
+  }
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    calls.push("cancel-buys")
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    calls.push("reconcile-buys")
+    return { ok: true }
+  }
+
+  await proveStrategySafety(context)
+
+  assert.deepEqual(calls, ["cancel-buys", "reconcile-buys"], "The final BUY sweep must run before LPR coverage is re-proven.")
+  assert.equal(proofAttempts, 2, "The LPR participant must re-prove coverage after the shared BUY sweep.")
+})
+
+test("preserves a covered active owned Recovery SELL during final shutdown proof", async () => {
   const order = {
-    clientOrderId: "owned-sell-client",
-    brokerOrderId: "exchange-sell-1",
+    clientOrderId: "covered-recovery-sell",
+    brokerOrderId: "exchange-covered-recovery-sell",
     side: "SELL",
     status: "OPEN",
     market: { symbol: "DOGEUSDT" },
@@ -273,8 +302,43 @@ test("rejects shutdown when any strategy-owned SELL remains OPEN after participa
     orders: [order],
     ownershipByClientId: new Map([[
       order.clientOrderId,
-      { strategyId: "LEGACY_POSITION_REDUCER",
-        purpose: "RECOVERY_SELL" },
+      {
+        strategyId: "CONSERVATIVE",
+        purpose: "RECOVERY_SELL",
+      },
+    ]]),
+  })
+  let sellCancellationCalls = 0
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    sellCancellationCalls += 1
+    return { ok: true }
+  }
+
+  await assert.doesNotReject(
+    proveStrategySafety(context),
+    "A strategy-approved covered Recovery SELL must not prevent safe shutdown.",
+  )
+
+  assert.equal(sellCancellationCalls, 0, "The final shutdown sweep must not cancel a valid resting SELL.")
+  assert.equal(order.status, "OPEN", "A covered Recovery SELL must remain resting after shutdown proof.")
+})
+
+test("rejects a known-owned SELL when its strategy has no shutdown participant", async () => {
+  const order = {
+    clientOrderId: "unregistered-owner-sell",
+    brokerOrderId: "exchange-unregistered-owner-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "ADAUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      {
+         strategyId: "legacy-position-reducer",
+         purpose: "RECOVERY_SELL",
+       },
     ]]),
   })
 
@@ -282,14 +346,129 @@ test("rejects shutdown when any strategy-owned SELL remains OPEN after participa
     proveStrategySafety(context),
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+      assert.equal(error.unresolvedOrders[0].reason, "OWNED_ORDER_NOT_TERMINAL", "A resting owned SELL must be identified as non-terminal.")
+      assert.equal(error.unresolvedOrders[0].strategyId, "legacy-position-reducer", "The unresolved report must preserve its owner identity.")
+      return true
+    },
+    "A resting SELL cannot bypass shutdown safety when its owner has no registered participant.",
+  )
+})
+
+test("does not retain a Recovery SELL outside its owner's proven shutdown markets", async () => {
+  const order = {
+    clientOrderId: "unproven-market-recovery-sell",
+    brokerOrderId: "exchange-unproven-market-recovery-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "LINEAUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      {
+        strategyId: "CONSERVATIVE",
+        purpose: "RECOVERY_SELL",
+      },
+    ]]),
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+      assert.equal(error.unresolvedOrders[0].market, "LINEAUSDT")
+      assert.equal(error.unresolvedOrders[0].reason, "RECOVERY_SELL_MARKET_COVERAGE_UNPROVEN")
+      return true
+    },
+    "A participant that did not audit an order's market cannot authorize retaining that Recovery SELL.",
+  )
+})
+
+test("rejects a registered Recovery SELL whose broker state is UNKNOWN", async () => {
+  const order = {
+    clientOrderId: "unknown-recovery-sell",
+    brokerOrderId: "exchange-unknown-recovery-sell",
+    side: "SELL",
+    status: "UNKNOWN",
+    market: { symbol: "ADAUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      {
+        strategyId: "CONSERVATIVE",
+        purpose: "RECOVERY_SELL",
+      },
+    ]]),
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN", "An UNKNOWN Recovery SELL must remain a shutdown blocker.")
+      assert.equal(error.unresolvedOrders[0].reason, "OWNED_ORDER_NOT_TERMINAL", "An UNKNOWN order must not be treated as an eligible resting SELL.")
+      return true
+    },
+    "Only OPEN or PARTIALLY_FILLED Recovery SELLs may be exempted from the terminality barrier.",
+  )
+})
+
+test("rejects a registered strategy SELL that is not marked as a Recovery SELL", async () => {
+  const order = {
+    clientOrderId: "ordinary-strategy-sell",
+    brokerOrderId: "exchange-ordinary-strategy-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "ADAUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      {
+        strategyId: "CONSERVATIVE",
+        purpose: "STRATEGY_SELL",
+      },
+    ]]),
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN", "A non-recovery strategy SELL must remain unresolved.")
+      assert.equal(error.unresolvedOrders[0].reason, "OWNED_ORDER_NOT_TERMINAL", "A known ordinary SELL must be reported as non-terminal.")
+      return true
+    },
+    "Only an explicitly owned Recovery SELL may bypass the final terminality barrier.",
+  )
+})
+
+test("rejects an active SELL when its ownership cannot be proven", async () => {
+  const order = {
+    clientOrderId: "unknown-owner-sell",
+    brokerOrderId: "exchange-unknown-owner-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "DOGEUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.deepEqual(error.unresolvedOrders, [{
-        strategyId: "LEGACY_POSITION_REDUCER",
+        strategyId: null,
         market: "DOGEUSDT",
         side: "SELL",
-        clientOrderId: "owned-sell-client",
-        brokerOrderId: "exchange-sell-1",
+        clientOrderId: "unknown-owner-sell",
+        brokerOrderId: "exchange-unknown-owner-sell",
         status: "OPEN",
-        reason: "OWNED_ORDER_NOT_TERMINAL",
+        reason: "ORDER_OWNERSHIP_UNPROVEN",
       }])
       return true
     },
@@ -342,15 +521,11 @@ test("LINK-like and ADA-like open BUYs remain in the final report without cancel
   )
 })
 
-test("runs the final owner-wide order sweep and re-proves participants before the last registry read", async () => {
+test("runs the final owned-BUY cancellation and reconciliation sweep before participant re-proof", async () => {
   const calls = []
   const context = createContext()
   context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
     calls.push("cancel-buys")
-    return { ok: true }
-  }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
     return { ok: true }
   }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
@@ -367,41 +542,10 @@ test("runs the final owner-wide order sweep and re-proves participants before th
   assert.deepEqual(calls, [
     "participant-proof",
     "cancel-buys",
-    "cancel-sells",
     "reconcile",
     "participant-proof",
   ])
 })
-
-test("does not downgrade a failed final cancellation sweep to successful shutdown", async () => {
-  const context = createContext()
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => ({
-    ok: false,
-    errors: [Object.assign(new Error("Exchange cancellation outcome unknown"), {
-      code: "CANCELLATION_OUTCOME_UNKNOWN",
-      unresolvedOrders: [{
-        clientOrderId: "unknown-sell",
-        brokerOrderId: "exchange-unknown-sell",
-        status: "OPEN",
-      }],
-    })],
-  })
-
-  await assert.rejects(
-    proveStrategySafety(context),
-    (error) => {
-      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
-      assert.ok(error.message.includes("CANCELLATION_OUTCOME_UNKNOWN"))
-      assert.deepEqual(error.unresolvedOrders, [{
-        clientOrderId: "unknown-sell",
-        brokerOrderId: "exchange-unknown-sell",
-        status: "OPEN",
-      }])
-      return true
-    },
-  )
-})
-
 
 test("runs the owner-wide sweep after an initial participant failure and accepts only a successful re-proof", async () => {
   const calls = []
@@ -419,10 +563,6 @@ test("runs the owner-wide sweep after an initial participant failure and accepts
     calls.push("cancel-buys")
     return { ok: true }
   }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
-    return { ok: true }
-  }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     calls.push("reconcile")
     return { ok: true }
@@ -432,7 +572,6 @@ test("runs the owner-wide sweep after an initial participant failure and accepts
   assert.deepEqual(calls, [
     "participant-proof",
     "cancel-buys",
-    "cancel-sells",
     "reconcile",
     "participant-proof",
   ])
@@ -450,10 +589,6 @@ test("does not let a successful order sweep override a participant that remains 
     calls.push("cancel-buys")
     return { ok: true }
   }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
-    return { ok: true }
-  }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     calls.push("reconcile")
     return { ok: true }
@@ -466,7 +601,6 @@ test("does not let a successful order sweep override a participant that remains 
   assert.deepEqual(calls, [
     "participant-proof",
     "cancel-buys",
-    "cancel-sells",
     "reconcile",
     "participant-proof",
   ])
@@ -546,7 +680,7 @@ test("retains unresolved order identity after an incomplete shutdown and retries
   assert.equal(order.status, "CANCELED")
 })
 
-test("attempts every owned-order cancellation and reconciliation operation even when an earlier operation fails", async () => {
+test("attempts owned BUY cancellation and reconciliation even when cancellation fails", async () => {
   const calls = []
   const context = createContext()
   context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
@@ -562,10 +696,6 @@ test("attempts every owned-order cancellation and reconciliation operation even 
         }],
       })],
     }
-  }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    calls.push("cancel-sells")
-    return { ok: true }
   }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
     calls.push("reconcile")
@@ -586,7 +716,7 @@ test("attempts every owned-order cancellation and reconciliation operation even 
     },
   )
 
-  assert.deepEqual(calls, ["cancel-buys", "cancel-sells", "reconcile"])
+  assert.deepEqual(calls, ["cancel-buys", "reconcile"])
 })
 
 
@@ -756,21 +886,21 @@ test("uses an explicit fallback failure when a shutdown operation returns no err
   )
 })
 
-test("preserves thrown shutdown operation failures in structured final evidence", async () => {
+test("preserves thrown final order reconciliation failures in structured evidence", async () => {
   const order = {
-    clientOrderId: "thrown-sell-cancellation",
-    brokerOrderId: "exchange-thrown-sell-cancellation",
-    side: "SELL",
+    clientOrderId: "thrown-buy-reconciliation",
+    brokerOrderId: "exchange-thrown-buy-reconciliation",
+    side: "BUY",
     status: "OPEN",
     market: { symbol: "DOGEUSDT" },
   }
   const context = createContext({
     orders: [order],
-    ownershipByClientId: new Map([[order.clientOrderId, { strategyId: "legacy-position-reducer" }]]),
+    ownershipByClientId: new Map([[order.clientOrderId, { strategyId: "CONSERVATIVE" }]]),
   })
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
-    throw Object.assign(new Error("SELL cancellation transport failed"), {
-      code: "CANCELLATION_TRANSPORT_FAILED",
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    throw Object.assign(new Error("owned order reconciliation transport failed"), {
+      code: "RECONCILIATION_TRANSPORT_FAILED",
     })
   }
 
@@ -781,15 +911,14 @@ test("preserves thrown shutdown operation failures in structured final evidence"
       assert.equal(
         getShutdownFailure({
           error,
-          operation: "cancelOwnedSellsForShutdown",
+          operation: "reconcileOwnedOrdersForShutdown",
         })?.code,
-        "CANCELLATION_TRANSPORT_FAILED",
+        "RECONCILIATION_TRANSPORT_FAILED",
       )
       return true
     },
   )
 })
-
 test("rejects trading shutdown when no strategy safety participants are registered", async () => {
   const context = createContext()
   context.strategyShutdownCoordinator.getSafetySnapshot = () => []
@@ -849,7 +978,6 @@ test("accepts a transient cancellation failure only after final reconciliation p
       })],
     }
   }
-  context.tradingEngine.cancelOwnedSellsForShutdown = async () => ({ ok: true })
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => ({ ok: true })
 
   await assert.doesNotReject(proveStrategySafety(context))

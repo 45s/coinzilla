@@ -51,6 +51,7 @@ function createActiveOrder({ clientOrderId, side = "SELL", orderMarketId = marke
     market: { id: orderMarketId },
     side,
     status: "OPEN",
+    type: "LIMIT_MAKER",
     originalQuantity: { amount: "1" },
     executedQuantity: { amount: "0" },
     limitPrice: { amount: "2" },
@@ -60,6 +61,7 @@ function createActiveOrder({ clientOrderId, side = "SELL", orderMarketId = marke
 function createLprOwnership({ cycleId = "cycle-1", positionId = "position-1" } = {}) {
   return {
     strategyId: lprStrategyId,
+    purpose: "RECOVERY_SELL",
     cycleId,
     positionId,
   }
@@ -191,8 +193,9 @@ test("projects only LPR and unowned active orders while preserving fail-closed v
     ["lpr-sell", "unowned-sell"],
     "Foreign strategy orders must be excluded while unowned same-market orders remain visible.",
   )
-  assert.equal(activeOrders[0].ownership.strategyId, lprStrategyId)
-  assert.equal(activeOrders[1].ownership, undefined)
+  assert.equal(activeOrders[0].ownership.strategyId, lprStrategyId, "The LPR order snapshot must retain its strategy owner.")
+  assert.equal(activeOrders[0].type, "LIMIT_MAKER", "The canonical LPR snapshot must retain the active SELL order type.")
+  assert.equal(activeOrders[1].ownership, undefined, "Unowned same-market orders must remain visibly unowned.")
 })
 
 function createOwnedCycleOrder({ clientOrderId, side, cycleId, positionId }) {

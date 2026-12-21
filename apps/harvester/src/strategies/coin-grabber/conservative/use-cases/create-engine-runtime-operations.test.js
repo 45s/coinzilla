@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createAggressiveStopOperations, createConservativeEngineRuntimeOperations, createShutdownSafetyOperations } from "./create-engine-runtime-operations.js"
 
 nodeTest("invalidates shutdown safety before reconciling owned orders", async () => {
@@ -32,6 +33,90 @@ nodeTest("invalidates shutdown safety before reconciling owned orders", async ()
       symbol: "ADAUSDT",
     }],
   ], "A prior shutdown safety proof must be invalidated before reconciliation changes canonical state.")
+})
+
+nodeTest("does not invalidate Conservative safety for LPR-owned recovery-mode reconciliation", async () => {
+  const calls = []
+  const context = {
+    invalidateShutdownSafety: (input) => calls.push(["invalidate", input]),
+    reconcileOwnedOrders: async (input) => {
+      calls.push(["reconcile", input])
+      return { ok: true }
+    },
+    cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
+    reconcileRecoverySellsForShutdown: async () => ({ ok: true }),
+    runTransition: async ({ task }) => task(),
+    state: {
+      shutdownBuyGate: true,
+      deferredEvaluations: new Set(),
+    },
+  }
+  createShutdownSafetyOperations({ context })
+
+  const options = {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    symbol: "ADAUSDT",
+    activeOnly: true,
+    recoveryMode: true,
+  }
+  const result = await context.reconcileOwnedOrders(options)
+
+  assert.equal(result.ok, true, "LPR-owned recovery reconciliation must complete.")
+  assert.deepEqual(
+    calls,
+    [["reconcile", options]],
+    "LPR reconciliation must not invalidate the independent Conservative market proof.",
+  )
+})
+
+nodeTest("exposes LPR shutdown sell coverage through the shared engine runtime", async () => {
+  const auditCalls = []
+  const state = {
+    shutdownBuyGate: true,
+    deferredEvaluations: new Set(),
+  }
+  const runTransition = async ({ task }) => task()
+  const context = {
+    invalidateShutdownSafety: () => undefined,
+    reconcileOwnedOrders: async () => ({ ok: true }),
+    cancelOwnedBuyOrdersForShutdown: async () => ({
+      ok: true,
+    }),
+    reconcileRecoverySellsForShutdown: async () => ({
+      ok: true,
+    }),
+    runTransition,
+    state,
+    dependencies: {
+      getLegacyPositionReducerShutdownSymbols: () => ["ADAUSDT"],
+      auditLegacyPositionReducerShutdownSellCoverage: async (options) => {
+        auditCalls.push(options)
+        return {
+          ok: true,
+          data: {
+            covered: true,
+            symbols: [{
+              symbol: "ADAUSDT",
+              covered: true,
+            }],
+          },
+        }
+      },
+    },
+  }
+
+  createShutdownSafetyOperations({ context })
+
+  assert.deepEqual(context.getLegacyPositionReducerShutdownSymbols(), ["ADAUSDT"])
+  const result = await context.auditLegacyPositionReducerShutdownSellCoverage({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(auditCalls.length, 1)
+  assert.equal(auditCalls[0].state, state, "The LPR audit must use the live account-wide runtime state.")
+  assert.equal(auditCalls[0].runTransition, runTransition, "The LPR audit must serialize through the shared transition queue.")
+  assert.equal(auditCalls[0].reconcileOwnedOrders, context.reconcileOwnedOrders, "The LPR audit must reconcile its own active orders before proving coverage.")
 })
 
 nodeTest("keeps deferred strategy evaluations closed after the shutdown BUY gate is latched", async () => {
@@ -269,7 +354,7 @@ nodeTest("composes the full Conservative runtime operations and exposes its publ
 })
 
 
-nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with normalized symbol scopes", async () => {
+nodeTest("invalidates owner-wide BUY cancellation and order reconciliation with normalized symbol scopes", async () => {
   const invalidations = []
   const context = {
     invalidateShutdownSafety: (input) => invalidations.push(input),
@@ -288,7 +373,6 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
     getCurrentMarketMetadata: () => undefined,
     cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
     reconcileOwnedOrders: async () => ({ ok: true }),
-    cancelAndReconcileRecoverySells: async () => ({ ok: true }),
     runTransition: async ({ task }) => task(),
   }
 
@@ -296,10 +380,8 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
 
   await context.cancelOwnedBuysForShutdown({ symbol: "DOGEUSDT" })
   await context.reconcileOwnedOrdersForShutdown({ symbol: "ADAUSDT" })
-  await context.cancelOwnedSellsForShutdown({ symbols: ["LINKUSDT", "ADAUSDT"] })
   await context.cancelOwnedBuysForShutdown({})
   await context.reconcileOwnedOrdersForShutdown({})
-  await context.cancelOwnedSellsForShutdown({})
 
   assert.deepEqual(invalidations, [
     {
@@ -311,17 +393,10 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
       reason: "ALL_OWNED_ORDER_RECONCILIATION",
     },
     {
-      symbols: ["LINKUSDT", "ADAUSDT"],
-      reason: "OWNED_SELL_CANCELLATION",
-    },
-    {
       reason: "ALL_OWNED_BUY_CANCELLATION",
     },
     {
       reason: "ALL_OWNED_ORDER_RECONCILIATION",
-    },
-    {
-      reason: "OWNED_SELL_CANCELLATION",
     },
   ])
 })
@@ -415,4 +490,34 @@ nodeTest("defaults Aggressive market configuration to an empty map when the shar
     "An omitted Aggressive market configuration must be normalized to an empty map.",
   )
   assert.equal(context.stopAggressiveMarket, workflow.stopAggressiveMarket)
+})
+
+
+nodeTest("proves LPR shutdown coverage immediately when no LPR markets are configured", () => {
+  const context = {
+    dependencies: {
+      getLegacyPositionReducerShutdownSymbols: () => [],
+    },
+  }
+
+  createShutdownSafetyOperations({ context })
+  const result = context.auditLegacyPositionReducerShutdownSellCoverage()
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.covered, true)
+  assert.deepEqual(result.data.symbols, [])
+})
+
+nodeTest("fails closed when LPR markets are configured without the shutdown coverage audit", () => {
+  const context = {
+    dependencies: {
+      getLegacyPositionReducerShutdownSymbols: () => ["ADAUSDT"],
+    },
+  }
+
+  createShutdownSafetyOperations({ context })
+  const result = context.auditLegacyPositionReducerShutdownSellCoverage()
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "RECOVERY_SELL_COVERAGE_UNVERIFIED")
 })

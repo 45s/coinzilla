@@ -12,6 +12,8 @@ const UNRESOLVED_BUY_STATUSES = new Set([
   "PARTIALLY_FILLED",
   "PARTIAL",
 ])
+
+
 const UNRESOLVED_SELL_STATUSES = new Set([
   "PENDING",
   "PENDING_SUBMISSION",
@@ -19,12 +21,7 @@ const UNRESOLVED_SELL_STATUSES = new Set([
   "UNKNOWN",
   "CANCEL_PENDING",
   "CANCEL_UNKNOWN",
-  "OPEN",
-  "NEW",
-  "PARTIALLY_FILLED",
-  "PARTIAL",
 ])
-
 function addBlocker({ blockers, reason } = {}) {
   if (typeof reason === "string" && reason.trim() && !blockers.includes(reason)) {
     blockers.push(reason)

@@ -414,3 +414,34 @@ Agents must not stop implementation, ask the user to perform routine engineering
 Before reporting a blocker, establish it with concrete evidence from an attempted relevant operation. A genuine blocker is narrowly defined as an actual denied/missing permission, inaccessible required repository/source/API, a conflicting mandatory requirement, or an acceptance/safety condition that cannot be resolved within authorized scope. Describe the exact operation, observed failure/evidence, and impact; never inflate uncertainty, unverified risk, or convenience limitations into a blocker. Do not ask the user to code, run routine commands, troubleshoot agent tooling, or make decisions already approved.
 
 If one operation is genuinely unavailable, continue every other independent safe task. Use alternative supported remote operations, commits, tests and Actions where possible. Report only the evidenced residual blocker and verification truthfully; never falsely claim execution or green CI. This rule does not authorize bypassing safety, required checks, branch protection or approval boundaries.
+
+## Merge-conflict recovery and PR replacement — mandatory
+
+A stale or conflicted task branch is an engineering problem for the agent to resolve. Never ask the user to resolve routine Git conflicts, and never abandon the task with a conflict report when a safe branch-recovery path exists.
+
+### First choice: preserve the existing PR and its history
+
+1. Fetch the latest develop and the exact PR head. Read root and affected nested AGENTS.md / workflow instructions, the PR description, linked issue, commit list, and full diff before changing history.
+2. Determine the merge base and classify every changed path. Inspect both sides and the common ancestor for each conflict. Preserve the task's intended behavior and unrelated changes already present on current develop; do not choose ours or theirs globally.
+3. Prefer updating the existing task branch by merging or rebasing the latest develop into it, resolving each conflict semantically. Keep the PR target develop. Never push to, reset, rebase, force-push, or otherwise rewrite develop or main.
+4. After resolution, inspect the complete diff against the latest develop, run focused tests, and let exact-head CI validate the result. A mergeable flag alone is not proof that the intended changes survived.
+
+### If the existing branch cannot be safely repaired: rebuild from current develop
+
+Use this when the branch is badly diverged, polluted by unrelated changes, or its conflict resolution cannot be trusted.
+
+1. Record the old PR head SHA, base SHA, merge base, and commit list. Fetch the latest develop SHA and create a new task branch directly from that exact SHA.
+2. Move only the intended task commits onto the new branch with real Git cherry-pick operations, in original dependency order (normally oldest first). Prefer a commit range when it is contiguous and contains only task work; otherwise cherry-pick the selected commits individually. Do not recreate their effect by copying whole trees, replacing directories, or replaying an old branch snapshot: that loses commit ancestry and can silently overwrite intervening develop work.
+3. If a cherry-pick conflicts, resolve one commit at a time using the three versions: merge base (common ancestor), current new-branch content (the already-integrated develop plus earlier task commits), and the incoming task commit. Preserve both sides' independent intent. Re-run the affected tests before continuing to the next commit. Never resolve by blindly taking all incoming or all current files.
+4. If the tool environment cannot perform Git cherry-pick, use an equivalent commit-preserving Git operation only when it retains the intended commit ancestry and permits a verifiable three-way resolution. A file/tree transplant is a last-resort exception, not the default; if unavoidable, explicitly document why commit-preserving replay was unavailable and audit every changed path against current develop.
+5. Compare the rebuilt branch with the old PR's intended patch, path by path. Confirm no task changes were lost, no unrelated old-branch changes were carried over, current develop content is preserved, and the new branch starts at the recorded current develop SHA. Run focused tests and exact-head CI.
+6. Create the replacement PR to develop only after the new branch is coherent and verified. Include a link to the superseded PR and explain the replacement. Only after the replacement PR exists and its diff has been checked, close the superseded PR as replaced; do not delete or discard the only copy of unmerged work. Do not merge either PR.
+7. Verify the replacement PR's actual head SHA, base SHA, mergeability, ahead/behind status, changed-file list, and required CI contexts. CI from the old PR or an earlier head does not validate the replacement.
+
+### Required final conflict audit
+
+- Latest develop is an ancestor of the task branch; the PR targets develop.
+- Every conflict was resolved deliberately, with no conflict markers or blanket side selection.
+- The final PR diff contains only intended task scope; unrelated current-develop behavior and files remain intact.
+- Relevant docs, tests, critical-behavior evidence and roadmap are synchronized.
+- All required checks pass on the exact final head SHA. Leave the PR open for user review; never merge or enable auto-merge.

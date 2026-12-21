@@ -25,7 +25,7 @@ This is the entry point for Harvester-specific documentation. Repository-wide ru
 - [Repository Configuration Standard](../../../docs/engineering/CONFIGURATION_STANDARD.md) — shared ownership, validation, defaults, environment access, secrets and migration rules.
 - [Harvester README](../README.md) — setup, runtime, configuration and operational overview
 - [Harvester-hosted YouTube Manager integration](./youtube-manager-integration.md) — canonical ownership, identity/security, OAuth, per-comment submission and persistence contract
-- [Compact dual-store Ledger persistence](persistence/ledger.md) — independent SQLite/MongoDB projections, synchronization cursors, compact accounting read model and failure behavior.
+- [Ledger MongoDB persistence](persistence/ledger.md) — optional execution-history storage, synchronization cursors, accounting read model and failure behavior.
 - [Shared token specification generator](../README.md#generate-or-refresh-market-metadata) — retrieve and maintain exchange-derived market precision through `pnpm run config:symbol`; strategy pairs remain operator-owned
 - [Harvester agent instructions](../AGENTS.md) — task-relevant documentation review, domain constraints and concise communication
 - [Harvester roadmap](../ROADMAP.md) — current domain work and status
