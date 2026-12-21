@@ -179,8 +179,8 @@ function isSupportedSelection(
 
 function readAvailableSymbols(workspace: TradingConsoleWorkspace): readonly string[] {
   const markets = workspace.data["markets"]
-  if (typeof markets !== "object" || markets === null || !("data" in markets)
-    || !Array.isArray(markets.data)) {
+  if (typeof markets !== "object" || markets === null || !("ok" in markets)
+    || markets.ok !== true || !("data" in markets) || !Array.isArray(markets.data)) {
     return []
   }
   return markets.data.flatMap((market) =>
