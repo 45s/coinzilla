@@ -286,70 +286,118 @@ describe('TradingComponent', () => {
     expect(marketSelect.options.length).toBe(0);
   });
 
-  it('places broker and market configuration in a left sidebar beside the trading workspace', async () => {
-    const fixture = await createFixture();
+  it('keeps every position setting with broker selection in the configuration sidebar', async () => {
+    const fixture = await createFixture({
+      ...workspace,
+      data: {
+        ...workspace.data,
+        markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }] },
+      },
+    });
     const root = fixture.nativeElement as HTMLElement;
-    const layout = root.querySelector('.dashboard-grid');
-    const sidebar = layout?.querySelector(':scope > .configuration-panel');
-    const workspacePanel = layout?.querySelector(':scope > .trading-content');
+    const sidebar = root.querySelector('.configuration-panel') as HTMLElement;
+    const orderPanel = root.querySelector('.order-panel') as HTMLElement;
+    const selectors = sidebar.querySelector('.selectors') as HTMLElement;
+    const labels = Array.from(selectors.querySelectorAll('label')).map((label) => label.textContent ?? '');
+    const marketSelect = sidebar.querySelector('.market-selector select') as HTMLSelectElement;
 
-    expect(sidebar, 'The Trading page must render a dedicated configuration sidebar').not.toBeNull();
-    expect(workspacePanel, 'The Trading page must keep its operational content in a separate workspace').not.toBeNull();
-    if (!sidebar || !workspacePanel) return;
+    expect(sidebar, 'A dedicated left configuration panel must exist').not.toBeNull();
+    expect(labels.some((label) => label.includes('Broker')), 'Broker selection must remain in configuration').toBe(true);
+    expect(labels.some((label) => label.includes('Market type')), 'Market type must remain beside broker selection').toBe(true);
+    expect(labels.some((label) => label.includes('Market / Symbol')), 'The live market selector must be in configuration').toBe(true);
+    expect(labels.some((label) => label.includes('Order type')), 'Order type must be configured in the sidebar').toBe(true);
+    expect(labels.some((label) => label.includes('Quantity')), 'Position quantity must be configured in the sidebar').toBe(true);
+    expect(labels.some((label) => label.includes('Limit price')), 'Position price must be configured in the sidebar').toBe(true);
+    expect(labels.some((label) => label.includes('Time in force')), 'Time in force must be configured in the sidebar').toBe(true);
+    expect(marketSelect, 'The live market dropdown must exist inside the configuration panel').toBeTruthy();
+    if (!marketSelect) return;
+    expect(marketSelect.disabled, 'A loaded market catalog must leave the native dropdown enabled').toBe(false);
+    expect(Array.from(marketSelect.options).map((option) => option.value), 'Only live catalog symbols may be selectable')
+      .toEqual(['XAGUSDT', 'BTCUSDT']);
 
+    expect(orderPanel.querySelector('.segmented'), 'BUY/SELL controls must stay in the order-entry panel').not.toBeNull();
+    expect(orderPanel.querySelector('.prepare'), 'Order review must stay in the order-entry panel').not.toBeNull();
+    expect(orderPanel.querySelectorAll('label').length, 'Position settings must not be duplicated in order entry').toBe(0);
+    expect(orderPanel.querySelector('input, select'), 'Order entry must not contain position-setting inputs').toBeNull();
     expect(
-      sidebar.compareDocumentPosition(workspacePanel) & Node.DOCUMENT_POSITION_FOLLOWING,
-      'The configuration sidebar must precede the operational workspace in document order',
+      sidebar.compareDocumentPosition(orderPanel) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'Configuration must precede the operational order-entry workspace',
     ).toBeTruthy();
-    expect(
-      sidebar!.textContent,
-      'Broker and market selectors must be grouped in the left configuration sidebar',
-    ).toContain('Broker');
-    expect(
-      sidebar!.textContent,
-      'Market type must stay beside the broker selector',
-    ).toContain('Market type');
-    expect(
-      sidebar!.textContent,
-      'Market selection belongs in the manual order panel, not the configuration sidebar',
-    ).not.toContain('Market / Symbol');
-    expect(
-      sidebar!.querySelectorAll('select').length,
-      'Only broker and market type selectors belong in the configuration sidebar',
-    ).toBe(2);
-    expect(
-      workspacePanel!.querySelector('.market-selector select'),
-      'The non-editable market dropdown must be inside the manual order panel',
-    ).not.toBeNull();
-    const orderPanel = workspacePanel!.querySelector('.order-panel')!;
-    const marketSelector = orderPanel.querySelector('.market-selector')!;
-    const buySell = orderPanel.querySelector('.segmented')!;
-    const quantity = Array.from(orderPanel.querySelectorAll('label')).find((label) => label.textContent?.includes('Quantity'))!;
-    const price = Array.from(orderPanel.querySelectorAll('label')).find((label) => label.textContent?.includes('Limit price'))!;
-    const timeInForce = Array.from(orderPanel.querySelectorAll('label')).find((label) => label.textContent?.includes('Time in force'))!;
-    expect(buySell.compareDocumentPosition(marketSelector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(quantity.compareDocumentPosition(marketSelector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(price.compareDocumentPosition(marketSelector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(timeInForce.compareDocumentPosition(marketSelector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      sidebar!.querySelector('select')?.value,
-      'The broker selector must remain interactive inside the configuration sidebar',
-    ).toBe('bitunix');
-    expect(
-      workspacePanel!.querySelector('.status'),
-      'Exchange status must remain in the right operational workspace',
-    ).not.toBeNull();
-    expect(
-      workspacePanel!.querySelector('.order-panel'),
-      'Manual order entry must remain in the right operational workspace',
-    ).not.toBeNull();
-    expect(
-      workspacePanel!.querySelector('.data-panel'),
-      'Exchange snapshots must remain in the right operational workspace',
-    ).not.toBeNull();
-    expect(
-      workspacePanel!.querySelector('.debug'),
-      'Request and response diagnostics must remain in the right operational workspace',
-    ).not.toBeNull();
+  });
+
+  it('changes the selected market from the configuration panel and reloads its workspace', async () => {
+    const fixture = await createFixture({
+      ...workspace,
+      data: {
+        ...workspace.data,
+        markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }] },
+      },
+    });
+    const marketSelect = fixture.nativeElement.querySelector(
+      '.configuration-panel .market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
+    expect(marketSelect, 'The market dropdown must be rendered in configuration before selection').toBeTruthy();
+    if (!marketSelect) return;
+
+    marketSelect.value = 'BTCUSDT';
+    marketSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const request = http.expectOne(`${BASE}/workspace?symbol=BTCUSDT`);
+    expect(request.request.method, 'Changing the market must request the selected workspace').toBe('GET');
+    request.flush({
+      ok: true,
+      data: {
+        ...workspace,
+        symbol: 'BTCUSDT',
+        orderMutationState: 'RECONCILIATION_REQUIRED',
+        data: {
+          ...workspace.data,
+          markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }] },
+        },
+      },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    expect(marketSelect.value, 'The configuration dropdown must reflect the newly selected market').toBe('BTCUSDT');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.order-panel')?.textContent)
+      .toContain('BTCUSDT futures');
+  });
+
+  it('retains the last verified market catalog when a selected-market refresh fails', async () => {
+    const fixture = await createFixture({
+      ...workspace,
+      data: {
+        ...workspace.data,
+        markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }] },
+      },
+    });
+    const initialSelect = fixture.nativeElement.querySelector(
+      '.market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
+    expect(initialSelect, 'A successful workspace load must expose the native market dropdown').toBeTruthy();
+    if (!initialSelect) return;
+
+    initialSelect.value = 'BTCUSDT';
+    initialSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/workspace?symbol=BTCUSDT`).flush({
+      ok: false,
+      error: { message: 'Selected-market workspace refresh failed' },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    const marketSelect = fixture.nativeElement.querySelector(
+      '.market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
+    expect(marketSelect, 'A failed symbol refresh must not remove the configuration control').toBeTruthy();
+    if (!marketSelect) return;
+    expect(Array.from(marketSelect.options).map((option) => option.value),
+      'The last verified exchange catalog must remain available for recovery selection')
+      .toEqual(['XAGUSDT', 'BTCUSDT']);
+    expect(marketSelect.disabled, 'A retained catalog must allow the operator to select another market after a read failure')
+      .toBe(false);
   });
 });
