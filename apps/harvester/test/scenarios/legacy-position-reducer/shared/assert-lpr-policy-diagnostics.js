@@ -45,7 +45,10 @@ function assertBuyReadiness({ input } = {}) {
 
 function assertLprBuyPolicyInputValues({ input, expectedBranch } = {}) {
   assertBuyMarketAndSizing({ input })
-  assertBuyMarketRules({ input, expectedBranch })
+  assertBuyMarketRules({
+    input,
+    expectedBranch,
+  })
   assertBuyPositionContext({ input })
   assertBuyReadiness({ input })
 }
