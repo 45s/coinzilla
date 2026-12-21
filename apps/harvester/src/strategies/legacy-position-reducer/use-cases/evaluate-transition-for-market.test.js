@@ -220,11 +220,12 @@ nodeTest("records the exact route-dispatch reason when an LPR evaluation is skip
   assert.equal(result, conservativeResult,
     "A skipped LPR route must leave the Conservative result unchanged.")
   assert.deepEqual(loggerCalls, [{
-    message: "Harvester Legacy Position Reducer evaluation skipped",
+    message: "LPR_ORDER_TRACE evaluation.skipped",
     strategyId: "legacy-position-reducer",
     stage: "ROUTE_DISPATCH",
     symbol: "ADAUSDT",
     marketEventId: "market-event-skip-1",
+    outcome: "SKIPPED",
     reasonCode: "TRANSITION_EVALUATOR_UNAVAILABLE",
   }], "The route-dispatch skip must be visible with a stable reason and correlation ID.")
 })
@@ -294,7 +295,7 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
   })
 
   const completed = loggerCalls.find((event) =>
-    event.message === "Harvester Legacy Position Reducer evaluation completed")
+    event.message === "LPR_ORDER_TRACE evaluation.completed")
   assert.equal(completed.outcome, "DEFERRED")
   assert.equal(completed.reasonCode, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
     "The final gate reason must take precedence over the original BUY eligibility reason.")
@@ -327,7 +328,7 @@ nodeTest("classifies broker rejection and authorization denial outcomes in LPR d
     })
 
     const completed = loggerCalls.find((event) =>
-      event.message === "Harvester Legacy Position Reducer evaluation completed")
+      event.message === "LPR_ORDER_TRACE evaluation.completed")
     assert.equal(result.ok, true)
     assert.equal(completed.outcome, expectedOutcome)
   }
