@@ -529,7 +529,7 @@ test("requires cause-fixed acknowledgement before resolving Legacy Position Redu
 test("starts a fresh LPR STOP state without reading previous-session STOP facts when process recovery is disabled", async () => {
   let previousSessionReads = 0
   const operationalStateStore = {
-    append: async () => ({ ok: true, data: { durable: true } }),
+    append: async (fact) => ({ ok: true, data: { durable: true, record: { ...fact, data: { ...fact.data, blockerId: "current-session-lpr-stop" } } } }),
     readAll: async () => {
       previousSessionReads += 1
       throw new Error("Previous-session state must not be read for LPR STOP restoration")
