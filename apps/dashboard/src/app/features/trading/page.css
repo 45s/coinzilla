@@ -1,3 +1,7 @@
+:host {
+  display: block;
+}
+
 .trading-page {
   display: grid;
   gap: 16px;
@@ -31,7 +35,8 @@
 }
 
 .eyebrow,
-.panel-title small {
+.panel-title small,
+.configuration-heading small {
   color: var(--muted);
   font-size: 9px;
   font-weight: 800;
@@ -53,6 +58,74 @@
   font-size: 11px;
 }
 
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.configuration-panel,
+.panel {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.configuration-panel {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.configuration-heading {
+  display: grid;
+  gap: 5px;
+}
+
+.configuration-heading h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.selectors {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.selectors label,
+.order-panel label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.selectors label {
+  min-width: 0;
+}
+
+.selectors select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.selectors span,
+.hint {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.trading-content {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 14px;
+}
+
 .warning {
   display: grid;
   gap: 5px;
@@ -62,26 +135,6 @@
   background: #b65c4e18;
   color: #d88e82;
   font-size: 11px;
-}
-
-.selectors,
-.status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--panel);
-}
-
-.selectors label,
-.order-panel label {
-  display: grid;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 10px;
 }
 
 select,
@@ -95,14 +148,16 @@ input {
   font: inherit;
 }
 
-.selectors span,
-.hint {
-  color: var(--muted);
-  font-size: 10px;
-}
-
 .status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
 }
 
 .status div {
@@ -125,16 +180,8 @@ input {
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(360px, 1.15fr);
+  grid-template-columns: minmax(280px, 0.85fr) minmax(320px, 1.15fr);
   gap: 14px;
-}
-
-.panel {
-  min-width: 0;
-  padding: 15px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
 }
 
 .panel-title h2 {
@@ -258,8 +305,19 @@ input {
   font-size: 11px;
 }
 
-@media (max-width: 800px) {
+button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+@media (max-width: 1100px) {
   .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .dashboard-grid {
     grid-template-columns: 1fr;
   }
 
