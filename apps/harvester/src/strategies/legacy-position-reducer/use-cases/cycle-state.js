@@ -106,7 +106,7 @@ export function getLegacyPositionReducerMarketActiveOrders({
     }))
     .filter(({ ownership }) => {
       if (!ownership) {
-        return externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK
+        return externalOrdersPolicy !== EXTERNAL_ORDERS_POLICIES.IGNORE
       }
       return ownership.strategyId === StrategyId.LEGACY_POSITION_REDUCER
     })
