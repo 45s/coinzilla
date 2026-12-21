@@ -2210,7 +2210,7 @@ function createNoActionScenarioAssertions({ actual, expected } = {}) {
     })))
 }
 
-function createNoActionScenarioTrace({ input, marketResult, actual, assertions } = {}) {
+function createNoActionScenarioTrace({ input, marketResult, actual, assertions, scenarioContext } = {}) {
   return Object.freeze([
     Object.freeze({
       id: "input-1",
@@ -2238,6 +2238,13 @@ function createNoActionScenarioTrace({ input, marketResult, actual, assertions }
       label: "LPR dispatcher result from the production market event",
       source: "createLegacyPositionReducerRuntimeDispatch",
       outputs: actual,
+    }),
+    Object.freeze({
+      id: "diagnostics-1",
+      kind: "runtime-diagnostics",
+      label: "Sanitized LPR decision and admission traces emitted through WARN",
+      source: "DEBUG_LPR_SELL_ORDER",
+      outputs: summarizeLegacyPositionReducerEvaluationTrace({ scenarioContext }),
     }),
     Object.freeze({
       id: "assertions-1",
@@ -2300,6 +2307,7 @@ export async function executeLegacyPositionReducerHarvesterNoActionScenario({
       marketResult,
       actual,
       assertions,
+      scenarioContext,
     }),
     diagnostics: Object.freeze(passed ? [] : assertions.filter(({ passed: assertionPassed }) => !assertionPassed)),
     source: "production-harvester-runtime",
