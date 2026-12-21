@@ -112,6 +112,14 @@ export function createLegacyPositionReducerTransitionSnapshot({
   sellAdmissionBlocked,
   marketPaused,
   reconciliationComplete,
+  openOrdersReconciled,
+  blockingOpenOrdersPresent,
+  marketPriceFresh,
+  requiresReconciliation,
+  safetyHaltRequired,
+  accountingFailed,
+  reconciliationBlockers,
+  readinessBlockers,
   reservationOperations,
 }) {
   const market = marketMetadata?.market
@@ -153,6 +161,14 @@ export function createLegacyPositionReducerTransitionSnapshot({
     ...createSellAdmissionSnapshotFlag({ sellAdmissionBlocked }),
     marketPaused,
     reconciliationComplete,
+    openOrdersReconciled,
+    blockingOpenOrdersPresent,
+    marketPriceFresh,
+    requiresReconciliation,
+    safetyHaltRequired,
+    accountingFailed,
+    reconciliationBlockers: Object.freeze([...(reconciliationBlockers ?? [])]),
+    readinessBlockers: Object.freeze([...(readinessBlockers ?? [])]),
     lastBuyPrice: calculateLegacyPositionReducerBuyExecutionVwap({ execution: state.legacyPositionReducerBuyExecutionByCycle.get(cycleState.cycleId) }),
   })
 }
