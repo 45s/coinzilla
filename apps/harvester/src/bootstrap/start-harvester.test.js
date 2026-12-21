@@ -17,6 +17,10 @@ import {
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createLedgerHistoryRepositories } from "../ledger/infrastructure/ledger-history-repositories.js"
+import { createLedgerExecutionRepository } from "../ledger/infrastructure/ledger-execution-repository.js"
+import { createLedgerStoreCoordinator } from "../ledger/infrastructure/ledger-store-coordinator.js"
+import { createLedgerSynchronization } from "../ledger/use-cases/synchronize-ledger.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
@@ -220,12 +224,6 @@ function createLegacyPositionReducerStartupConfig({
     },
   }
 }
-function createSkippedLprEvaluator() {
-  return async () => ({
-    ok: true,
-    data: { skipped: true },
-  })
-}
 
 test("composes the default market-price error handler with resolved LPR ownership", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
@@ -270,6 +268,44 @@ test("composes the default market-price error handler with resolved LPR ownershi
   }
 })
 
+function createStartupHealthRecordLogger(healthRecords) {
+  const record = (entry) => healthRecords.push(entry)
+  return {
+    debug: record,
+    info: record,
+    warn: record,
+    error: record,
+    system: record,
+  }
+}
+
+function createBrokerConnectionFailureOptions({ broker, store, healthRecords } = {}) {
+  return {
+    loadConfig: async () => createLegacyPositionReducerStartupConfig(),
+    env: binanceEnv,
+    brokerAdapterFactory: () => broker,
+    operationalStateStore: store,
+    executionSymbols: ["LINEAUSDT"],
+    executionRoutes: [{
+      strategyId: "legacy-position-reducer",
+      symbol: "LINEAUSDT",
+    }],
+    marketDataSymbols: ["LINEAUSDT"],
+    logger: createStartupHealthRecordLogger(healthRecords),
+  }
+}
+
+function assertBrokerConnectionFailureWasLogged(healthRecords) {
+  assert.ok(
+    healthRecords.some((record) => record.code === "BROKER_NOT_CONNECTED"),
+    "The startup audit must log a specific broker connection failure before aborting.",
+  )
+  assert.ok(
+    healthRecords.some((record) => record.message?.includes("Startup Preflight Summary")),
+    "The startup audit must log its terminal summary when broker connection fails.",
+  )
+}
+
 test("reports broker connection failure before rethrowing the original startup error", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const broker = createRsOnlyStartupBroker({ calls: [] })
@@ -280,41 +316,21 @@ test("reports broker connection failure before rethrowing the original startup e
   const healthRecords = []
   try {
     await assert.rejects(
-      startHarvesterForTest({
-        loadConfig: async () => createLegacyPositionReducerStartupConfig(),
-        env: binanceEnv,
-        brokerAdapterFactory: () => broker,
-        operationalStateStore: store,
-        executionSymbols: ["LINEAUSDT"],
-        executionRoutes: [{
-          strategyId: "legacy-position-reducer",
-          symbol: "LINEAUSDT",
-        }],
-        marketDataSymbols: ["LINEAUSDT"],
-        logger: {
-          debug: (record) => healthRecords.push(record),
-          info: (record) => healthRecords.push(record),
-          warn: (record) => healthRecords.push(record),
-          error: (record) => healthRecords.push(record),
-          system: (record) => healthRecords.push(record),
-        },
-      }),
+      startHarvesterForTest(createBrokerConnectionFailureOptions({
+        broker,
+        store,
+        healthRecords,
+      })),
       (error) => error === connectionFailure,
     )
-    assert.ok(
-      healthRecords.some((record) => record.code === "BROKER_NOT_CONNECTED"),
-      "The startup audit must log a specific broker connection failure before aborting.",
-    )
-    assert.ok(
-      healthRecords.some((record) => record.message?.includes("Startup Preflight Summary")),
-      "The startup audit must log its terminal summary when broker connection fails.",
-    )
+    assertBrokerConnectionFailureWasLogged(healthRecords)
   } finally {
-    await rm(directory, { recursive: true,
-force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
-
 
 test("retains CG and LPR execution routes and subscriptions when process recovery is disabled", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
@@ -408,7 +424,10 @@ test("starts a fresh current-process trading session when process recovery is di
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: { skipped: true },
+      }),
       logger: {
         info: (record) => startupLogs.push(record),
         error() {},
@@ -568,7 +587,12 @@ test("starts an LPR-only provider account without a Conservative execution route
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          skipped: true,
+        },
+      }),
       logger: {
         info() {},
         error() {},
@@ -609,7 +633,12 @@ test("keeps startup incomplete and the user-data gate closed until deferred mark
       }],
       marketDataSymbols: ["LINEAUSDT"],
       deferMarketDataStart: true,
-      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+            skipped: true,
+          },
+      }),
       logger: { info() {},
 error() {} },
     })
@@ -658,7 +687,10 @@ test("starts market-owned volatility history for an LPR-only market when market 
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: { skipped: true },
+      }),
       logger: {
         info() {},
         error() {},
@@ -2191,6 +2223,7 @@ test("emits per-execution debug audit records with commission and before/after a
 // Preserve both independent TRADING_MODE startup regressions.
 
 function configureStartupHistoryBroker({ broker, calls }) {
+  broker.capabilities = createBinanceCapabilities()
   broker.getCanonicalOrderHistory = async ({ symbol, orderId }) => {
     calls.push(`history:orders:${symbol}:${orderId}`)
     return {
@@ -2198,8 +2231,8 @@ function configureStartupHistoryBroker({ broker, calls }) {
       data: [],
     }
   }
-  broker.getFills = async ({ symbol, fromId }) => {
-    calls.push(`history:fills:${symbol}:${fromId}`)
+  broker.getFills = async ({ symbol, fromId, startTime }) => {
+    calls.push(`history:fills:${symbol}:${fromId ?? startTime ?? 0}`)
     return {
       ok: true,
       data: [],
@@ -2207,25 +2240,87 @@ function configureStartupHistoryBroker({ broker, calls }) {
   }
 }
 
-function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
+function createFakeLedgerDatabase() {
+  const collections = new Map()
+  function recordsFor(collection) {
+    if (!collections.has(collection)) {
+      collections.set(collection, new Map())
+    }
+    return collections.get(collection)
+  }
   return {
-    orderRepository: {
-      upsertHistorical: async (record) => persistedOrders.push(record),
-      findByExchangeOrderIdentity: async () => null,
-      getOldestPendingOrderId: async () => null,
+    async create({ collection, record }) {
+      const records = recordsFor(collection)
+      if (records.has(record.id)) {
+        const error = new Error("Duplicate record")
+        error.code = "DB_RECORD_CONFLICT"
+        throw error
+      }
+      records.set(record.id, structuredClone(record))
+      return structuredClone(record)
     },
-    fillRepository: {
-      upsert: async (input) => persistedFills.push(input),
+    async readOne({ collection, id }) {
+      const record = recordsFor(collection).get(id)
+      return record === undefined ? null : structuredClone(record)
     },
-    historySyncCursorRepository: {
-      get: async () => ({
-        lastOrderId: null,
-        lastTradeId: null,
-      }),
-      saveOrderCursor: async () => {},
-      saveTradeCursor: async () => {},
-      beginHistoryReconciliation: async () => {},
-      markHistoryReconciled: async () => {},
+    async readMany({ collection, query = {} }) {
+      let records = [...recordsFor(collection).values()]
+      for (const [field, value] of Object.entries(query.filter ?? {})) {
+        records = records.filter((record) => record[field] === value)
+      }
+      return records.map((record) => structuredClone(record))
+    },
+    async update({ collection, id, changes }) {
+      const records = recordsFor(collection)
+      const current = records.get(id)
+      if (!current) {
+        return null
+      }
+      const updated = {
+        ...current,
+        ...structuredClone(changes),
+        id,
+      }
+      records.set(id, updated)
+      return structuredClone(updated)
+    },
+    async delete({ collection, id }) {
+      return recordsFor(collection).delete(id)
+    },
+    collections,
+  }
+}
+
+function createStartupLedgerPersistence({ database, failOrderCursorForSymbol } = {}) {
+  const repositories = createLedgerHistoryRepositories({ database })
+  let failedOrderCursorWriteCount = 0
+  const cursorRepository = {
+    ...repositories.cursorRepository,
+    async saveOrderCursor(input) {
+      if (input.symbol === failOrderCursorForSymbol) {
+        failedOrderCursorWriteCount += 1
+        if (failedOrderCursorWriteCount === 2) {
+          const error = new Error("simulated cursor write failure")
+          error.code = "HARVESTER_HISTORY_CURSOR_WRITE_FAILED"
+          throw error
+        }
+      }
+      return repositories.cursorRepository.saveOrderCursor(input)
+    },
+  }
+  return {
+    available: true,
+    databaseName: "startup-ledger",
+    positionRepository: repositories.positionRepository,
+    orderRepository: repositories.orderRepository,
+    cursorRepository,
+    executionRepository: createLedgerExecutionRepository({ database }),
+    async getStorageStatus() {
+      return {
+        state: "connected",
+        configured: true,
+        provider: "mongodb",
+      }
     },
   }
 }
@@ -2275,36 +2370,26 @@ function createHistoryCursorFailureFixture({ calls } = {}) {
       data: symbol === "BTCUSDT" ? [historicalOrder] : [],
     }
   }
-  const persistedOrders = []
-  const persistedFills = []
-  const orderHistoryPersistence = createStartupHistoryPersistence({
-    persistedOrders,
-    persistedFills,
+  const database = createFakeLedgerDatabase()
+  const ledgerPersistence = createStartupLedgerPersistence({
+    database,
+    failOrderCursorForSymbol: "BTCUSDT",
   })
-  const cursorError = new Error("simulated cursor write failure")
-  cursorError.code = "HARVESTER_HISTORY_CURSOR_WRITE_FAILED"
-  orderHistoryPersistence.historySyncCursorRepository.saveOrderCursor = async ({ symbol }) => {
-    if (symbol === "BTCUSDT") {
-      throw cursorError
-    }
-  }
   return {
     broker,
-    orderHistoryPersistence,
-    persistedOrders,
-    persistedFills,
+    database,
+    ledgerPersistence,
   }
 }
 
 function assertHistoryCursorFailureDiagnostics({
   errors,
   runtime,
-  persistedOrders,
-  persistedFills,
+  database,
   calls,
 } = {}) {
   const failure = errors.find((entry) =>
-    entry.message === "Exchange history synchronization failed; historical coverage is incomplete")
+    entry.message === "Broker history synchronization failed; compact Ledger coverage is incomplete")
   assert.ok(failure, "A failed startup cursor write must emit an actionable history-sync error.")
   assert.equal(failure.errorName, "AccountHistorySynchronizationError", "The aggregate startup error type must be stable.")
   assert.equal(failure.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED", "The aggregate startup error code must be stable.")
@@ -2315,11 +2400,11 @@ function assertHistoryCursorFailureDiagnostics({
   assert.equal(failure.historyDiagnostics.orderPagesChecked, 2, "Both configured markets must receive an order-history request.")
   assert.equal(failure.historyDiagnostics.ordersObserved, 1, "The failed market order must be counted as observed.")
   assert.equal(failure.historyDiagnostics.ordersPersisted, 1, "The persisted order must remain visible after cursor failure.")
-  assert.equal(failure.historyDiagnostics.fillPagesChecked, 1, "The failed order page must fetch its order-scoped fills before the order checkpoint can advance.")
+  assert.equal(failure.historyDiagnostics.fillPagesChecked, 2, "Trade-history pagination must scan both configured markets independently of order-page results.")
   assert.equal(failure.historyDiagnostics.failureCount, 1, "The aggregate must contain exactly the failed market.")
   assert.deepEqual(failure.historyDiagnostics.marketsAttempted, ["BTCUSDT", "ETHUSDT"], "Diagnostics must preserve the configured market attempt order.")
-  assert.deepEqual(failure.historyDiagnostics.orderMarketsQueried, ["ETHUSDT"], "Only the later market may complete order history.")
-  assert.deepEqual(failure.historyDiagnostics.fillMarketsQueried, ["ETHUSDT"], "The later market must complete fill history independently.")
+  assert.deepEqual(failure.historyDiagnostics.orderMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Order-page completion must remain visible when the final cursor commit fails.")
+  assert.deepEqual(failure.historyDiagnostics.fillMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Fill-page completion must remain visible when the final cursor commit fails.")
   assert.deepEqual(failure.historyDiagnostics.marketsQueried, ["ETHUSDT"], "Only fully synchronized markets may be marked queried.")
   assert.deepEqual(failure.historyDiagnostics.marketsFailed, ["BTCUSDT"], "The cursor failure must remain attributed to BTCUSDT.")
   assert.equal(failure.historyDiagnostics.failures[0].market, "BTCUSDT", "The record-level failure must identify its market.")
@@ -2328,10 +2413,10 @@ function assertHistoryCursorFailureDiagnostics({
   assert.equal(failure.historyDiagnostics.failures[0].lastPersistedOrderId, "100", "Diagnostics must retain the last persisted order ID.")
   assert.equal(failure.historyDiagnostics.historyPagesComplete, false, "Any market failure must keep overall history incomplete.")
   assert.equal(runtime.tradingEnabled, true, "A history-projection failure must remain visible without becoming trading-state authority.")
-  assert.equal(persistedOrders.length, 1, "The page's order must remain persisted when only cursor advancement fails.")
-  assert.equal(persistedFills.length, 0, "Fill history must not start after the order cursor write fails.")
+  assert.equal(database.collections.get("ledger_orders")?.size ?? 0, 1, "The page's order must remain persisted when only cursor advancement fails.")
+  assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0, "Compact Ledger synchronization must not create permanent per-fill records.")
   assert.equal(calls.includes("history:fills:BTCUSDT:0"), true, "The failed market's order fills must be reconciled before the order checkpoint write.")
-  assert.equal(calls.includes("history:fills:ETHUSDT:0"), false, "A market with no orders must not issue an unscoped fill-history query.")
+  assert.equal(calls.includes("history:fills:ETHUSDT:0"), true, "A configured market with an empty order page must still receive an independent fill-history scan.")
 }
 
 test("logs partial startup history diagnostics when an order cursor write fails", async () => {
@@ -2341,14 +2426,21 @@ test("logs partial startup history diagnostics when an order cursor write fails"
   const fixture = createHistoryCursorFailureFixture({ calls })
   const errors = []
   const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
+    loadConfig: async () => ({
+      ...appConfig,
+      executionSymbols: [],
+      marketSymbols: ["BTCUSDT", "ETHUSDT"],
+    }),
     env: binanceEnv,
     providerIdentity: {
       providerInstanceId: "binanceTestnet",
       providerType: "binance",
       accountId: "binance-primary",
     },
-    orderHistoryPersistence: fixture.orderHistoryPersistence,
+    ledgerPersistence: fixture.ledgerPersistence,
+    requiredLedgerStores: ["mongodb"],
+    createLedgerStoreCoordinator,
+    createLedgerSynchronization,
     brokerAdapterFactory: () => fixture.broker,
     logger: {
       info() {},
@@ -2361,8 +2453,7 @@ test("logs partial startup history diagnostics when an order cursor write fails"
     assertHistoryCursorFailureDiagnostics({
       errors,
       runtime,
-      persistedOrders: fixture.persistedOrders,
-      persistedFills: fixture.persistedFills,
+      database: fixture.database,
       calls,
     })
   } finally {
@@ -2510,7 +2601,10 @@ test("rejects an unprojectable account-blocker ledger before broker connection f
           },
         ],
         marketDataSymbols: ["LINEAUSDT"],
-        evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
+        evaluateLegacyPositionReducerTransition: async () => ({
+          ok: true,
+          data: { skipped: true },
+        }),
       },
       errorPattern: /Safety-blocker fact is outside an active process session/i,
     },
@@ -2585,7 +2679,10 @@ async function startHarvesterWithGenericUserDataAccountBlocker({
       symbol: "LINEAUSDT",
     }],
     marketDataSymbols: ["LINEAUSDT"],
-    evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
+    evaluateLegacyPositionReducerTransition: async () => ({
+      ok: true,
+      data: { skipped: true },
+    }),
     logger: {
       info() {},
       error() {},
@@ -2641,7 +2738,10 @@ test("allows only an observation-only restart after account resolution and verif
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: { skipped: true },
+      }),
       logger: {
         info() {},
         error() {},
@@ -2835,7 +2935,10 @@ test("keeps startup account-history synchronization independent of recovery swit
       providerType: "binance",
       accountId: "binance-primary",
     },
-    orderHistoryPersistence: fixture.orderHistoryPersistence,
+    ledgerPersistence: fixture.ledgerPersistence,
+    requiredLedgerStores: ["mongodb"],
+    createLedgerStoreCoordinator,
+    createLedgerSynchronization,
     brokerAdapterFactory: () => fixture.broker,
     logger: {
       info() {},
@@ -2846,8 +2949,8 @@ test("keeps startup account-history synchronization independent of recovery swit
 
   try {
     assert.equal(calls.includes("history:orders:BTCUSDT:0"), true, "The Operational State Store and process-restart strategy switches must not suppress account-history synchronization.")
-    assert.equal(fixture.persistedOrders.length, 1, "Historical orders must still be projected when local history persistence is injected.")
-    assert.equal(fixture.persistedFills.length, 0, "The failed order cursor checkpoint must still prevent fill-history advancement.")
+    assert.equal(fixture.database.collections.get("ledger_orders")?.size ?? 0, 1, "Historical orders must still be projected into compact Ledger storage.")
+    assert.equal(fixture.database.collections.get("ledger_executions")?.size ?? 0, 0, "Startup history synchronization must not create permanent per-fill records.")
   } finally {
     await runtime.stop()
   }

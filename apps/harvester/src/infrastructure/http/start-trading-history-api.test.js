@@ -7,12 +7,16 @@ import { EventBus } from "@coinzilla/event-bus"
 import {
   Asset,
   CanonicalOrder,
+  Commission,
+  Fill,
   Market,
   Money,
   Quantity,
 } from "@coinzilla/entities"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { createLedgerExecutionRepository } from "../../ledger/infrastructure/ledger-execution-repository.js"
+import { createLedgerHistoryRepositories } from "../../ledger/infrastructure/ledger-history-repositories.js"
+import { createLedgerPositionRepository } from "../../ledger/infrastructure/ledger-position-repository.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 
@@ -781,10 +785,15 @@ test("starts the runtime API without relational history persistence and marks hi
 function createEmptyLedgerPersistence() {
   return {
     available: true,
-    executionRepository: {
-      async upsertExecution() {
-        return { inserted: true }
+    positionRepository: {
+      async applyFillPage() {},
+      async beginRebuild() {},
+      async completeRebuild() {},
+      async listPositions() {
+        return []
       },
+    },
+    executionRepository: {
       async saveSyncStatus({ status }) {
         return status
       },
@@ -803,12 +812,27 @@ function createEmptyLedgerPersistence() {
       async getOldestPendingOrderId() {
         return null
       },
+      async listPendingOrders() {
+        return []
+      },
+      async applyFillPage() {
+        return { ordersUpdated: 0,
+fillsReconciled: 0 }
+      },
+      async canRemoveReconciledTerminalOrder() {
+        return true
+      },
+      async removeReconciledTerminalOrder() {
+        return true
+      },
     },
     cursorRepository: {
       async get() {
         return {
           lastOrderId: null,
           lastTradeId: null,
+          lastExecutedAt: null,
+          reconciliationVersion: null,
         }
       },
       async saveOrderCursor() {},
@@ -881,6 +905,7 @@ function createMemoryLedgerDatabase() {
     return collections.get(collection)
   }
   return {
+    collections,
     async create({ collection, record }) {
       const records = recordsFor(collection)
       if (records.has(record.id)) {
@@ -915,10 +940,13 @@ function createMemoryLedgerDatabase() {
       records.set(id, record)
       return structuredClone(record)
     },
+    async delete({ collection, id }) {
+      return recordsFor(collection).delete(id)
+    },
   }
 }
 
-function createLiveLedgerRuntime({ market }) {
+function createLiveLedgerRuntime({ market, broker }) {
   return {
     accountRuntimes: [{
       tradingMode: "testnet",
@@ -927,6 +955,7 @@ function createLiveLedgerRuntime({ market }) {
       accountId: "binance-primary",
       executionSymbols: ["DOGEUSDT"],
       getMarketMetadata: () => ({ market }),
+      getBrokerHistoryReader: () => broker,
     }],
   }
 }
@@ -938,7 +967,7 @@ function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
     data: {
       fillId: `binance:DOGEUSDT:${tradeId}`,
       tradeId,
-      brokerOrderId: "order-9",
+      brokerOrderId: "9",
       clientOrderId: "client-9",
       providerType: "binance",
       providerInstanceId: "binance-testnet-primary",
@@ -965,7 +994,56 @@ function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
   }
 }
 
-async function startLiveFillLedgerApi({ eventBus, database, onServerInput }) {
+function createLiveHistoryBroker({ market }) {
+  const feeAsset = new Asset({ id: "asset:BNB",
+code: "BNB" })
+  const fills = ["17", "18"].map((tradeId) => new Fill({
+    tradeId,
+    brokerOrderId: "9",
+    clientOrderId: "client-9",
+    market,
+    side: "BUY",
+    price: new Money({ amount: "0.125",
+asset: market.quoteAsset }),
+    quantity: new Quantity({ amount: "10",
+asset: market.baseAsset }),
+    quoteQuantity: new Money({ amount: "1.25",
+asset: market.quoteAsset }),
+    liquidityRole: "TAKER",
+    executedAt: 1_795_000_000_000,
+    commissions: [new Commission({
+      amount: new Money({ amount: "0.01",
+asset: feeAsset }),
+      quoteValue: new Money({ amount: "0.001",
+asset: market.quoteAsset }),
+    })],
+    commissionStatus: "COMPLETE",
+  }))
+  return {
+    async getCanonicalOrderHistory() {
+      return { ok: true,
+data: [] }
+    },
+    async getOpenOrders() {
+      return { ok: true,
+data: [] }
+    },
+    async getCanonicalOrder() {
+      return { ok: true,
+data: null }
+    },
+    async getFills({ fromId, limit }) {
+      return {
+        ok: true,
+        data: fills.filter((fill) =>
+          fromId === undefined || BigInt(fill.tradeId) >= BigInt(fromId))
+          .slice(0, limit),
+      }
+    },
+  }
+}
+
+async function startLiveFillLedgerApi({ eventBus, database, onServerInput, broker }) {
   const canonicalMarket = new Market({
     venue: "binance",
     symbol: "DOGEUSDT",
@@ -979,6 +1057,10 @@ async function startLiveFillLedgerApi({ eventBus, database, onServerInput }) {
     }),
   })
   const persistence = createEmptyLedgerPersistence()
+  const historyRepositories = createLedgerHistoryRepositories({ database })
+  persistence.positionRepository = createLedgerPositionRepository({ database })
+  persistence.orderRepository = historyRepositories.orderRepository
+  persistence.cursorRepository = historyRepositories.cursorRepository
   persistence.executionRepository = createLedgerExecutionRepository({ database })
   return startTradingHistoryApi({
     database: createDatabase(),
@@ -986,6 +1068,7 @@ async function startLiveFillLedgerApi({ eventBus, database, onServerInput }) {
     ledgerPersistence: persistence,
     runtime: createLiveLedgerRuntime({
       market: canonicalMarket,
+      broker,
     }),
     env: {
       TRADING_MODE: "testnet",
@@ -1008,13 +1091,50 @@ async function startLiveFillLedgerApi({ eventBus, database, onServerInput }) {
   })
 }
 
-test("persists each broker-confirmed live fill to the MongoDB Ledger without waiting on trading accounting", async () => {
+async function waitForLedgerSynchronization({ ledger } = {}) {
+  let synchronizationStatuses = await ledger.getSynchronizationStatuses()
+  for (let attempt = 0; attempt < 500 && !synchronizationStatuses.some(({ status }) =>
+    status?.status === "completed" || status?.status === "failed"); attempt += 1) {
+    await delay(10)
+    synchronizationStatuses = await ledger.getSynchronizationStatuses()
+  }
+  return {
+    status: synchronizationStatuses[0]?.status,
+    synchronizationStatuses,
+  }
+}
+
+function assertCompactLedgerSnapshot({ snapshot, database } = {}) {
+  assert.equal(snapshot.executions.length, 0,
+    "Live fill events must never create permanent per-fill Ledger records.")
+  assert.equal(snapshot.marketSummaries.length, 1)
+  assert.equal(snapshot.marketSummaries[0].totalBoughtQuantity, "20")
+  assert.equal(snapshot.marketSummaries[0].remainingQuantity, "20")
+  assert.equal(snapshot.marketSummaries[0].remainingCostBasis, "2.502")
+  assert.equal(snapshot.positions.length, 1)
+  assert.equal(snapshot.positions[0].remainingQuantity, "20")
+  assert.equal(snapshot.positions[0].remainingCostBasis, "2.502")
+  assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0,
+    "The legacy per-fill collection must remain untouched by compact synchronization.")
+}
+
+test("live fill events trigger canonical broker-history sync without permanent per-fill Ledger records", async () => {
   const eventBus = new EventBus()
   const database = createMemoryLedgerDatabase()
+  const canonicalMarket = new Market({
+    venue: "binance",
+    symbol: "DOGEUSDT",
+    baseAsset: new Asset({ id: "asset:DOGE",
+code: "DOGE" }),
+    quoteAsset: new Asset({ id: "asset:USDT",
+code: "USDT" }),
+  })
+  const broker = createLiveHistoryBroker({ market: canonicalMarket })
   let serverInput
   const service = await startLiveFillLedgerApi({
     eventBus,
     database,
+    broker,
     onServerInput: (input) => {
       serverInput = input
     },
@@ -1023,23 +1143,24 @@ test("persists each broker-confirmed live fill to the MongoDB Ledger without wai
   try {
     const first = eventBus.publish(createLiveFillEvent())
     const replay = eventBus.publish(createLiveFillEvent())
-    const second = eventBus.publish(createLiveFillEvent({ tradeId: "trade-18" }))
+    const second = eventBus.publish(createLiveFillEvent({ tradeId: "18" }))
     assert.equal(first.ok, true)
     assert.equal(replay.ok, true)
     assert.equal(second.ok, true)
     await eventBus.flush()
+    const { status, synchronizationStatuses } = await waitForLedgerSynchronization({
+      ledger: serverInput.ledger,
+    })
+    assert.equal(
+      status?.status,
+      "completed",
+      `Live-fill history synchronization must complete successfully: ${JSON.stringify(synchronizationStatuses)}`,
+    )
     const snapshot = await serverInput.ledger.getSnapshot()
-    assert.equal(snapshot.executions.length, 2,
-      "Every confirmed partial fill must be stored as a distinct MongoDB Ledger execution.")
-    assert.equal(snapshot.marketSummaries.length, 1)
-    assert.equal(snapshot.marketSummaries[0].totalBoughtQuantity, "20")
-    assert.equal(snapshot.marketSummaries[0].remainingQuantity, "20")
-    assert.equal(snapshot.marketSummaries[0].remainingCostBasis, "2.502")
-    assert.equal(snapshot.positions.length, 1)
-    assert.equal(snapshot.positions[0].remainingQuantity, "20")
-    assert.equal(snapshot.positions[0].remainingCostBasis, "2.502")
-    assert.equal(snapshot.executions[0].commissions[0].amount.amount, "0.01")
-    assert.equal(snapshot.executions[0].commissions[0].quoteValue.amount, "0.001")
+    assertCompactLedgerSnapshot({
+      snapshot,
+      database,
+    })
   } finally {
     await service.close()
     await eventBus.close()
@@ -1106,6 +1227,14 @@ function createStartupSyncBroker() {
     resolveRunning = resolveGate
   })
   const broker = {
+    async getOpenOrders() {
+      return { ok: true,
+data: [] }
+    },
+    async getCanonicalOrder() {
+      return { ok: true,
+data: null }
+    },
     async getCanonicalOrderHistory() {
       return {
         ok: true,
@@ -1145,6 +1274,7 @@ function createStartupSyncPersistence({ onCompleted } = {}) {
       environment,
       providerIdentity,
     })) ?? null
+  persistence.getTestStatuses = () => [...statuses.values()]
   return persistence
 }
 
@@ -1158,6 +1288,7 @@ async function createStartupLedgerSyncFixture() {
   const persistence = createStartupSyncPersistence({
     onCompleted: resolveCompleted,
   })
+  const logs = []
   let serverInput
   const service = await startTradingHistoryApi({
     database: createDatabase(),
@@ -1170,6 +1301,7 @@ async function createStartupLedgerSyncFixture() {
         providerInstanceId: "binance-testnet-primary",
         accountId: "binance-primary",
         executionSymbols: ["DOGEUSDT"],
+        getMarketMetadata: () => ({ market: createStartupHistoryOrder().market }),
         getBrokerHistoryReader: () => broker,
       }],
     },
@@ -1179,7 +1311,7 @@ async function createStartupLedgerSyncFixture() {
     logger: {
       info() {},
       warn() {},
-      error() {},
+      error: (entry) => logs.push(entry),
     },
     startServer: async (input) => {
       serverInput = input
@@ -1200,6 +1332,8 @@ async function createStartupLedgerSyncFixture() {
     completed,
     fillRequests,
     releaseHistoryPage,
+    persistence,
+    logs,
   }
 }
 
@@ -1208,8 +1342,13 @@ test("automatically synchronizes MongoDB Ledger history during API startup and s
   try {
     await Promise.race([
       fixture.running,
-      delay(2_000).then(() => {
-        throw new Error("Startup did not begin the configured account's Ledger history synchronization")
+      delay(2_000).then(async () => {
+        const statuses = await fixture.serverInput.ledger.getSynchronizationStatuses()
+        throw new Error(`Startup did not begin the configured account's Ledger history synchronization: ${JSON.stringify({
+          statuses,
+          persistedStatuses: fixture.persistence.getTestStatuses(),
+          logs: fixture.logs,
+        })}`)
       }),
     ])
     assert.equal(fixture.fillRequests(), 1, "Harvester startup must automatically start one broker trade-history scan for the configured account.")
@@ -1244,7 +1383,6 @@ test("keeps Harvester API startup available when YouTube pairing is not configur
     await eventBus.close()
   }
 })
-
 
 test("keeps Harvester API startup available when its independent YouTube SQLite database cannot initialize", async () => {
   const eventBus = new EventBus()
@@ -1290,3 +1428,4 @@ test("keeps Harvester API startup available when its independent YouTube SQLite 
     await eventBus.close()
   }
 })
+
