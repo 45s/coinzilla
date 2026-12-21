@@ -1,10 +1,17 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
+  traceAuthorizationInput,
+  traceAuthorizationOutput,
   traceBuyPolicyInput,
   traceBuyPolicyOutput,
   traceSellPolicyInput,
+  traceSellPolicyOutput,
+  traceSubmissionInvoke,
+  traceSubmissionResult,
   traceTransitionError,
+  traceTransitionInput,
+  traceTransitionStart,
 } from "./transition-diagnostic-tracing.js"
 
 function createTraceLogger() {
@@ -166,4 +173,111 @@ test("logs the original transition error identity, message and stack", () => {
     "The transition trace must retain the original cause message.")
   assert.ok(failure.stack,
     "The transition trace must retain the original error stack when safe.")
+})
+
+
+test("traces authorization and submission inputs and results", () => {
+  const { logger, records } = createTraceLogger()
+  const action = {
+    strategyId: "legacy-position-reducer",
+    side: "BUY",
+    purpose: "RECOVERY_BUY",
+    quantity: "5",
+    price: "12.2",
+    positionId: "position-1",
+    cycleId: "cycle-1",
+  }
+  traceAuthorizationInput({
+    logger,
+    input: tracingBuyInput,
+    action,
+    lifecycleDecision: { outcome: "SUBMIT", reasonCode: "ELIGIBLE" },
+  })
+  traceAuthorizationOutput({
+    logger,
+    input: tracingBuyInput,
+    authorization: {
+      ok: false,
+      errors: [new Error("Authorization denied")],
+      reasonCode: "DENIED",
+    },
+  })
+  traceSubmissionInvoke({
+    logger,
+    input: tracingBuyInput,
+    action,
+  })
+  traceSubmissionResult({
+    logger,
+    input: tracingBuyInput,
+    action,
+    submission: {
+      ok: false,
+      errors: [new Error("Broker rejected order")],
+      data: { reasonCode: "BROKER_REJECTED" },
+    },
+  })
+
+  const messages = records.map((record) => record.message)
+  assert.ok(messages.includes("LPR_ORDER_TRACE authorization.input"))
+  assert.ok(messages.includes("LPR_ORDER_TRACE authorization.output"))
+  assert.ok(messages.includes("LPR_ORDER_TRACE submission.invoke"))
+  assert.ok(messages.includes("LPR_ORDER_TRACE submission.result"))
+})
+
+test("traces the SELL policy output and selected SELL branch", () => {
+  const { logger, records } = createTraceLogger()
+  traceSellPolicyOutput({
+    logger,
+    input: tracingBuyInput,
+    sellDecision: {
+      decision: {
+        outcome: "SUBMIT",
+        reasonCode: "RECOVERY_SELL_ELIGIBLE",
+        explanation: "Profitable recovery SELL is eligible.",
+      },
+      orderIntent: {
+        side: "SELL",
+        type: "LIMIT_MAKER",
+        quantity: "2",
+        plan: { price: "13" },
+      },
+      action: {
+        side: "SELL",
+        purpose: "RECOVERY_SELL",
+        quantity: "2",
+        price: "13",
+        positionId: "position-1",
+        cycleId: "cycle-1",
+      },
+    },
+  })
+
+  const output = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.output")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.branch")
+  assert.equal(output.orderIntent.plannedPrice, "13")
+  assert.equal(branch.branch, "ELIGIBLE_SELL")
+  assert.equal(branch.reasonCode, "RECOVERY_SELL_ELIGIBLE")
+})
+
+test("traces full transition input and transition start facts", () => {
+  const { logger, records } = createTraceLogger()
+  traceTransitionInput({
+    logger,
+    input: tracingBuyInput,
+  })
+  traceTransitionStart({
+    logger,
+    input: tracingBuyInput,
+  })
+
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.input")
+  const start = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.start")
+  assert.equal(input.marketMetadata.marketId, "binance:ZROUSDT")
+  assert.equal(input.marketPrice.price, "12.3")
+  assert.equal(start.marketPrice.price, "12.3")
 })
