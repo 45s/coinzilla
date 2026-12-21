@@ -10,6 +10,7 @@ import {
 import { calculateInitialBuyPrice } from "../../../shared/domain/initial-buy-price.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
+import { LegacyPositionReducerBuyPolicyEvaluationError } from "./transition-error.js"
 import {
   applyLegacyPositionReducerLifecycleTransition,
   createLegacyPositionReducerLifecycleDecision,
@@ -813,11 +814,19 @@ function createBuyFailureResult({ stopState, activeOrders, marketPrice, error })
   const explanation = error instanceof Error && error.message
     ? `Legacy Position Reducer BUY policy failed closed: ${error.message}`
     : "Legacy Position Reducer BUY policy encountered an unmodeled condition"
-  return createStopAndReconcileIfOrderExists({
+  const failure = new LegacyPositionReducerBuyPolicyEvaluationError({
+    symbol: marketPrice?.symbol,
+    cause: error,
+  })
+  const result = createStopAndReconcileIfOrderExists({
     stopState,
     activeOrders,
     symbol: marketPrice?.symbol,
     explanation,
+  })
+  return Object.freeze({
+    ...result,
+    failure,
   })
 }
 

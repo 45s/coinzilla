@@ -257,6 +257,165 @@ function createPolicyDecisionDiagnostic({ decision } = {}) {
   }
 }
 
+function createPolicyFailureDiagnostic({ failure } = {}) {
+  if (!failure) {
+    return undefined
+  }
+  const cause = failure.cause
+  return {
+    name: failure.name,
+    code: failure.code,
+    message: failure.message,
+    stack: failure.stack,
+    ...(cause ? {
+      cause: {
+        name: cause.name,
+        code: cause.code,
+        message: cause.message,
+        stack: cause.stack,
+      },
+    } : {}),
+  }
+}
+
+function createActiveOrderDiagnostics({ activeOrders } = {}) {
+  return activeOrders.map((order) => ({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    symbol: order.market?.symbol,
+    marketId: order.market?.id,
+    side: order.side,
+    status: order.status,
+    type: order.type,
+    strategyId: order.ownership?.strategyId,
+    positionId: order.ownership?.positionId,
+    cycleId: order.ownership?.cycleId,
+    purpose: order.ownership?.purpose,
+    price: order.limitPrice?.amount ?? order.price,
+    quantity: order.originalQuantity?.amount ?? order.quantity,
+    executedQuantity: order.executedQuantity?.amount ?? order.executedQuantity,
+  }))
+}
+
+function createTradingRuleDiagnostics({ marketMetadata } = {}) {
+  const constraints = marketMetadata.tradingRules?.constraints
+  if (!Array.isArray(constraints)) {
+    return []
+  }
+  return constraints.map((rule) => ({
+    type: rule.type,
+    status: rule.status,
+    amount: rule.value?.amount,
+  }))
+}
+
+function createBuyPolicyInputDiagnostic({ snapshot, input } = {}) {
+  return {
+    marketPrice: {
+      symbol: input.marketPrice.symbol,
+      price: input.marketPrice.price,
+    },
+    pairConfig: {
+      orderQuantity: input.pairConfig.orderQuantity,
+      priceStepPercent: input.pairConfig.priceStepPercent,
+      investment: input.pairConfig.investment,
+      minProfit: input.pairConfig.minProfit,
+      makerPercent: input.pairConfig.makerPercent,
+      takerPercent: input.pairConfig.takerPercent,
+      keepQuantity: input.pairConfig.keepQuantity,
+    },
+    marketMetadata: {
+      symbol: input.marketMetadata.market.symbol,
+      marketId: input.marketMetadata.market.id,
+      baseAssetId: input.marketMetadata.market.baseAsset?.id,
+      quoteAssetId: input.marketMetadata.market.quoteAsset?.id,
+      orderType: input.marketMetadata.orderType,
+    },
+    tradingRules: createTradingRuleDiagnostics({
+      marketMetadata: input.marketMetadata,
+    }),
+    cycleState: createCycleStateDiagnostic({
+      cycleState: snapshot.cycleState,
+    }),
+    previousDecision: createPolicyDecisionDiagnostic({
+      decision: snapshot.previousDecision,
+    }),
+    recoveryPosition: createRecoveryPositionDiagnostic({
+      recoveryPosition: snapshot.recoveryPosition,
+    }),
+    cumulativeNetSellProceeds: snapshot.cumulativeNetSellProceeds ?? "0",
+    pendingBuyCommitment: snapshot.pendingBuyCommitment ?? "0",
+    activeOrders: createActiveOrderDiagnostics({
+      activeOrders: snapshot.activeOrders,
+    }),
+    activeOrderCount: snapshot.activeOrders.length,
+    stopState: {
+      status: snapshot.stopState?.status ?? null,
+      reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
+    },
+    readiness: {
+      strategyStopped: snapshot.strategyStopped === true || snapshot.buyAdmissionBlocked === true,
+      buyAdmissionBlocked: snapshot.buyAdmissionBlocked === true,
+      marketPaused: snapshot.marketPaused,
+      reconciliationComplete: snapshot.reconciliationComplete,
+    },
+    lastBuyPrice: snapshot.lastBuyPrice ?? null,
+  }
+}
+
+function getSellDecisionBranch({ sellDecision } = {}) {
+  const decision = sellDecision?.decision ?? {}
+  if (decision.outcome === "SUBMIT") {
+    return "ELIGIBLE_SELL"
+  }
+  if (decision.outcome === "RECONCILE") {
+    return "ORDER_RECONCILIATION"
+  }
+  if (decision.outcome === "WAIT") {
+    return "SELL_WAIT"
+  }
+  if (decision.outcome === "BLOCK") {
+    return "FAIL_CLOSED_STOP"
+  }
+  return "SELL_NO_ACTION"
+}
+
+function getBuyDecisionBranch({ buyDecision } = {}) {
+  const decision = buyDecision?.decision ?? {}
+  const reasonCode = decision.reasonCode
+  if (buyDecision?.failure) {
+    return "POLICY_FAILURE"
+  }
+  if (decision.outcome === "SUBMIT" || reasonCode === "BUY_TRANCHE_ELIGIBLE") {
+    return "ELIGIBLE_BUY"
+  }
+  if (reasonCode === "RECONCILIATION_INCOMPLETE") {
+    return "RECONCILIATION_GATE"
+  }
+  if (reasonCode === "STRATEGY_STOPPED" || reasonCode === "MARKET_PAUSED") {
+    return "READINESS_GATE"
+  }
+  if (reasonCode === "BUY_EXCHANGE_FILTER_REJECTED") {
+    return "EXCHANGE_FILTER"
+  }
+  if (reasonCode === "INVESTMENT_LIMIT_REACHED") {
+    return "INVESTMENT_LIMIT"
+  }
+  if (typeof reasonCode === "string" && reasonCode.startsWith("WAIT_FOR_EXISTING")) {
+    return "EXISTING_ORDER_LIFECYCLE"
+  }
+  if (decision.outcome === "RECONCILE") {
+    return "ORDER_RECONCILIATION"
+  }
+  if (decision.outcome === "BLOCK") {
+    return "FAIL_CLOSED_STOP"
+  }
+  if (decision.outcome === "WAIT") {
+    return "POLICY_WAIT"
+  }
+  return "POLICY_NO_ACTION"
+}
+
 function createDiagnosticErrorCodes({ errors } = {}) {
   return Array.isArray(errors)
     ? errors.map((error) => error?.code ?? error?.name ?? "UNKNOWN")
@@ -280,8 +439,17 @@ function createSubmittedOrderDiagnostic({ order } = {}) {
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
     symbol: order.market?.symbol,
+    marketId: order.market?.id,
     side: order.side,
     status: order.status,
+    type: order.type,
+    purpose: order.ownership?.purpose,
+    strategyId: order.ownership?.strategyId,
+    positionId: order.ownership?.positionId,
+    cycleId: order.ownership?.cycleId,
+    price: order.limitPrice?.amount ?? order.price,
+    quantity: order.originalQuantity?.amount ?? order.quantity,
+    executedQuantity: order.executedQuantity?.amount ?? order.executedQuantity,
   }
 }
 
@@ -307,6 +475,9 @@ function createCycleStateDiagnostic({ cycleState } = {}) {
     cycleId: cycleState.cycleId,
     positionId: cycleState.positionId,
     status: cycleState.status,
+    sellOrderClientOrderId: cycleState.sellOrderClientOrderId,
+    sellOrderBrokerOrderId: cycleState.sellOrderBrokerOrderId,
+    profitabilityEligible: cycleState.profitabilityEligible,
   }
 }
 
@@ -315,8 +486,12 @@ function createRecoveryPositionDiagnostic({ recoveryPosition } = {}) {
     return null
   }
   return {
+    positionId: recoveryPosition.positionId,
+    asset: recoveryPosition.asset,
     quantity: recoveryPosition.quantity,
     spent: recoveryPosition.spent,
+    quoteNetCashFlow: recoveryPosition.quoteNetCashFlow,
+    averageBuyPrice: recoveryPosition.averageBuyPrice,
   }
 }
 
@@ -325,12 +500,26 @@ function createPlanInputDiagnostic({ planInput } = {}) {
     return null
   }
   return {
+    quantity: planInput.quantity,
+    spent: planInput.spent,
+    quoteNetCashFlow: planInput.quoteNetCashFlow,
+    averageBuyPrice: planInput.averageBuyPrice,
+    currentPrice: planInput.currentPrice,
+    targetPrice: planInput.targetPrice,
+    minPrice: planInput.minPrice,
+    expectedQuote: planInput.expectedQuote,
+    expectedProfit: planInput.expectedProfit,
+    profit: planInput.profit,
+    profitPercent: planInput.profitPercent,
     recoveryQuantity: planInput.recoveryQuantity,
     configuredLegacyQuantity: planInput.configuredLegacyQuantity,
     legacyRemainingQuantity: planInput.legacyRemainingQuantity,
     verifiedUnreservedLegacyQuantity: planInput.verifiedUnreservedLegacyQuantity,
     recoveryCostBasis: planInput.recoveryCostBasis,
     legacyAverageCost: planInput.legacyAverageCost,
+    thirdAssetFeeQuoteValue: planInput.thirdAssetFeeQuoteValue,
+    cumulativeNetSellProceeds: planInput.cumulativeNetSellProceeds,
+    pendingBuyCommitment: planInput.pendingBuyCommitment,
   }
 }
 
@@ -378,6 +567,9 @@ function traceAuthorizationOutput({
     symbol: input.symbol,
     authorizationSummary: createAuthorizationDiagnostic({ authorization }),
     reasonCode: getAuthorizationReasonCode({ authorization }),
+    failure: createPolicyFailureDiagnostic({
+      failure: authorization?.errors?.[0],
+    }),
   })
 }
 
@@ -405,6 +597,12 @@ function traceSubmissionResult({
     marketEventId: input.marketEventId ?? null,
     action: createOrderActionDiagnostic({ action }),
     submissionSummary: createSubmissionDiagnostic({ submission }),
+    order: createSubmittedOrderDiagnostic({
+      order: submission?.data?.order ?? submission?.data?.submittedOrders?.[0],
+    }),
+    failure: createPolicyFailureDiagnostic({
+      failure: submission?.errors?.[0],
+    }),
     reason: submission?.data?.reason ?? submission?.data?.reasonCode ??
       submission?.errors?.[0]?.code ?? null,
   })
@@ -476,8 +674,9 @@ function handleBlockedSellDecision({ logger, input, sellDecision }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.blocked",
     symbol: input.symbol,
-    reason: sellDecision.decision?.reasonCode ??
-      sellDecision.decision?.explanation ?? "NO_SUBMIT_DECISION",
+    outcome: sellDecision.decision?.outcome ?? "NO_DECISION",
+    reasonCode: sellDecision.decision?.reasonCode ?? "NO_SUBMIT_DECISION",
+    explanation: sellDecision.decision?.explanation ?? null,
   })
   return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
 }
@@ -492,14 +691,55 @@ async function evaluateLegacyPositionReducerSellTransition({
 }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.input",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "SELL_POLICY_INPUT",
     symbol: input.symbol,
-    cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
-    stopState: { status: snapshot.stopState?.status ?? null },
-    planInput: createPlanInputDiagnostic({ planInput: snapshot.planInput }),
-    pairConfig: { minProfit: String(input.pairConfig.minProfit) },
+    marketEventId: input.marketEventId ?? null,
+    marketPrice: {
+      symbol: input.marketPrice.symbol,
+      price: input.marketPrice.price,
+    },
+    pairConfig: {
+      minProfit: input.pairConfig.minProfit,
+      makerPercent: input.pairConfig.makerPercent,
+      takerPercent: input.pairConfig.takerPercent,
+      keepQuantity: input.pairConfig.keepQuantity,
+    },
     marketMetadata: {
       symbol: input.marketMetadata.market.symbol,
       marketId: input.marketMetadata.market.id ?? null,
+      baseAssetId: input.marketMetadata.market.baseAsset?.id,
+      quoteAssetId: input.marketMetadata.market.quoteAsset?.id,
+      orderType: input.marketMetadata.orderType,
+    },
+    tradingRules: createTradingRuleDiagnostics({
+      marketMetadata: input.marketMetadata,
+    }),
+    cycleState: createCycleStateDiagnostic({
+      cycleState: snapshot.cycleState,
+    }),
+    previousDecision: createPolicyDecisionDiagnostic({
+      decision: snapshot.previousDecision,
+    }),
+    recoveryPosition: createRecoveryPositionDiagnostic({
+      recoveryPosition: snapshot.recoveryPosition,
+    }),
+    stopState: {
+      status: snapshot.stopState?.status ?? null,
+      reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
+    },
+    planInput: createPlanInputDiagnostic({
+      planInput: snapshot.planInput,
+    }),
+    activeOrders: createActiveOrderDiagnostics({
+      activeOrders: snapshot.activeOrders,
+    }),
+    activeOrderCount: snapshot.activeOrders.length,
+    readiness: {
+      strategyStopped: snapshot.strategyStopped,
+      sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+      marketPaused: snapshot.marketPaused,
+      reconciliationComplete: snapshot.reconciliationComplete,
     },
   })
   const sellDecision = evaluateSell({
@@ -507,10 +747,35 @@ async function evaluateLegacyPositionReducerSellTransition({
     snapshot,
     input,
   })
+  const branch = getSellDecisionBranch({
+    sellDecision,
+  })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.output",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "SELL_POLICY_OUTPUT",
     symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
     sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
+    orderIntent: createOrderIntentDiagnostic({
+      orderIntent: sellDecision.orderIntent,
+    }),
+    action: createOrderActionDiagnostic({
+      action: sellDecision.action,
+    }),
+    plan: sellDecision.orderIntent?.plan,
+    branch,
+  })
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE sell_decision.branch",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "SELL_POLICY_BRANCH",
+    symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
+    branch,
+    outcome: sellDecision.decision?.outcome ?? null,
+    reasonCode: sellDecision.decision?.reasonCode ?? null,
+    explanation: sellDecision.decision?.explanation ?? null,
   })
   const action = createSellActionFromDecision({
     sellDecision,
@@ -550,23 +815,52 @@ async function evaluateLegacyPositionReducerBuyTransition({
 }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE buy_decision.input",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "BUY_POLICY_INPUT",
     symbol: input.symbol,
-    cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
-    recoveryPosition: createRecoveryPositionDiagnostic({ recoveryPosition: snapshot.recoveryPosition }),
-    marketPrice: {
-      symbol: input.marketPrice.symbol,
-      price: input.marketPrice.price,
-    },
+    marketEventId: input.marketEventId ?? null,
+    ...createBuyPolicyInputDiagnostic({
+      snapshot,
+      input,
+    }),
   })
   const buyDecision = evaluateBuy({
     evaluateBuyDecision,
     snapshot,
     input,
   })
+  const branch = getBuyDecisionBranch({
+    buyDecision,
+  })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE buy_decision.output",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "BUY_POLICY_OUTPUT",
     symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
     buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
+    orderIntent: createOrderIntentDiagnostic({
+      orderIntent: buyDecision.orderIntent,
+    }),
+    action: createOrderActionDiagnostic({
+      action: buyDecision.action,
+    }),
+    buyDisposition: buyDecision.buyDisposition,
+    failure: createPolicyFailureDiagnostic({
+      failure: buyDecision.failure,
+    }),
+    branch,
+  })
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE buy_decision.branch",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "BUY_POLICY_BRANCH",
+    symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
+    branch,
+    outcome: buyDecision.decision?.outcome ?? null,
+    reasonCode: buyDecision.decision?.reasonCode ?? null,
+    explanation: buyDecision.decision?.explanation ?? null,
   })
   const action = createBuyAction({
     buyDecision,
@@ -575,8 +869,10 @@ async function evaluateLegacyPositionReducerBuyTransition({
     logger?.debug?.({
       message: "LPR_ORDER_TRACE buy_decision.blocked",
       symbol: input.symbol,
-      reason: buyDecision.decision?.reasonCode ??
-        buyDecision.decision?.explanation ?? "NO_BUY_ACTION",
+      outcome: buyDecision.decision?.outcome ?? "NO_DECISION",
+      reasonCode: buyDecision.decision?.reasonCode ?? "NO_BUY_ACTION",
+      explanation: buyDecision.decision?.explanation ?? null,
+      branch,
     })
     return buyDecision
   }
@@ -609,7 +905,11 @@ function createTransitionSnapshotDiagnostic({ snapshot }) {
     partiallyFilledRecoveryBuyCount,
     cycleAccumulating: snapshot.cycleState?.status === "ACCUMULATING",
     strategyRunning: snapshot.strategyStopped === false,
+    buyAdmissionBlocked: snapshot.buyAdmissionBlocked === true,
+    buyAdmissionOpen: snapshot.buyAdmissionBlocked === false,
+    sellAdmissionBlocked: snapshot.sellAdmissionBlocked === true,
     sellAdmissionOpen: snapshot.sellAdmissionBlocked === false,
+    stopStateStatus: snapshot.stopState?.status ?? null,
     marketUnpaused: snapshot.marketPaused === false,
     reconciliationComplete: snapshot.reconciliationComplete === true,
     recoveryInventoryPresent: hasRecoveryInventory({
@@ -633,6 +933,20 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
     recoveryPosition: createRecoveryPositionDiagnostic({ recoveryPosition: snapshot.recoveryPosition }),
     planInput: createPlanInputDiagnostic({ planInput: snapshot.planInput }),
     pendingBuyCommitment: snapshot.pendingBuyCommitment ?? null,
+    activeOrders: createActiveOrderDiagnostics({
+      activeOrders: snapshot.activeOrders,
+    }),
+    stopState: {
+      status: snapshot.stopState?.status ?? null,
+      reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
+    },
+    readiness: {
+      strategyStopped: snapshot.strategyStopped,
+      buyAdmissionBlocked: snapshot.buyAdmissionBlocked === true,
+      sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+      marketPaused: snapshot.marketPaused,
+      reconciliationComplete: snapshot.reconciliationComplete,
+    },
     sellEligibility,
     gates: createTransitionSnapshotDiagnostic({ snapshot }),
   })
@@ -695,6 +1009,9 @@ function traceTransitionError({ logger, input, error }) {
       message: error?.message,
       code: error?.code,
     },
+    failure: createPolicyFailureDiagnostic({
+      failure: error,
+    }),
   })
 }
 

@@ -87,6 +87,23 @@ function assertVisibleLprDecisionDiagnostics({ execution }) {
     assert.ok(records.some((record) => record.message === message),
       `The production trace must include ${message}.`)
   }
+  const buyInput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.input")
+  assert.ok(buyInput?.marketPrice?.price && buyInput?.pairConfig?.orderQuantity,
+    "The production BUY trace must expose all configured market and sizing inputs.")
+  assert.ok(buyInput?.tradingRules?.constraints?.length > 0 &&
+    buyInput?.readiness && buyInput?.cycleState,
+  "The production BUY trace must expose exchange rules, lifecycle state and readiness gates.")
+  const sellInput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.input")
+  const sellBranch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.branch")
+  assert.ok(sellInput?.planInput?.recoveryQuantity && sellInput?.recoveryPosition?.quantity,
+    "The production SELL trace must expose the complete recovery planner and Position inputs.")
+  assert.ok(sellInput?.tradingRules?.constraints?.length > 0 && sellInput?.readiness,
+    "The production SELL trace must expose exchange rules and every readiness gate.")
+  assert.equal(sellBranch?.branch, "ELIGIBLE_SELL",
+    "The production SELL trace must identify the eligible SELL branch.")
   assert.ok(records.some((record) =>
     record.symbol === scenario.input.symbol &&
     (Number.isSafeInteger(record.marketEventId) ||

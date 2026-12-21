@@ -10,13 +10,17 @@ const DECIMAL_FIELDS = new Set([
   "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity",
   "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
   "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
-  "minProfit", "gridStep", "priceStep", "minQty", "minNotional", "tickSize", "stepSize",
-  "plannedPrice", "commission", "commissionQuoteValue", "feeQuantity", "feeQuoteValue",
+  "minProfit", "gridStep", "priceStep", "priceStepPercent", "orderQuantity", "investment",
+  "lastBuyPrice", "makerPercent", "takerPercent", "keepQuantity", "configuredQuantity",
+  "quantityStepSize", "minimumQuantity", "minimumNotional", "minimumPrice",
+  "maximumPrice", "maximumQuantity", "maximumNotional", "minQty", "minNotional",
+  "tickSize", "stepSize", "amount", "plannedPrice", "commission",
+  "commissionQuoteValue", "feeQuantity", "feeQuoteValue",
 ])
 
 const ENUM_FIELDS = new Set([
   "reason", "reasonCode", "code", "name", "outcome", "status", "side", "purpose",
-  "type", "stage", "decision", "kind",
+  "type", "stage", "decision", "kind", "branch",
 ])
 
 const SCALAR_FIELDS = new Set([
@@ -40,25 +44,41 @@ const SCALAR_FIELDS = new Set([
   "partiallyFilledRecoveryBuyCount", "cycleAccumulating", "strategyRunning",
   "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
   "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
+  "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice", "explanation",
 ])
 
 const OBJECT_FIELDS = {
   marketPrice: ["symbol", "price"],
-  pairConfig: ["minProfit"],
-  marketMetadata: ["symbol", "marketId", "tickSize", "stepSize", "minQty", "minNotional"],
-  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
-  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  pairConfig: [
+    "minProfit", "orderQuantity", "priceStepPercent", "investment",
+    "makerPercent", "takerPercent", "keepQuantity",
+  ],
+  marketMetadata: [
+    "symbol", "marketId", "orderType", "baseAssetId", "quoteAssetId",
+    "tickSize", "stepSize", "minQty", "minNotional",
+  ],
+  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose", "explanation"],
+  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose", "explanation"],
+  buyDisposition: [
+    "status", "reason", "configuredQuantity", "quantityStepSize", "price",
+    "quantity", "notional", "minimumQuantity", "minimumNotional", "minimumPrice",
+    "maximumPrice", "maximumQuantity", "maximumNotional",
+  ],
   authorizationSummary: ["ok", "allowed", "reasonCode"],
   submissionSummary: ["ok", "submitted", "deferred", "reason", "submittedOrderCount"],
   orderIntent: ["side", "type", "quantity", "plannedPrice", "price", "clientOrderId"],
   plan: ["price", "quantity", "minProfit", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
   classification: ["kind", "reasonCode", "executedQuantity"],
-  gates: ["hasBlockingActiveOrders", "partiallyFilledRecoveryBuyCount", "cycleAccumulating",
-    "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
-    "sellAdmissionBlocked", "recoveryInventoryPresent"],
+  gates: [
+    "hasBlockingActiveOrders", "partiallyFilledRecoveryBuyCount", "cycleAccumulating",
+    "marketPaused", "marketUnpaused", "reconciliationComplete", "strategyStopped",
+    "buyAdmissionBlocked", "buyAdmissionOpen", "sellAdmissionBlocked", "sellAdmissionOpen",
+    "stopStateStatus", "recoveryInventoryPresent",
+  ],
   order: [
     "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
-    "type", "purpose", "price", "quantity", "executedQuantity", "executedQuoteQuantity",
+    "type", "purpose", "strategyId", "positionId", "cycleId", "price", "quantity",
+    "executedQuantity", "executedQuoteQuantity",
   ],
   pendingOrder: [
     "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
@@ -77,11 +97,15 @@ const OBJECT_FIELDS = {
     "price", "quantity", "clientOrderId", "outcome", "reason", "code",
   ],
   decision: [
-    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price", "explanation",
     "quantity", "targetPrice", "currentPrice",
   ],
   lifecycleDecision: [
-    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price", "explanation",
+    "quantity", "targetPrice", "currentPrice",
+  ],
+  previousDecision: [
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price", "explanation",
     "quantity", "targetPrice", "currentPrice",
   ],
   sellPlan: [
@@ -111,6 +135,9 @@ const OBJECT_FIELDS = {
     "allowed", "authorized", "reason", "code", "strategyId", "side", "purpose",
   ],
   error: ["name", "code"],
+  readiness: ["strategyStopped", "buyAdmissionBlocked", "marketPaused", "reconciliationComplete"],
+  stopState: ["status", "reasonCode"],
+  tradingRule: ["type", "status", "amount"],
   snapshot: [
     "marketId", "cycleState", "recoveryPosition", "activeOrderCount",
     "marketPaused", "reconciliationComplete", "strategyStopped",
@@ -139,6 +166,9 @@ function isSafeSymbol(value) {
 }
 
 function safeStringValue({ key, value }) {
+  if (key === "explanation") {
+    return isSafeDiagnosticText(value) ? value : undefined
+  }
   if (key === "message") {
     return isSafeTraceMessage(value) ? value : undefined
   }
@@ -152,6 +182,22 @@ function safeStringValue({ key, value }) {
     return isSafeSymbol(value) ? value : undefined
   }
   return isSafeToken(value) ? value : undefined
+}
+
+function isSafeDiagnosticText(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_TEXT_LENGTH &&
+    /^[A-Za-z0-9 _.,:;'"()/-]+$/.test(value) &&
+    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
+}
+
+function isSafeDiagnosticStack(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 2048 &&
+    /^[A-Za-z0-9 _.,:;'"()\/\\<>@+\-\n]+$/.test(value) &&
+    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
 }
 
 function safeScalar({ key, value }) {
@@ -247,6 +293,62 @@ function sanitizeResult({ result }) {
   return sanitized
 }
 
+function createSafeFailureSummary({ failure } = {}) {
+  if (!isRecord(failure)) {
+    return undefined
+  }
+  const summary = {}
+  for (const field of ["name", "code"]) {
+    const safe = safeScalar({
+      key: field,
+      value: failure[field],
+    })
+    if (safe !== undefined) {
+      summary[field] = safe
+    }
+  }
+  if (typeof failure.message === "string" && isSafeDiagnosticText(failure.message)) {
+    summary.message = failure.message
+  }
+  if (typeof failure.stack === "string" && isSafeDiagnosticStack(failure.stack)) {
+    summary.stack = failure.stack.split("\n").slice(0, 8).join(" | ")
+  }
+  return Object.keys(summary).length > 0 ? summary : undefined
+}
+
+function sanitizeFailureFields({ value } = {}) {
+  const sanitized = createSafeFailureSummary({
+    failure: value,
+  })
+  if (!sanitized) {
+    return undefined
+  }
+  if (isRecord(value.cause)) {
+    const cause = createSafeFailureSummary({
+      failure: value.cause,
+    })
+    if (cause) {
+      sanitized.cause = cause
+    }
+  }
+  return sanitized
+}
+
+function sanitizeTradingRules({ rules } = {}) {
+  if (!Array.isArray(rules)) {
+    return undefined
+  }
+  return {
+    constraints: rules.slice(0, MAX_ITEMS)
+      .map((rule) => pickFields({
+        value: rule,
+        fields: OBJECT_FIELDS.tradingRule,
+      }))
+      .filter(Boolean),
+    constraintCount: rules.length,
+  }
+}
+
 function sanitizeErrorCodes({ value }) {
   if (!Array.isArray(value)) {
     return undefined
@@ -286,6 +388,18 @@ function sanitizeObjectEntry({ key, value, fields }) {
 }
 
 function sanitizeSpecialEntry({ key, value }) {
+  if (key === "failure") {
+    const safe = sanitizeFailureFields({
+      value,
+    })
+    return safe ? [[key, safe]] : []
+  }
+  if (key === "tradingRules") {
+    const safe = sanitizeTradingRules({
+      rules: value,
+    })
+    return safe ? [[key, safe]] : []
+  }
   if (key === "result") {
     const safe = sanitizeResult({ result: value })
     return safe ? [[key, safe]] : []

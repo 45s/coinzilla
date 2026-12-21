@@ -44,11 +44,18 @@ diagnostic propagation: portfolio startup read the existing
 `legacyPositionReducerLogger` and `debugLprSellOrder` while building core
 engine options. PR [#2227](https://github.com/45s/coinzilla/pull/2227) passes
 those values through and promotes only allowlisted `LPR_ORDER_TRACE` records
-to WARN when enabled; with the setting absent, traces remain DEBUG. This does
-not bypass any LPR safety, reconciliation, STOP, account-allocation, freshness,
-or exchange-validation gate and does not change trading decisions. Exact-head
-Harvester tests, coverage and CI are the acceptance gates; no exchange
-mutations are authorized.
+to WARN when enabled; with the setting absent, traces remain DEBUG. The first
+operator capture after that merge exposed a second gap: the BUY policy converts
+an internal exception into a fail-closed STOP, while the sanitizer removed the
+policy explanation and original cause, so the terminal still showed only the
+generic `UNEXPECTED_OR_UNMODELED_CONDITION`. The follow-up branch
+`fix/harvester/lpr-full-decision-diagnostics-2220` adds a named
+`LegacyPositionReducerBuyPolicyEvaluationError` preserving the original cause,
+logs the complete allowlisted BUY policy inputs and selected branch, and keeps
+safe explanation/cause details through the sanitizer. This remains diagnostic
+only: no safety gate, authorization, strategy policy or exchange behavior is
+relaxed. Exact-head HSR, unit, coverage and required CI are the acceptance gates;
+no exchange mutations are authorized.
 
 ### P1 — strategy/market health and startup history diagnostics (issue #2202)
 

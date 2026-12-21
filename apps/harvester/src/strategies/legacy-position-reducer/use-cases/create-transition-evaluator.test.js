@@ -358,7 +358,6 @@ test("submits eligible recovery SELL coverage while the owned BUY remains partia
   assert.equal(submitted.action.quantity, "1")
 })
 
-
 test("does not evaluate a first recovery SELL while STOP persistence is unverified", async () => {
   let sellEvaluations = 0
   let submitted = false
@@ -406,7 +405,6 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
   assert.equal(submitted, false,
     "No order may be submitted while STOP persistence is unverified.")
 })
-
 
 test("always emits LPR SELL decision and authorization DEBUG traces", async () => {
   const warnings = []
@@ -787,7 +785,6 @@ test("keeps enabled LPR traces bounded instead of logging full snapshots and cal
       "The submission trace must expose a safe result summary, not the callback payload.")
 })
 
-
 test("traces transition validation errors without changing the returned failure", async () => {
   const warnings = []
     const evaluate = createLegacyPositionReducerTransitionEvaluator({
@@ -815,7 +812,6 @@ test("traces transition validation errors without changing the returned failure"
     assert.equal(Object.hasOwn(errorTrace.error, "message"), false,
       "The trace must not expose free-form validation messages.")
 })
-
 
 test("records the exact BUY submission deferral reason and market-event correlation", async () => {
   const debugRecords = []
@@ -902,4 +898,108 @@ test("records authorization rejection reason and does not call the order submitt
     "A denied BUY must never reach broker submission.")
   assert.equal(authorizationTrace.reasonCode, "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
     "The exact account-wide authorization rejection must be logged.")
+})
+
+test("logs the complete safe BUY policy input and the selected no-action branch", async () => {
+  const records = []
+  const evaluate = createEvaluator({
+    state: {
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    },
+    buyDecision: createBuyDecision({
+      outcome: "WAIT",
+    }),
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-complete-input",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.input")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.branch")
+
+  assert.equal(input.marketPrice.price, "12.3",
+    "The exact price used by BUY policy must be logged.")
+  assert.equal(input.pairConfig.orderQuantity, "5",
+    "The configured BUY tranche size must be logged.")
+  assert.equal(input.pairConfig.priceStepPercent, "0.05",
+    "The configured BUY price step must be logged.")
+  assert.equal(input.pairConfig.investment, "100",
+    "The pair investment cap must be logged.")
+  assert.equal(input.marketMetadata.marketId, "binance:ZROUSDT",
+    "The canonical market identity must be logged.")
+  assert.equal(input.cycleState.cycleId, cycleState.cycleId,
+    "The exact cycle identity used by BUY policy must be logged.")
+  assert.equal(input.recoveryPosition.quantity, "1",
+    "The recovery inventory quantity used by BUY policy must be logged.")
+  assert.equal(input.cumulativeNetSellProceeds, "0",
+    "The accumulated SELL proceeds used by BUY policy must be logged.")
+  assert.equal(input.pendingBuyCommitment, "0",
+    "The pending BUY commitment used by BUY policy must be logged.")
+  assert.equal(input.readiness.reconciliationComplete, true,
+    "The reconciliation gate value used by BUY policy must be logged.")
+  assert.equal(input.activeOrderCount, 0,
+    "The active-order input count must be logged.")
+  assert.equal(branch.branch, "POLICY_WAIT",
+    "The selected policy branch must be explicit rather than inferred from a generic STOP.")
+  assert.equal(branch.reasonCode, "BUY_POLICY_RESULT",
+    "The selected branch must retain its exact domain reason code.")
+})
+
+test("logs the complete SELL policy input and selected profitable SELL branch", async () => {
+  const records = []
+  const evaluate = createEvaluator({
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-sell-input",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+    },
+  })
+
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.input")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.branch")
+
+  assert.equal(input.marketPrice.price, "12.3",
+    "The exact market price used by SELL policy must be logged.")
+  assert.equal(input.pairConfig.minProfit, "0",
+    "The exact minimum profit input must be logged.")
+  assert.equal(input.cycleState.cycleId, cycleState.cycleId,
+    "The exact recovery cycle identity must be logged.")
+  assert.equal(input.recoveryPosition.quantity, "1",
+    "The exact recovery inventory quantity must be logged.")
+  assert.equal(input.planInput.recoveryQuantity, "1",
+    "The complete SELL planner input must be logged.")
+  assert.equal(input.activeOrderCount, 0,
+    "The active-order set used by SELL eligibility must be logged.")
+  assert.equal(input.readiness.reconciliationComplete, true,
+    "The SELL reconciliation gate must be logged.")
+  assert.equal(branch.branch, "ELIGIBLE_SELL",
+    "The selected profitable SELL branch must be explicit.")
+  assert.equal(branch.reasonCode, "SELL_POLICY_RESULT",
+    "The exact SELL decision reason must be logged.")
 })

@@ -26,8 +26,8 @@ The existing `DEBUG_LPR_SELL_ORDER` environment setting controls terminal visibi
 
 - Unset or any value other than the exact string `enabled`: `LPR_ORDER_TRACE` records remain at DEBUG.
 - `DEBUG_LPR_SELL_ORDER=enabled`: only allowlisted `LPR_ORDER_TRACE` records are promoted to WARN so the Harvester terminal can show the full decision path without enabling general DEBUG logging.
-- The trace includes market-event correlation, route/runtime stage, BUY/SELL decision and stable reason, authorization/submission gate outcome, broker acknowledgement/rejection, and order/fill lifecycle evidence where available.
-- The sanitizer intentionally excludes full snapshots, raw broker/result payloads, credentials, signatures and free-form error messages. Unrelated application warnings retain their original severity.
+- The trace includes market-event correlation, route/runtime stage, the complete allowlisted BUY policy input (market price, pair sizing/limits, normalized exchange rules, cycle/Position state, recovery accounting, active-order identities and readiness gates), the selected policy branch, decision output, authorization/submission gate outcome, broker acknowledgement/rejection, and order/fill lifecycle evidence where available.
+- Policy failures retain a component-specific error name/code and the original cause identity/message when the text passes the bounded safety filter. The sanitizer excludes raw account snapshots, broker/result payloads, credentials, signatures, URLs and unsafe free-form provider messages. Unrelated application warnings retain their original severity.
 - This setting is diagnostic only. It must never change LPR eligibility, sizing, prices, authorization, exchange filters, order submission, accounting or recovery behavior.
 
 Production HSR scenarios should assert the underlying result independently of diagnostic output. When testing trace visibility, assert the exact stage/reason and safe fields, and also assert that the same scenario outcome is preserved when the flag is disabled.

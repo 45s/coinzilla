@@ -321,7 +321,6 @@ test("fails closed with global STOP when an active recovery Position lacks its r
     "No BUY may be submitted without the authoritative completed-BUY VWAP.")
 })
 
-
 test("latches STOP for malformed or unmodeled active-order snapshots", () => {
   const malformed = evaluate({
     activeOrders: null,
@@ -343,7 +342,6 @@ test("latches STOP for malformed or unmodeled active-order snapshots", () => {
   assert.equal(unsupported.action, undefined,
     "An unmodeled order status must never allow a replacement BUY.")
 })
-
 
 test("blocks new BUYs when LPR is operator-stopped, the market is paused, or reconciliation is incomplete", () => {
   const operatorStopped = evaluate({
@@ -384,7 +382,6 @@ test("fails closed when an explicit readiness flag is missing", () => {
   assert.equal(result.action, undefined,
     "Missing readiness evidence must never produce a BUY intent.")
 })
-
 
 test("waits on the still-open BUY after a canceled SELL is reconciled for recalculation", () => {
   const submitted = recordLegacyPositionReducerCycleSellSubmission({
@@ -526,7 +523,6 @@ test("allows the next BUY only after the previous cycle is closed and a new cycl
     "A new BUY cycle may begin only after the prior SELL is filled, reconciled and profitable.")
 })
 
-
 test("preserves reconciliation of an existing order when the cycle snapshot is malformed", () => {
   const result = evaluate({
     cycleState: undefined,
@@ -547,7 +543,6 @@ test("preserves reconciliation of an existing order when the cycle snapshot is m
     "No new BUY may be emitted while the cycle state is invalid.")
 })
 
-
 test("reports QUANTITY_INCREMENT when the configured BUY tranche rounds down to zero", () => {
   const result = evaluate({
     pairConfig: {
@@ -564,7 +559,6 @@ test("reports QUANTITY_INCREMENT when the configured BUY tranche rounds down to 
   assert.equal(result.buyDisposition.quantityStepSize, "0.01")
   assert.equal(result.action, undefined)
 })
-
 
 test("uses current market price for an initial BUY even if a stale prior-cycle VWAP is supplied", () => {
   const result = evaluate({
@@ -615,7 +609,6 @@ test("fails closed when an accumulating cycle already has SELL proceeds", () => 
     "A contradictory cycle accounting snapshot must not create another BUY.")
 })
 
-
 test("fails closed and reconciles an LPR order owned by a different recovery cycle", () => {
   const result = evaluate({
     activeOrders: [ownedOrder({
@@ -633,7 +626,6 @@ test("fails closed and reconciles an LPR order owned by a different recovery cyc
   assert.equal(result.decision.orderIdentity.clientOrderId, "rs-buy-other-cycle")
   assert.equal(result.action, undefined)
 })
-
 
 test("requires the stable Recovery Position identity for every BUY intent", () => {
   const missingPositionId = evaluate({
@@ -678,4 +670,28 @@ test("reconciles an active LPR order whose Position ownership does not match the
     "The mismatched LPR order must remain available for reconciliation by its original identity.")
   assert.equal(result.decision.orderIdentity.clientOrderId, "rs-buy-other-position")
   assert.equal(result.action, undefined)
+})
+
+test("preserves the original policy failure when BUY evaluation fails closed", () => {
+  const result = evaluate({
+    recoveryPosition: {
+      positionId: "rs-position-from-another-cycle",
+      quantity: "10",
+      spent: "20",
+    },
+    lastBuyPrice: "2.1",
+  })
+
+  assert.equal(result.stopState.status, "STOPPED",
+    "A recovery Position identity mismatch must remain fail-closed.")
+  assert.equal(result.failure.name, "LegacyPositionReducerBuyPolicyEvaluationError",
+    "A failed BUY policy must expose its owning component-specific error.")
+  assert.equal(result.failure.code, "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
+    "A failed BUY policy must expose its stable diagnostic code.")
+  assert.equal(result.failure.cause.name, "Error",
+    "The original native policy failure must remain available as the cause.")
+  assert.match(result.failure.cause.message, /Position identity/,
+    "The original failure must identify the violated Position identity invariant.")
+  assert.equal(result.action, undefined,
+    "Preserving diagnostic failure details must never authorize a BUY.")
 })

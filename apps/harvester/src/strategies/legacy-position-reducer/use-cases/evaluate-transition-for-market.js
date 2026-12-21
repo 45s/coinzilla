@@ -91,6 +91,20 @@ function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error, marke
       name: error?.name,
       code: error?.code,
     },
+    failure: {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+      stack: error?.stack,
+      ...(error?.cause ? {
+        cause: {
+          name: error.cause.name,
+          code: error.cause.code,
+          message: error.cause.message,
+          stack: error.cause.stack,
+        },
+      } : {}),
+    },
   })
 }
 

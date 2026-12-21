@@ -240,3 +240,44 @@ test("retains bounded decision, market and fill summaries", () => {
     "Safe policy inputs and decisions remain visible without arbitrary nested payloads.",
   )
 })
+
+test("retains safe LPR policy explanations and original failure causes", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    buyDecision: {
+      outcome: "BLOCK",
+      reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
+      explanation: "Legacy Position Reducer BUY policy failed closed.",
+    },
+    failure: {
+      name: "LegacyPositionReducerBuyPolicyEvaluationError",
+      code: "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
+      message: "Legacy Position Reducer BUY policy evaluation failed.",
+      cause: {
+        name: "TypeError",
+        message: "Cannot read properties of undefined (reading 'filter')",
+      },
+    },
+    accountSnapshot: {
+      apiKey: "must-not-appear",
+    },
+  })
+
+  assert.deepEqual(sanitized, {
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    buyDecision: {
+      outcome: "BLOCK",
+      reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
+      explanation: "Legacy Position Reducer BUY policy failed closed.",
+    },
+    failure: {
+      name: "LegacyPositionReducerBuyPolicyEvaluationError",
+      code: "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
+      message: "Legacy Position Reducer BUY policy evaluation failed.",
+      cause: {
+        name: "TypeError",
+        message: "Cannot read properties of undefined (reading 'filter')",
+      },
+    },
+  }, "The operator must see the safe original failure and cause without raw account payloads.")
+})
