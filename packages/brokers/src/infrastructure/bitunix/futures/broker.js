@@ -381,6 +381,8 @@ function createFuturesCandleRequest({ input }) {
   }
 }
 
+// Bitunix supplies the contract symbol and its base/quote assets independently.
+// Keep the exchange symbol opaque; never reconstruct it from the asset codes.
 function validateFuturesMarketRow({ symbolInfo, symbols }) {
   ensure.plainObject({
     value: symbolInfo,
