@@ -10,11 +10,13 @@ import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 import { LegacyPositionReducerSellPolicyEvaluationError } from "../domain/transition-error.js"
 import {
-  createOrderActionDiagnostic,
   createRawTransitionSnapshotDiagnostic,
   createValidatedTransitionSnapshotDiagnostic,
+} from "./transition-snapshot-diagnostic-data.js"
+import {
+  createOrderActionDiagnostic,
   getAuthorizationFailure,
-} from "./transition-diagnostic-data.js"
+} from "./transition-policy-diagnostic-data.js"
 import {
   traceAuthorizationInput,
   traceAuthorizationOutput,
