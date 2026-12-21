@@ -34,6 +34,12 @@ test("RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production 
   assertLprDiagnosticConfiguration({
     records: diagnostics,
   })
+  assert.ok(diagnostics.some((record) =>
+    record.message === "LPR_ORDER_TRACE transition.input"),
+  "The blocked production runtime must log complete transition inputs before validation.")
+  assert.ok(diagnostics.some((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input"),
+  "The blocked production runtime must log its raw snapshot before validation.")
   assertLprBuyPolicyInput({
     records: diagnostics,
     expectedReconciliationComplete: false,
