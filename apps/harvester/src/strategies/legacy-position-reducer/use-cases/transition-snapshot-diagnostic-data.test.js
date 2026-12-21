@@ -177,10 +177,17 @@ test("captures market metadata, exchange rules and configured pair inputs", () =
   const collection = createTradingRuleCollectionDiagnostic({ marketMetadata })
   const metadata = createMarketMetadataInputDiagnostic({ marketMetadata })
   const price = createMarketPriceInputDiagnostic({
-    marketPrice: { symbol: "ZROUSDT", price: "12.3", timestamp: 10 },
+    marketPrice: {
+      symbol: "ZROUSDT",
+      price: "12.3",
+      timestamp: 10,
+    },
   })
   const pair = createPairConfigInputDiagnostic({
-    pairConfig: { orderQuantity: "5", externalOrdersPolicy: "IGNORE" },
+    pairConfig: {
+      orderQuantity: "5",
+      externalOrdersPolicy: "IGNORE",
+    },
   })
 
   assert.equal(market.marketId, "binance:ZROUSDT")
@@ -297,7 +304,11 @@ test("captures eligible and blocked active-order gate states", () => {
 
 test("captures validated snapshots and transition input context", () => {
   const snapshot = {
-    cycleState: { cycleId: "cycle-1", positionId: "position-1", status: "ACCUMULATING" },
+    cycleState: {
+      cycleId: "cycle-1",
+      positionId: "position-1",
+      status: "ACCUMULATING",
+    },
     recoveryPosition: undefined,
     planInput: { recoveryQuantity: "0" },
     pendingBuyCommitment: "0",
@@ -315,17 +326,29 @@ test("captures validated snapshots and transition input context", () => {
   }
   const validated = createValidatedTransitionSnapshotDiagnostic({
     snapshot,
-    sellEligibility: { eligible: false, reasonCode: "NO_RECOVERY_POSITION" },
+    sellEligibility: {
+      eligible: false,
+      reasonCode: "NO_RECOVERY_POSITION",
+    },
   })
   const input = createTransitionInputDiagnostic({
     input: {
-      marketPrice: { symbol: "ZROUSDT", price: "12.3" },
+      marketPrice: {
+        symbol: "ZROUSDT",
+        price: "12.3",
+      },
       pairConfig: {
         orderQuantity: "5",
-        legacyPosition: { quantity: "10", invested: "100" },
+        legacyPosition: {
+          quantity: "10",
+          invested: "100",
+        },
       },
       marketMetadata: {
-        market: { id: "binance:ZROUSDT", symbol: "ZROUSDT" },
+        market: {
+          id: "binance:ZROUSDT",
+          symbol: "ZROUSDT",
+        },
         tradingRules: { constraints: [] },
       },
     },
