@@ -9,11 +9,11 @@ import {
   createPolicyFailureDiagnostic,
   createSellPolicyInputDiagnostic,
   createSubmissionTraceDiagnostic,
-  createTransitionInputDiagnostic,
   getAuthorizationReasonCode,
   getBuyDecisionBranch,
   getSellDecisionBranch,
-} from "./transition-diagnostic-data.js"
+} from "./transition-policy-diagnostic-data.js"
+import { createTransitionInputDiagnostic } from "./transition-snapshot-diagnostic-data.js"
 
 export function traceAuthorizationInput({
     logger,
