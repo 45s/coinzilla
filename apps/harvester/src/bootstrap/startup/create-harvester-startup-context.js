@@ -74,6 +74,7 @@ export async function prepareHarvesterStartupState({ dependencies, resolved } = 
     }
     const stopWorkflowResult = await createLegacyPositionReducerStopWorkflow({
       operationalStateStore,
+      restorePreviousSessionStop: processContinuity.recoveryEnabled === true,
     })
     if (stopWorkflowResult?.ok !== true) {
       throw stopWorkflowResult?.errors?.[0] ??
