@@ -113,6 +113,7 @@
   min-width: 0;
 }
 
+.selectors input,
 .selectors select {
   width: 100%;
   box-sizing: border-box;
@@ -214,13 +215,6 @@ input {
   margin-top: 3px;
 }
 
-.order-panel input,
-.order-panel select {
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.order-panel select,
 .selectors select {
   cursor: pointer;
 }

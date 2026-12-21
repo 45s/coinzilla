@@ -84,6 +84,7 @@ export interface TradingConsoleState {
   readonly qty: string
   readonly price: string
   readonly effect: string
+  readonly availableSymbols: readonly string[]
   readonly diagnostics: readonly string[]
 }
 
@@ -146,6 +147,7 @@ export function createInitialTradingConsoleState(
     qty: "",
     price: "",
     effect: "GTC",
+    availableSymbols: [],
     diagnostics: [],
   }
 }
@@ -173,6 +175,20 @@ function isSupportedSelection(
     broker: state.broker,
     marketType: state.marketType,
   }) !== null
+}
+
+function readAvailableSymbols(workspace: TradingConsoleWorkspace): readonly string[] {
+  const markets = workspace.data["markets"]
+  if (typeof markets !== "object" || markets === null || !("ok" in markets)
+    || markets.ok !== true || !("data" in markets) || !Array.isArray(markets.data)) {
+    return []
+  }
+  return markets.data.flatMap((market) =>
+    typeof market === "object" && market !== null && "symbol" in market
+      && typeof market.symbol === "string"
+      ? [market.symbol]
+      : [],
+  )
 }
 
 function hasWorkspaceReadErrors(workspace: TradingConsoleWorkspace | null): boolean {
@@ -309,6 +325,7 @@ function createWorkspaceRefresh({
       stateManager.update({
         workspace: result.data,
         symbol: state.symbol || result.data.symbol || "",
+        availableSymbols: readAvailableSymbols(result.data),
       })
     } catch (error) {
       stateManager.update({
@@ -473,11 +490,11 @@ function createSelectionActions({
   }
   return {
     selectBroker(value) {
-      stateManager.update({ broker: value, symbol: "", workspace: null, confirm: false })
+      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [], confirm: false })
       refreshIfSupported()
     },
     selectMarketType(value) {
-      stateManager.update({ marketType: value, symbol: "", workspace: null, confirm: false })
+      stateManager.update({ marketType: value, symbol: "", workspace: null, availableSymbols: [], confirm: false })
       refreshIfSupported()
     },
     selectSymbol(value) {
@@ -535,19 +552,7 @@ export function createTradingConsoleController(
       options.capabilities,
     ),
     ...selection,
-    availableSymbols: () => {
-      const markets = stateManager.getState().workspace?.data["markets"]
-      if (typeof markets !== "object" || markets === null || !("data" in markets)
-        || !Array.isArray(markets.data)) {
-        return []
-      }
-      return markets.data.flatMap((market) =>
-        typeof market === "object" && market !== null && "symbol" in market
-          && typeof market.symbol === "string"
-          ? [market.symbol]
-          : [],
-      )
-    },
+    availableSymbols: () => stateManager.getState().availableSymbols,
     setSide: (value: TradingOrderSide) => stateManager.update({ side: value }),
     setOrderType: (value: TradingOrderType) => stateManager.update({ orderType: value }),
     setQuantity: (value: string) => stateManager.update({ qty: value }),
