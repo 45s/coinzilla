@@ -472,11 +472,17 @@ function sanitizeMarketAndOrderEntry({ key, value }) {
 }
 
 function sanitizeSpecialEntry({ key, value }) {
-  const failureOrResult = sanitizeFailureOrResultEntry({ key, value })
+  const failureOrResult = sanitizeFailureOrResultEntry({
+    key,
+    value,
+  })
   if (failureOrResult.length > 0) {
     return failureOrResult
   }
-  return sanitizeMarketAndOrderEntry({ key, value })
+  return sanitizeMarketAndOrderEntry({
+    key,
+    value,
+  })
 }
 
 function sanitizeEntry({ key, value }) {
