@@ -276,6 +276,13 @@ async function getLprRuntimeSnapshotDiagnostic(options = {}) {
     record.message === "LPR_ORDER_TRACE runtime.snapshot")
 }
 
+function assertLprReadinessBlockers({ diagnostic } = {}) {
+  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, EXPECTED_LPR_RECONCILIATION_BLOCKERS)
+  assert.deepEqual(diagnostic.readiness.readinessBlockers, EXPECTED_LPR_RECONCILIATION_BLOCKERS)
+  assert.equal(diagnostic.readiness.blockingOpenOrdersPresent, true)
+  assert.equal(diagnostic.readiness.marketPriceFresh, true)
+}
+
 test("logs every exact reconciliation blocker before LPR BUY policy evaluation", async () => {
   const diagnostic = await getLprRuntimeSnapshotDiagnostic({
     hasBlockingOpenOrdersForSymbol: () => true,
@@ -288,10 +295,7 @@ test("logs every exact reconciliation blocker before LPR BUY policy evaluation",
   })
 
   assert.equal(diagnostic.reconciliationComplete, false)
-  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, EXPECTED_LPR_RECONCILIATION_BLOCKERS)
-  assert.deepEqual(diagnostic.readiness.readinessBlockers, EXPECTED_LPR_RECONCILIATION_BLOCKERS)
-  assert.equal(diagnostic.readiness.blockingOpenOrdersPresent, true)
-  assert.equal(diagnostic.readiness.marketPriceFresh, true)
+  assertLprReadinessBlockers({ diagnostic })
 })
 
 function createPopulatedRuntimeDiagnosticsFixture() {
