@@ -131,7 +131,9 @@ nodeTest("maps historical Recovery Seller runtime dependencies only at the compa
   })
   const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies,
-    options: { symbol: "ADAUSDT" },
+    options: {
+      symbol: "ADAUSDT",
+    },
     conservativeResult,
   })
 
@@ -155,7 +157,9 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
   }
   const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies: {
-      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+      },
       state: {
         marketPriceEventIds: new Map([["ADAUSDT", "market-event-42"]]),
       },
@@ -195,7 +199,10 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
 
 nodeTest("records the exact route-dispatch reason when an LPR evaluation is skipped", async () => {
   const loggerCalls = []
-  const conservativeResult = { ok: true, data: { submittedOrders: [] } }
+  const conservativeResult = {
+    ok: true,
+    data: { submittedOrders: [] },
+  }
   const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies: {
       legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
@@ -224,11 +231,20 @@ nodeTest("records the exact route-dispatch reason when an LPR evaluation is skip
 
 nodeTest("records explicit preflight and shutdown route exclusions", async () => {
   for (const [options, reasonCode] of [
-    [{ symbol: "ADAUSDT", preflightOnly: true }, "PREFLIGHT_ONLY"],
-    [{ symbol: "ADAUSDT", shutdownRecoveryOnly: true }, "SHUTDOWN_RECOVERY_ONLY"],
+    [{
+      symbol: "ADAUSDT",
+      preflightOnly: true,
+    }, "PREFLIGHT_ONLY"],
+    [{
+      symbol: "ADAUSDT",
+      shutdownRecoveryOnly: true,
+    }, "SHUTDOWN_RECOVERY_ONLY"],
   ]) {
     const loggerCalls = []
-    const conservativeResult = { ok: true, data: {} }
+    const conservativeResult = {
+      ok: true,
+      data: {},
+    }
     const result = await evaluateLegacyPositionReducerTransitionForMarket({
       dependencies: {
         legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
@@ -262,13 +278,19 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
         data: {
           submitted: false,
           deferred: true,
-          decision: { outcome: "SUBMIT", reasonCode: "BUY_TRANCHE_ELIGIBLE" },
+          decision: {
+            outcome: "SUBMIT",
+            reasonCode: "BUY_TRANCHE_ELIGIBLE",
+          },
           reason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
         },
       }),
     },
     options: { symbol: "ADAUSDT" },
-    conservativeResult: { ok: true, data: {} },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
   })
 
   const completed = loggerCalls.find((event) =>
