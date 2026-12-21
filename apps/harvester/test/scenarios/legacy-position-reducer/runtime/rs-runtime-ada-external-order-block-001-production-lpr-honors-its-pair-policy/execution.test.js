@@ -27,8 +27,8 @@ test("RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production 
   const diagnostics = result.output.trace.find((step) => step.id === "diagnostics-1")?.outputs ?? []
   assert.ok(diagnostics.length > 0,
     "The production no-action scenario must expose the LPR decision diagnostics.")
-  assert.ok(diagnostics.every((record) => record.level === "warn"),
-    "DEBUG_LPR_SELL_ORDER=enabled must make all bounded LPR traces terminal-visible at WARN.")
+  assert.ok(diagnostics.every((record) => record.level !== "debug"),
+    "DEBUG_LPR_SELL_ORDER=enabled must promote DEBUG traces while preserving original INFO/ERROR severity.")
   assert.ok(diagnostics.some((record) =>
     record.message === "LPR_ORDER_TRACE buy_decision.output" &&
     record.buyDecision?.outcome === "WAIT" &&
