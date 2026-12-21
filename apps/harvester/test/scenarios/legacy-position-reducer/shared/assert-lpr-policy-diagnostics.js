@@ -87,6 +87,9 @@ export function assertVisibleLprDecisionDiagnostics({ execution, symbol } = {}) 
   assert.ok(diagnosticStep, "The production HSR result must expose LPR decision diagnostics.")
   const records = diagnosticStep.output
   assert.ok(records.length > 0, "The production LPR runtime must emit bounded decision traces.")
+  assert.ok(records.some((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input"),
+  "The production trace must capture the raw snapshot before validation.")
   assertLprDiagnosticConfiguration({ records })
   for (const message of [
     "LPR_ORDER_TRACE buy_decision.output",
