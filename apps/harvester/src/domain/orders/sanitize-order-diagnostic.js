@@ -416,6 +416,9 @@ function sanitizeScalarEntry({ key, value, allowInvalidDecimal = false }) {
 }
 
 function sanitizeObjectEntry({ key, value, fields, allowInvalidDecimal = false }) {
+  if (value === null) {
+    return [[key, null]]
+  }
   const safe = pickFields({
     value,
     fields,
