@@ -214,11 +214,13 @@ function safeScalar({ key, value }) {
     return value
   }
   if (typeof value === "number") {
-    return Number.isFinite(value)
-      ? value
-      : DECIMAL_FIELDS.has(key) && isSafeDiagnosticText(String(value))
-        ? String(value)
-        : undefined
+    if (Number.isFinite(value)) {
+      return value
+    }
+    if (DECIMAL_FIELDS.has(key) && isSafeDiagnosticText(String(value))) {
+      return String(value)
+    }
+    return undefined
   }
   if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
     return undefined
@@ -410,17 +412,9 @@ function sanitizeSafeTokenArray({ value } = {}) {
   return safe.length ? safe : undefined
 }
 
-function sanitizeSpecialEntry({ key, value }) {
+function sanitizeFailureOrResultEntry({ key, value }) {
   if (key === "failure") {
-    const safe = sanitizeFailureFields({
-      value,
-    })
-    return safe ? [[key, safe]] : []
-  }
-  if (key === "tradingRules") {
-    const safe = sanitizeTradingRules({
-      rules: value,
-    })
+    const safe = sanitizeFailureFields({ value })
     return safe ? [[key, safe]] : []
   }
   if (key === "result") {
@@ -428,13 +422,19 @@ function sanitizeSpecialEntry({ key, value }) {
     return safe ? [[key, safe]] : []
   }
   if (key === "errors") {
-    const safe = sanitizeErrors({
-      errors: value,
-    })
+    const safe = sanitizeErrors({ errors: value })
     return safe?.length ? [[key, safe]] : []
   }
   if (key === "errorCodes") {
     const safe = sanitizeErrorCodes({ value })
+    return safe ? [[key, safe]] : []
+  }
+  return []
+}
+
+function sanitizeMarketAndOrderEntry({ key, value }) {
+  if (key === "tradingRules") {
+    const safe = sanitizeTradingRules({ rules: value })
     return safe ? [[key, safe]] : []
   }
   if (key === "supportedOrderTypes") {
@@ -446,6 +446,14 @@ function sanitizeSpecialEntry({ key, value }) {
     return safe ? Object.entries(safe) : []
   }
   return []
+}
+
+function sanitizeSpecialEntry({ key, value }) {
+  const failureOrResult = sanitizeFailureOrResultEntry({ key, value })
+  if (failureOrResult.length > 0) {
+    return failureOrResult
+  }
+  return sanitizeMarketAndOrderEntry({ key, value })
 }
 
 function sanitizeEntry({ key, value }) {
