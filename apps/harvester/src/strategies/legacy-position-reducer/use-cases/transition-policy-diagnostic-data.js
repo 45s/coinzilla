@@ -1,3 +1,4 @@
+import { toResult } from "@coinzilla/utils"
 import {
   createActiveOrderDiagnostics,
   createCycleStateDiagnostic,
