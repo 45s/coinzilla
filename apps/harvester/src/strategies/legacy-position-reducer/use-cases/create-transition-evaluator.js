@@ -360,7 +360,7 @@ function traceAuthorizationInput({
     action,
     lifecycleDecision,
   }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE authorization.input",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
@@ -373,7 +373,7 @@ function traceAuthorizationOutput({
     input,
     authorization,
   }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE authorization.output",
     symbol: input.symbol,
     authorizationSummary: createAuthorizationDiagnostic({ authorization }),
@@ -386,7 +386,7 @@ function traceSubmissionInvoke({
     input,
     action,
   }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE submission.invoke",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
@@ -402,6 +402,7 @@ function traceSubmissionResult({
   logger?.debug?.({
     message: "LPR_ORDER_TRACE submission.result",
     symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
     action: createOrderActionDiagnostic({ action }),
     submissionSummary: createSubmissionDiagnostic({ submission }),
     reason: submission?.data?.reason ?? submission?.data?.reasonCode ??
@@ -472,7 +473,7 @@ function createSellActionFromDecision({ sellDecision, snapshot, input }) {
 }
 
 function handleBlockedSellDecision({ logger, input, sellDecision }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.blocked",
     symbol: input.symbol,
     reason: sellDecision.decision?.reasonCode ??
@@ -489,7 +490,7 @@ async function evaluateLegacyPositionReducerSellTransition({
   authorizeAction,
   evaluateSellDecision,
 }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.input",
     symbol: input.symbol,
     cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
@@ -506,7 +507,7 @@ async function evaluateLegacyPositionReducerSellTransition({
     snapshot,
     input,
   })
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.output",
     symbol: input.symbol,
     sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
@@ -523,7 +524,7 @@ async function evaluateLegacyPositionReducerSellTransition({
       sellDecision,
     })
   }
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_action.created",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
@@ -547,7 +548,7 @@ async function evaluateLegacyPositionReducerBuyTransition({
   authorizeAction,
   evaluateBuyDecision,
 }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE buy_decision.input",
     symbol: input.symbol,
     cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
@@ -562,7 +563,7 @@ async function evaluateLegacyPositionReducerBuyTransition({
     snapshot,
     input,
   })
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE buy_decision.output",
     symbol: input.symbol,
     buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
@@ -571,7 +572,7 @@ async function evaluateLegacyPositionReducerBuyTransition({
     buyDecision,
   })
   if (!action) {
-    logger?.warn?.({
+    logger?.debug?.({
       message: "LPR_ORDER_TRACE buy_decision.blocked",
       symbol: input.symbol,
       reason: buyDecision.decision?.reasonCode ??
@@ -579,7 +580,7 @@ async function evaluateLegacyPositionReducerBuyTransition({
     })
     return buyDecision
   }
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE buy_action.created",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
@@ -618,13 +619,13 @@ function createTransitionSnapshotDiagnostic({ snapshot }) {
 }
 
 async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE snapshot.request",
     symbol: input.symbol,
   })
   const snapshot = validateSnapshot(await getSnapshot(input))
   const sellEligibility = canEvaluateSell({ snapshot })
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE snapshot.output",
     symbol: input.symbol,
     activeOrderCount: snapshot.activeOrders.length,
@@ -656,7 +657,7 @@ async function evaluateTransitionSnapshot(options) {
       return sellResult
     }
   }
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_path.skipped",
     symbol: input.symbol,
     reason: "SELL_ELIGIBILITY_GATES_NOT_MET",
@@ -672,7 +673,7 @@ async function evaluateTransitionSnapshot(options) {
 }
 
 function traceTransitionStart({ logger, input }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE transition.start",
     symbol: input.symbol,
     marketPrice: {
@@ -686,7 +687,7 @@ function traceTransitionStart({ logger, input }) {
 }
 
 function traceTransitionError({ logger, input, error }) {
-  logger?.warn?.({
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE transition.error",
     symbol: input?.symbol,
     error: {
