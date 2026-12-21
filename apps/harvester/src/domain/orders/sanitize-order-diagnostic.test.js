@@ -319,3 +319,33 @@ test("preserves safe invalid numeric inputs so LPR validation failures are diagn
   assert.equal(sanitized.recoveryPosition.spent, "NaN",
     "Non-finite numeric input must remain visible as a diagnostic string.")
 })
+
+
+test("preserves exchange rules and active orders across repeated diagnostic sanitization", () => {
+  const record = {
+    message: "LPR_ORDER_TRACE sell_decision.input",
+    tradingRules: [{
+      invalidEntry: false,
+      entryType: "object",
+      type: "PRICE_INCREMENT",
+      status: "SUPPORTED",
+      amount: "0.01",
+    }],
+    activeOrders: [{
+      clientOrderId: "lpr-sell-1",
+      side: "SELL",
+      status: "OPEN",
+      ownership: {
+        strategyId: "legacy-position-reducer",
+        cycleId: "cycle-1",
+      },
+    }],
+  }
+  const once = sanitizeOrderDiagnosticRecord(record)
+  const twice = sanitizeOrderDiagnosticRecord(once)
+
+  assert.deepEqual(twice.tradingRules, once.tradingRules)
+  assert.deepEqual(twice.activeOrders, once.activeOrders)
+  assert.equal(twice.tradingRules.constraintCount, 1)
+  assert.equal(twice.activeOrderCount, 1)
+})
