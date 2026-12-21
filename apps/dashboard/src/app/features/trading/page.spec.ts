@@ -234,8 +234,10 @@ describe('TradingComponent', () => {
 
     expect(sidebar, 'The Trading page must render a dedicated configuration sidebar').not.toBeNull();
     expect(workspacePanel, 'The Trading page must keep its operational content in a separate workspace').not.toBeNull();
+    if (!sidebar || !workspacePanel) return;
+
     expect(
-      sidebar!.compareDocumentPosition(workspacePanel!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      sidebar.compareDocumentPosition(workspacePanel) & Node.DOCUMENT_POSITION_FOLLOWING,
       'The configuration sidebar must precede the operational workspace in document order',
     ).toBeTruthy();
     expect(
