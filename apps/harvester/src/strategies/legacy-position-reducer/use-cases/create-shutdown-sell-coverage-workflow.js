@@ -257,17 +257,6 @@ async function refreshLprShutdownAccount({ dependencies, symbol } = {}) {
     })
 }
 
-function createNoRecoveryRequiredResult({ symbol } = {}) {
-  return toResult({
-    data: {
-      symbol,
-      covered: true,
-      noRecoveryRequired: true,
-      activeSellCount: 0,
-    },
-  })
-}
-
 function createNoActiveRecoverySellResult({ symbol } = {}) {
   return toResult({
     data: {
@@ -409,7 +398,11 @@ async function buildRefreshedLprSellPlanAudit({ dependencies, state, symbol } = 
     return inventory.error
   }
   if (inventory.noRecoveryRequired) {
-    return createNoRecoveryRequiredResult({ symbol })
+    return createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED",
+      message: "The refreshed LPR snapshot omitted a registered active Recovery SELL",
+    })
   }
   return auditRefreshedLprSellPlan({
     symbol,
