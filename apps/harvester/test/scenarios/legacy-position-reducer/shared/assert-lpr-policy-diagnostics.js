@@ -106,8 +106,15 @@ export function assertLprSellPolicyInput({ records } = {}) {
     record.message === "LPR_ORDER_TRACE sell_decision.branch")
   assert.ok(input?.planInput?.recoveryQuantity && input?.recoveryPosition?.quantity,
     "The production SELL trace must expose recovery Position and complete planner inputs.")
-  assert.ok(input?.tradingRules?.constraints?.length > 0 && input?.readiness,
-    "The production SELL trace must expose exchange rules and readiness gates.")
+  const tradingRules = Array.isArray(input?.tradingRules)
+    ? input.tradingRules
+    : input?.tradingRules?.constraints
+  assert.ok(Array.isArray(tradingRules) && tradingRules.length > 0 && input?.readiness,
+    `The production SELL trace must expose exchange rules and readiness gates: ${JSON.stringify({
+      tradingRules,
+      tradingRuleCount: input?.tradingRuleCount,
+      readiness: input?.readiness,
+    })}`)
   assert.equal(branch?.branch, "ELIGIBLE_SELL",
     "The production SELL trace must identify the eligible SELL branch.")
 }
