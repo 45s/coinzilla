@@ -43,10 +43,8 @@ function createExecutionRepository({
   }
 }
 
-function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt } = {}) {
-  const savedStatuses = []
-  const logEntries = []
-  const logger = {
+function createTestLogger({ logEntries } = {}) {
+  return {
     info: (entry) => logEntries.push({
       level: "info",
       ...entry,
@@ -60,34 +58,85 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
       ...entry,
     }),
   }
+}
+
+function createSynchronizationRepositories({ savedStatuses, savedExecutions, savedPages, savedRebuilds, inserted, failStatusWriteAt } = {}) {
+  const positionRepository = {
+    beginRebuild: async (input) => savedRebuilds.push(["begin", input]),
+    completeRebuild: async (input) => savedRebuilds.push(["complete", input]),
+    applyFillPage: async (input) => {
+      savedPages.push(input)
+      return { applied: inserted }
+    },
+  }
+  return {
+    executionRepository: createExecutionRepository({
+      savedStatuses,
+      savedExecutions,
+      inserted,
+      failStatusWriteAt,
+    }),
+    orderRepository: {
+      upsertHistorical: async () => null,
+      findByExchangeOrderIdentity: async () => null,
+      getOldestPendingOrderId: async () => null,
+      listPendingOrders: async () => [],
+      applyFillPage: async () => ({
+        ordersUpdated: 0,
+        fillsReconciled: 0,
+      }),
+      canRemoveReconciledTerminalOrder: async () => true,
+      removeReconciledTerminalOrder: async () => true,
+    },
+    cursorRepository: {
+      get: async () => ({
+        lastOrderId: null,
+        lastTradeId: null,
+      }),
+      saveOrderCursor: async () => null,
+      saveTradeCursor: async () => null,
+      beginHistoryReconciliation: async (input) => positionRepository.beginRebuild({
+        scope: { providerIdentity: input.providerIdentity,
+environment: input.environment },
+        symbol: input.symbol,
+        updatedAt: input.updatedAt,
+      }),
+      markHistoryReconciled: async (input) => positionRepository.completeRebuild({
+        scope: { providerIdentity: input.providerIdentity,
+environment: input.environment },
+        symbol: input.symbol,
+        updatedAt: input.updatedAt,
+        coverage: {
+          complete: false,
+          retentionVerified: false,
+          reason: "The broker API does not expose a verifiable earliest history retention boundary.",
+        },
+      }),
+    },
+    positionRepository,
+  }
+}
+
+function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt, missingRequiredStores = [] } = {}) {
+  const savedStatuses = []
+  const logEntries = []
   const savedExecutions = []
-  const executionRepository = createExecutionRepository({
+  const savedPages = []
+  const savedRebuilds = []
+  const repositories = createSynchronizationRepositories({
     savedStatuses,
     savedExecutions,
+    savedPages,
+    savedRebuilds,
     inserted,
     failStatusWriteAt,
   })
-  const orderRepository = {
-    upsertHistorical: async () => null,
-    findByExchangeOrderIdentity: async () => null,
-    getOldestPendingOrderId: async () => null,
-  }
-  const cursorRepository = {
-    get: async () => ({
-      lastOrderId: null,
-      lastTradeId: null,
-    }),
-    saveOrderCursor: async () => null,
-    saveTradeCursor: async () => null,
-    beginHistoryReconciliation: async () => null,
-    markHistoryReconciled: async () => null,
-  }
   const service = createLedgerSynchronization({
-    executionRepository,
-    orderRepository,
-    cursorRepository,
+    ...repositories,
+    positionRepositories: [repositories.positionRepository],
+    missingRequiredStores,
     synchronizeAccountHistoryUseCase,
-    logger,
+    logger: createTestLogger({ logEntries }),
     now: () => 1_800_000_000_000,
     idFactory: () => "ledger-run-1",
   })
@@ -95,6 +144,8 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     service,
     savedStatuses,
     savedExecutions,
+    savedPages,
+    savedRebuilds,
     logEntries,
   }
 }
@@ -137,17 +188,24 @@ function createHistoryOrder(symbol) {
     status: "OPEN",
     createdAt: 1,
     updatedAt: 1,
-    completedAt: 200,
   })
 }
 
 function createSyncInput(overrides = {}) {
-  return {
+  const input = {
     ...scope,
     broker: {
       getCanonicalOrderHistory: async () => ({
         ok: true,
         data: [],
+      }),
+      getOpenOrders: async () => ({
+        ok: true,
+        data: [],
+      }),
+      getCanonicalOrder: async () => ({
+        ok: true,
+        data: null,
       }),
       getFills: async () => ({
         ok: true,
@@ -155,18 +213,52 @@ function createSyncInput(overrides = {}) {
       }),
     },
     symbols: ["DOGEUSDT"],
+    getMarketMetadata: ({ symbol }) => ({
+      market: new Market({
+        venue: "binance",
+        symbol,
+        baseAsset: new Asset({
+          id: symbol.replace(/USDT$/, "").toLowerCase(),
+          code: symbol.replace(/USDT$/, ""),
+        }),
+        quoteAsset: new Asset({
+          id: "usdt",
+          code: "USDT",
+        }),
+      }),
+    }),
     ...overrides,
   }
+  const methodByCapability = {
+    READ_CANONICAL_ORDER_HISTORY: "getCanonicalOrderHistory",
+    READ_CANONICAL_ORDER: "getCanonicalOrder",
+    READ_FILLS: "getFills",
+    READ_OPEN_ORDERS: "getOpenOrders",
+  }
+  input.broker.capabilities = {
+    getStatus: ({ type }) => {
+      const method = methodByCapability[type]
+      return method && typeof input.broker[method] === "function"
+        ? "SUPPORTED"
+        : "UNSUPPORTED"
+    },
+  }
+  return input
 }
 
 function createSuccessfulSynchronization() {
   return async ({ fillRepository, environment }) => {
-    await fillRepository.upsert({
-      canonicalFill: {
+    await fillRepository.upsertPage({
+      canonicalFills: [{
         id: "binance:DOGEUSDT:trade-1",
-        tradeId: "trade-1",
-      },
+        tradeId: "1",
+        brokerOrderId: "1",
+        market: { id: "binance:DOGEUSDT" },
+      }],
       environment,
+      orderId: "1",
+      lastTradeId: "1",
+      updatedAt: "2026-12-19T03:00:00.000Z",
     })
     return {
       ok: true,
@@ -182,7 +274,7 @@ function createSuccessfulSynchronization() {
   }
 }
 
-it("persists executions and reports a completed one-shot synchronization", async () => {
+it("projects broker fill pages and reports a completed synchronization without per-fill writes", async () => {
   const dependencies = createDependencies({
     synchronizeAccountHistoryUseCase: createSuccessfulSynchronization(),
   })
@@ -190,7 +282,8 @@ it("persists executions and reports a completed one-shot synchronization", async
 
   assert.equal(result.status, "completed", "A fully successful broker-history import must be reported as completed.")
   assert.equal(result.executionsInserted, 1, "The synchronization result must expose newly persisted execution count.")
-  assert.equal(dependencies.savedExecutions.length, 1, "Canonical fills must be persisted through the Ledger execution port.")
+  assert.equal(dependencies.savedExecutions.length, 0, "Compact synchronization must never persist individual executions.")
+  assert.equal(dependencies.savedPages.length, 1, "One broker page must be applied through the compact position repository.")
   assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed", "The final synchronization status must be durable.")
 })
 
@@ -393,13 +486,44 @@ it("rejects invalid scope identity and invalid broker-history inputs", async () 
   assert.throws(() => dependencies.service.start(createSyncInput({ symbols: ["DOGEUSDT", "DOGEUSDT"] })), /must be unique/)
 })
 
+it("allows brokers without the optional current open-order reader", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async ({ skipOpenOrdersSnapshot }) => {
+      assert.equal(skipOpenOrdersSnapshot, true,
+        "A broker without READ_OPEN_ORDERS must skip only the optional current open-order snapshot.")
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+        },
+      }
+    },
+  })
+  const broker = { ...createSyncInput().broker }
+  delete broker.getOpenOrders
+  const result = await dependencies.service.synchronize(createSyncInput({ broker }))
+
+  assert.equal(result.status, "completed",
+    "Canonical order/fill history must remain available when a provider has no optional open-order method.")
+})
+ 
 it("counts duplicate executions and rejects fills outside the active synchronization scope", async () => {
   const duplicate = createDependencies({
     inserted: false,
     synchronizeAccountHistoryUseCase: async ({ fillRepository, environment }) => {
-      await fillRepository.upsert({
-        canonicalFill: { id: "same" },
+      await fillRepository.upsertPage({
+        canonicalFills: [{
+          id: "same",
+          tradeId: "1",
+          brokerOrderId: "1",
+          market: { id: "binance:DOGEUSDT" },
+        }],
         environment,
+        orderId: "1",
+        lastTradeId: "1",
+        updatedAt: "2026-12-19T03:00:00.000Z",
       })
       return {
         ok: true,
@@ -412,9 +536,12 @@ it("counts duplicate executions and rejects fills outside the active synchroniza
 
   const invalid = createDependencies({
     synchronizeAccountHistoryUseCase: async ({ fillRepository }) => {
-      await fillRepository.upsert({
-        canonicalFill: null,
+      await fillRepository.upsertPage({
+        canonicalFills: [],
         environment: "testnet",
+        orderId: "1",
+        lastTradeId: "1",
+        updatedAt: "2026-12-19T03:00:00.000Z",
       })
       return {
         ok: true,
@@ -455,14 +582,20 @@ it("logs nested synchronization causes and tolerates diagnostic logger failures"
       upsertHistorical: async () => null,
       findByExchangeOrderIdentity: async () => null,
       getOldestPendingOrderId: async () => null,
+      listPendingOrders: async () => [],
+      applyFillPage: async () => ({ ordersUpdated: 0,
+fillsReconciled: 0 }),
+      canRemoveReconciledTerminalOrder: async () => true,
+      removeReconciledTerminalOrder: async () => true,
     },
     cursorRepository: {
       get: async () => null,
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
-    beginHistoryReconciliation: async () => null,
-    markHistoryReconciled: async () => null,
+      beginHistoryReconciliation: async () => null,
+      markHistoryReconciled: async () => null,
     },
+    positionRepositories: [{ applyFillPage: async () => ({ applied: false }) }],
     synchronizeAccountHistoryUseCase: async () => {
       const root = new Error("root cause")
       const error = new Error("broker failure", { cause: root })
@@ -496,14 +629,20 @@ it("reports a failed synchronization when durable running-status persistence fai
       upsertHistorical: async () => null,
       findByExchangeOrderIdentity: async () => null,
       getOldestPendingOrderId: async () => null,
+      listPendingOrders: async () => [],
+      applyFillPage: async () => ({ ordersUpdated: 0,
+fillsReconciled: 0 }),
+      canRemoveReconciledTerminalOrder: async () => true,
+      removeReconciledTerminalOrder: async () => true,
     },
     cursorRepository: {
       get: async () => null,
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
-    beginHistoryReconciliation: async () => null,
-    markHistoryReconciled: async () => null,
+      beginHistoryReconciliation: async () => null,
+      markHistoryReconciled: async () => null,
     },
+    positionRepositories: [{ applyFillPage: async () => ({ applied: false }) }],
     synchronizeAccountHistoryUseCase: async () => ({
       ok: true,
       data: {},
@@ -614,6 +753,14 @@ it("continues scanning later markets after a progress-status write fails in the 
           data: [createHistoryOrder(symbol)],
         }
       },
+      getOpenOrders: async () => ({
+        ok: true,
+        data: [],
+      }),
+      getCanonicalOrder: async () => ({
+        ok: true,
+        data: null,
+      }),
       getFills: async ({ symbol }) => {
         tradeMarkets.push(symbol)
         return {
@@ -624,11 +771,32 @@ it("continues scanning later markets after a progress-status write fails in the 
     },
   }))
 
-  assert.equal(result.status, "completed", "A failed observational progress write must not fail a complete broker-history scan.")
+  assert.equal(result.status, "completed",
+    `A failed observational progress write must not fail a complete broker-history scan: ${JSON.stringify({
+      result,
+      logEntries: dependencies.logEntries,
+    })}`)
+  assert.deepEqual(dependencies.savedRebuilds.map(([operation, input]) => [operation, input.symbol]), [
+    ["begin", "DOGEUSDT"], ["complete", "DOGEUSDT"],
+    ["begin", "LINKUSDT"], ["complete", "LINKUSDT"],
+  ], "A first synchronization must stage and promote each market through the compact projection rebuild path.")
   assert.deepEqual(orderMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query order history for every configured market.")
   assert.deepEqual(tradeMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query trade history for every configured market.")
   assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed", "Final synchronization status must remain durably persisted.")
   assert.ok(dependencies.logEntries.some(({ message, level }) =>
     message === "Ledger history synchronization progress could not be persisted" && level === "warn"),
   "The failed progress snapshot must remain visible as a warning.")
+})
+
+
+it("reports partial completion when a required store is unavailable but the available store syncs", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: createSuccessfulSynchronization(),
+    missingRequiredStores: ["sqlite"],
+  })
+  const result = await dependencies.service.synchronize(createSyncInput())
+  assert.equal(result.status, "partially_completed")
+  assert.equal(result.errorCode, "LEDGER_REQUIRED_STORE_UNAVAILABLE")
+  assert.deepEqual(result.missingRequiredStores, ["sqlite"])
+  assert.equal(dependencies.savedPages.length, 1, "The available store must still receive the broker-derived position projection.")
 })

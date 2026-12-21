@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { defaultLogger } from "@coinzilla/utils"
 import { synchronizeAccountHistory } from "../../use-cases/synchronize-account-history/index.js"
+import { resolveBrokerHistoryCapabilities } from "../../use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
 import { assertLedgerExecutionRepository } from "../application/ports/ledger-execution-repository.js"
 import { assertLedgerOrderHistoryRepository } from "../application/ports/ledger-order-history-repository.js"
 import { assertLedgerHistoryCursorRepository } from "../application/ports/ledger-history-cursor-repository.js"
@@ -34,18 +35,55 @@ function createScopeKey({ scope } = {}) {
   ])
 }
 
-function validateSynchronizationInput({ input } = {}) {
-  if (typeof input?.broker?.getCanonicalOrderHistory !== "function"
-    || typeof input?.broker?.getFills !== "function") {
-    throw new TypeError("Ledger synchronization requires canonical broker order and fill readers")
+function validateBrokerHistoryReaders({ broker } = {}) {
+  const requiredMethods = [
+    "getCanonicalOrderHistory",
+    "getCanonicalOrder",
+    "getFills",
+  ]
+  const hasAllReaders = requiredMethods.every((method) => typeof broker?.[method] === "function")
+  if (!hasAllReaders) {
+    throw new TypeError("Ledger synchronization requires canonical broker order and fill readers (order-history and order-lookup); current open-order snapshots are optional")
   }
-  if (!Array.isArray(input.symbols) || input.symbols.length === 0
-    || input.symbols.some((symbol) => typeof symbol !== "string" || symbol.trim() === "")) {
+}
+
+function validateMarketMetadataReader({ getMarketMetadata } = {}) {
+  if (typeof getMarketMetadata !== "function") {
+    throw new TypeError("Ledger synchronization requires canonical market metadata for configured symbols")
+  }
+}
+
+function validateConfiguredSymbols({ symbols } = {}) {
+  const validSymbols = Array.isArray(symbols)
+    && symbols.length > 0
+    && symbols.every((symbol) => typeof symbol === "string" && symbol.trim() !== "")
+  if (!validSymbols) {
     throw new TypeError("Ledger synchronization requires configured market symbols")
   }
-  if (new Set(input.symbols).size !== input.symbols.length) {
+  if (new Set(symbols).size !== symbols.length) {
     throw new TypeError("Ledger synchronization market symbols must be unique")
   }
+}
+
+function validateRebuildOption({ forceRebuild } = {}) {
+  if (forceRebuild !== undefined && typeof forceRebuild !== "boolean") {
+    throw new TypeError("Ledger synchronization forceRebuild must be a boolean")
+  }
+}
+
+function validateSynchronizationInput({ input } = {}) {
+  validateBrokerHistoryReaders({
+    broker: input?.broker,
+  })
+  validateMarketMetadataReader({
+    getMarketMetadata: input?.getMarketMetadata,
+  })
+  validateConfiguredSymbols({
+    symbols: input?.symbols,
+  })
+  validateRebuildOption({
+    forceRebuild: input?.forceRebuild,
+  })
 }
 
 function toNullableStatusValue(value) {
@@ -136,25 +174,50 @@ function resolveFinalStatus({ result, diagnostics } = {}) {
     : "failed"
 }
 
-function createFillRepository({ executionRepository, scope, counters } = {}) {
-  async function upsert({ canonicalFill, environment } = {}) {
-    if (!canonicalFill || environment !== scope.environment) {
-      throw new TypeError("Ledger fill persistence requires a canonical fill in the active environment")
-    }
-    const result = await executionRepository.upsertExecution({
-      fill: canonicalFill,
-      environment,
-    })
-    if (result?.inserted === true) {
-      counters.executionsInserted += 1
-    } else {
-      counters.executionsDuplicate += 1
-    }
-    return result
-  }
+function createFillRepository({ scope, counters, positionRepositories, orderRepository } = {}) {
   return Object.freeze({
-    upsert,
+    upsertPage: async ({ canonicalFills, environment, lastTradeId, lastExecutedAt, updatedAt } = {}) => {
+      if (!Array.isArray(canonicalFills) || canonicalFills.length === 0
+        || environment !== scope.environment) {
+        throw new TypeError("Ledger compact fill-page persistence requires canonical fills in the active environment")
+      }
+      const [{ market }] = canonicalFills
+      const writes = await Promise.allSettled(positionRepositories.map((positionRepository) =>
+        positionRepository.applyFillPage({
+          scope: { providerIdentity: scope.providerIdentity,
+environment },
+          market,
+          lastTradeId,
+          lastExecutedAt,
+          updatedAt,
+          fills: canonicalFills,
+        })))
+      const failures = writes.filter((result) => result.status === "rejected")
+      if (failures.length > 0) {
+        const error = new AggregateError(failures.map((result) => result.reason),
+          "Ledger compact position page did not persist to every available store")
+        error.code = "LEDGER_COMPACT_DUAL_STORE_WRITE_FAILED"
+        throw error
+      }
+      await orderRepository.applyFillPage({ fills: canonicalFills })
+      const applied = writes.some((result) => result.value?.applied === true)
+      if (applied) {counters.executionsInserted += canonicalFills.length}
+      else {counters.executionsDuplicate += canonicalFills.length}
+      return Object.freeze({ applied,
+stores: Object.freeze(writes.map((result) => result.value)) })
+    },
   })
+}
+
+function createCompletedStatusDiagnosticFields({ diagnostics = {} } = {}) {
+  const fields = {}
+  if (diagnostics.openOrdersSnapshotAvailable === false) {
+    fields.openOrdersSnapshotAvailable = false
+  }
+  if (Array.isArray(diagnostics.failures) && diagnostics.failures.length > 0) {
+    fields.historyDiagnostics = Object.freeze({ ...diagnostics })
+  }
+  return fields
 }
 
 function createCompletedStatus({
@@ -162,8 +225,8 @@ function createCompletedStatus({
   startedAt,
   completedAt,
   status,
-  diagnostics,
-  counters,
+  diagnostics = {},
+  counters = {},
   errorCode,
   lastSuccessfulSyncAt = null,
 } = {}) {
@@ -173,20 +236,13 @@ function createCompletedStatus({
     status,
     startedAt: new Date(startedAt).toISOString(),
     completedAt: completedAtIso,
-    marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
-    marketsQueried: Object.freeze([...(diagnostics.marketsQueried ?? [])]),
-    marketsFailed: Object.freeze([...(diagnostics.marketsFailed ?? [])]),
-    ordersObserved: diagnostics.ordersObserved ?? 0,
-    fillsObserved: diagnostics.fillsObserved ?? 0,
-    fillsPersisted: diagnostics.fillsPersisted ?? 0,
-    executionsInserted: counters.executionsInserted,
-    executionsDuplicate: counters.executionsDuplicate,
-    currentMarket: diagnostics.currentMarket ?? null,
-    ...createLastPersistedOrderFields(diagnostics),
-    lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
-    lastExecutedAt: diagnostics.lastExecutedAt ?? null,
+    ...createStatusProgressFields({
+      diagnostics,
+      counters,
+    }),
     lastSuccessfulSyncAt: status === "completed" ? completedAtIso : lastSuccessfulSyncAt,
     errorCode: errorCode ?? null,
+    ...createCompletedStatusDiagnosticFields({ diagnostics }),
   })
 }
 
@@ -208,7 +264,9 @@ function createFailedStatus({
     errorCode: errorCode ?? "LEDGER_SYNCHRONIZATION_FAILED",
     lastSuccessfulSyncAt,
   })
-}function describeSynchronizationErrorChain(error) {
+}
+
+function describeSynchronizationErrorChain(error) {
   const pending = [error]
   const chain = []
   while (pending.length > 0 && chain.length < 8) {
@@ -327,6 +385,47 @@ async function saveStatus({ executionRepository, scope, status } = {}) {
   })
 }
 
+function createProgressStatusObserver({
+  input,
+  scope,
+  runId,
+  startedAt,
+  executionRepository,
+  counters,
+  lastSuccessfulSyncAt,
+  now,
+  logger,
+} = {}) {
+  return async (diagnostics) => {
+    const status = createRunningStatus({
+      runId,
+      startedAt,
+      diagnostics,
+      counters,
+      lastSuccessfulSyncAt,
+    })
+    try {
+      await saveStatus({
+        executionRepository,
+        scope,
+        status,
+      })
+    } catch (error) {
+      logSynchronizationEvent({
+        logger,
+        level: "warn",
+        message: "Ledger history synchronization progress could not be persisted",
+        input,
+        scope,
+        status,
+        startedAt,
+        now,
+        error,
+      })
+    }
+  }
+}
+
 async function runAccountHistorySynchronization({
   input,
   scope,
@@ -335,6 +434,7 @@ async function runAccountHistorySynchronization({
   executionRepository,
   orderRepository,
   cursorRepository,
+  positionRepositories,
   counters,
   lastSuccessfulSyncAt,
   synchronizeAccountHistoryUseCase,
@@ -343,46 +443,37 @@ async function runAccountHistorySynchronization({
 } = {}) {
   return synchronizeAccountHistoryUseCase({
     broker: input.broker,
+    getMarketMetadata: input.getMarketMetadata,
     symbols: input.symbols,
+    forceRebuild: input.forceRebuild === true,
     providerIdentity: scope.providerIdentity,
     environment: scope.environment,
     orderRepository,
     fillRepository: createFillRepository({
-      executionRepository,
       scope,
       counters,
+      positionRepositories,
+      orderRepository,
     }),
     cursorRepository,
-    onProgress: async (diagnostics) => {
-      const status = createRunningStatus({
-        runId,
-        startedAt,
-        diagnostics,
-        counters,
-        lastSuccessfulSyncAt,
-      })
-      try {
-        await saveStatus({
-          executionRepository,
-          scope,
-          status,
-        })
-      } catch (error) {
-        logSynchronizationEvent({
-          logger,
-          level: "warn",
-          message: "Ledger history synchronization progress could not be persisted",
-          input,
-          scope,
-          status,
-          startedAt,
-          now,
-          error,
-        })
-      }
-    },
+    now,
+    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot
+      ?? resolveBrokerHistoryCapabilities({ broker: input.broker }).skipOpenOrdersSnapshot,
+    onProgress: createProgressStatusObserver({
+      input,
+      scope,
+      runId,
+      startedAt,
+      executionRepository,
+      counters,
+      lastSuccessfulSyncAt,
+      now,
+      logger,
+    }),
   })
-}async function handleSynchronizationFailure({
+}
+
+async function handleSynchronizationFailure({
   error,
   executionRepository,
   scope,
@@ -437,28 +528,44 @@ async function runAccountHistorySynchronization({
       : error,
   })
   return status
-}function createStatusFromSynchronization({
+}function resolveFinalStatusErrorCode({ result, missingRequiredStores } = {}) {
+  if (result?.ok !== true) {
+    return resolveSynchronizationResultErrorCode({ result })
+  }
+  return missingRequiredStores.length > 0 ? "LEDGER_REQUIRED_STORE_UNAVAILABLE" : null
+}
+
+function createStatusFromSynchronization({
   result,
   runId,
   startedAt,
   counters,
   lastSuccessfulSyncAt,
+  missingRequiredStores = [],
   now,
 } = {}) {
   const diagnostics = resolveDiagnostics({ result })
-  const status = resolveFinalStatus({
-    result,
-    diagnostics,
-  })
-  return createCompletedStatus({
+  const resolvedStatus = resolveFinalStatus({ result,
+diagnostics })
+  const status = result?.ok === true && missingRequiredStores.length > 0
+    ? "partially_completed"
+    : resolvedStatus
+  const completed = createCompletedStatus({
     runId,
     startedAt,
     completedAt: now(),
     status,
     diagnostics,
     counters,
-    errorCode: result?.ok === true ? null : resolveSynchronizationResultErrorCode({ result }),
+    errorCode: resolveFinalStatusErrorCode({
+      result,
+      missingRequiredStores,
+    }),
     lastSuccessfulSyncAt,
+  })
+  return Object.freeze({
+    ...completed,
+    missingRequiredStores: Object.freeze([...missingRequiredStores]),
   })
 }async function runAndPersistSynchronization({
   input,
@@ -467,9 +574,11 @@ async function runAccountHistorySynchronization({
   startedAt,
   counters,
   lastSuccessfulSyncAt,
+  missingRequiredStores,
   executionRepository,
   orderRepository,
   cursorRepository,
+  positionRepositories,
   synchronizeAccountHistoryUseCase,
   now,
   logger,
@@ -482,6 +591,7 @@ async function runAccountHistorySynchronization({
     executionRepository,
     orderRepository,
     cursorRepository,
+    positionRepositories,
     counters,
     lastSuccessfulSyncAt,
     synchronizeAccountHistoryUseCase,
@@ -494,6 +604,7 @@ async function runAccountHistorySynchronization({
     startedAt,
     counters,
     lastSuccessfulSyncAt,
+    missingRequiredStores,
     now,
   })
   await saveStatus({
@@ -511,7 +622,9 @@ async function runAccountHistorySynchronization({
     result,
   })
   return status
-}async function initializeSynchronizationStatus({
+}
+
+async function initializeSynchronizationStatus({
   executionRepository,
   scope,
   runId,
@@ -539,20 +652,7 @@ function createExecutionCounters() {
   }
 }
 
-async function executeSynchronization({
-  input,
-  scope,
-  runId,
-  executionRepository,
-  orderRepository,
-  cursorRepository,
-  synchronizeAccountHistoryUseCase,
-  now,
-  logger,
-} = {}) {
-  const startedAt = now()
-  const counters = createExecutionCounters()
-  let lastSuccessfulSyncAt = null
+function logSynchronizationRunStarted({ logger, input, scope, runId, startedAt, now } = {}) {
   logSynchronizationStart({
     logger,
     input,
@@ -561,13 +661,60 @@ async function executeSynchronization({
     startedAt,
     now,
   })
+}
+
+async function prepareSynchronizationRun({
+  logger,
+  input,
+  scope,
+  runId,
+  startedAt,
+  now,
+  executionRepository,
+} = {}) {
+  logSynchronizationRunStarted({
+    logger,
+    input,
+    scope,
+    runId,
+    startedAt,
+    now,
+  })
+  return initializeSynchronizationStatus({
+    executionRepository,
+    scope,
+    runId,
+    startedAt,
+  })
+}
+
+async function executeSynchronization({
+  input,
+  scope,
+  runId,
+  missingRequiredStores,
+  executionRepository,
+  orderRepository,
+  cursorRepository,
+  positionRepositories,
+  synchronizeAccountHistoryUseCase,
+  now,
+  logger,
+} = {}) {
+  const startedAt = now()
+  const counters = createExecutionCounters()
+  let lastSuccessfulSyncAt = null
+  const runContext = {
+    logger,
+    input,
+    scope,
+    runId,
+    startedAt,
+    now,
+    executionRepository,
+  }
   try {
-    lastSuccessfulSyncAt = await initializeSynchronizationStatus({
-      executionRepository,
-      scope,
-      runId,
-      startedAt,
-    })
+    lastSuccessfulSyncAt = await prepareSynchronizationRun(runContext)
     return await runAndPersistSynchronization({
       input,
       scope,
@@ -575,9 +722,11 @@ async function executeSynchronization({
       startedAt,
       counters,
       lastSuccessfulSyncAt,
+      missingRequiredStores,
       executionRepository,
       orderRepository,
       cursorRepository,
+      positionRepositories,
       synchronizeAccountHistoryUseCase,
       now,
       logger,
@@ -601,6 +750,7 @@ function assertSynchronizationDependencies({
   executionRepository,
   orderRepository,
   cursorRepository,
+  positionRepositories,
   synchronizeAccountHistoryUseCase,
   now,
   idFactory,
@@ -608,6 +758,10 @@ function assertSynchronizationDependencies({
   assertLedgerExecutionRepository({ repository: executionRepository })
   assertLedgerOrderHistoryRepository({ repository: orderRepository })
   assertLedgerHistoryCursorRepository({ repository: cursorRepository })
+  if (!Array.isArray(positionRepositories) || positionRepositories.length === 0
+    || positionRepositories.some((repository) => typeof repository?.applyFillPage !== "function")) {
+    throw new TypeError("Ledger synchronization requires at least one compact position repository implementing applyFillPage(...)")
+  }
   if (typeof synchronizeAccountHistoryUseCase !== "function"
     || typeof now !== "function"
     || typeof idFactory !== "function") {
@@ -623,9 +777,11 @@ function assertSynchronizationDependencies({
  */
 function createSynchronizationStarter({
   activeRuns,
+  missingRequiredStores,
   executionRepository,
   orderRepository,
   cursorRepository,
+  positionRepositories,
   synchronizeAccountHistoryUseCase,
   now,
   idFactory,
@@ -647,9 +803,11 @@ function createSynchronizationStarter({
       input,
       scope,
       runId,
+      missingRequiredStores,
       executionRepository,
       orderRepository,
       cursorRepository,
+      positionRepositories,
       synchronizeAccountHistoryUseCase,
       now,
       logger,
@@ -697,8 +855,10 @@ function createSynchronizationStatusReader({ executionRepository } = {}) {
  */
 export function createLedgerSynchronization({
   executionRepository,
+  missingRequiredStores = [],
   orderRepository,
   cursorRepository,
+  positionRepositories,
   synchronizeAccountHistoryUseCase = synchronizeAccountHistory,
   now = Date.now,
   idFactory = randomUUID,
@@ -708,6 +868,7 @@ export function createLedgerSynchronization({
     executionRepository,
     orderRepository,
     cursorRepository,
+    positionRepositories,
     synchronizeAccountHistoryUseCase,
     now,
     idFactory,
@@ -715,9 +876,11 @@ export function createLedgerSynchronization({
   const activeRuns = new Map()
   const start = createSynchronizationStarter({
     activeRuns,
+    missingRequiredStores,
     executionRepository,
     orderRepository,
     cursorRepository,
+    positionRepositories,
     synchronizeAccountHistoryUseCase,
     now,
     idFactory,

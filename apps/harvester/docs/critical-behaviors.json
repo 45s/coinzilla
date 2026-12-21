@@ -73,7 +73,13 @@
     "src/bootstrap/history/create-startup-exchange-history-synchronizer.js",
     "src/persistence/infrastructure/history-sync-cursor-repository.js",
     "src/persistence/infrastructure/relational-migrations.js",
-    "src/use-cases/synchronize-account-history/"
+    "src/use-cases/synchronize-account-history/",
+    "src/bootstrap/history/",
+    "src/bootstrap/process-startup-resources.js",
+    "src/bootstrap/startup/create-harvester-startup-context.js",
+    "src/ledger/infrastructure/resolve-required-ledger-stores.js",
+    "src/ledger/application/ports/",
+    "src/ledger/infrastructure/"
   ],
   "behaviors": [
     {
@@ -5348,7 +5354,7 @@
       "invariants": [
         "Broker execution identity is scoped by environment, provider instance and account.",
         "Repeated identical execution history is idempotent and conflicting immutable facts are rejected.",
-        "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero.",
+        "Compact market summaries are deterministically projected from broker history with exact-decimal accounting; permanent per-fill Ledger records are not written, and unknown commission accounting remains unavailable rather than being treated as zero.",
         "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
         "Binance Spot position reporting exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory.",
         "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures."
@@ -5363,12 +5369,25 @@
         "src/use-cases/synchronize-account-history/sync-fills.js",
         "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js",
         "src/ledger/infrastructure/ledger-history-repositories.js",
-        "src/use-cases/synchronize-account-history/helpers/validate-input.js"
+        "src/use-cases/synchronize-account-history/helpers/validate-input.js",
+        "src/use-cases/synchronize-account-history/helpers/map-history-records.js",
+        "src/domain/fills/create-enriched-fill.js",
+        "src/bootstrap/history/create-startup-exchange-history-synchronizer.js",
+        "src/bootstrap/process-startup-resources.js",
+        "src/bootstrap/startup/create-harvester-startup-context.js",
+        "src/ledger/infrastructure/resolve-required-ledger-stores.js",
+        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js",
+        "src/ledger/application/ports/ledger-execution-repository.js",
+        "src/ledger/application/ports/ledger-order-history-repository.js",
+        "src/ledger/infrastructure/ledger-execution-repository.js",
+        "src/ledger/infrastructure/ledger-position-repository.js",
+        "src/ledger/infrastructure/prepare-ledger-persistence.js",
+        "src/ledger/infrastructure/subscribe-live-ledger-executions.js"
       ],
       "tests": [
         {
           "path": "src/ledger/use-cases/synchronize-ledger.test.js",
-          "name": "persists executions and reports a completed one-shot synchronization",
+          "name": "projects broker fill pages and reports a completed synchronization without per-fill writes",
           "kind": "normal"
         },
         {
@@ -5438,7 +5457,7 @@
         },
         {
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "reconciles executions by re-reading the saved order anchor instead of skipping to the next trade ID",
+          "name": "replays a trade page after a fill write failure without advancing its durable cursor",
           "kind": "integration"
         },
         {
@@ -5455,6 +5474,141 @@
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "fails closed when the saved ORDER_ID anchor is absent from broker history",
           "kind": "failure"
+        },
+        {
+          "path": "src/domain/fills/create-enriched-fill.test.js",
+          "name": "enriches canonical broker fills with stable account scope and resolved client identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/fills/create-enriched-fill.test.js",
+          "name": "rejects unsupported environments and non-canonical fills",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "forces a deterministic full broker-history rebuild from the earliest available order and trade",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "keeps terminal orders until their executed quantity is reconciled against broker fills",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "never removes a pending order even when a caller requests terminal cleanup",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "startup history synchronization is independent of recovery switches",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "uses canonical history capabilities for non-Binance providers without open-order snapshots",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "warns and skips when no required compact Ledger store is available",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "passes canonical broker, account, market and compact-store dependencies to Ledger synchronization",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "logs structured partial history failures without blocking runtime startup",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/process-startup-resources.test.js",
+          "name": "prepares required Ledger persistence before startup history preflight",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/process-startup-resources.test.js",
+          "name": "does not prepare Ledger persistence when no Ledger store is required",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "logs partial startup history diagnostics when an order cursor write fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "keeps startup account-history synchronization independent of recovery switches",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "skips providers that do not declare canonical history capabilities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/validate-input.test.js",
+          "name": "allows brokers without a current open-order snapshot capability",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "completes canonical history sync when the broker has no current open-order snapshot",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "requires declared canonical order and fill history capabilities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "treats current open-order snapshots as an optional capability",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "preserves method-based compatibility when capability metadata is absent",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "treats an already-running account synchronization as a benign startup outcome",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-position-repository.test.js",
+          "name": "rejects a preserved position from a different account scope",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "maps canonical orders into account-scoped history records",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "enriches a canonical fill with its stored order identity and account scope",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "rejects a fill whose supplied account identity conflicts with the synchronization scope",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "rejects a fill whose client order identity conflicts with its stored order",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "maps fill commissions with and without quote valuation",
+          "kind": "normal"
         }
       ]
     },
@@ -5692,15 +5846,25 @@
         "src/persistence/infrastructure/relational-migrations.js",
         "src/bootstrap/history/create-startup-exchange-history-synchronizer.js",
         "src/use-cases/synchronize-account-history/sync-orders.js",
-        "src/use-cases/synchronize-account-history/sync-acc-history.js"
+        "src/use-cases/synchronize-account-history/sync-acc-history.js",
+        "src/use-cases/synchronize-account-history/account-history-synchronization-error.js",
+        "src/ledger/application/ports/ledger-history-cursor-repository.js",
+        "src/ledger/infrastructure/ledger-store-coordinator.js",
+        "src/ledger/infrastructure/ledger-history-repositories.js",
+        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
       "invariants": [
         "The production cursor adapter implements get, saveOrderCursor, saveTradeCursor, beginHistoryReconciliation and markHistoryReconciled before startup synchronization is admitted.",
-        "The reconciliation version remains zero until all required order and trade history pages complete; partial, failed or unmapped history cannot advance it.",
+        "The reconciliation version remains zero until all required order and trade history pages and terminal-order cleanup complete; partial, failed or unmapped history cannot advance it.",
         "Cursor identity is scoped by provider instance, provider type, account, environment and symbol.",
-        "The reconciliation metadata migration preserves existing order/trade cursors and does not change trading decisions or broker operations."
+        "The reconciliation metadata migration preserves existing order/trade cursors and does not change trading decisions or broker operations.",
+        "Startup history synchronization falls back to configured market symbols when execution symbols are empty and remains independent of recovery-store enablement.",
+        "Broker history capability resolution accepts both runtime capability objects and serialized capability arrays without provider-specific assumptions.",
+        "When execution and resolved market-symbol lists are empty, startup history synchronization derives configured markets from strategy pair keys, including markets disabled for execution.",
+        "Trade-history pagination scans every configured market independently of order-history results, including markets whose order-history page is empty.",
+        "A runtime cursor read failure fails closed; a peer cursor write failure cannot advance the shared cursor, and recovery selects the minimum/null cursor for idempotent replay."
       ],
       "tests": [
         {
@@ -5722,6 +5886,51 @@
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "resumes from durable per-market cursors without re-persisting prior pages",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "uses the minimum persisted trade cursor and its timestamp when stores disagree",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "fails closed when stores disagree on the timestamp for the same trade cursor",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "does not mark final reconciliation complete when terminal-order cleanup fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "rejects a client order ID rebound to a different broker order in the same account market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "keeps startup account-history synchronization independent of recovery switches",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "reads serialized broker capability metadata",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "derives startup history scope from configured strategy pairs when execution symbols are empty",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "fails closed when a configured store is unavailable during cursor reads",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "keeps the composite cursor at the minimum after a peer cursor write fails",
+          "kind": "failure"
         }
       ]
     }
@@ -5739,7 +5948,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: strategy.js 95.05/89.61/100; inventory-basis.js 90.76/71.11/96.97; sell-plan.js 100/100/100; resolve-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline. The nine modules added to the critical behavior inventory by PR #2208 use measured provenance: seven modules present in develop were baselined from exact develop source SHA be421c1df40e08cf435724968a5198aa0e060c08 in Test Coverage workflow run 50535174132 (Harvester job 155930318932): create-harvester-readiness-report.js 96.82/92.17/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 91.12/77.36/90; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 92.05/72/100; relational-migrations.js 95.28/84.38/100; create-startup-exchange-history-synchronizer.js 100/87.88/100. The start-harvester/readiness.js module exists in develop but was not emitted in that develop coverage report, so it is explicitly initialized as a newly enforced critical module with an 80/80/80 floor. create-strategy-health-report.js is new in PR #2208 and uses the same 80/80/80 initial floor. Exact-head coverage refreshes latestObserved; these floors are not lowered to accommodate implementation coverage. Latest implementation measurements were captured on PR head ab4527940adca2623e17399ff77a16c05c697280 in Test Coverage workflow run 50574762791 (Harvester job 156054661685): create-harvester-readiness-report.js 97.53/93.07/100; create-strategy-health-report.js 95.52/87.02/97.22; create-startup-exchange-history-synchronizer.js 100/90.91/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 90.96/79.91/92.86; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 93.18/77.78/100; relational-migrations.js 95.40/84.85/100. start-harvester/readiness.js was not emitted as a coverage row and retains its explicit 80/80/80 initial floor; it is not represented as having a measured latestObserved value."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: strategy.js 95.05/89.61/100; inventory-basis.js 90.76/71.11/96.97; sell-plan.js 100/100/100; resolve-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline. The nine modules added to the critical behavior inventory by PR #2208 use measured provenance: seven modules present in develop were baselined from exact develop source SHA be421c1df40e08cf435724968a5198aa0e060c08 in Test Coverage workflow run 50535174132 (Harvester job 155930318932): create-harvester-readiness-report.js 96.82/92.17/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 91.12/77.36/90; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 92.05/72/100; relational-migrations.js 95.28/84.38/100; create-startup-exchange-history-synchronizer.js 100/87.88/100. The start-harvester/readiness.js module exists in develop but was not emitted in that develop coverage report, so it is explicitly initialized as a newly enforced critical module with an 80/80/80 floor. create-strategy-health-report.js is new in PR #2208 and uses the same 80/80/80 initial floor. Exact-head coverage refreshes latestObserved; these floors are not lowered to accommodate implementation coverage. Latest implementation measurements were captured on PR head ab4527940adca2623e17399ff77a16c05c697280 in Test Coverage workflow run 50574762791 (Harvester job 156054661685): create-harvester-readiness-report.js 97.53/93.07/100; create-strategy-health-report.js 95.52/87.02/97.22; create-startup-exchange-history-synchronizer.js 100/90.91/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 90.96/79.91/92.86; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 93.18/77.78/100; relational-migrations.js 95.40/84.85/100. start-harvester/readiness.js was not emitted as a coverage row and retains its explicit 80/80/80 initial floor; it is not represented as having a measured latestObserved value. The three additional ledger-history modules introduced into the critical inventory by PR #2207 (ledger-history-cursor-repository.js, ledger-store-coordinator.js, and account-history-synchronization-error.js) are initialized as new critical modules with the required 80/80/80 floors; exact-head coverage will populate latestObserved without lowering those floors. The six additional persistence modules enrolled by PR #2207 (execution and order-history ports, execution repository, compact position repository, Ledger persistence preparation and live-execution subscription) also start with explicit 80/80/80 floors; exact-head coverage must satisfy those floors rather than weakening them."
   },
   "moduleCoverage": [
     {
@@ -5862,6 +6071,15 @@
         "lines": 100,
         "branches": 90.91,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/process-startup-resources.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -6293,6 +6511,15 @@
       }
     },
     {
+      "path": "src/bootstrap/startup/create-harvester-startup-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/subscriptions/subscribe-to-market-data.js",
       "baseline": {
         "lines": 91.12,
@@ -6344,6 +6571,15 @@
         "lines": 95.82,
         "branches": 89.9,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/domain/fills/create-enriched-fill.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -6824,6 +7060,15 @@
       }
     },
     {
+      "path": "src/ledger/application/ports/ledger-history-cursor-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-history-repositories.js",
       "baselineStatus": "new",
       "minimum": {
@@ -6833,7 +7078,25 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/ledger-store-coordinator.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/resolve-required-ledger-stores.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -9557,7 +9820,34 @@
       }
     },
     {
+      "path": "src/use-cases/synchronize-account-history/account-history-synchronization-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -9594,6 +9884,60 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/sync-orders.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/application/ports/ledger-execution-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/application/ports/ledger-order-history-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-execution-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-position-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/prepare-ledger-persistence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/subscribe-live-ledger-executions.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

@@ -1150,6 +1150,14 @@ The initial SQLite files are separated by explicit validated `TRADING_MODE`: `li
 
 See the [ordinary persistence contract](./persistence/README.md) for the exact schema, lifecycle transition table, provider capabilities, path validation, failure handling, test evidence, and subsequent migration slices. The first implementation remains in progress until PR #1369 is merged and verified.
 
+## Compact dual-store Ledger history (#2207)
+
+Ledger history is an exchange-neutral Harvester bounded context, not a strategy-owned trading subsystem. Its domain calculations, account-history use case, application ports and provider repositories are grouped under `src/ledger/`; bootstrap composes the canonical broker-history workflow with the explicitly enabled persistence stores. Domain and application code do not import SQLite, MongoDB drivers, SQL, or provider-specific broker adapters. Broker adapters expose canonical order-history, canonical order lookup and fill readers through the shared BrokerPort contract; a current open-order snapshot is optional and never becomes a vendor-specific branch in shared history logic.
+
+MongoDB Ledger and local SQLite Trading History are independent configuration-owned projections. When both are enabled, each available store receives the same canonical orders, compact exact-decimal market positions, pending/unresolved orders and per-market checkpoints. A store that is unavailable at composition time is reported explicitly; an available peer can continue and the run remains partial rather than claiming convergence. A failed persistence write never advances the corresponding shared checkpoint. Replaying an accepted page is idempotent, and a returning store is rebuilt from the most advanced consistent projection plus broker history. Terminal-order cleanup and the final reconciliation version are committed only after fill reconciliation succeeds.
+
+This projection is read-side history only. It does not own live Portfolio state, order admission, strategy decisions, execution accounting or restart-recovery facts; ADR-0001 and the Operational State Store retain their separate authority. The complete schema, cursor, replay, retention and failure contract is maintained in the [Ledger persistence specification](./persistence/ledger.md) and [persistence architecture](./persistence/architecture.md). Dashboard consumes the versioned Harvester API and remains read-only; see the [Dashboard Ledger specification](../../dashboard/docs/features/ledger/SPEC.md).
+
 ## Global account admission precedence
 
 The shared order-admission sequence checks active account-scoped safety blockers before shutdown, strategy-pause, volatility, or market-specific exceptions. An account blocker prevents every strategy and every order side/purpose from reaching broker I/O. A market-scoped blocker remains local to its symbol, with the ADR-0008 Legacy Position Reducer SELL exception retained only for `STRATEGY_SAFETY_PAUSE_INCOMPLETE`.

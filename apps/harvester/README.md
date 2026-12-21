@@ -51,8 +51,10 @@ Tests:
 ```sh
 pnpm --filter @coinzilla/harvester test
 pnpm --filter @coinzilla/harvester test:coverage
+pnpm --filter @coinzilla/harvester test:targeted
 ```
 
+The full `test` and `test:coverage` commands discover both package integration tests under `test/` and source-level unit tests under `src/`. `test:targeted` runs the curated critical regression manifest one file at a time with an individual timeout.
 The offline DOGE/ZRO Conservative runtime replay and its simulated Binance harness live in [`test/replays/`](./test/replays/). They exercise the real Harvester composition without connecting to Binance or placing exchange orders.
 
 The ADR-0001 Step 7 offline market audit is available through `pnpm --filter @coinzilla/harvester recovery:market -- --context ./recovery-evidence/linkusdt.json`. Audit-only is the default; `--confirm` explicitly appends an operational record to the Operational State Store and requires an already initialized store. The command does not connect to Binance, place/cancel orders, or enable startup restoration. See the [recovery operator guide](./docs/recovery/README.md) for the evidence schema and safety contract.
@@ -61,7 +63,7 @@ The ADR-0001 Step 7 offline market audit is available through `pnpm --filter @co
 
 The [Trading-history API v1](./docs/api/trading-history-api.md) serves persisted orders, individual fills, and commission facts to independent clients from the existing Harvester process. It uses a transport-independent application query facade and Harvester's already-open relational database connection. It does not add tables, change trading behavior, or connect to a broker/exchange.
 
-The API is an optional process component, enabled by default to preserve existing behavior. Set `components.tradingHistoryApi.enabled: false` in the named `appConfig` in `config/index.js` to omit its HTTP/WebSocket listener at the next launch. This does not disable SQLite persistence; SQLite has its own independent `components.localTradingHistory.enabled` switch and is disabled by default. Order/fill accounting and trading safety remain active regardless. When enabled, it binds only to IPv4 loopback (`127.0.0.1`) on port `4201`; no bearer token is required for the trading-history/operator API. YouTube Manager has separate pairing and optional OAuth configuration. Start Harvester normally with the intended `TRADING_MODE`:
+The API is an optional process component, enabled by default to preserve existing behavior. Set `components.tradingHistoryApi.enabled: false` in the named `appConfig` in `config/index.js` to omit its HTTP/WebSocket listener at the next launch. This does not disable SQLite persistence; SQLite has its own independent `components.localTradingHistory.enabled` switch and is disabled by default. Order/fill accounting and trading safety remain active regardless. When enabled, it binds to `127.0.0.1:4201`; no token or extra environment configuration is required. Start Harvester normally with the intended `TRADING_MODE`:
 
 ```sh
 pnpm --filter @coinzilla/harvester dev
@@ -485,9 +487,9 @@ The optional inbound operator interface, its inline navigation and control-confi
 
 ## Dashboard Ledger
 
-The optional **Ledger** workspace reads broker-confirmed historical executions from Harvester's separate MongoDB-backed persistence. It shows per-market weighted-average accounting, remaining position quantity/cost basis, recent execution and commission facts, and per-account synchronization status. Its explicit Sync history action performs a read-only historical broker import; it never submits, modifies or cancels orders.
+The optional **Ledger** workspace reads Harvester's compact broker-authoritative market positions, pending/unresolved orders, coverage and durable synchronization status. It does not create permanent per-fill Ledger records; legacy execution records remain read-only compatibility data. The **Sync history** action performs a read-only broker-history reconciliation and never submits, modifies or cancels orders.
 
-MongoDB Ledger is independently controlled by `components.ledger.enabled` (enabled by default). Configure `HARVESTER_LEDGER_MONGODB_URI` and optionally `HARVESTER_LEDGER_MONGODB_DATABASE` in the local environment. This database is independent from the SQLite relational history database. If MongoDB is missing or unavailable, Harvester trading remains available and Ledger API resources return HTTP 503 instead of an empty successful response. See the [Ledger persistence contract](./docs/persistence/ledger.md) and [Ledger API routes](./docs/api/trading-history-api.md#ledger-execution-history).
+MongoDB Ledger is independently controlled by `components.ledger.enabled` (enabled by default) and uses `HARVESTER_LEDGER_MONGODB_URI` plus optional `HARVESTER_LEDGER_MONGODB_DATABASE`. Local SQLite Trading History is independently enabled through `components.localTradingHistory.enabled` and uses the existing `TRADING_MODE`-isolated `harvester.db`. Both stores are optional to trading startup and are not fallbacks for each other. If one required store is unavailable, the healthy peer continues and sync status is `partially_completed`; when the missing store returns, broker history is replayed to converge the projections. If no enabled store is available, Ledger data routes return HTTP 503 rather than an empty successful response. See the [Ledger persistence contract](./docs/persistence/ledger.md) and [Ledger API routes](./docs/api/trading-history-api.md#ledger-execution-history).
 
 ## Dashboard operator controls
 
