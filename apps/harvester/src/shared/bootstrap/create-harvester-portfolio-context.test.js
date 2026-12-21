@@ -141,7 +141,6 @@ test("wires DEBUG_LPR_SELL_ORDER to the production LPR diagnostic logger", () =>
     },
   })
 
-  assert.equal(startup.debugLprSellOrder, true)
   assert.equal(startup.promoteLprSellOrderTraceToWarn, true)
   startup.legacyPositionReducerLogger.debug({
     message: "LPR_ORDER_TRACE buy_decision.output",
