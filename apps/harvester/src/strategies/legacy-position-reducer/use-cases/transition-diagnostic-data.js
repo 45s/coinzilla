@@ -493,3 +493,61 @@ export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellElig
   }
 }
 
+export function createCanonicalMarketInputDiagnostic({ marketMetadata } = {}) {
+  const market = marketMetadata?.market ?? {}
+  const baseAsset = market.baseAsset ?? {}
+  const quoteAsset = market.quoteAsset ?? {}
+  return {
+    symbol: market.symbol,
+    marketId: market.id,
+    baseAssetId: baseAsset.id,
+    quoteAssetId: quoteAsset.id,
+    orderType: marketMetadata?.orderType,
+  }
+}
+
+export function createTradingRuleCollectionDiagnostic({ marketMetadata } = {}) {
+  const constraints = marketMetadata?.tradingRules?.constraints
+  return {
+    tradingRules: createTradingRuleDiagnostics({ marketMetadata }),
+    tradingRulesValid: Array.isArray(constraints),
+    tradingRuleCount: Array.isArray(constraints) ? constraints.length : 0,
+  }
+}
+
+export function createSnapshotStopDiagnostic({ snapshot } = {}) {
+  const stopState = snapshot?.stopState ?? {}
+  const stopDecision = stopState.decision ?? {}
+  return {
+    status: stopState.status ?? null,
+    reasonCode: stopDecision.reasonCode ?? null,
+  }
+}
+
+export function createSnapshotReadinessDiagnostic({ snapshot } = {}) {
+  return {
+    strategyStopped: snapshot?.strategyStopped,
+    buyAdmissionBlocked: snapshot?.buyAdmissionBlocked === true,
+    sellAdmissionBlocked: snapshot?.sellAdmissionBlocked,
+    marketPaused: snapshot?.marketPaused,
+    reconciliationComplete: snapshot?.reconciliationComplete,
+  }
+}
+
+export function createTransitionInputDiagnostic({ input } = {}) {
+  return {
+    marketPrice: createMarketPriceInputDiagnostic({
+      marketPrice: input?.marketPrice,
+    }),
+    pairConfig: createPairConfigInputDiagnostic({
+      pairConfig: input?.pairConfig,
+    }),
+    legacyPosition: createSellLegacyPositionDiagnostic({
+      pairConfig: input?.pairConfig,
+    }),
+    ...createMarketMetadataInputDiagnostic({
+      marketMetadata: input?.marketMetadata,
+    }),
+  }
+}
+
