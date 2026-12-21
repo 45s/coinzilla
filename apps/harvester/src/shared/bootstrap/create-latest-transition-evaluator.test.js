@@ -299,12 +299,12 @@ test("logs Legacy Position Reducer evaluation start and decisions with the canon
     symbol,
   })), [
     {
-      message: "Harvester Legacy Position Reducer evaluation started",
+      message: "LPR_ORDER_TRACE evaluation.started",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "ARBUSDT",
     },
     {
-      message: "Harvester Legacy Position Reducer evaluation completed",
+      message: "LPR_ORDER_TRACE evaluation.completed",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "ARBUSDT",
     },
