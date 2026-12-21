@@ -4,6 +4,7 @@ import { ensure, SystemCustomError } from "@coinzilla/utils"
 export const LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES = Object.freeze({
   BUY_TERMINAL_PARTIAL_FILL: "HARVESTER_RS_BUY_TERMINAL_PARTIAL_FILL",
   BUY_POLICY_EVALUATION_FAILED: "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
+  SELL_POLICY_EVALUATION_FAILED: "HARVESTER_LPR_SELL_POLICY_EVALUATION_FAILED",
   MULTIPLE_ACTIVE_SELLS: "HARVESTER_RS_MULTIPLE_ACTIVE_SELLS",
   TERMINAL_SELL_RECONCILIATION_MISSING: "HARVESTER_RS_TERMINAL_SELL_RECONCILIATION_MISSING",
   SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE: "HARVESTER_RS_SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE",
@@ -129,5 +130,32 @@ export class LegacyPositionReducerBuyPolicyEvaluationError extends LegacyPositio
       retryable: false,
     })
     this.name = "LegacyPositionReducerBuyPolicyEvaluationError"
+  }
+}
+
+
+/**
+ * Failure raised when the pure LPR SELL policy cannot evaluate its supplied
+ * market, recovery Position, exchange-rule or profitability snapshot.
+ *
+ * @extends {LegacyPositionReducerTransitionError}
+ */
+export class LegacyPositionReducerSellPolicyEvaluationError extends LegacyPositionReducerTransitionError {
+  /**
+   * @param {object} options
+   * @param {string} [options.symbol] - Affected market symbol.
+   * @param {Error} options.cause - Original policy validation or calculation failure.
+   */
+  constructor({ symbol, cause } = {}) {
+    super({
+      message: "Legacy Position Reducer SELL policy evaluation failed and was blocked safely",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_POLICY_EVALUATION_FAILED,
+      symbol,
+      stage: "SELL_POLICY_EVALUATION",
+      operation: "evaluateLegacyPositionReducerSellDecision",
+      cause,
+      retryable: false,
+    })
+    this.name = "LegacyPositionReducerSellPolicyEvaluationError"
   }
 }
