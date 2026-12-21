@@ -727,7 +727,7 @@ test("wraps missing STOP state with a named BUY policy error and original cause"
       assert.equal(error.name, "LegacyPositionReducerBuyPolicyEvaluationError")
       assert.equal(error.code, "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED")
       assert.equal(error.cause.name, "TypeError")
-      assert.match(error.cause.message, /stopState/i)
+      assert.match(error.cause.message, /STOP state/i)
       return true
     },
   )
