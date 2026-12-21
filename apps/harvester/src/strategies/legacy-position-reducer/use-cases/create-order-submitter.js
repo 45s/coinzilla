@@ -499,6 +499,7 @@ function createLegacyPositionReducerExecutor({
   canSubmit,
   onSellReserved,
   createClientOrderId,
+  debugLprSellOrder = true,
 } = {}) {
   const executionCallbacks = legacyPositionReducerAccountingWorkflow.getExecutionCallbacks()
   const durableSubmissionIntent = createDurableSubmissionIntentCallbacks({
@@ -512,7 +513,7 @@ function createLegacyPositionReducerExecutor({
   return makeExecuteStrategyDecision({
     broker,
     logger: diagnosticLogger,
-    debugLprSellOrder: true,
+    debugLprSellOrder: debugLprSellOrder === true,
     ...executionCallbacks,
     onPendingOrder: createPendingOrderCallback({
       executionCallbacks,
@@ -881,6 +882,8 @@ export function createLegacyPositionReducerOrderSubmitter({
   canSubmit,
   onSellReserved,
   createClientOrderId,
+  debugLprSellOrder = true,
+  promoteLprSellOrderTraceToWarn = false,
 } = {}) {
   validateSubmitterOptions({
     legacyPositionReducerAccountingWorkflow,
@@ -894,12 +897,14 @@ export function createLegacyPositionReducerOrderSubmitter({
   })
   const traceLogger = createLprOrderTraceLogger({
     logger,
+    enabled: promoteLprSellOrderTraceToWarn === true,
   })
   const execute = createLegacyPositionReducerExecutor({
     broker,
     logger: traceLogger,
-    diagnosticLogger: logger,
+    diagnosticLogger: traceLogger,
     legacyPositionReducerAccountingWorkflow,
+    debugLprSellOrder,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onUnresolvedSubmission,

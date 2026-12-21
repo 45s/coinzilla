@@ -98,6 +98,27 @@ test("forwards the public LPR action-authorizer factory into the Conservative en
   assert.equal(engineOptions.createLegacyPositionReducerActionAuthorizer, createLegacyPositionReducerActionAuthorizer)
 })
 
+test("forwards the startup LPR diagnostic logger and WARN-promotion flag through engine composition", () => {
+  const legacyPositionReducerLogger = {
+    debug() {},
+    warn() {},
+  }
+  const engineOptions = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    legacyPositionReducerLogger,
+    debugLprSellOrder: true,
+    promoteLprSellOrderTraceToWarn: true,
+    recoveredState: {},
+    candleHistoryService: { getSnapshot: () => undefined },
+    userDataState: { ready: true },
+    accountSnapshotManagerRef: { current: { hasUnownedOpenOrdersForSymbol: () => false } },
+  })
+
+  assert.equal(engineOptions.legacyPositionReducerLogger, legacyPositionReducerLogger)
+  assert.equal(engineOptions.debugLprSellOrder, true)
+  assert.equal(engineOptions.promoteLprSellOrderTraceToWarn, true)
+})
+
 test("forwards the public LPR order-submitter factory into the Conservative engine composition", () => {
   const createLegacyPositionReducerOrderSubmitter = () => async () => ({ ok: true })
   const engineOptions = createHarvesterTradingEngine({

@@ -206,6 +206,15 @@ function createHarvesterMarketDataFreshness({ startup } = {}) {
   }
 }
 
+function createLegacyPositionReducerRuntimeOptions({ startup } = {}) {
+  return {
+    legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
+    legacyPositionReducerLogger: startup.legacyPositionReducerLogger,
+    debugLprSellOrder: true,
+    promoteLprSellOrderTraceToWarn: startup.promoteLprSellOrderTraceToWarn === true,
+  }
+}
+
 function createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness } = {}) {
   return {
       createHarvesterTradingEngine: createHarvesterTradingEngineFactory,
@@ -222,7 +231,7 @@ function createHarvesterTradingEngineOptions({ startup, portfolio, resources, fr
       getLegacyPositionReducerSellPlan: startup.evaluateLegacyPositionReducerTransition?.getSellPlan,
       getAdditionalTrackedBaseQuantity: portfolio.getAdditionalTrackedBaseQuantity,
       getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
-      legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
+      ...createLegacyPositionReducerRuntimeOptions({ startup }),
       aggressivePairs: GC_AGGRESSIVE_CONFIG.enabled === true ? GC_AGGRESSIVE_CONFIG.pairs : {},
       aggressiveAcceptanceComplete: GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
       getAggressiveGridState: portfolio.getAggressiveGridState,

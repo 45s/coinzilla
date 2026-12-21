@@ -1,6 +1,7 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
+import { createLprOrderTraceLogger } from "../../application/logging/create-lpr-order-trace-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import {
   assertStrategyPortfolioCapabilities,
@@ -38,7 +39,7 @@ function configureLegacyPositionReducerRuntimeDispatch({
     getLegacyPositionReducerMarketMetadata: context.getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot: context.getAccountSnapshot,
     getPortfolio: context.getPortfolio,
-    logger: startup.logger,
+    logger: startup.legacyPositionReducerLogger ?? startup.logger,
   })
   assertLegacyPositionReducerEvaluatorConfigured({
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
@@ -87,7 +88,26 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
 }
 
+function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
+  const promoteLprSellOrderTraceToWarn = startup.env?.DEBUG_LPR_SELL_ORDER === "enabled"
+  startup.promoteLprSellOrderTraceToWarn = promoteLprSellOrderTraceToWarn
+  const strategyLogger = createStrategyLogger({
+    logger: startup.logger,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+  startup.legacyPositionReducerLogger = createLprOrderTraceLogger({
+    logger: strategyLogger,
+    enabled: promoteLprSellOrderTraceToWarn,
+  })
+  startup.legacyPositionReducerLogger?.debug?.({
+    message: "LPR_ORDER_TRACE diagnostics.configuration",
+    stage: "STARTUP",
+    outcome: promoteLprSellOrderTraceToWarn ? "ENABLED" : "DISABLED",
+  })
+}
+
 export function createHarvesterPortfolioContext({ startup } = {}) {
+  configureLegacyPositionReducerDiagnosticLogger({ startup })
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,

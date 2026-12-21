@@ -1,32 +1,61 @@
 import { emitSafeOrderDiagnostic } from "./emit-safe-order-diagnostic.js"
 
+const LPR_TRACE_MESSAGE_PREFIX = "LPR_ORDER_TRACE "
+const LOG_METHODS = Object.freeze([
+  "trace",
+  "debug",
+  "info",
+  "warn",
+  "warning",
+  "error",
+  "success",
+  "system",
+])
+
+function emitTrace({ logger, method, args, enabled }) {
+  const [record] = args
+  if (typeof record?.message !== "string" ||
+      !record.message.startsWith(LPR_TRACE_MESSAGE_PREFIX)) {
+    return logger?.[method]?.(...args)
+  }
+  let level = "debug"
+  if (method === "error") {
+    level = "error"
+  } else if (method === "info") {
+    level = "info"
+  } else if (enabled === true) {
+    level = "warn"
+  }
+  emitSafeOrderDiagnostic({
+    logger,
+    record: {
+      ...record,
+      strategyId: "legacy-position-reducer",
+    },
+    level,
+  })
+  return undefined
+}
+
 /**
- * Route LPR diagnostic traces to DEBUG after allowlist sanitization. The legacy
- * enabled option is accepted for compatibility but no longer suppresses traces.
+ * Create an LPR-only logger facade that sanitizes order traces and routes them
+ * to DEBUG by default or WARN when the existing diagnostic flag is enabled.
+ * Unrelated application log records retain their original severity.
  *
- * @param {object} input Logger and legacy diagnostic option.
+ * @param {object} input Logger and optional diagnostic flag.
  * @returns {object|undefined} Trace-aware logger facade.
  */
-export function createLprOrderTraceLogger({ logger } = {}) {
+export function createLprOrderTraceLogger({ logger, enabled = false } = {}) {
   if (!logger) {
     return undefined
   }
-  return {
-    warn(...args) {
-      const [record] = args
-      if (typeof record?.message === "string" &&
-          record.message.startsWith("LPR_ORDER_TRACE ")) {
-        emitSafeOrderDiagnostic({
-          logger,
-          record: {
-            strategyId: "legacy-position-reducer",
-            ...record,
-          },
-          level: "debug",
-        })
-        return undefined
-      }
-      return logger.warn?.(...args)
-    },
-  }
+  return Object.freeze(Object.fromEntries(LOG_METHODS.map((method) => [
+    method,
+    (...args) => emitTrace({
+      logger,
+      method,
+      args,
+      enabled,
+    }),
+  ])))
 }

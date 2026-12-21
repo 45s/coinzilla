@@ -299,12 +299,12 @@ test("logs Legacy Position Reducer evaluation start and decisions with the canon
     symbol,
   })), [
     {
-      message: "Harvester Legacy Position Reducer evaluation started",
+      message: "LPR_ORDER_TRACE evaluation.started",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "ARBUSDT",
     },
     {
-      message: "Harvester Legacy Position Reducer evaluation completed",
+      message: "LPR_ORDER_TRACE evaluation.completed",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "ARBUSDT",
     },
@@ -1597,7 +1597,10 @@ test("logs Legacy Position Reducer failures returned by the evaluator and errors
   })
 
   assert.equal(returnedFailure.ok, false)
-  assert.equal(records.at(-1).error, returnedError)
+  assert.deepEqual(records.at(-1).error, {
+    name: "Error",
+    code: undefined,
+  })
 
   const thrownError = new Error("Legacy Position Reducer evaluator threw.")
   const thrownFailureDependencies = createDependencies()
@@ -1616,10 +1619,13 @@ test("logs Legacy Position Reducer failures returned by the evaluator and errors
   })
 
   assert.equal(thrownFailure.ok, false)
-  assert.equal(records.at(-1).error, thrownError)
+  assert.deepEqual(records.at(-1).error, {
+    name: "Error",
+    code: undefined,
+  })
   assert.deepEqual(records.map(({ message }) => message), [
-    "Harvester Legacy Position Reducer evaluation failed",
-    "Harvester Legacy Position Reducer evaluation failed",
+    "LPR_ORDER_TRACE evaluation.failed",
+    "LPR_ORDER_TRACE evaluation.failed",
   ])
 })
 

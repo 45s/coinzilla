@@ -3,7 +3,7 @@ import test from "node:test"
 import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
 import { createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
 
-function createPortfolioContextFixture() {
+function createPortfolioContextFixture({ env = {}, logger = {}, startupOverrides = {} } = {}) {
   const accountSnapshot = { balances: [] }
   const providerIdentity = {
     providerInstanceId: "binance:testnet:primary",
@@ -13,8 +13,8 @@ function createPortfolioContextFixture() {
   const startup = {
     providerIdentity,
     tradingMode: "testnet",
-    env: {},
-    logger: {},
+    env,
+    logger,
     evaluateStrategy: () => ({ action: "HOLD" }),
     legacyPositionReducerPairs: {},
     accountSnapshotManagerRef: {
@@ -22,6 +22,7 @@ function createPortfolioContextFixture() {
         getAccountSnapshot: () => accountSnapshot,
       },
     },
+    ...startupOverrides,
   }
   return {
     context: createHarvesterPortfolioContext({ startup }),
@@ -49,6 +50,47 @@ test("composes CG and LPR workflows over one provider-account state", () => {
     context.accountRuntime.state,
     "CG and LPR accounting must share the provider-account runtime state",
   )
+})
+
+test("uses the canonical provider identity fallback when startup has no explicit identity", () => {
+  const { context } = createPortfolioContextFixture({
+    startupOverrides: {
+      providerIdentity: undefined,
+    },
+  })
+
+  assert.equal(context.accountRuntime.identity.providerInstanceId, "binanceTestnet")
+  assert.equal(context.accountRuntime.identity.accountId, "binance-primary")
+})
+
+test("keeps portfolio composition safe when optional startup diagnostics and account snapshots are absent", () => {
+  const { context, startup } = createPortfolioContextFixture({
+    env: null,
+    logger: {},
+    startupOverrides: {
+      accountSnapshotManagerRef: {
+        current: null,
+      },
+    },
+  })
+
+  assert.equal(startup.promoteLprSellOrderTraceToWarn, false)
+  assert.equal(typeof startup.legacyPositionReducerLogger.debug, "function")
+  assert.equal(context.getAccountSnapshot(), undefined)
+})
+
+test("preserves an explicitly supplied LPR evaluator for configured markets", () => {
+  const evaluator = () => ({ ok: true })
+  const { startup } = createPortfolioContextFixture({
+    startupOverrides: {
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+      },
+      evaluateLegacyPositionReducerTransition: evaluator,
+    },
+  })
+
+  assert.equal(startup.evaluateLegacyPositionReducerTransition, evaluator)
 })
 
 test("exposes Portfolio and account snapshot APIs from the composed account context", () => {
@@ -107,6 +149,24 @@ test("exposes strategy-owned Portfolio capabilities through the production accou
   }
 })
 
+test("reports missing Portfolio capabilities with the composed operation inventory", () => {
+  const { context } = createPortfolioContextFixture()
+
+  context.portfolioWorkflow = {
+    getPortfolio: () => ({}),
+  }
+  assert.throws(
+    () => context.getRecoveryLedger(),
+    /Harvester Portfolio capability "getRecoveryLedger" is unavailable; composed operations: getPortfolio/,
+  )
+
+  context.portfolioWorkflow = {}
+  assert.throws(
+    () => context.getRecoveryLedger(),
+    /Harvester Portfolio capability "getRecoveryLedger" is unavailable; composed operations: none/,
+  )
+})
+
 test("composes strategy-owned capabilities for the trading-engine Portfolio workflow", () => {
   const { context, startup } = createPortfolioContextFixture()
   const workflow = createHarvesterPortfolioWorkflow({
@@ -126,4 +186,60 @@ test("composes strategy-owned capabilities for the trading-engine Portfolio work
       `The trading-engine Portfolio workflow must compose ${capability}.`,
     )
   }
+})
+
+test("wires DEBUG_LPR_SELL_ORDER to the production LPR diagnostic logger", () => {
+  const debugRecords = []
+  const warningRecords = []
+  const { startup } = createPortfolioContextFixture({
+    env: {
+      DEBUG_LPR_SELL_ORDER: "enabled",
+    },
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+  })
+
+  assert.equal(startup.promoteLprSellOrderTraceToWarn, true)
+  startup.legacyPositionReducerLogger.debug({
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    symbol: "ADAUSDT",
+    buyDecision: {
+      outcome: "WAIT",
+      reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+    },
+  })
+
+  assert.equal(debugRecords.length, 0)
+  assert.equal(warningRecords.length, 2)
+  assert.equal(warningRecords[0].message, "LPR_ORDER_TRACE diagnostics.configuration")
+  assert.equal(warningRecords[0].outcome, "ENABLED")
+  assert.equal(warningRecords[1].strategyId, "legacy-position-reducer")
+  assert.equal(warningRecords[1].symbol, "ADAUSDT")
+})
+
+test("keeps LPR diagnostic traces at DEBUG when DEBUG_LPR_SELL_ORDER is not enabled", () => {
+  const debugRecords = []
+  const warningRecords = []
+  const { startup } = createPortfolioContextFixture({
+    env: {
+      DEBUG_LPR_SELL_ORDER: "true",
+    },
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+  })
+
+  assert.equal(startup.promoteLprSellOrderTraceToWarn, false)
+  startup.legacyPositionReducerLogger.debug({
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(debugRecords.length, 2)
+  assert.equal(debugRecords[0].message, "LPR_ORDER_TRACE diagnostics.configuration")
+  assert.equal(debugRecords[0].outcome, "DISABLED")
+  assert.equal(warningRecords.length, 0)
 })

@@ -3,6 +3,7 @@ import nodeTest from "node:test"
 import {
   evaluateLegacyPositionReducerTransitionForMarket,
 } from "./evaluate-transition-for-market.js"
+import { createLprOrderTraceLogger } from "../../../application/logging/create-lpr-order-trace-logger.js"
 
 nodeTest("returns the Conservative result unchanged when the market has no Legacy Position Reducer route", async () => {
   const conservativeResult = {
@@ -220,11 +221,12 @@ nodeTest("records the exact route-dispatch reason when an LPR evaluation is skip
   assert.equal(result, conservativeResult,
     "A skipped LPR route must leave the Conservative result unchanged.")
   assert.deepEqual(loggerCalls, [{
-    message: "Harvester Legacy Position Reducer evaluation skipped",
+    message: "LPR_ORDER_TRACE evaluation.skipped",
     strategyId: "legacy-position-reducer",
     stage: "ROUTE_DISPATCH",
     symbol: "ADAUSDT",
     marketEventId: "market-event-skip-1",
+    outcome: "SKIPPED",
     reasonCode: "TRANSITION_EVALUATOR_UNAVAILABLE",
   }], "The route-dispatch skip must be visible with a stable reason and correlation ID.")
 })
@@ -294,7 +296,7 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
   })
 
   const completed = loggerCalls.find((event) =>
-    event.message === "Harvester Legacy Position Reducer evaluation completed")
+    event.message === "LPR_ORDER_TRACE evaluation.completed")
   assert.equal(completed.outcome, "DEFERRED")
   assert.equal(completed.reasonCode, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
     "The final gate reason must take precedence over the original BUY eligibility reason.")
@@ -327,7 +329,7 @@ nodeTest("classifies broker rejection and authorization denial outcomes in LPR d
     })
 
     const completed = loggerCalls.find((event) =>
-      event.message === "Harvester Legacy Position Reducer evaluation completed")
+      event.message === "LPR_ORDER_TRACE evaluation.completed")
     assert.equal(result.ok, true)
     assert.equal(completed.outcome, expectedOutcome)
   }
@@ -359,3 +361,103 @@ nodeTest("preserves a failed Conservative result when LPR evaluation also succee
     "LPR result combination must not hide a failed Conservative transition.")
 })
 
+
+nodeTest("promotes an LPR route skip and its stable reason to WARN when enabled", async () => {
+  const debugRecords = []
+  const warningRecords = []
+  let evaluatorCalled = false
+  const logger = createLprOrderTraceLogger({
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+    enabled: true,
+  })
+  const conservativeResult = {
+    ok: true,
+    data: { preserved: true },
+  }
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: {},
+      legacyPositionReducerLogger: logger,
+      state: {
+        marketPriceEventIds: new Map([["ADAUSDT", "market-event-skipped-1"]]),
+      },
+      evaluateLegacyPositionReducerTransition: async () => {
+        evaluatorCalled = true
+        return {
+          ok: true,
+          data: {},
+        }
+      },
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult,
+  })
+
+  assert.equal(result, conservativeResult)
+  assert.equal(evaluatorCalled, false)
+  assert.equal(debugRecords.length, 0)
+  assert.deepEqual(warningRecords, [{
+    message: "LPR_ORDER_TRACE evaluation.skipped",
+    strategyId: "legacy-position-reducer",
+    stage: "ROUTE_DISPATCH",
+    symbol: "ADAUSDT",
+    marketEventId: "market-event-skipped-1",
+    outcome: "SKIPPED",
+    reasonCode: "PAIR_NOT_CONFIGURED",
+  }])
+})
+
+nodeTest("promotes correlated LPR route and no-action decision traces to WARN when enabled", async () => {
+  const debugRecords = []
+  const warningRecords = []
+  const logger = createLprOrderTraceLogger({
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+    enabled: true,
+  })
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+      },
+      state: {
+        marketPriceEventIds: new Map([["ADAUSDT", "market-event-visible-1"]]),
+      },
+      legacyPositionReducerLogger: logger,
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          submitted: false,
+          decision: {
+            outcome: "WAIT",
+            reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+            side: "BUY",
+            purpose: "RECOVERY",
+          },
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(debugRecords.length, 0)
+  assert.ok(warningRecords.some((record) =>
+    record.message === "LPR_ORDER_TRACE evaluation.started" &&
+    record.marketEventId === "market-event-visible-1"))
+  const completed = warningRecords.find((record) =>
+    record.message === "LPR_ORDER_TRACE evaluation.completed")
+  assert.equal(completed.outcome, "WAIT")
+  assert.equal(completed.reasonCode, "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED")
+  assert.equal(completed.side, "BUY")
+  assert.equal(completed.purpose, "RECOVERY")
+})

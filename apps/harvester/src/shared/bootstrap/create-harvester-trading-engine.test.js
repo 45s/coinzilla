@@ -166,7 +166,7 @@ test("provides fail-closed defaults for optional account and market capabilities
   )
 })
 
-test("does not require a legacy environment flag for LPR decision diagnostics", () => {
+test("keeps LPR decision diagnostics at DEBUG by default without WARN promotion", () => {
   const dependencies = createHarvesterTradingEngineDependencies({
     options: {},
   })
@@ -375,4 +375,26 @@ test("fails closed when LPR shutdown cannot refresh through an unavailable runti
     "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
     "An unavailable account snapshot manager must prevent a resting Recovery SELL from being declared covered.",
   )
+})
+
+test("preserves the startup-owned LPR trace logger and diagnostic flag", () => {
+  const traceLogger = {
+    debug() {},
+    warn() {},
+    error() {},
+  }
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      legacyPositionReducerLogger: traceLogger,
+      debugLprSellOrder: true,
+      promoteLprSellOrderTraceToWarn: true,
+    },
+  })
+
+  assert.equal(dependencies.legacyPositionReducerLogger, traceLogger,
+    "The engine must retain the startup LPR trace logger instead of replacing it with a generic strategy logger.")
+  assert.equal(dependencies.debugLprSellOrder, true,
+    "The existing LPR diagnostic flag must reach order-event and submitter dependencies.")
+  assert.equal(dependencies.promoteLprSellOrderTraceToWarn, true,
+    "The WARN-promotion setting must reach the LPR engine dependencies.")
 })
