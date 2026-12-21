@@ -20,6 +20,6 @@ export const scenario = makeCase({
       "reduce original invested basis after a disposal",
     ],
     implementation: [basisSource],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-002-historical-average-cost-remains-fixed-after-a-legacy-d/execution.test.js",
+      caseTestFile: "apps/harvester/test/scenarios/legacy-position-reducer/authorization-custody/rs-001-002-historical-average-cost-remains-fixed-after-a-legacy-d/execution.test.js",
     caseTestTitle: "RS-001-002 executes its canonical authorization/custody business contract through HSR",
 })
