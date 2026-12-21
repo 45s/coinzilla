@@ -52,12 +52,19 @@ quantity: "0.01" }
 
 test("passes through shared Broker order rejection semantics unchanged", async () => {
   const { client } = createClient()
-  const broker = createBinanceBrokerAdapter({ config, brokerFactory: () => client })
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
   const normalizedError = Object.assign(new Error("Definite order rejection"), {
     code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
     outcomeUnknown: false,
   })
-  const rejectedResult = { ok: false, errors: [normalizedError], mutationOutcome: "REJECTED" }
+  const rejectedResult = {
+    ok: false,
+    errors: [normalizedError],
+    mutationOutcome: "REJECTED",
+  }
   client.createOrder = async () => rejectedResult
 
   assert.equal(
