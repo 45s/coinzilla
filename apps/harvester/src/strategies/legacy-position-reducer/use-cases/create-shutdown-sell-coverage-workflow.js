@@ -17,8 +17,18 @@ function getActiveLprRecoverySells({ snapshot, symbol } = {}) {
     order.ownership?.purpose === "RECOVERY_SELL")
 }
 
-function getRegisteredActiveLprSellOrders({ state, symbol } = {}) {
-  const registry = state?.registry
+function getLprShutdownOrderRegistry({ dependencies, state } = {}) {
+  return state?.registry ??
+    state?.orderRegistry ??
+    dependencies?.initialState?.registry ??
+    dependencies?.initialState?.orderRegistry
+}
+
+function getRegisteredActiveLprSellOrders({ dependencies, state, symbol } = {}) {
+  const registry = getLprShutdownOrderRegistry({
+    dependencies,
+    state,
+  })
   if (!Array.isArray(registry?.orders)) {
     return null
   }
@@ -348,8 +358,17 @@ async function getLprShutdownSellPlanResult({ dependencies, state, symbol } = {}
     }
 }
 
-function getUnscopedLprSellFailure({ state, symbol, registeredActiveSells } = {}) {
-  if (!Array.isArray(registeredActiveSells)) {
+function getUnscopedLprSellFailure({
+  dependencies,
+  state,
+  symbol,
+  registeredActiveSells,
+} = {}) {
+  const registry = getLprShutdownOrderRegistry({
+    dependencies,
+    state,
+  })
+  if (!Array.isArray(registeredActiveSells) || !registry) {
     return createCoverageFailure({
       symbol,
       code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_REGISTRY_UNAVAILABLE",
@@ -357,7 +376,7 @@ function getUnscopedLprSellFailure({ state, symbol, registeredActiveSells } = {}
     })
   }
   const unscopedSell = registeredActiveSells.find((order) => {
-    const ownership = state.registry.getOwnership?.({
+    const ownership = registry.getOwnership?.({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     }) ?? order.ownership
@@ -430,10 +449,12 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   // Only a resting LPR SELL needs a canonical sell-plan proof. Positions with
   // no active SELL remain in the account and can be managed by the next run.
   const registeredActiveSells = getRegisteredActiveLprSellOrders({
+    dependencies,
     state,
     symbol,
   })
   const ownershipFailure = getUnscopedLprSellFailure({
+    dependencies,
     state,
     symbol,
     registeredActiveSells,
