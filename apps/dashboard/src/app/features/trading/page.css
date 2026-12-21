@@ -113,8 +113,7 @@
   min-width: 0;
 }
 
-.selectors select,
-.selectors input {
+.selectors select {
   width: 100%;
   box-sizing: border-box;
 }
