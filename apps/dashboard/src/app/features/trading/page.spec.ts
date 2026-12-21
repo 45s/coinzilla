@@ -309,6 +309,8 @@ describe('TradingComponent', () => {
     expect(labels.some((label) => label.includes('Quantity')), 'Position quantity must be configured in the sidebar').toBe(true);
     expect(labels.some((label) => label.includes('Limit price')), 'Position price must be configured in the sidebar').toBe(true);
     expect(labels.some((label) => label.includes('Time in force')), 'Time in force must be configured in the sidebar').toBe(true);
+    expect(marketSelect, 'The live market dropdown must exist inside the configuration panel').toBeTruthy();
+    if (!marketSelect) return;
     expect(marketSelect.disabled, 'A loaded market catalog must leave the native dropdown enabled').toBe(false);
     expect(Array.from(marketSelect.options).map((option) => option.value), 'Only live catalog symbols may be selectable')
       .toEqual(['XAGUSDT', 'BTCUSDT']);
