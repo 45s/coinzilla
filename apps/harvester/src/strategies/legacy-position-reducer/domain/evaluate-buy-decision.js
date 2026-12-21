@@ -1180,9 +1180,16 @@ export function evaluateLegacyPositionReducerBuyDecision({
   reconciliationComplete,
   lastBuyPrice,
 } = {}) {
-  assertStopStateProvided({
-    stopState,
-  })
+  try {
+    assertStopStateProvided({
+      stopState,
+    })
+  } catch (cause) {
+    throw new LegacyPositionReducerBuyPolicyEvaluationError({
+      symbol: marketPrice?.symbol,
+      cause,
+    })
+  }
   try {
     const existingOrderResult = getExistingOrderResult({
       stopState,
