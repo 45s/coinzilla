@@ -77,7 +77,7 @@ const OBJECT_FIELDS = {
   ],
   order: [
     "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
-    "type", "purpose", "strategyId", "positionId", "cycleId", "price", "quantity",
+    "invalidEntry", "entryType", "type", "purpose", "strategyId", "positionId", "cycleId", "price", "quantity",
     "executedQuantity", "executedQuoteQuantity",
   ],
   pendingOrder: [
@@ -138,7 +138,7 @@ const OBJECT_FIELDS = {
   readiness: ["strategyStopped", "buyAdmissionBlocked", "marketPaused", "reconciliationComplete"],
   stopState: ["status", "reasonCode"],
   stopDecision: ["outcome", "reasonCode", "code", "explanation"],
-  tradingRule: ["type", "status", "amount"],
+  tradingRule: ["invalidEntry", "entryType", "type", "status", "amount"],
   snapshot: [
     "marketId", "cycleState", "recoveryPosition", "activeOrderCount",
     "marketPaused", "reconciliationComplete", "strategyStopped",
