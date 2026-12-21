@@ -191,3 +191,4 @@ export function createLegacyPositionReducerTransitionSnapshot(input = {}) {
     activeOrders: Object.freeze(activeOrders),
     ...createTransitionSnapshotReadiness(input),
   })
+}
