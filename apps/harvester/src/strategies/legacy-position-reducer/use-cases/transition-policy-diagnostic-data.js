@@ -1,16 +1,12 @@
 import { toResult } from "@coinzilla/utils"
 import {
-  createActiveOrderDiagnostics,
-  createCycleStateDiagnostic,
+  createLegacyPositionInputDiagnostic,
   createMarketMetadataInputDiagnostic,
   createMarketPriceInputDiagnostic,
   createPairConfigInputDiagnostic,
-  createPlanInputDiagnostic,
-  createRecoveryPositionDiagnostic,
   createSnapshotAccountingDiagnostic,
   createSnapshotLifecycleDiagnostic,
   createSnapshotOrderDiagnostic,
-  createTradingRuleDiagnostics,
 } from "./transition-snapshot-diagnostic-data.js"
 
 export function createOrderActionDiagnostic({ action } = {}) {
@@ -84,10 +80,9 @@ export function createBuyPolicyInputDiagnostic({ snapshot, input } = {}) {
     pairConfig: createPairConfigInputDiagnostic({
       pairConfig: input?.pairConfig,
     }),
-    legacyPosition: {
-      invested: input?.pairConfig?.legacyPosition?.invested,
-      quantity: input?.pairConfig?.legacyPosition?.quantity,
-    },
+    legacyPosition: createLegacyPositionInputDiagnostic({
+      pairConfig: input?.pairConfig,
+    }),
     ...createMarketMetadataInputDiagnostic({
       marketMetadata: input?.marketMetadata,
     }),
@@ -280,7 +275,7 @@ export function createSellPolicyInputDiagnostic({ input, snapshot } = {}) {
     pairConfig: createSellPairConfigDiagnostic({
       pairConfig: input?.pairConfig,
     }),
-    legacyPosition: createSellLegacyPositionDiagnostic({
+    legacyPosition: createLegacyPositionInputDiagnostic({
       pairConfig: input?.pairConfig,
     }),
     ...createMarketMetadataInputDiagnostic({
