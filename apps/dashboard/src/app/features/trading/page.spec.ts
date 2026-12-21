@@ -364,4 +364,40 @@ describe('TradingComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.order-panel')?.textContent)
       .toContain('BTCUSDT futures');
   });
+
+  it('retains the last verified market catalog when a selected-market refresh fails', async () => {
+    const fixture = await createFixture({
+      ...workspace,
+      data: {
+        ...workspace.data,
+        markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }] },
+      },
+    });
+    const initialSelect = fixture.nativeElement.querySelector(
+      '.market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
+    expect(initialSelect, 'A successful workspace load must expose the native market dropdown').toBeTruthy();
+    if (!initialSelect) return;
+
+    initialSelect.value = 'BTCUSDT';
+    initialSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/workspace?symbol=BTCUSDT`).flush({
+      ok: false,
+      error: { message: 'Selected-market workspace refresh failed' },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    const marketSelect = fixture.nativeElement.querySelector(
+      '.market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
+    expect(marketSelect, 'A failed symbol refresh must not remove the configuration control').toBeTruthy();
+    if (!marketSelect) return;
+    expect(Array.from(marketSelect.options).map((option) => option.value),
+      'The last verified exchange catalog must remain available for recovery selection')
+      .toEqual(['XAGUSDT', 'BTCUSDT']);
+    expect(marketSelect.disabled, 'A retained catalog must allow the operator to select another market after a read failure')
+      .toBe(false);
+  });
 });
