@@ -1,6 +1,6 @@
 import { makeCase, basisSource } from "../../scenarios/authorization-custody-factory.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody.scenario.test.js"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/authorization-custody.scenario.test.js"
 
 export const scenario = makeCase({
     id: "RS-001-003",
@@ -136,6 +136,6 @@ export const scenario = makeCase({
         evidence: null,
       })),
     ],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-003-missing-zero-negative-or-malformed-legacy-basis-fails-/execution.test.js",
+      caseTestFile: "apps/harvester/test/scenarios/legacy-position-reducer/authorization-custody/rs-001-003-missing-zero-negative-or-malformed-legacy-basis-fails-/execution.test.js",
     caseTestTitle: "RS-001-003 executes its canonical authorization/custody business contract through HSR",
 })
