@@ -46,6 +46,25 @@ The component that owns the failed operation owns its specific error classes and
 
 These are examples, not a mandatory class catalogue. Choose names that identify the owning component and failed operation. Do not create a new class for every function or every expected outcome.
 
+### Error names must identify the owning component and operation
+
+A concrete custom error's `name` MUST communicate both **where the failure belongs** and **what that component failed to do**. Name it from the owning package/module/service or feature followed by the narrowest meaningful operation or failure boundary, then the `Error` suffix. A reader should not need to inspect the stack or search the codebase merely to discover which service emitted the error.
+
+Prefer precise names such as:
+
+- `TradingHistoryPersistenceSynchronizationError` — the trading-history persistence component could not synchronize history.
+- `PersistenceTradingHistoryPageReadError` — the persistence adapter could not read a history page.
+- `BinanceMarketDataSubscriptionError` — the Binance market-data adapter could not establish a subscription.
+- `JournalEventAppendError` — the Journal could not append an event.
+
+Avoid names that omit the owner or operation, such as `TypeError`, `Error`, `PersistenceError`, `SyncError`, `DatabaseError`, or `ServiceError`, when reporting an application-owned operational failure. Those labels do not tell an operator which component or action failed.
+
+The stable `code` should be equally specific and machine-readable (for example, `TRADING_HISTORY_PERSISTENCE_SYNCHRONIZATION_FAILED`). The human-readable `message` should say what the operation failed to do. Safe structured `context` should add the relevant instance details (for example, store/provider, market, page/cursor, record identity, lifecycle stage and duration). These three parts serve different purposes; do not encode changing values into the class name or make callers parse the message.
+
+Do not introduce one error subclass per function, line, or expected outcome. Use one cohesive error type for a meaningful component operation/failure contract, and use stable codes and safe context to distinguish its specific cases. Add a narrower subclass only when it represents a genuinely distinct operation or caller-visible failure contract.
+
+When a native error such as `TypeError` is the underlying defect, wrap it once at the meaningful owning operation boundary with the component-specific error, preserving the exact native error as `cause`. The custom name identifies the failed operation; the cause chain retains the technical failure and stack. Do not rename or discard the cause, and do not wrap generic caller argument/precondition errors that are intentionally governed by the native validation contract.
+
 Error codes MUST be stable, unique within the repository, descriptive, and suitable for log filtering and tests (for example, `JOURNAL_EVENT_VALIDATION_FAILED`). Do not derive codes dynamically from messages, stack traces, or class names. Do not reuse one generic code for unrelated failures.
 
 Keep subclasses close to the implementation they describe, normally in a cohesive `errors/` module within the owning package or feature. Export only types that are part of that component's intended public diagnostic contract.
