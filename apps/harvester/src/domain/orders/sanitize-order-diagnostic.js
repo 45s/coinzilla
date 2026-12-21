@@ -366,11 +366,12 @@ function sanitizeFailureFields({ value } = {}) {
 }
 
 function sanitizeTradingRules({ rules, allowInvalidDecimal = false } = {}) {
+  const { constraints: normalizedConstraints, constraintCount } = rules ?? {}
   let constraints
   if (Array.isArray(rules)) {
     constraints = rules
-  } else if (Array.isArray(rules?.constraints)) {
-    constraints = rules.constraints
+  } else if (Array.isArray(normalizedConstraints)) {
+    constraints = normalizedConstraints
   } else {
     return undefined
   }
@@ -382,8 +383,8 @@ function sanitizeTradingRules({ rules, allowInvalidDecimal = false } = {}) {
         allowInvalidDecimal,
       }))
       .filter(Boolean),
-    constraintCount: Number.isInteger(rules?.constraintCount)
-      ? rules.constraintCount
+    constraintCount: Number.isInteger(constraintCount)
+      ? constraintCount
       : constraints.length,
   }
 }
@@ -396,11 +397,12 @@ function sanitizeErrorCodes({ value }) {
 }
 
 function sanitizeActiveOrders({ orders }) {
+  const { activeOrders: normalizedActiveOrders, activeOrderCount } = orders ?? {}
   let activeOrders
   if (Array.isArray(orders)) {
     activeOrders = orders
-  } else if (Array.isArray(orders?.activeOrders)) {
-    activeOrders = orders.activeOrders
+  } else if (Array.isArray(normalizedActiveOrders)) {
+    activeOrders = normalizedActiveOrders
   } else {
     return undefined
   }
@@ -411,8 +413,8 @@ function sanitizeActiveOrders({ orders }) {
         fields: OBJECT_FIELDS.order,
       }))
       .filter(Boolean),
-    activeOrderCount: Number.isInteger(orders?.activeOrderCount)
-      ? orders.activeOrderCount
+    activeOrderCount: Number.isInteger(activeOrderCount)
+      ? activeOrderCount
       : activeOrders.length,
   }
 }
