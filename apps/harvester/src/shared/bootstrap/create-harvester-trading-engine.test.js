@@ -166,27 +166,14 @@ test("provides fail-closed defaults for optional account and market capabilities
   )
 })
 
-test("resolves the LPR order trace flag only from the bootstrap environment", () => {
-  const enabled = createHarvesterTradingEngineDependencies({
+test("does not require a legacy environment flag for LPR decision diagnostics", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
     options: {},
-    env: {
-      DEBUG_LPR_SELL_ORDER: "enabled",
-    },
   })
-  assert.equal(enabled.debugLprSellOrder, true,
-    "The exact documented value must enable LPR order diagnostics.")
-
-  for (const value of [undefined, "", "true", "1", "ENABLED", "disabled"]) {
-    const disabled = createHarvesterTradingEngineDependencies({
-      options: {},
-      env: {
-        DEBUG_LPR_SELL_ORDER: value,
-      },
-    })
-    assert.equal(disabled.debugLprSellOrder, false,
-      `Unexpected environment value ${String(value)} must leave diagnostics disabled.`)
-  }
+  assert.equal(Object.hasOwn(dependencies, "debugLprSellOrder"), false,
+    "LPR diagnostics must be unconditional and must not expose an environment-controlled opt-in.")
 })
+
 
 function createLprShutdownOrder() {
   return {

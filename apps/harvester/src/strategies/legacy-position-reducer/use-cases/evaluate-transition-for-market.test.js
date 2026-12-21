@@ -131,7 +131,9 @@ nodeTest("maps historical Recovery Seller runtime dependencies only at the compa
   })
   const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies,
-    options: { symbol: "ADAUSDT" },
+    options: {
+      symbol: "ADAUSDT",
+    },
     conservativeResult,
   })
 
@@ -155,7 +157,9 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
   }
   const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies: {
-      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+      },
       state: {
         marketPriceEventIds: new Map([["ADAUSDT", "market-event-42"]]),
       },
@@ -189,5 +193,169 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
     "NO_REDUCIBLE_POSITION",
     "The skipped reason must be available as a stable diagnostic reason code.",
   )
+})
+
+
+
+nodeTest("records the exact route-dispatch reason when an LPR evaluation is skipped", async () => {
+  const loggerCalls = []
+  const conservativeResult = {
+    ok: true,
+    data: { submittedOrders: [] },
+  }
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      state: {
+        marketPriceEventIds: new Map([["ADAUSDT", "market-event-skip-1"]]),
+      },
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+      },
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult,
+  })
+
+  assert.equal(result, conservativeResult,
+    "A skipped LPR route must leave the Conservative result unchanged.")
+  assert.deepEqual(loggerCalls, [{
+    message: "Harvester Legacy Position Reducer evaluation skipped",
+    strategyId: "legacy-position-reducer",
+    stage: "ROUTE_DISPATCH",
+    symbol: "ADAUSDT",
+    marketEventId: "market-event-skip-1",
+    reasonCode: "TRANSITION_EVALUATOR_UNAVAILABLE",
+  }], "The route-dispatch skip must be visible with a stable reason and correlation ID.")
+})
+
+nodeTest("records explicit preflight and shutdown route exclusions", async () => {
+  for (const [options, reasonCode] of [
+    [{
+      symbol: "ADAUSDT",
+      preflightOnly: true,
+    }, "PREFLIGHT_ONLY"],
+    [{
+      symbol: "ADAUSDT",
+      shutdownRecoveryOnly: true,
+    }, "SHUTDOWN_RECOVERY_ONLY"],
+  ]) {
+    const loggerCalls = []
+    const conservativeResult = {
+      ok: true,
+      data: {},
+    }
+    const result = await evaluateLegacyPositionReducerTransitionForMarket({
+      dependencies: {
+        legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+        legacyPositionReducerLogger: {
+          debug: (event) => loggerCalls.push(event),
+        },
+        evaluateLegacyPositionReducerTransition: async () => ({
+          ok: true,
+          data: {},
+        }),
+      },
+      options,
+      conservativeResult,
+    })
+    assert.equal(result, conservativeResult)
+    assert.equal(loggerCalls[0].reasonCode, reasonCode)
+  }
+})
+
+
+nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reason", async () => {
+  const loggerCalls = []
+  await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+      },
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          submitted: false,
+          deferred: true,
+          decision: {
+            outcome: "SUBMIT",
+            reasonCode: "BUY_TRANCHE_ELIGIBLE",
+          },
+          reason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
+  })
+
+  const completed = loggerCalls.find((event) =>
+    event.message === "Harvester Legacy Position Reducer evaluation completed")
+  assert.equal(completed.outcome, "DEFERRED")
+  assert.equal(completed.reasonCode, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+    "The final gate reason must take precedence over the original BUY eligibility reason.")
+  assert.equal(completed.submitted, false)
+  assert.equal(completed.deferred, true)
+})
+
+nodeTest("classifies broker rejection and authorization denial outcomes in LPR diagnostics", async () => {
+  for (const [data, expectedOutcome] of [
+    [{ rejected: true }, "BROKER_REJECTED"],
+    [{ allowed: false }, "AUTHORIZATION_DENIED"],
+  ]) {
+    const loggerCalls = []
+    const result = await evaluateLegacyPositionReducerTransitionForMarket({
+      dependencies: {
+        legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+        legacyPositionReducerLogger: {
+          debug: (event) => loggerCalls.push(event),
+        },
+        evaluateLegacyPositionReducerTransition: async () => ({
+          ok: true,
+          data,
+        }),
+      },
+      options: { symbol: "ADAUSDT" },
+      conservativeResult: {
+        ok: true,
+        data: {},
+      },
+    })
+
+    const completed = loggerCalls.find((event) =>
+      event.message === "Harvester Legacy Position Reducer evaluation completed")
+    assert.equal(result.ok, true)
+    assert.equal(completed.outcome, expectedOutcome)
+  }
+})
+
+nodeTest("preserves a failed Conservative result when LPR evaluation also succeeds", async () => {
+  let lprEvaluationCalls = 0
+  const conservativeResult = {
+    ok: false,
+    errors: [{ message: "Conservative transition failed" }],
+  }
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      evaluateLegacyPositionReducerTransition: async () => {
+        lprEvaluationCalls += 1
+        return {
+          ok: true,
+          data: { submitted: false },
+        }
+      },
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult,
+  })
+
+  assert.equal(lprEvaluationCalls, 1)
+  assert.equal(result, conservativeResult,
+    "LPR result combination must not hide a failed Conservative transition.")
 })
 

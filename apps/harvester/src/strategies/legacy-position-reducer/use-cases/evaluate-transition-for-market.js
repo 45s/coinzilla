@@ -1,13 +1,22 @@
 import { toResult } from "@coinzilla/utils"
 
-function shouldEvaluateLegacyPositionReducerTransition({
+function getLegacyPositionReducerEvaluationSkipReason({
   dependencies,
   options,
 } = {}) {
-  return typeof dependencies.evaluateLegacyPositionReducerTransition === "function" &&
-    Object.hasOwn(dependencies.legacyPositionReducerPairs ?? {}, options.symbol) &&
-    options.preflightOnly !== true &&
-    options.shutdownRecoveryOnly !== true
+  if (typeof dependencies.evaluateLegacyPositionReducerTransition !== "function") {
+    return "TRANSITION_EVALUATOR_UNAVAILABLE"
+  }
+  if (!Object.hasOwn(dependencies.legacyPositionReducerPairs ?? {}, options.symbol)) {
+    return "PAIR_NOT_CONFIGURED"
+  }
+  if (options.preflightOnly === true) {
+    return "PREFLIGHT_ONLY"
+  }
+  if (options.shutdownRecoveryOnly === true) {
+    return "SHUTDOWN_RECOVERY_ONLY"
+  }
+  return null
 }
 
 function logLegacyPositionReducerEvaluationStarted({ logger, symbol, marketEventId } = {}) {
@@ -19,15 +28,37 @@ function logLegacyPositionReducerEvaluationStarted({ logger, symbol, marketEvent
   })
 }
 
+function getLegacyPositionReducerEvaluationOutcome({ result, decision } = {}) {
+  if (result.data?.deferred === true) {
+    return "DEFERRED"
+  }
+  if (result.data?.rejected === true) {
+    return "BROKER_REJECTED"
+  }
+  if (result.data?.allowed === false) {
+    return "AUTHORIZATION_DENIED"
+  }
+  if (decision?.outcome) {
+    return decision.outcome
+  }
+  return result.data?.skipped === true ? "SKIPPED" : "COMPLETED"
+}
+
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {
   const decision = result.data?.decision
+  const outcome = getLegacyPositionReducerEvaluationOutcome({
+    result,
+    decision,
+  })
   logger?.debug?.({
     message: "Harvester Legacy Position Reducer evaluation completed",
     strategyId: "legacy-position-reducer",
     symbol,
     marketEventId,
-    outcome: decision?.outcome ?? (result.data?.skipped === true ? "SKIPPED" : "COMPLETED"),
-    reasonCode: decision?.reasonCode ?? result.data?.reasonCode ?? result.data?.reason,
+    outcome,
+    reasonCode: result.data?.reason ?? result.data?.reasonCode ?? decision?.reasonCode,
+    submitted: result.data?.submitted === true,
+    deferred: result.data?.deferred === true,
     explanation: decision?.explanation,
   })
 }
@@ -38,6 +69,7 @@ function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error, marke
     strategyId: "legacy-position-reducer",
     symbol,
     marketEventId,
+    reasonCode: error?.code ?? error?.name ?? "EVALUATION_FAILED",
     error,
   })
 }
@@ -61,6 +93,7 @@ async function runLegacyPositionReducerTransition({
 } = {}) {
   return dependencies.evaluateLegacyPositionReducerTransition({
     ...options,
+    marketEventId: dependencies.state?.marketPriceEventIds?.get(options.symbol) ?? null,
     state: dependencies.state,
     hasBlockingOpenOrdersForSymbol: dependencies.hasBlockingOpenOrdersForSymbol,
     authorizeLegacyPositionReducerAction: dependencies.authorizeLegacyPositionReducerAction,
@@ -119,15 +152,24 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
   options,
   conservativeResult,
 } = {}) {
-  if (!shouldEvaluateLegacyPositionReducerTransition({
-    dependencies,
-    options,
-  })) {
-    return conservativeResult
-  }
   const { symbol } = options
   const logger = dependencies.legacyPositionReducerLogger ?? dependencies.logger
   const marketEventId = dependencies.state?.marketPriceEventIds?.get(symbol) ?? null
+  const skipReason = getLegacyPositionReducerEvaluationSkipReason({
+    dependencies,
+    options,
+  })
+  if (skipReason) {
+    logger?.debug?.({
+      message: "Harvester Legacy Position Reducer evaluation skipped",
+      strategyId: "legacy-position-reducer",
+      stage: "ROUTE_DISPATCH",
+      symbol,
+      marketEventId,
+      reasonCode: skipReason,
+    })
+    return conservativeResult
+  }
   logLegacyPositionReducerEvaluationStarted({
     logger,
     symbol,

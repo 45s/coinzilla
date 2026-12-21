@@ -20,7 +20,7 @@ const ENUM_FIELDS = new Set([
 ])
 
 const SCALAR_FIELDS = new Set([
-  "message", "stage", "symbol", "marketId", "side", "status", "type", "purpose",
+  "message", "stage", "symbol", "marketId", "marketEventId", "side", "status", "type", "purpose",
   "price", "quantity", "executedQuantity", "executedQuoteQuantity", "clientOrderId",
   "brokerOrderId", "orderId", "strategyId", "positionId", "cycleId", "outcome",
   "reason", "reasonCode", "code", "name", "ok", "durable", "submitted", "deferred",
@@ -47,6 +47,9 @@ const OBJECT_FIELDS = {
   pairConfig: ["minProfit"],
   marketMetadata: ["symbol", "marketId", "tickSize", "stepSize", "minQty", "minNotional"],
   sellDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  authorizationSummary: ["ok", "allowed", "reasonCode"],
+  submissionSummary: ["ok", "submitted", "deferred", "reason", "submittedOrderCount"],
   orderIntent: ["side", "type", "quantity", "plannedPrice", "price", "clientOrderId"],
   plan: ["price", "quantity", "minProfit", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
   classification: ["kind", "reasonCode", "executedQuantity"],
@@ -233,7 +236,7 @@ function sanitizeResult({ result }) {
   }
   const data = pickFields({
     value: result.data,
-    fields: ["durable", "deferred", "submitted", "submittedOrderCount", "reason", "outcome", "status"],
+    fields: ["durable", "deferred", "submitted", "submittedOrderCount", "reason", "reasonCode", "outcome", "status"],
   })
   if (data) {
     sanitized.data = data

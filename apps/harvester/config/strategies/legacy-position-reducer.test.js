@@ -4,6 +4,7 @@ import { appConfig } from "../index.js"
 import { legacyPositionReducerPairs } from "../../legacy-position-reducer.js"
 import { loadAppConfig } from "../../src/infrastructure/config/load-app-config.js"
 import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../src/domain/external-orders-policy.js"
 import { validateAppConfig } from "../../src/domain/app-config.js"
 import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import { LEGACY_POSITION_REDUCER_CONFIG } from "./legacy-position-reducer.js"
@@ -16,6 +17,24 @@ test("enables Legacy Position Reducer in the default application configuration",
   )
 })
 
+test("configures IGNORE external-order policy explicitly for every LPR market", async () => {
+  for (const [symbol, pair] of Object.entries(legacyPositionReducerPairs)) {
+    assert.equal(
+      pair.externalOrdersPolicy,
+      EXTERNAL_ORDERS_POLICIES.IGNORE,
+      `${symbol} must explicitly ignore external orders, matching the Conservative market policy.`,
+    );
+  }
+  const config = await loadAppConfig();
+  for (const [symbol, pair] of Object.entries(config.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs)) {
+    assert.equal(
+      pair.externalOrdersPolicy,
+      EXTERNAL_ORDERS_POLICIES.IGNORE,
+      `${symbol} must retain explicit IGNORE in effective runtime configuration.`,
+    );
+  }
+});
+
 test("declares the approved LINEAUSDT Legacy Position Reducer configuration and resolves TESTNET precision", async () => {
   assert.deepEqual(
     legacyPositionReducerPairs.LINEAUSDT,
@@ -23,6 +42,7 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
       enabled: true,
       tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
       enableVolatilityProtection: false,
+      externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
       legacyPosition: {
         invested: 400,
         quantity: 25000,

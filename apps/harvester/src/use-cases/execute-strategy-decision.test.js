@@ -1093,7 +1093,7 @@ function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFa
   return makeExecuteStrategyDecision({
     debugLprSellOrder,
     logger: {
-      warn: (event) => warnings.push(event),
+      debug: (event) => warnings.push(event),
     },
     broker: {
       providerInstanceId: "binanceTestnet",
