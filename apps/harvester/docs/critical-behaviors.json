@@ -4800,7 +4800,9 @@
         "src/strategies/legacy-position-reducer/domain/stop-decision.js",
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
         "src/strategies/legacy-position-reducer/index.js",
-        "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.js"
+        "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-data.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.js"
       ],
       "integrationRequired": true,
       "tests": [
