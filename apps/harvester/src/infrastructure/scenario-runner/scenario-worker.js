@@ -19,12 +19,38 @@ function createBootstrapFailureMessage({ error }) {
   }
 }
 
+function sendScenarioWorkerMessage({ processLike, message } = {}) {
+  if (typeof processLike.send !== "function") {
+    return Promise.resolve()
+  }
+  return new Promise((resolve, reject) => {
+    const send = processLike.send
+    const complete = (error) => {
+      if (error) {
+        reject(error)
+        return
+      }
+      resolve()
+    }
+    try {
+      if (send.length >= 4) {
+        send.call(processLike, message, undefined, undefined, complete)
+        return
+      }
+      Promise.resolve(send.call(processLike, message)).then(resolve, reject)
+    } catch (error) {
+      reject(error)
+    }
+  })
+}
+
 export async function startScenarioWorker({
   adapters,
   loadAdapters,
   processLike = process,
+  installGuards = installScenarioWorkerGuards,
 } = {}) {
-  installScenarioWorkerGuards()
+  installGuards()
   try {
     if (loadAdapters !== undefined && typeof loadAdapters !== "function") {
       throw new TypeError("Scenario worker adapter loader must be a function")
@@ -40,19 +66,26 @@ export async function startScenarioWorker({
     })
     const handleWorkerMessage = createScenarioWorkerMessageHandler({
       dispatch: dispatchScenarioWorkerRequest,
-      send: (message) => processLike.send?.(message),
+      send: (message) => sendScenarioWorkerMessage({
+        processLike,
+        message,
+      }),
       disconnect: () => processLike.disconnect?.(),
     })
     processLike.on("message", handleWorkerMessage)
-    processLike.send?.({
-      type: "ready",
+    await sendScenarioWorkerMessage({
+      processLike,
+      message: { type: "ready" },
     })
     return handleWorkerMessage
   } catch (error) {
     const failure = createBootstrapFailureMessage({ error })
     try {
       if (typeof processLike.send === "function") {
-        processLike.send(failure)
+        await sendScenarioWorkerMessage({
+          processLike,
+          message: failure,
+        })
       } else {
         processLike.disconnect?.()
       }
