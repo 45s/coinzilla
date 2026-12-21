@@ -84,6 +84,14 @@ function createRuntimeWorkflow({
         sellAdmissionBlocked: input.sellAdmissionBlocked,
         marketPaused: input.marketPaused,
         reconciliationComplete: input.reconciliationComplete,
+        openOrdersReconciled: input.openOrdersReconciled,
+        blockingOpenOrdersPresent: input.blockingOpenOrdersPresent,
+        marketPriceFresh: input.marketPriceFresh,
+        requiresReconciliation: input.requiresReconciliation,
+        safetyHaltRequired: input.safetyHaltRequired,
+        accountingFailed: input.accountingFailed,
+        reconciliationBlockers: input.reconciliationBlockers,
+        readinessBlockers: input.readinessBlockers,
       })
     },
     getSellPlanPreviewInput,
@@ -245,6 +253,45 @@ test("logs the production Legacy Position Reducer snapshot before policy evaluat
   assert.equal(diagnostic.activeOrders.length, 0)
   assert.equal(diagnostic.marketPaused, false)
   assert.equal(diagnostic.reconciliationComplete, true)
+  assert.equal(diagnostic.readiness.openOrdersReconciled, true)
+  assert.equal(diagnostic.readiness.marketPriceFresh, true)
+  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, [])
+})
+
+test("logs every exact reconciliation blocker before LPR BUY policy evaluation", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    hasBlockingOpenOrdersForSymbol: () => true,
+    isMarketPriceFresh: () => false,
+    stateOverrides: {
+      requiresReconciliation: true,
+      safetyHaltRequired: true,
+      accountingFailed: true,
+    },
+  })
+
+  await runtime.evaluate(runtime.input)
+
+  const diagnostic = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+  assert.equal(diagnostic.reconciliationComplete, false)
+  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, [
+    "BLOCKING_OPEN_ORDERS",
+    "MARKET_PRICE_STALE",
+    "RECONCILIATION_REQUIRED",
+    "SAFETY_HALT_REQUIRED",
+    "ACCOUNTING_FAILED",
+  ])
+  assert.deepEqual(diagnostic.readiness.readinessBlockers, [
+    "BLOCKING_OPEN_ORDERS",
+    "MARKET_PRICE_STALE",
+    "RECONCILIATION_REQUIRED",
+    "SAFETY_HALT_REQUIRED",
+    "ACCOUNTING_FAILED",
+  ])
+  assert.equal(diagnostic.readiness.blockingOpenOrdersPresent, true)
+  assert.equal(diagnostic.readiness.marketPriceFresh, false)
 })
 
 function createPopulatedRuntimeDiagnosticsFixture() {
