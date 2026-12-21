@@ -107,6 +107,24 @@ test("exposes strategy-owned Portfolio capabilities through the production accou
   }
 })
 
+test("reports missing Portfolio capabilities with the composed operation inventory", () => {
+  const { context } = createPortfolioContextFixture()
+
+  context.portfolioWorkflow = {
+    getPortfolio: () => ({}),
+  }
+  assert.throws(
+    () => context.getRecoveryLedger(),
+    /Harvester Portfolio capability "getRecoveryLedger" is unavailable; composed operations: getPortfolio/,
+  )
+
+  context.portfolioWorkflow = {}
+  assert.throws(
+    () => context.getRecoveryLedger(),
+    /Harvester Portfolio capability "getRecoveryLedger" is unavailable; composed operations: none/,
+  )
+})
+
 test("composes strategy-owned capabilities for the trading-engine Portfolio workflow", () => {
   const { context, startup } = createPortfolioContextFixture()
   const workflow = createHarvesterPortfolioWorkflow({
