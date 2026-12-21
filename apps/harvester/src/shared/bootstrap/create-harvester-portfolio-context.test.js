@@ -66,7 +66,7 @@ test("uses the canonical provider identity fallback when startup has no explicit
 test("keeps portfolio composition safe when optional startup diagnostics and account snapshots are absent", () => {
   const { context, startup } = createPortfolioContextFixture({
     env: null,
-    logger: null,
+    logger: {},
     startupOverrides: {
       accountSnapshotManagerRef: {
         current: null,
@@ -75,7 +75,7 @@ test("keeps portfolio composition safe when optional startup diagnostics and acc
   })
 
   assert.equal(startup.promoteLprSellOrderTraceToWarn, false)
-  assert.equal(startup.legacyPositionReducerLogger, undefined)
+  assert.equal(typeof startup.legacyPositionReducerLogger.debug, "function")
   assert.equal(context.getAccountSnapshot(), undefined)
 })
 
