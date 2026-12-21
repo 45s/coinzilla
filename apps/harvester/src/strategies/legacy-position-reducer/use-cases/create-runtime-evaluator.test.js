@@ -246,7 +246,7 @@ test("logs the production Legacy Position Reducer snapshot before policy evaluat
   assert.equal(diagnostic.marketEventId, "market-event-runtime-1")
   assert.equal(diagnostic.strategyId, "legacy-position-reducer")
   assert.equal(diagnostic.cycleState.status, "ACCUMULATING")
-  assert.equal(diagnostic.recoveryPosition, undefined)
+  assert.equal(diagnostic.recoveryPosition, null)
   assert.equal(diagnostic.portfolioStateShared, true)
   assert.equal(diagnostic.portfolioPositionCount, 0)
   assert.equal(diagnostic.canonicalPortfolioPositionCount, 0)
