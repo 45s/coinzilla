@@ -362,6 +362,51 @@ nodeTest("preserves a failed Conservative result when LPR evaluation also succee
 })
 
 
+nodeTest("promotes an LPR route skip and its stable reason to WARN when enabled", async () => {
+  const debugRecords = []
+  const warningRecords = []
+  let evaluatorCalled = false
+  const logger = createLprOrderTraceLogger({
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+    enabled: true,
+  })
+  const conservativeResult = {
+    ok: true,
+    data: { preserved: true },
+  }
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: {},
+      legacyPositionReducerLogger: logger,
+      state: {
+        marketPriceEventIds: new Map([["ADAUSDT", "market-event-skipped-1"]]),
+      },
+      evaluateLegacyPositionReducerTransition: async () => {
+        evaluatorCalled = true
+        return { ok: true, data: {} }
+      },
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult,
+  })
+
+  assert.equal(result, conservativeResult)
+  assert.equal(evaluatorCalled, false)
+  assert.equal(debugRecords.length, 0)
+  assert.deepEqual(warningRecords, [{
+    message: "LPR_ORDER_TRACE evaluation.skipped",
+    strategyId: "legacy-position-reducer",
+    stage: "ROUTE_DISPATCH",
+    symbol: "ADAUSDT",
+    marketEventId: "market-event-skipped-1",
+    outcome: "SKIPPED",
+    reasonCode: "PAIR_NOT_CONFIGURED",
+  }])
+})
+
 nodeTest("promotes correlated LPR route and no-action decision traces to WARN when enabled", async () => {
   const debugRecords = []
   const warningRecords = []
