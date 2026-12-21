@@ -219,9 +219,11 @@ function validateSellPolicyContext({ pairConfig, marketMetadata, cycleState }) {
       throw new TypeError(`pairConfig.${field} must be a finite number`)
     }
   }
+  if (!Array.isArray(marketMetadata?.tradingRules?.constraints)) {
+    throw new LegacyPositionReducerSellPolicyTradingRulesUnavailableError()
+  }
   if (!marketMetadata?.market ||
       !Array.isArray(marketMetadata.supportedOrderTypes) ||
-      !Array.isArray(marketMetadata.tradingRules?.constraints) ||
       marketMetadata.tradingRules.market?.id !== marketMetadata.market.id) {
     throw new TypeError("Legacy Position Reducer SELL policy requires matching market metadata and TradingRules")
   }
