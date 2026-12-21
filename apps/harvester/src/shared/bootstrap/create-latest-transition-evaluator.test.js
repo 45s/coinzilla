@@ -1597,7 +1597,10 @@ test("logs Legacy Position Reducer failures returned by the evaluator and errors
   })
 
   assert.equal(returnedFailure.ok, false)
-  assert.deepEqual(records.at(-1).error, { name: "Error", code: undefined })
+  assert.deepEqual(records.at(-1).error, {
+    name: "Error",
+    code: undefined,
+  })
 
   const thrownError = new Error("Legacy Position Reducer evaluator threw.")
   const thrownFailureDependencies = createDependencies()
