@@ -78,7 +78,11 @@ function createLegacyPositionReducerEvaluator({
   })
 }
 
-function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger, legacyPositionReducerLogger } = {}) {
+function createHarvesterStrategyLoggers({
+  logger,
+  volatilityLogger = logger,
+  legacyPositionReducerLogger,
+} = {}) {
   return {
     volatilityLogger,
     logger: logger
