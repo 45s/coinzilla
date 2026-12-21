@@ -681,14 +681,7 @@ function handleBlockedSellDecision({ logger, input, sellDecision }) {
   return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
 }
 
-async function evaluateLegacyPositionReducerSellTransition({
-  logger,
-  input,
-  snapshot,
-  submitOrder,
-  authorizeAction,
-  evaluateSellDecision,
-}) {
+function traceSellPolicyInput({ logger, input, snapshot }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.input",
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
@@ -742,11 +735,10 @@ async function evaluateLegacyPositionReducerSellTransition({
       reconciliationComplete: snapshot.reconciliationComplete,
     },
   })
-  const sellDecision = evaluateSell({
-    evaluateSellDecision,
-    snapshot,
-    input,
-  })
+
+}
+
+function traceSellPolicyOutput({ logger, input, sellDecision }) {
   const branch = getSellDecisionBranch({
     sellDecision,
   })
@@ -776,6 +768,84 @@ async function evaluateLegacyPositionReducerSellTransition({
     outcome: sellDecision.decision?.outcome ?? null,
     reasonCode: sellDecision.decision?.reasonCode ?? null,
     explanation: sellDecision.decision?.explanation ?? null,
+  })
+  return branch
+}
+
+function traceBuyPolicyInput({ logger, input, snapshot }) {
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE buy_decision.input",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "BUY_POLICY_INPUT",
+    symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
+    ...createBuyPolicyInputDiagnostic({
+      snapshot,
+      input,
+    }),
+  })
+
+}
+
+function traceBuyPolicyOutput({ logger, input, buyDecision }) {
+  const branch = getBuyDecisionBranch({
+    buyDecision,
+  })
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "BUY_POLICY_OUTPUT",
+    symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
+    buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
+    orderIntent: createOrderIntentDiagnostic({
+      orderIntent: buyDecision.orderIntent,
+    }),
+    action: createOrderActionDiagnostic({
+      action: buyDecision.action,
+    }),
+    buyDisposition: buyDecision.buyDisposition,
+    failure: createPolicyFailureDiagnostic({
+      failure: buyDecision.failure,
+    }),
+    branch,
+  })
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE buy_decision.branch",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage: "BUY_POLICY_BRANCH",
+    symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
+    branch,
+    outcome: buyDecision.decision?.outcome ?? null,
+    reasonCode: buyDecision.decision?.reasonCode ?? null,
+    explanation: buyDecision.decision?.explanation ?? null,
+  })
+  return branch
+}
+
+async function evaluateLegacyPositionReducerSellTransition({
+  logger,
+  input,
+  snapshot,
+  submitOrder,
+  authorizeAction,
+  evaluateSellDecision,
+}) {
+  traceSellPolicyInput({
+    logger,
+    input,
+    snapshot,
+  })
+  const sellDecision = evaluateSell({
+    evaluateSellDecision,
+    snapshot,
+    input,
+  })
+  traceSellPolicyOutput({
+    logger,
+    input,
+    sellDecision,
   })
   const action = createSellActionFromDecision({
     sellDecision,
@@ -813,54 +883,15 @@ async function evaluateLegacyPositionReducerBuyTransition({
   authorizeAction,
   evaluateBuyDecision,
 }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_decision.input",
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    stage: "BUY_POLICY_INPUT",
-    symbol: input.symbol,
-    marketEventId: input.marketEventId ?? null,
-    ...createBuyPolicyInputDiagnostic({
-      snapshot,
-      input,
-    }),
-  })
   const buyDecision = evaluateBuy({
     evaluateBuyDecision,
     snapshot,
     input,
   })
-  const branch = getBuyDecisionBranch({
+  const branch = traceBuyPolicyOutput({
+    logger,
+    input,
     buyDecision,
-  })
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_decision.output",
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    stage: "BUY_POLICY_OUTPUT",
-    symbol: input.symbol,
-    marketEventId: input.marketEventId ?? null,
-    buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
-    orderIntent: createOrderIntentDiagnostic({
-      orderIntent: buyDecision.orderIntent,
-    }),
-    action: createOrderActionDiagnostic({
-      action: buyDecision.action,
-    }),
-    buyDisposition: buyDecision.buyDisposition,
-    failure: createPolicyFailureDiagnostic({
-      failure: buyDecision.failure,
-    }),
-    branch,
-  })
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_decision.branch",
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    stage: "BUY_POLICY_BRANCH",
-    symbol: input.symbol,
-    marketEventId: input.marketEventId ?? null,
-    branch,
-    outcome: buyDecision.decision?.outcome ?? null,
-    reasonCode: buyDecision.decision?.reasonCode ?? null,
-    explanation: buyDecision.decision?.explanation ?? null,
   })
   const action = createBuyAction({
     buyDecision,
@@ -891,6 +922,219 @@ async function evaluateLegacyPositionReducerBuyTransition({
     input,
   })
 }
+function createTransitionSnapshotDiagnostic({ snapshot }) {
+  const partiallyFilledRecoveryBuyCount = snapshot.activeOrders.filter((order) =>
+    order.side === "BUY" &&
+    order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
+    order.status === "PARTIALLY_FILLED").length
+  const hasBlockingActiveOrders = snapshot.activeOrders.some((order) =>
+    order.side !== "BUY" ||
+    order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
+    order.status !== "PARTIALLY_FILLED")
+  return {
+    hasBlockingActiveOrders,
+    partiallyFilledRecoveryBuyCount,
+    cycleAccumulating: snapshot.cycleState?.status === "ACCUMULATING",
+    strategyRunning: snapshot.strategyStopped === false,
+    buyAdmissionBlocked: snapshot.buyAdmissionBlocked === true,
+    buyAdmissionOpen: snapshot.buyAdmissionBlocked === false,
+    sellAdmissionBlocked: snapshot.sellAdmissionBlocked === true,
+    sellAdmissionOpen: snapshot.sellAdmissionBlocked === false,
+    stopStateStatus: snapshot.stopState?.status ?? null,
+    marketUnpaused: snapshot.marketPaused === false,
+    reconciliationComplete: snapshot.reconciliationComplete === true,
+    recoveryInventoryPresent: hasRecoveryInventory({
+      recoveryPosition: snapshot.recoveryPosition,
+    }),
+  }
+}
+
+async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE snapshot.request",
+    symbol: input.symbol,
+  })
+  const snapshot = validateSnapshot(await getSnapshot(input))
+  const sellEligibility = canEvaluateSell({ snapshot })
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE snapshot.output",
+    symbol: input.symbol,
+    activeOrderCount: snapshot.activeOrders.length,
+    cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
+    recoveryPosition: createRecoveryPositionDiagnostic({ recoveryPosition: snapshot.recoveryPosition }),
+    planInput: createPlanInputDiagnostic({ planInput: snapshot.planInput }),
+    pendingBuyCommitment: snapshot.pendingBuyCommitment ?? null,
+    activeOrders: createActiveOrderDiagnostics({
+      activeOrders: snapshot.activeOrders,
+    }),
+    stopState: {
+      status: snapshot.stopState?.status ?? null,
+      reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
+    },
+    readiness: {
+      strategyStopped: snapshot.strategyStopped,
+      buyAdmissionBlocked: snapshot.buyAdmissionBlocked === true,
+      sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+      marketPaused: snapshot.marketPaused,
+      reconciliationComplete: snapshot.reconciliationComplete,
+    },
+    sellEligibility,
+    gates: createTransitionSnapshotDiagnostic({ snapshot }),
+  })
+  return {
+    snapshot,
+    sellEligibility,
+  }
+}
+
+async function evaluateTransitionSnapshot(options) {
+  const { logger, input, snapshot, sellEligibility } = options
+  if (sellEligibility) {
+    const sellResult = await evaluateLegacyPositionReducerSellTransition({
+      logger,
+      input,
+      snapshot,
+      submitOrder: options.submitOrder,
+      authorizeAction: options.authorizeAction,
+      evaluateSellDecision: options.evaluateSellDecision,
+    })
+    if (sellResult !== undefined) {
+      return sellResult
+    }
+  }
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE sell_path.skipped",
+    symbol: input.symbol,
+    reason: "SELL_ELIGIBILITY_GATES_NOT_MET",
+  })
+  return evaluateLegacyPositionReducerBuyTransition({
+    logger,
+    input,
+    snapshot,
+    submitOrder: options.submitOrder,
+    authorizeAction: options.authorizeAction,
+    evaluateBuyDecision: options.evaluateBuyDecision,
+  })
+}
+
+function traceTransitionStart({ logger, input }) {
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE transition.start",
+    symbol: input.symbol,
+    marketPrice: {
+      symbol: input.marketPrice?.symbol ?? null,
+      price: input.marketPrice?.price ?? null,
+    },
+    pairConfig: {
+      minProfit: input.pairConfig?.minProfit ?? null,
+    },
+  })
+}
+
+function traceTransitionError({ logger, input, error }) {
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE transition.error",
+    symbol: input?.symbol,
+    error: {
+      name: error?.name,
+      message: error?.message,
+      code: error?.code,
+    },
+    failure: createPolicyFailureDiagnostic({
+      failure: error,
+    }),
+  })
+}
+
+async function evaluateLegacyPositionReducerTransition(options) {
+  const { logger, input } = options
+  try {
+    traceTransitionStart({
+      logger,
+      input,
+    })
+    validateTransitionInput(input)
+    const transitionSnapshot = await getAndTraceTransitionSnapshot({
+      logger,
+      input,
+      getSnapshot: options.getSnapshot,
+    })
+    return await evaluateTransitionSnapshot({
+      ...options,
+      ...transitionSnapshot,
+    })
+  } catch (error) {
+    traceTransitionError({
+      logger,
+      input,
+      error,
+    })
+    return toResult({ error })
+  }
+}
+
+/**
+ * Compose the pure Legacy Position Reducer BUY/SELL policies with the durable order
+ * submitter. The SELL policy's planned minimum price is a LIMIT floor: the evaluator
+ * submits one owned mixed SELL at that floor even when the current market is
+ * below it, and may use a higher market price without weakening profitability.
+ * Existing orders, STOP, pause and incomplete reconciliation always take
+ * precedence over new actions.
+ *
+ * The snapshot provider owns recovery-cycle identity, actual BUY VWAP,
+ * Position/legacy accounting, available Spot allocation and pending BUY
+ * commitment. This evaluator does not invent or persist those facts.
+ *
+ * @param {object} input Dependencies for reading the current LPR snapshot and submitting one owned action.
+ * @param {Function} input.getSnapshot Read the authoritative market/cycle/account snapshot.
+ * @param {Function} input.submitOrder Submit through createLegacyPositionReducerOrderSubmitter.
+ * @param {Function} [input.evaluateBuyDecision] Pure LPR BUY policy override for testing.
+ * @param {Function} [input.evaluateSellDecision] Pure LPR SELL policy override for testing.
+ * @returns {Function} Async transition evaluator for createLatestTransitionEvaluator.
+ */
+export function createLegacyPositionReducerTransitionEvaluator({
+  getSnapshot,
+  logger,
+  submitOrder,
+  authorizeAction = async () => toResult({ data: { allowed: true } }),
+  evaluateBuyDecision = evaluateLegacyPositionReducerBuyDecision,
+  evaluateSellDecision = evaluateLegacyPositionReducerSellDecision,
+} = {}) {
+  for (const [name, callback] of Object.entries({
+    getSnapshot,
+    submitOrder,
+    authorizeAction,
+    evaluateBuyDecision,
+    evaluateSellDecision,
+  })) {
+    if (typeof callback !== "function") {
+      throw new TypeError(`${name} must be a function`)
+    }
+  }
+  return (input = {}) => evaluateLegacyPositionReducerTransition({
+    logger: logger
+      ? {
+          debug: (record) => emitSafeOrderDiagnostic({
+            logger,
+            record: {
+              strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+              symbol: input.symbol,
+              marketEventId: input.marketEventId ?? null,
+              ...record,
+            },
+            level: "debug",
+          }),
+        }
+      : undefined,
+    input,
+    getSnapshot,
+    submitOrder,
+    authorizeAction,
+    evaluateBuyDecision,
+    evaluateSellDecision,
+  })
+}
+
 function createTransitionSnapshotDiagnostic({ snapshot }) {
   const partiallyFilledRecoveryBuyCount = snapshot.activeOrders.filter((order) =>
     order.side === "BUY" &&
