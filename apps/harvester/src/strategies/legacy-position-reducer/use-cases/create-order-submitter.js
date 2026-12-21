@@ -499,7 +499,8 @@ function createLegacyPositionReducerExecutor({
   canSubmit,
   onSellReserved,
   createClientOrderId,
-  debugLprSellOrder = false,
+  debugLprSellOrder = true,
+  promoteLprSellOrderTraceToWarn = false,
 } = {}) {
   const executionCallbacks = legacyPositionReducerAccountingWorkflow.getExecutionCallbacks()
   const durableSubmissionIntent = createDurableSubmissionIntentCallbacks({
@@ -896,7 +897,7 @@ export function createLegacyPositionReducerOrderSubmitter({
   })
   const traceLogger = createLprOrderTraceLogger({
     logger,
-    enabled: debugLprSellOrder === true,
+    enabled: promoteLprSellOrderTraceToWarn === true,
   })
   const execute = createLegacyPositionReducerExecutor({
     broker,
