@@ -77,7 +77,7 @@ export function traceSubmissionResult({
   })
 }
 
-export function traceSellPolicyInput({ logger, input, snapshot }) {
+export function traceSellPolicyInput({ logger, input, snapshot, hasRecoveryInventory }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.input",
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
@@ -87,6 +87,7 @@ export function traceSellPolicyInput({ logger, input, snapshot }) {
     ...createSellPolicyInputDiagnostic({
       input,
       snapshot,
+      hasRecoveryInventory,
     }),
   })
 }
@@ -129,7 +130,7 @@ export function traceSellPolicyOutput({ logger, input, sellDecision }) {
   return branch
 }
 
-export function traceBuyPolicyInput({ logger, input, snapshot }) {
+export function traceBuyPolicyInput({ logger, input, snapshot, hasRecoveryInventory }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE buy_decision.input",
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
