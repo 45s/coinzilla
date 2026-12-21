@@ -253,10 +253,7 @@ test("retains safe LPR policy explanations and original failure causes", () => {
       name: "LegacyPositionReducerBuyPolicyEvaluationError",
       code: "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
       message: "Legacy Position Reducer BUY policy evaluation failed.",
-      cause: {
-        name: "TypeError",
-        message: "Cannot read properties of undefined (reading 'filter')",
-      },
+      cause: new TypeError("Cannot read properties of undefined (reading 'filter')"),
     },
     accountSnapshot: {
       apiKey: "must-not-appear",
