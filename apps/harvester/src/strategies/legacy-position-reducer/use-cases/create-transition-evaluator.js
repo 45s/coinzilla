@@ -265,47 +265,6 @@ function createActiveOrderDiagnostic({ order } = {}) {
   }
 }
 
-function createCanonicalMarketInputDiagnostic({ marketMetadata } = {}) {
-  const market = marketMetadata?.market ?? {}
-  const baseAsset = market.baseAsset ?? {}
-  const quoteAsset = market.quoteAsset ?? {}
-  return {
-    symbol: market.symbol,
-    marketId: market.id,
-    baseAssetId: baseAsset.id,
-    quoteAssetId: quoteAsset.id,
-    orderType: marketMetadata?.orderType,
-  }
-}
-
-function createTradingRuleCollectionDiagnostic({ marketMetadata } = {}) {
-  const constraints = marketMetadata?.tradingRules?.constraints
-  return {
-    tradingRules: createTradingRuleDiagnostics({ marketMetadata }),
-    tradingRulesValid: Array.isArray(constraints),
-    tradingRuleCount: Array.isArray(constraints) ? constraints.length : 0,
-  }
-}
-
-function createSnapshotStopDiagnostic({ snapshot } = {}) {
-  const stopState = snapshot?.stopState ?? {}
-  const stopDecision = stopState.decision ?? {}
-  return {
-    status: stopState.status ?? null,
-    reasonCode: stopDecision.reasonCode ?? null,
-  }
-}
-
-function createSnapshotReadinessDiagnostic({ snapshot } = {}) {
-  return {
-    strategyStopped: snapshot?.strategyStopped,
-    buyAdmissionBlocked: snapshot?.buyAdmissionBlocked === true,
-    sellAdmissionBlocked: snapshot?.sellAdmissionBlocked,
-    marketPaused: snapshot?.marketPaused,
-    reconciliationComplete: snapshot?.reconciliationComplete,
-  }
-}
-
 async function submitAuthorizedAction({
   logger,
   authorizeAction,
@@ -577,23 +536,6 @@ async function evaluateTransitionSnapshot(options) {
     authorizeAction: options.authorizeAction,
     evaluateBuyDecision: options.evaluateBuyDecision,
   })
-}
-
-function createTransitionInputDiagnostic({ input } = {}) {
-  return {
-    marketPrice: createMarketPriceInputDiagnostic({
-      marketPrice: input?.marketPrice,
-    }),
-    pairConfig: createPairConfigInputDiagnostic({
-      pairConfig: input?.pairConfig,
-    }),
-    legacyPosition: createSellLegacyPositionDiagnostic({
-      pairConfig: input?.pairConfig,
-    }),
-    ...createMarketMetadataInputDiagnostic({
-      marketMetadata: input?.marketMetadata,
-    }),
-  }
 }
 
 async function evaluateLegacyPositionReducerTransition(options) {
