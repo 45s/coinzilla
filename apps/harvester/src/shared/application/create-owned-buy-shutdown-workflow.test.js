@@ -147,7 +147,10 @@ test("retries a failed BUY cancellation only after recovery-mode reconciliation"
     },
     cancelOwnedBuyOrdersForShutdown: async (input) => {
       calls.push(["cancel", input])
-      return { ok: false, errors: [new Error("cancel acknowledgement missing")] }
+      return {
+        ok: false,
+        errors: [new Error("cancel acknowledgement missing")],
+      }
     },
     reconcileOwnedOrders: async (input) => {
       calls.push(["reconcile", input])
