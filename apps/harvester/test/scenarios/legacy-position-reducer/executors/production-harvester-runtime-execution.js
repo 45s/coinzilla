@@ -87,8 +87,34 @@ function getGraphExecutionState(scenarioContext) {
 }
 
 const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
+  "strategyId",
+  "stage",
+  "symbol",
+  "marketEventId",
   "outcome",
   "reasonCode",
+  "code",
+  "side",
+  "purpose",
+  "submitted",
+  "deferred",
+  "submittedOrderCount",
+  "marketPrice",
+  "pairConfig",
+  "buyDecision",
+  "sellDecision",
+  "decision",
+  "action",
+  "authorizationSummary",
+  "submissionSummary",
+  "gates",
+  "plan",
+  "result",
+  "error",
+  "order",
+  "ownership",
+  "clientOrderId",
+  "brokerOrderId",
   "explanation",
   "cycleState",
   "recoveryPosition",
@@ -111,12 +137,15 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
 ])
 
 function isLegacyPositionReducerTraceRecord(record) {
-  return record?.message?.includes("Harvester Legacy Position Reducer evaluation") ||
-    record?.message === "Harvester Legacy Position Reducer runtime snapshot"
+  return typeof record?.message === "string" &&
+    record.message.startsWith("LPR_ORDER_TRACE ")
 }
 
-function createLegacyPositionReducerEvaluationTraceEntry({ record }) {
-  const entry = { message: record.message }
+function createLegacyPositionReducerEvaluationTraceEntry({ level, record }) {
+  const entry = {
+    level,
+    message: record.message,
+  }
   for (const field of RECOVERY_SELLER_TRACE_FIELDS) {
     entry[field] = record[field] ?? null
   }
@@ -1326,6 +1355,16 @@ function createBrokerBoundaryTraceStep({ scenarioContext }) {
   })
 }
 
+function createLprDecisionDiagnosticTraceStep({ scenarioContext }) {
+  return Object.freeze({
+    step: "lpr-decision-diagnostics",
+    source: "DEBUG_LPR_SELL_ORDER",
+    output: Object.freeze(
+      summarizeLegacyPositionReducerEvaluationTrace({ scenarioContext }),
+    ),
+  })
+}
+
 function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, buyFillResult, sellOrder, assertions }) {
   return Object.freeze([
     Object.freeze({
@@ -1335,6 +1374,9 @@ function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, bu
         tradingEnabled: harvester.tradingEnabled,
         userDataReady: harvester.userDataReady,
       },
+    }),
+    createLprDecisionDiagnosticTraceStep({
+      scenarioContext,
     }),
     Object.freeze({
       step: "recovery-buy-submitted",
