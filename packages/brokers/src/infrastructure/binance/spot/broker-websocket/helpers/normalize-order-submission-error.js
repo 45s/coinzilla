@@ -25,7 +25,10 @@ function resolveBinanceOrderSubmissionErrorCode({ error, order, requestDispatche
   if (isDefiniteBinanceFilterRejection({ error })) {
     return BROKER_ERROR_CODES.DEFINITE_EXCHANGE_FILTER_REJECTED
   }
-  if (isDefiniteBinancePostOnlyRejection({ error, order })) {
+  if (isDefiniteBinancePostOnlyRejection({
+    error,
+    order,
+  })) {
     return BROKER_ERROR_CODES.POST_ONLY_WOULD_TAKE
   }
   return undefined
