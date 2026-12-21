@@ -286,7 +286,6 @@ test("retains safe LPR policy explanations and original failure causes", () => {
   }, "The operator must see the safe original failure and cause without raw account payloads.")
 })
 
-
 test("preserves safe invalid numeric inputs so LPR validation failures are diagnosable", () => {
   const sanitized = sanitizeOrderDiagnosticRecord({
     message: "LPR_ORDER_TRACE snapshot.input",
