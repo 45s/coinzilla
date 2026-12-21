@@ -1237,3 +1237,53 @@ test("logs the raw LPR snapshot before rejecting malformed active-order input", 
   assert.match(transitionError.failure.message, /activeOrders must be an array/,
     "The transition trace must explain the exact invalid snapshot field.")
 })
+
+
+test("logs malformed recovery Position accounting before failing closed", async () => {
+  const records = []
+  let submitted = false
+  const evaluate = createEvaluator({
+    state: {
+      ...snapshot,
+      recoveryPosition: {
+        ...snapshot.recoveryPosition,
+        quantity: "not-a-quantity",
+      },
+    },
+    onSubmit: () => {
+      submitted = true
+    },
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  const result = await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-invalid-recovery-position",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  const snapshotInput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input")
+  const transitionError = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.error")
+
+  assert.equal(result.ok, false,
+    "Malformed recovery accounting must remain fail-closed.")
+  assert.equal(submitted, false,
+    "Malformed recovery accounting must never reach broker submission.")
+  assert.equal(snapshotInput.gates.recoveryInventoryValidationFailed, true,
+    "The raw snapshot must identify invalid recovery inventory accounting.")
+  assert.equal(snapshotInput.recoveryPosition.quantity, "not-a-quantity",
+    "The exact malformed recovery quantity must be logged.")
+  assert.equal(transitionError.failure.name, "TypeError",
+    "The original recovery accounting error must retain its native identity.")
+})
