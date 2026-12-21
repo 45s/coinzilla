@@ -279,61 +279,72 @@ function createPolicyFailureDiagnostic({ failure } = {}) {
 }
 
 function createActiveOrderDiagnostics({ activeOrders } = {}) {
+  if (!Array.isArray(activeOrders)) {
+    return []
+  }
   return activeOrders.map((order) => ({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-    symbol: order.market?.symbol,
-    marketId: order.market?.id,
-    side: order.side,
-    status: order.status,
-    type: order.type,
-    strategyId: order.ownership?.strategyId,
-    positionId: order.ownership?.positionId,
-    cycleId: order.ownership?.cycleId,
-    purpose: order.ownership?.purpose,
-    price: order.limitPrice?.amount ?? order.price,
-    quantity: order.originalQuantity?.amount ?? order.quantity,
-    executedQuantity: order.executedQuantity?.amount ?? order.executedQuantity,
+    invalidEntry: !order || typeof order !== "object" || Array.isArray(order),
+    entryType: Array.isArray(order) ? "array" : typeof order,
+    clientOrderId: order?.clientOrderId,
+    brokerOrderId: order?.brokerOrderId,
+    symbol: order?.market?.symbol,
+    marketId: order?.market?.id,
+    side: order?.side,
+    status: order?.status,
+    type: order?.type,
+    strategyId: order?.ownership?.strategyId,
+    positionId: order?.ownership?.positionId,
+    cycleId: order?.ownership?.cycleId,
+    purpose: order?.ownership?.purpose,
+    price: order?.limitPrice?.amount ?? order?.price,
+    quantity: order?.originalQuantity?.amount ?? order?.quantity,
+    executedQuantity: order?.executedQuantity?.amount ?? order?.executedQuantity,
   }))
 }
 
 function createTradingRuleDiagnostics({ marketMetadata } = {}) {
-  const constraints = marketMetadata.tradingRules?.constraints
+  const constraints = marketMetadata?.tradingRules?.constraints
   if (!Array.isArray(constraints)) {
     return []
   }
   return constraints.map((rule) => ({
-    type: rule.type,
-    status: rule.status,
-    amount: rule.value?.amount,
+    invalidEntry: !rule || typeof rule !== "object" || Array.isArray(rule),
+    entryType: Array.isArray(rule) ? "array" : typeof rule,
+    type: rule?.type,
+    status: rule?.status,
+    amount: rule?.value?.amount,
   }))
 }
 
 function createBuyPolicyInputDiagnostic({ snapshot, input } = {}) {
   return {
     marketPrice: {
-      symbol: input.marketPrice.symbol,
-      price: input.marketPrice.price,
+      symbol: input.marketPrice?.symbol,
+      price: input.marketPrice?.price,
     },
     pairConfig: {
-      orderQuantity: input.pairConfig.orderQuantity,
-      priceStepPercent: input.pairConfig.priceStepPercent,
-      investment: input.pairConfig.investment,
-      minProfit: input.pairConfig.minProfit,
-      makerPercent: input.pairConfig.makerPercent,
-      takerPercent: input.pairConfig.takerPercent,
-      keepQuantity: input.pairConfig.keepQuantity,
+      orderQuantity: input.pairConfig?.orderQuantity,
+      priceStepPercent: input.pairConfig?.priceStepPercent,
+      investment: input.pairConfig?.investment,
+      minProfit: input.pairConfig?.minProfit,
+      makerPercent: input.pairConfig?.makerPercent,
+      takerPercent: input.pairConfig?.takerPercent,
+      keepQuantity: input.pairConfig?.keepQuantity,
     },
     marketMetadata: {
-      symbol: input.marketMetadata.market.symbol,
-      marketId: input.marketMetadata.market.id,
-      baseAssetId: input.marketMetadata.market.baseAsset?.id,
-      quoteAssetId: input.marketMetadata.market.quoteAsset?.id,
-      orderType: input.marketMetadata.orderType,
+      symbol: input.marketMetadata?.market?.symbol,
+      marketId: input.marketMetadata?.market?.id,
+      baseAssetId: input.marketMetadata?.market?.baseAsset?.id,
+      quoteAssetId: input.marketMetadata?.market?.quoteAsset?.id,
+      orderType: input.marketMetadata?.orderType,
     },
     tradingRules: createTradingRuleDiagnostics({
       marketMetadata: input.marketMetadata,
     }),
+    tradingRulesValid: Array.isArray(input.marketMetadata?.tradingRules?.constraints),
+    tradingRuleCount: Array.isArray(input.marketMetadata?.tradingRules?.constraints)
+      ? input.marketMetadata.tradingRules.constraints.length
+      : 0,
     cycleState: createCycleStateDiagnostic({
       cycleState: snapshot.cycleState,
     }),
@@ -348,7 +359,10 @@ function createBuyPolicyInputDiagnostic({ snapshot, input } = {}) {
     activeOrders: createActiveOrderDiagnostics({
       activeOrders: snapshot.activeOrders,
     }),
-    activeOrderCount: snapshot.activeOrders.length,
+    activeOrdersValid: Array.isArray(snapshot.activeOrders),
+    activeOrderCount: Array.isArray(snapshot.activeOrders)
+      ? snapshot.activeOrders.length
+      : null,
     stopState: {
       status: snapshot.stopState?.status ?? null,
       reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
