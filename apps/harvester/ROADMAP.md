@@ -692,3 +692,8 @@ The server modules and route adapter are hosted in Harvester; the Dashboard call
 
 - Added a separate `youtube_manager_schema_migrations` history namespace so optional YouTube schema upgrades can share Harvester's database without changing the trading migration history or becoming a prerequisite for trading persistence.
 - Exact-head CI follow-up: updated Dashboard outage assertions to gate YouTube with the Harvester-hosted API, corrected strict ESLint findings in the Harvester integration test and SQLite migration facade, repaired the root roadmap ownership table, and added explicit coverage for successful, failed, and missing LPR legacy-position initialization results. These are test/formatting/documentation corrections; trading behavior and safety policy are unchanged.
+
+
+### LPR process-session isolation — recovery disabled
+
+When Conservative process-restart recovery is disabled, LPR starts with fresh process-session STOP state and does not restore an unresolved LPR investment STOP from an earlier process session. A STOP raised during the current process remains active and durable for the lifetime of that process. When process-restart recovery is enabled, the existing durable STOP restoration behavior remains unchanged. Generic account safety blockers and the Operational State Store integrity/durability checks remain independent and fail closed.
