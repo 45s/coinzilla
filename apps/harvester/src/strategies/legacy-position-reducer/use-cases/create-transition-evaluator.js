@@ -978,15 +978,28 @@ async function evaluateLegacyPositionReducerBuyTransition({
   })
 }
 function createTransitionSnapshotDiagnostic({ snapshot }) {
-  const partiallyFilledRecoveryBuyCount = snapshot.activeOrders.filter((order) =>
-    order.side === "BUY" &&
+  const activeOrdersValid = Array.isArray(snapshot.activeOrders)
+  const activeOrders = activeOrdersValid ? snapshot.activeOrders : []
+  const partiallyFilledRecoveryBuyCount = activeOrders.filter((order) =>
+    order?.side === "BUY" &&
     order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     order.status === "PARTIALLY_FILLED").length
-  const hasBlockingActiveOrders = snapshot.activeOrders.some((order) =>
-    order.side !== "BUY" ||
+  const hasBlockingActiveOrders = !activeOrdersValid || activeOrders.some((order) =>
+    order?.side !== "BUY" ||
     order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
     order.status !== "PARTIALLY_FILLED")
+  let recoveryInventoryPresent = false
+  let recoveryInventoryValidationFailed = false
+  try {
+    recoveryInventoryPresent = hasRecoveryInventory({
+      recoveryPosition: snapshot.recoveryPosition,
+    })
+  } catch {
+    recoveryInventoryValidationFailed = true
+  }
   return {
+    activeOrdersValid,
+    activeOrderCount: activeOrdersValid ? activeOrders.length : null,
     hasBlockingActiveOrders,
     partiallyFilledRecoveryBuyCount,
     cycleAccumulating: snapshot.cycleState?.status === "ACCUMULATING",
@@ -998,9 +1011,8 @@ function createTransitionSnapshotDiagnostic({ snapshot }) {
     stopStateStatus: snapshot.stopState?.status ?? null,
     marketUnpaused: snapshot.marketPaused === false,
     reconciliationComplete: snapshot.reconciliationComplete === true,
-    recoveryInventoryPresent: hasRecoveryInventory({
-      recoveryPosition: snapshot.recoveryPosition,
-    }),
+    recoveryInventoryPresent,
+    recoveryInventoryValidationFailed,
   }
 }
 
@@ -1009,7 +1021,66 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
     message: "LPR_ORDER_TRACE snapshot.request",
     symbol: input.symbol,
   })
-  const snapshot = validateSnapshot(await getSnapshot(input))
+  const rawSnapshot = await getSnapshot(input)
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE snapshot.input",
+    symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
+    marketPrice: {
+      symbol: input.marketPrice?.symbol,
+      price: input.marketPrice?.price,
+    },
+    pairConfig: {
+      orderQuantity: input.pairConfig?.orderQuantity,
+      priceStepPercent: input.pairConfig?.priceStepPercent,
+      investment: input.pairConfig?.investment,
+      minProfit: input.pairConfig?.minProfit,
+    },
+    marketMetadata: {
+      symbol: input.marketMetadata?.market?.symbol,
+      marketId: input.marketMetadata?.market?.id,
+      orderType: input.marketMetadata?.orderType,
+    },
+    tradingRules: createTradingRuleDiagnostics({
+      marketMetadata: input.marketMetadata,
+    }),
+    tradingRulesValid: Array.isArray(input.marketMetadata?.tradingRules?.constraints),
+    tradingRuleCount: Array.isArray(input.marketMetadata?.tradingRules?.constraints)
+      ? input.marketMetadata.tradingRules.constraints.length
+      : 0,
+    cycleState: createCycleStateDiagnostic({
+      cycleState: rawSnapshot?.cycleState,
+    }),
+    recoveryPosition: createRecoveryPositionDiagnostic({
+      recoveryPosition: rawSnapshot?.recoveryPosition,
+    }),
+    planInput: createPlanInputDiagnostic({
+      planInput: rawSnapshot?.planInput,
+    }),
+    pendingBuyCommitment: rawSnapshot?.pendingBuyCommitment ?? null,
+    activeOrders: createActiveOrderDiagnostics({
+      activeOrders: rawSnapshot?.activeOrders,
+    }),
+    activeOrdersValid: Array.isArray(rawSnapshot?.activeOrders),
+    activeOrderCount: Array.isArray(rawSnapshot?.activeOrders)
+      ? rawSnapshot.activeOrders.length
+      : null,
+    stopState: {
+      status: rawSnapshot?.stopState?.status ?? null,
+      reasonCode: rawSnapshot?.stopState?.decision?.reasonCode ?? null,
+    },
+    readiness: {
+      strategyStopped: rawSnapshot?.strategyStopped,
+      buyAdmissionBlocked: rawSnapshot?.buyAdmissionBlocked === true,
+      sellAdmissionBlocked: rawSnapshot?.sellAdmissionBlocked,
+      marketPaused: rawSnapshot?.marketPaused,
+      reconciliationComplete: rawSnapshot?.reconciliationComplete,
+    },
+    gates: createTransitionSnapshotDiagnostic({
+      snapshot: rawSnapshot ?? {},
+    }),
+  })
+  const snapshot = validateSnapshot(rawSnapshot)
   const sellEligibility = canEvaluateSell({ snapshot })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE snapshot.output",
