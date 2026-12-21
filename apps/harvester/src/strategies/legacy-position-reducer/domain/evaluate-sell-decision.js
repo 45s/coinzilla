@@ -44,8 +44,21 @@ function readFilterAmount({ constraints, type, required = false }) {
   return amount
 }
 
+class LegacyPositionReducerSellPolicyTradingRulesUnavailableError extends TypeError {
+  constructor() {
+    super("Legacy Position Reducer SELL policy requires normalized tradingRules.constraints")
+    this.name = "LegacyPositionReducerSellPolicyTradingRulesUnavailableError"
+    this.code = "HARVESTER_LPR_SELL_POLICY_TRADING_RULES_UNAVAILABLE"
+    this.operation = "evaluate-sell-decision.resolveExchangeFilters"
+  }
+}
+
 function resolveExchangeFilters({ marketMetadata }) {
-  const constraints = new Map(marketMetadata.tradingRules.constraints.map((rule) => [
+  const rules = marketMetadata?.tradingRules?.constraints
+  if (!Array.isArray(rules)) {
+    throw new LegacyPositionReducerSellPolicyTradingRulesUnavailableError()
+  }
+  const constraints = new Map(rules.map((rule) => [
     rule.type,
     rule,
   ]))
