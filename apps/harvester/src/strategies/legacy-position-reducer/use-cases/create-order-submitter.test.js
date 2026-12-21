@@ -145,6 +145,7 @@ function createSubmitter({
   onDurableSubmissionOutcome,
   canSubmit = () => true,
   logger,
+  debugLprSellOrder = false,
 } = {}) {
   const workflow = createLegacyPositionReducerAccountingWorkflow({
     sharedState,
@@ -187,6 +188,7 @@ function createSubmitter({
       data: { refreshed: true },
     }),
     canSubmit,
+    debugLprSellOrder,
   })
   return {
     submit,
@@ -981,6 +983,51 @@ test("latches unresolved SELL submission when the failure callback throws", asyn
   assert.equal(unresolved.length, 1, "An unknown broker outcome must still invoke the durable unresolved STOP.")
 })
 
+
+test("promotes durable LPR SELL submission traces to WARN when DEBUG_LPR_SELL_ORDER is enabled", async () => {
+  const debugRecords = []
+  const warningRecords = []
+  const sharedState = createSharedState()
+  const unresolved = []
+  const { submit } = createSubmitter({
+    sharedState,
+    broker: createBroker(),
+    unresolved,
+    debugLprSellOrder: true,
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+    onSellReserved: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_ELIGIBLE",
+    },
+    action: createAction({ side: "SELL" }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.submitted, true)
+  assert.equal(debugRecords.length, 0,
+    "Enabled LPR submission traces must not remain hidden at DEBUG.")
+  for (const stage of [
+    "reservation.intent.request",
+    "reservation.cycle_reservation.request",
+    "broker.place_order.request",
+    "broker.acknowledgement.received",
+  ]) {
+    assert.ok(warningRecords.some((record) =>
+      record.message === `LPR_ORDER_TRACE ${stage}`),
+    `WARN output must expose ${stage} when the diagnostic flag is enabled.`)
+  }
+})
 
 test("emits DEBUG traces across durable LPR SELL reservation and broker acknowledgement", async () => {
   const debugRecords = []
