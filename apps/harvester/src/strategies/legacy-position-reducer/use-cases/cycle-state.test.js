@@ -199,7 +199,6 @@ test("projects LPR and unowned active orders when external-order policy blocks",
   assert.equal(activeOrders[1].ownership, undefined, "Unowned same-market orders must remain visibly unowned.")
 })
 
-
 test("ignores unowned same-market orders only under the configured ignore policy", () => {
   const lprOrder = createActiveOrder({ clientOrderId: "lpr-sell" })
   const foreignOrder = createActiveOrder({ clientOrderId: "foreign-sell" })
@@ -323,9 +322,10 @@ test("recovers SELL_SUBMITTED from a durable reservation and starts a new cycle 
 
 test("exposes snapshot and cycle-state API projections for every public lookup", () => {
   const sellOrder = createActiveOrder({ clientOrderId: "snapshot-sell" })
+  const unownedOrder = createActiveOrder({ clientOrderId: "snapshot-unowned-sell" })
   const ownerships = new Map([["snapshot-sell", createLprOwnership()]])
   const state = createCycleStateFixture({
-    activeOrders: [sellOrder],
+    activeOrders: [sellOrder, unownedOrder],
     ownershipByClientOrderId: ownerships,
   })
   state.legacyPositionReducerBuyExecutionByCycle.set("cycle-1", {
@@ -345,9 +345,14 @@ test("exposes snapshot and cycle-state API projections for every public lookup",
     state,
     marketId,
     createCycleId: () => "unused",
+    externalOrdersPolicy: "ignore",
   })
   assert.equal(snapshot.cycleState.status, "SELL_SUBMITTED")
-  assert.equal(snapshot.activeOrders.length, 1)
+  assert.deepEqual(
+    snapshot.activeOrders.map((order) => order.clientOrderId),
+    ["snapshot-sell"],
+    "The production snapshot must apply the configured external-order policy.",
+  )
 
   const api = createLegacyPositionReducerCycleStateApi({
     state,
