@@ -44,7 +44,8 @@ const SCALAR_FIELDS = new Set([
   "partiallyFilledRecoveryBuyCount", "cycleAccumulating", "strategyRunning",
   "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
   "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
-  "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice", "explanation",
+  "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice",
+  "recoveryInventoryValidationFailed", "explanation",
 ])
 
 const OBJECT_FIELDS = {
@@ -73,7 +74,8 @@ const OBJECT_FIELDS = {
     "hasBlockingActiveOrders", "partiallyFilledRecoveryBuyCount", "cycleAccumulating",
     "marketPaused", "marketUnpaused", "reconciliationComplete", "strategyStopped",
     "buyAdmissionBlocked", "buyAdmissionOpen", "sellAdmissionBlocked", "sellAdmissionOpen",
-    "stopStateStatus", "recoveryInventoryPresent",
+    "stopStateStatus", "recoveryInventoryPresent", "recoveryInventoryValidationFailed",
+    "activeOrdersValid", "activeOrderCount",
   ],
   order: [
     "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
