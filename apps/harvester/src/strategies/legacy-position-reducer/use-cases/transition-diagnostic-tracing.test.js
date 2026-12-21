@@ -253,6 +253,9 @@ test("traces the SELL policy output and selected SELL branch", () => {
         positionId: "position-1",
         cycleId: "cycle-1",
       },
+      failure: new Error("SELL policy could not resolve exchange rules", {
+        cause: new TypeError("Normalized trading rules are unavailable"),
+      }),
     },
   })
 
@@ -261,6 +264,8 @@ test("traces the SELL policy output and selected SELL branch", () => {
   const branch = records.find((record) =>
     record.message === "LPR_ORDER_TRACE sell_decision.branch")
   assert.equal(output.orderIntent.plannedPrice, "13")
+  assert.equal(output.failure.name, "Error")
+  assert.equal(output.failure.cause.name, "TypeError")
   assert.equal(branch.branch, "ELIGIBLE_SELL")
   assert.equal(branch.reasonCode, "RECOVERY_SELL_ELIGIBLE")
 })
