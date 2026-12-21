@@ -406,9 +406,8 @@ function validateFuturesMarketRow({ symbolInfo, symbols }) {
     value: symbolInfo.isApiSupported,
     name: "isApiSupported",
   })
-  const expectedSymbol = `${base}${quote}`.toUpperCase()
-  if (symbol !== expectedSymbol) {
-    throw new TypeError("Bitunix Futures market symbol must match its base and quote assets")
+  if (base.toUpperCase() === quote.toUpperCase()) {
+    throw new TypeError("Bitunix Futures market base and quote assets must be different")
   }
   if (symbols.has(symbol)) {
     throw new TypeError(`Bitunix Futures market catalog contains duplicate symbol ${symbol}`)
