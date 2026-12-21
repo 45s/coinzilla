@@ -1178,6 +1178,19 @@ function evaluateBuyDecisionCore(options) {
   return evaluateReadyLegacyPositionReducerBuyDecision(options)
 }
 
+function normalizeBuyPolicyOptions(options = {}) {
+  return {
+    ...options,
+    cumulativeNetSellProceeds: options.cumulativeNetSellProceeds === undefined
+      ? "0"
+      : options.cumulativeNetSellProceeds,
+    pendingBuyCommitment: options.pendingBuyCommitment === undefined
+      ? "0"
+      : options.pendingBuyCommitment,
+    activeOrders: options.activeOrders === undefined ? [] : options.activeOrders,
+  }
+}
+
 function createBuyPolicyFailure({ options, error }) {
   return createBuyFailureResult({
     stopState: options.stopState,
@@ -1188,21 +1201,22 @@ function createBuyPolicyFailure({ options, error }) {
 }
 
 export function evaluateLegacyPositionReducerBuyDecision(options = {}) {
+  const policyOptions = normalizeBuyPolicyOptions(options)
   try {
     assertStopStateProvided({
-      stopState: options.stopState,
+      stopState: policyOptions.stopState,
     })
   } catch (cause) {
     throw new LegacyPositionReducerBuyPolicyEvaluationError({
-      symbol: options.marketPrice?.symbol,
+      symbol: policyOptions.marketPrice?.symbol,
       cause,
     })
   }
   try {
-    return evaluateBuyDecisionCore(options)
+    return evaluateBuyDecisionCore(policyOptions)
   } catch (error) {
     return createBuyPolicyFailure({
-      options,
+      options: policyOptions,
       error,
     })
   }
