@@ -79,14 +79,27 @@ test("captures raw snapshot input before validation with every readiness gate", 
       buyAdmissionBlocked: false,
       sellAdmissionBlocked: false,
       marketPaused: false,
-      reconciliationComplete: true,
+      reconciliationComplete: false,
+      openOrdersReconciled: false,
+      blockingOpenOrdersPresent: true,
+      marketPriceFresh: false,
+      requiresReconciliation: true,
+      safetyHaltRequired: false,
+      accountingFailed: false,
+      reconciliationBlockers: ["BLOCKING_OPEN_ORDERS", "MARKET_PRICE_STALE", "RECONCILIATION_REQUIRED"],
+      readinessBlockers: ["BLOCKING_OPEN_ORDERS", "MARKET_PRICE_STALE", "RECONCILIATION_REQUIRED"],
     },
   })
 
   assert.equal(diagnostic.marketPrice.price, "12.3",
     "The raw snapshot trace must preserve the exact incoming market price.")
-  assert.equal(diagnostic.readiness.reconciliationComplete, true,
-    "The raw snapshot trace must preserve the reconciliation gate.")
+  assert.equal(diagnostic.readiness.reconciliationComplete, false,
+    "The raw snapshot trace must preserve the blocked reconciliation gate.")
+  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, [
+    "BLOCKING_OPEN_ORDERS",
+    "MARKET_PRICE_STALE",
+    "RECONCILIATION_REQUIRED",
+  ], "The raw snapshot trace must identify every independent reconciliation blocker.")
   assert.equal(diagnostic.readiness.sellAdmissionBlocked, false,
     "The raw snapshot trace must preserve the SELL admission gate.")
   assert.equal(diagnostic.activeOrdersValid, true,
