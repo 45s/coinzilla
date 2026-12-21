@@ -1053,16 +1053,28 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
     marketPrice: {
       symbol: input.marketPrice?.symbol,
       price: input.marketPrice?.price,
+      timestamp: input.marketPrice?.timestamp,
+      sequence: input.marketPrice?.sequence,
+      source: input.marketPrice?.source,
+      eventId: input.marketPrice?.eventId,
     },
     pairConfig: {
       orderQuantity: input.pairConfig?.orderQuantity,
+      sellQuantity: input.pairConfig?.sellQuantity,
       priceStepPercent: input.pairConfig?.priceStepPercent,
       investment: input.pairConfig?.investment,
       minProfit: input.pairConfig?.minProfit,
       makerPercent: input.pairConfig?.makerPercent,
       takerPercent: input.pairConfig?.takerPercent,
       keepQuantity: input.pairConfig?.keepQuantity,
+      externalOrdersPolicy: input.pairConfig?.externalOrdersPolicy,
+      enableVolatilityProtection: input.pairConfig?.enableVolatilityProtection,
     },
+    legacyPosition: {
+      invested: input.pairConfig?.legacyPosition?.invested,
+      quantity: input.pairConfig?.legacyPosition?.quantity,
+    },
+    supportedOrderTypes: input.marketMetadata?.supportedOrderTypes,
     marketMetadata: {
       symbol: input.marketMetadata?.market?.symbol,
       marketId: input.marketMetadata?.market?.id,
