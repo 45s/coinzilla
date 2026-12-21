@@ -237,9 +237,16 @@ function createLegacyPositionReducerPositionDiagnostic({ recoveryPosition }) {
 
 function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
   if (!order || typeof order !== "object" || Array.isArray(order)) {
+    let entryType = typeof order
+    if (order === null) {
+      entryType = "null"
+    }
+    if (Array.isArray(order)) {
+      entryType = "array"
+    }
     return Object.freeze({
       invalidEntry: true,
-      entryType: Array.isArray(order) ? "array" : order === null ? "null" : typeof order,
+      entryType,
     })
   }
   return Object.freeze({
