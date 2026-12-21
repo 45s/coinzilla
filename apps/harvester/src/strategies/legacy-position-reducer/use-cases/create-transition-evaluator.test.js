@@ -1134,8 +1134,7 @@ test("emits the original LPR BUY policy cause and exact failure branch", async (
   assert.equal(branch.reasonCode, "BUY_POLICY_RESULT")
 })
 
-test("classifies every LPR BUY policy branch explicitly", async () => {
-  const cases = [
+const LPR_BUY_BRANCH_CASES = [
     {
       outcome: "WAIT",
       reasonCode: "RECONCILIATION_INCOMPLETE",
@@ -1213,7 +1212,8 @@ test("classifies every LPR BUY policy branch explicitly", async () => {
     },
   ]
 
-  for (const testCase of cases) {
+test("classifies every LPR BUY policy branch explicitly", async () => {
+  for (const testCase of LPR_BUY_BRANCH_CASES) {
     assert.equal(
       await evaluateBuyBranch(testCase),
       testCase.expected,
