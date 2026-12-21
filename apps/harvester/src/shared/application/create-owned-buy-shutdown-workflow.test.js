@@ -123,6 +123,7 @@ test("retries a failed BUY cancellation only after recovery-mode reconciliation"
   const order = createOrder({ clientOrderId: "buy-1" })
   const calls = []
   const harness = createHarness({
+    orders: [order],
     owners: { "buy-1": coinGrabberOwner },
     cancelOwnedBuyOrdersForShutdown: async (input) => {
       calls.push(["cancel", input])
@@ -134,7 +135,6 @@ test("retries a failed BUY cancellation only after recovery-mode reconciliation"
       return { ok: true }
     },
   })
-  harness.state.registry.orders[0].status = order.status
 
   const result = await harness.workflow.cancelOwnedBuysForShutdown({
     symbol: "ADAUSDT",
