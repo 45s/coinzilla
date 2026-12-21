@@ -237,37 +237,6 @@ function evaluateSell({ evaluateSellDecision, snapshot, input }) {
  * @param {Function} [input.evaluateSellDecision] Pure LPR SELL policy override for testing.
  * @returns {Function} Async transition evaluator for createLatestTransitionEvaluator.
  */
-function createActiveOrderDiagnostic({ order } = {}) {
-  if (!order || typeof order !== "object" || Array.isArray(order)) {
-    return {
-      invalidEntry: true,
-      entryType: Array.isArray(order) ? "array" : typeof order,
-    }
-  }
-  const market = order.market ?? {}
-  const ownership = order.ownership ?? {}
-  const limitPrice = order.limitPrice ?? {}
-  const originalQuantity = order.originalQuantity ?? {}
-  const executedQuantity = order.executedQuantity ?? {}
-  return {
-    invalidEntry: false,
-    entryType: "object",
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-    symbol: market.symbol,
-    marketId: market.id,
-    side: order.side,
-    status: order.status,
-    type: order.type,
-    strategyId: ownership.strategyId,
-    positionId: ownership.positionId,
-    cycleId: ownership.cycleId,
-    purpose: ownership.purpose,
-    price: limitPrice.amount ?? order.price,
-    quantity: originalQuantity.amount ?? order.quantity,
-    executedQuantity: executedQuantity.amount ?? order.executedQuantity,
-  }
-}
 
 async function submitAuthorizedAction({
   logger,
@@ -357,25 +326,6 @@ function evaluateSellWithErrorContext({ evaluateSellDecision, snapshot, input })
   }
 }
 
-function createSellPairConfigDiagnostic({ pairConfig } = {}) {
-  return {
-    minProfit: pairConfig?.minProfit,
-    sellQuantity: pairConfig?.sellQuantity,
-    makerPercent: pairConfig?.makerPercent,
-    takerPercent: pairConfig?.takerPercent,
-    keepQuantity: pairConfig?.keepQuantity,
-    externalOrdersPolicy: pairConfig?.externalOrdersPolicy,
-    enableVolatilityProtection: pairConfig?.enableVolatilityProtection,
-  }
-}
-
-function createSellLegacyPositionDiagnostic({ pairConfig } = {}) {
-  const legacyPosition = pairConfig?.legacyPosition ?? {}
-  return {
-    invested: legacyPosition.invested,
-    quantity: legacyPosition.quantity,
-  }
-}
 
 async function evaluateLegacyPositionReducerSellTransition({
   logger,
