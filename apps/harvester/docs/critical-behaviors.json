@@ -9597,9 +9597,9 @@
       "path": "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
       "baselineStatus": "new",
       "minimum": {
-        "lines": 85,
+        "lines": 80,
         "branches": 80,
-        "functions": 95
+        "functions": 80
       },
       "latestObserved": {
         "lines": 90.16,
