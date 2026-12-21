@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from "@angular/core"
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from "@angular/core"
 
 import type {
   TradingBroker,
@@ -24,6 +24,11 @@ export class TradingComponent implements OnInit {
   readonly workspace = this.console.workspace
   readonly symbol = this.console.symbol
   readonly availableSymbols = this.console.availableSymbols
+  readonly marketQuery = signal("")
+  readonly filteredSymbols = computed(() => {
+    const query = this.marketQuery().trim().toUpperCase()
+    return this.availableSymbols().filter((marketSymbol) => marketSymbol.toUpperCase().includes(query))
+  })
   readonly loading = this.console.loading
   readonly submitting = this.console.submitting
   readonly reconciling = this.console.reconciling
@@ -42,15 +47,27 @@ export class TradingComponent implements OnInit {
   }
 
   selectBroker(value: string): void {
+    this.marketQuery.set("")
     this.console.selectBroker(value as TradingBroker)
   }
 
   selectMarketType(value: string): void {
+    this.marketQuery.set("")
     this.console.selectMarketType(value as TradingMarketType)
   }
 
-  selectSymbol(value: string): void {
-    this.console.selectSymbol(value)
+  setMarketQuery(value: string): void {
+    this.marketQuery.set(value)
+  }
+
+  selectMarketFromInput(value: string): void {
+    const selectedSymbol = this.availableSymbols().find(
+      (marketSymbol) => marketSymbol.toUpperCase() === value.trim().toUpperCase(),
+    )
+    this.marketQuery.set("")
+    if (selectedSymbol) {
+      this.console.selectSymbol(selectedSymbol)
+    }
   }
 
   setSide(value: TradingOrderSide): void {
