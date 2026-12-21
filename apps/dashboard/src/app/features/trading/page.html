@@ -13,8 +13,8 @@
   <div class="dashboard-grid">
     <aside class="configuration-panel" aria-labelledby="configuration-title">
       <div class="configuration-heading">
-        <small>BROKER CONFIGURATION</small>
-        <h2 id="configuration-title">Connection setup</h2>
+        <small>CONFIGURATION</small>
+        <h2 id="configuration-title">Broker &amp; market</h2>
       </div>
       <div class="selectors">
         <label>Broker
@@ -30,35 +30,26 @@
           </select>
         </label>
         @if (availableSymbols().length) {
-          <label>Futures market
-            <select [value]="symbol()" (change)="selectSymbol($any($event.target).value)">
-              @for (marketSymbol of availableSymbols(); track marketSymbol) {
-                <option [value]="marketSymbol">{{marketSymbol}}</option>
-              }
-            </select>
-          </label>
+          <label>Market / Symbol
+          <select [value]="symbol()" (change)="selectSymbol($any($event.target).value)" [disabled]="!availableSymbols().length">
+            @if (!availableSymbols().length) {
+              <option value="">{{loading() ? 'Loading markets…' : 'No markets available'}}</option>
+            }
+            @for (marketSymbol of availableSymbols(); track marketSymbol) {
+              <option [value]="marketSymbol">{{marketSymbol}}</option>
+            }
+          </select>
+        </label>
         }
-        <span>Only configured broker and market adapters are enabled.</span>
+        <span>Choose the exchange and exact market before reviewing an order.</span>
       </div>
     </aside>
     <main class="trading-content">
-      @if (supportedSelection()) {
-        <div class="warning">
-          <strong>{{workspace()?.environment}} exchange environment</strong>
-          <span>Orders submitted in a LIVE environment are real. No automatic retries.</span>
-        </div>
-      }
       @if (!supportedSelection()) {
         <div class="error" role="status">OUT OF SCOPE — No adapter is configured for this broker and market. No exchange requests are sent for this selection.</div>
       }
       @if (error()) { <div class="error" role="alert">{{error()}}</div> }
       @if (supportedSelection()) {
-        @if (workspace()?.orderMutationState !== 'READY') {
-          <div class="warning" role="status">
-            <strong>ORDER ENTRY LOCKED</strong>
-            <span>Review the current exchange snapshots, then reconcile before submitting an order. Unknown order outcomes remain blocked until their canonical exchange status is terminal.</span>
-          </div>
-        }
         <section class="status">
           <div><small>ENVIRONMENT</small><strong>{{workspace()?.environment ?? 'Unknown'}}</strong></div>
           <div><small>PRIVATE USER DATA</small><strong [class.ready]="workspace()?.userDataReady">{{workspace()?.userDataReady ? 'RECONCILED' : 'NOT READY'}}</strong></div>
@@ -75,7 +66,7 @@
             </div>
             <label>Order type
               <select [value]="orderType()" (change)="setOrderType($any($event.target).value)">
-                <option value="MARKET">Market</option><option value="LIMIT">Limit</option>
+                <option value="LIMIT">Limit</option><option value="MARKET">Market</option>
               </select>
             </label>
             <label>Quantity (contract units)
