@@ -608,14 +608,15 @@ function traceSubmissionResult({
   action,
   submission,
 }) {
+  const diagnostic = createSubmissionTraceDiagnostic({
+    submission,
+  })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE submission.result",
     symbol: input.symbol,
     marketEventId: input.marketEventId ?? null,
     action: createOrderActionDiagnostic({ action }),
-    ...createSubmissionTraceDiagnostic({
-      submission,
-    }),
+    ...diagnostic,
   })
 }
 
