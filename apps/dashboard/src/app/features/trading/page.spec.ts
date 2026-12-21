@@ -277,7 +277,7 @@ describe('TradingComponent', () => {
     expect(
       sidebar!.textContent,
       'The active market selector must remain in the configuration sidebar',
-    ).toContain('Futures market');
+    ).toContain('Market / Symbol');
     expect(
       sidebar!.querySelectorAll('select').length,
       'Broker, market type and available market must remain three configuration controls',
