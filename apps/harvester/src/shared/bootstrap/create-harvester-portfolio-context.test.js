@@ -128,7 +128,6 @@ test("composes strategy-owned capabilities for the trading-engine Portfolio work
   }
 })
 
-
 test("wires DEBUG_LPR_SELL_ORDER to the production LPR diagnostic logger", () => {
   const debugRecords = []
   const warningRecords = []
