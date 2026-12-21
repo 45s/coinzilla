@@ -227,12 +227,11 @@ async function reconcileLprRecoverySellsForShutdown({ dependencies, symbol } = {
 }
 
 async function refreshLprShutdownAccount({ dependencies, symbol } = {}) {
-  if (typeof dependencies.refreshAccountSnapshot !== "function" ||
-      typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
+  if (typeof dependencies.refreshAccountSnapshot !== "function") {
     return createCoverageFailure({
       symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNAVAILABLE",
-      message: "LPR shutdown requires a canonical account refresh and the Recovery SELL planner",
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_UNAVAILABLE",
+      message: "LPR shutdown requires a canonical account refresh before checking resting Recovery SELL ownership",
     })
   }
   const result = await dependencies.refreshAccountSnapshot({
@@ -322,6 +321,15 @@ function hasCanonicalLprCoverageSnapshot(snapshot) {
 }
 
 async function getLprShutdownSellPlanResult({ dependencies, state, symbol } = {}) {
+  if (typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
+    return {
+      error: createCoverageFailure({
+        symbol,
+        code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNAVAILABLE",
+        message: "LPR shutdown requires the canonical Recovery SELL planner when a resting LPR SELL must be preserved",
+      }),
+    }
+  }
   const result = await dependencies.getLegacyPositionReducerSellPlan({
     state,
     symbol,
