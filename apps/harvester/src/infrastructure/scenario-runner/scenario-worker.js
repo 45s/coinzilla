@@ -1,6 +1,7 @@
 import { installScenarioWorkerGuards } from "./scenario-worker-guards.js"
 import { createScenarioWorkerDispatcher } from "./scenario-worker-dispatch.js"
 import { createScenarioWorkerMessageHandler } from "./scenario-worker-message-handler.js"
+import { promisify } from "node:util"
 
 function createBootstrapFailureMessage({ error }) {
   const errorCode = typeof error?.code === "string" ? error.code : undefined
@@ -23,25 +24,8 @@ function sendScenarioWorkerMessage({ processLike, message } = {}) {
   if (typeof processLike.send !== "function") {
     return Promise.resolve()
   }
-  return new Promise((resolve, reject) => {
-    const send = processLike.send
-    const complete = (error) => {
-      if (error) {
-        reject(error)
-        return
-      }
-      resolve()
-    }
-    try {
-      if (send.length >= 4) {
-        send.call(processLike, message, undefined, undefined, complete)
-        return
-      }
-      Promise.resolve(send.call(processLike, message)).then(resolve, reject)
-    } catch (error) {
-      reject(error)
-    }
-  })
+  const send = promisify(processLike.send.bind(processLike))
+  return send(message, undefined, undefined)
 }
 
 export async function startScenarioWorker({
