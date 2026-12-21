@@ -301,13 +301,15 @@ function createWorkspaceRefresh({
   stateManager: StateManager
   record: RecordAction
 }): () => Promise<void> {
+  let latestRefreshId = 0
   return async function refresh(): Promise<void> {
     if (!isSupportedSelection(stateManager.getState(), capabilities)) {
       return
     }
+    const refreshId = ++latestRefreshId
     stateManager.update({ loading: true, error: null })
+    const state = stateManager.getState()
     try {
-      const state = stateManager.getState()
       const selection = {
         broker: state.broker,
         marketType: state.marketType,
@@ -322,19 +324,39 @@ function createWorkspaceRefresh({
       if (!result.ok || !result.data) {
         throw new Error(responseError(result, "Workspace unavailable"))
       }
+      const currentState = stateManager.getState()
+      if (
+        refreshId !== latestRefreshId
+        || currentState.broker !== selection.broker
+        || currentState.marketType !== selection.marketType
+        || currentState.symbol !== state.symbol
+      ) {
+        return
+      }
       stateManager.update({
         workspace: result.data,
         symbol: state.symbol || result.data.symbol || "",
         availableSymbols: readAvailableSymbols(result.data),
       })
     } catch (error) {
+      const currentState = stateManager.getState()
+      if (
+        refreshId !== latestRefreshId
+        || currentState.broker !== state.broker
+        || currentState.marketType !== state.marketType
+        || currentState.symbol !== state.symbol
+      ) {
+        return
+      }
       stateManager.update({
         workspace: null,
         confirm: false,
         error: errorMessage(error),
       })
     } finally {
-      stateManager.update({ loading: false })
+      if (refreshId === latestRefreshId) {
+        stateManager.update({ loading: false })
+      }
     }
   }
 }

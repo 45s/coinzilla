@@ -191,6 +191,35 @@ describe("Trading Console application controller", () => {
     expect(fixture.getState().workspace).toEqual(workspace)
   })
 
+  it("ignores a failed stale workspace refresh after a newer market selection", async () => {
+    let rejectFirst!: (error: Error) => void
+    const firstRequest = new Promise<Awaited<ReturnType<TradingConsoleApi["getWorkspace"]>>>(
+      (_resolve, reject) => {
+        rejectFirst = reject
+      },
+    )
+    const getWorkspace = vi.fn()
+      .mockImplementationOnce(() => firstRequest)
+      .mockImplementationOnce(async () => ({
+        ok: true,
+        data: { ...workspace, symbol: "BTCUSDT" },
+      }))
+    const fixture = createFixture({ getWorkspace })
+
+    const staleRefresh = fixture.controller.refresh()
+    fixture.controller.selectSymbol("BTCUSDT")
+    await Promise.resolve()
+    await Promise.resolve()
+
+    rejectFirst(new Error("stale workspace failure"))
+    await staleRefresh
+
+    expect(fixture.getState().symbol).toBe("BTCUSDT")
+    expect(fixture.getState().workspace?.symbol).toBe("BTCUSDT")
+    expect(fixture.getState().error).toBeNull()
+    expect(fixture.getState().loading).toBe(false)
+  })
+
   it("reconciles the private session before refreshing workspace evidence", async () => {
     const fixture = createFixture()
     await fixture.controller.refresh()
