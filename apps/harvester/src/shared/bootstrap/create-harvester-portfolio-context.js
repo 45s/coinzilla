@@ -89,8 +89,9 @@ function attachPortfolioWorkflowApi({ context } = {}) {
 }
 
 function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
-  const debugLprSellOrder = startup.env?.DEBUG_LPR_SELL_ORDER === "enabled"
-  startup.debugLprSellOrder = debugLprSellOrder
+  const promoteLprSellOrderTraceToWarn = startup.env?.DEBUG_LPR_SELL_ORDER === "enabled"
+  startup.debugLprSellOrder = true
+  startup.promoteLprSellOrderTraceToWarn = promoteLprSellOrderTraceToWarn
   const strategyLogger = startup.logger
     ? createStrategyLogger({
       logger: startup.logger,
@@ -99,12 +100,12 @@ function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
     : startup.logger
   startup.legacyPositionReducerLogger = createLprOrderTraceLogger({
     logger: strategyLogger,
-    enabled: debugLprSellOrder,
+    enabled: promoteLprSellOrderTraceToWarn,
   })
   startup.legacyPositionReducerLogger?.debug?.({
     message: "LPR_ORDER_TRACE diagnostics.configuration",
     stage: "STARTUP",
-    outcome: debugLprSellOrder ? "ENABLED" : "DISABLED",
+    outcome: promoteLprSellOrderTraceToWarn ? "ENABLED" : "DISABLED",
   })
 }
 
