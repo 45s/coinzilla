@@ -258,10 +258,26 @@ test("logs the production Legacy Position Reducer snapshot before policy evaluat
   assert.deepEqual(diagnostic.readiness.reconciliationBlockers, [])
 })
 
-test("logs every exact reconciliation blocker before LPR BUY policy evaluation", async () => {
+const EXPECTED_LPR_RECONCILIATION_BLOCKERS = [
+  "BLOCKING_OPEN_ORDERS",
+  "RECONCILIATION_REQUIRED",
+  "SAFETY_HALT_REQUIRED",
+  "ACCOUNTING_FAILED",
+]
+
+async function getLprRuntimeSnapshotDiagnostic(options = {}) {
   const records = []
   const runtime = createRuntime({
     logger: { debug: (record) => records.push(record) },
+    ...options,
+  })
+  await runtime.evaluate(runtime.input)
+  return records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+}
+
+test("logs every exact reconciliation blocker before LPR BUY policy evaluation", async () => {
+  const diagnostic = await getLprRuntimeSnapshotDiagnostic({
     hasBlockingOpenOrdersForSymbol: () => true,
     isMarketPriceFresh: () => true,
     stateOverrides: {
@@ -271,23 +287,9 @@ test("logs every exact reconciliation blocker before LPR BUY policy evaluation",
     },
   })
 
-  await runtime.evaluate(runtime.input)
-
-  const diagnostic = records.find((record) =>
-    record.message === "LPR_ORDER_TRACE runtime.snapshot")
   assert.equal(diagnostic.reconciliationComplete, false)
-  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, [
-    "BLOCKING_OPEN_ORDERS",
-    "RECONCILIATION_REQUIRED",
-    "SAFETY_HALT_REQUIRED",
-    "ACCOUNTING_FAILED",
-  ])
-  assert.deepEqual(diagnostic.readiness.readinessBlockers, [
-    "BLOCKING_OPEN_ORDERS",
-    "RECONCILIATION_REQUIRED",
-    "SAFETY_HALT_REQUIRED",
-    "ACCOUNTING_FAILED",
-  ])
+  assert.deepEqual(diagnostic.readiness.reconciliationBlockers, EXPECTED_LPR_RECONCILIATION_BLOCKERS)
+  assert.deepEqual(diagnostic.readiness.readinessBlockers, EXPECTED_LPR_RECONCILIATION_BLOCKERS)
   assert.equal(diagnostic.readiness.blockingOpenOrdersPresent, true)
   assert.equal(diagnostic.readiness.marketPriceFresh, true)
 })
