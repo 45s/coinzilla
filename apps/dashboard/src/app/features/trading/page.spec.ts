@@ -336,6 +336,8 @@ describe('TradingComponent', () => {
     const marketSelect = fixture.nativeElement.querySelector(
       '.configuration-panel .market-selector select[aria-label="Select trading market"]',
     ) as HTMLSelectElement;
+    expect(marketSelect, 'The market dropdown must be rendered in configuration before selection').toBeTruthy();
+    if (!marketSelect) return;
 
     marketSelect.value = 'BTCUSDT';
     marketSelect.dispatchEvent(new Event('change'));
