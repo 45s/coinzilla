@@ -1619,7 +1619,10 @@ test("logs Legacy Position Reducer failures returned by the evaluator and errors
   })
 
   assert.equal(thrownFailure.ok, false)
-  assert.deepEqual(records.at(-1).error, { name: "Error", code: undefined })
+  assert.deepEqual(records.at(-1).error, {
+    name: "Error",
+    code: undefined,
+  })
   assert.deepEqual(records.map(({ message }) => message), [
     "Harvester Legacy Position Reducer evaluation failed",
     "Harvester Legacy Position Reducer evaluation failed",
