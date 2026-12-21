@@ -1,6 +1,7 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
+import { createLprOrderTraceLogger } from "../../application/logging/create-lpr-order-trace-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import {
   assertStrategyPortfolioCapabilities,
@@ -38,7 +39,7 @@ function configureLegacyPositionReducerRuntimeDispatch({
     getLegacyPositionReducerMarketMetadata: context.getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot: context.getAccountSnapshot,
     getPortfolio: context.getPortfolio,
-    logger: startup.logger,
+    logger: startup.legacyPositionReducerLogger ?? startup.logger,
   })
   assertLegacyPositionReducerEvaluatorConfigured({
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
@@ -88,6 +89,12 @@ function attachPortfolioWorkflowApi({ context } = {}) {
 }
 
 export function createHarvesterPortfolioContext({ startup } = {}) {
+  const debugLprSellOrder = startup.env?.DEBUG_LPR_SELL_ORDER === "enabled"
+  startup.debugLprSellOrder = debugLprSellOrder
+  startup.legacyPositionReducerLogger = createLprOrderTraceLogger({
+    logger: startup.logger,
+    enabled: debugLprSellOrder,
+  })
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
