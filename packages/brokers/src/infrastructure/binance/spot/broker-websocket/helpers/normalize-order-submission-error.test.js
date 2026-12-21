@@ -8,7 +8,10 @@ test("maps a dispatched definite filter rejection to the shared exchange-neutral
   })
   const normalized = normalizeBinanceOrderSubmissionError({
     error,
-    order: { symbol: "ARBUSDT", clientOrderId: "client-1" },
+    order: {
+      symbol: "ARBUSDT",
+      clientOrderId: "client-1",
+    },
     requestDispatched: true,
   })
 
@@ -29,7 +32,10 @@ test("maps only LIMIT_MAKER immediate-match rejection to the shared post-only co
   })
   const normalized = normalizeBinanceOrderSubmissionError({
     error,
-    order: { symbol: "BTCUSDT", type: "LIMIT_MAKER" },
+    order: {
+      symbol: "BTCUSDT",
+      type: "LIMIT_MAKER",
+    },
     requestDispatched: true,
   })
 
@@ -78,7 +84,10 @@ test("does not map post-only-shaped errors for other order types", () => {
   })
   assert.equal(normalizeBinanceOrderSubmissionError({
     error,
-    order: { symbol: "BTCUSDT", type: "LIMIT" },
+    order: {
+      symbol: "BTCUSDT",
+      type: "LIMIT",
+    },
     requestDispatched: true,
   }), error)
 })
