@@ -236,6 +236,12 @@ function createLegacyPositionReducerPositionDiagnostic({ recoveryPosition }) {
 }
 
 function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
+  if (!order || typeof order !== "object" || Array.isArray(order)) {
+    return Object.freeze({
+      invalidEntry: true,
+      entryType: Array.isArray(order) ? "array" : order === null ? "null" : typeof order,
+    })
+  }
   return Object.freeze({
     clientOrderId: order.clientOrderId ?? null,
     side: order.side ?? null,
@@ -245,6 +251,8 @@ function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
 }
 
 function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot }) {
+  const activeOrdersValid = Array.isArray(snapshot.activeOrders)
+  const activeOrders = activeOrdersValid ? snapshot.activeOrders : []
   return Object.freeze({
     message: "Harvester Legacy Position Reducer runtime snapshot",
     symbol: input.symbol,
@@ -261,8 +269,10 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
     planInput: snapshot.planInput ?? null,
     portfolioPositionCount: snapshot.portfolioPositionCount ?? 0,
     canonicalPortfolioPositionCount: snapshot.canonicalPortfolioPositionCount ?? 0,
-    activeOrders: Object.freeze(snapshot.activeOrders.map((order) =>
+    activeOrders: Object.freeze(activeOrders.map((order) =>
       createLegacyPositionReducerActiveOrderDiagnostic({ order }))),
+    activeOrdersValid,
+    activeOrderCount: activeOrdersValid ? activeOrders.length : null,
     marketPaused: snapshot.marketPaused,
     reconciliationComplete: snapshot.reconciliationComplete,
     strategyStopped: snapshot.strategyStopped,
