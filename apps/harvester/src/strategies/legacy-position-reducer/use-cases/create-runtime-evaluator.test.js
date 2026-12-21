@@ -317,7 +317,7 @@ test("runtime snapshot diagnostics preserve malformed active-order entries witho
   assert.ok(diagnostic, "Malformed order evidence must not prevent the runtime snapshot trace.")
   assert.deepEqual(diagnostic.activeOrders, [{
     invalidEntry: true,
-    entryType: "object",
+    entryType: "null",
   }])
   assert.ok(records.some((record) =>
     record.message === "LPR_ORDER_TRACE snapshot.input"),
