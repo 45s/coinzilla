@@ -15,6 +15,10 @@ function assertLprBuyPolicyInputValues({ input } = {}) {
     "The production BUY trace must expose market price and configured sizing.")
   assert.ok(input?.marketMetadata?.marketId && input?.tradingRules?.constraints?.length > 0,
     "The production BUY trace must expose market identity and normalized exchange rules.")
+  assert.ok(input?.pairConfig?.externalOrdersPolicy && input?.supportedOrderTypes?.length > 0,
+    "The production BUY trace must expose the pair's external-order policy and supported order types.")
+  assert.ok(input?.legacyPosition,
+    "The production BUY trace must expose the configured legacy Position inputs.")
   assert.ok(input?.cycleState?.cycleId && Object.hasOwn(input, "recoveryPosition"),
     "The production BUY trace must expose cycle and recovery Position inputs.")
   assert.ok(input?.readiness,
