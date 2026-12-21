@@ -324,7 +324,13 @@ function createWorkspaceRefresh({
       if (!result.ok || !result.data) {
         throw new Error(responseError(result, "Workspace unavailable"))
       }
-      if (refreshId !== latestRefreshId) {
+      const currentState = stateManager.getState()
+      if (
+        refreshId !== latestRefreshId
+        || currentState.broker !== selection.broker
+        || currentState.marketType !== selection.marketType
+        || currentState.symbol !== state.symbol
+      ) {
         return
       }
       stateManager.update({
@@ -333,7 +339,13 @@ function createWorkspaceRefresh({
         availableSymbols: readAvailableSymbols(result.data),
       })
     } catch (error) {
-      if (refreshId !== latestRefreshId) {
+      const currentState = stateManager.getState()
+      if (
+        refreshId !== latestRefreshId
+        || currentState.broker !== state.broker
+        || currentState.marketType !== state.marketType
+        || currentState.symbol !== state.symbol
+      ) {
         return
       }
       stateManager.update({
