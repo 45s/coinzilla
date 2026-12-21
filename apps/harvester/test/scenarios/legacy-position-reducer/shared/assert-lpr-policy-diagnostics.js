@@ -10,15 +10,7 @@ export function assertLprDiagnosticConfiguration({ records } = {}) {
     "DEBUG_LPR_SELL_ORDER=enabled must promote every LPR trace to WARN.")
 }
 
-export function assertLprBuyPolicyInput({
-  records,
-  expectedReconciliationComplete,
-  expectedOutcome,
-  expectedReasonCode,
-  expectedBranch,
-} = {}) {
-  const input = records.find((record) =>
-    record.message === "LPR_ORDER_TRACE buy_decision.input")
+function assertLprBuyPolicyInputValues({ input } = {}) {
   assert.ok(input?.marketPrice?.price && input?.pairConfig?.orderQuantity,
     "The production BUY trace must expose market price and configured sizing.")
   assert.ok(input?.marketMetadata?.marketId && input?.tradingRules?.constraints?.length > 0,
@@ -27,6 +19,17 @@ export function assertLprBuyPolicyInput({
     "The production BUY trace must expose cycle and recovery Position inputs.")
   assert.ok(input?.readiness,
     "The production BUY trace must expose every readiness gate.")
+}
+
+function assertLprBuyPolicyExpectedOutcome({
+  records,
+  expectedReconciliationComplete,
+  expectedOutcome,
+  expectedReasonCode,
+  expectedBranch,
+} = {}) {
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.input")
   if (expectedReconciliationComplete !== undefined) {
     assert.equal(input.readiness.reconciliationComplete, expectedReconciliationComplete)
   }
@@ -45,6 +48,26 @@ export function assertLprBuyPolicyInput({
   }
 }
 
+export function assertLprBuyPolicyInput({
+  records,
+  expectedReconciliationComplete,
+  expectedOutcome,
+  expectedReasonCode,
+  expectedBranch,
+} = {}) {
+  const input = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.input")
+  assertLprBuyPolicyInputValues({
+    input,
+  })
+  assertLprBuyPolicyExpectedOutcome({
+    records,
+    expectedReconciliationComplete,
+    expectedOutcome,
+    expectedReasonCode,
+    expectedBranch,
+  })
+}
 export function assertLprSellPolicyInput({ records } = {}) {
   const input = records.find((record) =>
     record.message === "LPR_ORDER_TRACE sell_decision.input")
