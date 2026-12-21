@@ -116,7 +116,7 @@ function createIndependentSafetyAndLprFacts() {
   ]
 }
 
-test("excludes multiple historical Conservative SELLs while preserving LPR and account safety facts", () => {
+test("excludes all prior-session strategy state while preserving process boundaries and generic account safety facts", () => {
   const records = [
     {
       factType: "PROCESS_STARTED",
@@ -143,12 +143,10 @@ test("excludes multiple historical Conservative SELLs while preserving LPR and a
     selectedRecords.map((record) => record.factId),
     [
       "process-started",
-      "lpr-intent",
-      "lpr-fill",
       "account-safety",
       "process-stopped",
     ],
-    "Recovery-off startup must exclude both fully filled historical Conservative SELLs and malformed recovery outcomes while retaining LPR and account safety state.",
+    "Recovery-off startup must exclude all prior-session strategy orders, fills, accounting and recovery outcomes while retaining generic account safety and process-boundary facts.",
   )
   assert.equal(
     records.length,
