@@ -112,3 +112,31 @@ test("Broker-created Futures provider sends public catalog reads through injecte
     assert.equal(Object.hasOwn(requests[0].options.headers, header), false, `public market reads must not include the private ${header} header`)
   }
 })
+
+
+test("Bitunix Futures market catalog preserves an exchange symbol independent of base and quote asset codes", async () => {
+  const broker = new Broker({
+    provider: "bitunix-futures",
+    ...credentials,
+    tradingMode: "live",
+  })
+  broker.restClient = {
+    request: async () => ({
+      data: [{
+        symbol: "CUSTOM-FUTURES-CODE",
+        base: "BTC",
+        quote: "USDT",
+        symbolStatus: "OPEN",
+        isApiSupported: true,
+      }],
+    }),
+  }
+
+  const result = await broker.getExchangeMarkets()
+
+  assert.equal(result.ok, true, "a valid explicit Futures symbol must not be reconstructed from its assets")
+  assert.equal(result.data.length, 1, "the valid contract must remain in the catalog")
+  assert.equal(result.data[0].symbol, "CUSTOM-FUTURES-CODE", "the exchange symbol must be preserved exactly")
+  assert.equal(result.data[0].baseAsset.code, "BTC", "base asset identity must come from the explicit base field")
+  assert.equal(result.data[0].quoteAsset.code, "USDT", "quote asset identity must come from the explicit quote field")
+})
