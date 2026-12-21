@@ -54,69 +54,71 @@ test("marks a missing active-order collection as invalid instead of treating it 
     "Missing order evidence must remain distinguishable from a valid empty order set.")
 })
 
-test("captures complete BUY and SELL policy input diagnostics", () => {
-  const snapshot = {
-    cycleState: {
-      cycleId: "cycle-1",
-      positionId: "position-1",
-      status: "ACCUMULATING",
-    },
-    recoveryPosition: {
-      positionId: "position-1",
-      quantity: "2",
-      spent: "20",
-    },
-    planInput: {
-      recoveryQuantity: "2",
-      recoveryCostBasis: "20",
-    },
-    activeOrders: [],
-    strategyStopped: false,
-    buyAdmissionBlocked: false,
-    sellAdmissionBlocked: false,
-    marketPaused: false,
-    reconciliationComplete: true,
-  }
-  const input = {
+const diagnosticSnapshot = {
+  cycleState: {
+    cycleId: "cycle-1",
+    positionId: "position-1",
+    status: "ACCUMULATING",
+  },
+  recoveryPosition: {
+    positionId: "position-1",
+    quantity: "2",
+    spent: "20",
+  },
+  planInput: {
+    recoveryQuantity: "2",
+    recoveryCostBasis: "20",
+  },
+  activeOrders: [],
+  strategyStopped: false,
+  buyAdmissionBlocked: false,
+  sellAdmissionBlocked: false,
+  marketPaused: false,
+  reconciliationComplete: true,
+}
+
+const diagnosticInput = {
+  symbol: "ZROUSDT",
+  marketPrice: {
     symbol: "ZROUSDT",
-    marketPrice: {
+    price: "12.3",
+  },
+  pairConfig: {
+    orderQuantity: "5",
+    minProfit: "1",
+    externalOrdersPolicy: "IGNORE",
+    legacyPosition: {
+      quantity: "10",
+      invested: "100",
+    },
+  },
+  marketMetadata: {
+    market: {
+      id: "binance:ZROUSDT",
       symbol: "ZROUSDT",
-      price: "12.3",
     },
-    pairConfig: {
-      orderQuantity: "5",
-      minProfit: "1",
-      externalOrdersPolicy: "IGNORE",
-      legacyPosition: {
-        quantity: "10",
-        invested: "100",
-      },
+    orderType: "LIMIT_MAKER",
+    supportedOrderTypes: ["LIMIT_MAKER"],
+    tradingRules: {
+      constraints: [{
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: {
+          amount: "0.1",
+        },
+      }],
     },
-    marketMetadata: {
-      market: {
-        id: "binance:ZROUSDT",
-        symbol: "ZROUSDT",
-      },
-      orderType: "LIMIT_MAKER",
-      supportedOrderTypes: ["LIMIT_MAKER"],
-      tradingRules: {
-        constraints: [{
-          type: "PRICE_INCREMENT",
-          status: "SUPPORTED",
-          value: {
-            amount: "0.1",
-          },
-        }],
-      },
-    },
-  }
+  },
+}
+
+test("captures complete BUY and SELL policy input diagnostics", () => {
   const buyInput = createBuyPolicyInputDiagnostic({
-    snapshot,
-    input,
+    snapshot: diagnosticSnapshot,
+    input: diagnosticInput,
   })
   const sellInput = createSellPolicyInputDiagnostic({
-    snapshot,
-    input,
+    snapshot: diagnosticSnapshot,
+    input: diagnosticInput,
   })
 
   assert.equal(buyInput.marketPrice.price, "12.3",
@@ -130,7 +132,6 @@ test("captures complete BUY and SELL policy input diagnostics", () => {
   assert.equal(sellInput.marketMetadata.marketId, "binance:ZROUSDT",
     "The SELL trace must preserve canonical market identity.")
 })
-
 test("classifies a failed BUY policy separately from ordinary STOP outcomes", () => {
   assert.equal(getBuyDecisionBranch({
     buyDecision: {
