@@ -103,7 +103,32 @@ const PROCESS_AND_SAFETY_FACT_TYPES = new Set([
  * @returns {object[]} Process-boundary and safety facts only.
  */
 export function selectOperationalStateFactsWhenRecoveryDisabled(records) {
-  return records.filter((record) => PROCESS_AND_SAFETY_FACT_TYPES.has(record.factType))
+  const previousSessionLegacyPositionReducerStopBlockerIds = new Set(records
+    .filter((record) =>
+      record.factType === "SAFETY_BLOCKER_RAISED" &&
+      isLegacyPositionReducerStopBlockerFact(record)
+    )
+    .map((record) => record.data?.blockerId)
+    .filter((blockerId) => typeof blockerId === "string" && blockerId.length > 0))
+
+  return records.filter((record) => {
+    if (!PROCESS_AND_SAFETY_FACT_TYPES.has(record.factType)) {
+      return false
+    }
+    if (
+      record.factType === "SAFETY_BLOCKER_RAISED" &&
+      isLegacyPositionReducerStopBlockerFact(record)
+    ) {
+      return false
+    }
+    if (
+      record.factType === "SAFETY_BLOCKER_RESOLVED" &&
+      previousSessionLegacyPositionReducerStopBlockerIds.has(record.data?.blockerId)
+    ) {
+      return false
+    }
+    return true
+  })
 }
 
 async function readVerifiedOperationalStateHistory({ operationalStateStore, recoveryCyclesEnabled = true } = {}) {
