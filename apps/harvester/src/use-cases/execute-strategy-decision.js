@@ -12,9 +12,11 @@ function traceLprOrder({ context, stage, ...details } = {}) {
     emitSafeOrderDiagnostic({
       logger: context.logger,
       record: {
+        strategyId: details.ownership?.strategyId ?? "legacy-position-reducer",
         ...details,
         message: `LPR_ORDER_TRACE broker.${stage}`,
       },
+      level: "debug",
     })
   }
 }

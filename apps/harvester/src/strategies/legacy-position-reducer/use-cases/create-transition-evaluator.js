@@ -292,6 +292,7 @@ function createSubmissionDiagnostic({ submission } = {}) {
     ok: submission?.ok === true,
     submitted: data.submitted === true,
     deferred: data.deferred === true,
+    reason: data.reason ?? data.reasonCode ?? null,
     submittedOrderCount: submittedOrders.length,
     order: createSubmittedOrderDiagnostic({ order: data.order }),
     errorCodes: createDiagnosticErrorCodes({ errors: submission?.errors }),
@@ -345,6 +346,51 @@ function getAuthorizationFailure({ authorization }) {
   })
 }
 
+function getAuthorizationReasonCode({ authorization } = {}) {
+  return authorization?.data?.reason ??
+    authorization?.data?.reasonCode ??
+    authorization?.reasonCode ??
+    authorization?.errors?.[0]?.code ??
+    null
+}
+
+function traceAuthorizationInput({ logger, input, action, lifecycleDecision }) {
+  logger?.warn?.({
+    message: "LPR_ORDER_TRACE authorization.input",
+    symbol: input.symbol,
+    action: createOrderActionDiagnostic({ action }),
+    lifecycleDecision: createPolicyDecisionDiagnostic({ decision: { decision: lifecycleDecision } }),
+  })
+}
+
+function traceAuthorizationOutput({ logger, input, authorization }) {
+  logger?.warn?.({
+    message: "LPR_ORDER_TRACE authorization.output",
+    symbol: input.symbol,
+    authorizationSummary: createAuthorizationDiagnostic({ authorization }),
+    reasonCode: getAuthorizationReasonCode({ authorization }),
+  })
+}
+
+function traceSubmissionInvoke({ logger, input, action }) {
+  logger?.warn?.({
+    message: "LPR_ORDER_TRACE submission.invoke",
+    symbol: input.symbol,
+    action: createOrderActionDiagnostic({ action }),
+  })
+}
+
+function traceSubmissionResult({ logger, input, action, submission }) {
+  logger?.warn?.({
+    message: "LPR_ORDER_TRACE submission.result",
+    symbol: input.symbol,
+    action: createOrderActionDiagnostic({ action }),
+    submissionSummary: createSubmissionDiagnostic({ submission }),
+    reason: submission?.data?.reason ?? submission?.data?.reasonCode ??
+      submission?.errors?.[0]?.code ?? null,
+  })
+}
+
 async function submitAuthorizedAction({
   logger,
   authorizeAction,
@@ -354,43 +400,25 @@ async function submitAuthorizedAction({
   snapshot,
   input,
 } = {}) {
-  logger?.warn?.({
-    message: "LPR_ORDER_TRACE authorization.input",
-    symbol: input.symbol,
-    action: createOrderActionDiagnostic({ action }),
-    lifecycleDecision: createPolicyDecisionDiagnostic({ decision: { decision: lifecycleDecision } }),
-  })
+  traceAuthorizationInput({ logger, input, action, lifecycleDecision })
   const authorization = await authorizeAction({
     action,
     lifecycleDecision,
     snapshot,
     input,
   })
-  logger?.warn?.({
-    message: "LPR_ORDER_TRACE authorization.output",
-    symbol: input.symbol,
-    authorizationSummary: createAuthorizationDiagnostic({ authorization }),
-  })
+  traceAuthorizationOutput({ logger, input, authorization })
   const authorizationFailure = getAuthorizationFailure({ authorization })
   if (authorizationFailure) {
     return authorizationFailure
   }
-  logger?.warn?.({
-    message: "LPR_ORDER_TRACE submission.invoke",
-    symbol: input.symbol,
-    action: createOrderActionDiagnostic({ action }),
-  })
+  traceSubmissionInvoke({ logger, input, action })
   const submission = await submitOrder({
     lifecycleDecision,
     action,
     marketMetadata: input.marketMetadata,
   })
-  logger?.warn?.({
-    message: "LPR_ORDER_TRACE submission.result",
-    symbol: input.symbol,
-    action: createOrderActionDiagnostic({ action }),
-    submissionSummary: createSubmissionDiagnostic({ submission }),
-  })
+  traceSubmissionResult({ logger, input, action, submission })
   return submission
 }
 
@@ -682,7 +710,6 @@ async function evaluateLegacyPositionReducerTransition(options) {
 export function createLegacyPositionReducerTransitionEvaluator({
   getSnapshot,
   logger,
-  debugLprSellOrder = false,
   submitOrder,
   authorizeAction = async () => toResult({ data: { allowed: true } }),
   evaluateBuyDecision = evaluateLegacyPositionReducerBuyDecision,
@@ -699,16 +726,21 @@ export function createLegacyPositionReducerTransitionEvaluator({
       throw new TypeError(`${name} must be a function`)
     }
   }
-  const traceLogger = debugLprSellOrder === true && logger
-    ? {
-        warn: (record) => emitSafeOrderDiagnostic({
-          logger,
-          record,
-        }),
-      }
-    : undefined
   return (input = {}) => evaluateLegacyPositionReducerTransition({
-    logger: traceLogger,
+    logger: logger
+      ? {
+          warn: (record) => emitSafeOrderDiagnostic({
+            logger,
+            record: {
+              strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+              symbol: input.symbol,
+              marketEventId: input.marketEventId ?? null,
+              ...record,
+            },
+            level: "debug",
+          }),
+        }
+      : undefined,
     input,
     getSnapshot,
     submitOrder,

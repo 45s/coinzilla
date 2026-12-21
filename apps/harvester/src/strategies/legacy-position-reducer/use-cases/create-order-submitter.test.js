@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import test, { after, before } from "node:test"
+import test from "node:test"
 import {
   Asset,
   CanonicalOrder,
@@ -12,18 +12,6 @@ import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createLegacyPositionReducerOrderSubmitter } from "./create-order-submitter.js"
-
-const previousLprOrderTraceFlag = process.env.DEBUG_LPR_SELL_ORDER
-before(() => {
-  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-})
-after(() => {
-  if (previousLprOrderTraceFlag === undefined) {
-    delete process.env.DEBUG_LPR_SELL_ORDER
-  } else {
-    process.env.DEBUG_LPR_SELL_ORDER = previousLprOrderTraceFlag
-  }
-})
 
 import { createLegacyPositionReducerStopWorkflow } from "./create-stop-workflow.js"
 
@@ -165,7 +153,6 @@ function createSubmitter({
   const submit = createLegacyPositionReducerOrderSubmitter({
     broker,
     logger,
-    debugLprSellOrder: process.env.DEBUG_LPR_SELL_ORDER === "enabled",
     legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: onDurableSubmissionIntent ?? (async (fact) => {
       durableFacts.push({
@@ -329,6 +316,7 @@ test("shared volatility gate defers an LPR BUY before broker submission", async 
   const sharedState = createSharedState()
   const unresolved = []
   const brokerCalls = []
+  const debugRecords = []
   const broker = createBroker({
     onPlaceOrder: ({ order }) => brokerCalls.push(order),
   })
@@ -336,6 +324,7 @@ test("shared volatility gate defers an LPR BUY before broker submission", async 
     sharedState,
     broker,
     unresolved,
+    logger: { debug: (record) => debugRecords.push(record) },
     canSubmit: () => ({
       allowed: false,
       reason: "VOLATILITY_PROTECTION_ACTIVE",
@@ -352,9 +341,16 @@ test("shared volatility gate defers an LPR BUY before broker submission", async 
   })
 
   assert.equal(result.ok, true, "A market-protection deferral must be a handled result.")
+  assert.equal(result.data.submitted, false, "A deferred BUY must never be reported as submitted.")
+  assert.equal(result.data.deferred, true, "The LPR result must preserve the shared submission deferral.")
+  assert.equal(result.data.reason, "VOLATILITY_PROTECTION_ACTIVE", "The exact shared-gate reason must survive the LPR submitter.")
   assert.deepEqual(brokerCalls, [], "An LPR BUY must not reach the broker while shared market volatility protection is active.")
   assert.equal(workflow.getActiveOrders().length, 0, "A deferred LPR BUY must not be registered as an active order.")
   assert.equal(unresolved.length, 0, "A known volatility deferral is not an unresolved submission.")
+  const gateTrace = debugRecords.find((record) =>
+    record.message === "LPR_ORDER_TRACE broker.submission.deferred_before_registration")
+  assert.equal(gateTrace.reason, "VOLATILITY_PROTECTION_ACTIVE",
+    "The final shared submission gate must emit its exact stable BUY blocker reason at DEBUG.")
 })
 
 test("retains an unknown LPR submission and persists sticky STOP without retry", async () => {
@@ -591,7 +587,7 @@ test("latches STOP when durable intent commits but sole-SELL reservation fails",
     sharedState,
     broker,
     unresolved,
-    logger: { warn: (event) => warnings.push(event) },
+    logger: { debug: (event) => warnings.push(event) },
     onSellReserved: async () => ({
       ok: false,
       errors: [new Error("sole SELL reservation append failed")],
@@ -986,59 +982,49 @@ test("latches unresolved SELL submission when the failure callback throws", asyn
 })
 
 
-test("emits visible warning traces across durable LPR SELL reservation and broker acknowledgement", async () => {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
-  const warnings = []
-  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-  try {
-    const sharedState = createSharedState()
-    const unresolved = []
-    const broker = createBroker()
-    const { submit } = createSubmitter({
-      sharedState,
-      broker,
-      unresolved,
-      logger: { warn: (event) => warnings.push(event) },
-      onSellReserved: async () => ({
-        ok: true,
-        data: { durable: true },
-      }),
-    })
-    const result = await submit({
-      lifecycleDecision: {
-        outcome: "SUBMIT",
-        reasonCode: "RECOVERY_SELL_ELIGIBLE",
-      },
-      action: createAction({ side: "SELL" }),
-      marketMetadata,
-    })
+test("emits DEBUG traces across durable LPR SELL reservation and broker acknowledgement", async () => {
+  const debugRecords = []
+  const sharedState = createSharedState()
+  const unresolved = []
+  const broker = createBroker()
+  const { submit } = createSubmitter({
+    sharedState,
+    broker,
+    unresolved,
+    logger: { debug: (record) => debugRecords.push(record) },
+    onSellReserved: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_ELIGIBLE",
+    },
+    action: createAction({ side: "SELL" }),
+    marketMetadata,
+  })
 
-    assert.equal(result.ok, true, "A fully acknowledged LPR SELL must complete the submission workflow.")
-    assert.equal(result.data.submitted, true)
-    assert.equal(unresolved.length, 0)
-    const messages = warnings.map((event) => event.message)
-    for (const stage of [
-      "reservation.intent.request",
-      "reservation.intent.result",
-      "reservation.cycle_reservation.request",
-      "reservation.cycle_reservation.result",
-      "broker.pending_order.registration.request",
-      "broker.pending_order.registration.result",
-      "broker.place_order.request",
-      "broker.place_order.response",
-      "broker.acknowledgement.received",
-      "broker.durable_outcome.request",
-      "broker.durable_outcome.response",
-    ]) {
-      assert.ok(messages.includes(`LPR_ORDER_TRACE ${stage}`),
-        `Enabled LPR tracing must expose the ${stage} lifecycle boundary.`)
-    }
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
+  assert.equal(result.ok, true, "A fully acknowledged LPR SELL must complete the submission workflow.")
+  assert.equal(result.data.submitted, true)
+  assert.equal(unresolved.length, 0)
+  const messages = debugRecords.map((event) => event.message)
+  for (const stage of [
+    "reservation.intent.request",
+    "reservation.intent.result",
+    "reservation.cycle_reservation.request",
+    "reservation.cycle_reservation.result",
+    "broker.pending_order.registration.request",
+    "broker.pending_order.registration.result",
+    "broker.place_order.request",
+    "broker.place_order.response",
+    "broker.acknowledgement.received",
+    "broker.durable_outcome.request",
+    "broker.durable_outcome.response",
+  ]) {
+    assert.ok(messages.includes(`LPR_ORDER_TRACE ${stage}`),
+      `LPR DEBUG tracing must expose the ${stage} lifecycle boundary without an opt-in flag.`)
   }
 })
 

@@ -7,7 +7,11 @@ import { createLegacyPositionReducerTransitionEvaluator } from "./create-transit
 function traceLprOrder({ logger, event } = {}) {
   emitSafeOrderDiagnostic({
     logger,
-    record: event,
+    record: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      ...event,
+    },
+    level: "debug",
   })
 }
 
@@ -181,9 +185,8 @@ function createRuntimeTransitionEvaluator({
   evaluateBuyDecision,
   evaluateSellDecision,
   logger,
-  debugLprSellOrder = false,
 }) {
-  const traceLogger = debugLprSellOrder === true ? logger : undefined
+  const traceLogger = logger
   assertRuntimeDependencies({
     legacyPositionReducerWorkflow,
     legacyPositionReducerStopWorkflow,
@@ -197,7 +200,6 @@ function createRuntimeTransitionEvaluator({
   })
   return createLegacyPositionReducerTransitionEvaluator({
     logger: traceLogger,
-    debugLprSellOrder: debugLprSellOrder === true,
     getSnapshot: async (input) => {
       const snapshot = await getLegacyPositionReducerRuntimeSnapshot({
         input,
@@ -528,9 +530,8 @@ export function createLegacyPositionReducerRuntimeEvaluator({
   evaluateBuyDecision,
   evaluateSellDecision,
   logger,
-  debugLprSellOrder = false,
 } = {}) {
-  const traceLogger = debugLprSellOrder === true ? logger : undefined
+  const traceLogger = logger
   const evaluateTransition = createRuntimeTransitionEvaluator({
     legacyPositionReducerWorkflow,
     legacyPositionReducerStopWorkflow,
@@ -545,7 +546,6 @@ export function createLegacyPositionReducerRuntimeEvaluator({
     evaluateBuyDecision,
     evaluateSellDecision,
     logger: traceLogger,
-    debugLprSellOrder,
   })
   const evaluate = (input = {}) => evaluateLegacyPositionReducerRuntimeInput({
     input,

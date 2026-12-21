@@ -459,3 +459,17 @@ These projections and counters are observational only. They must not authorize, 
 The relational history cursor is scoped by provider instance, provider type, account, environment and symbol. Its `reconciliation_version` is zero until a complete order/trade history reconciliation has finished; only then may `markHistoryReconciled` advance it. The production cursor repository implements `get`, `saveOrderCursor`, `saveTradeCursor`, `beginHistoryReconciliation` and `markHistoryReconciled`. The synchronizer checks this complete contract before invoking history retrieval. Migration 6 adds the reconciliation-version column with a safe zero default for existing cursors.
 
 A cursor version must never advance after incomplete pages, provider errors, mapping failures or persistence failures. Intermediate progress diagnostics remain best-effort as defined by PR #2166; final synchronization status and cursor durability retain their existing required boundaries.
+
+
+## Legacy Position Reducer decision trace
+
+LPR emits bounded `LPR_ORDER_TRACE` records at DEBUG for every market
+evaluation and the order-decision/submission lifecycle. These include policy
+NO_ACTION/WAIT/BLOCK reasons, account-wide authorization outcomes, shared
+submission-gate deferrals, durable intent/reservation boundaries, broker
+outcomes and safe order lifecycle correlation. LPR trace emission does not
+require `DEBUG_LPR_SELL_ORDER`; that legacy flag no longer suppresses the
+diagnostics. Records are sanitized and failure-isolated, and DEBUG output is
+written to the session diagnostic files rather than promoted to WARN or INFO.
+The traces are evidence for diagnosis only and never authorize, block, or
+otherwise influence trading.
