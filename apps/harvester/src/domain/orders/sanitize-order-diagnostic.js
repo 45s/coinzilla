@@ -49,7 +49,7 @@ const SCALAR_FIELDS = new Set([
   "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
   "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
   "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice",
-  "recoveryInventoryValidationFailed", "explanation",
+  "recoveryInventoryValidationFailed",
 ])
 
 const OBJECT_FIELDS = {
@@ -64,8 +64,8 @@ const OBJECT_FIELDS = {
     "symbol", "marketId", "orderType", "baseAssetId", "quoteAssetId",
     "tickSize", "stepSize", "minQty", "minNotional",
   ],
-  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose", "explanation"],
-  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose", "explanation"],
+  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
   buyDisposition: [
     "status", "reason", "configuredQuantity", "quantityStepSize", "price",
     "quantity", "notional", "minimumQuantity", "minimumNotional", "minimumPrice",
@@ -105,7 +105,7 @@ const OBJECT_FIELDS = {
     "price", "quantity", "clientOrderId", "outcome", "reason", "code",
   ],
   decision: [
-    "outcome", "reason", "code", "side", "purpose", "symbol", "price", "explanation",
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
     "quantity", "targetPrice", "currentPrice",
   ],
   lifecycleDecision: [
@@ -180,9 +180,6 @@ function isSafeSymbol(value) {
 }
 
 function isSafeDiagnosticString({ key, value, allowInvalidDecimal }) {
-  if (key === "explanation") {
-    return isSafeDiagnosticText(value)
-  }
   if (key === "message") {
     return isSafeTraceMessage(value)
   }
