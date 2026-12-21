@@ -472,11 +472,15 @@ function sanitizeMarketAndOrderEntry({ key, value, allowInvalidDecimal = false }
     return safe ? [[key, safe]] : []
   }
   if (key === "reconciliationBlockers" || key === "readinessBlockers") {
-    const safe = sanitizeReadinessBlockerArray({ value })
+    const safe = sanitizeReadinessBlockerArray({
+      value,
+    })
     return safe ? [[key, safe]] : []
   }
   if (key === "supportedOrderTypes") {
-    const safe = sanitizeSafeTokenArray({ value })
+    const safe = sanitizeSafeTokenArray({
+      value,
+    })
     return safe ? [[key, safe]] : []
   }
   if (key === "activeOrders") {
