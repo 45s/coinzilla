@@ -88,19 +88,23 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
 }
 
-export function createHarvesterPortfolioContext({ startup } = {}) {
+function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
   const debugLprSellOrder = startup.env?.DEBUG_LPR_SELL_ORDER === "enabled"
   startup.debugLprSellOrder = debugLprSellOrder
-  const legacyPositionReducerStrategyLogger = startup.logger
+  const strategyLogger = startup.logger
     ? createStrategyLogger({
       logger: startup.logger,
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     })
     : startup.logger
   startup.legacyPositionReducerLogger = createLprOrderTraceLogger({
-    logger: legacyPositionReducerStrategyLogger,
+    logger: strategyLogger,
     enabled: debugLprSellOrder,
   })
+}
+
+export function createHarvesterPortfolioContext({ startup } = {}) {
+  configureLegacyPositionReducerDiagnosticLogger({ startup })
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
