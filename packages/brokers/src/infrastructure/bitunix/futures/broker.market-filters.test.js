@@ -132,3 +132,37 @@ test("Bitunix Futures getSymbolFilters rejects identical base and quote assets",
   assert.equal(result.ok, false, "a Futures contract cannot use the same asset as both base and quote")
   assert.match(result.errors[0].message, /base and quote assets must be different/)
 })
+
+
+test("Bitunix Futures getSymbolFilters rejects metadata for a different requested symbol", async () => {
+  const broker = new Broker({
+    provider: "bitunix-futures",
+    apiKey: "bitunix-futures-filter-test-key",
+    apiSecret: "bitunix-futures-filter-test-secret",
+    tradingMode: "live",
+    providerOptions: {
+      dependencies: {
+        fetchFn: async () => ({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            code: 0,
+            data: [{
+              symbol: "ETHUSDT",
+              base: "ETH",
+              quote: "USDT",
+              basePrecision: 3,
+              quotePrecision: 2,
+              symbolStatus: "OPEN",
+              isApiSupported: true,
+            }],
+          }),
+        }),
+      },
+    },
+  })
+
+  const result = await broker.getSymbolFilters({ symbol: "BTCUSDT" })
+
+  assert.equal(result.ok, false, "symbol metadata must still match the exact requested exchange symbol")
+})
