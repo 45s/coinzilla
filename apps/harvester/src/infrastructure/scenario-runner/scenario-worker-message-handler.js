@@ -1,3 +1,16 @@
+function createWorkerFailureMessage({ request, error } = {}) {
+  return {
+    runId: request.runId,
+    ok: false,
+    error: error instanceof Error ? error.message : "Scenario worker failed",
+    ...(typeof error?.name === "string" && error.name !== "Error"
+      ? { errorName: error.name }
+      : {}),
+    ...(typeof error?.code === "string" ? { errorCode: error.code } : {}),
+    ...(typeof error?.operation === "string" ? { errorOperation: error.operation } : {}),
+  }
+}
+
 export function createScenarioWorkerMessageHandler({ dispatch, send, disconnect }) {
   if (typeof dispatch !== "function" || typeof send !== "function") {
     throw new TypeError("Scenario worker message handler requires dispatch and send functions")
@@ -29,16 +42,10 @@ export function createScenarioWorkerMessageHandler({ dispatch, send, disconnect 
       })
     } catch (error) {
       try {
-        await send({
-          runId: request.runId,
-          ok: false,
-          error: error instanceof Error ? error.message : "Scenario worker failed",
-          ...(typeof error?.name === "string" && error.name !== "Error"
-            ? { errorName: error.name }
-            : {}),
-          ...(typeof error?.code === "string" ? { errorCode: error.code } : {}),
-          ...(typeof error?.operation === "string" ? { errorOperation: error.operation } : {}),
-        })
+        await send(createWorkerFailureMessage({
+          request,
+          error,
+        }))
       } catch {
         // A failed IPC transport must not become an unhandled worker rejection.
       }
