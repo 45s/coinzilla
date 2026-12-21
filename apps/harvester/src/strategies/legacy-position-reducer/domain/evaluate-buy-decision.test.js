@@ -695,3 +695,19 @@ test("preserves the original policy failure when BUY evaluation fails closed", (
   assert.equal(result.action, undefined,
     "Preserving diagnostic failure details must never authorize a BUY.")
 })
+
+
+test("wraps missing STOP state with a named BUY policy error and original cause", () => {
+  assert.throws(
+    () => evaluate({
+      stopState: undefined,
+    }),
+    (error) => {
+      assert.equal(error.name, "LegacyPositionReducerBuyPolicyEvaluationError")
+      assert.equal(error.code, "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED")
+      assert.equal(error.cause.name, "TypeError")
+      assert.match(error.cause.message, /stopState/i)
+      return true
+    },
+  )
+})
