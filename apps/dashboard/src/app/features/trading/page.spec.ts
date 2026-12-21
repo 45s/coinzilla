@@ -224,4 +224,39 @@ describe('TradingComponent', () => {
     });
     await flushApplicationWorkflows();
   });
+
+  it('places broker and market configuration in a left sidebar beside the trading workspace', async () => {
+    const fixture = await createFixture();
+    const root = fixture.nativeElement as HTMLElement;
+    const layout = root.querySelector('.dashboard-grid');
+    const sidebar = layout?.querySelector(':scope > .configuration-panel');
+    const workspacePanel = layout?.querySelector(':scope > .trading-content');
+
+    expect(sidebar, 'The Trading page must render a dedicated configuration sidebar').not.toBeNull();
+    expect(workspacePanel, 'The Trading page must keep its operational content in a separate workspace').not.toBeNull();
+    expect(
+      sidebar!.compareDocumentPosition(workspacePanel!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'The configuration sidebar must precede the operational workspace in document order',
+    ).toBeTruthy();
+    expect(
+      sidebar!.textContent,
+      'Broker and market selectors must be grouped in the left configuration sidebar',
+    ).toContain('Broker');
+    expect(
+      sidebar!.querySelector('select')?.value,
+      'The broker selector must remain interactive inside the configuration sidebar',
+    ).toBe('bitunix');
+    expect(
+      workspacePanel!.querySelector('.status'),
+      'Exchange status must remain in the right operational workspace',
+    ).not.toBeNull();
+    expect(
+      workspacePanel!.querySelector('.order-panel'),
+      'Manual order entry must remain in the right operational workspace',
+    ).not.toBeNull();
+    expect(
+      workspacePanel!.querySelector('.data-panel'),
+      'Exchange snapshots must remain in the right operational workspace',
+    ).not.toBeNull();
+  });
 });
