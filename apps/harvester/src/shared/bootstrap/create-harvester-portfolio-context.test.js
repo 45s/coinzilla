@@ -3,7 +3,7 @@ import test from "node:test"
 import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
 import { createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
 
-function createPortfolioContextFixture() {
+function createPortfolioContextFixture({ env = {}, logger = {} } = {}) {
   const accountSnapshot = { balances: [] }
   const providerIdentity = {
     providerInstanceId: "binance:testnet:primary",
@@ -13,8 +13,8 @@ function createPortfolioContextFixture() {
   const startup = {
     providerIdentity,
     tradingMode: "testnet",
-    env: {},
-    logger: {},
+    env,
+    logger,
     evaluateStrategy: () => ({ action: "HOLD" }),
     legacyPositionReducerPairs: {},
     accountSnapshotManagerRef: {
@@ -126,4 +126,57 @@ test("composes strategy-owned capabilities for the trading-engine Portfolio work
       `The trading-engine Portfolio workflow must compose ${capability}.`,
     )
   }
+})
+
+
+test("wires DEBUG_LPR_SELL_ORDER to the production LPR diagnostic logger", () => {
+  const debugRecords = []
+  const warningRecords = []
+  const { startup } = createPortfolioContextFixture({
+    env: {
+      DEBUG_LPR_SELL_ORDER: "enabled",
+    },
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+  })
+
+  assert.equal(startup.debugLprSellOrder, true)
+  startup.legacyPositionReducerLogger.debug({
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    symbol: "ADAUSDT",
+    buyDecision: {
+      outcome: "WAIT",
+      reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+    },
+  })
+
+  assert.equal(debugRecords.length, 0)
+  assert.equal(warningRecords.length, 1)
+  assert.equal(warningRecords[0].strategyId, "legacy-position-reducer")
+  assert.equal(warningRecords[0].symbol, "ADAUSDT")
+})
+
+test("keeps LPR diagnostic traces at DEBUG when DEBUG_LPR_SELL_ORDER is not enabled", () => {
+  const debugRecords = []
+  const warningRecords = []
+  const { startup } = createPortfolioContextFixture({
+    env: {
+      DEBUG_LPR_SELL_ORDER: "true",
+    },
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+  })
+
+  assert.equal(startup.debugLprSellOrder, false)
+  startup.legacyPositionReducerLogger.debug({
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(debugRecords.length, 1)
+  assert.equal(warningRecords.length, 0)
 })
