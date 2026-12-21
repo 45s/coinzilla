@@ -53,7 +53,7 @@ generic `UNEXPECTED_OR_UNMODELED_CONDITION`. The follow-up branch
 `LegacyPositionReducerBuyPolicyEvaluationError` preserving the original cause,
 logs the raw snapshot before validation, complete allowlisted BUY/SELL policy
 inputs and outputs, every readiness gate and selected branch, order intent/action,
-authorization/submission outcomes, and safe explanation/cause/stack details through
+authorization/submission outcomes, and stable reason codes and safe error/cause/stack details through
 the sanitizer. This remains diagnostic
 only: no safety gate, authorization, strategy policy or exchange behavior is
 relaxed. Exact-head HSR, unit, coverage and required CI are the acceptance gates;
