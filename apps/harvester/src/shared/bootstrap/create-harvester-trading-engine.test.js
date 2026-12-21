@@ -376,3 +376,23 @@ test("fails closed when LPR shutdown cannot refresh through an unavailable runti
     "An unavailable account snapshot manager must prevent a resting Recovery SELL from being declared covered.",
   )
 })
+
+
+test("preserves the startup-owned LPR trace logger and diagnostic flag", () => {
+  const traceLogger = {
+    debug() {},
+    warn() {},
+    error() {},
+  }
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      legacyPositionReducerLogger: traceLogger,
+      debugLprSellOrder: true,
+    },
+  })
+
+  assert.equal(dependencies.legacyPositionReducerLogger, traceLogger,
+    "The engine must retain the startup LPR trace logger instead of replacing it with a generic strategy logger.")
+  assert.equal(dependencies.debugLprSellOrder, true,
+    "The existing LPR diagnostic flag must reach order-event and submitter dependencies.")
+})
