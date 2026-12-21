@@ -72,8 +72,13 @@ function assertVisibleLprDecisionDiagnostics({ execution }) {
   assert.ok(diagnosticStep, "The production HSR result must expose LPR decision diagnostics.")
   const records = diagnosticStep.output
   assert.ok(records.length > 0, "The production LPR runtime must emit bounded decision traces.")
+  const configuration = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE diagnostics.configuration")
+  assert.equal(configuration?.level, "warn",
+    "The production runtime must confirm that DEBUG_LPR_SELL_ORDER is enabled.")
+  assert.equal(configuration?.outcome, "ENABLED")
   assert.ok(records.every((record) => record.level !== "debug"),
-    "DEBUG_LPR_SELL_ORDER=enabled must promote DEBUG traces to terminal-visible WARN while preserving INFO/ERROR severity.")
+    `DEBUG_LPR_SELL_ORDER=enabled must promote DEBUG traces; DEBUG records: ${JSON.stringify(records.filter((record) => record.level === "debug"))}`)
   for (const message of [
     "LPR_ORDER_TRACE buy_decision.output",
     "LPR_ORDER_TRACE authorization.output",
