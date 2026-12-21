@@ -1205,16 +1205,65 @@ async function evaluateTransitionSnapshot(options) {
   })
 }
 
+function traceTransitionInput({ logger, input }) {
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE transition.input",
+    symbol: input?.symbol,
+    strategyId: input?.strategyId,
+    stage: input?.stage,
+    marketEventId: input?.marketEventId ?? null,
+    marketPrice: {
+      symbol: input?.marketPrice?.symbol,
+      price: input?.marketPrice?.price,
+      timestamp: input?.marketPrice?.timestamp,
+      sequence: input?.marketPrice?.sequence,
+      source: input?.marketPrice?.source,
+      eventId: input?.marketPrice?.eventId,
+    },
+    pairConfig: {
+      orderQuantity: input?.pairConfig?.orderQuantity,
+      sellQuantity: input?.pairConfig?.sellQuantity,
+      priceStepPercent: input?.pairConfig?.priceStepPercent,
+      investment: input?.pairConfig?.investment,
+      minProfit: input?.pairConfig?.minProfit,
+      makerPercent: input?.pairConfig?.makerPercent,
+      takerPercent: input?.pairConfig?.takerPercent,
+      keepQuantity: input?.pairConfig?.keepQuantity,
+      externalOrdersPolicy: input?.pairConfig?.externalOrdersPolicy,
+      enableVolatilityProtection: input?.pairConfig?.enableVolatilityProtection,
+    },
+    legacyPosition: {
+      invested: input?.pairConfig?.legacyPosition?.invested,
+      quantity: input?.pairConfig?.legacyPosition?.quantity,
+    },
+    marketMetadata: {
+      symbol: input?.marketMetadata?.market?.symbol,
+      marketId: input?.marketMetadata?.market?.id,
+      baseAssetId: input?.marketMetadata?.market?.baseAsset?.id,
+      quoteAssetId: input?.marketMetadata?.market?.quoteAsset?.id,
+      orderType: input?.marketMetadata?.orderType,
+    },
+    supportedOrderTypes: input?.marketMetadata?.supportedOrderTypes,
+    tradingRules: createTradingRuleDiagnostics({
+      marketMetadata: input?.marketMetadata,
+    }),
+    tradingRulesValid: Array.isArray(input?.marketMetadata?.tradingRules?.constraints),
+    tradingRuleCount: Array.isArray(input?.marketMetadata?.tradingRules?.constraints)
+      ? input.marketMetadata.tradingRules.constraints.length
+      : 0,
+  })
+}
+
 function traceTransitionStart({ logger, input }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE transition.start",
-    symbol: input.symbol,
+    symbol: input?.symbol,
     marketPrice: {
-      symbol: input.marketPrice?.symbol ?? null,
-      price: input.marketPrice?.price ?? null,
+      symbol: input?.marketPrice?.symbol ?? null,
+      price: input?.marketPrice?.price ?? null,
     },
     pairConfig: {
-      minProfit: input.pairConfig?.minProfit ?? null,
+      minProfit: input?.pairConfig?.minProfit ?? null,
     },
   })
 }
@@ -1237,6 +1286,10 @@ function traceTransitionError({ logger, input, error }) {
 async function evaluateLegacyPositionReducerTransition(options) {
   const { logger, input } = options
   try {
+    traceTransitionInput({
+      logger,
+      input,
+    })
     traceTransitionStart({
       logger,
       input,
