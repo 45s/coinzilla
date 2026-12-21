@@ -138,6 +138,24 @@ function evaluate(overrides = {}) {
   })
 }
 
+test("fails closed with a named error when normalized BUY trading rules are missing", () => {
+  const result = evaluate({
+    marketMetadata: {
+      ...marketMetadata,
+      tradingRules: undefined,
+    },
+  })
+
+  assert.equal(result.stopState.status, "STOPPED")
+  assert.equal(result.decision.outcome, "BLOCK")
+  assert.equal(result.failure.name, "LegacyPositionReducerBuyPolicyEvaluationError")
+  assert.equal(result.failure.cause.name, "LegacyPositionReducerBuyPolicyTradingRulesUnavailableError")
+  assert.equal(result.failure.cause.code, "HARVESTER_LPR_BUY_POLICY_TRADING_RULES_UNAVAILABLE")
+  assert.match(result.failure.cause.message, /tradingRules\.constraints must be an array/)
+  assert.equal(result.action, undefined,
+    "Missing normalized exchange rules must never authorize a BUY.")
+})
+
 test("defaults omitted optional accounting and active-order snapshots", () => {
   const result = evaluateLegacyPositionReducerBuyDecision({
     stopState: createLegacyPositionReducerStopState(),
