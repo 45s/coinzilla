@@ -302,6 +302,28 @@ test("runtime snapshot diagnostics preserve malformed active-order evidence with
   assert.equal(diagnostic.activeOrderCount, null)
 })
 
+test("runtime snapshot diagnostics preserve malformed active-order entries without throwing", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    activeOrders: [null],
+  })
+
+  const result = await runtime.evaluate(runtime.input)
+
+  assert.equal(result.ok, false)
+  const diagnostic = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+  assert.ok(diagnostic, "Malformed order evidence must not prevent the runtime snapshot trace.")
+  assert.deepEqual(diagnostic.activeOrders, [{
+    invalidEntry: true,
+    entryType: "object",
+  }])
+  assert.ok(records.some((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input"),
+  "The raw transition snapshot must still be logged before policy validation.")
+})
+
 test("logs every exact reconciliation blocker before LPR BUY policy evaluation", async () => {
   const diagnostic = await getLprRuntimeSnapshotDiagnostic({
     hasBlockingOpenOrdersForSymbol: () => true,
