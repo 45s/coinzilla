@@ -301,10 +301,12 @@ function createWorkspaceRefresh({
   stateManager: StateManager
   record: RecordAction
 }): () => Promise<void> {
+  let latestRefreshId = 0
   return async function refresh(): Promise<void> {
     if (!isSupportedSelection(stateManager.getState(), capabilities)) {
       return
     }
+    const refreshId = ++latestRefreshId
     stateManager.update({ loading: true, error: null })
     try {
       const state = stateManager.getState()
@@ -322,19 +324,27 @@ function createWorkspaceRefresh({
       if (!result.ok || !result.data) {
         throw new Error(responseError(result, "Workspace unavailable"))
       }
+      if (refreshId !== latestRefreshId) {
+        return
+      }
       stateManager.update({
         workspace: result.data,
         symbol: state.symbol || result.data.symbol || "",
         availableSymbols: readAvailableSymbols(result.data),
       })
     } catch (error) {
+      if (refreshId !== latestRefreshId) {
+        return
+      }
       stateManager.update({
         workspace: null,
         confirm: false,
         error: errorMessage(error),
       })
     } finally {
-      stateManager.update({ loading: false })
+      if (refreshId === latestRefreshId) {
+        stateManager.update({ loading: false })
+      }
     }
   }
 }
