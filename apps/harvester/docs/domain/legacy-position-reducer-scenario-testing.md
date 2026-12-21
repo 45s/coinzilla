@@ -20,6 +20,18 @@ created: 2026-11-24
 
 Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../test/scenarios/README.md). LPR definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineLegacyPositionReducerScenario`, a second factory, or a second LPR catalogue. The canonical LPR registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The LPR executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
 
+## Runtime diagnostic visibility
+
+The existing `DEBUG_LPR_SELL_ORDER` environment setting controls terminal visibility for bounded LPR order-decision traces:
+
+- Unset or any value other than the exact string `enabled`: `LPR_ORDER_TRACE` records remain at DEBUG.
+- `DEBUG_LPR_SELL_ORDER=enabled`: only allowlisted `LPR_ORDER_TRACE` records are promoted to WARN so the Harvester terminal can show the full decision path without enabling general DEBUG logging.
+- The trace includes market-event correlation, route/runtime stage, BUY/SELL decision and stable reason, authorization/submission gate outcome, broker acknowledgement/rejection, and order/fill lifecycle evidence where available.
+- The sanitizer intentionally excludes full snapshots, raw broker/result payloads, credentials, signatures and free-form error messages. Unrelated application warnings retain their original severity.
+- This setting is diagnostic only. It must never change LPR eligibility, sizing, prices, authorization, exchange filters, order submission, accounting or recovery behavior.
+
+Production HSR scenarios should assert the underlying result independently of diagnostic output. When testing trace visibility, assert the exact stage/reason and safe fields, and also assert that the same scenario outcome is preserved when the flag is disabled.
+
 **This document does not change LPR trading behavior.** The draft [Legacy Position Reducer Domain Specification](legacy-position-reducer-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
 
 ## 1. Read this first: authority and ownership
