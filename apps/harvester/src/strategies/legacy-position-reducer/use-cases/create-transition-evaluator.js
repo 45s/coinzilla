@@ -385,6 +385,7 @@ async function evaluateLegacyPositionReducerSellTransition({
     logger,
     input,
     snapshot,
+    hasRecoveryInventory,
   })
   const sellDecision = evaluateSellWithErrorContext({
     evaluateSellDecision,
@@ -436,6 +437,7 @@ async function evaluateLegacyPositionReducerBuyTransition({
     logger,
     input,
     snapshot,
+    hasRecoveryInventory,
   })
   const buyDecision = evaluateBuy({
     evaluateBuyDecision,
@@ -489,6 +491,7 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
     ...createRawTransitionSnapshotDiagnostic({
       input,
       snapshot: rawSnapshot,
+      hasRecoveryInventory,
     }),
   })
   const snapshot = validateSnapshot(rawSnapshot)
