@@ -10,21 +10,36 @@ export function assertLprDiagnosticConfiguration({ records } = {}) {
     "DEBUG_LPR_SELL_ORDER=enabled must promote every LPR trace to WARN.")
 }
 
-function assertLprBuyPolicyInputValues({ input } = {}) {
+function assertBuyMarketAndSizing({ input } = {}) {
   assert.ok(input?.marketPrice?.price && input?.pairConfig?.orderQuantity,
     "The production BUY trace must expose market price and configured sizing.")
+}
+
+function assertBuyMarketRules({ input } = {}) {
   assert.ok(input?.marketMetadata?.marketId && input?.tradingRules?.constraints?.length > 0,
     "The production BUY trace must expose market identity and normalized exchange rules.")
   assert.ok(input?.pairConfig?.externalOrdersPolicy && input?.supportedOrderTypes?.length > 0,
     "The production BUY trace must expose the pair's external-order policy and supported order types.")
+}
+
+function assertBuyPositionContext({ input } = {}) {
   assert.ok(input?.legacyPosition,
     "The production BUY trace must expose the configured legacy Position inputs.")
   assert.ok(input?.cycleState?.cycleId && Object.hasOwn(input, "recoveryPosition"),
     "The production BUY trace must expose cycle and recovery Position inputs.")
+}
+
+function assertBuyReadiness({ input } = {}) {
   assert.ok(input?.readiness,
     "The production BUY trace must expose every readiness gate.")
 }
 
+function assertLprBuyPolicyInputValues({ input } = {}) {
+  assertBuyMarketAndSizing({ input })
+  assertBuyMarketRules({ input })
+  assertBuyPositionContext({ input })
+  assertBuyReadiness({ input })
+}
 function assertLprBuyPolicyExpectedOutcome({
   records,
   expectedReconciliationComplete,
