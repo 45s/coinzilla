@@ -297,7 +297,10 @@ function sanitizeResult({ result }) {
   }
   const data = pickFields({
     value: result.data,
-    fields: ["durable", "deferred", "submitted", "submittedOrderCount", "reason", "reasonCode", "outcome", "status"],
+    fields: [
+      "durable", "deferred", "submitted", "submittedOrderCount",
+      "reason", "reasonCode", "outcome", "status",
+    ],
   })
   if (data) {
     sanitized.data = data
