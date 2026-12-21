@@ -350,3 +350,42 @@ test("resolves the account snapshot refresh after the manager is attached to its
   assert.equal(result.data.covered, true, "The delayed manager attachment must still permit canonical Recovery SELL coverage proof.")
   assert.equal(refreshCalls, 1, "The canonical account snapshot must be refreshed exactly once.")
 })
+
+
+test("returns no external-order blocker when a ready account snapshot manager has no reader", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({
+            openOrders: { completed: true },
+          }),
+        },
+      },
+    },
+  })
+
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
+    false,
+    "A completed snapshot without an external-order reader must not invent an unowned order.",
+  )
+})
+
+test("fails closed when LPR shutdown cannot refresh through an unavailable runtime manager", async () => {
+  const dependencies = createLprShutdownDependencies({
+    accountSnapshotManagerRef: { current: null },
+  })
+
+  const result = await dependencies.auditLegacyPositionReducerShutdownSellCoverage({
+    state: createLprShutdownState(createLprShutdownOrder()),
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
+    "An unavailable account snapshot manager must prevent a resting Recovery SELL from being declared covered.",
+  )
+})
