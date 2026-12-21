@@ -100,12 +100,19 @@ function createSellAdmissionSnapshotFlag({ sellAdmissionBlocked } = {}) {
   return { sellAdmissionBlocked }
 }
 
-export function createLegacyPositionReducerTransitionSnapshot({
-  state,
-  createCycleId,
-  marketMetadata,
-  pairConfig,
-  accountSnapshot,
+function createTransitionSnapshotAccounting({ state, activeOrders, cycleState } = {}) {
+  return {
+    pendingBuyCommitment: calculateLegacyPositionReducerPendingBuyCommitment({
+      activeOrders,
+      cycleId: cycleState.cycleId,
+    }),
+    lastBuyPrice: calculateLegacyPositionReducerBuyExecutionVwap({
+      execution: state.legacyPositionReducerBuyExecutionByCycle.get(cycleState.cycleId),
+    }),
+  }
+}
+
+function createTransitionSnapshotReadiness({
   stopState,
   strategyStopped,
   buyAdmissionBlocked,
@@ -120,7 +127,70 @@ export function createLegacyPositionReducerTransitionSnapshot({
   accountingFailed,
   reconciliationBlockers,
   readinessBlockers,
-  reservationOperations,
+} = {}) {
+  return {
+    stopState,
+    strategyStopped,
+    buyAdmissionBlocked,
+    ...createSellAdmissionSnapshotFlag({ sellAdmissionBlocked }),
+    marketPaused,
+    reconciliationComplete,
+    openOrdersReconciled,
+    blockingOpenOrdersPresent,
+    marketPriceFresh,
+    requiresReconciliation,
+    safetyHaltRequired,
+    accountingFailed,
+    reconciliationBlockers: Object.freeze([...(reconciliationBlockers ?? [])]),
+    readinessBlockers: Object.freeze([...(readinessBlockers ?? [])]),
+  }
+}
+
+export function createLegacyPositionReducerTransitionSnapshot(input = {}) {
+  const {
+    state,
+    createCycleId,
+    marketMetadata,
+    pairConfig,
+    accountSnapshot,
+    reservationOperations,
+  } = input
+  const market = marketMetadata?.market
+  if (!market || !Array.isArray(accountSnapshot?.balances)) {
+    throw new TypeError("Legacy Position Reducer transition snapshot requires market metadata and canonical account balances")
+  }
+  const { activeOrders, cycleState } = createLegacyPositionReducerSnapshotCycleState({
+    state,
+    marketId: market.id,
+    createCycleId,
+  })
+  const recoveryPosition = createLegacyPositionReducerPositionSnapshot({
+    state,
+    market,
+    cycleState,
+  })
+  const planInput = createLegacyPositionReducerTransitionPlanInput({
+    state,
+    market,
+    pairConfig,
+    accountSnapshot,
+    recoveryPosition,
+    activeOrders,
+    reservationOperations,
+  })
+  return Object.freeze({
+    cycleState,
+    recoveryPosition,
+    planInput,
+    cumulativeNetSellProceeds: "0",
+    ...createTransitionSnapshotAccounting({
+      state,
+      activeOrders,
+      cycleState,
+    }),
+    activeOrders: Object.freeze(activeOrders),
+    ...createTransitionSnapshotReadiness(input),
+  })
 }) {
   const market = marketMetadata?.market
   if (!market || !Array.isArray(accountSnapshot?.balances)) {
