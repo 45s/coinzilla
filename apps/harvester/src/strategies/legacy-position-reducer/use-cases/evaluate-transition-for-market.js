@@ -21,8 +21,9 @@ function getLegacyPositionReducerEvaluationSkipReason({
 
 function logLegacyPositionReducerEvaluationStarted({ logger, symbol, marketEventId } = {}) {
   logger?.debug?.({
-    message: "Harvester Legacy Position Reducer evaluation started",
+    message: "LPR_ORDER_TRACE evaluation.started",
     strategyId: "legacy-position-reducer",
+    stage: "EVALUATION_START",
     symbol,
     marketEventId,
   })
@@ -50,27 +51,43 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
     result,
     decision,
   })
+  const decisionSummary = decision
+    ? {
+      outcome: decision.outcome,
+      code: decision.reasonCode,
+      side: decision.side,
+      purpose: decision.purpose,
+    }
+    : undefined
   logger?.debug?.({
-    message: "Harvester Legacy Position Reducer evaluation completed",
+    message: "LPR_ORDER_TRACE evaluation.completed",
     strategyId: "legacy-position-reducer",
+    stage: "EVALUATION_COMPLETE",
     symbol,
     marketEventId,
     outcome,
-    reasonCode: result.data?.reason ?? result.data?.reasonCode ?? decision?.reasonCode,
+    reasonCode: result.data?.reasonCode ?? decision?.reasonCode ?? result.data?.reason,
     submitted: result.data?.submitted === true,
     deferred: result.data?.deferred === true,
-    explanation: decision?.explanation,
+    submittedOrderCount: Array.isArray(result.data?.submittedOrders)
+      ? result.data.submittedOrders.length
+      : 0,
+    ...(decisionSummary ? { decision: decisionSummary } : {}),
   })
 }
 
 function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error, marketEventId } = {}) {
   logger?.error?.({
-    message: "Harvester Legacy Position Reducer evaluation failed",
+    message: "LPR_ORDER_TRACE evaluation.failed",
     strategyId: "legacy-position-reducer",
+    stage: "EVALUATION_FAILED",
     symbol,
     marketEventId,
     reasonCode: error?.code ?? error?.name ?? "EVALUATION_FAILED",
-    error,
+    error: {
+      name: error?.name,
+      code: error?.code,
+    },
   })
 }
 
@@ -161,11 +178,12 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
   })
   if (skipReason) {
     logger?.debug?.({
-      message: "Harvester Legacy Position Reducer evaluation skipped",
+      message: "LPR_ORDER_TRACE evaluation.skipped",
       strategyId: "legacy-position-reducer",
       stage: "ROUTE_DISPATCH",
       symbol,
       marketEventId,
+      outcome: "SKIPPED",
       reasonCode: skipReason,
     })
     return conservativeResult
