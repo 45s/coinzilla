@@ -281,7 +281,7 @@ function createPolicyFailureDiagnostic({ failure } = {}) {
 
 function createActiveOrderDiagnostics({ activeOrders } = {}) {
   if (!Array.isArray(activeOrders)) {
-    return []
+    return undefined
   }
   return activeOrders.map((order) => ({
     invalidEntry: !order || typeof order !== "object" || Array.isArray(order),
@@ -306,7 +306,7 @@ function createActiveOrderDiagnostics({ activeOrders } = {}) {
 function createTradingRuleDiagnostics({ marketMetadata } = {}) {
   const constraints = marketMetadata?.tradingRules?.constraints
   if (!Array.isArray(constraints)) {
-    return []
+    return undefined
   }
   return constraints.map((rule) => ({
     invalidEntry: !rule || typeof rule !== "object" || Array.isArray(rule),
