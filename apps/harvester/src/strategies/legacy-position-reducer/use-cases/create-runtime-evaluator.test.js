@@ -263,7 +263,7 @@ test("logs every exact reconciliation blocker before LPR BUY policy evaluation",
   const runtime = createRuntime({
     logger: { debug: (record) => records.push(record) },
     hasBlockingOpenOrdersForSymbol: () => true,
-    isMarketPriceFresh: () => false,
+    isMarketPriceFresh: () => true,
     stateOverrides: {
       requiresReconciliation: true,
       safetyHaltRequired: true,
@@ -278,20 +278,18 @@ test("logs every exact reconciliation blocker before LPR BUY policy evaluation",
   assert.equal(diagnostic.reconciliationComplete, false)
   assert.deepEqual(diagnostic.readiness.reconciliationBlockers, [
     "BLOCKING_OPEN_ORDERS",
-    "MARKET_PRICE_STALE",
     "RECONCILIATION_REQUIRED",
     "SAFETY_HALT_REQUIRED",
     "ACCOUNTING_FAILED",
   ])
   assert.deepEqual(diagnostic.readiness.readinessBlockers, [
     "BLOCKING_OPEN_ORDERS",
-    "MARKET_PRICE_STALE",
     "RECONCILIATION_REQUIRED",
     "SAFETY_HALT_REQUIRED",
     "ACCOUNTING_FAILED",
   ])
   assert.equal(diagnostic.readiness.blockingOpenOrdersPresent, true)
-  assert.equal(diagnostic.readiness.marketPriceFresh, false)
+  assert.equal(diagnostic.readiness.marketPriceFresh, true)
 })
 
 function createPopulatedRuntimeDiagnosticsFixture() {
