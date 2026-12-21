@@ -61,11 +61,25 @@ test("captures canonical LPR active-order identity and ownership", () => {
     "The active-order trace must preserve the exact executed quantity.")
 })
 
-test("marks missing active-order evidence instead of treating it as an empty collection", () => {
+test("marks missing and malformed active-order evidence instead of treating it as empty", () => {
   assert.equal(createActiveOrderDiagnostics({
     activeOrders: undefined,
   }), undefined,
     "Missing order evidence must remain distinguishable from a valid empty order set.")
+  const [invalidOrder] = createActiveOrderDiagnostics({
+    activeOrders: [null],
+  })
+  assert.equal(invalidOrder.invalidEntry, true,
+    "Malformed order entries must be visible instead of throwing during diagnostics.")
+  const gates = createTransitionSnapshotDiagnostic({
+    snapshot: {
+      activeOrders: undefined,
+    },
+  })
+  assert.equal(gates.activeOrdersValid, false,
+    "A missing raw active-order collection must be identified as invalid.")
+  assert.equal(gates.hasBlockingActiveOrders, true,
+    "Missing active-order evidence must remain fail-closed.")
 })
 
 test("captures raw snapshot input before validation with every readiness gate", () => {
