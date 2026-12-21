@@ -460,7 +460,6 @@ The relational history cursor is scoped by provider instance, provider type, acc
 
 A cursor version must never advance after incomplete pages, provider errors, mapping failures or persistence failures. Intermediate progress diagnostics remain best-effort as defined by PR #2166; final synchronization status and cursor durability retain their existing required boundaries.
 
-
 ## Legacy Position Reducer decision trace
 
 LPR emits bounded `LPR_ORDER_TRACE` records at DEBUG for every market
