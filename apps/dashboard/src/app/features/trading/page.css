@@ -113,7 +113,8 @@
   min-width: 0;
 }
 
-.selectors select {
+.selectors select,
+.selectors input {
   width: 100%;
   box-sizing: border-box;
 }
@@ -356,14 +357,4 @@ button:disabled {
   .debug article button {
     justify-self: end;
   }
-}
-
-.selectors .market-count {
-  color: var(--muted);
-  font-size: 9px;
-}
-
-.selectors .market-empty {
-  color: var(--muted);
-  font-size: 10px;
 }
