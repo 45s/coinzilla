@@ -766,7 +766,7 @@ export function createLegacyPositionReducerTransitionEvaluator({
   return (input = {}) => evaluateLegacyPositionReducerTransition({
     logger: logger
       ? {
-          warn: (record) => emitSafeOrderDiagnostic({
+          debug: (record) => emitSafeOrderDiagnostic({
             logger,
             record: {
               strategyId: StrategyId.LEGACY_POSITION_REDUCER,
