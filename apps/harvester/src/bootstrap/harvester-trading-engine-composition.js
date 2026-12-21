@@ -158,6 +158,8 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     volatilityPairs: options.volatilityPairs,
     volatilityLogger: options.volatilityLogger,
     logger: options.logger,
+    legacyPositionReducerLogger: options.legacyPositionReducerLogger,
+    debugLprSellOrder: options.debugLprSellOrder === true,
     sharedAccountState: options.sharedAccountState,
     initialState: createRecoveredTradingEngineState(options.recoveredState),
   }
