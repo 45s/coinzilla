@@ -398,7 +398,10 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   symbol,
   runTransition,
 } = {}) {
-  const marketResult = getLprShutdownMarketMetadata({ dependencies, symbol })
+  const marketResult = getLprShutdownMarketMetadata({
+    dependencies,
+    symbol,
+  })
   if (marketResult.error) {
     return marketResult.error
   }
@@ -409,13 +412,19 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   if (reconciliationFailure) {
     return reconciliationFailure
   }
-  const refreshFailure = await refreshLprShutdownAccount({ dependencies, symbol })
+  const refreshFailure = await refreshLprShutdownAccount({
+    dependencies,
+    symbol,
+  })
   if (refreshFailure) {
     return refreshFailure
   }
   // Only a resting LPR SELL needs a canonical sell-plan proof. Positions with
   // no active SELL remain in the account and can be managed by the next run.
-  const registeredActiveSells = getRegisteredActiveLprSellOrders({ state, symbol })
+  const registeredActiveSells = getRegisteredActiveLprSellOrders({
+    state,
+    symbol,
+  })
   const ownershipFailure = getUnscopedLprSellFailure({
     state,
     symbol,
