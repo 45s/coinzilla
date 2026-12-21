@@ -1,20 +1,31 @@
 import { BROKER_ERROR_CODES } from "../../../../../broker/broker-contract.js"
 
-function resolveBinanceOrderSubmissionErrorCode({ error, order, requestDispatched }) {
+function hasAmbiguousOrderSubmissionOutcome({ error } = {}) {
   const status = error?.status
-  const ambiguousHttpOutcome = Number.isInteger(status) &&
-    (status === 408 || status === 409 || status >= 500)
-  if (!requestDispatched || error?.outcomeUnknown === true || ambiguousHttpOutcome) {
+  return error?.outcomeUnknown === true ||
+    (Number.isInteger(status) && (status === 408 || status === 409 || status >= 500))
+}
+
+function isDefiniteBinanceFilterRejection({ error } = {}) {
+  return error?.code === -1013 &&
+    typeof error.message === "string" &&
+    error.message.startsWith("Filter failure:")
+}
+
+function isDefiniteBinancePostOnlyRejection({ error, order } = {}) {
+  return order?.type === "LIMIT_MAKER" &&
+    error?.code === -2010 &&
+    error.message === "Order would immediately match and take."
+}
+
+function resolveBinanceOrderSubmissionErrorCode({ error, order, requestDispatched }) {
+  if (!requestDispatched || hasAmbiguousOrderSubmissionOutcome({ error })) {
     return undefined
   }
-  if (error?.code === -1013 &&
-      typeof error.message === "string" &&
-      error.message.startsWith("Filter failure:")) {
+  if (isDefiniteBinanceFilterRejection({ error })) {
     return BROKER_ERROR_CODES.DEFINITE_EXCHANGE_FILTER_REJECTED
   }
-  if (order?.type === "LIMIT_MAKER" &&
-      error?.code === -2010 &&
-      error.message === "Order would immediately match and take.") {
+  if (isDefiniteBinancePostOnlyRejection({ error, order })) {
     return BROKER_ERROR_CODES.POST_ONLY_WOULD_TAKE
   }
   return undefined
