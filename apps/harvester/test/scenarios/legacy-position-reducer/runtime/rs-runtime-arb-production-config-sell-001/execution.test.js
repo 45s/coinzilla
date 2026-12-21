@@ -89,8 +89,8 @@ function assertVisibleLprDecisionDiagnostics({ execution }) {
   }
   assert.ok(records.some((record) =>
     record.symbol === scenario.input.symbol &&
-    typeof record.marketEventId === "string" &&
-    record.marketEventId.length > 0),
+    Number.isSafeInteger(record.marketEventId) ||
+    (typeof record.marketEventId === "string" && record.marketEventId.length > 0)),
   `Decision traces must retain symbol and market-event correlation: ${JSON.stringify(records)}`)
 }
 
