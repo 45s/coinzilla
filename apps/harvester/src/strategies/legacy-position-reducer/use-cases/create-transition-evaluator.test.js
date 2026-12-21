@@ -190,12 +190,13 @@ function createEvaluator({
   sellDecision = createSellDecision(),
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
+  evaluateSellDecision,
   logger,
 } = {}) {
   return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => state,
     logger,
-    evaluateSellDecision: () => sellDecision,
+    evaluateSellDecision: evaluateSellDecision ?? (() => sellDecision),
     evaluateBuyDecision: () => buyDecision,
     submitOrder: async (input) => {
       onSubmit(input)
@@ -1281,4 +1282,37 @@ test("logs malformed recovery Position accounting before failing closed", async 
     "The exact malformed recovery quantity must be logged.")
   assert.equal(transitionError.failure.name, "TypeError",
     "The original recovery accounting error must retain its native identity.")
+})
+
+test("wraps LPR SELL policy exceptions with a named error and original cause", async () => {
+  const records = []
+  const cause = new TypeError("SELL policy received invalid recovery accounting.")
+  const evaluate = createEvaluator({
+    evaluateSellDecision: () => {
+      throw cause
+    },
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  const result = await evaluate({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+    },
+  })
+
+  const transitionError = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.error")
+
+  assert.equal(result.ok, false)
+  assert.equal(transitionError.failure.name, "LegacyPositionReducerSellPolicyEvaluationError")
+  assert.equal(transitionError.failure.code, "HARVESTER_LPR_SELL_POLICY_EVALUATION_FAILED")
+  assert.equal(transitionError.failure.cause.name, "TypeError")
+  assert.equal(transitionError.failure.cause.message, cause.message)
+  assert.ok(transitionError.failure.cause.stack,
+    "The original SELL policy stack must remain available in the production trace.")
 })
