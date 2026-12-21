@@ -1035,10 +1035,15 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
       priceStepPercent: input.pairConfig?.priceStepPercent,
       investment: input.pairConfig?.investment,
       minProfit: input.pairConfig?.minProfit,
+      makerPercent: input.pairConfig?.makerPercent,
+      takerPercent: input.pairConfig?.takerPercent,
+      keepQuantity: input.pairConfig?.keepQuantity,
     },
     marketMetadata: {
       symbol: input.marketMetadata?.market?.symbol,
       marketId: input.marketMetadata?.market?.id,
+      baseAssetId: input.marketMetadata?.market?.baseAsset?.id,
+      quoteAssetId: input.marketMetadata?.market?.quoteAsset?.id,
       orderType: input.marketMetadata?.orderType,
     },
     tradingRules: createTradingRuleDiagnostics({
@@ -1051,13 +1056,18 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
     cycleState: createCycleStateDiagnostic({
       cycleState: rawSnapshot?.cycleState,
     }),
+    previousDecision: createPolicyDecisionDiagnostic({
+      decision: rawSnapshot?.previousDecision,
+    }),
     recoveryPosition: createRecoveryPositionDiagnostic({
       recoveryPosition: rawSnapshot?.recoveryPosition,
     }),
     planInput: createPlanInputDiagnostic({
       planInput: rawSnapshot?.planInput,
     }),
+    cumulativeNetSellProceeds: rawSnapshot?.cumulativeNetSellProceeds ?? null,
     pendingBuyCommitment: rawSnapshot?.pendingBuyCommitment ?? null,
+    lastBuyPrice: rawSnapshot?.lastBuyPrice ?? null,
     activeOrders: createActiveOrderDiagnostics({
       activeOrders: rawSnapshot?.activeOrders,
     }),
