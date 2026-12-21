@@ -73,15 +73,50 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     state,
     symbol,
   })
-  const reconciliationComplete =
-    hasBlockingOpenOrdersForSymbol({
-      symbol,
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    }) === false &&
-    isMarketPriceFresh(marketPrice) === true &&
-    state.requiresReconciliation !== true &&
-    state.safetyHaltRequired !== true &&
-    state.accountingFailed !== true
+  const openOrdersReconciliationResult = hasBlockingOpenOrdersForSymbol({
+    symbol,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+  const marketPriceFreshResult = isMarketPriceFresh(marketPrice)
+  const openOrdersReconciled = openOrdersReconciliationResult === false
+  const marketPriceFresh = marketPriceFreshResult === true
+  const requiresReconciliation = state.requiresReconciliation === true
+  const safetyHaltRequired = state.safetyHaltRequired === true
+  const accountingFailed = state.accountingFailed === true
+  const reconciliationBlockers = []
+
+  if (!openOrdersReconciled) {
+    reconciliationBlockers.push(
+      openOrdersReconciliationResult === true
+        ? "BLOCKING_OPEN_ORDERS"
+        : "OPEN_ORDERS_RECONCILIATION_UNKNOWN",
+    )
+  }
+  if (!marketPriceFresh) {
+    reconciliationBlockers.push(
+      marketPriceFreshResult === false
+        ? "MARKET_PRICE_STALE"
+        : "MARKET_PRICE_FRESHNESS_UNKNOWN",
+    )
+  }
+  if (requiresReconciliation) {
+    reconciliationBlockers.push("RECONCILIATION_REQUIRED")
+  }
+  if (safetyHaltRequired) {
+    reconciliationBlockers.push("SAFETY_HALT_REQUIRED")
+  }
+  if (accountingFailed) {
+    reconciliationBlockers.push("ACCOUNTING_FAILED")
+  }
+
+  const reconciliationComplete = reconciliationBlockers.length === 0
+  const readinessBlockers = []
+  if (strategyStopped) readinessBlockers.push("STRATEGY_STOPPED")
+  if (buyAdmissionBlocked) readinessBlockers.push("BUY_ADMISSION_BLOCKED")
+  if (sellAdmissionBlocked) readinessBlockers.push("SELL_ADMISSION_BLOCKED")
+  if (marketPaused) readinessBlockers.push("MARKET_PAUSED")
+  readinessBlockers.push(...reconciliationBlockers)
+
   const snapshot = legacyPositionReducerWorkflow.getTransitionSnapshot({
     marketMetadata,
     pairConfig,
@@ -92,6 +127,14 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     sellAdmissionBlocked,
     marketPaused,
     reconciliationComplete,
+    openOrdersReconciled,
+    blockingOpenOrdersPresent: openOrdersReconciliationResult === true,
+    marketPriceFresh,
+    requiresReconciliation,
+    safetyHaltRequired,
+    accountingFailed,
+    reconciliationBlockers,
+    readinessBlockers,
   })
   const portfolioReaderAvailable = typeof legacyPositionReducerWorkflow.getPortfolio === "function"
   const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"
