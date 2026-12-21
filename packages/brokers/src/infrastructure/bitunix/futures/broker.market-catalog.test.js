@@ -140,3 +140,39 @@ test("Bitunix Futures market catalog preserves an exchange symbol independent of
   assert.equal(result.data[0].baseAsset.code, "BTC", "base asset identity must come from the explicit base field")
   assert.equal(result.data[0].quoteAsset.code, "USDT", "quote asset identity must come from the explicit quote field")
 })
+
+
+test("Bitunix Futures market catalog still rejects duplicate symbols and identical assets", async () => {
+  const valid = {
+    symbol: "BTCUSDT",
+    base: "BTC",
+    quote: "USDT",
+    symbolStatus: "OPEN",
+    isApiSupported: true,
+  }
+  const invalidCatalogs = [
+    [{
+      ...valid,
+      quote: "BTC",
+    }],
+    [valid, {
+      ...valid,
+      symbolStatus: "CANCEL_ONLY",
+    }],
+  ]
+
+  for (const rows of invalidCatalogs) {
+    const broker = new Broker({
+      provider: "bitunix-futures",
+      ...credentials,
+      tradingMode: "live",
+    })
+    broker.restClient = {
+      request: async () => ({ data: rows }),
+    }
+
+    const result = await broker.getExchangeMarkets()
+
+    assert.equal(result.ok, false, "malformed asset identity and duplicate exchange symbols must fail closed")
+  }
+})
