@@ -1,4 +1,5 @@
 import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
+import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 export function createOrderActionDiagnostic({ action } = {}) {
@@ -165,7 +166,7 @@ export function createSnapshotAccountingDiagnostic({ snapshot } = {}) {
   }
 }
 
-export function createSnapshotLifecycleDiagnostic({ snapshot, hasRecoveryInventory } = {}) {
+export function createSnapshotLifecycleDiagnostic({ snapshot } = {}) {
   return {
     cycleState: createCycleStateDiagnostic({
       cycleState: snapshot?.cycleState,
@@ -191,7 +192,7 @@ export function createSnapshotOrderDiagnostic({ snapshot } = {}) {
   }
 }
 
-export function createBuyPolicyInputDiagnostic({ snapshot, input, hasRecoveryInventory } = {}) {
+export function createBuyPolicyInputDiagnostic({ snapshot, input } = {}) {
   return {
     marketPrice: createMarketPriceInputDiagnostic({
       marketPrice: input?.marketPrice,
@@ -207,7 +208,7 @@ export function createBuyPolicyInputDiagnostic({ snapshot, input, hasRecoveryInv
       marketMetadata: input?.marketMetadata,
     }),
     ...createSnapshotAccountingDiagnostic({ snapshot }),
-    ...createSnapshotLifecycleDiagnostic({ snapshot, hasRecoveryInventory }),
+    ...createSnapshotLifecycleDiagnostic({ snapshot }),
     ...createSnapshotOrderDiagnostic({ snapshot }),
   }
 }
@@ -458,7 +459,7 @@ export function createSellPolicyInputDiagnostic({ input, snapshot } = {}) {
       marketMetadata: input?.marketMetadata,
     }),
     ...createSnapshotAccountingDiagnostic({ snapshot }),
-    ...createSnapshotLifecycleDiagnostic({ snapshot, hasRecoveryInventory }),
+    ...createSnapshotLifecycleDiagnostic({ snapshot }),
     ...createSnapshotOrderDiagnostic({ snapshot }),
   }
 }
@@ -516,7 +517,7 @@ export function createTransitionSnapshotDiagnostic({ snapshot } = {}) {
   }
 }
 
-export function createRawTransitionSnapshotDiagnostic({ input, snapshot, hasRecoveryInventory } = {}) {
+export function createRawTransitionSnapshotDiagnostic({ input, snapshot } = {}) {
   return {
     marketPrice: createMarketPriceInputDiagnostic({
       marketPrice: input?.marketPrice,
@@ -532,12 +533,12 @@ export function createRawTransitionSnapshotDiagnostic({ input, snapshot, hasReco
       marketMetadata: input?.marketMetadata,
     }),
     ...createSnapshotAccountingDiagnostic({ snapshot }),
-    ...createSnapshotLifecycleDiagnostic({ snapshot, hasRecoveryInventory }),
+    ...createSnapshotLifecycleDiagnostic({ snapshot }),
     ...createSnapshotOrderDiagnostic({ snapshot }),
   }
 }
 
-export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellEligibility, hasRecoveryInventory } = {}) {
+export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellEligibility } = {}) {
   return {
     activeOrderCount: snapshot.activeOrders.length,
     cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
