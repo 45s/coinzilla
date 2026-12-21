@@ -275,7 +275,7 @@ describe('TradingComponent', () => {
   it('disables market selection when the live catalog is unavailable', async () => {
     const snapshot = {
       ...workspace,
-      data: { ...workspace.data, markets: { ok: false, data: [] } },
+      data: { ...workspace.data, markets: { ok: false, data: [{ symbol: 'UNVERIFIEDUSDT' }] } },
     };
     const fixture = await createFixture(snapshot);
     const marketSelect = fixture.nativeElement.querySelector(
