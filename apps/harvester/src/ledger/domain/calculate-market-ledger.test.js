@@ -34,6 +34,7 @@ function makeFill({
   quoteQuantity,
   commissions = [],
   accountId = "account-testnet",
+  providerType = "binance",
   executedAt,
 } = {}) {
   const price = divideDecimal({
@@ -46,7 +47,7 @@ function makeFill({
     tradeId,
     brokerOrderId: `order-${tradeId}`,
     providerInstanceId: "binance-primary",
-    providerType: "binance",
+    providerType,
     accountId,
     market,
     side,
@@ -200,6 +201,7 @@ it("calculates weighted-average cost, realized profit and remaining inventory ac
       remainingCostBasis: "225",
       averageEntryPrice: "15",
       hasActivePosition: true,
+      feesByAsset: [],
     }, "Weighted-average accounting must allocate 75 quote cost to the five-unit SELL and retain 225 quote cost for fifteen units.")
   })
 
@@ -418,4 +420,131 @@ it("rejects a same-timestamp SELL whose numeric Binance trade ID precedes the BU
     /exceeds remaining inventory/,
     "A lexically later BUY must not be moved ahead of an earlier numeric SELL when both share the same exchange millisecond.",
   )
+})
+
+
+function calculateFeeTotals() {
+  return calculateMarketLedger({
+    market,
+    fills: [
+      makeFill({
+        tradeId: "trade-1",
+        quantity: "10",
+        quoteQuantity: "100",
+        commissions: [
+          makeCommission({
+            amount: "0.25",
+            asset: baseAsset,
+          }),
+          makeCommission({
+            amount: "0.5",
+            asset: quoteAsset,
+          }),
+          makeCommission({
+            amount: "0.1",
+            asset: thirdAsset,
+            quoteValueAmount: "2",
+          }),
+        ],
+      }),
+      makeFill({
+        tradeId: "trade-2",
+        side: "SELL",
+        quantity: "1",
+        quoteQuantity: "12",
+        commissions: [
+          makeCommission({
+            amount: "0.05",
+            asset: thirdAsset,
+            quoteValueAmount: "1",
+          }),
+        ],
+      }),
+    ],
+  })
+}
+
+it("preserves exact cumulative commission totals by asset in a compact market summary", () => {
+  const summary = calculateFeeTotals()
+
+  assert.deepEqual(summary.feesByAsset, [
+    {
+      assetId: "asset:BNB",
+      assetCode: "BNB",
+      amount: "0.15",
+      quoteValueAmount: "3",
+      valuationStatus: "complete",
+    },
+    {
+      assetId: "asset:DOGE",
+      assetCode: "DOGE",
+      amount: "0.25",
+      quoteValueAmount: null,
+      valuationStatus: "not_required",
+    },
+    {
+      assetId: "asset:USDT",
+      assetCode: "USDT",
+      amount: "0.5",
+      quoteValueAmount: "0.5",
+      valuationStatus: "complete",
+    },
+  ], "Compact market summaries must retain exact per-asset fee totals and distinguish inventory fees from quote-valued fees.")
+})
+
+
+it("orders same-timestamp numeric trade IDs consistently for every provider", () => {
+  const summary = calculateMarketLedger({
+    market,
+    fills: [
+      makeFill({
+        tradeId: "9",
+        providerType: "provider-test",
+        quantity: "1",
+        quoteQuantity: "10",
+        executedAt: 100,
+      }),
+      makeFill({
+        tradeId: "10",
+        providerType: "provider-test",
+        side: "SELL",
+        quantity: "1",
+        quoteQuantity: "12",
+        executedAt: 100,
+      }),
+    ],
+  })
+
+  assert.equal(summary.remainingQuantity, "0",
+    "Same-millisecond fills must use the canonical numeric trade sequence independently of provider identity.")
+  assert.equal(summary.realizedProfitLoss, "2",
+    "Provider-neutral numeric trade ordering must preserve the correct realized profit.")
+})
+
+it("preserves broker page order for same-timestamp opaque trade IDs", () => {
+  const summary = calculateMarketLedger({
+    market,
+    fills: [
+      makeFill({
+        tradeId: "z-buy",
+        providerType: "provider-test",
+        quantity: "1",
+        quoteQuantity: "10",
+        executedAt: 100,
+      }),
+      makeFill({
+        tradeId: "a-sell",
+        providerType: "provider-test",
+        side: "SELL",
+        quantity: "1",
+        quoteQuantity: "12",
+        executedAt: 100,
+      }),
+    ],
+  })
+
+  assert.equal(summary.remainingQuantity, "0",
+    "When provider trade IDs are opaque, stable sorting must preserve the broker's page order instead of guessing from lexical identity.")
+  assert.equal(summary.realizedProfitLoss, "2",
+    "Opaque same-timestamp IDs must not reorder valid broker-reported execution history.")
 })

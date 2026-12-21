@@ -16,6 +16,7 @@ const API_PREFIX = "/api/v1/trading"
 const METADATA_ROUTE = `${API_PREFIX}/metadata`
 const LEDGER_ROUTE = `${API_PREFIX}/ledger`
 const LEDGER_SYNC_ROUTE = `${LEDGER_ROUTE}/sync`
+const LEDGER_REBUILD_ROUTE = `${LEDGER_ROUTE}/rebuild`
 const LEDGER_SYNC_STATUS_ROUTE = `${LEDGER_ROUTE}/sync-status`
 const LEDGER_STORAGE_STATUS_ROUTE = `${LEDGER_ROUTE}/storage-status`
 const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
@@ -538,12 +539,12 @@ function handleRequestPreconditions({ request,
     return true
   }
   if (request.method !== "GET"
-    && !(request.method === "POST" && pathname === LEDGER_SYNC_ROUTE)) {
+    && !(request.method === "POST" && [LEDGER_SYNC_ROUTE, LEDGER_REBUILD_ROUTE].includes(pathname))) {
     sendApiError({
       response,
       status: 405,
       code: "HARVESTER_TRADING_HISTORY_METHOD_NOT_ALLOWED",
-      message: "Only GET requests and the Ledger synchronization POST are supported.",
+      message: "Only GET requests and the Ledger synchronization/rebuild POST operations are supported.",
     })
     return true
   }
@@ -644,6 +645,9 @@ function resolveLedgerRoute({ request,
   if (url.pathname === LEDGER_SYNC_ROUTE && request.method === "POST") {
     return "synchronize"
   }
+  if (url.pathname === LEDGER_REBUILD_ROUTE && request.method === "POST") {
+    return "rebuild"
+  }
   if (url.pathname === LEDGER_SYNC_STATUS_ROUTE && request.method === "GET") {
     return "status"
   }
@@ -658,7 +662,7 @@ async function executeLedgerStorageStatus({ ledger } = {}) {
     return ledger.getStorageStatus()
   }
   const configured = ledger?.available === false
-    && ledger.code !== "LEDGER_MONGODB_NOT_CONFIGURED"
+    && !["LEDGER_STORES_DISABLED", "LEDGER_MONGODB_NOT_CONFIGURED"].includes(ledger.code)
   return {
     state: configured ? "unavailable" : "not_configured",
     configured,
@@ -666,7 +670,7 @@ async function executeLedgerStorageStatus({ ledger } = {}) {
     checkedAt: new Date().toISOString(),
     latencyMs: null,
     collections: null,
-    errorCode: ledger?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
+    errorCode: ledger?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
   }
 }
 
@@ -677,6 +681,9 @@ async function executeLedgerRoute({ route,
   }
   if (route === "synchronize") {
     return ledger.startSynchronization()
+  }
+  if (route === "rebuild") {
+    return ledger.startSynchronization({ rebuild: true })
   }
   if (route === "storage-status") {
     return executeLedgerStorageStatus({ ledger })
@@ -700,8 +707,8 @@ async function handleLedgerRequest({ request,
     sendApiError({
       response,
       status: 503,
-      code: ledger?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
-      message: "Ledger execution history is unavailable because MongoDB persistence is not ready.",
+      code: ledger?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
+      message: "Ledger history is unavailable because no enabled SQLite or MongoDB store is ready.",
     })
     return true
   }
@@ -712,7 +719,7 @@ async function handleLedgerRequest({ request,
     })
     sendJson({
       response,
-      status: route === "synchronize" ? 202 : 200,
+      status: ["synchronize", "rebuild"].includes(route) ? 202 : 200,
       body: {
         ok: true,
         data,

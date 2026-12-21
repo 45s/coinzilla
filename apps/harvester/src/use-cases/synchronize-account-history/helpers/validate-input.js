@@ -10,9 +10,10 @@ function requireIdentifier({ value, field }) {
 }
 
 function validateBroker({ broker } = {}) {
-  if (typeof broker?.getCanonicalOrderHistory !== "function" ||
-      typeof broker?.getFills !== "function") {
-    throw new TypeError("Account history synchronization requires canonical order and fill history methods")
+  if (typeof broker?.getCanonicalOrderHistory !== "function"
+    || typeof broker?.getCanonicalOrder !== "function"
+    || typeof broker?.getFills !== "function") {
+    throw new TypeError("Account history synchronization requires canonical order history, canonical order lookup and fill-history readers")
   }
 }
 
@@ -27,12 +28,10 @@ function validateSymbols({ symbols } = {}) {
 }
 
 function validateProviderIdentity({ providerIdentity } = {}) {
-  if (providerIdentity?.providerType !== "binance") {
-    throw new TypeError("Account history synchronization currently supports Binance only")
-  }
+  const identity = providerIdentity ?? {}
   for (const field of ["providerInstanceId", "providerType", "accountId"]) {
     requireIdentifier({
-      value: providerIdentity[field],
+      value: identity[field],
       field,
     })
   }
@@ -41,11 +40,15 @@ function validateProviderIdentity({ providerIdentity } = {}) {
 function hasOrderRepository({ orderRepository } = {}) {
   return typeof orderRepository?.upsertHistorical === "function" &&
     typeof orderRepository?.findByExchangeOrderIdentity === "function" &&
-    typeof orderRepository?.getOldestPendingOrderId === "function"
+    typeof orderRepository?.getOldestPendingOrderId === "function" &&
+    typeof orderRepository?.listPendingOrders === "function" &&
+    typeof orderRepository?.applyFillPage === "function" &&
+    typeof orderRepository?.canRemoveReconciledTerminalOrder === "function" &&
+    typeof orderRepository?.removeReconciledTerminalOrder === "function"
 }
 
 function hasFillRepository({ fillRepository } = {}) {
-  return typeof fillRepository?.upsert === "function"
+  return typeof fillRepository?.upsertPage === "function"
 }
 
 function hasCursorRepository({ cursorRepository } = {}) {
@@ -75,9 +78,18 @@ function validatePagination({ limit, requestDelayMs, sleep, now } = {}) {
 }
 
 export function validateOptions(input) {
+  if (input.forceRebuild !== undefined && typeof input.forceRebuild !== "boolean") {
+    throw new TypeError("Account history forceRebuild must be a boolean")
+  }
+  if (input.skipOpenOrdersSnapshot !== undefined && typeof input.skipOpenOrdersSnapshot !== "boolean") {
+    throw new TypeError("Account history skipOpenOrdersSnapshot must be a boolean")
+  }
   validateBroker(input)
   validateSymbols(input)
   validateProviderIdentity(input)
+  if (typeof input.getMarketMetadata !== "function") {
+    throw new TypeError("Account history synchronization requires canonical market metadata for every configured symbol")
+  }
   if (!["testnet", "live"].includes(input.environment)) {
     throw new TypeError("Account history synchronization environment must be testnet or live")
   }
@@ -88,11 +100,11 @@ export function validateOptions(input) {
 export function requireNumericCursor({ value, field, symbol }) {
   const text = String(value)
   if (!/^\d+$/.test(text)) {
-    throw new TypeError(`Binance ${field} is invalid for ${symbol}`)
+    throw new TypeError(`Broker ${field} is invalid for ${symbol}`)
   }
   const cursor = Number(text)
   if (!Number.isSafeInteger(cursor) || cursor < 0) {
-    throw new RangeError(`Binance ${field} exceeds the safe pagination range for ${symbol}`)
+    throw new RangeError(`Broker ${field} exceeds the safe pagination range for ${symbol}`)
   }
   return cursor
 }
@@ -103,12 +115,12 @@ export function validatePage({ result, symbol, limit, historyType }) {
     const details = providerErrors.map((error) => error?.message ?? String(error)).join("; ")
     const [providerError] = providerErrors
     throw new Error(
-      `Unable to fetch Binance ${historyType} history for ${symbol}${details ? `: ${details}` : ""}`,
+      `Unable to fetch broker ${historyType} history for ${symbol}${details ? `: ${details}` : ""}`,
       { cause: providerError },
     )
   }
   if (result.data.length > limit) {
-    throw new Error(`Binance ${historyType} history exceeded the requested page size for ${symbol}`)
+    throw new Error(`Broker ${historyType} history exceeded the requested page size for ${symbol}`)
   }
   return result.data
 }

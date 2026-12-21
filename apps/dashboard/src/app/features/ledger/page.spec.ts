@@ -106,49 +106,68 @@ function createSnapshot() {
         valuationStatus: 'available' as const,
       },
     ],
-    executions: [{
-      id: 'execution-1',
-      environment: 'testnet',
-      ...scope,
-      marketId: 'binance:DOGEUSDT',
-      market: {
-        id: 'binance:DOGEUSDT',
-        venue: 'binance',
-        symbol: 'DOGEUSDT',
-        baseAsset: { id: 'asset:DOGE', code: 'DOGE' },
-        quoteAsset: { id: 'asset:USDT', code: 'USDT' },
-      },
-      symbol: 'DOGEUSDT',
-      tradeId: 'trade-1',
-      brokerOrderId: 'order-1',
-      clientOrderId: null,
-      side: 'BUY' as const,
-      price: { amount: '10.00000000', asset: { id: 'asset:USDT', code: 'USDT' } },
-      quantity: { amount: '2.00000000', asset: { id: 'asset:DOGE', code: 'DOGE' } },
-      quoteQuantity: { amount: '20.00000000', asset: { id: 'asset:USDT', code: 'USDT' } },
-      liquidityRole: null,
-      commissionStatus: 'COMPLETE',
-      executedAt: 1_795_000_000_000,
-      commissions: [],
-    }],
+    executions: [],
+    /* Legacy per-fill records are intentionally absent from compact Ledger snapshots. */
+
     syncStatuses: [],
   };
 }
 
 
-function flushStorageStatus(http: HttpTestingController, state: 'connected' | 'not_configured' | 'unavailable' = 'connected', hasExecutions = true): void {
+async function expectRequestEventually(http: HttpTestingController, url: string) {
+  let request: ReturnType<HttpTestingController['expectOne']> | undefined;
+  await vi.waitFor(() => {
+    request = http.expectOne(url);
+  });
+  return request!;
+}
+
+function flushStorageStatus(http: HttpTestingController, state: 'connected' | 'not_configured' | 'unavailable' = 'connected', hasPositions = true): void {
+  const checkedAt = '2026-11-30T10:00:00.000Z';
+  const collections = {
+    positions: hasPositions,
+    orders: true,
+    positionRebuilds: true,
+    syncCursors: true,
+    syncStatuses: true,
+  };
+  const createStoreStatus = ({
+    provider,
+    storeState,
+    databaseName,
+  }: {
+    readonly provider: 'mongodb' | 'sqlite';
+    readonly storeState: 'connected' | 'not_configured' | 'unavailable';
+    readonly databaseName: string;
+  }) => ({
+    state: storeState,
+    configured: storeState !== 'not_configured',
+    provider,
+    databaseName: storeState === 'not_configured' ? null : databaseName,
+    checkedAt,
+    latencyMs: storeState === 'connected' ? 8 : null,
+    collections: storeState === 'connected' ? collections : null,
+    errorCode: storeState === 'connected' ? null : 'LEDGER_STORE_NOT_CONFIGURED',
+  });
   http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/storage-status').flush({
     ok: true,
     data: {
       state,
-      configured: state !== 'not_configured',
-      databaseName: state === 'not_configured' ? null : 'coinzilla_ledger',
-      checkedAt: '2026-11-30T10:00:00.000Z',
-      latencyMs: state === 'connected' ? 8 : null,
-      collections: state === 'connected'
-        ? { executions: hasExecutions, orders: true, syncCursors: true, syncStatuses: true }
-        : null,
-      errorCode: state === 'connected' ? null : 'LEDGER_MONGODB_NOT_CONFIGURED',
+      stores: {
+        mongodb: createStoreStatus({
+          provider: 'mongodb',
+          storeState: state,
+          databaseName: 'coinzilla_ledger',
+        }),
+        sqlite: createStoreStatus({
+          provider: 'sqlite',
+          storeState: 'connected',
+          databaseName: 'harvester.db',
+        }),
+      },
+      configuredStoreCount: state === 'not_configured' ? 1 : 2,
+      connectedStoreCount: state === 'connected' ? 2 : 1,
+      checkedAt,
     },
   });
 }
@@ -172,19 +191,22 @@ describe('LedgerComponent', () => {
   });
 
   afterEach(() => {
-    fixture.destroy();
+    fixture?.destroy();
     vi.useRealTimers();
-    http.verify();
-    TestBed.resetTestingModule();
+    try {
+      http?.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
-  it('renders persisted market accounting, active positions and execution history', async () => {
+  it('renders compact broker-history projections, active positions and database health', async () => {
     fixture.detectChanges();
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
       ok: true,
       data: createSnapshot(),
     });
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({
       ok: true,
       data: [{
         environment: 'testnet',
@@ -203,7 +225,7 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('5.000 USDT');
     expect(rendered).toContain('1.000 DOGE');
     expect(rendered).toContain('20.000 USDT');
-    expect(rendered).toContain('COMPLETE');
+    expect(rendered).not.toContain('trade-1');
     const openPositionsSection = Array.from(root.querySelectorAll('.ledger-panel'))
       .find((panel) => panel.querySelector('h2')?.textContent?.includes('Open positions'));
     expect(openPositionsSection?.textContent, 'Open positions must expose a broker column.').toContain('Broker');
@@ -212,11 +234,13 @@ describe('LedgerComponent', () => {
     const openPositionRows = Array.from(openPositionsSection?.querySelectorAll('tbody tr') ?? []);
     expect(openPositionRows[0]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'The Binance broker column must align with the Binance position row.').toBe('Binance');
     expect(openPositionRows[1]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'The Bitunix broker column must align with the Bitunix position row.').toBe('Bitunix');
-    expect(rendered).toContain('MongoDB storage');
+    expect(rendered).toContain('Database health');
+    expect(rendered).toContain('MongoDB Ledger');
+    expect(rendered).toContain('SQLite Trading History');
     expect(rendered).toContain('Connected');
-    expect(rendered).toContain('Total executions');
-    expect(rendered).toContain('BUY executions');
-    expect(rendered).toContain('SELL executions');
+    expect(rendered).toContain('Markets with history');
+    expect(rendered).toContain('Open positions');
+    expect(rendered).toContain('Pending / unresolved orders');
     expect(rendered).not.toContain('DEMO');
 
     const marketSummaryRow = root.querySelector('.ledger-table tbody tr');
@@ -238,13 +262,83 @@ describe('LedgerComponent', () => {
   });
 
 
-  it('separates persisted MongoDB positions from Binance execution-derived positions', async () => {
+  it('starts a full broker-history rebuild through the same guarded Dashboard workflow', async () => {
     fixture.detectChanges();
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
       ok: true,
       data: createSnapshot(),
     });
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({
+      ok: true,
+      data: [{
+        environment: 'testnet',
+        providerIdentity: scope,
+        status: null,
+      }],
+    });
+    flushStorageStatus(http);
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
+    fixture.detectChanges();
+
+    const rebuildButton = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find((button: HTMLButtonElement) => button.textContent?.trim() === 'Rebuild history') as HTMLButtonElement;
+    expect(rebuildButton.disabled).toBe(false);
+    rebuildButton.click();
+    fixture.detectChanges();
+
+    const rebuildRequest = (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/rebuild'));
+    expect(rebuildRequest.request.method).toBe('POST');
+    rebuildRequest.flush({
+      ok: true,
+      data: [{
+        status: 'running',
+        runId: 'rebuild-run-1',
+        environment: 'testnet',
+        providerIdentity: scope,
+      }],
+    });
+
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
+      ok: true,
+      data: createSnapshot(),
+    });
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({
+      ok: true,
+      data: [{
+        environment: 'testnet',
+        providerIdentity: scope,
+        status: {
+          runId: 'rebuild-run-1',
+          status: 'running',
+          startedAt: '2026-12-19T00:00:00.000Z',
+          completedAt: null,
+          marketsAttempted: [],
+          marketsQueried: [],
+          marketsFailed: [],
+          ordersObserved: 0,
+          fillsObserved: 0,
+          fillsPersisted: 0,
+          executionsInserted: 0,
+          executionsDuplicate: 0,
+          currentMarket: null,
+          lastPersistedTradeId: null,
+          lastExecutedAt: null,
+          lastSuccessfulSyncAt: null,
+          errorCode: null,
+        },
+      }],
+    });
+    flushStorageStatus(http);
+    await vi.waitFor(() => expect(fixture.componentInstance.state().synchronizing).toBe(false));
+  });
+
+  it('separates persisted MongoDB positions from Binance execution-derived positions', async () => {
+    fixture.detectChanges();
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
+      ok: true,
+      data: createSnapshot(),
+    });
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({
       ok: true,
       data: [{ environment: 'testnet', providerIdentity: scope, status: null }],
     });
@@ -254,7 +348,7 @@ describe('LedgerComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     const mongoTab = Array.from(root.querySelectorAll('[role="tab"]'))
-      .find((tab) => tab.textContent?.includes('MongoDB Positions')) as HTMLButtonElement;
+      .find((tab) => tab.textContent?.includes('Ledger Positions')) as HTMLButtonElement;
     const binanceTab = Array.from(root.querySelectorAll('[role="tab"]'))
       .find((tab) => tab.textContent?.trim() === 'Binance') as HTMLButtonElement;
 
@@ -265,7 +359,7 @@ describe('LedgerComponent', () => {
 
     binanceTab.click();
     fixture.detectChanges();
-    const positionsRequest = http.expectOne('http://127.0.0.1:4201/api/v1/exchanges/accounts/binance-primary/positions');
+    const positionsRequest = (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/exchanges/accounts/binance-primary/positions'));
     positionsRequest.flush({
       ok: true,
       data: {
@@ -403,11 +497,11 @@ describe('LedgerComponent', () => {
 
   it('starts a one-shot sync and displays the returned account status', async () => {
     fixture.detectChanges();
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
       ok: true,
       data: createSnapshot(),
     });
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({
       ok: true,
       data: [{
         environment: 'testnet',
@@ -425,7 +519,7 @@ describe('LedgerComponent', () => {
     syncButton.click();
     fixture.detectChanges();
 
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync')).flush({
       ok: true,
       data: [{
         status: 'running',
@@ -435,11 +529,11 @@ describe('LedgerComponent', () => {
       }],
     });
     await vi.waitFor(() => expect(fixture.componentInstance.state().syncResults).toHaveLength(1));
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
       ok: true,
       data: createSnapshot(),
     });
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({
       ok: true,
       data: [{
         environment: 'testnet',
@@ -470,7 +564,7 @@ describe('LedgerComponent', () => {
 
   it('shows unavailable API state instead of fabricated zero records', async () => {
     fixture.detectChanges();
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
       ok: false,
       error: {
         code: 'LEDGER_MONGODB_UNAVAILABLE',
@@ -480,7 +574,7 @@ describe('LedgerComponent', () => {
       status: 503,
       statusText: 'Service Unavailable',
     });
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({
       ok: true,
       data: [],
     });
@@ -490,7 +584,7 @@ describe('LedgerComponent', () => {
 
     const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(rendered).toContain('Ledger is unavailable');
-    expect(rendered).toContain('MongoDB storage');
+    expect(rendered).toContain('Database health');
     expect(rendered).toContain('Connected');
     expect(rendered).not.toContain('Markets tracked');
   });
@@ -510,18 +604,21 @@ describe('Ledger empty MongoDB state', () => {
   });
 
   afterEach(() => {
-    fixture.destroy();
-    http.verify();
-    TestBed.resetTestingModule();
+    fixture?.destroy();
+    try {
+      http?.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   it('shows actionable and sanitized MongoDB initialization diagnostics', async () => {
     fixture.detectChanges();
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
       ok: true,
       data: { marketSummaries: [], positions: [], executions: [], syncStatuses: [] },
     });
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({ ok: true, data: [] });
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({ ok: true, data: [] });
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/storage-status').flush({
       ok: true,
       data: {
@@ -542,13 +639,53 @@ describe('Ledger empty MongoDB state', () => {
             message: 'Authentication rejected',
           }],
         },
+        stores: {
+          mongodb: {
+            state: 'initialization_failed',
+            configured: true,
+            provider: 'mongodb',
+            databaseName: 'coinzilla_ledger',
+            checkedAt: '2026-11-30T10:00:00.000Z',
+            latencyMs: null,
+            collections: null,
+            errorCode: 'LEDGER_MONGODB_INITIALIZATION_FAILED',
+            failedOperation: 'initialize',
+            diagnostic: {
+              errorName: 'DatabaseProviderError',
+              errorCode: 'MONGO_UNAVAILABLE',
+              causeChain: [{
+                name: 'MongoServerError',
+                code: 'AuthenticationFailed',
+                message: 'Authentication rejected',
+              }],
+            },
+          },
+          sqlite: {
+            state: 'connected',
+            configured: true,
+            provider: 'sqlite',
+            databaseName: 'harvester.db',
+            checkedAt: '2026-11-30T10:00:00.000Z',
+            latencyMs: 8,
+            collections: {
+              positions: true,
+              orders: true,
+              positionRebuilds: true,
+              syncCursors: true,
+              syncStatuses: true,
+            },
+            errorCode: null,
+          },
+        },
+        configuredStoreCount: 2,
+        connectedStoreCount: 1,
       },
     });
     await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
     const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(rendered).toContain('MongoDB is unavailable');
+    expect(rendered).toContain('MongoDB Ledger is unavailable');
     expect(rendered).toContain('operation: initialize');
     expect(rendered).toContain('MONGO_UNAVAILABLE');
     expect(rendered).toContain('AuthenticationFailed');
@@ -557,28 +694,28 @@ describe('Ledger empty MongoDB state', () => {
 
   it('distinguishes a connected empty database from an unavailable database', async () => {
     fixture.detectChanges();
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
       ok: true,
       data: { marketSummaries: [], positions: [], executions: [], syncStatuses: [] },
     });
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({ ok: true, data: [] });
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({ ok: true, data: [] });
     flushStorageStatus(http, 'connected', false);
     await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
     const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(rendered).toContain('Connected');
-    expect(rendered).toContain('no executions have been recorded yet');
+    expect(rendered).toContain('No broker-confirmed fills are available in the configured history window.');
     expect(rendered).toContain('Sync history');
   });
 
   it('renders startup synchronization progress and the last durable execution checkpoint', async () => {
     fixture.detectChanges();
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger')).flush({
       ok: true,
       data: createSnapshot(),
     });
-    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+    (await expectRequestEventually(http, 'http://127.0.0.1:4201/api/v1/trading/ledger/sync-status')).flush({
       ok: true,
       data: [{
         environment: 'testnet',

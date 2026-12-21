@@ -2,6 +2,10 @@ const METHODS = Object.freeze([
   "upsertHistorical",
   "findByExchangeOrderIdentity",
   "getOldestPendingOrderId",
+  "listPendingOrders",
+  "applyFillPage",
+  "canRemoveReconciledTerminalOrder",
+  "removeReconciledTerminalOrder",
 ])
 
 /**

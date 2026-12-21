@@ -29,7 +29,17 @@ function createApiResources({ enabled, database } = {}) {
         tradingHistoryApi: {
           enabled,
         },
+        localTradingHistory: {
+          enabled: true,
+        },
+        ledger: {
+          enabled: true,
+        },
       },
+    },
+    persistenceConfig: {
+      ledger: { enabled: true },
+      tradingHistory: { enabled: true },
     },
     orderHistoryPersistence: {
       relationalDatabase: database,
@@ -139,6 +149,7 @@ test("starts the API with injected account readers and logs its bound address", 
   assert.equal(fixture.startedInputs[0].exchangeAccounts, exchangeAccounts, "The API must receive account-scoped readers")
   assert.equal(fixture.startedInputs[0].subscribeExchangeAccountUpdates, subscribeExchangeAccountUpdates, "The API must receive the account update subscription")
   assert.equal(fixture.startedInputs[0].operator, "operator", "The API must receive the current runtime operator")
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["mongodb", "sqlite"], "Both explicitly enabled history stores must be required by the shared sync workflow.")
   assert.equal(fixture.logs.info[0].port, 8787, "The API startup log must expose the bound port")
 })
 
@@ -182,4 +193,59 @@ test("contains API startup failure and closes its ledger persistence", async () 
     "API_BIND_FAILED",
     "The non-blocking API failure log must preserve its stable error code",
   )
+})
+
+test("passes only the explicitly enabled independent Ledger stores to the API", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.appConfig.components.localTradingHistory.enabled = false
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: fixture.prepareLedgerPersistence,
+  })
+
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["mongodb"])
+})
+
+test("respects the effective SQLite persistence override without disabling MongoDB Ledger", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.persistenceConfig.tradingHistory.enabled = false
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: fixture.prepareLedgerPersistence,
+  })
+
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["mongodb"])
+})
+
+test("respects the effective MongoDB persistence override without disabling SQLite Trading History", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.persistenceConfig.ledger.enabled = false
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: fixture.prepareLedgerPersistence,
+  })
+
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["sqlite"])
+})
+
+
+test("does not initialize MongoDB when only local SQLite Trading History is enabled", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.appConfig.components.ledger.enabled = false
+  fixture.resources.persistenceConfig.ledger.enabled = false
+  let ledgerPreparationCount = 0
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: async () => {
+      ledgerPreparationCount += 1
+      throw new Error("MongoDB must remain disabled for a SQLite-only configuration")
+    },
+  })
+
+  assert.equal(ledgerPreparationCount, 0)
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["sqlite"])
 })
