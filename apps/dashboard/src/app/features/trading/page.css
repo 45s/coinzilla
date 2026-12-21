@@ -113,12 +113,15 @@
   min-width: 0;
 }
 
-.selectors select {
+.selectors select,
+.selectors input {
   width: 100%;
   box-sizing: border-box;
 }
 
 .selectors span,
+.selectors .market-count,
+.selectors .market-empty,
 .hint {
   color: var(--muted);
   font-size: 10px;
