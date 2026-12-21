@@ -983,7 +983,6 @@ test("latches unresolved SELL submission when the failure callback throws", asyn
   assert.equal(unresolved.length, 1, "An unknown broker outcome must still invoke the durable unresolved STOP.")
 })
 
-
 test("promotes durable LPR SELL submission traces to WARN when DEBUG_LPR_SELL_ORDER is enabled", async () => {
   const debugRecords = []
   const warningRecords = []
