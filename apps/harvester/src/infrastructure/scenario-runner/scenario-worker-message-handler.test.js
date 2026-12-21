@@ -123,7 +123,8 @@ test("worker handler preserves typed runtime failure diagnostics across IPC", as
 test("worker flushes each IPC message before disconnecting", async () => {
   const sent = []
   const processLike = new EventEmitter()
-  processLike.send = (message, sendHandle, options, callback) => {
+  processLike.send = (...args) => {
+    const [message, , , callback] = args
     setImmediate(() => {
       sent.push(message)
       callback()
