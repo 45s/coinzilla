@@ -260,6 +260,13 @@ test("retains safe LPR policy explanations and original failure causes", () => {
     },
   })
 
+  assert.equal(sanitized.failure.cause.name, "TypeError",
+    "Native Error names inherited from the Error prototype must remain visible.")
+  assert.equal(sanitized.failure.cause.message, "Cannot read properties of undefined (reading 'filter')")
+  assert.equal(typeof sanitized.failure.cause.stack, "string",
+    "A safe original TypeError stack must remain available for final diagnosis.")
+  delete sanitized.failure.cause.stack
+
   assert.deepEqual(sanitized, {
     message: "LPR_ORDER_TRACE buy_decision.output",
     buyDecision: {
