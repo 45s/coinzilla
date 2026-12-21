@@ -259,14 +259,6 @@ function createSellPairConfigDiagnostic({ pairConfig } = {}) {
   }
 }
 
-function createSellLegacyPositionDiagnostic({ pairConfig } = {}) {
-  const legacyPosition = pairConfig?.legacyPosition ?? {}
-  return {
-    invested: legacyPosition.invested,
-    quantity: legacyPosition.quantity,
-  }
-}
-
 export function createSellPolicyInputDiagnostic({ input, snapshot } = {}) {
   return {
     marketPrice: createMarketPriceInputDiagnostic({
