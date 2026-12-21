@@ -20,6 +20,6 @@ export const scenario = makeCase({
       "silently treat the unverified remainder as available base",
     ],
     implementation: [custodySource, allocatorSource],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-007-a-sell-larger-than-verified-spot-quantity-is-blocked-w/execution.test.js",
+      caseTestFile: "apps/harvester/test/scenarios/legacy-position-reducer/authorization-custody/rs-001-007-a-sell-larger-than-verified-spot-quantity-is-blocked-w/execution.test.js",
     caseTestTitle: "RS-001-007 executes its canonical authorization/custody business contract through HSR",
 })
