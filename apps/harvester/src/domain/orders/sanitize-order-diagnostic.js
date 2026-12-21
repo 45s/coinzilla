@@ -57,7 +57,7 @@ const OBJECT_FIELDS = {
   pairConfig: [
     "minProfit", "orderQuantity", "sellQuantity", "priceStepPercent", "investment",
     "makerPercent", "takerPercent", "keepQuantity", "externalOrdersPolicy",
-    "enableVolatilityProtection",
+    "externalOrdersPolicyConfigured", "enableVolatilityProtection",
   ],
   legacyPosition: ["invested", "quantity"],
   marketMetadata: [
