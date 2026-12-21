@@ -23,7 +23,6 @@ import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { createOperationalStateCallbacks } from "../harvester-runtime-setup.js"
-import { isLegacyPositionReducerStrategyId } from "../../shared/domain/strategy-ids.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
@@ -95,59 +94,16 @@ const PROCESS_AND_SAFETY_FACT_TYPES = new Set([
   "SAFETY_BLOCKER_RESOLVED",
 ])
 
-const LEGACY_POSITION_REDUCER_FACT_TYPES = new Set([
-  "ORDER_SUBMISSION_INTENT",
-  "ORDER_SUBMISSION_OUTCOME",
-  "ORDER_CANCELLATION_INTENT",
-  "ORDER_CANCELLATION_OUTCOME",
-  "EXECUTION_FILL_APPLIED",
-  "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
-  "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
-  "STRATEGY_MARKET_PAUSED",
-  "STRATEGY_MARKET_RESUMED",
-])
-
 /**
- * Keep only process-boundary safety facts and the independent LPR state when
- * Conservative process-restart recovery is disabled. Historical CG orders,
- * fills and recovery-cycle outcomes must not be projected by this switch.
+ * Keep only process-boundary and safety facts when process-restart recovery is
+ * disabled. No previous-session strategy orders, fills, accounting, pauses or
+ * recovery outcomes participate in the new process session.
  *
  * @param {object[]} records Verified Operational State Store records.
- * @returns {object[]} Records required for process boundaries, account safety and LPR STOP/accounting.
+ * @returns {object[]} Process-boundary and safety facts only.
  */
 export function selectOperationalStateFactsWhenRecoveryDisabled(records) {
-  const legacyPositionReducerOrderIds = new Set(records
-    .filter((record) =>
-      record.factType === "ORDER_SUBMISSION_INTENT" &&
-      isLegacyPositionReducerStrategyId(record.data?.strategyId)
-    )
-    .map((record) => record.data.clientOrderId)
-    .filter((clientOrderId) => typeof clientOrderId === "string" && clientOrderId.length > 0))
-
-  return records.filter((record) => {
-    if (PROCESS_AND_SAFETY_FACT_TYPES.has(record.factType)) {
-      return true
-    }
-    if (!LEGACY_POSITION_REDUCER_FACT_TYPES.has(record.factType)) {
-      return false
-    }
-    if (
-      record.factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED" ||
-      record.factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
-    ) {
-      return true
-    }
-    if (
-      record.factType === "STRATEGY_MARKET_PAUSED" ||
-      record.factType === "STRATEGY_MARKET_RESUMED"
-    ) {
-      return isLegacyPositionReducerStrategyId(record.data?.strategyId)
-    }
-    if (record.factType === "ORDER_SUBMISSION_INTENT") {
-      return isLegacyPositionReducerStrategyId(record.data?.strategyId)
-    }
-    return legacyPositionReducerOrderIds.has(record.data?.clientOrderId)
-  })
+  return records.filter((record) => PROCESS_AND_SAFETY_FACT_TYPES.has(record.factType))
 }
 
 async function readVerifiedOperationalStateHistory({ operationalStateStore, recoveryCyclesEnabled = true } = {}) {
@@ -302,9 +258,8 @@ export async function verifyOperationalStateStore({ operationalStateStore,
     operationalStateStore,
     recoveryCyclesEnabled: false,
   })
-  // Conservative order/fill/recovery history is not projected while this
-  // component is disabled. Keep only process boundaries, account safety and
-  // independent LPR state so those safeguards remain fail-closed.
+  // Process-restart recovery is disabled: no previous-session strategy state
+  // is projected. Generic account safety blockers remain fail-closed.
   assertNoUnresolvedAccountSafetyBlockers({ projection: history.projection })
   return {
     previousProcessStarted: history.records.some((record) => record.factType === "PROCESS_STARTED"),
