@@ -1083,6 +1083,7 @@ function createHarvesterStartupOptions({
     env: {
       NODE_ENV: "test",
       TRADING_MODE: "testnet",
+      DEBUG_LPR_SELL_ORDER: "enabled",
     },
     providerIdentity,
     brokerAdapterFactory: async () => broker,
