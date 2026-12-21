@@ -202,12 +202,194 @@ function createLprCoverageHarness({
     dependencies,
   })
   return {
+    dependencies,
     reconcileCalls,
     refreshCalls,
     state,
     workflow,
   }
 }
+
+nodeTest("uses current market metadata when the LPR-specific metadata reader is absent", async () => {
+  const harness = createLprCoverageHarness()
+  harness.dependencies.getLegacyPositionReducerMarketMetadata = undefined
+  harness.dependencies.getCurrentMarketMetadata = () => ({
+    market: { id: "market-ada", symbol: "ADAUSDT" },
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+})
+
+nodeTest("fails closed when canonical market metadata is unavailable", async () => {
+  const harness = createLprCoverageHarness()
+  harness.dependencies.getLegacyPositionReducerMarketMetadata = undefined
+  harness.dependencies.getCurrentMarketMetadata = undefined
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "LEGACY_POSITION_REDUCER_SHUTDOWN_MARKET_UNAVAILABLE")
+})
+
+nodeTest("fails closed when canonical order reconciliation is unavailable", async () => {
+  const harness = createLprCoverageHarness()
+  harness.dependencies.reconcileOwnedOrders = undefined
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_RECONCILIATION_UNAVAILABLE",
+  )
+})
+
+nodeTest("fails closed when recovery-mode order reconciliation returns a failure", async () => {
+  const harness = createLprCoverageHarness()
+  harness.dependencies.reconcileOwnedOrders = async () => ({
+    ok: false,
+    errors: [new Error("LPR reconciliation failed")],
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_RECONCILIATION_FAILED",
+  )
+  assert.match(result.errors[0].cause.message, /LPR reconciliation failed/)
+})
+
+nodeTest("fails closed when recovery-mode order reconciliation throws", async () => {
+  const harness = createLprCoverageHarness()
+  harness.dependencies.reconcileOwnedOrders = async () => {
+    throw new Error("LPR reconciliation transport failed")
+  }
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_RECONCILIATION_FAILED",
+  )
+  assert.match(result.errors[0].cause.message, /transport failed/)
+})
+
+nodeTest("fails closed when canonical account refresh returns a failure", async () => {
+  const harness = createLprCoverageHarness({
+    refreshResult: {
+      ok: false,
+      errors: [new Error("account refresh failed")],
+    },
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
+  )
+  assert.match(result.errors[0].cause.message, /account refresh failed/)
+})
+
+nodeTest("fails closed when the canonical planner cannot produce a refreshed plan", async () => {
+  const harness = createLprCoverageHarness({
+    planResult: {
+      ok: false,
+      errors: [new Error("planner failed")],
+    },
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNVERIFIED",
+  )
+  assert.match(result.errors[0].cause.message, /planner failed/)
+})
+
+nodeTest("fails closed when a resting Recovery SELL exists without a remaining Position", async () => {
+  const harness = createLprCoverageHarness({
+    position: null,
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_WITHOUT_POSITION",
+  )
+})
+
+nodeTest("fails closed when multiple active Recovery SELLs claim one LPR Position", async () => {
+  const secondOrder = createLprSellOrder({
+    clientOrderId: "lpr-sell-2",
+    quantity: "9",
+  })
+  const harness = createLprCoverageHarness({
+    orders: [createLprSellOrder(), secondOrder],
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED",
+  )
+})
+
+nodeTest("runs the canonical sell-plan proof through the shared transition queue", async () => {
+  const harness = createLprCoverageHarness()
+  let transitionCalls = 0
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+    runTransition: async ({ task }) => {
+      transitionCalls += 1
+      return task()
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(transitionCalls, 1)
+})
 
 nodeTest("proves a canonical OPEN LPR Recovery SELL covers the refreshed position", async () => {
   const harness = createLprCoverageHarness()
