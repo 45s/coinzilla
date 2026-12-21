@@ -101,13 +101,13 @@ describe('TradingComponent', () => {
     price.value = '25.50';
     price.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(fixture.componentInstance.canReviewOrder()).toBe(true);
+    expect(fixture.componentInstance.canReviewOrder(), 'A reconciled LIVE workspace with exact quantity and limit price must permit order review').toBe(true);
 
     const review = findButton(fixture.nativeElement as HTMLElement, 'Review live order');
     review.click();
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent)
+    expect((fixture.nativeElement as HTMLElement).textContent, 'Review must reveal the explicit live-order confirmation step')
       .toContain('Confirm real exchange order?');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.configuration-panel .confirm'),
@@ -387,7 +387,8 @@ describe('TradingComponent', () => {
     fixture.detectChanges();
 
     expect(marketSelect.value, 'The configuration dropdown must reflect the most recently selected market').toBe('XAGUSDT');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.data-panel')?.textContent)
+    expect((fixture.nativeElement as HTMLElement).querySelector('.data-panel')?.textContent,
+      'The right-hand workspace must remain a broker-snapshot panel rather than an order-entry panel')
       .toContain('Actual broker responses');
   });
 
