@@ -105,6 +105,7 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "tradingRules",
   "readiness",
   "stopState",
+  "stopDecision",
   "previousDecision",
   "branch",
   "failure",
