@@ -101,8 +101,7 @@
   gap: 14px;
 }
 
-.selectors label,
-.order-panel label {
+.selectors label {
   display: grid;
   gap: 6px;
   color: var(--muted);
@@ -188,31 +187,9 @@ input {
   color: #55bd91;
 }
 
-.grid {
-  display: grid;
-  min-height: 420px;
-  grid-template-columns: minmax(320px, 0.9fr) minmax(360px, 1.1fr);
-  gap: 14px;
-}
-
 .panel-title h2 {
   margin: 4px 0;
   font-size: 15px;
-}
-
-.live {
-  color: #d88e82;
-  font-size: 9px;
-}
-
-.order-panel {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-}
-
-.order-panel label {
-  margin-top: 3px;
 }
 
 .selectors select {
@@ -318,12 +295,6 @@ input {
 button:disabled {
   cursor: not-allowed;
   opacity: .55;
-}
-
-@media (max-width: 1100px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 900px) {
