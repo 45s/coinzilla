@@ -79,6 +79,24 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
   })
 }
 
+function createLegacyPositionReducerFailureDiagnostic({ error } = {}) {
+  const cause = error?.cause
+  return {
+    name: error?.name,
+    code: error?.code,
+    message: error?.message,
+    stack: error?.stack,
+    ...(cause ? {
+      cause: {
+        name: cause.name,
+        code: cause.code,
+        message: cause.message,
+        stack: cause.stack,
+      },
+    } : {}),
+  }
+}
+
 function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error, marketEventId } = {}) {
   logger?.error?.({
     message: "LPR_ORDER_TRACE evaluation.failed",
@@ -91,20 +109,9 @@ function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error, marke
       name: error?.name,
       code: error?.code,
     },
-    failure: {
-      name: error?.name,
-      code: error?.code,
-      message: error?.message,
-      stack: error?.stack,
-      ...(error?.cause ? {
-        cause: {
-          name: error.cause.name,
-          code: error.cause.code,
-          message: error.cause.message,
-          stack: error.cause.stack,
-        },
-      } : {}),
-    },
+    failure: createLegacyPositionReducerFailureDiagnostic({
+      error,
+    }),
   })
 }
 
