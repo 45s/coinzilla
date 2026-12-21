@@ -133,7 +133,6 @@ export class LegacyPositionReducerBuyPolicyEvaluationError extends LegacyPositio
   }
 }
 
-
 /**
  * Failure raised when the pure LPR SELL policy cannot evaluate its supplied
  * market, recovery Position, exchange-rule or profitability snapshot.
