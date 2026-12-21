@@ -284,13 +284,13 @@ test("verifies an injected Operational State Store before connecting to the brok
   assert.deepEqual(calls, [], "An unverified Operational State Store must block broker connection and subscriptions.")
 })
 
-test("restores the durable RS STOP latch before writing PROCESS_STARTED", async (t) => {
+test("starts a fresh LPR session without restoring previous-session STOP when recovery is disabled", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-historical-rs-stop-bootstrap-"))
   t.after(() => rm(directory, {
     recursive: true,
     force: true,
   }))
-  const blocker = await seedHistoricalLegacyPositionReducerStopStore({ directory })
+  await seedHistoricalLegacyPositionReducerStopStore({ directory })
   const { calls, operationalStateStore } = createObservedLegacyPositionReducerStore({ directory })
   const resolved = await createLegacyPositionReducerStartupConfig()
   const startup = await prepareHarvesterStartupState({
@@ -303,15 +303,17 @@ test("restores the durable RS STOP latch before writing PROCESS_STARTED", async 
     resolved,
   })
 
-  assert.equal(startup.legacyPositionReducerStopWorkflow.getStopState().status, "STOPPED", "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.legacyPositionReducerStopWorkflow.getStopState().status to equal \"STOPPED\".")
-  assert.equal(startup.legacyPositionReducerStopWorkflow.getBlockerId(), blocker.data.record.data.blockerId, "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.legacyPositionReducerStopWorkflow.getBlockerId() to equal blocker.data.record.data.blockerId.")
-  assert.equal(startup.startupOptions.tradingEnabled, true, "A prior-process RS STOP must remain strategy-scoped and must not globally disable a fresh current-process session.")
-  assert.equal(startup.legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked(), true, "The persisted RS STOP must continue blocking investment BUY admission.")
-  assert.equal(startup.legacyPositionReducerStopWorkflow.isSellAdmissionBlocked(), false, "The persisted RS STOP must continue allowing recovery SELL admission.")
+  assert.equal(startup.processContinuity.recoveryEnabled, false)
+  assert.equal(startup.legacyPositionReducerStopWorkflow.getStopState().status, "CLEAR")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.getBlockerId(), null)
+  assert.equal(startup.startupOptions.tradingEnabled, true)
+  assert.equal(startup.legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked(), false)
+  assert.equal(startup.legacyPositionReducerStopWorkflow.isSellAdmissionBlocked(), false)
   const processStartIndex = calls.indexOf("PROCESS_STARTED")
   const lastReadIndex = calls.lastIndexOf("READ_ALL")
   assert.ok(processStartIndex >= 0, "The current process boundary must be persisted.")
-  assert.ok(lastReadIndex >= 0 && lastReadIndex < processStartIndex, "RS STOP history must be restored before PROCESS_STARTED is written.")
+  assert.ok(lastReadIndex >= 0 && lastReadIndex < processStartIndex,
+    "Operational State Store integrity/history must be verified before PROCESS_STARTED is written.")
 })
 
 test("records configuration and process boundaries before broker startup and after shutdown", async (t) => {
