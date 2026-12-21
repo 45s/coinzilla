@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
+import { LegacyPositionReducerBuyPolicyEvaluationError } from "../domain/transition-error.js"
 
 const marketPrice = Object.freeze({
   symbol: "ZROUSDT",
@@ -1002,4 +1003,55 @@ test("logs the complete SELL policy input and selected profitable SELL branch", 
     "The selected profitable SELL branch must be explicit.")
   assert.equal(branch.reasonCode, "SELL_POLICY_RESULT",
     "The exact SELL decision reason must be logged.")
+})
+
+
+test("emits the original LPR BUY policy cause and exact failure branch", async () => {
+  const records = []
+  const cause = new TypeError("Cannot read properties of undefined (reading 'filter')")
+  const failure = new LegacyPositionReducerBuyPolicyEvaluationError({
+    symbol: marketPrice.symbol,
+    cause,
+  })
+  const buyDecision = Object.freeze({
+    ...createBuyDecision({
+      outcome: "BLOCK",
+    }),
+    failure,
+  })
+  const evaluate = createEvaluator({
+    buyDecision,
+    state: {
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    },
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-policy-failure",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  const output = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.output")
+  const branch = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.branch")
+
+  assert.equal(output.failure.name, "LegacyPositionReducerBuyPolicyEvaluationError")
+  assert.equal(output.failure.code, "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED")
+  assert.equal(output.failure.cause.name, "TypeError")
+  assert.match(output.failure.cause.message, /reading 'filter'/)
+  assert.equal(branch.branch, "POLICY_FAILURE")
+  assert.equal(branch.reasonCode, "BUY_POLICY_RESULT")
 })
