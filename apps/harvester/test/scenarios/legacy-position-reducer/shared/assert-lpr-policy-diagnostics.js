@@ -100,6 +100,7 @@ export function assertVisibleLprDecisionDiagnostics({ execution, symbol } = {}) 
   assertLprDiagnosticConfiguration({ records })
   for (const message of [
     "LPR_ORDER_TRACE buy_decision.output",
+    "LPR_ORDER_TRACE sell_decision.output",
     "LPR_ORDER_TRACE authorization.output",
     "LPR_ORDER_TRACE submission.result",
   ]) {
