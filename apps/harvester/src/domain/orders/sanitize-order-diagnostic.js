@@ -34,6 +34,7 @@ const SCALAR_FIELDS = new Set([
   "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
   "sellAdmissionBlocked", "recoveryMode", "terminalOrder", "waitingForTerminalState",
   "portfolioPositionCount", "canonicalPortfolioPositionCount", "activeOrderCount",
+  "activeOrdersValid", "tradingRulesValid", "tradingRuleCount",
   "marketMetadataAvailable", "authorized", "allowed", "reservationStatus",
   "currentStatus", "newStatus", "priceSource", "submissionStatus", "targetPrice",
   "currentPrice", "minPrice", "expectedQuote", "expectedProfit", "profit",
