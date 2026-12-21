@@ -103,6 +103,9 @@ export function traceSellPolicyOutput({ logger, input, sellDecision }) {
     symbol: input.symbol,
     marketEventId: input.marketEventId ?? null,
     sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
+    failure: createPolicyFailureDiagnostic({
+      failure: sellDecision.failure,
+    }),
     stopState: sellDecision.stopState,
     stopDecision: createPolicyDecisionDiagnostic({
       decision: sellDecision.stopDecision,
