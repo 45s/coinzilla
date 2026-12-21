@@ -256,7 +256,7 @@ describe('TradingComponent', () => {
     const fixture = await createFixture(snapshot);
     const root = fixture.nativeElement as HTMLElement;
     const marketInput = root.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
-    const options = () => Array.from(root.querySelectorAll<HTMLDataListElement>('#trading-market-options option')).map((option) => option.value);
+    const options = () => Array.from(root.querySelectorAll<HTMLOptionElement>('#trading-market-options option')).map((option) => option.value);
     expect(marketInput, 'The Trading sidebar must expose a searchable market input').toBeTruthy();
     marketInput.value = 'btc';
     marketInput.dispatchEvent(new Event('input'));
