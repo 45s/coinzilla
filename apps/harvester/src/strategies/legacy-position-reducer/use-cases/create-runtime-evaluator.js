@@ -139,6 +139,7 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
   return Object.freeze({
     message: "Harvester Legacy Position Reducer runtime snapshot",
     symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
     marketId: snapshot.marketId ?? input.marketMetadata?.market?.id ?? null,
     portfolioReaderAvailable: snapshot.portfolioReaderAvailable === true,
     canonicalPortfolioReaderAvailable: snapshot.canonicalPortfolioReaderAvailable === true,
