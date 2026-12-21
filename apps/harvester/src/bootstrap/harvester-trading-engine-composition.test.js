@@ -107,6 +107,7 @@ test("forwards the startup LPR diagnostic logger and WARN-promotion flag through
     createHarvesterTradingEngine: (options) => options,
     legacyPositionReducerLogger,
     debugLprSellOrder: true,
+    promoteLprSellOrderTraceToWarn: true,
     recoveredState: {},
     candleHistoryService: { getSnapshot: () => undefined },
     userDataState: { ready: true },
@@ -115,6 +116,7 @@ test("forwards the startup LPR diagnostic logger and WARN-promotion flag through
 
   assert.equal(engineOptions.legacyPositionReducerLogger, legacyPositionReducerLogger)
   assert.equal(engineOptions.debugLprSellOrder, true)
+  assert.equal(engineOptions.promoteLprSellOrderTraceToWarn, true)
 })
 
 test("forwards the public LPR order-submitter factory into the Conservative engine composition", () => {
