@@ -1,6 +1,6 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody.scenario.test.js"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/authorization-custody.scenario.test.js"
 export const basisSource = "apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-position.js"
 export const custodySource = "apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js"
 export const workflowSource = "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
