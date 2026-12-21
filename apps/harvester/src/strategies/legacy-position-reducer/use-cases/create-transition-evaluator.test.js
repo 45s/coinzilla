@@ -114,6 +114,37 @@ function createBuyDecision({ outcome = "SUBMIT" } = {}) {
   })
 }
 
+async function evaluateSellBranch({ outcome, reasonCode } = {}) {
+  const records = []
+  const baseDecision = createSellDecision()
+  const sellDecision = Object.freeze({
+    ...baseDecision,
+    decision: Object.freeze({
+      ...baseDecision.decision,
+      outcome,
+      reasonCode,
+    }),
+  })
+  const evaluate = createEvaluator({
+    sellDecision,
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+    },
+  })
+
+  return records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.branch")?.branch
+}
+
 async function evaluateBuyBranch({ outcome, reasonCode, failure } = {}) {
   const records = []
   const baseDecision = createBuyDecision({
@@ -1136,6 +1167,24 @@ test("classifies every LPR BUY policy branch explicitly", async () => {
       await evaluateBuyBranch(testCase),
       testCase.expected,
       `The LPR BUY branch must be explicit for ${testCase.reasonCode}.`,
+    )
+  }
+})
+
+
+test("classifies every LPR SELL policy branch explicitly", async () => {
+  const cases = [
+    { outcome: "RECONCILE", reasonCode: "OTHER", expected: "ORDER_RECONCILIATION" },
+    { outcome: "WAIT", reasonCode: "OTHER", expected: "SELL_WAIT" },
+    { outcome: "BLOCK", reasonCode: "OTHER", expected: "FAIL_CLOSED_STOP" },
+    { outcome: "NO_ACTION", reasonCode: "OTHER", expected: "SELL_NO_ACTION" },
+  ]
+
+  for (const testCase of cases) {
+    assert.equal(
+      await evaluateSellBranch(testCase),
+      testCase.expected,
+      `The LPR SELL branch must be explicit for ${testCase.outcome}.`,
     )
   }
 })
