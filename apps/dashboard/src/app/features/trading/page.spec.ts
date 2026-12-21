@@ -264,6 +264,7 @@ describe('TradingComponent', () => {
     expect(options(), 'Typing must filter the actual exchange catalog case-insensitively').toEqual(['BTCUSDT']);
     expect(root.querySelector('.order-panel h2')?.textContent, 'Typing a query must not switch the active market').toContain('XAGUSDT');
     http.expectNone(BASE + '/workspace?symbol=BTCUSDT');
+    marketInput.value = 'BTCUSDT';
     marketInput.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     http.expectOne(BASE + '/workspace?symbol=BTCUSDT').flush({ ok: true, data: { ...snapshot, symbol: 'BTCUSDT', orderMutationState: 'RECONCILIATION_REQUIRED' } });
