@@ -45,18 +45,6 @@ function getLegacyPositionReducerEvaluationOutcome({ result, decision } = {}) {
   return result.data?.skipped === true ? "SKIPPED" : "COMPLETED"
 }
 
-function createLegacyPositionReducerDecisionSummary({ decision } = {}) {
-  if (!decision) {
-    return undefined
-  }
-  return {
-    outcome: decision.outcome,
-    code: decision.reasonCode,
-    side: decision.side,
-    purpose: decision.purpose,
-  }
-}
-
 function getLegacyPositionReducerSubmittedOrderCount({ result } = {}) {
   const submittedOrders = result.data?.submittedOrders
   return Array.isArray(submittedOrders) ? submittedOrders.length : 0
@@ -72,7 +60,6 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
     result,
     decision,
   })
-  const decisionSummary = createLegacyPositionReducerDecisionSummary({ decision })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE evaluation.completed",
     strategyId: "legacy-position-reducer",
@@ -84,10 +71,11 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
       result,
       decision,
     }),
+    side: decision?.side,
+    purpose: decision?.purpose,
     submitted: result.data?.submitted === true,
     deferred: result.data?.deferred === true,
     submittedOrderCount: getLegacyPositionReducerSubmittedOrderCount({ result }),
-    ...(decisionSummary ? { decision: decisionSummary } : {}),
   })
 }
 
