@@ -145,7 +145,9 @@ function validateMarketMetadata({ marketPrice, marketMetadata }) {
     throw new TypeError("Legacy Position Reducer BUY policy requires a configured orderType")
   }
   if (!Array.isArray(marketMetadata.tradingRules?.constraints)) {
-    throw new TypeError("Legacy Position Reducer BUY policy requires normalized exchange trading rules")
+    throw new LegacyPositionReducerBuyPolicyTradingRulesUnavailableError({
+      ruleType: "NORMALIZED_COLLECTION",
+    })
   }
 }
 
