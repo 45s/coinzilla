@@ -10,7 +10,14 @@ const marketPrice = Object.freeze({
 
 const marketMetadata = Object.freeze({
   market: Object.freeze({
+    id: "binance:ZROUSDT",
     symbol: "ZROUSDT",
+    baseAsset: Object.freeze({
+      id: "ZRO",
+    }),
+    quoteAsset: Object.freeze({
+      id: "USDT",
+    }),
   }),
   tradingRules: Object.freeze({
     constraints: Object.freeze([
@@ -105,6 +112,46 @@ function createBuyDecision({ outcome = "SUBMIT" } = {}) {
       })
       : undefined,
   })
+}
+
+async function evaluateBuyBranch({ outcome, reasonCode, failure } = {}) {
+  const records = []
+  const baseDecision = createBuyDecision({
+    outcome,
+  })
+  const buyDecision = Object.freeze({
+    ...baseDecision,
+    decision: Object.freeze({
+      ...baseDecision.decision,
+      reasonCode,
+    }),
+    ...(failure ? { failure } : {}),
+  })
+  const evaluate = createEvaluator({
+    state: {
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    },
+    buyDecision,
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  return records.find((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.branch")?.branch
 }
 
 function createEvaluator({
@@ -1054,4 +1101,41 @@ test("emits the original LPR BUY policy cause and exact failure branch", async (
   assert.match(output.failure.cause.message, /reading 'filter'/)
   assert.equal(branch.branch, "POLICY_FAILURE")
   assert.equal(branch.reasonCode, "BUY_POLICY_RESULT")
+})
+
+
+test("classifies every LPR BUY policy branch explicitly", async () => {
+  const cases = [
+    { outcome: "WAIT", reasonCode: "RECONCILIATION_INCOMPLETE", expected: "RECONCILIATION_GATE" },
+    { outcome: "BLOCK", reasonCode: "STRATEGY_STOPPED", expected: "READINESS_GATE" },
+    { outcome: "BLOCK", reasonCode: "MARKET_PAUSED", expected: "READINESS_GATE" },
+    { outcome: "BLOCK", reasonCode: "BUY_EXCHANGE_FILTER_REJECTED", expected: "EXCHANGE_FILTER" },
+    { outcome: "BLOCK", reasonCode: "INVESTMENT_LIMIT_REACHED", expected: "INVESTMENT_LIMIT" },
+    { outcome: "WAIT", reasonCode: "WAIT_FOR_EXISTING_RS_BUY", expected: "EXISTING_ORDER_LIFECYCLE" },
+    { outcome: "WAIT", reasonCode: "WAIT_FOR_EXISTING_RS_SELL", expected: "EXISTING_ORDER_LIFECYCLE" },
+    { outcome: "BLOCK", reasonCode: "CYCLE_CLOSED", expected: "CYCLE_LIFECYCLE_BLOCK" },
+    { outcome: "BLOCK", reasonCode: "CYCLE_UNRESOLVED", expected: "CYCLE_LIFECYCLE_BLOCK" },
+    { outcome: "RECONCILE", reasonCode: "OTHER", expected: "ORDER_RECONCILIATION" },
+    { outcome: "BLOCK", reasonCode: "OTHER", expected: "FAIL_CLOSED_STOP" },
+    { outcome: "WAIT", reasonCode: "OTHER", expected: "POLICY_WAIT" },
+    { outcome: "NO_ACTION", reasonCode: "OTHER", expected: "POLICY_NO_ACTION" },
+    {
+      outcome: "BLOCK",
+      reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
+      failure: {
+        name: "LegacyPositionReducerBuyPolicyEvaluationError",
+        code: "HARVESTER_LPR_BUY_POLICY_EVALUATION_FAILED",
+        message: "Policy failure",
+      },
+      expected: "POLICY_FAILURE",
+    },
+  ]
+
+  for (const testCase of cases) {
+    assert.equal(
+      await evaluateBuyBranch(testCase),
+      testCase.expected,
+      `The LPR BUY branch must be explicit for ${testCase.reasonCode}.`,
+    )
+  }
 })
