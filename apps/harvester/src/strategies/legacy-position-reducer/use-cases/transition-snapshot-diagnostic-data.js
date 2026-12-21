@@ -56,33 +56,40 @@ export function createTradingRuleDiagnostics({ marketMetadata } = {}) {
 
 export function createMarketPriceInputDiagnostic({ marketPrice } = {}) {
   return {
-    symbol: marketPrice?.symbol,
-    price: marketPrice?.price,
-    timestamp: marketPrice?.timestamp,
-    sequence: marketPrice?.sequence,
-    source: marketPrice?.source,
-    eventId: marketPrice?.eventId,
+    symbol: marketPrice?.symbol ?? null,
+    price: marketPrice?.price ?? null,
+    timestamp: marketPrice?.timestamp ?? null,
+    sequence: marketPrice?.sequence ?? null,
+    source: marketPrice?.source ?? null,
+    eventId: marketPrice?.eventId ?? null,
   }
 }
 
 export function createPairConfigInputDiagnostic({ pairConfig } = {}) {
   return {
-    orderQuantity: pairConfig?.orderQuantity,
-    sellQuantity: pairConfig?.sellQuantity,
-    priceStepPercent: pairConfig?.priceStepPercent,
-    investment: pairConfig?.investment,
-    minProfit: pairConfig?.minProfit,
-    makerPercent: pairConfig?.makerPercent,
-    takerPercent: pairConfig?.takerPercent,
-    keepQuantity: pairConfig?.keepQuantity,
-    externalOrdersPolicy: pairConfig?.externalOrdersPolicy,
-    enableVolatilityProtection: pairConfig?.enableVolatilityProtection,
+    orderQuantity: pairConfig?.orderQuantity ?? null,
+    sellQuantity: pairConfig?.sellQuantity ?? null,
+    priceStepPercent: pairConfig?.priceStepPercent ?? null,
+    investment: pairConfig?.investment ?? null,
+    minProfit: pairConfig?.minProfit ?? null,
+    makerPercent: pairConfig?.makerPercent ?? null,
+    takerPercent: pairConfig?.takerPercent ?? null,
+    keepQuantity: pairConfig?.keepQuantity ?? null,
+    externalOrdersPolicy: pairConfig?.externalOrdersPolicy ?? null,
+    externalOrdersPolicyConfigured: typeof pairConfig?.externalOrdersPolicy === "string",
+    enableVolatilityProtection: pairConfig?.enableVolatilityProtection ?? null,
   }
 }
 
 export function createMarketMetadataInputDiagnostic({ marketMetadata } = {}) {
   return {
-    supportedOrderTypes: marketMetadata?.supportedOrderTypes,
+    supportedOrderTypes: Array.isArray(marketMetadata?.supportedOrderTypes)
+      ? marketMetadata.supportedOrderTypes
+      : [],
+    supportedOrderTypesValid: Array.isArray(marketMetadata?.supportedOrderTypes),
+    supportedOrderTypeCount: Array.isArray(marketMetadata?.supportedOrderTypes)
+      ? marketMetadata.supportedOrderTypes.length
+      : 0,
     marketMetadata: createCanonicalMarketInputDiagnostic({ marketMetadata }),
     ...createTradingRuleCollectionDiagnostic({ marketMetadata }),
   }
@@ -292,18 +299,18 @@ export function createCanonicalMarketInputDiagnostic({ marketMetadata } = {}) {
   const baseAsset = market.baseAsset ?? {}
   const quoteAsset = market.quoteAsset ?? {}
   return {
-    symbol: market.symbol,
-    marketId: market.id,
-    baseAssetId: baseAsset.id,
-    quoteAssetId: quoteAsset.id,
-    orderType: marketMetadata?.orderType,
+    symbol: market.symbol ?? null,
+    marketId: market.id ?? null,
+    baseAssetId: baseAsset.id ?? null,
+    quoteAssetId: quoteAsset.id ?? null,
+    orderType: marketMetadata?.orderType ?? null,
   }
 }
 
 export function createTradingRuleCollectionDiagnostic({ marketMetadata } = {}) {
   const constraints = marketMetadata?.tradingRules?.constraints
   return {
-    tradingRules: createTradingRuleDiagnostics({ marketMetadata }),
+    tradingRules: createTradingRuleDiagnostics({ marketMetadata }) ?? [],
     tradingRulesValid: Array.isArray(constraints),
     tradingRuleCount: Array.isArray(constraints) ? constraints.length : 0,
   }
@@ -320,22 +327,26 @@ export function createSnapshotStopDiagnostic({ snapshot } = {}) {
 
 function createSnapshotReadinessFlags({ snapshot } = {}) {
   return {
-    strategyStopped: snapshot?.strategyStopped,
-    buyAdmissionBlocked: snapshot?.buyAdmissionBlocked === true,
-    sellAdmissionBlocked: snapshot?.sellAdmissionBlocked,
-    marketPaused: snapshot?.marketPaused,
-    reconciliationComplete: snapshot?.reconciliationComplete,
+    strategyStopped: snapshot?.strategyStopped ?? null,
+    buyAdmissionBlocked: typeof snapshot?.buyAdmissionBlocked === "boolean"
+      ? snapshot.buyAdmissionBlocked
+      : null,
+    sellAdmissionBlocked: typeof snapshot?.sellAdmissionBlocked === "boolean"
+      ? snapshot.sellAdmissionBlocked
+      : null,
+    marketPaused: snapshot?.marketPaused ?? null,
+    reconciliationComplete: snapshot?.reconciliationComplete ?? null,
   }
 }
 
 function createSnapshotReconciliationDiagnostic({ snapshot } = {}) {
   return {
-    openOrdersReconciled: snapshot?.openOrdersReconciled,
-    blockingOpenOrdersPresent: snapshot?.blockingOpenOrdersPresent,
-    marketPriceFresh: snapshot?.marketPriceFresh,
-    requiresReconciliation: snapshot?.requiresReconciliation,
-    safetyHaltRequired: snapshot?.safetyHaltRequired,
-    accountingFailed: snapshot?.accountingFailed,
+    openOrdersReconciled: snapshot?.openOrdersReconciled ?? null,
+    blockingOpenOrdersPresent: snapshot?.blockingOpenOrdersPresent ?? null,
+    marketPriceFresh: snapshot?.marketPriceFresh ?? null,
+    requiresReconciliation: snapshot?.requiresReconciliation ?? null,
+    safetyHaltRequired: snapshot?.safetyHaltRequired ?? null,
+    accountingFailed: snapshot?.accountingFailed ?? null,
     reconciliationBlockers: snapshot?.reconciliationBlockers ?? [],
     readinessBlockers: snapshot?.readinessBlockers ?? [],
   }
@@ -351,8 +362,8 @@ export function createSnapshotReadinessDiagnostic({ snapshot } = {}) {
 export function createLegacyPositionInputDiagnostic({ pairConfig } = {}) {
   const legacyPosition = pairConfig?.legacyPosition ?? {}
   return {
-    invested: legacyPosition.invested,
-    quantity: legacyPosition.quantity,
+    invested: legacyPosition.invested ?? null,
+    quantity: legacyPosition.quantity ?? null,
   }
 }
 
