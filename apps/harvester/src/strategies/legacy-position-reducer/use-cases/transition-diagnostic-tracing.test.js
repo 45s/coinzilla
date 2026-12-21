@@ -191,7 +191,10 @@ test("traces authorization and submission inputs and results", () => {
     logger,
     input: tracingBuyInput,
     action,
-    lifecycleDecision: { outcome: "SUBMIT", reasonCode: "ELIGIBLE" },
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "ELIGIBLE",
+    },
   })
   traceAuthorizationOutput({
     logger,
