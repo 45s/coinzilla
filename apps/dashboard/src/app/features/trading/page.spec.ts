@@ -251,6 +251,40 @@ describe('TradingComponent', () => {
     await flushApplicationWorkflows();
   });
 
+  it('filters the live market catalog while typing and changes market only after exact selection', async () => {
+    const snapshot = { ...workspace, data: { ...workspace.data, markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }, { symbol: 'ETHUSDT' }] } } };
+    const fixture = await createFixture(snapshot);
+    const root = fixture.nativeElement as HTMLElement;
+    const marketInput = root.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
+    const options = () => Array.from(root.querySelectorAll<HTMLDataListElement>('#trading-market-options option')).map((option) => option.value);
+    expect(marketInput, 'The Trading sidebar must expose a searchable market input').toBeTruthy();
+    marketInput.value = 'btc';
+    marketInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(options(), 'Typing must filter the actual exchange catalog case-insensitively').toEqual(['BTCUSDT']);
+    expect(root.querySelector('.order-panel h2')?.textContent, 'Typing a query must not switch the active market').toContain('XAGUSDT');
+    http.expectNone(BASE + '/workspace?symbol=BTCUSDT');
+    marketInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.expectOne(BASE + '/workspace?symbol=BTCUSDT').flush({ ok: true, data: { ...snapshot, symbol: 'BTCUSDT', orderMutationState: 'RECONCILIATION_REQUIRED' } });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+    expect(root.querySelector('.order-panel h2')?.textContent, 'Selecting a listed symbol must switch the active Trading market').toContain('BTCUSDT');
+  });
+
+  it('rejects arbitrary market text without changing the active market or requesting a workspace', async () => {
+    const fixture = await createFixture();
+    const root = fixture.nativeElement as HTMLElement;
+    const marketInput = root.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
+    marketInput.value = 'NOTAREALMARKET';
+    marketInput.dispatchEvent(new Event('input'));
+    marketInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(root.querySelector('.order-panel h2')?.textContent, 'Unlisted text must not replace the exchange-selected market').toContain('XAGUSDT');
+    expect(fixture.componentInstance.canReviewOrder(), 'An arbitrary search query must not alter the valid selected market or enable a new order').toBe(true);
+    http.expectNone(BASE + '/workspace?symbol=NOTAREALMARKET');
+  });
+
   it('places broker and market configuration in a left sidebar beside the trading workspace', async () => {
     const fixture = await createFixture();
     const root = fixture.nativeElement as HTMLElement;
@@ -280,8 +314,12 @@ describe('TradingComponent', () => {
     ).toContain('Market / Symbol');
     expect(
       sidebar!.querySelectorAll('select').length,
-      'Broker, market type and available market must remain three configuration controls',
-    ).toBe(3);
+      'Broker and market type must remain native configuration selectors beside the searchable market input',
+    ).toBe(2);
+    expect(
+      sidebar!.querySelector('input[list="trading-market-options"]'),
+      'The available market must be selectable through a searchable input',
+    ).not.toBeNull();
     expect(
       sidebar!.querySelector('select')?.value,
       'The broker selector must remain interactive inside the configuration sidebar',
