@@ -364,7 +364,7 @@ function getUnscopedLprSellFailure({ state, symbol, registeredActiveSells } = {}
     : undefined
 }
 
-async function auditRefreshedLprSellPlan({ dependencies, state, symbol } = {}) {
+async function buildRefreshedLprSellPlanAudit({ dependencies, state, symbol } = {}) {
   const planResult = await getLprShutdownSellPlanResult({
     dependencies,
     state,
@@ -384,7 +384,7 @@ async function auditRefreshedLprSellPlan({ dependencies, state, symbol } = {}) {
   if (inventory.noRecoveryRequired) {
     return createNoRecoveryRequiredResult({ symbol })
   }
-  return auditRefreshedLprSellPlan({
+  return buildRefreshedLprSellPlanAudit({
     symbol,
     inventory,
     snapshot,
@@ -427,7 +427,7 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   if (registeredActiveSells.length === 0) {
     return createNoActiveRecoverySellResult({ symbol })
   }
-  const auditSnapshot = () => auditRefreshedLprSellPlan({
+  const auditSnapshot = () => buildRefreshedLprSellPlanAudit({
     dependencies,
     state,
     symbol,
