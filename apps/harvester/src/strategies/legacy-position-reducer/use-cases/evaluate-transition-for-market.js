@@ -80,7 +80,10 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
     symbol,
     marketEventId,
     outcome,
-    reasonCode: getLegacyPositionReducerEvaluationReasonCode({ result, decision }),
+    reasonCode: getLegacyPositionReducerEvaluationReasonCode({
+      result,
+      decision,
+    }),
     submitted: result.data?.submitted === true,
     deferred: result.data?.deferred === true,
     submittedOrderCount: getLegacyPositionReducerSubmittedOrderCount({ result }),
