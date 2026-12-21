@@ -179,26 +179,32 @@ function isSafeSymbol(value) {
   return /^[A-Z0-9]{1,32}$/.test(value)
 }
 
-function safeStringValue({ key, value, allowInvalidDecimal = false }) {
+function isSafeDiagnosticString({ key, value, allowInvalidDecimal }) {
   if (key === "explanation") {
-    return isSafeDiagnosticText(value) ? value : undefined
+    return isSafeDiagnosticText(value)
   }
   if (key === "message") {
-    return isSafeTraceMessage(value) ? value : undefined
+    return isSafeTraceMessage(value)
   }
   if (DECIMAL_FIELDS.has(key)) {
-    if (isSafeDecimal(value)) {
-      return value
-    }
-    return allowInvalidDecimal && isSafeDiagnosticText(value) ? value : undefined
+    return isSafeDecimal(value) ||
+      (allowInvalidDecimal && isSafeDiagnosticText(value))
   }
   if (ENUM_FIELDS.has(key)) {
-    return isSafeToken(value) ? value : undefined
+    return isSafeToken(value)
   }
   if (key === "symbol" || key === "asset") {
-    return isSafeSymbol(value) ? value : undefined
+    return isSafeSymbol(value)
   }
-  return isSafeToken(value) ? value : undefined
+  return isSafeToken(value)
+}
+
+function safeStringValue({ key, value, allowInvalidDecimal = false }) {
+  return isSafeDiagnosticString({
+    key,
+    value,
+    allowInvalidDecimal,
+  }) ? value : undefined
 }
 
 function isSafeDiagnosticText(value) {
@@ -459,7 +465,10 @@ function sanitizeFailureOrResultEntry({ key, value }) {
 
 function sanitizeMarketAndOrderEntry({ key, value, allowInvalidDecimal = false }) {
   if (key === "tradingRules") {
-    const safe = sanitizeTradingRules({ rules: value, allowInvalidDecimal })
+    const safe = sanitizeTradingRules({
+      rules: value,
+      allowInvalidDecimal,
+    })
     return safe ? [[key, safe]] : []
   }
   if (key === "reconciliationBlockers" || key === "readinessBlockers") {
