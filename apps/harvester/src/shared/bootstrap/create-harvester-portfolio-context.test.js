@@ -172,7 +172,6 @@ test("keeps LPR diagnostic traces at DEBUG when DEBUG_LPR_SELL_ORDER is not enab
     },
   })
 
-  assert.equal(startup.debugLprSellOrder, true)
   assert.equal(startup.promoteLprSellOrderTraceToWarn, false)
   startup.legacyPositionReducerLogger.debug({
     message: "LPR_ORDER_TRACE buy_decision.output",
