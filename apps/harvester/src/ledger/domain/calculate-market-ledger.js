@@ -65,19 +65,14 @@ function assertAccountScope({ fills }) {
 
 function compareExecutionIdentity(executions) {
   const [left, right] = executions
-  if (
-    left.providerType === "binance" &&
-    right.providerType === "binance" &&
-    /^\d+$/.test(left.tradeId) &&
-    /^\d+$/.test(right.tradeId)
-  ) {
+  if (/^\d+$/.test(left.tradeId) && /^\d+$/.test(right.tradeId)) {
     const leftSequence = BigInt(left.tradeId)
     const rightSequence = BigInt(right.tradeId)
     if (leftSequence !== rightSequence) {
       return leftSequence < rightSequence ? -1 : 1
     }
   }
-  return left.id.localeCompare(right.id)
+  return 0
 }
 
 function compareExecutionOrder(executions) {
