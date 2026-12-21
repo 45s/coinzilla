@@ -114,6 +114,7 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "activeOrdersValid",
   "tradingRulesValid",
   "tradingRuleCount",
+  "recoveryInventoryValidationFailed",
   "pendingBuyCommitment",
   "cumulativeNetSellProceeds",
   "lastBuyPrice",
