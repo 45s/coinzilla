@@ -74,6 +74,7 @@ export const BROKER_COMPATIBILITY_METHODS = Object.freeze([
   "getSymbolFilters",
 ])
 
+/** Stable semantic order errors; each provider adapter maps its native protocol into this vocabulary. */
 export const BROKER_ERROR_CODES = Object.freeze({
   DEFINITE_EXCHANGE_FILTER_REJECTED: "DEFINITE_EXCHANGE_FILTER_REJECTED",
   POST_ONLY_WOULD_TAKE: "POST_ONLY_WOULD_TAKE",
