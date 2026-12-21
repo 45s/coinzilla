@@ -111,6 +111,7 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "previousDecision",
   "branch",
   "failure",
+  "errorCodes",
   "buyDisposition",
   "activeOrderCount",
   "activeOrdersValid",
@@ -155,7 +156,6 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "activeSellOwnership",
   "remainingLegacyReservationQuantity",
   "orderIntent",
-  "decision",
 ])
 
 function isLegacyPositionReducerTraceRecord(record) {
