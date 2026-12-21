@@ -197,6 +197,10 @@ function createReconciliationContext({
         data: {},
       }
     },
+    processUserDataEventTransition: async () => ({
+      ok: true,
+      data: {},
+    }),
     pause: async ({ symbol, reason, error }) => {
       calls.push({
         type: "pause",
@@ -233,9 +237,47 @@ function makeReconciliationFixture({
   return {
     context,
     calls,
+    registry: registryFixture.registry,
     getRegisteredOrder: registryFixture.getRegisteredOrder,
   }
 }
+
+test("scopes REST registry parity to the exact strategy-owned order set", async () => {
+  const fixture = makeReconciliationFixture({
+    fills: [],
+    historyOrder: makeOrder(),
+  })
+  const targetOrder = fixture.getRegisteredOrder()
+  fixture.registry.orders.push({
+    ...makeOrder(),
+    clientOrderId: "unrelated-strategy-sell",
+    brokerOrderId: "broker-unrelated-strategy-sell",
+  })
+  const snapshot = {
+    ownedOrder: targetOrder,
+    historyOrder: makeOrder(),
+    fillIds: new Set(),
+    fills: [],
+  }
+  const reconciliation = {
+    context: fixture.context,
+    snapshots: [snapshot],
+    symbols: ["ADAUSDT"],
+    requestedSymbols: new Set(["ADAUSDT"]),
+    recoveryMode: true,
+  }
+
+  const unscoped = await applyOwnedOrderSnapshots(reconciliation)
+  assert.equal(unscoped.ok, false, "Unscoped parity must detect an unrelated registry order omitted from the target snapshot.")
+  assert.equal(unscoped.failure.stage, "REST_STREAM_REGISTRY_RACE", "The baseline must expose the false-positive registry race.")
+
+  const scoped = await applyOwnedOrderSnapshots({
+    ...reconciliation,
+    requestedClientOrderIds: new Set([targetOrder.clientOrderId]),
+  })
+  assert.equal(scoped.ok, true, "Strategy-scoped reconciliation must ignore unrelated strategy orders in the same market.")
+  assert.equal(scoped.data.reconciled, 1, "Only the requested owned order must be reconciled.")
+})
 
 test("reconciles all active-order fills before accepting canonical open SELL coverage", async () => {
   const fixture = makeReconciliationFixture()

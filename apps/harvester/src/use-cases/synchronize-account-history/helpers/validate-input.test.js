@@ -38,7 +38,7 @@ test("rejects malformed and oversized exchange history pages", () => {
       limit: 10,
       historyType: "order",
     }),
-    /Unable to fetch broker order history/,
+    /Unable to fetch Binance order history/,
     "A failed broker response must not be treated as an empty history page.",
   )
   assert.throws(
@@ -61,8 +61,6 @@ function createValidOptions(overrides = {}) {
   return {
     broker: {
       getCanonicalOrderHistory() {},
-      getCanonicalOrder() {},
-      getOpenOrders() {},
       getFills() {},
     },
     symbols: ["BTCUSDT"],
@@ -72,20 +70,13 @@ function createValidOptions(overrides = {}) {
       accountId: "account-one",
     },
     environment: "testnet",
-    getMarketMetadata() {
-      return { market: { symbol: "BTCUSDT" } }
-    },
     orderRepository: {
       upsertHistorical() {},
       findByExchangeOrderIdentity() {},
       getOldestPendingOrderId() {},
-      listPendingOrders() {},
-      applyFillPage() {},
-      canRemoveReconciledTerminalOrder() {},
-      removeReconciledTerminalOrder() {},
     },
     fillRepository: {
-      upsertPage() {},
+      upsert() {},
     },
     cursorRepository: {
       get() {},
@@ -104,10 +95,10 @@ function createValidOptions(overrides = {}) {
   }
 }
 
-test("validates the exchange-neutral history synchronization boundary", () => {
+test("validates the complete Binance history synchronization boundary", () => {
   assert.doesNotThrow(
     () => validateOptions(createValidOptions()),
-    "A complete broker, account, repository and pagination configuration must be accepted.",
+    "A complete Binance broker, account, repository and pagination configuration must be accepted.",
   )
 })
 
@@ -116,13 +107,11 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
     {},
     {
       getCanonicalOrderHistory() {},
-      getCanonicalOrder() {},
-      getOpenOrders() {},
     },
   ]) {
     assert.throws(
       () => validateOptions(createValidOptions({ broker })),
-      /canonical order history, canonical order lookup and fill-history readers/,
+      /canonical order and fill history methods/,
     )
   }
 
@@ -136,7 +125,7 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
     () => validateOptions(createValidOptions({ symbols: ["BTCUSDT", "BTCUSDT"] })),
     /symbols must be unique/,
   )
-  assert.doesNotThrow(
+  assert.throws(
     () => validateOptions(createValidOptions({
       providerIdentity: {
         providerType: "bitunix",
@@ -144,7 +133,7 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
         accountId: "account-one",
       },
     })),
-    "The synchronization boundary must not hardcode a broker vendor.",
+    /supports Binance only/,
   )
   assert.throws(
     () => validateOptions(createValidOptions({
@@ -172,36 +161,15 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
   )
 })
 
-test("allows brokers without a current open-order snapshot capability", () => {
-  const { broker } = createValidOptions()
-  delete broker.getOpenOrders
-  assert.doesNotThrow(
-    () => validateOptions(createValidOptions({ broker })),
-    "Canonical order history and fills remain usable when the broker has no common open-order snapshot.",
-  )
-  assert.throws(
-    () => validateOptions(createValidOptions({ skipOpenOrdersSnapshot: "yes" })),
-    /skipOpenOrdersSnapshot must be a boolean/,
-  )
-})
-
 test("requires every order, fill and cursor repository operation", () => {
-  for (const method of [
-    "upsertHistorical",
-    "findByExchangeOrderIdentity",
-    "getOldestPendingOrderId",
-    "listPendingOrders",
-    "applyFillPage",
-    "canRemoveReconciledTerminalOrder",
-    "removeReconciledTerminalOrder",
-  ]) {
+  for (const method of ["upsertHistorical", "findByExchangeOrderIdentity", "getOldestPendingOrderId"]) {
     const options = createValidOptions()
     delete options.orderRepository[method]
     assert.throws(() => validateOptions(options), /history and cursor repositories/)
   }
 
   const withoutFillRepository = createValidOptions()
-  delete withoutFillRepository.fillRepository.upsertPage
+  delete withoutFillRepository.fillRepository.upsert
   assert.throws(() => validateOptions(withoutFillRepository), /history and cursor repositories/)
 
   for (const method of [
@@ -278,7 +246,7 @@ test("reports broker page error details and rejects non-array history data", () 
       limit: 10,
       historyType: "trade",
     }),
-    /Unable to fetch broker trade history/,
+    /Unable to fetch Binance trade history/,
   )
   assert.throws(
     () => requireNumericCursor({

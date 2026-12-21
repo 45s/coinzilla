@@ -16,9 +16,8 @@ import { createPersistenceHealthStatus } from "../../persistence/infrastructure/
 const HEALTH_COLLECTION = "ledger_health_probes"
 const HEALTH_CLEANUP_TIMEOUT_MS = 4_000
 const LEDGER_COLLECTIONS = Object.freeze([
+  ["executions", "ledger_executions"],
   ["orders", "ledger_orders"],
-  ["positions", "ledger_positions"],
-  ["positionRebuilds", "ledger_position_rebuilds"],
   ["syncCursors", "ledger_history_sync_cursors"],
   ["syncStatuses", "ledger_sync_status"],
 ])
@@ -726,11 +725,9 @@ function createLedgerPersistenceResources({
     provider: providerName,
     state: health.state,
     health,
-    database,
     executionRepository,
     orderRepository,
     cursorRepository,
-    positionRepository: repositories.positionRepository,
     getStorageStatus,
     close: async () => {
       const errors = await lifecycle.closeAll()
@@ -954,9 +951,4 @@ export async function prepareLedgerPersistence(input = {}) {
     healthCheckTimeoutMs,
     logger,
   })
-}
-
-
-export function createLedgerStorageStatusReader(input = {}) {
-  return createStorageStatusReader(input)
 }

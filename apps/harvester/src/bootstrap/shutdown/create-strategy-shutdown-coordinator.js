@@ -1188,5 +1188,8 @@ export function createStrategyShutdownCoordinator({
       state,
       now,
     }),
+    getRegisteredStrategyIds: () => Object.freeze(
+      participants.map((participant) => participant.strategyId),
+    ),
   })
 }

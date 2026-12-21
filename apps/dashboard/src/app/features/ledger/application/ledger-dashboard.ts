@@ -26,7 +26,7 @@ export interface LedgerDashboardState {
 export interface LedgerDashboardController {
   getState(): LedgerDashboardState;
   refresh(options?: { readonly includeStorageStatus?: boolean }): Promise<void>;
-  synchronize(options?: { readonly rebuild?: boolean }): Promise<readonly LedgerSyncStartResult[]>;
+  synchronize(): Promise<readonly LedgerSyncStartResult[]>;
 }
 
 export function createInitialLedgerDashboardState(): LedgerDashboardState {
@@ -138,13 +138,13 @@ export function createLedgerDashboardController({
     }
   }
 
-  async function synchronize(options: { readonly rebuild?: boolean } = {}): Promise<readonly LedgerSyncStartResult[]> {
+  async function synchronize(): Promise<readonly LedgerSyncStartResult[]> {
     publish({
       synchronizing: true,
       errorMessage: null,
     });
     try {
-      const results = await synchronizer.start(options);
+      const results = await synchronizer.start();
       publish({
         syncResults: Object.freeze([...results]),
       });

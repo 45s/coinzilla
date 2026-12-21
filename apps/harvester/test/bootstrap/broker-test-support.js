@@ -1,7 +1,7 @@
-import { Asset, Balance, BrokerCapabilities, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
+import { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
 import { multiplyDecimal } from "@coinzilla/utils"
 
-export { Asset, Balance, BrokerCapabilities, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules, multiplyDecimal }
+export { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules, multiplyDecimal }
 
 export function createMarketTradingRules({ market, baseAsset, quoteAsset }) {
   const constraints = [
@@ -67,52 +67,17 @@ export const createOpenOrderSnapshot = ({ order }) => {
   return openOrder
 }
 
-function deepFreeze(value) {
-  if (value === null || typeof value !== "object" || Object.isFrozen(value)) {
-    return value
-  }
-  for (const nestedValue of Object.values(value)) {
-    deepFreeze(nestedValue)
-  }
-  return Object.freeze(value)
-}
-
-export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => deepFreeze(new BrokerCapabilities({
+export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => Object.freeze({
+  contractVersion: 1,
   provider: "binance",
   product: "spot",
-  environment: {
+  environment: Object.freeze({
     selector: "tradingMode",
-    supportedModes: ["testnet", "live"],
+    supportedModes: Object.freeze(["testnet", "live"]),
     selectedMode: tradingMode,
-    notes: "NODE_ENV does not select exchange endpoints.",
-  },
-  capabilities: [
-    {
-      type: "READ_CANONICAL_ORDER_HISTORY",
-      status: "SUPPORTED",
-      method: "getCanonicalOrderHistory",
-      guarantee: "Returns canonical orders in broker-native order-ID order for the requested symbol.",
-    },
-    {
-      type: "READ_CANONICAL_ORDER",
-      status: "SUPPORTED",
-      method: "getCanonicalOrder",
-      guarantee: "Returns a canonical order for the requested broker order identity.",
-    },
-    {
-      type: "READ_OPEN_ORDERS",
-      status: "SUPPORTED",
-      method: "getOpenOrders",
-      guarantee: "Returns the current open orders for the requested symbol.",
-    },
-    {
-      type: "READ_FILLS",
-      status: "SUPPORTED",
-      method: "getFills",
-      guarantee: "Returns canonical Fill values with exact decimal strings and validated trade metadata.",
-    },
-  ],
-}).toJSON())
+    nodeEnvSelectsEndpoint: false,
+  }),
+})
 
 export function createBrokerTestState({ externalOpenOrders }) {
   return {

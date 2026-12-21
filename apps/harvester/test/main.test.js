@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { main as startMain } from '../src/index.js';
-import { appConfig } from '../config/index.js';
 
 const disabledJournalService = () => ({
   ready: Promise.resolve({ ok: true,
@@ -35,51 +34,25 @@ test('reports successful Binance TESTNET startup without claiming a workflow ran
     system: (message) => messages.push(['system', message]),
   };
 
-  let localHistoryPersistencePrepared = false;
-  await runMain({
-    createJournalService: disabledJournalService,
-    loadConfig: async () => ({
-      ...appConfig,
-      components: {
-        ...appConfig.components,
-        localTradingHistory: {
-          enabled: true,
-        },
-      },
-    }),
-    prepareOrderHistoryPersistence: async () => {
-      localHistoryPersistencePrepared = true;
-      return {
-        available: true,
-        state: 'connected',
-        provider: 'sqlite',
-        close: async () => ({
-          ok: true,
-          closed: true,
-        }),
-      };
-    },
-    start: async () => ({
-      connected: true,
-      brokerName: 'binance',
-      tradingEnabled: true,
-      strategyMode: 'conservative',
-      subscriptions: [],
-    }),
-    logger,
-  });
+  await runMain({ createJournalService: disabledJournalService,
+start: async () => ({ connected: true,
+brokerName: 'binance',
+tradingEnabled: true,
+strategyMode: 'conservative',
+subscriptions: [] }),
+logger });
 
-  assert.equal(
-    localHistoryPersistencePrepared,
-    true,
-    'The test must exercise an enabled local history profile rather than the disabled-by-configuration path.',
-  );
   assert.deepEqual(messages, [
+    ['info', {
+      message: 'Trading-history persistence is disabled by configuration.',
+      persistenceProfile: 'tradingHistory',
+      persistenceProvider: 'sqlite',
+    }],
     [
       'system',
       'Connected; subscribed to 0 enabled market(s). Conservative TESTNET trading is enabled; waiting for validated market prices and user-data readiness.',
     ],
-  ], 'Successful startup must preserve the normal startup message when the optional local history profile is enabled.');
+  ], 'Successful startup must report the optional disabled history profile without suppressing the normal startup message.');
 });
 
 test('reports startup failure and sets a non-zero exit code', async (t) => {

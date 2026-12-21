@@ -244,7 +244,7 @@ test("drains in-flight transitions before clearing deferred evaluations for shut
 })
 
 
-test("treats every open or partially filled owned SELL as unsafe at process shutdown", async () => {
+test("allows an open Recovery SELL to remain when canonical coverage is proven", async () => {
   const state = createState()
   const openSell = {
     clientOrderId: "owned-recovery-sell",
@@ -277,27 +277,18 @@ test("treats every open or partially filled owned SELL as unsafe at process shut
     },
   })
 
-  assert.equal(result.data.markets[0].status, "UNSAFE")
-  assert.ok(
-    result.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"),
-    "Recovery coverage does not make an OPEN owned exchange order terminal or safe to stop.",
-  )
+  assert.equal(result.data.markets[0].status, "SAFE_TO_SHUTDOWN", "A covered canonical Recovery SELL may remain open after the BUY gate is closed and reconciliation is durable.")
+  assert.equal(result.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"), false, "SELL terminality is not required when the owning strategy proves live Recovery SELL coverage.")
 })
 
 
-test("treats cancel-pending and submission-unknown BUY/SELL states as unresolved", async () => {
+test("treats cancel-pending and submission-unknown BUY states as unresolved", async () => {
   const state = createState()
   state.registry.orders.push(
     {
       clientOrderId: "buy-submission-unknown",
       side: "BUY",
       status: "SUBMISSION_UNKNOWN",
-      market: { symbol: "BTCUSDT" },
-    },
-    {
-      clientOrderId: "sell-cancel-pending",
-      side: "SELL",
-      status: "CANCEL_PENDING",
       market: { symbol: "BTCUSDT" },
     },
   )
@@ -325,5 +316,38 @@ test("treats cancel-pending and submission-unknown BUY/SELL states as unresolved
 
   assert.equal(result.data.markets[0].status, "UNSAFE")
   assert.ok(result.data.markets[0].blockers.includes("OWNED_BUY_ORDER_UNRESOLVED"))
-  assert.ok(result.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"))
+})
+
+
+test("fails closed when Recovery SELL coverage is not proven", async () => {
+  const state = createState()
+  const openSell = {
+    clientOrderId: "owned-recovery-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "BTCUSDT" },
+  }
+  state.registry.orders.push(openSell)
+  state.registry.getActiveOrders = () => [openSell]
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: { BTCUSDT: { enabled: true } },
+    runTransition: ({ task }) => task(),
+  })
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: false,
+      data: {
+        covered: false,
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+  assert.equal(result.data.markets[0].status, "UNSAFE", "An active SELL without authoritative owner coverage must keep shutdown incomplete.")
+  assert.ok(result.data.markets[0].blockers.includes("RECOVERY_SELL_COVERAGE_UNVERIFIED"), "The failure must identify missing Recovery SELL coverage rather than generic SELL terminality.")
 })

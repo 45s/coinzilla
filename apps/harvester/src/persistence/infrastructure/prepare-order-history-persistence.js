@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto"
 import { access } from "node:fs/promises"
-import { basename } from "node:path"
 import {
   createDatabase,
   createSqliteDatabase,
@@ -610,7 +609,6 @@ env })
   })
   return Object.freeze({
     ...persistence,
-    databaseName: basename(filename),
     health,
   })
 }

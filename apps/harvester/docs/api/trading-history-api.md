@@ -2,7 +2,7 @@
 
 The Harvester local API exposes persisted order, execution, and commission facts, runtime operator queries, public market data, and live exchange-account snapshots. It runs inside the existing Harvester process and reuses its already-open environment-specific relational database connection when available, plus the runtime's provider-account readers.
 
-This API is intentionally for a single-user local development setup. It has no authentication or bearer-token configuration. The listener binds to `127.0.0.1` by default; do not bind it to a LAN or public interface. The Angular Dashboard connects automatically.
+This API is intentionally for a single-user local development setup. The trading-history/operator HTTP routes and WebSocket have no authentication or bearer-token configuration; optional YouTube Manager routes on the same listener use their own local pairing, session-cookie, CSRF and Host/Origin checks. The listener binds only to IPv4 loopback (`127.0.0.1`); it never binds to a wildcard, LAN or public interface. The Angular Dashboard connects automatically and keeps its API hostname aligned with the page hostname.
 
 ## Start locally
 
@@ -37,7 +37,7 @@ The local runtime API starts whenever the Harvester runtime and EventBus are ava
 
 The API starts with Harvester at `http://127.0.0.1:4201`. It uses Harvester's selected `TRADING_MODE` and `HARVESTER_DATABASE_DIRECTORY`; TESTNET and LIVE remain separate database files. No API token or Dashboard credential is needed.
 
-The `HARVESTER_API_PORT` setting can change the listener port. The host is fixed to `127.0.0.1`. The API starts when the active runtime and EventBus are available; relational history persistence is required only for persisted-history resources. The Dashboard may be served from any valid HTTP port on `localhost` or `127.0.0.1`. Harvester closes the API listener before closing the shared database connection.
+The `HARVESTER_API_PORT` setting can change the listener port. Harvester binds only to `127.0.0.1`; it never binds a wildcard or non-loopback interface. The API starts when the active runtime and EventBus are available; relational history persistence is required only for persisted-history resources. The Dashboard may be served from any valid HTTP port on `localhost` or `127.0.0.1`. Harvester closes the listener before closing the shared trading-history database connection.
 
 Identical API failures are rate-limited to one error per 60 seconds per method, route, operation and safe provider cause. Every request still receives its original failure response. The next report includes the suppressed count, and the first successful 2xx response for the same route emits an explicit recovery log and clears the failure state.
 
@@ -45,7 +45,7 @@ The Ledger page refreshes its read-only snapshot periodically (currently every f
 
 ## Bitunix Futures manual trading console
 
-The local Dashboard Trading page uses the broker-neutral Harvester routes under `/api/v1/trading/console/:broker/:marketType`. Harvester creates a dedicated diagnostic `BitunixFuturesBroker` instance from `BITUNIX_FUTURES_API_KEY` and `BITUNIX_FUTURES_API_SECRET` only when `BITUNIX_FUTURES_TRADING_CONSOLE_ENABLED=true`; it is deliberately separate from strategy/provider registration and cannot enable Conservative trading or Bitunix production routing. The browser never signs or sends exchange requests. These routes require a local Dashboard `Origin`, and the API must remain bound to `127.0.0.1` (the API is intentionally unauthenticated for single-user local development; do not expose it to a LAN or public interface). Invalid optional-console configuration or broker construction leaves only the Trading Console unavailable (HTTP 503); it must not prevent the Harvester API or trading runtime from starting.
+The local Dashboard Trading page uses the broker-neutral Harvester routes under `/api/v1/trading/console/:broker/:marketType`. Harvester creates a dedicated diagnostic `BitunixFuturesBroker` instance from `BITUNIX_FUTURES_API_KEY` and `BITUNIX_FUTURES_API_SECRET` only when `BITUNIX_FUTURES_TRADING_CONSOLE_ENABLED=true`; it is deliberately separate from strategy/provider registration and cannot enable Conservative trading or Bitunix production routing. The browser never signs or sends exchange requests. These routes require a local Dashboard `Origin`, and the API must remain bound only to IPv4 loopback (the API is intentionally unauthenticated for single-user local development; do not expose it to a LAN or public interface). Invalid optional-console configuration or broker construction leaves only the Trading Console unavailable (HTTP 503); it must not prevent the Harvester API or trading runtime from starting.
 
 | Method | Resource | Purpose |
 | --- | --- | --- |
@@ -381,17 +381,3 @@ The local listener exposes a separate operator-facing trading-console contract:
 The HTTP adapter is broker-neutral: it enforces the loopback Dashboard origin, bounded JSON input, explicit order confirmation, safe error serialization and unknown-outcome reporting. It does not encode exchange symbols, market rules, provider error codes or exchange transport. Provider-specific order validation and exchange communication belong to the configured broker adapter and the existing `@coinzilla/brokers` implementation.
 
 This delivery configures the Bitunix Futures adapter only. It delegates exchange reads and order submission to `BitunixFuturesBroker`; the existing Binance implementation and Binance broker behavior are unchanged. The console remains isolated from strategy/provider admission. Bitunix Futures is LIVE-only, connection is disabled by default, and live order mutations require the separate explicit server-side opt-in. No automated test or CI job submits a LIVE order.
-
-## Compact Ledger API and full rebuild
-
-| Method | Route | Responsibility |
-| --- | --- | --- |
-| GET | `/api/v1/trading/ledger` | Read compact market summaries, active/closed positions, pending/unresolved orders, coverage and projection convergence. Existing legacy execution records are read-only compatibility data. |
-| GET | `/api/v1/trading/ledger/sync-status` | Read durable per-account progress, last successful sync, stable failures and missing required stores. |
-| GET | `/api/v1/trading/ledger/storage-status` | Read independent MongoDB/SQLite health, collection presence and required-store availability. |
-| POST | `/api/v1/trading/ledger/sync` | Start incremental broker-history reconciliation. |
-| POST | `/api/v1/trading/ledger/rebuild` | Start a deterministic staged broker-history reconciliation. |
-
-The sync and rebuild POSTs use the same synchronization service and account-scoped concurrency guard. HTTP 202 means accepted, not completed. When one required store is absent or unavailable at coordinator creation but another is healthy, the healthy store continues and the durable run status is `partially_completed`; the unavailable store is named and the UI does not claim convergence. A runtime failure during a composite cursor read fails closed. If a cursor write reaches only one peer, the operation reports failure; after recovery, the minimum/null cursor forces safe replay. When all stores are available, page writes are fanned out to each before a shared cursor advances.
-
-A rebuild seeds its staging aggregate from the most advanced consistent existing position across available stores, then replays broker history. The repository applies only fills newer than that baseline watermark. This prevents a broker-retention-limited response from replacing known older accounting or skipping newer fills. A new store without a baseline is built from the earliest history the broker returns. A failed or interrupted rebuild never replaces the active projection. Coverage remains `available_history_only` unless the broker proves the earliest retention boundary; successful pagination is not a claim of lifetime completeness.

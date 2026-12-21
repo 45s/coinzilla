@@ -103,13 +103,12 @@ it("composes Ledger repositories over the configured provider-neutral MongoDB da
   assert.equal(database.calls.connected, true, "The MongoDB provider must be connected before repositories are exposed.")
   assert.equal(calls[0].uri, "mongodb://localhost:27017", "The configured MongoDB URI must reach the provider adapter.")
   assert.equal(calls[0].databaseName, "coinzilla_test_ledger", "The Ledger database name must be configurable.")
-  assert.equal(result.executionRepository.upsertExecution, undefined, "The compact Ledger composition must not expose permanent per-fill writes.")
-  assert.equal(typeof result.executionRepository.listExecutions, "function", "Legacy execution records remain readable for migration diagnostics.")
-  database.calls.records.ledger_positions = [{ id: "position-1" }]
+  assert.equal(typeof result.executionRepository.upsertExecution, "function", "The composition root must expose the execution repository port.")
+  database.calls.records.ledger_executions = [{ id: "execution-1" }]
   const status = await result.getStorageStatus()
-  assert.equal(status.state, "connected", "A successful live read against compact Ledger collections must prove MongoDB is reachable.")
+  assert.equal(status.state, "connected", "A successful live read against Ledger collections must prove MongoDB is reachable.")
   assert.equal(status.databaseName, "coinzilla_test_ledger", "The health response must identify the selected database without exposing its URI.")
-  assert.equal(status.collections.positions, true, "The health response must report actual compact position-record presence.")
+  assert.equal(status.collections.executions, true, "The health response must report actual execution-record presence.")
   assert.equal(status.collections.orders, false, "An empty collection must be distinct from an unavailable database.")
   assert.equal(typeof status.latencyMs, "number", "The health response must include the measured probe latency.")
   await result.close()
@@ -149,7 +148,7 @@ it("keeps Harvester startup available when MongoDB connection fails", async () =
 
 it("reports an unavailable health probe without exposing raw MongoDB errors", async () => {
   const database = createDatabaseDouble()
-  database.calls.readFailure = "ledger_positions"
+  database.calls.readFailure = "ledger_executions"
   database.calls.readFailureError = Object.assign(new Error(
     "MongoDB authentication failed for mongodb+srv://ledger-user:private-password@cluster.example/coinzilla?retryWrites=true&token=private-token",
     { cause: Object.assign(new Error("authentication rejected"), { code: "AUTH_FAILED" }) },
@@ -163,7 +162,7 @@ it("reports an unavailable health probe without exposing raw MongoDB errors", as
   const status = await result.getStorageStatus()
   assert.equal(status.state, "unavailable", "A failed round-trip probe must not report MongoDB connected.")
   assert.equal(status.errorCode, "LEDGER_MONGODB_HEALTH_CHECK_FAILED", "The health response must use a safe stable failure code.")
-  assert.equal(status.failedOperation, "read-positions", "The health response must identify the failed collection operation.")
+  assert.equal(status.failedOperation, "read-executions", "The health response must identify the failed collection operation.")
   assert.equal(status.diagnostic.errorName, "Error", "The health response must identify the underlying driver failure type.")
   assert.equal(status.diagnostic.causeChain.some((entry) => entry.message.includes("REDACTED_MONGODB_URI")), true, "The sanitized cause chain must retain a safe explanation of the failed URI operation.")
   assert.equal(status.diagnostic.causeChain.some((entry) => entry.code === "AUTH_FAILED"), true, "Nested driver causes and error codes must remain actionable.")
@@ -190,7 +189,7 @@ it("bounds MongoDB health checks and reports timeouts as unavailable", async () 
 
 it("recovers the reported MongoDB state after a transient health-check failure", async () => {
   const database = createDatabaseDouble()
-  database.calls.readFailure = "ledger_positions"
+  database.calls.readFailure = "ledger_executions"
   const result = await prepareLedgerPersistence({
     env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
     createDatabase: () => database,
@@ -295,12 +294,11 @@ it("proves MongoDB CRUD with a disposable probe record and logs the successful r
   assert.equal(successLog.probeCollection, "ledger_health_probes",
     "The success log must identify the isolated probe collection.")
   assert.deepEqual(successLog.collections, {
-    positions: false,
+    executions: false,
     orders: false,
-    positionRebuilds: false,
     syncCursors: false,
     syncStatuses: false,
-  }, "The success log must include the observed compact Ledger collection-presence result.")
+  }, "The success log must include the observed Ledger collection-presence result.")
 })
 
 

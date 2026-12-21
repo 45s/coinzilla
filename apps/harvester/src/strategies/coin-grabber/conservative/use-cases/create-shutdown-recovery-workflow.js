@@ -14,12 +14,70 @@ function getShutdownRecoveryMetadata({ dependencies, symbol } = {}) {
   }
 }
 
+function isConservativeOwnedSell({ state, order } = {}) {
+  if (order?.side !== "SELL") {
+    return false
+  }
+  try {
+    const ownership = state.registry.getOwnership?.({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    return ownership?.strategyId === StrategyId.COIN_GRABBER &&
+      ownership.purpose === "RECOVERY_SELL"
+  } catch {
+    return false
+  }
+}
+
+function getConservativeRecoverySellCancellationScope({ state, activeSells, symbol } = {}) {
+  const ownerships = activeSells.map((order) => {
+    try {
+      return state.registry.getOwnership?.({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+    } catch {
+      return undefined
+    }
+  })
+  const [first] = ownerships
+  const sameScope = ownerships.length > 0 &&
+    ownerships.every((ownership) =>
+      ownership?.strategyId === StrategyId.COIN_GRABBER &&
+      ownership.purpose === "RECOVERY_SELL" &&
+      ownership.positionId === first?.positionId)
+  if (!sameScope || typeof first?.positionId !== "string" || !first.positionId.trim()) {
+    const error = Object.assign(
+      new Error("Conservative Recovery SELL cancellation requires one canonical strategy/position ownership scope"),
+      {
+        code: "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED",
+        symbol,
+      },
+    )
+    return {
+      ok: false,
+      error,
+    }
+  }
+  return {
+    ok: true,
+    scope: {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId: first.positionId,
+    },
+  }
+}
+
 function getShutdownRecoveryOrders({ dependencies, symbol, portfolio } = {}) {
   const activeOrdersForSymbol = dependencies.state.registry.orders.filter((order) =>
     order.market.symbol === symbol &&
     ["PENDING", "OPEN", "PARTIALLY_FILLED", "UNKNOWN"].includes(order.status))
   return {
-    activeSellsForSymbol: activeOrdersForSymbol.filter((order) => order.side === "SELL"),
+    activeSellsForSymbol: activeOrdersForSymbol.filter((order) => isConservativeOwnedSell({
+      state: dependencies.state,
+      order,
+    })),
     positionBySymbol: portfolio.getPosition({ strategyId: StrategyId.COIN_GRABBER,
       symbol }),
   }
@@ -106,6 +164,15 @@ function createShutdownRecoveryInventorySummary({
   }
 }
 
+function getActiveConservativeRecoverySells({ state, marketId } = {}) {
+  return state.registry.getActiveOrders({
+    marketId,
+  }).filter((order) => isConservativeOwnedSell({
+    state,
+    order,
+  }))
+}
+
 function buildShutdownRecoveryInventory({
   dependencies,
   symbol,
@@ -121,9 +188,10 @@ function buildShutdownRecoveryInventory({
   const recoveryLedger = getRecoveryLedger({
     marketId: metadata.market.id,
   })
-  const activeSells = state.registry.getActiveOrders({
+  const activeSells = getActiveConservativeRecoverySells({
+    state,
     marketId: metadata.market.id,
-  }).filter((order) => order.side === "SELL")
+  })
   if (!position && activeSells.length === 0) {
     return {
       symbol,
@@ -278,7 +346,20 @@ function getShutdownRecoverySellComparisonReason({
     : null
 }
 
-function compareShutdownRecoverySell({ inventory, plannedSell } = {}) {
+function getShutdownRecoverySellOwnershipFailure({ state, order, position } = {}) {
+  const ownership = state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  return ownership?.strategyId === StrategyId.COIN_GRABBER &&
+    ownership.purpose === "RECOVERY_SELL" &&
+    typeof ownership.positionId === "string" &&
+    ownership.positionId === position?.positionId
+    ? null
+    : "RECOVERY_SELL_OWNERSHIP_UNVERIFIED"
+}
+
+function compareShutdownRecoverySell({ inventory, plannedSell, state } = {}) {
   const { activeSells, common } = inventory
   if (!plannedSell) {
     return createShutdownRecoverySellFailure({
@@ -307,6 +388,18 @@ function compareShutdownRecoverySell({ inventory, plannedSell } = {}) {
       reason: orderFailure,
     })
   }
+  const ownershipFailure = getShutdownRecoverySellOwnershipFailure({
+    state,
+    order,
+    position: inventory.position,
+  })
+  if (ownershipFailure) {
+    return createShutdownRecoverySellFailure({
+      common,
+      plannedSell,
+      reason: ownershipFailure,
+    })
+  }
   const reason = getShutdownRecoverySellComparisonReason({
     order,
     plannedSell,
@@ -319,6 +412,25 @@ function compareShutdownRecoverySell({ inventory, plannedSell } = {}) {
     requiredPrice: plannedSell.price,
     committedPrice: order.limitPrice?.amount ?? null,
     reason,
+  }
+}
+
+function createNoRecoveryRequiredAssessment({ inventory, symbol, pairs } = {}) {
+  const common = inventory.common ?? {
+    activeQuantity: inventory.position?.quantity.amount ?? "0",
+    keepQuantity: String(pairs[symbol]?.keepQuantity ?? "0"),
+    sellableQuantity: "0",
+    outstandingRecoveryAmount: "0",
+    activeSellCount: 0,
+    committedQuantity: "0",
+  }
+  return {
+    covered: true,
+    symbol,
+    ...common,
+    reason: common.outstandingRecoveryAmount !== "0"
+      ? "KEEP_QUANTITY_RETAINED"
+      : null,
   }
 }
 
@@ -335,22 +447,11 @@ function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
     }
   }
   if (inventory.noRecoveryRequired) {
-    const common = inventory.common ?? {
-      activeQuantity: inventory.position?.quantity.amount ?? "0",
-      keepQuantity: String(pairs[symbol]?.keepQuantity ?? "0"),
-      sellableQuantity: "0",
-      outstandingRecoveryAmount: "0",
-      activeSellCount: 0,
-      committedQuantity: "0",
-    }
-    return {
-      covered: true,
+    return createNoRecoveryRequiredAssessment({
+      inventory,
       symbol,
-      ...common,
-      reason: common.outstandingRecoveryAmount !== "0"
-        ? "KEEP_QUANTITY_RETAINED"
-        : null,
-    }
+      pairs,
+    })
   }
   if (!inventory.metadata?.market) {
     return { covered: false,
@@ -377,9 +478,12 @@ function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
     }
   }
   return compareShutdownRecoverySell({
-    inventory: { ...inventory,
-      inventoryDisposition: plan.inventoryDisposition },
+    inventory: {
+      ...inventory,
+      inventoryDisposition: plan.inventoryDisposition,
+    },
     plannedSell: plan.plannedSell,
+    state: dependencies.state,
   })
 }
 
@@ -389,17 +493,34 @@ function isShutdownRecoveryInputUnavailable({ assessment } = {}) {
 
 async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessment } = {}) {
   const { state, getCurrentMarketMetadata, cancelAndReconcileRecoverySells } = dependencies
-  const metadata = getCurrentMarketMetadata({ symbol })
-  const activeSells = state.registry.getActiveOrders({ marketId: metadata.market.id })
-    .filter((order) => order.side === "SELL")
+  const metadata = getCurrentMarketMetadata({
+    symbol,
+  })
+  const activeSells = state.registry.getActiveOrders({
+    marketId: metadata.market.id,
+  }).filter((order) => isConservativeOwnedSell({
+    state,
+    order,
+  }))
   if (activeSells.length === 0) {
     return { ok: true,
       assessment,
       canceledStaleSell: false }
   }
+  const cancellationScope = getConservativeRecoverySellCancellationScope({
+    state,
+    activeSells,
+    symbol,
+  })
+  if (!cancellationScope.ok) {
+    return toResult({
+      error: cancellationScope.error,
+    })
+  }
   const cancellation = await cancelAndReconcileRecoverySells({
     symbol,
     marketId: metadata.market.id,
+    ...cancellationScope.scope,
   })
   if (!cancellation?.ok || cancellation.data?.deferred === true) {
     return {

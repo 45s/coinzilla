@@ -224,7 +224,7 @@ test("rejects enabling the deferred Aggressive strategy in app config", async ()
   )
 })
 
-test("does not run a second legacy history scan outside the canonical Ledger startup workflow", async () => {
+test("synchronizes configured Binance history before activating the trading engine", async () => {
   const calls = []
   const broker = createBroker(calls)
   configureStartupHistoryBroker({
@@ -256,9 +256,9 @@ test("does not run a second legacy history scan outside the canonical Ledger sta
     const orderHistoryIndex = calls.indexOf("history:orders:BTCUSDT:0")
     const fillHistoryIndex = calls.indexOf("history:fills:BTCUSDT:0")
     const marketDataIndex = calls.indexOf("subscribe:BTCUSDT")
-    assert.equal(orderHistoryIndex, -1, "The runtime bootstrap must not launch a second legacy history scan; the canonical Ledger API owns startup restoration.")
-    assert.equal(fillHistoryIndex, -1, "The runtime bootstrap must not launch a second legacy fill scan.")
-    assert.ok(marketDataIndex >= 0, "The existing trading market-data activation sequence must remain unchanged.")
+    assert.ok(orderHistoryIndex >= 0, "Startup must query canonical order history for the configured execution market.")
+    assert.equal(fillHistoryIndex, -1, "An empty order history must not trigger an unscoped fill-history request.")
+    assert.ok(orderHistoryIndex < marketDataIndex, "Startup order-history synchronization must finish before market-data activation.")
     assert.equal(runtime.tradingEnabled, true, "A read-only history scan must not change trading enablement.")
     assert.equal(persistedOrders.length, 0, "An empty exchange history must not fabricate orders.")
     assert.equal(persistedFills.length, 0, "An empty exchange history must not fabricate fills.")

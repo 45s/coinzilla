@@ -77,7 +77,6 @@ export function createHistoryDiagnostics({ state = {}, historyPagesComplete } = 
     ordersPersisted: state.ordersPersisted,
     fillsObserved: state.fillsObserved,
     fillsPersisted: state.fillsPersisted,
-    ...(state.openOrdersSnapshotAvailable === false ? { openOrdersSnapshotAvailable: false } : {}),
     requestCount: state.requestCount,
     failureCount: failures.length,
     failures,

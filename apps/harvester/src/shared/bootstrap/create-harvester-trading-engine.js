@@ -26,6 +26,7 @@ import {
   createLegacyPositionReducerSubmissionPolicy,
   createLegacyPositionReducerOrderSubmitter,
   createLegacyPositionReducerActionAuthorizer,
+  createLegacyPositionReducerShutdownSellCoverageWorkflow,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
 
@@ -40,11 +41,11 @@ function resolveUnownedOpenOrdersReader({
     const accountSnapshotManager = accountSnapshotManagerRef?.current
     const readiness = accountSnapshotManager?.getReadinessSnapshot?.()
     if (readiness?.openOrders?.completed !== true) {
-      return true
+      return false
     }
     const reader = accountSnapshotManager?.hasUnownedOpenOrdersForSymbol
     if (typeof reader !== "function") {
-      return true
+      return false
     }
     return reader.call(accountSnapshotManager, { symbol }) === true
   }
@@ -116,6 +117,78 @@ export function validateLegacyPositionReducerCancellationScope({
   })
 }
 
+function createLegacyPositionReducerShutdownCoverageDependencies({
+  canonicalOptions,
+  getLegacyPositionReducerSellPlan,
+} = {}) {
+  const legacyPositionReducerPairs =
+    canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs ?? {}
+  const refreshAccountSnapshot = canonicalOptions.refreshAccountSnapshot ?? (async (options = {}) => {
+    const accountSnapshotManager = canonicalOptions.accountSnapshotManagerRef?.current
+    const refresh = accountSnapshotManager?.refreshAccountSnapshot
+    if (typeof refresh !== "function") {
+      return {
+        ok: false,
+        errors: [new Error("LPR shutdown cannot refresh the canonical account snapshot because the account snapshot manager is unavailable")],
+      }
+    }
+    return refresh.call(accountSnapshotManager, options)
+  })
+  const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
+    dependencies: {
+      ...canonicalOptions,
+      getLegacyPositionReducerSellPlan,
+      refreshAccountSnapshot,
+    },
+  })
+  const getLegacyPositionReducerShutdownSymbols = () =>
+    Object.entries(legacyPositionReducerPairs)
+      .filter(([, pair]) => pair?.enabled !== false)
+      .map(([symbol]) => symbol)
+  const auditLegacyPositionReducerShutdownSellCoverage = ({
+    state,
+    symbols = getLegacyPositionReducerShutdownSymbols(),
+    runTransition,
+    reconcileOwnedOrders,
+  } = {}) => workflow.audit({
+    state,
+    symbols,
+    runTransition,
+    reconcileOwnedOrders,
+  })
+  return {
+    getLegacyPositionReducerShutdownSymbols,
+    auditLegacyPositionReducerShutdownSellCoverage,
+  }
+}
+
+function createLegacyPositionReducerRuntimeDependencies({
+  canonicalOptions,
+  historicalEvaluateRecoverySellerTransition,
+  logger,
+  env,
+} = {}) {
+  const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
+  const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
+    canonicalOptions,
+    historicalEvaluateRecoverySellerTransition,
+    logger,
+    debugLprSellOrder,
+  })
+  const getLegacyPositionReducerSellPlan = canonicalOptions.getLegacyPositionReducerSellPlan ??
+    evaluateLegacyPositionReducerTransition?.getSellPlan
+  const shutdownCoverage = createLegacyPositionReducerShutdownCoverageDependencies({
+    canonicalOptions,
+    getLegacyPositionReducerSellPlan,
+  })
+  return {
+    debugLprSellOrder,
+    evaluateLegacyPositionReducerTransition,
+    getLegacyPositionReducerSellPlan,
+    ...shutdownCoverage,
+  }
+}
+
 /**
  * Build strategy-aware dependencies before validating the public engine options.
  * @param {object} input Composition options.
@@ -140,22 +213,17 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
     suppliedReader: suppliedHasUnownedOpenOrdersForSymbol,
     accountSnapshotManagerRef,
   })
-  const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
-  const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
+  const legacyPositionReducerRuntime = createLegacyPositionReducerRuntimeDependencies({
     canonicalOptions,
     historicalEvaluateRecoverySellerTransition,
     logger,
-    debugLprSellOrder,
+    env,
   })
-  const getLegacyPositionReducerSellPlan =
-    canonicalOptions.getLegacyPositionReducerSellPlan ??
-    evaluateLegacyPositionReducerTransition?.getSellPlan
+  const { debugLprSellOrder } = legacyPositionReducerRuntime
 
   return {
     ...canonicalOptions,
-    debugLprSellOrder,
-    evaluateLegacyPositionReducerTransition,
-    getLegacyPositionReducerSellPlan,
+    ...legacyPositionReducerRuntime,
     latchLegacyPositionReducerSubmissionFailure,
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,

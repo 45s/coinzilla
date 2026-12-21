@@ -1,6 +1,5 @@
 import { describeProcessError } from "../../infrastructure/logging/describe-process-error.js"
 import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "../../ledger/infrastructure/prepare-ledger-persistence.js"
-import { resolveRequiredLedgerStores } from "../../ledger/infrastructure/resolve-required-ledger-stores.js"
 import {
   createExchangeAccountReaders as createExchangeAccountReadersDefault,
   createExchangeAccountUpdateSubscription as createExchangeAccountUpdateSubscriptionDefault,
@@ -43,14 +42,10 @@ function createTradingHistoryApiStartInput({
   exchangeAccounts,
   subscribeExchangeAccountUpdates,
   ledgerPersistence,
-  orderHistoryPersistence,
   runtime,
-  requiredStores,
 } = {}) {
   return {
     database,
-    orderHistoryPersistence,
-    requiredStores,
     environment,
     env: options.env,
     logger: options.logger,
@@ -72,9 +67,7 @@ async function startTradingHistoryApiService({
   exchangeAccounts,
   subscribeExchangeAccountUpdates,
   ledgerPersistence,
-  orderHistoryPersistence,
   runtime,
-  requiredStores,
 } = {}) {
   try {
     const service = await options.startTradingHistoryApi(
@@ -87,9 +80,7 @@ async function startTradingHistoryApiService({
         exchangeAccounts,
         subscribeExchangeAccountUpdates,
         ledgerPersistence,
-        orderHistoryPersistence,
         runtime,
-        requiredStores,
       }),
     )
     resources.tradingHistoryApi = service
@@ -119,112 +110,6 @@ async function startTradingHistoryApiService({
   }
 }
 
-
-function logMissingRelationalHistory({ database, options, environment } = {}) {
-  if (database) {
-    return
-  }
-  logOptionalTradingHistoryApi({
-    logger: options.logger,
-    level: "warn",
-    details: {
-      message: "Legacy relational order/fill history is unavailable; compact Ledger stores are health-checked independently.",
-      environment: environment ?? "unknown",
-    },
-  })
-}
-
-async function initializeConfiguredLedgerPersistence({ options, resources, prepareLedgerPersistence, environment } = {}) {
-  const initialize = () => prepareLedgerPersistence({
-    env: options.env,
-    tradingMode: environment,
-    persistenceConfig: resources.persistenceConfig,
-    persistenceComposition: resources.persistenceComposition,
-    logger: options.logger,
-  })
-  if (resources.persistenceComposition) {
-    return resources.persistenceComposition.initializeOnce("ledger", initialize)
-  }
-  return initialize()
-}
-
-function isAvailableSqliteStore({ orderHistoryPersistence } = {}) {
-  const database = orderHistoryPersistence?.database
-  return database?.state !== "closed" && typeof database?.create === "function"
-}
-
-function resolveAvailableLedgerStores({
-  requiredStores,
-  ledgerPersistence,
-  orderHistoryPersistence,
-} = {}) {
-  const availableStores = []
-  if (requiredStores.includes("mongodb") && ledgerPersistence?.available === true) {
-    availableStores.push("mongodb")
-  }
-  if (requiredStores.includes("sqlite") && isAvailableSqliteStore({ orderHistoryPersistence })) {
-    availableStores.push("sqlite")
-  }
-  return availableStores
-}
-
-function resolveMissingRequiredStores({ requiredStores, availableStores } = {}) {
-  return requiredStores.filter((store) => !availableStores.includes(store))
-}
-
-function createLedgerAvailabilityDetails({
-  ledgerPersistence,
-  missingRequiredStores,
-  availableStores,
-  environment,
-} = {}) {
-  const message = availableStores.length > 0
-    ? "One or more required Ledger stores are unavailable; healthy stores remain active and synchronization will report partial completion."
-    : "No enabled Ledger store is available; Dashboard Ledger routes will return HTTP 503."
-  const failure = ledgerPersistence?.available === false
-    ? describeLedgerPersistenceFailure({ ledgerPersistence })
-    : null
-  return {
-    message,
-    code: ledgerPersistence?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
-    missingRequiredStores,
-    availableStores,
-    failure,
-    environment: environment ?? "unknown",
-  }
-}
-
-function logUnavailableLedgerPersistence({
-  options,
-  ledgerPersistence,
-  orderHistoryPersistence,
-  requiredStores,
-  environment,
-} = {}) {
-  const availableStores = resolveAvailableLedgerStores({
-    requiredStores,
-    ledgerPersistence,
-    orderHistoryPersistence,
-  })
-  const missingRequiredStores = resolveMissingRequiredStores({
-    requiredStores,
-    availableStores,
-  })
-  if (missingRequiredStores.length === 0) {
-    return
-  }
-  logOptionalTradingHistoryApi({
-    logger: options.logger,
-    level: "warn",
-    details: createLedgerAvailabilityDetails({
-      ledgerPersistence,
-      missingRequiredStores,
-      availableStores,
-      environment,
-    }),
-  })
-}
-
 async function prepareTradingHistoryApiPersistence({
   options,
   resources,
@@ -232,34 +117,42 @@ async function prepareTradingHistoryApiPersistence({
 } = {}) {
   const database = resources.orderHistoryPersistence?.relationalDatabase
   const environment = resources.runtimeConfig?.tradingMode ?? options.env.TRADING_MODE
-  logMissingRelationalHistory({
-    database,
-    options,
-    environment,
-  })
-  const requiredStores = resolveRequiredLedgerStores({
-    appConfig: resources.appConfig,
+  if (!database) {
+    logOptionalTradingHistoryApi({
+      logger: options.logger,
+      level: "warn",
+      details: {
+        message: "Relational trading-history persistence is unavailable; the local runtime API will start with persisted-history routes returning HTTP 503.",
+        environment: environment ?? "unknown",
+      },
+    })
+  }
+  const initializeLedgerPersistence = () => prepareLedgerPersistence({
+    env: options.env,
+    tradingMode: environment,
     persistenceConfig: resources.persistenceConfig,
+    persistenceComposition: resources.persistenceComposition,
+    logger: options.logger,
   })
-  const ledgerPersistence = requiredStores.includes("mongodb")
-    ? await initializeConfiguredLedgerPersistence({ options,
-resources,
-prepareLedgerPersistence,
-environment })
-    : null
-  logUnavailableLedgerPersistence({
-    options,
-    ledgerPersistence,
-    orderHistoryPersistence: resources.orderHistoryPersistence,
-    requiredStores,
-    environment,
-  })
+  const ledgerPersistence = resources.persistenceComposition
+    ? await resources.persistenceComposition.initializeOnce("ledger", initializeLedgerPersistence)
+    : await initializeLedgerPersistence()
+  if (!ledgerPersistence.available) {
+    logOptionalTradingHistoryApi({
+      logger: options.logger,
+      level: "warn",
+      details: {
+        message: "Ledger persistence is unavailable; Dashboard Ledger routes will return HTTP 503.",
+        code: ledgerPersistence.code,
+        failure: describeLedgerPersistenceFailure({ ledgerPersistence }),
+        environment: environment ?? "unknown",
+      },
+    })
+  }
   return {
     database,
-    orderHistoryPersistence: resources.orderHistoryPersistence,
     environment,
     ledgerPersistence,
-    requiredStores,
   }
 }
 

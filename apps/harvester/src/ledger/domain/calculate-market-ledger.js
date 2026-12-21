@@ -65,14 +65,19 @@ function assertAccountScope({ fills }) {
 
 function compareExecutionIdentity(executions) {
   const [left, right] = executions
-  if (/^\d+$/.test(left.tradeId) && /^\d+$/.test(right.tradeId)) {
+  if (
+    left.providerType === "binance" &&
+    right.providerType === "binance" &&
+    /^\d+$/.test(left.tradeId) &&
+    /^\d+$/.test(right.tradeId)
+  ) {
     const leftSequence = BigInt(left.tradeId)
     const rightSequence = BigInt(right.tradeId)
     if (leftSequence !== rightSequence) {
       return leftSequence < rightSequence ? -1 : 1
     }
   }
-  return 0
+  return left.id.localeCompare(right.id)
 }
 
 function compareExecutionOrder(executions) {
@@ -139,8 +144,8 @@ function prepareExecutionFacts({ market, fill }) {
   })
 }
 
-function createLedgerState(previousSummary = null) {
-  const state = {
+function createLedgerState() {
+  return {
     totalBoughtQuantity: "0",
     totalBoughtValue: "0",
     totalSoldQuantity: "0",
@@ -148,138 +153,7 @@ function createLedgerState(previousSummary = null) {
     remainingQuantity: "0",
     remainingCostBasis: "0",
     realizedProfitLoss: "0",
-    feesByAsset: new Map(),
-    feeAssetCodesById: new Map(),
-    feeAssetIdsByCode: new Map(),
   }
-  if (previousSummary === null) {
-    return state
-  }
-  for (const field of [
-    "totalBoughtQuantity",
-    "totalBoughtValue",
-    "totalSoldQuantity",
-    "totalSoldValue",
-    "remainingQuantity",
-    "remainingCostBasis",
-    "realizedProfitLoss",
-  ]) {
-    assertDecimalString({
-      value: previousSummary[field],
-      field: `previousSummary.${field}`,
-    })
-    state[field] = previousSummary[field]
-  }
-  if (!Array.isArray(previousSummary.feesByAsset)) {
-    throw new TypeError("Previous Ledger summary must contain exact per-asset fee totals")
-  }
-  for (const fee of previousSummary.feesByAsset) {
-    if (typeof fee.assetId !== "string" || typeof fee.assetCode !== "string"
-      || !["complete", "incomplete", "not_required"].includes(fee.valuationStatus)) {
-      throw new TypeError("Previous Ledger fee summary has invalid asset identity or valuation status")
-    }
-    assertDecimalString({
-      value: fee.amount,
-      field: "previousSummary.feesByAsset.amount",
-    })
-    if (fee.quoteValueAmount !== null) {
-      assertDecimalString({
-        value: fee.quoteValueAmount,
-        field: "previousSummary.feesByAsset.quoteValueAmount",
-      })
-    }
-    state.feesByAsset.set(fee.assetCode, { ...fee })
-    state.feeAssetCodesById.set(fee.assetId, fee.assetCode)
-    state.feeAssetIdsByCode.set(fee.assetCode, fee.assetId)
-  }
-  return state
-}
-
-function registerFeeAssetIdentity({ state, asset } = {}) {
-  const knownCode = state.feeAssetCodesById.get(asset.id)
-  const knownId = state.feeAssetIdsByCode.get(asset.code)
-  if ((knownCode !== undefined && knownCode !== asset.code)
-    || (knownId !== undefined && knownId !== asset.id)) {
-    throw new TypeError("Ledger fee asset identity is inconsistent across executions")
-  }
-  state.feeAssetCodesById.set(asset.id, asset.code)
-  state.feeAssetIdsByCode.set(asset.code, asset.id)
-}
-
-function resolveFeeValuation({ market, commission } = {}) {
-  const { amount, asset } = commission.amount
-  if (asset.id === market.baseAsset.id) {
-    return {
-      quoteValueAmount: null,
-      valuationStatus: "not_required",
-    }
-  }
-  if (asset.id === market.quoteAsset.id) {
-    return {
-      quoteValueAmount: amount,
-      valuationStatus: "complete",
-    }
-  }
-  return {
-    quoteValueAmount: commission.quoteValue.amount,
-    valuationStatus: "complete",
-  }
-}
-
-function accumulateCommission({ state, market, commission } = {}) {
-  const { amount, asset } = commission.amount
-  if (compareDecimal({
-    left: amount,
-    right: "0",
-  }) === 0) {
-    return
-  }
-  registerFeeAssetIdentity({
-    state,
-    asset,
-  })
-  const valuation = resolveFeeValuation({
-    market,
-    commission,
-  })
-  const existing = state.feesByAsset.get(asset.code)
-  if (existing && (existing.assetId !== asset.id
-    || existing.valuationStatus !== valuation.valuationStatus)) {
-    throw new TypeError("Ledger fee valuation status changed for one asset identity")
-  }
-  state.feesByAsset.set(asset.code, {
-    assetId: asset.id,
-    assetCode: asset.code,
-    amount: addDecimal({
-      left: existing?.amount ?? "0",
-      right: amount,
-    }),
-    quoteValueAmount: valuation.quoteValueAmount === null
-      ? null
-      : addDecimal({
-        left: existing?.quoteValueAmount ?? "0",
-        right: valuation.quoteValueAmount,
-      }),
-    valuationStatus: valuation.valuationStatus,
-  })
-}
-
-function accumulateCommissionTotals({ state, market, fill } = {}) {
-  for (const commission of fill.commissions) {
-    accumulateCommission({
-      state,
-      market,
-      commission,
-    })
-  }
-}
-
-function createFeesByAsset(state) {
-  return Object.freeze([...state.feesByAsset.keys()]
-    .sort()
-    .map((assetCode) => Object.freeze({
-      ...state.feesByAsset.get(assetCode),
-    })))
 }
 
 function applyBuyExecution({ state, fill, facts }) {
@@ -415,56 +289,7 @@ function createMarketSummary({ market, state }) {
       })
       : null,
     hasActivePosition,
-    feesByAsset: createFeesByAsset(state),
   })
-}
-
-function applyLedgerFill({ market, fill, state, seenExecutionIds } = {}) {
-  assertMarketFill({
-    market,
-    fill,
-  })
-  if (seenExecutionIds.has(fill.id)) {
-    throw new TypeError("Ledger contains a duplicate execution identity")
-  }
-  seenExecutionIds.add(fill.id)
-  try {
-    const facts = prepareExecutionFacts({
-      market,
-      fill,
-    })
-    accumulateCommissionTotals({
-      state,
-      market,
-      fill,
-    })
-    if (fill.side === "BUY") {
-      applyBuyExecution({
-        state,
-        fill,
-        facts,
-      })
-    } else {
-      applySellExecution({
-        state,
-        fill,
-        facts,
-      })
-    }
-  } catch (error) {
-    if (error instanceof RangeError && error.context === undefined) {
-      const contextualError = new RangeError(error.message, { cause: error })
-      contextualError.code = "LEDGER_ACCOUNTING_RANGE_ERROR"
-      contextualError.context = Object.freeze({
-        executionId: fill.id,
-        tradeId: fill.tradeId,
-        side: fill.side,
-        executedAt: fill.executedAt,
-      })
-      throw contextualError
-    }
-    throw error
-  }
 }
 
 /**
@@ -481,57 +306,60 @@ function applyLedgerFill({ market, fill, state, seenExecutionIds } = {}) {
  * @param {{ market: object, fills: object[] }} input
  * @returns {Readonly<object>} Exact-decimal market summary.
  */
-function calculateMarketLedgerWithState({ market, fills, state } = {}) {
+export function calculateMarketLedger({ market, fills } = {}) {
   if (!market?.id || !Array.isArray(fills)) {
-    throw new TypeError("Ledger calculation requires a market and fills array")
+    throw new TypeError("calculateMarketLedger requires a market and fills array")
   }
   const orderedFills = [...fills].sort((...executions) => compareExecutionOrder(executions))
   assertAccountScope({
     fills: orderedFills,
   })
   const seenExecutionIds = new Set()
+  const state = createLedgerState()
   for (const fill of orderedFills) {
-    applyLedgerFill({
+    assertMarketFill({
       market,
       fill,
-      state,
-      seenExecutionIds,
     })
+    if (seenExecutionIds.has(fill.id)) {
+      throw new TypeError("Ledger contains a duplicate execution identity")
+    }
+    seenExecutionIds.add(fill.id)
+    try {
+      const facts = prepareExecutionFacts({
+        market,
+        fill,
+      })
+      if (fill.side === "BUY") {
+        applyBuyExecution({
+          state,
+          fill,
+          facts,
+        })
+      } else {
+        applySellExecution({
+          state,
+          fill,
+          facts,
+        })
+      }
+    } catch (error) {
+      if (error instanceof RangeError && error.context === undefined) {
+        const contextualError = new RangeError(error.message, { cause: error })
+        contextualError.code = "LEDGER_ACCOUNTING_RANGE_ERROR"
+        contextualError.context = Object.freeze({
+          executionId: fill.id,
+          tradeId: fill.tradeId,
+          side: fill.side,
+          executedAt: fill.executedAt,
+        })
+        throw contextualError
+      }
+      throw error
+    }
   }
   return createMarketSummary({
     market,
     state,
-  })
-}
-
-/**
- * Calculate a complete fee-aware weighted-average market ledger from canonical fills.
- *
- * @param {{ market: object, fills: object[] }} input
- * @returns {Readonly<object>} Exact-decimal market summary.
- */
-export function calculateMarketLedger({ market, fills } = {}) {
-  return calculateMarketLedgerWithState({
-    market,
-    fills,
-    state: createLedgerState(),
-  })
-}
-
-/**
- * Apply one newly reconciled broker fill page to an existing compact market summary.
- * The caller must filter replays using the position's persisted broker trade cursor.
- *
- * @param {{ market: object, previousSummary: object|null, fills: object[] }} input
- * @returns {Readonly<object>} Updated exact-decimal market summary.
- */
-export function applyMarketLedgerFills({ market, previousSummary = null, fills } = {}) {
-  if (previousSummary !== null && previousSummary.marketId !== market?.id) {
-    throw new TypeError("Previous Ledger summary belongs to a different market")
-  }
-  return calculateMarketLedgerWithState({
-    market,
-    fills,
-    state: createLedgerState(previousSummary),
   })
 }

@@ -8,7 +8,6 @@ import { getCleanupErrors, isProcessLockReleaseConfirmed } from "../infrastructu
 import { createProcessEventPublisher, publishProcessStartedEvidence } from "../infrastructure/process/process-startup-evidence.js"
 import { createHarvesterPersistenceComposition } from "../persistence/infrastructure/architecture/persistence-composition.js"
 import { assertRequiredPersistenceReady } from "../persistence/infrastructure/architecture/persistence-health.js"
-import { resolveRequiredLedgerStores } from "../ledger/infrastructure/resolve-required-ledger-stores.js"
 
 const resolveHostProcessLockDirectory = () =>
   path.join(os.homedir(), ".coinzilla", "harvester", "process-locks")
@@ -295,28 +294,6 @@ async function initializeOperationalStateResources({
   assertRequiredPersistenceReady({ status: operationalStateHealth })
 }
 
-export async function prepareProcessLedgerPersistence({ resources, options, logger } = {}) {
-  resources.requiredLedgerStores = resolveRequiredLedgerStores({
-    appConfig: resources.appConfig,
-    persistenceConfig: resources.persistenceConfig,
-  })
-  if (!resources.requiredLedgerStores.includes("mongodb")
-    || typeof options.prepareLedgerPersistence !== "function") {
-    resources.ledgerPersistence = null
-    return
-  }
-  resources.ledgerPersistence = await resources.persistenceComposition.initializeOnce(
-    "ledger",
-    () => options.prepareLedgerPersistence({
-      env: options.env,
-      tradingMode: resources.runtimeConfig?.tradingMode,
-      persistenceComposition: resources.persistenceComposition,
-      persistenceConfig: resources.persistenceConfig,
-      logger,
-    }),
-  )
-}
-
 async function prepareProcessPublicationResources({
   resources,
   options,
@@ -345,11 +322,6 @@ async function prepareProcessPublicationResources({
     errorBuffer: options.errorBuffer,
     persistenceComposition: resources.persistenceComposition,
     persistenceConfig: resources.persistenceConfig,
-  })
-  await prepareProcessLedgerPersistence({
-    resources,
-    options,
-    logger,
   })
   resources.processStartedPublication = publishProcessStartedEvidence({
     processStartedDataResult,

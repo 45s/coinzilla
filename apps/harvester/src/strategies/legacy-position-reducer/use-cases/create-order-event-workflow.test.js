@@ -158,3 +158,93 @@ test("pauses and returns before later handlers for an unreconciled terminal LPR 
   assert.equal(pauseInput.reason, "RS_TERMINAL_SELL_RECONCILIATION_MISSING")
   assert.equal(result.failure.stage, "RS_TERMINAL_SELL_RECONCILIATION")
 })
+
+
+test("defers LPR BUY-fill recovery without canceling the existing Recovery SELL", async () => {
+  const order = {
+    ...makeOrder(),
+    side: "BUY",
+    status: "PARTIALLY_FILLED",
+    executedQuantity: { amount: "0.5" },
+  }
+  let cancellationCalls = 0
+  const state = {
+    registry: {
+      getOwnership: () => ({
+        strategyId: "legacy-position-reducer",
+        positionId: "position-1",
+        cycleId: "cycle-1",
+      }),
+      getActiveOrders: () => [{
+        ...makeOrder(),
+        clientOrderId: "sell-1",
+        brokerOrderId: "broker-sell-1",
+        side: "SELL",
+        status: "OPEN",
+      }],
+    },
+    replacementIntents: new Set(),
+    reconciledTerminalOrderClientIds: new Set(),
+    deferredEvaluations: new Set(),
+  }
+
+  const result = await handleLegacyPositionReducerOrderStatus({
+    dependencies: {
+      state,
+      pause: async () => {
+        throw new Error("A recovery-mode BUY fill must not pause the LPR market.")
+      },
+      cancelAndReconcileRecoverySells: async () => {
+        cancellationCalls += 1
+        return { ok: true }
+      },
+    },
+    order,
+    symbol: "ADAUSDT",
+    recoveryMode: true,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.recoverySellReplanPending, true)
+  assert.equal(cancellationCalls, 0, "Recovery-mode BUY reconciliation must not cancel a resting Recovery SELL.")
+  assert.equal(state.deferredEvaluations.has("ADAUSDT"), true)
+})
+
+test("does not run deferred LPR SELL repricing for terminal events in recovery mode", async () => {
+  const order = {
+    ...makeOrder(),
+    clientOrderId: "sell-1",
+    brokerOrderId: "broker-sell-1",
+    side: "SELL",
+    status: "FILLED",
+  }
+  const replacementIntents = new Set(["ADAUSDT"])
+  const state = {
+    registry: {
+      getOwnership: () => ({
+        strategyId: "legacy-position-reducer",
+        positionId: "position-1",
+        cycleId: "cycle-1",
+      }),
+    },
+    replacementIntents,
+    reconciledTerminalOrderClientIds: new Set(["sell-1"]),
+    deferredEvaluations: new Set(),
+  }
+
+  const result = await handleLegacyPositionReducerOrderStatus({
+    dependencies: {
+      state,
+      pause: async () => {
+        throw new Error("A reconciled terminal SELL must not pause during recovery-mode event application.")
+      },
+    },
+    order,
+    symbol: "ADAUSDT",
+    recoveryMode: true,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.terminalFillHistoryReconciled, true)
+  assert.equal(replacementIntents.has("ADAUSDT"), true, "Recovery-mode reconciliation must not consume the ordinary SELL replacement intent.")
+})

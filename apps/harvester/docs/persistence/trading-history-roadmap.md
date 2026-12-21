@@ -1,5 +1,3 @@
-> **Compact Ledger note (Issue #2207):** This document describes the legacy relational order/fill history store. The compact Ledger projection is a separate broker-authoritative read model written to both MongoDB Ledger and local SQLite Trading History when enabled. It stores one exact-decimal position per account/environment/market plus pending or unresolved orders; it does not add permanent per-fill records. The relational history tables remain intact and are not destructively reset. See [Ledger persistence](./ledger.md).
-
 # Harvester trading-history persistence roadmap
 
 **Status:** Active — Phases 1–3a implementation complete; Phase 4 in progress; Phase 5 and remaining Phase 6 work planned

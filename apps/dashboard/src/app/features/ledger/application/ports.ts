@@ -16,6 +16,6 @@ export interface BinancePositionGateway {
 export interface LedgerGateway {
   getSnapshot(): Promise<LedgerSnapshot>;
   getStorageStatus(): Promise<LedgerStorageStatus>;
-  startSynchronization(options?: { readonly rebuild?: boolean }): Promise<readonly LedgerSyncStartResult[]>;
+  startSynchronization(): Promise<readonly LedgerSyncStartResult[]>;
   getSynchronizationStatuses(): Promise<readonly LedgerSyncStatus[]>;
 }

@@ -8,6 +8,7 @@ import { TelegramNotifier } from "@coinzilla/notifiers"
 import { acquireHarvesterProcessLocks } from "./infrastructure/process-lock/acquire-harvester-process-locks.js"
 import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-broker-adapter.js"
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
+import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
 import { configureTelegramNotifications } from "./bootstrap/notifications/configure-process-telegram-notifications.js"
 import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-event-dtos.js"
 import { defaultLogger } from "@coinzilla/utils"
@@ -28,43 +29,10 @@ import {
   ensureProcessJournalReady,
 } from "./bootstrap/process-startup-resources.js"
 import { publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
-import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
-import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./infrastructure/http/start-trading-history-api.js"
-import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
-import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
-import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
 import { cleanupProcessStartupFailure } from "./infrastructure/process/process-startup-failure-cleanup.js"
+import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./infrastructure/http/start-trading-history-api.js"
 
 
-
-async function registerRuntimeShutdown({ runtime, options, resources } = {}) {
-  if (typeof runtime.stop === "function") {
-    const shutdown = createRuntimeShutdownHandler({
-      runtime,
-      eventPublisher: resources.eventPublisher,
-      eventBus: resources.eventBus,
-      telegramNotifications: resources.telegramNotifications,
-      journalService: resources.journalService,
-      processLock: resources.processLock,
-      runtimeSessionId: options.processIdentity.runtimeSessionId,
-      logger: options.logger,
-      closeLogger: options.closeLogger,
-      setIntervalFn: options.setIntervalFn,
-      clearIntervalFn: options.clearIntervalFn,
-      closeObservability: (cleanupOptions) => closeObservability({
-        ...cleanupOptions,
-        orderHistoryPersistence: resources.orderHistoryPersistence,
-        ledgerPersistence: resources.ledgerPersistence,
-        tradingHistoryApi: resources.tradingHistoryApi,
-      }),
-      logTelegramNotificationSummary,
-    })
-    options.registerSignalHandler("SIGINT", () => shutdown("SIGINT"))
-    options.registerSignalHandler("SIGTERM", () => shutdown("SIGTERM"))
-  } else {
-    await options.closeLogger()
-  }
-}
 
 async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } = {}) {
   const runtime = await startProviderAccounts({
@@ -72,11 +40,6 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
     start: (startOptions) => options.start({
       ...startOptions,
       orderHistoryPersistence: resources.orderHistoryPersistence,
-      ledgerPersistence: resources.ledgerPersistence,
-      requiredLedgerStores: resources.requiredLedgerStores,
-      persistenceConfig: resources.persistenceConfig,
-      createLedgerStoreCoordinator: options.createLedgerStoreCoordinator,
-      createLedgerSynchronization: options.createLedgerSynchronization,
       processIdentity: options.processIdentity,
     }),
     appConfig: resources.appConfig,
@@ -95,18 +58,36 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
     eventPublisher: resources.eventPublisher,
     logger: options.logger,
   })
-  if (typeof options.startTradingHistoryApi === "function") {
-    await startOptionalTradingHistoryApi({
-      options,
-      resources,
-      runtime,
-    })
-  }
-  await registerRuntimeShutdown({
-    runtime,
+  await startOptionalTradingHistoryApi({
     options,
     resources,
+    runtime,
   })
+  if (typeof runtime.stop === "function") {
+    const shutdown = createRuntimeShutdownHandler({
+      runtime,
+      eventPublisher: resources.eventPublisher,
+      eventBus: resources.eventBus,
+      telegramNotifications: resources.telegramNotifications,
+      journalService: resources.journalService,
+      processLock: resources.processLock,
+      runtimeSessionId: options.processIdentity.runtimeSessionId,
+      logger: options.logger,
+      closeLogger: options.closeLogger,
+      setIntervalFn: options.setIntervalFn,
+      clearIntervalFn: options.clearIntervalFn,
+      closeObservability: (cleanupOptions) => closeObservability({
+        ...cleanupOptions,
+        orderHistoryPersistence: resources.orderHistoryPersistence,
+        tradingHistoryApi: resources.tradingHistoryApi,
+      }),
+      logTelegramNotificationSummary,
+    })
+    options.registerSignalHandler("SIGINT", () => shutdown("SIGINT"))
+    options.registerSignalHandler("SIGTERM", () => shutdown("SIGTERM"))
+  } else {
+    await options.closeLogger()
+  }
   return runtime
 }
 
@@ -120,7 +101,7 @@ function resolveTradingHistoryApiStarter({ start, override } = {}) {
   }
   // An injected runtime adapter is a test/embedding boundary, not a request to
   // bind the production HTTP listener as an unrelated process side effect.
-  return null
+  return async () => null
 }
 
 function resolveOrderHistoryPersistencePreparer({
@@ -144,30 +125,6 @@ function resolveOrderHistoryPersistencePreparer({
   return async () => null
 }
 
-function resolveLedgerPersistencePreparer({ start, override } = {}) {
-  if (override) {
-    return override
-  }
-  if (start === startHarvester) {
-    return prepareLedgerPersistenceDefault
-  }
-  return async () => null
-}
-
-function resolveLedgerStoreCoordinatorFactory({ start } = {}) {
-  if (start !== startHarvester) {
-    return undefined
-  }
-  return createLedgerStoreCoordinator
-}
-
-function resolveLedgerSynchronizationFactory({ start } = {}) {
-  if (start !== startHarvester) {
-    return undefined
-  }
-  return createLedgerSynchronization
-}
-
 function createMainDependencies({ options }) {
   const {
     start = startHarvester,
@@ -185,7 +142,6 @@ function createMainDependencies({ options }) {
     createTelegramNotifier = (notifierOptions) => new TelegramNotifier(notifierOptions),
     createOperationalStateStore,
     prepareOrderHistoryPersistence: prepareOverride,
-    prepareLedgerPersistence: prepareLedgerOverride,
     startTradingHistoryApi: startApiOverride,
     processIdentity = PROCESS_IDENTITY,
   } = options
@@ -209,12 +165,6 @@ function createMainDependencies({ options }) {
       override: prepareOverride,
       logger,
     }),
-    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
-      start,
-      override: prepareLedgerOverride,
-    }),
-    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
-    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
     startTradingHistoryApi: resolveTradingHistoryApiStarter({
       start,
       override: startApiOverride,
@@ -235,8 +185,6 @@ function createInitialProcessResources() {
     }),
     runtimeStartAttempted: false,
     orderHistoryPersistence: null,
-    ledgerPersistence: null,
-    requiredLedgerStores: [],
     persistenceComposition: null,
     persistenceConfig: null,
     tradingHistoryApi: null,

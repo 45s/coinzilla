@@ -76,12 +76,18 @@ function validateOwnedOrderSnapshotParity({
   snapshots,
   requestedSymbols = null,
   requestedClientOrderIds = null,
+  initialRegistryClientOrderIds = null,
 }) {
   const snapshotOrderIds = new Set(snapshots.map(({ ownedOrder }) => ownedOrder.brokerOrderId))
   const currentOrders = context.state.registry.orders.filter((order) =>
     (requestedSymbols === null || requestedSymbols.has(order.market.symbol)) &&
     (requestedClientOrderIds === null || requestedClientOrderIds.has(order.clientOrderId)))
-  for (const currentOrder of currentOrders) {
+  const newlyAddedOrders = initialRegistryClientOrderIds === null
+    ? []
+    : context.state.registry.orders.filter((order) =>
+      (requestedSymbols === null || requestedSymbols.has(order.market.symbol)) &&
+      !initialRegistryClientOrderIds.has(order.clientOrderId))
+  for (const currentOrder of [...currentOrders, ...newlyAddedOrders]) {
     validateCurrentOrderSnapshotIdentity({
       context,
       currentOrder,
@@ -436,7 +442,15 @@ async function applyOwnedOrderSnapshotTransitions({ context, snapshots, recovery
  * @param {Set<string>|null} [options.requestedSymbols] - Explicitly requested market scope, when present.
  * @returns {Promise<object>} Result describing applied, deferred, or failed reconciliation.
  */
-export async function applyOwnedOrderSnapshots({ context, snapshots, symbols, recoveryMode, requestedSymbols = null }) {
+export async function applyOwnedOrderSnapshots({
+  context,
+  snapshots,
+  symbols,
+  recoveryMode,
+  requestedSymbols = null,
+  requestedClientOrderIds = null,
+  initialRegistryClientOrderIds = null,
+}) {
   const [firstSymbol] = symbols
   context.affectedSymbol = firstSymbol
   try {
@@ -444,6 +458,8 @@ export async function applyOwnedOrderSnapshots({ context, snapshots, symbols, re
       context,
       snapshots,
       requestedSymbols,
+      requestedClientOrderIds,
+      initialRegistryClientOrderIds,
     })
     const result = await applyOwnedOrderSnapshotTransitions({
       context,
@@ -673,7 +689,16 @@ async function reconcilePendingOwnedOrders({ context, pendingOrders }) {
   return undefined
 }
 
-async function collectAndApplyOwnedOrderSnapshots({ context, ownedOrders, symbols, recoveryMode, beforeApply, requestedSymbols }) {
+async function collectAndApplyOwnedOrderSnapshots({
+  context,
+  ownedOrders,
+  symbols,
+  recoveryMode,
+  beforeApply,
+  requestedSymbols,
+  requestedClientOrderIds,
+  initialRegistryClientOrderIds,
+}) {
   let snapshots
   try {
     snapshots = await context.collectOwnedOrderSnapshots({
@@ -704,6 +729,8 @@ async function collectAndApplyOwnedOrderSnapshots({ context, ownedOrders, symbol
       ...snapshots,
       recoveryMode,
       requestedSymbols,
+      requestedClientOrderIds,
+      initialRegistryClientOrderIds,
     }),
   })
 }
@@ -762,6 +789,7 @@ function reconcileCollectedOwnedOrderSnapshots({
   requestedSymbols,
   recoveryMode,
   beforeApply,
+  initialRegistryClientOrderIds,
 } = {}) {
   const symbols = [...new Set(ownedOrders.map((order) => order.market.symbol))]
   if (ownedOrders.length === 0) {
@@ -777,6 +805,8 @@ function reconcileCollectedOwnedOrderSnapshots({
     ownedOrders,
     symbols,
     requestedSymbols,
+    requestedClientOrderIds: new Set(ownedOrders.map((order) => order.clientOrderId)),
+    initialRegistryClientOrderIds,
     recoveryMode,
     beforeApply,
   })
@@ -807,6 +837,12 @@ export async function reconcileOwnedOrdersTransition({ context, options }) {
           strategyId: options.strategyId,
           activeOnly: options.activeOnly === true,
         }),
+        initialRegistryClientOrderIds: new Set(
+          context.state.registry.orders
+            .filter((order) =>
+              requestedSymbols === null || requestedSymbols.has(order.market.symbol))
+            .map((order) => order.clientOrderId),
+        ),
       },
     }),
   })
@@ -841,6 +877,7 @@ export async function reconcileOwnedOrdersTransition({ context, options }) {
     requestedSymbols,
     recoveryMode: options.recoveryMode === undefined ? false : options.recoveryMode,
     beforeApply: options.beforeApply,
+    initialRegistryClientOrderIds: initialOrdersResult.data.initialRegistryClientOrderIds,
   })
 }
 

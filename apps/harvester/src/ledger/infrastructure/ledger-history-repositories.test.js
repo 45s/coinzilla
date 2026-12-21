@@ -47,9 +47,6 @@ function createFakeDatabase() {
       records.set(id, updated)
       return structuredClone(updated)
     },
-    async delete({ collection, id }) {
-      return recordsFor(collection).delete(id)
-    },
     collections,
   }
 }
@@ -134,50 +131,6 @@ function createOrder({
     brokerOrderId,
     clientOrderId,
     status,
-  }
-}
-
-const compactMarket = {
-  id: "binance:DOGEUSDT",
-  venue: "binance",
-  symbol: "DOGEUSDT",
-  baseAsset: {
-    id: "asset:DOGE",
-    code: "DOGE",
-  },
-  quoteAsset: {
-    id: "asset:USDT",
-    code: "USDT",
-  },
-}
-
-function createCompactFill({ tradeId, side = "BUY", quantity, quoteQuantity } = {}) {
-  return {
-    environment: "testnet",
-    id: `binance-primary:binance:DOGEUSDT:${tradeId}`,
-    tradeId,
-    brokerOrderId: side === "BUY" ? "10" : "11",
-    clientOrderId: `client-${side.toLowerCase()}`,
-    providerType: providerIdentity.providerType,
-    providerInstanceId: providerIdentity.providerInstanceId,
-    accountId: providerIdentity.accountId,
-    market: compactMarket,
-    side,
-    price: {
-      amount: side === "BUY" ? "10" : "12",
-      asset: compactMarket.quoteAsset,
-    },
-    quantity: {
-      amount: quantity,
-      asset: compactMarket.baseAsset,
-    },
-    quoteQuantity: {
-      amount: quoteQuantity,
-      asset: compactMarket.quoteAsset,
-    },
-    executedAt: Number(tradeId),
-    commissions: [],
-    commissionStatus: "COMPLETE",
   }
 }
 
@@ -436,33 +389,10 @@ it("upserts historical order snapshots idempotently and merges later execution p
     eventTimestamp: "2026-11-30T10:01:00.000Z",
   }))
 
-  assert.equal(created.reconciledFillQuantity, "0")
-  assert.equal(created.lastReconciledTradeId, null)
-  assert.deepEqual(duplicate, created, "A duplicate source event must remain idempotent.")
+  assert.deepEqual(created, initial)
+  assert.deepEqual(duplicate, initial, "A duplicate source event must remain idempotent.")
   assert.equal(updated.status, "PARTIALLY_FILLED")
   assert.equal(updated.executedQuantity, "0.25")
-})
-
-it("rejects a client order ID rebound to a different broker order in the same account market", async () => {
-  const repositories = createLedgerHistoryRepositories({
-    database: createFakeDatabase(),
-  })
-  await repositories.orderRepository.upsertHistorical(createHistoryRecord({
-    brokerOrderId: "100",
-    clientOrderId: "reused-client-id",
-  }))
-
-  await assert.rejects(
-    repositories.orderRepository.upsertHistorical(createHistoryRecord({
-      brokerOrderId: "101",
-      clientOrderId: "reused-client-id",
-    })),
-    (error) => error.code === "HARVESTER_ORDER_HISTORY_IDENTITY_CONFLICT"
-      && error.context.field === "clientOrderIdConflict"
-      && error.context.existingBrokerOrderId === "100"
-      && error.context.incomingBrokerOrderId === "101",
-    "One clientOrderId must not identify two accepted broker orders in the same account and market.",
-  )
 })
 
 it("rejects invalid historical records, immutable conflicts and disappeared order records", async () => {
@@ -513,11 +443,7 @@ it("recovers a concurrent historical-order create and rethrows unrelated or unre
   const concurrentRepositories = createLedgerHistoryRepositories({
     database: concurrentDatabase,
   })
-  assert.deepEqual(await concurrentRepositories.orderRepository.upsertHistorical(record), {
-    ...record,
-    reconciledFillQuantity: "0",
-    lastReconciledTradeId: null,
-  })
+  assert.deepEqual(await concurrentRepositories.orderRepository.upsertHistorical(record), record)
 
   const unresolvedDatabase = createFakeDatabase()
   unresolvedDatabase.create = async () => {
@@ -770,132 +696,4 @@ it("preserves a concurrent order checkpoint when completing reconciliation", asy
     lastExecutedAt: 1_800_000_000_000,
     reconciliationVersion: 1,
   }, "Completing reconciliation must never erase a checkpoint written by a concurrent sync.")
-})
-
-
-it("keeps only one exact-decimal market position and applies broker fill pages idempotently", async () => {
-  const database = createFakeDatabase()
-  const repositories = createLedgerHistoryRepositories({ database })
-  assert.ok(
-    repositories.positionRepository,
-    "Ledger history persistence must expose the compact market-position repository.",
-  )
-  const scope = {
-    providerIdentity,
-    environment: "testnet",
-  }
-  const firstPage = {
-    scope,
-    market: compactMarket,
-    orderId: "10",
-    lastTradeId: "100",
-    updatedAt: "2026-12-19T03:00:00.000Z",
-    fills: [
-      createCompactFill({
-        tradeId: "100",
-        quantity: "2",
-        quoteQuantity: "20",
-      }),
-    ],
-  }
-  const first = await repositories.positionRepository.applyFillPage(firstPage)
-  const second = await repositories.positionRepository.applyFillPage({
-    ...firstPage,
-    orderId: "11",
-    lastTradeId: "101",
-    fills: [
-      createCompactFill({
-        tradeId: "101",
-        side: "SELL",
-        quantity: "1",
-        quoteQuantity: "12",
-      }),
-    ],
-  })
-  const replay = await repositories.positionRepository.applyFillPage(firstPage)
-  const positions = await repositories.positionRepository.listPositions({ scope })
-
-  assert.equal(first.applied, true)
-  assert.equal(second.summary.remainingQuantity, "1")
-  assert.equal(second.summary.realizedProfitLoss, "2")
-  assert.equal(replay.applied, false, "Replaying an already-applied broker trade page must not double-count it.")
-  assert.deepEqual(replay.summary, second.summary)
-  assert.equal(positions.length, 1, "One account/market must have one aggregate position record.")
-  assert.equal(database.collections.get("ledger_positions").size, 1)
-  assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0, "Compact synchronization must not persist per-fill execution records.")
-})
-
-async function createTerminalOrderFixture() {
-  const database = createFakeDatabase()
-  const repositories = createLedgerHistoryRepositories({ database })
-  const terminal = createHistoryRecord({
-    brokerOrderId: "201",
-    status: "FILLED",
-    executedQuantity: "1",
-    remainingQuantity: "0",
-  })
-  const pending = createHistoryRecord({
-    brokerOrderId: "202",
-    status: "PARTIALLY_FILLED",
-    executedQuantity: "0.5",
-    remainingQuantity: "0.5",
-    eventId: "pending-order-event",
-  })
-  await repositories.orderRepository.upsertHistorical(terminal)
-  await repositories.orderRepository.upsertHistorical(pending)
-  return {
-    database,
-    repositories,
-    terminal,
-    pending,
-  }
-}
-
-it("keeps terminal orders until their executed quantity is reconciled against broker fills", async () => {
-  const { database, repositories, terminal } = await createTerminalOrderFixture()
-  assert.equal(await repositories.orderRepository.removeReconciledTerminalOrder({
-    record: terminal,
-    fillsReconciled: true,
-  }), false, "A terminal broker status alone must not remove an order before trade history is reconciled.")
-
-  await repositories.orderRepository.applyFillPage({
-    fills: [{
-      environment: "testnet",
-      providerType: providerIdentity.providerType,
-      providerInstanceId: providerIdentity.providerInstanceId,
-      accountId: providerIdentity.accountId,
-      market: terminal.market,
-      brokerOrderId: "201",
-      tradeId: "1",
-      quantity: { amount: "1" },
-    }],
-  })
-  assert.notEqual(await database.readOne({
-    collection: "ledger_orders",
-    id: terminal.id,
-  }), null, "A terminal order remains until the reconciliation operation confirms the exact fill quantity.")
-
-  await repositories.orderRepository.removeReconciledTerminalOrder({
-    record: terminal,
-    fillsReconciled: true,
-  })
-  assert.equal(await database.readOne({
-    collection: "ledger_orders",
-    id: terminal.id,
-  }), null)
-})
-
-it("never removes a pending order even when a caller requests terminal cleanup", async () => {
-  const { database, repositories, pending } = await createTerminalOrderFixture()
-  assert.equal(await repositories.orderRepository.removeReconciledTerminalOrder({
-    record: pending,
-    fillsReconciled: true,
-  }), false)
-  const storedPending = await database.readOne({
-    collection: "ledger_orders",
-    id: pending.id,
-  })
-  assert.equal(storedPending.status, pending.status)
-  assert.equal(storedPending.reconciledFillQuantity, "0")
-  assert.equal(storedPending.lastReconciledTradeId, null)
 })

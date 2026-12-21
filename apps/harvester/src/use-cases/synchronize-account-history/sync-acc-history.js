@@ -1,93 +1,124 @@
-import { fetchAccountTradeHistory } from "../fetch-account-trade-history.js"
-import { AccountHistorySynchronizationError } from "./account-history-synchronization-error.js"
 import { toResult } from "@coinzilla/utils"
-import { DEFAULT_PAGE_SIZE, DEFAULT_REQUEST_DELAY_MS } from "./constants.js"
+import { AccountHistorySynchronizationError } from "./account-history-synchronization-error.js"
+import {
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_REQUEST_DELAY_MS,
+} from "./constants.js"
 import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
-import { resolveBrokerHistoryCapabilities } from "./helpers/resolve-broker-history-capabilities.js"
-import { requireNumericCursor, validateOptions } from "./helpers/validate-input.js"
-import { persistMarketFillPage } from "./sync-fills.js"
+import { validateOptions } from "./helpers/validate-input.js"
 import { fetchOrderHistoryForMarket } from "./sync-orders.js"
 
-const PENDING_ORDER_STATUSES = new Set([
-  "NEW",
-  "OPEN",
-  "PENDING",
-  "PARTIALLY_FILLED",
-  "UNKNOWN",
-])
+const defaultSleep = ({ durationMs }) => new Promise((resolve) => {
+  setTimeout(resolve, durationMs)
+})
 
-function createBestEffortProgressCallback(onProgress) {
-  if (typeof onProgress !== "function") {
-    return undefined
+function createInput({
+  broker,
+  symbols,
+  providerIdentity,
+  environment,
+  orderRepository,
+  fillRepository,
+  cursorRepository,
+  limit = DEFAULT_PAGE_SIZE,
+  requestDelayMs = DEFAULT_REQUEST_DELAY_MS,
+  sleep = defaultSleep,
+  now = Date.now,
+  onProgress,
+} = {}) {
+  return {
+    broker,
+    symbols,
+    providerIdentity,
+    environment,
+    orderRepository,
+    fillRepository,
+    cursorRepository,
+    limit,
+    requestDelayMs,
+    sleep,
+    now,
+    onProgress,
   }
-  return async (diagnostics) => {
-    try {
-      await onProgress(diagnostics)
-    } catch {
-      // Progress is observational; a status-store outage must not abort broker-history retrieval.
+}
+
+function normalizeError(error) {
+  return error instanceof Error
+    ? error
+    : new Error(String(error))
+}
+
+function getSafeStackLocation(error) {
+  const frames = typeof error?.stack === "string" ? error.stack.split("\n").slice(1) : []
+  for (const frame of frames) {
+    const match = frame.match(/(?:^|\()([^()\s]+\.js:\d+:\d+)\)?$/)
+    if (match) {
+      return match[1].split(/[\\/]/).at(-1)
     }
   }
+  return undefined
 }
 
-function createInput(input = {}) {
-  const repositories = input.repositories ?? {
-    orderRepository: input.orderRepository,
-    fillRepository: input.fillRepository,
-    cursorRepository: input.cursorRepository,
-  }
+function createFailureMarketContext({ symbol, state, fallbackStage } = {}) {
   return {
-    ...input,
-    onProgress: createBestEffortProgressCallback(input.onProgress),
-    repositories,
-    orderRepository: input.orderRepository ?? repositories.orderRepository,
-    fillRepository: input.fillRepository ?? repositories.fillRepository,
-    cursorRepository: input.cursorRepository ?? repositories.cursorRepository,
-    forceRebuild: input.forceRebuild ?? false,
-    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot
-      ?? resolveBrokerHistoryCapabilities({ broker: input.broker }).skipOpenOrdersSnapshot,
-    getMarketMetadata: input.getMarketMetadata ?? input.broker?.getMarketMetadata,
-    limit: input.limit ?? DEFAULT_PAGE_SIZE,
-    requestDelayMs: input.requestDelayMs ?? DEFAULT_REQUEST_DELAY_MS,
-    sleep: input.sleep ?? (({ durationMs }) => new Promise((resolve) => setTimeout(resolve, durationMs))),
-    now: input.now ?? Date.now,
+    ...(typeof symbol === "string" ? { market: symbol } : {}),
+    historyType: state.currentHistoryType ?? "unknown",
+    failureStage: state.currentOperation ?? fallbackStage,
   }
 }
 
-function createInitialState({ symbols, onProgress, startedAt, now } = {}) {
+function createFailureRecordContext({ state } = {}) {
   return {
-    startedAt,
-    now,
-    symbols,
-    onProgress,
-    marketsAttempted: [],
-    marketsQueried: [],
-    orderMarketsQueried: [],
-    fillMarketsQueried: [],
-    marketsFailed: [],
-    requestCount: 0,
-    orderPagesChecked: 0,
-    fillPagesChecked: 0,
-    ordersObserved: 0,
-    ordersPersisted: 0,
-    fillsObserved: 0,
-    fillsPersisted: 0,
-    openOrdersSnapshotAvailable: true,
-    lastPersistedOrderId: null,
-    lastPersistedOrderMarket: null,
-    lastPersistedTradeId: null,
-    lastExecutedAt: null,
-    currentMarket: null,
-    currentMarketStartedAt: null,
-    currentHistoryType: null,
-    currentOperation: null,
-    currentPageCursor: null,
-    currentRecordIndex: null,
-    currentBrokerOrderId: null,
-    currentClientOrderId: null,
-    currentTradeId: null,
-    currentConflictDetails: null,
-    failures: [],
+    ...(typeof state.currentPageCursor === "string" ? {
+      pageCursor: state.currentPageCursor,
+    } : {}),
+    ...(Number.isSafeInteger(state.currentRecordIndex) ? {
+      recordIndex: state.currentRecordIndex,
+    } : {}),
+    ...(typeof state.currentBrokerOrderId === "string" ? {
+      brokerOrderId: state.currentBrokerOrderId,
+    } : {}),
+    ...(typeof state.currentClientOrderId === "string" ? {
+      clientOrderId: state.currentClientOrderId,
+    } : {}),
+    ...(state.currentConflictDetails ?? {}),
+    ...(typeof state.currentTradeId === "string" ? {
+      tradeId: state.currentTradeId,
+    } : {}),
+    ...(typeof state.lastPersistedOrderId === "string" ? {
+      lastPersistedOrderId: state.lastPersistedOrderId,
+    } : {}),
+    ...(typeof state.lastPersistedOrderMarket === "string" ? {
+      lastPersistedOrderMarket: state.lastPersistedOrderMarket,
+    } : {}),
+    ...(typeof state.lastPersistedTradeId === "string" ? {
+      lastPersistedTradeId: state.lastPersistedTradeId,
+    } : {}),
   }
+}
+
+function createFailureErrorContext({ error, marketDurationMs } = {}) {
+  const stackLocation = getSafeStackLocation(error)
+  return {
+    errorName: error.name,
+    ...(error.cause instanceof Error ? { causeName: error.cause.name } : {}),
+    ...(stackLocation ? { stackLocation } : {}),
+    ...(Number.isSafeInteger(marketDurationMs) && marketDurationMs >= 0 ? { marketDurationMs } : {}),
+    retryable: error.retryable === true,
+    errorCode: typeof error.code === "string" ? error.code : null,
+    message: error.message,
+  }
+}
+
+function createFailureSnapshot({ error, symbol, state, fallbackStage, marketDurationMs }) {
+  return Object.freeze({
+    ...createFailureMarketContext({ symbol,
+state,
+fallbackStage }),
+    ...createFailureRecordContext({ state }),
+    ...createFailureErrorContext({ error,
+marketDurationMs }),
+  })
 }
 
 function resetCurrentMarketContext(state) {
@@ -99,436 +130,194 @@ function resetCurrentMarketContext(state) {
   state.currentClientOrderId = null
   state.currentTradeId = null
   state.currentConflictDetails = null
-  state.currentMarketStartedAt = null
+  state.lastPersistedTradeId = null
 }
 
-function createFailureSnapshot({ state, error, startedAt, completedAt } = {}) {
-  const diagnostics = createHistoryDiagnostics({
+function captureMarketFailure({ error, symbol, state, marketDurationMs }) {
+  const failure = normalizeError(error)
+  state.errors.push(failure)
+  state.failures.push(createFailureSnapshot({
+    error: failure,
+    symbol,
+    state,
+    fallbackStage: "MARKET_SYNCHRONIZATION",
+    marketDurationMs,
+  }))
+  state.marketsFailed.push(symbol)
+}
+
+async function synchronizeMarket({ input, state, symbol }) {
+  resetCurrentMarketContext(state)
+  const startedAt = Date.now()
+  state.currentMarket = symbol
+  state.marketsAttempted.push(symbol)
+  await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
+  try {
+    await fetchOrderHistoryForMarket({
+      ...input,
+      symbol,
+      state,
+    })
+    state.orderMarketsQueried.push(symbol)
+    state.fillMarketsQueried.push(symbol)
+    state.marketsQueried.push(symbol)
+  } catch (error) {
+    captureMarketFailure({
+      error,
+      symbol,
+      state,
+      marketDurationMs: Math.max(0, Date.now() - startedAt),
+    })
+  } finally {
+    state.currentMarket = null
+    resetCurrentMarketContext(state)
+    await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
+  }
+}
+
+async function synchronizeMarkets({ input, state }) {
+  for (const symbol of input.symbols) {
+    await synchronizeMarket({
+      input,
+      state,
+      symbol,
+    })
+  }
+}
+
+function createInitialState({ onProgress } = {}) {
+  return {
+    requestCount: 0,
+    orderPagesChecked: 0,
+    fillPagesChecked: 0,
+    ordersObserved: 0,
+    ordersPersisted: 0,
+    fillsObserved: 0,
+    fillsPersisted: 0,
+    marketsAttempted: [],
+    orderMarketsQueried: [],
+    fillMarketsQueried: [],
+    marketsQueried: [],
+    marketsFailed: [],
+    currentMarket: null,
+    onProgress,
+    lastExecutedAt: null,
+    currentHistoryType: null,
+    currentOperation: null,
+    currentPageCursor: null,
+    currentRecordIndex: null,
+    currentBrokerOrderId: null,
+    currentClientOrderId: null,
+    currentTradeId: null,
+    currentConflictDetails: null,
+    lastPersistedOrderId: null,
+    lastPersistedOrderMarket: null,
+    lastPersistedTradeId: null,
+    failures: [],
+    errors: [],
+    orderIds: new Set(),
+    fillIds: new Set(),
+    ordersByBrokerId: new Map(),
+  }
+}
+
+function createRepositories({ orderRepository, fillRepository, cursorRepository }) {
+  return {
+    orderRepository,
+    fillRepository,
+    cursorRepository,
+  }
+}
+
+function createUnexpectedFailureResult({ error, state, input }) {
+  const failure = normalizeError(error)
+  state.failures.push(createFailureSnapshot({
+    error: failure,
+    symbol: state.currentMarket,
+    state,
+    fallbackStage: "INPUT_VALIDATION",
+  }))
+  if (typeof state.currentMarket === "string" && !state.marketsFailed.includes(state.currentMarket)) {
+    state.marketsFailed.push(state.currentMarket)
+  }
+  if (state.errors.length > 0 && Array.isArray(input?.symbols) && input.symbols.length > 0) {
+    state.errors.push(failure)
+    const diagnostics = createHistoryDiagnostics({
+      state,
+      historyPagesComplete: false,
+    })
+    const aggregateError = new AccountHistorySynchronizationError({
+      errors: state.errors,
+      marketCount: input.symbols.length,
+    })
+    aggregateError.historyDiagnostics = diagnostics
+    return toResult({
+      error: aggregateError,
+    })
+  }
+  failure.historyDiagnostics = createHistoryDiagnostics({
     state,
     historyPagesComplete: false,
   })
-  return Object.freeze({
-    ...diagnostics,
-    status: "failed",
-    startedAt: new Date(startedAt).toISOString(),
-    completedAt: new Date(completedAt).toISOString(),
-    errorCode: error?.code ?? "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
-    errorMessage: error?.message ?? String(error),
+  return toResult({
+    error: failure,
   })
 }
 
-function resolveMarket({ input, symbol } = {}) {
-  const metadata = input.getMarketMetadata({ symbol })
-  const market = metadata?.market ?? metadata
-  if (!market || market.symbol !== symbol) {
-    throw new Error(`Canonical market metadata is unavailable for ${symbol}; account trade history cannot be synchronized safely`)
-  }
-  return market
-}
-
-function resolveTradeHistoryCursor({ cursor, symbol } = {}) {
-  if (cursor.lastTradeId === null || cursor.lastTradeId === undefined) {
-    return {
-      fromIdBySymbol: undefined,
-      lastExecutedAtBySymbol: undefined,
-    }
-  }
-  const lastTradeId = requireNumericCursor({
-    value: cursor.lastTradeId,
-    field: "stored trade ID",
-    symbol,
+function createMarketFailureResult({ state, input, diagnostics }) {
+  const error = new AccountHistorySynchronizationError({
+    errors: state.errors,
+    marketCount: input.symbols.length,
   })
-  if (lastTradeId >= Number.MAX_SAFE_INTEGER) {
-    throw new RangeError(`Stored broker trade history cursor cannot advance for ${symbol}`)
-  }
-  return {
-    fromIdBySymbol: {
-      [symbol]: lastTradeId + 1,
-    },
-    lastExecutedAtBySymbol: cursor.lastExecutedAt === null || cursor.lastExecutedAt === undefined
-      ? undefined
-      : {
-        [symbol]: cursor.lastExecutedAt,
-      },
-  }
-}
-
-async function removeReconciledTerminalOrders({ repositories, providerIdentity, environment, symbol, state } = {}) {
-  const orders = await repositories.orderRepository.listPendingOrders({
-    providerIdentity,
-    environment,
-  })
-  const terminalOrders = orders.filter((order) =>
-    order.symbol === symbol && !PENDING_ORDER_STATUSES.has(order.status))
-  for (const order of terminalOrders) {
-    state.currentHistoryType = "orders"
-    state.currentOperation = "TERMINAL_ORDER_RECONCILIATION"
-    state.currentBrokerOrderId = order.brokerOrderId
-    state.currentClientOrderId = order.clientOrderId ?? null
-    await repositories.orderRepository.removeReconciledTerminalOrder({
-      record: order,
-      fillsReconciled: true,
-    })
-  }
-}
-
-function createTradeHistoryCallbacks({ input, symbol, state } = {}) {
-  return {
-    onRequest: ({ fromId }) => {
-      state.requestCount += 1
-      state.fillPagesChecked += 1
-      state.currentHistoryType = "fills"
-      state.currentOperation = "TRADE_HISTORY_FETCH"
-      state.currentPageCursor = fromId === null ? "start" : String(fromId)
-      state.currentRecordIndex = null
-      state.currentBrokerOrderId = null
-      state.currentClientOrderId = null
-      state.currentTradeId = null
-    },
-    onPage: async ({ fills, lastTradeId, lastExecutedAt }) => {
-      state.fillsObserved += fills.length
-      state.currentHistoryType = "fills"
-      state.currentOperation = "FILL_PAGE_PERSIST"
-      state.currentPageCursor = lastTradeId
-      state.currentTradeId = fills.at(-1)?.tradeId ?? null
-      await persistMarketFillPage({
-        fills,
-        repositories: input.repositories,
-        providerIdentity: input.providerIdentity,
-        environment: input.environment,
-        now: input.now,
-        state,
-        lastTradeId,
-        lastExecutedAt,
-      })
-      state.currentOperation = "TRADE_CURSOR_SAVE"
-      await input.repositories.cursorRepository.saveTradeCursor({
-        providerIdentity: input.providerIdentity,
-        environment: input.environment,
-        symbol,
-        lastTradeId,
-        lastExecutedAt,
-        updatedAt: new Date(input.now()).toISOString(),
-      })
-      await state.onProgress?.(createHistoryDiagnostics({
-        state,
-        historyPagesComplete: false,
-      }))
-    },
-  }
-}
-
-async function fetchAndPersistMarketFills({ input, symbol, market, orderCursor, state } = {}) {
-  const tradeCursor = resolveTradeHistoryCursor({
-    cursor: orderCursor,
-    symbol,
-  })
-  state.currentHistoryType = "fills"
-  state.currentOperation = "TRADE_HISTORY_FETCH"
-  const callbacks = createTradeHistoryCallbacks({
-    input,
-    symbol,
-    state,
-  })
-  const tradeHistory = await fetchAccountTradeHistory({
-    broker: input.broker,
-    markets: [market],
-    startTime: 0,
-    ...tradeCursor,
-    limit: input.limit,
-    requestDelayMs: input.requestDelayMs,
-    sleep: input.sleep,
-    collectFills: false,
-    ...callbacks,
-  })
-  if (tradeHistory.ok !== true) {
-    throw tradeHistory.errors?.[0] ?? new Error(`Unable to fetch complete available broker trade history for ${symbol}`)
-  }
-}
-
-async function saveCompletedOrderHistoryCursor({ input, symbol, orderCursor, state } = {}) {
-  if (orderCursor.lastOrderId === null || orderCursor.lastOrderId === undefined) {
-    return
-  }
-  state.currentHistoryType = "orders"
-  state.currentOperation = "ORDER_CURSOR_SAVE"
-  state.currentPageCursor = String(orderCursor.orderId)
-  state.currentRecordIndex = null
-  state.currentBrokerOrderId = null
-  state.currentClientOrderId = null
-  state.currentTradeId = null
-  await input.repositories.cursorRepository.saveOrderCursor({
-    providerIdentity: input.providerIdentity,
-    environment: input.environment,
-    symbol,
-    lastOrderId: String(orderCursor.lastOrderId),
-    updatedAt: new Date(input.now()).toISOString(),
-  })
-}
-
-async function synchronizeMarketFillsAfterOrderCursor({
-  input,
-  symbol,
-  market,
-  orderCursor,
-  state,
-} = {}) {
-  await fetchAndPersistMarketFills({
-    input,
-    symbol,
-    market,
-    orderCursor,
-    state,
-  })
-  state.fillMarketsQueried.push(symbol)
-  await saveCompletedOrderHistoryCursor({
-    input,
-    symbol,
-    orderCursor,
-    state,
-  })
-}
-
-async function completeMarketHistoryReconciliation({ input, symbol, state } = {}) {
-  state.currentHistoryType = "fills"
-  state.currentOperation = "TERMINAL_ORDER_RECONCILIATION"
-  await removeReconciledTerminalOrders({
-    repositories: input.repositories,
-    providerIdentity: input.providerIdentity,
-    environment: input.environment,
-    symbol,
-    state,
-  })
-  state.currentOperation = "MARKET_HISTORY_RECONCILIATION"
-  await input.repositories.cursorRepository.markHistoryReconciled({
-    providerIdentity: input.providerIdentity,
-    environment: input.environment,
-    symbol,
-    version: 1,
-    updatedAt: new Date(input.now()).toISOString(),
-  })
-  state.marketsQueried.push(symbol)
-  resetCurrentMarketContext(state)
-}
-
-async function synchronizeMarket({ input, symbol, state } = {}) {
-  state.currentMarket = symbol
-  const market = resolveMarket({
-    input,
-    symbol,
-  })
-  const orderCursor = await fetchOrderHistoryForMarket({
-    broker: input.broker,
-    symbol,
-    repositories: input.repositories,
-    providerIdentity: input.providerIdentity,
-    environment: input.environment,
-    limit: input.limit,
-    requestDelayMs: input.requestDelayMs,
-    sleep: input.sleep,
-    now: input.now,
-    state,
-    forceRebuild: input.forceRebuild === true,
-    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
-  })
-  state.orderMarketsQueried.push(symbol)
-  await synchronizeMarketFillsAfterOrderCursor({
-    input,
-    symbol,
-    market,
-    orderCursor,
-    state,
-  })
-  await completeMarketHistoryReconciliation({
-    input,
-    symbol,
-    state,
-  })
-}
-
-function createMarketFailureCheckpoint({ state } = {}) {
-  return {
-    pageCursor: state.currentPageCursor ?? undefined,
-    brokerOrderId: state.currentBrokerOrderId ?? undefined,
-    clientOrderId: state.currentClientOrderId ?? undefined,
-    tradeId: state.currentTradeId ?? undefined,
-    recordIndex: state.currentRecordIndex ?? undefined,
-    lastPersistedOrderId: state.lastPersistedOrderId ?? undefined,
-    lastPersistedOrderMarket: state.lastPersistedOrderMarket ?? undefined,
-    lastPersistedTradeId: state.lastPersistedTradeId ?? undefined,
-  }
-}
-
-function resolveMarketFailureCause({ error } = {}) {
-  let cause = error
-  const visited = new Set()
-  while (cause && !visited.has(cause)) {
-    visited.add(cause)
-    cause = cause.cause ?? cause.errors?.[0] ?? cause
-    if (cause === error || visited.has(cause)) {
-      break
-    }
-  }
-  return cause ?? error
-}
-
-function getSafeStackLocation(error) {
-  const frames = typeof error?.stack === "string" ? error.stack.split("\n").slice(1) : []
-  for (const frame of frames) {
-    const match = frame.match(/([A-Za-z0-9_.-]+\.js:\d+:\d+)/)
-    if (match) {
-      return match[1]
-    }
-  }
-  return undefined
-}
-
-function resolveMarketDurationMs({ state } = {}) {
-  const startedAt = Number(state.currentMarketStartedAt)
-  const completedAt = Number(state.now())
-  if (!Number.isFinite(startedAt) || !Number.isFinite(completedAt)) {
-    return undefined
-  }
-  return Math.max(0, completedAt - startedAt)
-}
-
-function createSafeErrorIdentityFields({ cause, error } = {}) {
-  return {
-    errorName: cause?.name ?? error?.name ?? "Error",
-    errorCode: cause?.code ?? error?.code ?? null,
-    errorMessage: "Broker history synchronization failed; inspect the structured error code and safe cause metadata.",
-    retryable: cause?.retryable === true,
-    ...(error?.cause instanceof Error ? { causeName: error.cause.name } : {}),
-  }
-}
-
-function createMarketFailureErrorFields({ cause, error, state } = {}) {
-  const stackLocation = getSafeStackLocation(error)
-  const marketDurationMs = resolveMarketDurationMs({ state })
-  return {
-    ...createSafeErrorIdentityFields({
-      cause,
-      error,
-    }),
-    ...(stackLocation ? { stackLocation } : {}),
-    ...(marketDurationMs !== undefined ? { marketDurationMs } : {}),
-  }
-}
-
-function createMarketFailureRecord({ symbol, error, state } = {}) {
-  const cause = resolveMarketFailureCause({ error })
-  return {
-    market: symbol,
-    historyType: state.currentHistoryType ?? "orders",
-    failureStage: state.currentOperation ?? "MARKET_HISTORY_SYNC",
-    ...createMarketFailureCheckpoint({ state }),
-    ...(state.currentConflictDetails ?? {}),
-    ...createMarketFailureErrorFields({
-      cause,
-      error,
-      state,
-    }),
-  }
-}
-
-function recordMarketFailure({ symbol, error, state, marketErrors } = {}) {
-  state.marketsFailed.push(symbol)
-  marketErrors.push(error)
-  state.failures.push(createMarketFailureRecord({
-    symbol,
+  error.historyDiagnostics = diagnostics
+  return toResult({
     error,
-    state,
-  }))
+  })
 }
 
-async function synchronizeConfiguredMarket({ input, symbol, state, marketErrors } = {}) {
-  state.marketsAttempted.push(symbol)
-  resetCurrentMarketContext(state)
-  state.currentMarket = symbol
-  state.currentMarketStartedAt = input.now()
-  try {
-    await synchronizeMarket({
-      input,
-      symbol,
-      state,
-    })
-  } catch (error) {
-    recordMarketFailure({
-      symbol,
-      error,
-      state,
-      marketErrors,
-    })
-  } finally {
-    resetCurrentMarketContext(state)
-    state.currentMarket = null
-  }
-}
-
-async function synchronizeConfiguredMarkets({ input, state } = {}) {
-  const marketErrors = []
-  for (const symbol of input.symbols) {
-    await synchronizeConfiguredMarket({
-      input,
-      symbol,
-      state,
-      marketErrors,
-    })
-  }
-  return marketErrors
-}
-
+/**
+ * Synchronize all exchange-available order and trade history for the supplied
+ * Binance markets. The result never certifies the historical market universe
+ * or the exchange's retention horizon.
+ */
 export async function synchronizeAccountHistory(options = {}) {
   const input = createInput(options)
-  const startedAt = input.now()
-  const state = createInitialState({
-    symbols: input.symbols,
-    onProgress: input.onProgress,
-    startedAt,
-    now: input.now,
-  })
+  const state = createInitialState({ onProgress: input.onProgress })
   try {
     validateOptions(input)
-    const marketErrors = await synchronizeConfiguredMarkets({
-      input,
+    await synchronizeMarkets({
+      input: {
+        ...input,
+        repositories: createRepositories(input),
+      },
       state,
-    })
-    if (marketErrors.length > 0) {
-      throw new AccountHistorySynchronizationError({
-        errors: marketErrors,
-        marketCount: input.symbols.length,
-      })
-    }
-    return toResult({
-      data: Object.freeze({
-        ...createHistoryDiagnostics({
-          state,
-          historyPagesComplete: true,
-        }),
-        status: "completed",
-        startedAt: new Date(startedAt).toISOString(),
-        completedAt: new Date(input.now()).toISOString(),
-        errorCode: null,
-        errorMessage: null,
-      }),
     })
   } catch (error) {
-    const failedAt = input.now()
-    if (state.currentMarket && !state.marketsFailed.includes(state.currentMarket)) {
-      state.marketsFailed.push(state.currentMarket)
-    }
-    const historyDiagnostics = createFailureSnapshot({
+    return createUnexpectedFailureResult({
+      error,
       state,
-      error,
-      startedAt,
-      completedAt: failedAt,
-    })
-    if (error && typeof error === "object") {
-      error.historyDiagnostics = historyDiagnostics
-    }
-    return toResult({
-      error,
-      data: historyDiagnostics,
+      input,
     })
   }
+
+  const diagnostics = createHistoryDiagnostics({
+    state,
+    historyPagesComplete: state.failures.length === 0,
+  })
+  if (state.errors.length > 0) {
+    return createMarketFailureResult({
+      state,
+      input,
+      diagnostics,
+    })
+  }
+  return toResult({
+    data: diagnostics,
+  })
 }

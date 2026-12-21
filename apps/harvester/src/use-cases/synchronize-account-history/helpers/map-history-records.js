@@ -1,5 +1,4 @@
 import { Fill } from "@coinzilla/entities"
-import { BrokerHistoryIdentityError } from "../../../domain/order-history/broker-history-identity-error.js"
 import { createOrderHistoryRecord } from "../../../domain/order-history/order-history-record.js"
 import { HISTORY_SOURCE } from "../constants.js"
 
@@ -55,12 +54,7 @@ export function mapCanonicalOrder({ order, providerIdentity, environment, observ
 }
 
 export function validateCanonicalOrderProviderIdentity({ order, providerIdentity, symbol }) {
-  const hasProviderIdentity = [
-    order.providerInstanceId,
-    order.providerType,
-    order.accountId,
-  ].some((value) => value !== undefined)
-  if (!hasProviderIdentity) {
+  if (order.providerInstanceId === undefined) {
     return
   }
   if (
@@ -68,11 +62,7 @@ export function validateCanonicalOrderProviderIdentity({ order, providerIdentity
     order.providerType !== providerIdentity.providerType ||
     order.accountId !== providerIdentity.accountId
   ) {
-    throw new BrokerHistoryIdentityError({
-      entity: "order",
-      symbol,
-      recordId: order.brokerOrderId,
-    })
+    throw new Error(`Binance order provider identity conflicts for ${symbol}:${order.brokerOrderId}`)
   }
 }
 
@@ -92,23 +82,14 @@ export function createEnrichedFill({ fill, clientOrderId, providerIdentity }) {
       fill.providerType !== providerIdentity.providerType ||
       fill.accountId !== providerIdentity.accountId)
   ) {
-    throw new BrokerHistoryIdentityError({
-      entity: "fill",
-      symbol: fill.market.symbol,
-      recordId: fill.tradeId,
-    })
+    throw new Error(`Binance fill provider identity conflicts for ${fill.market.symbol}:${fill.tradeId}`)
   }
   if (
     fill.clientOrderId !== undefined &&
     clientOrderId !== undefined &&
     fill.clientOrderId !== clientOrderId
   ) {
-    throw new BrokerHistoryIdentityError({
-      entity: "fill",
-      symbol: fill.market.symbol,
-      recordId: fill.tradeId,
-      field: "clientOrderId",
-    })
+    throw new Error(`Binance fill client-order identity conflicts for ${fill.market.symbol}:${fill.tradeId}`)
   }
   return new Fill({
     tradeId: fill.tradeId,

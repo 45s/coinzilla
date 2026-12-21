@@ -12219,10 +12219,10 @@ async function establishLateSellShutdownSafety({ harness, shutdownState } = {}) 
   })
   assert.equal(
     initialSafety.data.markets[0].status,
-    "UNSAFE",
-    `An acknowledged open recovery SELL must remain a shutdown blocker even when recovery coverage is valid. Blockers: ${JSON.stringify(initialSafety.data.markets[0].blockers)}`,
+    "SAFE_TO_SHUTDOWN",
+    `A canonical, acknowledged Recovery SELL with proven coverage may remain open during shutdown. Blockers: ${JSON.stringify(initialSafety.data.markets[0].blockers)}`,
   )
-  assert.ok(initialSafety.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"))
+  assert.equal(initialSafety.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"), false)
 }
 
 async function prepareLateSellShutdownScenario({ fillFraction, cancelUpdatedAt } = {}) {
@@ -12324,8 +12324,8 @@ test("maintains recovery SELL coverage when a late owned SELL fill leaves sellab
   })
   assert.equal(
     recheckedSafety.data.markets[0].status,
-    "UNSAFE",
-    "Valid recovery coverage does not make an open owned SELL terminal at process shutdown.",
+    "SAFE_TO_SHUTDOWN",
+    "A fresh canonical coverage proof permits the remaining Recovery SELL to stay open during process shutdown.",
   )
 })
 

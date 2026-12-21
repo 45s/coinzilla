@@ -1,17 +1,19 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { requireNumericCursor, validatePage } from "./helpers/validate-input.js"
 import {
+  createOrderIdentityKey,
   mapCanonicalOrder,
   validateCanonicalOrderProviderIdentity,
 } from "./helpers/map-history-records.js"
 import { waitBeforeRequest } from "./wait-before-request.js"
 import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
+import { fetchFillHistoryForOrder } from "./sync-fills.js"
 
 const RECONCILIATION_VERSION = 1
 
-function validateCanonicalOrder({ order, symbol, lastOrderId, providerIdentity }) {
-  if (!(order instanceof CanonicalOrder) || order.market.symbol !== symbol) {
-    throw new TypeError(`Broker order history returned a non-canonical or wrong-market order for ${symbol}`)
+function validateCanonicalOrder({ order, symbol, lastOrderId, state, providerIdentity }) {
+  if (!(order instanceof CanonicalOrder) || order.market.symbol !== symbol || order.market.venue !== "binance") {
+    throw new TypeError(`Binance order history returned a non-canonical or wrong-market order for ${symbol}`)
   }
   validateCanonicalOrderProviderIdentity({
     order,
@@ -24,8 +26,16 @@ function validateCanonicalOrder({ order, symbol, lastOrderId, providerIdentity }
     symbol,
   })
   if (orderId <= lastOrderId) {
-    throw new Error(`Broker order history cursor is not strictly increasing for ${symbol}`)
+    throw new Error(`Binance order history cursor is not strictly increasing for ${symbol}`)
   }
+  const key = createOrderIdentityKey({
+    order,
+  })
+  if (state.orderIds.has(key)) {
+    throw new Error(`Binance order history contains duplicate order identity ${key}`)
+  }
+  state.orderIds.add(key)
+  state.ordersByBrokerId.set(key, order.clientOrderId)
   return orderId
 }
 
@@ -67,7 +77,7 @@ async function persistCanonicalOrder({ order, repositories, providerIdentity, en
     observedAt,
   })
   if (record === null) {
-    return null
+    return
   }
   try {
     await repositories.orderRepository.upsertHistorical(record)
@@ -75,72 +85,50 @@ async function persistCanonicalOrder({ order, repositories, providerIdentity, en
     state.currentConflictDetails = getSafeOrderConflictDetails(error)
     throw error
   }
-  state.persistedOrderIdentities ??= new Set()
-  const identity = JSON.stringify([
-    record.environment,
-    record.providerType,
-    record.providerInstanceId,
-    record.accountId,
-    record.market.id,
-    record.brokerOrderId,
-  ])
-  if (!state.persistedOrderIdentities.has(identity)) {
-    state.persistedOrderIdentities.add(identity)
-    state.ordersPersisted += 1
-  }
+  state.ordersPersisted += 1
   state.lastPersistedOrderId = order.brokerOrderId
   state.lastPersistedOrderMarket = order.market.symbol
-  return record
 }
 
 async function resolveStoredOrderAnchor({ repositories, providerIdentity, environment, symbol, cursor }) {
   const storedOrderId = cursor.lastOrderId === null || cursor.lastOrderId === undefined
     ? null
     : requireNumericCursor({
-      value: cursor.lastOrderId,
-      field: "stored order ID",
-      symbol,
-    })
+        value: cursor.lastOrderId,
+        field: "stored order ID",
+        symbol,
+      })
+  if (storedOrderId === null) {
+    return {
+      orderId: 0,
+      lastOrderId: -1,
+      anchorOrderId: null,
+    }
+  }
+  if (storedOrderId >= Number.MAX_SAFE_INTEGER) {
+    throw new RangeError(`Stored Binance order history cursor cannot advance for ${symbol}`)
+  }
   const oldestPendingOrderId = await repositories.orderRepository.getOldestPendingOrderId({
     providerIdentity,
     environment,
     symbol,
   })
   const pendingOrderId = oldestPendingOrderId === null
-    ? null
+    ? storedOrderId
     : requireNumericCursor({
-      value: oldestPendingOrderId,
-      field: "pending or unresolved order ID",
-      symbol,
-    })
-  let anchorOrderId = storedOrderId
-  if (anchorOrderId === null || (pendingOrderId !== null && pendingOrderId < anchorOrderId)) {
-    anchorOrderId = pendingOrderId
-  }
-  if (anchorOrderId === null) {
-    return {
-      orderId: 0,
-      lastOrderId: -1,
-      anchorOrderId: null,
-      lastTradeId: cursor.lastTradeId ?? null,
-      lastExecutedAt: cursor.lastExecutedAt ?? null,
-      fullRebuild: false,
-    }
-  }
-  if (anchorOrderId >= Number.MAX_SAFE_INTEGER) {
-    throw new RangeError(`Stored Broker order history cursor cannot advance for ${symbol}`)
-  }
+        value: oldestPendingOrderId,
+        field: "pending order ID",
+        symbol,
+      })
+  const anchorOrderId = Math.min(storedOrderId, pendingOrderId)
   return {
     orderId: anchorOrderId,
     lastOrderId: anchorOrderId - 1,
     anchorOrderId: String(anchorOrderId),
-    lastTradeId: cursor.lastTradeId ?? null,
-    lastExecutedAt: cursor.lastExecutedAt ?? null,
-    fullRebuild: false,
   }
 }
 
-async function resolveOrderHistoryCursor({ repositories, providerIdentity, environment, symbol, state, now, forceRebuild }) {
+async function resolveOrderHistoryCursor({ repositories, providerIdentity, environment, symbol, state, now }) {
   state.currentHistoryType = "orders"
   state.currentOperation = "ORDER_CURSOR_READ"
   state.currentPageCursor = null
@@ -153,7 +141,7 @@ async function resolveOrderHistoryCursor({ repositories, providerIdentity, envir
     environment,
     symbol,
   })
-  if (forceRebuild === true || !Number.isSafeInteger(cursor.reconciliationVersion) || cursor.reconciliationVersion < RECONCILIATION_VERSION) {
+  if (!Number.isSafeInteger(cursor.reconciliationVersion) || cursor.reconciliationVersion < RECONCILIATION_VERSION) {
     state.currentOperation = "ORDER_RECONCILIATION_BEGIN"
     await repositories.cursorRepository.beginHistoryReconciliation({
       providerIdentity,
@@ -165,9 +153,6 @@ async function resolveOrderHistoryCursor({ repositories, providerIdentity, envir
       orderId: 0,
       lastOrderId: -1,
       anchorOrderId: null,
-      lastTradeId: null,
-      lastExecutedAt: null,
-      fullRebuild: true,
     }
   }
   return resolveStoredOrderAnchor({
@@ -212,6 +197,7 @@ function validateOrderPage({ page, symbol, lastOrderId, state, providerIdentity 
   state.currentOperation = "ORDER_PAGE_VALIDATE"
   state.ordersObserved += page.length
   let nextOrderId = lastOrderId
+  const orders = []
   for (const [index, order] of page.entries()) {
     state.currentRecordIndex = index + 1
     state.currentBrokerOrderId = typeof order?.brokerOrderId === "string" ? order.brokerOrderId : null
@@ -221,16 +207,31 @@ function validateOrderPage({ page, symbol, lastOrderId, state, providerIdentity 
       order,
       symbol,
       lastOrderId: nextOrderId,
+      state,
       providerIdentity,
     })
+    orders.push(order)
   }
   return {
-    orders: page,
+    orders,
     lastOrderId: nextOrderId,
   }
 }
 
-async function persistOrderPage({ orders, repositories, providerIdentity, environment, now, state, orderPageCursor }) {
+async function persistOrderPage({
+  orders,
+  repositories,
+  providerIdentity,
+  environment,
+  now,
+  state,
+  broker,
+  symbol,
+  limit,
+  requestDelayMs,
+  sleep,
+  orderPageCursor,
+}) {
   for (const [index, order] of orders.entries()) {
     state.currentHistoryType = "orders"
     state.currentOperation = "ORDER_RECORD_PERSIST"
@@ -247,14 +248,50 @@ async function persistOrderPage({ orders, repositories, providerIdentity, enviro
       observedAt: new Date(now()).toISOString(),
       state,
     })
-    await state.onProgress?.(createHistoryDiagnostics({
+    await fetchFillHistoryForOrder({
+      broker,
+      order,
+      symbol,
+      repositories,
+      providerIdentity,
+      environment,
+      limit,
+      requestDelayMs,
+      sleep,
+      now,
       state,
-      historyPagesComplete: false,
-    }))
+    })
   }
 }
 
+async function saveOrderPageCursor({
+  page,
+  lastOrderId,
+  repositories,
+  providerIdentity,
+  environment,
+  symbol,
+  now,
+  state,
+  orderPageCursor,
+}) {
+  if (page.length === 0) {
+    return
+  }
+  state.currentHistoryType = "orders"
+  state.currentOperation = "ORDER_CURSOR_SAVE"
+  state.currentPageCursor = orderPageCursor
+  await repositories.cursorRepository.saveOrderCursor({
+    providerIdentity,
+    environment,
+    symbol,
+    lastOrderId: String(lastOrderId),
+    updatedAt: new Date(now()).toISOString(),
+  })
+}
+
 async function persistAndAdvanceOrderPage({
+  page,
   validated,
   repositories,
   providerIdentity,
@@ -262,6 +299,10 @@ async function persistAndAdvanceOrderPage({
   symbol,
   now,
   state,
+  broker,
+  limit,
+  requestDelayMs,
+  sleep,
   orderPageCursor,
 }) {
   await persistOrderPage({
@@ -271,31 +312,47 @@ async function persistAndAdvanceOrderPage({
     environment,
     now,
     state,
+    broker,
+    symbol,
+    limit,
+    requestDelayMs,
+    sleep,
     orderPageCursor,
   })
   const { lastOrderId } = validated
-  if (Number.isFinite(Number(lastOrderId)) && Number(lastOrderId) >= 0) {
-    state.currentHistoryType = "orders"
-    state.currentOperation = "ORDER_CURSOR_SAVE"
-    state.currentPageCursor = orderPageCursor
-    state.currentRecordIndex = null
-    state.currentBrokerOrderId = null
-    state.currentClientOrderId = null
-    state.currentTradeId = null
-    await repositories.cursorRepository.saveOrderCursor({
-      providerIdentity,
-      environment,
-      symbol,
-      lastOrderId: String(lastOrderId),
-      updatedAt: new Date(now()).toISOString(),
-    })
-  }
-  state.currentOperation = "ORDER_PAGE_COMPLETE"
+  state.currentOperation = "ORDER_CURSOR_SAVE"
+  state.currentRecordIndex = null
+  state.currentBrokerOrderId = null
+  state.currentClientOrderId = null
+  state.currentTradeId = null
+  await saveOrderPageCursor({
+    page,
+    lastOrderId,
+    repositories,
+    providerIdentity,
+    environment,
+    symbol,
+    now,
+    state,
+    orderPageCursor,
+  })
   await state.onProgress?.(createHistoryDiagnostics({
     state,
     historyPagesComplete: false,
   }))
   return lastOrderId
+}
+
+async function markFullReconciliationComplete({ repositories, providerIdentity, environment, symbol, now, state }) {
+  state.currentHistoryType = "orders"
+  state.currentOperation = "ORDER_RECONCILIATION_MARK"
+  await repositories.cursorRepository.markHistoryReconciled({
+    providerIdentity,
+    environment,
+    symbol,
+    version: RECONCILIATION_VERSION,
+    updatedAt: new Date(now()).toISOString(),
+  })
 }
 
 async function requestAndValidateOrderPage({
@@ -324,7 +381,7 @@ async function requestAndValidateOrderPage({
     state.currentOperation = "ORDER_ANCHOR_VALIDATE"
     state.currentBrokerOrderId = anchorOrderId
     if (page.length === 0 || String(page[0].brokerOrderId) !== anchorOrderId) {
-      throw new Error(`Saved broker ORDER_ID anchor ${anchorOrderId} was not found in history for ${symbol}; checkpoint was not advanced`)
+      throw new Error(`Saved Binance ORDER_ID anchor ${anchorOrderId} was not found in history for ${symbol}; checkpoint was not advanced`)
     }
   }
   return {
@@ -369,6 +426,7 @@ async function reconcileOrderHistoryPage({
     requireAnchor,
   })
   const nextOrderId = await persistAndAdvanceOrderPage({
+    page: result.page,
     validated: result.validated,
     repositories,
     providerIdentity,
@@ -376,6 +434,10 @@ async function reconcileOrderHistoryPage({
     symbol,
     now,
     state,
+    broker,
+    limit,
+    requestDelayMs,
+    sleep,
     orderPageCursor: String(orderId),
   })
   return {
@@ -384,245 +446,65 @@ async function reconcileOrderHistoryPage({
   }
 }
 
-function resetOpenOrderProgress(state) {
-  state.currentHistoryType = "orders"
-  state.currentOperation = "OPEN_ORDERS_FETCH"
-  state.currentPageCursor = null
-  state.currentRecordIndex = null
-  state.currentBrokerOrderId = null
-  state.currentClientOrderId = null
-  state.currentTradeId = null
-}
-
-async function readCurrentOpenOrders({ broker, symbol } = {}) {
-  const result = await broker.getOpenOrders({ symbol })
-  if (result?.ok !== true || !Array.isArray(result.data)) {
-    const [providerError] = Array.isArray(result?.errors) ? result.errors : []
-    throw new Error(
-      `Unable to fetch current open orders for ${symbol}: ${providerError?.message ?? "invalid broker response"}`,
-      { cause: providerError },
-    )
-  }
-  return result.data
-}
-
-function resolveOpenOrderId({ openOrder, symbol, seenOrderIds } = {}) {
-  const openOrderSymbol = openOrder?.symbol ?? openOrder?.market?.symbol
-  const brokerOrderId = String(openOrder?.id ?? openOrder?.brokerOrderId ?? "")
-  if (openOrderSymbol !== symbol || !/^\d+$/.test(brokerOrderId) || seenOrderIds.has(brokerOrderId)) {
-    throw new TypeError(`Current open-order response contains an invalid or duplicate order identity for ${symbol}`)
-  }
-  seenOrderIds.add(brokerOrderId)
-  return brokerOrderId
-}
-
-async function resolveCanonicalOpenOrder({ broker, symbol, brokerOrderId } = {}) {
-  const result = await broker.getCanonicalOrder({
-    symbol,
-    orderId: brokerOrderId,
-  })
-  if (result?.ok !== true || !(result.data instanceof CanonicalOrder)) {
-    const [providerError] = Array.isArray(result?.errors) ? result.errors : []
-    throw new Error(
-      `Unable to resolve current open order ${brokerOrderId} as a canonical order for ${symbol}`,
-      { cause: providerError },
-    )
-  }
-  const order = result.data
-  if (order.market.symbol !== symbol || String(order.brokerOrderId) !== brokerOrderId) {
-    throw new Error(`Current open order ${brokerOrderId} conflicts with its canonical broker lookup for ${symbol}`)
-  }
-  return order
-}
-
-async function persistCurrentOpenOrder({
-  openOrder,
-  index,
+async function fetchOrderHistoryForMarket({
   broker,
   symbol,
   repositories,
   providerIdentity,
   environment,
+  limit,
   requestDelayMs,
   sleep,
   now,
   state,
-  seenOrderIds,
-} = {}) {
-  const brokerOrderId = resolveOpenOrderId({
-    openOrder,
-    symbol,
-    seenOrderIds,
-  })
-  state.currentOperation = "OPEN_ORDER_CANONICAL_LOOKUP"
-  state.currentPageCursor = brokerOrderId
-  state.currentRecordIndex = index + 1
-  state.currentBrokerOrderId = brokerOrderId
-  await waitBeforeRequest({
-    state,
-    requestDelayMs,
-    sleep,
-  })
-  state.requestCount += 1
-  const order = await resolveCanonicalOpenOrder({
-    broker,
-    symbol,
-    brokerOrderId,
-  })
-  validateCanonicalOrderProviderIdentity({
-    order,
-    providerIdentity,
-    symbol,
-  })
-  state.ordersObserved += 1
-  state.currentClientOrderId = order.clientOrderId
-  await persistCanonicalOrder({
-    order,
+}) {
+  const cursor = await resolveOrderHistoryCursor({
     repositories,
     providerIdentity,
     environment,
-    observedAt: new Date(now()).toISOString(),
-    state,
-  })
-}
-
-async function fetchCurrentOpenOrders({
-  broker,
-  symbol,
-  repositories,
-  providerIdentity,
-  environment,
-  requestDelayMs,
-  sleep,
-  now,
-  state,
-  skipOpenOrdersSnapshot = false,
-}) {
-  resetOpenOrderProgress(state)
-  if (skipOpenOrdersSnapshot || typeof broker.getOpenOrders !== "function") {
-    state.openOrdersSnapshotAvailable = false
-    return
-  }
-  state.openOrdersSnapshotAvailable = true
-  await waitBeforeRequest({
-    state,
-    requestDelayMs,
-    sleep,
-  })
-  state.requestCount += 1
-  const openOrders = await readCurrentOpenOrders({
-    broker,
     symbol,
-  })
-  await state.onProgress?.(createHistoryDiagnostics({
     state,
-    historyPagesComplete: false,
-  }))
-  const seenOrderIds = new Set()
-  for (const [index, openOrder] of openOrders.entries()) {
-    await persistCurrentOpenOrder({
-      openOrder,
-      index,
+    now,
+  })
+  let { orderId, lastOrderId } = cursor
+  let requireAnchor = cursor.anchorOrderId !== null
+  while (true) {
+    const page = await reconcileOrderHistoryPage({
       broker,
       symbol,
       repositories,
       providerIdentity,
       environment,
+      limit,
       requestDelayMs,
       sleep,
       now,
       state,
-      seenOrderIds,
-    })
-  }
-}
-
-async function reconcileNextOrderHistoryPage({ historyOptions, cursor, orderId, lastOrderId, requireAnchor } = {}) {
-  return reconcileOrderHistoryPage({
-    ...historyOptions,
-    anchorOrderId: cursor.anchorOrderId,
-    orderId,
-    lastOrderId,
-    requireAnchor,
-  })
-}
-
-async function completeOrderHistoryScan({ cursor, lastOrderId, historyOptions } = {}) {
-  await fetchCurrentOpenOrders({
-    ...historyOptions,
-  })
-  return {
-    ...cursor,
-    lastOrderId: lastOrderId < 0 ? null : String(lastOrderId),
-  }
-}
-
-function advanceOrderHistoryCursor({ lastOrderId, symbol, state } = {}) {
-  if (lastOrderId >= Number.MAX_SAFE_INTEGER) {
-    state.currentOperation = "ORDER_CURSOR_ADVANCE"
-    throw new RangeError(`Broker order history cannot advance its cursor for ${symbol}`)
-  }
-  return lastOrderId + 1
-}
-
-function createOrderHistoryOptions(input = {}) {
-  return {
-    broker: input.broker,
-    symbol: input.symbol,
-    repositories: input.repositories,
-    providerIdentity: input.providerIdentity,
-    environment: input.environment,
-    limit: input.limit,
-    requestDelayMs: input.requestDelayMs,
-    sleep: input.sleep,
-    now: input.now,
-    state: input.state,
-    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
-  }
-}
-
-async function fetchRemainingOrderHistoryPages({ historyOptions, forceRebuild } = {}) {
-  const cursor = await resolveOrderHistoryCursor({
-    ...historyOptions,
-    forceRebuild,
-  })
-  let { orderId, lastOrderId } = cursor
-  let requireAnchor = cursor.anchorOrderId !== null
-  while (true) {
-    const page = await reconcileNextOrderHistoryPage({
-      historyOptions,
-      cursor,
       orderId,
       lastOrderId,
+      anchorOrderId: cursor.anchorOrderId,
       requireAnchor,
     })
     requireAnchor = false
-    const {
-      pageLength,
-      lastOrderId: nextLastOrderId,
-    } = page
-    lastOrderId = nextLastOrderId
-    if (pageLength < historyOptions.limit) {
-      return completeOrderHistoryScan({
-        cursor,
-        lastOrderId,
-        historyOptions,
+    const { lastOrderId: nextOrderId } = page
+    lastOrderId = nextOrderId
+    if (page.pageLength < limit) {
+      await markFullReconciliationComplete({
+        repositories,
+        providerIdentity,
+        environment,
+        symbol,
+        now,
+        state,
       })
+      return
     }
-    orderId = advanceOrderHistoryCursor({
-      lastOrderId,
-      symbol: historyOptions.symbol,
-      state: historyOptions.state,
-    })
+    if (lastOrderId >= Number.MAX_SAFE_INTEGER) {
+      state.currentOperation = "ORDER_CURSOR_ADVANCE"
+      throw new RangeError(`Binance order history cannot advance its cursor for ${symbol}`)
+    }
+    orderId = lastOrderId + 1
   }
-}
-
-async function fetchOrderHistoryForMarket(input) {
-  const historyOptions = createOrderHistoryOptions(input)
-  return fetchRemainingOrderHistoryPages({
-    historyOptions,
-    forceRebuild: input.forceRebuild,
-  })
 }
 
 export { fetchOrderHistoryForMarket }

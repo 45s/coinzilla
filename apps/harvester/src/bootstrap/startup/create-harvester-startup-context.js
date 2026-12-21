@@ -143,27 +143,25 @@ async function resolveHarvesterStartupConfiguration({ dependencies }) {
   return { resolved: providerResolved }
 }
 
-function assembleHarvesterStartupContext({
-  dependencies,
-  resolved,
-  startupState,
-  runtimeStartedAt,
-  operationalStateCallbacks,
-  accountSnapshotManagerRef,
-  onCommissionAsset,
-} = {}) {
+export async function createHarvesterStartupContext({ options } = {}) {
+  const dependencies = resolveHarvesterStartupDependencies({ options })
+  const runtimeStartedAt = dependencies.now()
+  const { resolved } = await resolveHarvesterStartupConfiguration({ dependencies })
+  const startupState = await prepareHarvesterStartupState({
+    dependencies,
+    resolved,
+  })
+  const operationalStateCallbacks = createHarvesterOperationalStateCallbacks({
+    operationalStateStore: startupState.operationalStateStore,
+  })
+  const accountSnapshotManagerRef = { current: null }
+  const onCommissionAsset = createCommissionAssetPublisher({ accountSnapshotManagerRef })
   return {
     ...startupState.startupOptions,
     processContinuity: startupState.processContinuity,
-    appConfig: resolved.appConfig,
-    persistenceConfig: dependencies.persistenceConfig,
     env: dependencies.env,
     brokerAdapterFactory: dependencies.brokerAdapterFactory,
     orderHistoryPersistence: dependencies.orderHistoryPersistence,
-    ledgerPersistence: dependencies.ledgerPersistence,
-    requiredLedgerStores: dependencies.requiredLedgerStores,
-    createLedgerStoreCoordinator: dependencies.createLedgerStoreCoordinator,
-    createLedgerSynchronization: dependencies.createLedgerSynchronization,
     providerIdentity: dependencies.providerIdentity,
     providerRequired: dependencies.providerRequired !== false,
     marketDataProviderInstanceId: dependencies.marketDataProviderInstanceId,
@@ -200,29 +198,5 @@ function assembleHarvesterStartupContext({
     onCommissionAsset,
     ...operationalStateCallbacks,
   }
-}
-
-export async function createHarvesterStartupContext({ options } = {}) {
-  const dependencies = resolveHarvesterStartupDependencies({ options })
-  const runtimeStartedAt = dependencies.now()
-  const { resolved } = await resolveHarvesterStartupConfiguration({ dependencies })
-  const startupState = await prepareHarvesterStartupState({
-    dependencies,
-    resolved,
-  })
-  const operationalStateCallbacks = createHarvesterOperationalStateCallbacks({
-    operationalStateStore: startupState.operationalStateStore,
-  })
-  const accountSnapshotManagerRef = { current: null }
-  const onCommissionAsset = createCommissionAssetPublisher({ accountSnapshotManagerRef })
-  return assembleHarvesterStartupContext({
-    dependencies,
-    resolved,
-    startupState,
-    runtimeStartedAt,
-    operationalStateCallbacks,
-    accountSnapshotManagerRef,
-    onCommissionAsset,
-  })
 }
 
