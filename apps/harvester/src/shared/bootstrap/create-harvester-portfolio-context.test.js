@@ -3,7 +3,7 @@ import test from "node:test"
 import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
 import { createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
 
-function createPortfolioContextFixture({ env = {}, logger = {} } = {}) {
+function createPortfolioContextFixture({ env = {}, logger = {}, startupOverrides = {} } = {}) {
   const accountSnapshot = { balances: [] }
   const providerIdentity = {
     providerInstanceId: "binance:testnet:primary",
@@ -22,6 +22,7 @@ function createPortfolioContextFixture({ env = {}, logger = {} } = {}) {
         getAccountSnapshot: () => accountSnapshot,
       },
     },
+    ...startupOverrides,
   }
   return {
     context: createHarvesterPortfolioContext({ startup }),
@@ -49,6 +50,47 @@ test("composes CG and LPR workflows over one provider-account state", () => {
     context.accountRuntime.state,
     "CG and LPR accounting must share the provider-account runtime state",
   )
+})
+
+test("uses the canonical provider identity fallback when startup has no explicit identity", () => {
+  const { context } = createPortfolioContextFixture({
+    startupOverrides: {
+      providerIdentity: undefined,
+    },
+  })
+
+  assert.equal(context.accountRuntime.identity.providerInstanceId, "binanceTestnet")
+  assert.equal(context.accountRuntime.identity.accountId, "binance-primary")
+})
+
+test("keeps portfolio composition safe when optional startup diagnostics and account snapshots are absent", () => {
+  const { context, startup } = createPortfolioContextFixture({
+    env: null,
+    logger: null,
+    startupOverrides: {
+      accountSnapshotManagerRef: {
+        current: null,
+      },
+    },
+  })
+
+  assert.equal(startup.promoteLprSellOrderTraceToWarn, false)
+  assert.equal(startup.legacyPositionReducerLogger, undefined)
+  assert.equal(context.getAccountSnapshot(), undefined)
+})
+
+test("preserves an explicitly supplied LPR evaluator for configured markets", () => {
+  const evaluator = () => ({ ok: true })
+  const { startup } = createPortfolioContextFixture({
+    startupOverrides: {
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+      },
+      evaluateLegacyPositionReducerTransition: evaluator,
+    },
+  })
+
+  assert.equal(startup.evaluateLegacyPositionReducerTransition, evaluator)
 })
 
 test("exposes Portfolio and account snapshot APIs from the composed account context", () => {
