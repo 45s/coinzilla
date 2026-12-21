@@ -1136,19 +1136,71 @@ test("emits the original LPR BUY policy cause and exact failure branch", async (
 
 test("classifies every LPR BUY policy branch explicitly", async () => {
   const cases = [
-    { outcome: "WAIT", reasonCode: "RECONCILIATION_INCOMPLETE", expected: "RECONCILIATION_GATE" },
-    { outcome: "BLOCK", reasonCode: "STRATEGY_STOPPED", expected: "READINESS_GATE" },
-    { outcome: "BLOCK", reasonCode: "MARKET_PAUSED", expected: "READINESS_GATE" },
-    { outcome: "BLOCK", reasonCode: "BUY_EXCHANGE_FILTER_REJECTED", expected: "EXCHANGE_FILTER" },
-    { outcome: "BLOCK", reasonCode: "INVESTMENT_LIMIT_REACHED", expected: "INVESTMENT_LIMIT" },
-    { outcome: "WAIT", reasonCode: "WAIT_FOR_EXISTING_RS_BUY", expected: "EXISTING_ORDER_LIFECYCLE" },
-    { outcome: "WAIT", reasonCode: "WAIT_FOR_EXISTING_RS_SELL", expected: "EXISTING_ORDER_LIFECYCLE" },
-    { outcome: "BLOCK", reasonCode: "CYCLE_CLOSED", expected: "CYCLE_LIFECYCLE_BLOCK" },
-    { outcome: "BLOCK", reasonCode: "CYCLE_UNRESOLVED", expected: "CYCLE_LIFECYCLE_BLOCK" },
-    { outcome: "RECONCILE", reasonCode: "OTHER", expected: "ORDER_RECONCILIATION" },
-    { outcome: "BLOCK", reasonCode: "OTHER", expected: "FAIL_CLOSED_STOP" },
-    { outcome: "WAIT", reasonCode: "OTHER", expected: "POLICY_WAIT" },
-    { outcome: "NO_ACTION", reasonCode: "OTHER", expected: "POLICY_NO_ACTION" },
+    {
+      outcome: "WAIT",
+      reasonCode: "RECONCILIATION_INCOMPLETE",
+      expected: "RECONCILIATION_GATE",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "STRATEGY_STOPPED",
+      expected: "READINESS_GATE",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "MARKET_PAUSED",
+      expected: "READINESS_GATE",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "BUY_EXCHANGE_FILTER_REJECTED",
+      expected: "EXCHANGE_FILTER",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "INVESTMENT_LIMIT_REACHED",
+      expected: "INVESTMENT_LIMIT",
+    },
+    {
+      outcome: "WAIT",
+      reasonCode: "WAIT_FOR_EXISTING_RS_BUY",
+      expected: "EXISTING_ORDER_LIFECYCLE",
+    },
+    {
+      outcome: "WAIT",
+      reasonCode: "WAIT_FOR_EXISTING_RS_SELL",
+      expected: "EXISTING_ORDER_LIFECYCLE",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "CYCLE_CLOSED",
+      expected: "CYCLE_LIFECYCLE_BLOCK",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "CYCLE_UNRESOLVED",
+      expected: "CYCLE_LIFECYCLE_BLOCK",
+    },
+    {
+      outcome: "RECONCILE",
+      reasonCode: "OTHER",
+      expected: "ORDER_RECONCILIATION",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "OTHER",
+      expected: "FAIL_CLOSED_STOP",
+    },
+    {
+      outcome: "WAIT",
+      reasonCode: "OTHER",
+      expected: "POLICY_WAIT",
+    },
+    {
+      outcome: "NO_ACTION",
+      reasonCode: "OTHER",
+      expected: "POLICY_NO_ACTION",
+    },
     {
       outcome: "BLOCK",
       reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
@@ -1172,10 +1224,26 @@ test("classifies every LPR BUY policy branch explicitly", async () => {
 
 test("classifies every LPR SELL policy branch explicitly", async () => {
   const cases = [
-    { outcome: "RECONCILE", reasonCode: "OTHER", expected: "ORDER_RECONCILIATION" },
-    { outcome: "WAIT", reasonCode: "OTHER", expected: "SELL_WAIT" },
-    { outcome: "BLOCK", reasonCode: "OTHER", expected: "FAIL_CLOSED_STOP" },
-    { outcome: "NO_ACTION", reasonCode: "OTHER", expected: "SELL_NO_ACTION" },
+    {
+      outcome: "RECONCILE",
+      reasonCode: "OTHER",
+      expected: "ORDER_RECONCILIATION",
+    },
+    {
+      outcome: "WAIT",
+      reasonCode: "OTHER",
+      expected: "SELL_WAIT",
+    },
+    {
+      outcome: "BLOCK",
+      reasonCode: "OTHER",
+      expected: "FAIL_CLOSED_STOP",
+    },
+    {
+      outcome: "NO_ACTION",
+      reasonCode: "OTHER",
+      expected: "SELL_NO_ACTION",
+    },
   ]
 
   for (const testCase of cases) {
