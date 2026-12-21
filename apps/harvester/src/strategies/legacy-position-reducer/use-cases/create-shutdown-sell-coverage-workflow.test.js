@@ -294,6 +294,22 @@ nodeTest("fails closed when recovery-mode order reconciliation throws", async ()
   assert.match(result.errors[0].cause.message, /transport failed/)
 })
 
+nodeTest("fails closed when the canonical account refresh capability is unavailable", async () => {
+  const harness = createLprCoverageHarness()
+  harness.dependencies.refreshAccountSnapshot = undefined
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_UNAVAILABLE",
+  )
+})
+
 nodeTest("fails closed when canonical account refresh returns a failure", async () => {
   const harness = createLprCoverageHarness({
     refreshResult: {
