@@ -149,6 +149,7 @@ Bitunix Futures is LIVE-only; Bitunix does not provide a Futures TESTNET. Offlin
 
 ## 5. Protocol and model invariants
 
+- **Futures market identity:** `GET /api/v1/futures/market/trading_pairs` supplies `symbol`, `base`, and `quote` as separate contract metadata fields ([official reference](https://www.bitunix.com/api-docs/futures/market/get_trading_pairs.html)). Treat `symbol` as the exchange-issued contract identifier and preserve it for market/order requests; do not derive it from or require it to equal `base + quote`. Validate all three fields independently, require distinct base/quote assets, reject duplicate catalog symbols, and keep `getSymbolFilters({ symbol })` correlated to the exact requested symbol. This is Futures-specific; it does not change the separately documented Spot pair-catalog adapter.
 - Keep `qty`, `price`, fees, funding, margin, notional and PnL values as exact decimal strings at the provider boundary. Use exact decimal arithmetic for derived values; never use JavaScript `Number` for financial arithmetic or silently round exchange values.
 - Require explicit Futures position semantics. Do not default `tradeSide` to OPEN, assume one-way mode, infer close intent from BUY/SELL, or drop `positionId`/`reduceOnly`.
 - Distinguish order state, execution/fill state, position state, fee, funding and realized/unrealized PnL. An order update is not a fill; a position delta is not an execution.
