@@ -167,7 +167,7 @@ test("reconstructs a cycle from the latest BUY outcome and rejects invalid new i
   )
 })
 
-test("projects only LPR and unowned active orders while preserving fail-closed visibility", () => {
+test("projects LPR and unowned active orders when external-order policy blocks", () => {
   const lprOrder = createActiveOrder({ clientOrderId: "lpr-sell" })
   const foreignOrder = createActiveOrder({ clientOrderId: "foreign-sell" })
   const unownedOrder = createActiveOrder({ clientOrderId: "unowned-sell" })
@@ -187,6 +187,7 @@ test("projects only LPR and unowned active orders while preserving fail-closed v
   const activeOrders = getLegacyPositionReducerMarketActiveOrders({
     state,
     marketId,
+    externalOrdersPolicy: "block",
   })
   assert.deepEqual(
     activeOrders.map((order) => order.clientOrderId),
@@ -196,6 +197,39 @@ test("projects only LPR and unowned active orders while preserving fail-closed v
   assert.equal(activeOrders[0].ownership.strategyId, lprStrategyId, "The LPR order snapshot must retain its strategy owner.")
   assert.equal(activeOrders[0].type, "LIMIT_MAKER", "The canonical LPR snapshot must retain the active SELL order type.")
   assert.equal(activeOrders[1].ownership, undefined, "Unowned same-market orders must remain visibly unowned.")
+})
+
+
+test("ignores unowned same-market orders only under the configured ignore policy", () => {
+  const lprOrder = createActiveOrder({ clientOrderId: "lpr-sell" })
+  const foreignOrder = createActiveOrder({ clientOrderId: "foreign-sell" })
+  const unownedOrder = createActiveOrder({ clientOrderId: "unowned-sell" })
+  const state = createCycleStateFixture({
+    activeOrders: [lprOrder, foreignOrder, unownedOrder],
+    ownershipByClientOrderId: new Map([
+      ["lpr-sell", createLprOwnership()],
+      ["foreign-sell", { strategyId: "conservative" }],
+    ]),
+  })
+
+  const ignored = getLegacyPositionReducerMarketActiveOrders({
+    state,
+    marketId,
+    externalOrdersPolicy: "ignore",
+  })
+  const blocked = getLegacyPositionReducerMarketActiveOrders({
+    state,
+    marketId,
+    externalOrdersPolicy: "block",
+  })
+
+  assert.deepEqual(ignored.map((order) => order.clientOrderId), ["lpr-sell"],
+    "Ignore must exclude unowned orders without adopting them.")
+  assert.deepEqual(blocked.map((order) => order.clientOrderId), ["lpr-sell", "unowned-sell"],
+    "Block must keep unowned same-market orders visible so LPR fails closed.")
+  assert.equal(state.orderRegistry.getOwnership({
+    clientOrderId: "unowned-sell",
+  }), undefined, "Ignoring an order must never assign Harvester ownership.")
 })
 
 function createOwnedCycleOrder({ clientOrderId, side, cycleId, positionId }) {
