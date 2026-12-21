@@ -233,6 +233,19 @@ const expectedNestedDiagnosticRecord = {
   },
 }
 
+test("preserves explicit null LPR input objects as missing-state evidence", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE buy_decision.input",
+    recoveryPosition: null,
+    planInput: null,
+    cycleState: null,
+  })
+
+  assert.equal(sanitized.recoveryPosition, null)
+  assert.equal(sanitized.planInput, null)
+  assert.equal(sanitized.cycleState, null)
+})
+
 test("retains bounded decision, market and fill summaries", () => {
   assert.deepEqual(
     sanitizeOrderDiagnosticRecord(nestedDiagnosticRecord),
