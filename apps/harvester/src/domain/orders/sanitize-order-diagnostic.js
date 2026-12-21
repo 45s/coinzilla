@@ -32,6 +32,8 @@ const SCALAR_FIELDS = new Set([
   "durableIntentCommitted", "registrationAttempted", "portfolioReaderAvailable",
   "canonicalPortfolioReaderAvailable", "portfolioStateShared",
   "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
+  "openOrdersReconciled", "blockingOpenOrdersPresent", "marketPriceFresh",
+  "requiresReconciliation", "safetyHaltRequired", "accountingFailed",
   "sellAdmissionBlocked", "recoveryMode", "terminalOrder", "waitingForTerminalState",
   "portfolioPositionCount", "canonicalPortfolioPositionCount", "activeOrderCount",
   "activeOrdersValid", "tradingRulesValid", "tradingRuleCount",
@@ -140,7 +142,12 @@ const OBJECT_FIELDS = {
     "allowed", "authorized", "reason", "code", "strategyId", "side", "purpose",
   ],
   error: ["name", "code"],
-  readiness: ["strategyStopped", "buyAdmissionBlocked", "sellAdmissionBlocked", "marketPaused", "reconciliationComplete"],
+  readiness: [
+    "strategyStopped", "buyAdmissionBlocked", "sellAdmissionBlocked", "marketPaused",
+    "reconciliationComplete", "openOrdersReconciled", "blockingOpenOrdersPresent",
+    "marketPriceFresh", "requiresReconciliation", "safetyHaltRequired", "accountingFailed",
+    "reconciliationBlockers", "readinessBlockers",
+  ],
   stopState: ["status", "reasonCode"],
   stopDecision: ["outcome", "reasonCode", "code", "explanation"],
   tradingRule: ["invalidEntry", "entryType", "type", "status", "amount"],
@@ -438,6 +445,10 @@ function sanitizeFailureOrResultEntry({ key, value }) {
 function sanitizeMarketAndOrderEntry({ key, value }) {
   if (key === "tradingRules") {
     const safe = sanitizeTradingRules({ rules: value })
+    return safe ? [[key, safe]] : []
+  }
+  if (key === "reconciliationBlockers" || key === "readinessBlockers") {
+    const safe = sanitizeSafeTokenArray({ value })
     return safe ? [[key, safe]] : []
   }
   if (key === "supportedOrderTypes") {
