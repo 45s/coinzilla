@@ -209,6 +209,7 @@ const expectedNestedDiagnosticRecord = {
   sellDecision: {
     outcome: "SUBMIT",
     reasonCode: "PROFITABLE",
+    explanation: "free-form text must not be emitted",
   },
   orderIntent: {
     side: "SELL",
