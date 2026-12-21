@@ -157,7 +157,7 @@ test("logs the original transition error identity, message and stack", () => {
     error,
   })
 
-  const failure = records[0].failure
+  const [{ failure }] = records
   assert.equal(failure.name, "Error",
     "The transition trace must retain the original thrown error name.")
   assert.equal(failure.cause.name, "TypeError",
