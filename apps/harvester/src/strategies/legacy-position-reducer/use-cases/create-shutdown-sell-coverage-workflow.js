@@ -384,7 +384,7 @@ async function buildRefreshedLprSellPlanAudit({ dependencies, state, symbol } = 
   if (inventory.noRecoveryRequired) {
     return createNoRecoveryRequiredResult({ symbol })
   }
-  return buildRefreshedLprSellPlanAudit({
+  return auditRefreshedLprSellPlan({
     symbol,
     inventory,
     snapshot,
