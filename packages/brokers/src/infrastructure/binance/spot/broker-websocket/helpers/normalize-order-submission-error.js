@@ -35,8 +35,12 @@ function createOrderSubmissionErrorContext({ order } = {}) {
   const symbol = order?.market?.symbol ?? order?.symbol
   return {
     provider: "binance",
-    ...(typeof order?.clientOrderId === "string" ? { clientOrderId: order.clientOrderId } : {}),
-    ...(typeof symbol === "string" ? { symbol } : {}),
+    ...(typeof order?.clientOrderId === "string"
+      ? { clientOrderId: order.clientOrderId }
+      : {}),
+    ...(typeof symbol === "string"
+      ? { symbol }
+      : {}),
   }
 }
 
