@@ -465,7 +465,7 @@ export function createRawTransitionSnapshotDiagnostic({ input, snapshot, hasReco
       marketMetadata: input?.marketMetadata,
     }),
     ...createSnapshotAccountingDiagnostic({ snapshot }),
-    ...createSnapshotLifecycleDiagnostic({ snapshot }),
+    ...createSnapshotLifecycleDiagnostic({ snapshot, hasRecoveryInventory }),
     ...createSnapshotOrderDiagnostic({ snapshot }),
   }
 }
