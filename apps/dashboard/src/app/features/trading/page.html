@@ -29,29 +29,6 @@
             <option value="spot">Spot — out of scope</option>
           </select>
         </label>
-        <label>Market / Symbol
-          <input
-            type="search"
-            [value]="marketQuery() || (symbol() === 'Select a market' ? '' : symbol())"
-            (input)="setMarketQuery($any($event.target).value)"
-            (change)="selectMarketFromInput($any($event.target).value)"
-            list="trading-market-options"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Search markets (e.g. BTCUSDT)"
-            [disabled]="!availableSymbols().length || loading()"
-            aria-label="Search and select a trading market"
-          >
-          <datalist id="trading-market-options">
-            @for (marketSymbol of filteredSymbols(); track marketSymbol) {
-              <option [value]="marketSymbol"></option>
-            }
-          </datalist>
-          <small class="market-count">{{filteredSymbols().length}} of {{availableSymbols().length}} markets</small>
-          @if (marketQuery() && !filteredSymbols().length) {
-            <span class="market-empty" role="status">No markets match “{{marketQuery()}}”.</span>
-          }
-        </label>
         <span>Choose the exchange and exact market before reviewing an order.</span>
       </div>
     </aside>
@@ -93,6 +70,18 @@
                 </select>
               </label>
             }
+            <label class="market-selector">Market / Symbol
+              <select
+                [value]="symbol()"
+                (change)="selectSymbol($any($event.target).value)"
+                [disabled]="!availableSymbols().length || loading()"
+                aria-label="Select trading market"
+              >
+                @for (marketSymbol of availableSymbols(); track marketSymbol) {
+                  <option [value]="marketSymbol">{{marketSymbol}}</option>
+                }
+              </select>
+            </label>
             <button class="prepare" type="button" (click)="reviewOrder()" [disabled]="!canReviewOrder()">Review live order</button>
             @if (confirm()) {
               <div class="confirm">
