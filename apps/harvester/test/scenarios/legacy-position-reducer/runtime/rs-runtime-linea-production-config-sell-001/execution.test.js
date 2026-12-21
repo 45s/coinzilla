@@ -91,7 +91,7 @@ function assertVisibleLprDecisionDiagnostics({ execution }) {
     record.symbol === scenario.input.symbol &&
     typeof record.marketEventId === "string" &&
     record.marketEventId.length > 0),
-  "Decision traces must retain symbol and market-event correlation.")
+  `Decision traces must retain symbol and market-event correlation: ${JSON.stringify(records)}`)
 }
 
 function assertDurableSellOwnership({ execution, output }) {
