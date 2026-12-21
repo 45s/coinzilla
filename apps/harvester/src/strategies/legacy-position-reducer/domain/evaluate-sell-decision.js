@@ -331,7 +331,14 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
   }
 }
 
-function createSellPlanResult({ stopState, planInput, filters, feePolicy, minProfit }) {
+function createSellPlanResult({
+  stopState,
+  planInput,
+  filters,
+  feePolicy,
+  minProfit,
+  marketMetadata,
+}) {
   let plan
   let filterViolation
   try {
@@ -342,12 +349,11 @@ function createSellPlanResult({ stopState, planInput, filters, feePolicy, minPro
       minProfit,
     }))
   } catch (error) {
-    return createStoppedResult({
+    return createContextFailure({
       stopState,
-      explanation: getFailureExplanation({
-        error,
-        operation: "SELL planning",
-      }),
+      error,
+      operation: "SELL planning",
+      marketMetadata,
     })
   }
   if (filterViolation) {
@@ -416,6 +422,7 @@ export function evaluateLegacyPositionReducerSellDecision({
     filters: context.filters,
     feePolicy: context.feePolicy,
     minProfit: context.minProfit,
+    marketMetadata,
   })
   if (result.decision) {
     return result
