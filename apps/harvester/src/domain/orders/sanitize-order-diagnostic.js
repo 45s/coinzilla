@@ -109,11 +109,11 @@ const OBJECT_FIELDS = {
     "quantity", "targetPrice", "currentPrice",
   ],
   lifecycleDecision: [
-    "outcome", "reason", "code", "side", "purpose", "symbol", "price", "explanation",
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
     "quantity", "targetPrice", "currentPrice",
   ],
   previousDecision: [
-    "outcome", "reason", "code", "side", "purpose", "symbol", "price", "explanation",
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
     "quantity", "targetPrice", "currentPrice",
   ],
   sellPlan: [
