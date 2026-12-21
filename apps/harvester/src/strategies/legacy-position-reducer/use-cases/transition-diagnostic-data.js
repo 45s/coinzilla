@@ -1,3 +1,4 @@
+import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 export function createOrderActionDiagnostic({ action } = {}) {
@@ -60,6 +61,38 @@ export function createPolicyFailureDiagnostic({ failure } = {}) {
         stack: cause.stack,
       },
     } : {}),
+  }
+}
+
+export function createActiveOrderDiagnostic({ order } = {}) {
+  if (!order || typeof order !== "object" || Array.isArray(order)) {
+    return {
+      invalidEntry: true,
+      entryType: Array.isArray(order) ? "array" : typeof order,
+    }
+  }
+  const market = order.market ?? {}
+  const ownership = order.ownership ?? {}
+  const limitPrice = order.limitPrice ?? {}
+  const originalQuantity = order.originalQuantity ?? {}
+  const executedQuantity = order.executedQuantity ?? {}
+  return {
+    invalidEntry: false,
+    entryType: "object",
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    symbol: market.symbol,
+    marketId: market.id,
+    side: order.side,
+    status: order.status,
+    type: order.type,
+    strategyId: ownership.strategyId,
+    positionId: ownership.positionId,
+    cycleId: ownership.cycleId,
+    purpose: ownership.purpose,
+    price: limitPrice.amount ?? order.price,
+    quantity: originalQuantity.amount ?? order.quantity,
+    executedQuantity: executedQuantity.amount ?? order.executedQuantity,
   }
 }
 
@@ -390,7 +423,27 @@ export function createSubmissionTraceDiagnostic({ submission } = {}) {
   }
 }
 
-export function createSellPolicyInputDiagnostic({ input, snapshot, hasRecoveryInventory } = {}) {
+function createSellPairConfigDiagnostic({ pairConfig } = {}) {
+  return {
+    minProfit: pairConfig?.minProfit,
+    sellQuantity: pairConfig?.sellQuantity,
+    makerPercent: pairConfig?.makerPercent,
+    takerPercent: pairConfig?.takerPercent,
+    keepQuantity: pairConfig?.keepQuantity,
+    externalOrdersPolicy: pairConfig?.externalOrdersPolicy,
+    enableVolatilityProtection: pairConfig?.enableVolatilityProtection,
+  }
+}
+
+function createSellLegacyPositionDiagnostic({ pairConfig } = {}) {
+  const legacyPosition = pairConfig?.legacyPosition ?? {}
+  return {
+    invested: legacyPosition.invested,
+    quantity: legacyPosition.quantity,
+  }
+}
+
+export function createSellPolicyInputDiagnostic({ input, snapshot } = {}) {
   return {
     marketPrice: createMarketPriceInputDiagnostic({
       marketPrice: input?.marketPrice,
@@ -410,7 +463,21 @@ export function createSellPolicyInputDiagnostic({ input, snapshot, hasRecoveryIn
   }
 }
 
-export function createTransitionSnapshotDiagnostic({ snapshot, hasRecoveryInventory }) {
+function hasRecoveryInventoryForDiagnostic({ recoveryPosition } = {}) {
+  if (recoveryPosition === undefined || recoveryPosition === null) {
+    return false
+  }
+  assertDecimalString({
+    value: recoveryPosition.quantity,
+    field: "recoveryPosition.quantity",
+  })
+  return compareDecimal({
+    left: recoveryPosition.quantity,
+    right: "0",
+  }) > 0
+}
+
+export function createTransitionSnapshotDiagnostic({ snapshot } = {}) {
   const activeOrdersValid = Array.isArray(snapshot.activeOrders)
   const activeOrders = activeOrdersValid ? snapshot.activeOrders : []
   const partiallyFilledRecoveryBuyCount = activeOrders.filter((order) =>
@@ -424,7 +491,7 @@ export function createTransitionSnapshotDiagnostic({ snapshot, hasRecoveryInvent
   let recoveryInventoryPresent = false
   let recoveryInventoryValidationFailed = false
   try {
-    recoveryInventoryPresent = hasRecoveryInventory({
+    recoveryInventoryPresent = hasRecoveryInventoryForDiagnostic({
       recoveryPosition: snapshot.recoveryPosition,
     })
   } catch {
@@ -490,7 +557,7 @@ export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellElig
       reconciliationComplete: snapshot.reconciliationComplete,
     },
     sellEligibility,
-    gates: createTransitionSnapshotDiagnostic({ snapshot, hasRecoveryInventory }),
+    gates: createTransitionSnapshotDiagnostic({ snapshot }),
   }
 }
 
