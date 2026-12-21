@@ -308,8 +308,8 @@ function createWorkspaceRefresh({
     }
     const refreshId = ++latestRefreshId
     stateManager.update({ loading: true, error: null })
+    const state = stateManager.getState()
     try {
-      const state = stateManager.getState()
       const selection = {
         broker: state.broker,
         marketType: state.marketType,
