@@ -102,6 +102,8 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "marketPrice",
   "pairConfig",
   "marketMetadata",
+  "legacyPosition",
+  "supportedOrderTypes",
   "tradingRules",
   "readiness",
   "stopState",
