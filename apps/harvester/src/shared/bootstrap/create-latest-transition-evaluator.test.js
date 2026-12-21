@@ -1624,8 +1624,8 @@ test("logs Legacy Position Reducer failures returned by the evaluator and errors
     code: undefined,
   })
   assert.deepEqual(records.map(({ message }) => message), [
-    "Harvester Legacy Position Reducer evaluation failed",
-    "Harvester Legacy Position Reducer evaluation failed",
+    "LPR_ORDER_TRACE evaluation.failed",
+    "LPR_ORDER_TRACE evaluation.failed",
   ])
 })
 
