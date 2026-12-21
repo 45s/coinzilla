@@ -779,9 +779,10 @@ test("traces a blocked SELL decision and preserves the policy result", async () 
     assert.equal(result.decision.outcome, "WAIT",
       "A blocked SELL policy decision must be returned unchanged.")
     const blockedDecision = warnings.find((event) =>
-      event.message === "LPR_ORDER_TRACE sell_decision.blocked")
-    assert.equal(blockedDecision.reason, "SELL_POLICY_RESULT",
-      "The DEBUG trace must preserve the policy reason that blocked the SELL.")
+      event.message === "LPR_ORDER_TRACE sell_decision.branch")
+    assert.equal(blockedDecision.branch, "SELL_WAIT")
+    assert.equal(blockedDecision.reasonCode, "SELL_POLICY_RESULT",
+      "The WARN trace must preserve the exact policy reason that blocked the SELL.")
 })
 
 test("traces BUY fallback inputs, policy output and blocked decision when SELL admission is closed", async () => {
