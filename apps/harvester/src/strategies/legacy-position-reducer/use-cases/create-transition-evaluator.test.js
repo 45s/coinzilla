@@ -1188,3 +1188,52 @@ test("classifies every LPR SELL policy branch explicitly", async () => {
     )
   }
 })
+
+
+test("logs the raw LPR snapshot before rejecting malformed active-order input", async () => {
+  const records = []
+  let submitted = false
+  const evaluate = createEvaluator({
+    state: {
+      ...snapshot,
+      activeOrders: undefined,
+    },
+    onSubmit: () => {
+      submitted = true
+    },
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+
+  const result = await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-invalid-snapshot",
+    marketPrice,
+    marketMetadata,
+    pairConfig: {
+      minProfit: "0",
+      orderQuantity: "5",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+  })
+
+  const snapshotInput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE snapshot.input")
+  const transitionError = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.error")
+
+  assert.equal(result.ok, false,
+    "A malformed active-order collection must remain fail-closed.")
+  assert.equal(submitted, false,
+    "Malformed snapshot input must never reach broker submission.")
+  assert.equal(snapshotInput.activeOrdersValid, false,
+    "The raw snapshot trace must expose the invalid active-order collection.")
+  assert.equal(snapshotInput.gates.hasBlockingActiveOrders, true,
+    "An invalid active-order collection must be represented as a blocking gate.")
+  assert.equal(transitionError.failure.name, "TypeError",
+    "The original snapshot validation error must retain its native identity.")
+  assert.match(transitionError.failure.message, /activeOrders must be an array/,
+    "The transition trace must explain the exact invalid snapshot field.")
+})
