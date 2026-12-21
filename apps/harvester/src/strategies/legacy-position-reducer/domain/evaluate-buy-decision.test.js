@@ -138,6 +138,27 @@ function evaluate(overrides = {}) {
   })
 }
 
+test("defaults omitted optional accounting and active-order snapshots", () => {
+  const result = evaluateLegacyPositionReducerBuyDecision({
+    stopState: createLegacyPositionReducerStopState(),
+    marketPrice,
+    pairConfig,
+    marketMetadata,
+    cycleState: createLegacyPositionReducerCycleState({
+      cycleId: "rs-cycle-1",
+      positionId: "rs-position-1",
+    }),
+    strategyStopped: false,
+    marketPaused: false,
+    reconciliationComplete: true,
+  })
+
+  assert.equal(result.decision.outcome, "SUBMIT",
+    "Omitted optional LPR accounting and active-order snapshots must retain their zero/empty defaults.")
+  assert.equal(result.action.quantity, "5",
+    "The defaulted policy input must preserve the configured BUY tranche quantity.")
+})
+
 test("plans the initial BUY using Conservative cadence, tranche size and downward tick rounding", () => {
   const result = evaluate()
 
