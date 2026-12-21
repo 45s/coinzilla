@@ -366,12 +366,12 @@ function sanitizeFailureFields({ value } = {}) {
 }
 
 function sanitizeTradingRules({ rules, allowInvalidDecimal = false } = {}) {
-  const constraints = Array.isArray(rules)
-    ? rules
-    : Array.isArray(rules?.constraints)
-      ? rules.constraints
-      : undefined
-  if (!constraints) {
+  let constraints
+  if (Array.isArray(rules)) {
+    constraints = rules
+  } else if (Array.isArray(rules?.constraints)) {
+    constraints = rules.constraints
+  } else {
     return undefined
   }
   return {
@@ -396,12 +396,12 @@ function sanitizeErrorCodes({ value }) {
 }
 
 function sanitizeActiveOrders({ orders }) {
-  const activeOrders = Array.isArray(orders)
-    ? orders
-    : Array.isArray(orders?.activeOrders)
-      ? orders.activeOrders
-      : undefined
-  if (!activeOrders) {
+  let activeOrders
+  if (Array.isArray(orders)) {
+    activeOrders = orders
+  } else if (Array.isArray(orders?.activeOrders)) {
+    activeOrders = orders.activeOrders
+  } else {
     return undefined
   }
   return {
