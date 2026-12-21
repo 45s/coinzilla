@@ -140,7 +140,7 @@ const OBJECT_FIELDS = {
     "allowed", "authorized", "reason", "code", "strategyId", "side", "purpose",
   ],
   error: ["name", "code"],
-  readiness: ["strategyStopped", "buyAdmissionBlocked", "marketPaused", "reconciliationComplete"],
+  readiness: ["strategyStopped", "buyAdmissionBlocked", "sellAdmissionBlocked", "marketPaused", "reconciliationComplete"],
   stopState: ["status", "reasonCode"],
   stopDecision: ["outcome", "reasonCode", "code", "explanation"],
   tradingRule: ["invalidEntry", "entryType", "type", "status", "amount"],
