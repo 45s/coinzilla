@@ -102,13 +102,25 @@ export function createSnapshotAccountingDiagnostic({ snapshot } = {}) {
   }
 }
 
+function createPreviousDecisionDiagnostic({ previousDecision } = {}) {
+  if (!previousDecision) {
+    return null
+  }
+  const decision = previousDecision.decision ?? previousDecision
+  return {
+    outcome: decision.outcome,
+    reasonCode: decision.reasonCode,
+    explanation: decision.explanation,
+  }
+}
+
 export function createSnapshotLifecycleDiagnostic({ snapshot } = {}) {
   return {
     cycleState: createCycleStateDiagnostic({
       cycleState: snapshot?.cycleState,
     }),
-    previousDecision: createPolicyDecisionDiagnostic({
-      decision: snapshot?.previousDecision,
+    previousDecision: createPreviousDecisionDiagnostic({
+      previousDecision: snapshot?.previousDecision,
     }),
     stopState: createSnapshotStopDiagnostic({ snapshot }),
     readiness: createSnapshotReadinessDiagnostic({ snapshot }),
@@ -306,13 +318,18 @@ export function createSnapshotStopDiagnostic({ snapshot } = {}) {
   }
 }
 
-export function createSnapshotReadinessDiagnostic({ snapshot } = {}) {
+function createSnapshotReadinessFlags({ snapshot } = {}) {
   return {
     strategyStopped: snapshot?.strategyStopped,
     buyAdmissionBlocked: snapshot?.buyAdmissionBlocked === true,
     sellAdmissionBlocked: snapshot?.sellAdmissionBlocked,
     marketPaused: snapshot?.marketPaused,
     reconciliationComplete: snapshot?.reconciliationComplete,
+  }
+}
+
+function createSnapshotReconciliationDiagnostic({ snapshot } = {}) {
+  return {
     openOrdersReconciled: snapshot?.openOrdersReconciled,
     blockingOpenOrdersPresent: snapshot?.blockingOpenOrdersPresent,
     marketPriceFresh: snapshot?.marketPriceFresh,
@@ -324,6 +341,21 @@ export function createSnapshotReadinessDiagnostic({ snapshot } = {}) {
   }
 }
 
+export function createSnapshotReadinessDiagnostic({ snapshot } = {}) {
+  return {
+    ...createSnapshotReadinessFlags({ snapshot }),
+    ...createSnapshotReconciliationDiagnostic({ snapshot }),
+  }
+}
+
+export function createLegacyPositionInputDiagnostic({ pairConfig } = {}) {
+  const legacyPosition = pairConfig?.legacyPosition ?? {}
+  return {
+    invested: legacyPosition.invested,
+    quantity: legacyPosition.quantity,
+  }
+}
+
 export function createTransitionInputDiagnostic({ input } = {}) {
   return {
     marketPrice: createMarketPriceInputDiagnostic({
@@ -332,7 +364,7 @@ export function createTransitionInputDiagnostic({ input } = {}) {
     pairConfig: createPairConfigInputDiagnostic({
       pairConfig: input?.pairConfig,
     }),
-    legacyPosition: createSellLegacyPositionDiagnostic({
+    legacyPosition: createLegacyPositionInputDiagnostic({
       pairConfig: input?.pairConfig,
     }),
     ...createMarketMetadataInputDiagnostic({
