@@ -96,7 +96,10 @@ export function assertVisibleLprDecisionDiagnostics({ execution, symbol } = {}) 
     assert.ok(records.some((record) => record.message === message),
       `The production trace must include ${message}.`)
   }
-  assertLprBuyPolicyInput({ records })
+  assertLprBuyPolicyInput({
+    records,
+    expectedBranch: "ELIGIBLE_BUY",
+  })
   assertLprSellPolicyInput({ records })
   assert.ok(records.some((record) =>
     record.symbol === symbol &&
