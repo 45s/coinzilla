@@ -1,14 +1,14 @@
 # Dashboard application roadmap
 
 **Owner:** Dashboard application
-**Last reviewed:** 2026-12-18
+**Last reviewed:** 2026-12-21
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active priorities
 
 - **Compact dual-store Ledger history:** [#2207](https://github.com/45s/coinzilla/issues/2207) / [PR #2207](https://github.com/45s/coinzilla/pull/2207) replaces permanent per-fill storage with broker-authoritative compact market positions and pending/unresolved orders. The same Harvester synchronization workflow projects to independent SQLite Trading History and MongoDB Ledger stores, continues on an available store during a peer outage while reporting partial completion, and reconciles returning stores from the most advanced consistent projection. Startup/manual/live synchronization share one account-scoped guard; Dashboard shows progress, coverage, per-store database health and convergence. Dashboard remains read-only; it never computes financial projections or connects directly to a broker/database.
 
-- **Broker-neutral manual trading console:** [#2201](https://github.com/45s/coinzilla/issues/2201) adds the Dashboard Trading workspace, provider-keyed HTTP contract and Harvester console registry. The Bitunix Futures adapter discovers every currently OPEN, API-enabled contract from the exchange catalog and lets the operator select the market for diagnostics and explicitly confirmed OPEN orders; no trading symbol is hardcoded. Binance and Spot remain non-dispatching. Bitunix is LIVE-only, disabled by default, and requires a separate server-side live-order opt-in.
+- **Broker-neutral manual trading console:** [#2201](https://github.com/45s/coinzilla/issues/2201) adds the Dashboard Trading workspace, provider-keyed HTTP contract and Harvester console registry. The Bitunix Futures adapter discovers every currently OPEN, API-enabled contract from the exchange catalog and lets the operator select the market for diagnostics and explicitly confirmed OPEN orders; no trading symbol is hardcoded. Binance and Spot remain non-dispatching. Bitunix is LIVE-only, disabled by default, and requires a separate server-side live-order opt-in.\n\n- **Trading configuration sidebar:** [#2222](https://github.com/45s/coinzilla/issues/2222) / [PR #2223](https://github.com/45s/coinzilla/pull/2223) adopts the GitHub PR page's two-column layout with broker, market type and Futures market selection on the left and the live trading workspace on the right. Order confirmation, reconciliation and exchange safety gates are unchanged.
 
 - **Harvester-hosted YouTube Manager:** [#2179](https://github.com/45s/coinzilla/issues/2179) / [PR #2179](https://github.com/45s/coinzilla/pull/2179) ports OAuth/session security, encrypted multi-account credentials, owner-scoped drafts/submissions and YouTube Data API v3 operations into Harvester's existing loopback API. Dashboard retains the feature UI and typed adapter at `/api/v1/youtube-manager`; it is gated by Harvester availability. The standalone app is removed. The shared `@coinzilla/google-services` transport remains server-only. See the [canonical Harvester-hosted integration specification](../harvester/docs/youtube-manager-integration.md).
 
