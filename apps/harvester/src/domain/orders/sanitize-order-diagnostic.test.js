@@ -285,3 +285,26 @@ test("retains safe LPR policy explanations and original failure causes", () => {
     },
   }, "The operator must see the safe original failure and cause without raw account payloads.")
 })
+
+
+test("preserves safe invalid numeric inputs so LPR validation failures are diagnosable", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE snapshot.input",
+    marketPrice: {
+      symbol: "ADAUSDT",
+      price: "not-a-price",
+    },
+    recoveryPosition: {
+      positionId: "position-1",
+      quantity: "not-a-quantity",
+      spent: "NaN",
+    },
+  })
+
+  assert.equal(sanitized.marketPrice.price, "not-a-price",
+    "A safe malformed market price must remain visible instead of disappearing.")
+  assert.equal(sanitized.recoveryPosition.quantity, "not-a-quantity",
+    "A safe malformed recovery quantity must remain visible.")
+  assert.equal(sanitized.recoveryPosition.spent, "NaN",
+    "Non-finite numeric input must remain visible as a diagnostic string.")
+})
