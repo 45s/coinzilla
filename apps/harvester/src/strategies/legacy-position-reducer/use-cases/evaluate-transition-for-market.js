@@ -51,7 +51,7 @@ function getLegacyPositionReducerSubmittedOrderCount({ result } = {}) {
 }
 
 function getLegacyPositionReducerEvaluationReasonCode({ result, decision } = {}) {
-  return result.data?.reasonCode ?? decision?.reasonCode ?? result.data?.reason
+  return result.data?.reason ?? result.data?.reasonCode ?? decision?.reasonCode
 }
 
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {
