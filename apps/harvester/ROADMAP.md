@@ -51,8 +51,10 @@ policy explanation and original cause, so the terminal still showed only the
 generic `UNEXPECTED_OR_UNMODELED_CONDITION`. The follow-up branch
 `fix/harvester/lpr-full-decision-diagnostics-2220` adds a named
 `LegacyPositionReducerBuyPolicyEvaluationError` preserving the original cause,
-logs the complete allowlisted BUY policy inputs and selected branch, and keeps
-safe explanation/cause details through the sanitizer. This remains diagnostic
+logs the raw snapshot before validation, complete allowlisted BUY/SELL policy
+inputs and outputs, every readiness gate and selected branch, order intent/action,
+authorization/submission outcomes, and safe explanation/cause/stack details through
+the sanitizer. This remains diagnostic
 only: no safety gate, authorization, strategy policy or exchange behavior is
 relaxed. Exact-head HSR, unit, coverage and required CI are the acceptance gates;
 no exchange mutations are authorized.
