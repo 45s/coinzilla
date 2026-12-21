@@ -29,7 +29,44 @@
             <option value="spot">Spot — out of scope</option>
           </select>
         </label>
-        <span>Choose the exchange and exact market before reviewing an order.</span>
+        <label class="market-selector">Market / Symbol
+          <select
+            [value]="availableSymbols().includes(symbol()) ? symbol() : ''"
+            (change)="selectSymbol($any($event.target).value)"
+            [disabled]="!availableSymbols().length || loading()"
+            aria-label="Select trading market"
+          >
+            @if (!availableSymbols().length) {
+              <option value="" disabled>{{loading() ? 'Loading markets…' : 'No markets available'}}</option>
+            }
+            @for (marketSymbol of availableSymbols(); track marketSymbol) {
+              <option [value]="marketSymbol">{{marketSymbol}}</option>
+            }
+          </select>
+        </label>
+        @if (!availableSymbols().length) {
+          <span class="market-empty" role="status">{{loading() ? 'Loading the live Bitunix Futures market catalog…' : 'No verified markets are available. Refresh the workspace to retry.'}}</span>
+        }
+        <label>Order type
+          <select [value]="orderType()" (change)="setOrderType($any($event.target).value)">
+            <option value="LIMIT">Limit</option>
+            <option value="MARKET">Market</option>
+          </select>
+        </label>
+        <label>Quantity (contract units)
+          <input [value]="qty()" (input)="setQuantity($any($event.target).value)" inputmode="decimal" placeholder="Exact decimal, e.g. 1">
+        </label>
+        @if (orderType() === 'LIMIT') {
+          <label>Limit price (USDT)
+            <input [value]="price()" (input)="setPrice($any($event.target).value)" inputmode="decimal">
+          </label>
+          <label>Time in force
+            <select [value]="effect()" (change)="setEffect($any($event.target).value)">
+              <option>GTC</option><option>IOC</option><option>FOK</option><option>POST_ONLY</option>
+            </select>
+          </label>
+        }
+        <span>Configure the exact position before reviewing the order.</span>
       </div>
     </aside>
     <main class="trading-content">
@@ -52,36 +89,6 @@
               <button type="button" [class.selected]="side() === 'BUY'" (click)="setSide('BUY')">BUY / LONG</button>
               <button type="button" [class.selected]="side() === 'SELL'" (click)="setSide('SELL')">SELL / SHORT</button>
             </div>
-            <label>Order type
-              <select [value]="orderType()" (change)="setOrderType($any($event.target).value)">
-                <option value="LIMIT">Limit</option><option value="MARKET">Market</option>
-              </select>
-            </label>
-            <label>Quantity (contract units)
-              <input [value]="qty()" (input)="setQuantity($any($event.target).value)" inputmode="decimal" placeholder="Exact decimal, e.g. 1">
-            </label>
-            @if (orderType() === 'LIMIT') {
-              <label>Limit price (USDT)
-                <input [value]="price()" (input)="setPrice($any($event.target).value)" inputmode="decimal">
-              </label>
-              <label>Time in force
-                <select [value]="effect()" (change)="setEffect($any($event.target).value)">
-                  <option>GTC</option><option>IOC</option><option>FOK</option><option>POST_ONLY</option>
-                </select>
-              </label>
-            }
-            <label class="market-selector">Market / Symbol
-              <select
-                [value]="symbol()"
-                (change)="selectSymbol($any($event.target).value)"
-                [disabled]="!availableSymbols().length || loading()"
-                aria-label="Select trading market"
-              >
-                @for (marketSymbol of availableSymbols(); track marketSymbol) {
-                  <option [value]="marketSymbol">{{marketSymbol}}</option>
-                }
-              </select>
-            </label>
             <button class="prepare" type="button" (click)="reviewOrder()" [disabled]="!canReviewOrder()">Review live order</button>
             @if (confirm()) {
               <div class="confirm">
