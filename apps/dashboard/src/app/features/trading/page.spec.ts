@@ -109,7 +109,15 @@ describe('TradingComponent', () => {
 
     expect((fixture.nativeElement as HTMLElement).textContent)
       .toContain('Confirm real exchange order?');
-    expect(http.match(`${BASE}/orders`)).toHaveLength(0);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.configuration-panel .confirm'),
+      'The real-order confirmation and PLACE action must stay inside Configuration',
+    ).not.toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.trading-content .confirm'),
+      'The right-hand workspace must not contain the live-order confirmation flow',
+    ).toBeNull();
+    expect(http.match(`${BASE}/orders`), 'Review alone must never dispatch an order').toHaveLength(0);
   });
 
   it('submits one exact-decimal order only after explicit confirmation', async () => {
