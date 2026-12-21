@@ -37,15 +37,18 @@ The scope is Harvester-only. The per-market `market.data-health` operator check 
 follow-up. The shared LPR pair configuration already explicitly uses the same
 external-order `IGNORE` policy as Conservative, and production startup already
 initializes each configured legacy-position record before market-data startup;
-neither is to be reimplemented or weakened. The remaining confirmed gap is
-diagnostic visibility: the existing `DEBUG_LPR_SELL_ORDER=enabled` setting was
-documented but not wired, while LPR decision/runtime traces were emitted only
-at DEBUG. The fix wires the existing setting to promote only bounded,
-allowlisted `LPR_ORDER_TRACE` records to WARN. With the setting absent, traces
-remain DEBUG. This does not bypass any other LPR safety, reconciliation, STOP,
-account-allocation, freshness, or exchange-validation gate and does not change
-trading decisions. Offline regression coverage and exact-head CI are the
-acceptance gates; no exchange mutations are authorized.
+neither is to be reimplemented or weakened. The confirmed gap is
+diagnostic propagation: portfolio startup read the existing
+`DEBUG_LPR_SELL_ORDER=enabled` setting and created the bounded LPR logger, but
+`harvester-trading-engine-composition.js` dropped both
+`legacyPositionReducerLogger` and `debugLprSellOrder` while building core
+engine options. PR [#2227](https://github.com/45s/coinzilla/pull/2227) passes
+those values through and promotes only allowlisted `LPR_ORDER_TRACE` records
+to WARN when enabled; with the setting absent, traces remain DEBUG. This does
+not bypass any LPR safety, reconciliation, STOP, account-allocation, freshness,
+or exchange-validation gate and does not change trading decisions. Exact-head
+Harvester tests, coverage and CI are the acceptance gates; no exchange
+mutations are authorized.
 
 ### P1 — strategy/market health and startup history diagnostics (issue #2202)
 
