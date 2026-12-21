@@ -28,7 +28,7 @@ const SCALAR_FIELDS = new Set([
   "price", "quantity", "executedQuantity", "executedQuoteQuantity", "clientOrderId",
   "brokerOrderId", "orderId", "strategyId", "positionId", "cycleId", "outcome",
   "reason", "reasonCode", "code", "name", "ok", "durable", "submitted", "deferred",
-  "submittedOrders", "submittedOrdersCount", "durableIntentAttempted",
+  "submittedOrders", "submittedOrdersCount", "branch", "durableIntentAttempted",
   "durableIntentCommitted", "registrationAttempted", "portfolioReaderAvailable",
   "canonicalPortfolioReaderAvailable", "portfolioStateShared",
   "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
@@ -64,8 +64,8 @@ const OBJECT_FIELDS = {
     "symbol", "marketId", "orderType", "baseAssetId", "quoteAssetId",
     "tickSize", "stepSize", "minQty", "minNotional",
   ],
-  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
-  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose", "explanation"],
+  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose", "explanation"],
   buyDisposition: [
     "status", "reason", "configuredQuantity", "quantityStepSize", "price",
     "quantity", "notional", "minimumQuantity", "minimumNotional", "minimumPrice",
@@ -424,6 +424,20 @@ function sanitizeObjectEntry({ key, value, fields, allowInvalidDecimal = false }
     fields,
     allowInvalidDecimal,
   })
+  if (key === "readiness" && isRecord(value)) {
+    const reconciliationBlockers = sanitizeReadinessBlockerArray({
+      value: value.reconciliationBlockers,
+    })
+    const readinessBlockers = sanitizeReadinessBlockerArray({
+      value: value.readinessBlockers,
+    })
+    if (reconciliationBlockers) {
+      safe.reconciliationBlockers = reconciliationBlockers
+    }
+    if (readinessBlockers) {
+      safe.readinessBlockers = readinessBlockers
+    }
+  }
   return safe ? [[key, safe]] : []
 }
 
