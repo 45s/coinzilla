@@ -151,19 +151,22 @@ const validInput = {
   },
 }
 
-test("throws a named error when normalized SELL trading rules are missing", () => {
-  assert.throws(
-    () => evaluateLegacyPositionReducerSellDecision({
-      ...validInput,
-      marketMetadata: {
-        ...validInput.marketMetadata,
-        tradingRules: undefined,
-      },
-    }),
-    (error) => error.name === "LegacyPositionReducerSellPolicyTradingRulesUnavailableError" &&
-      error.code === "HARVESTER_LPR_SELL_POLICY_TRADING_RULES_UNAVAILABLE" &&
-      /normalized tradingRules\.constraints/.test(error.message),
-  )
+test("preserves a named SELL policy failure when normalized trading rules are missing", () => {
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    marketMetadata: {
+      ...validInput.marketMetadata,
+      tradingRules: undefined,
+    },
+  })
+
+  assert.equal(result.stopState.status, "STOPPED")
+  assert.equal(result.decision.outcome, "BLOCK")
+  assert.equal(result.failure.name, "LegacyPositionReducerSellPolicyEvaluationError")
+  assert.equal(result.failure.code, "HARVESTER_LPR_SELL_POLICY_EVALUATION_FAILED")
+  assert.equal(result.failure.cause.name, "LegacyPositionReducerSellPolicyTradingRulesUnavailableError")
+  assert.equal(result.failure.cause.code, "HARVESTER_LPR_SELL_POLICY_TRADING_RULES_UNAVAILABLE")
+  assert.match(result.failure.cause.message, /normalized tradingRules\.constraints/)
 })
 
 test("selects post-only SELL and maker fee reserve when makerPercent is zero", () => {
