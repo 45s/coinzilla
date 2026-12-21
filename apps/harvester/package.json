@@ -379,7 +379,9 @@
       "src/application/operator/create-strategy-health-report.test.js",
       "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
       "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+      "src/shared/application/create-owned-buy-shutdown-workflow.test.js",
       "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.test.js",
+      "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.test.js",
       "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.test.js"
     ]
   },
