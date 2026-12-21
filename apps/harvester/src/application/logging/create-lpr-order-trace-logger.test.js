@@ -15,7 +15,10 @@ function createTraceLoggerFixture({ enabled = false } = {}) {
     debugRecords,
     warnings,
     errors,
-    traceLogger: createLprOrderTraceLogger({ logger, enabled }),
+    traceLogger: createLprOrderTraceLogger({
+      logger,
+      enabled,
+    }),
   }
 }
 
@@ -94,7 +97,10 @@ test("routes sanitized LPR traces to DEBUG by default and preserves unrelated wa
   fixture.traceLogger.warn({
     message: "LPR_ORDER_TRACE order_event.received",
     symbol: "ADAUSDT",
-    order: { side: "SELL", apiKey: "must-not-appear" },
+    order: {
+      side: "SELL",
+      apiKey: "must-not-appear",
+    },
   })
   fixture.traceLogger.debug({
     message: "LPR_ORDER_TRACE buy_decision.output",
