@@ -5,7 +5,7 @@ import { scenario } from "./scenario.js"
 import {
   assertLprDiagnosticConfiguration,
   assertLprBuyPolicyInput,
-} from "../../../shared/assert-lpr-policy-diagnostics.js"
+} from "../../shared/assert-lpr-policy-diagnostics.js"
 
 test("RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production LPR no-action decision through HSR", async () => {
   const result = await executeWithHsr({
