@@ -91,8 +91,14 @@ function attachPortfolioWorkflowApi({ context } = {}) {
 export function createHarvesterPortfolioContext({ startup } = {}) {
   const debugLprSellOrder = startup.env?.DEBUG_LPR_SELL_ORDER === "enabled"
   startup.debugLprSellOrder = debugLprSellOrder
+  const legacyPositionReducerStrategyLogger = startup.logger
+    ? createStrategyLogger({
+      logger: startup.logger,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    })
+    : startup.logger
   startup.legacyPositionReducerLogger = createLprOrderTraceLogger({
-    logger: startup.logger,
+    logger: legacyPositionReducerStrategyLogger,
     enabled: debugLprSellOrder,
   })
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
