@@ -340,7 +340,6 @@ For every provider, the matrix checks that each canonical capability resolves to
 
 This is a contract-declaration regression, not a live connectivity or account-permission test. It creates adapters without connecting and performs no exchange requests. Existing provider-specific behavioral conformance tests continue to verify the actual adapter operations.
 
-
 ## Definite order-rejection error vocabulary
 
 Provider implementations translate documented, authoritative provider responses into the shared `BROKER_ERROR_CODES` exported by `@coinzilla/brokers`:
