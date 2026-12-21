@@ -179,7 +179,10 @@ function safeStringValue({ key, value }) {
     return isSafeTraceMessage(value) ? value : undefined
   }
   if (DECIMAL_FIELDS.has(key)) {
-    return isSafeDecimal(value) ? value : undefined
+    if (isSafeDecimal(value)) {
+      return value
+    }
+    return isSafeDiagnosticText(value) ? value : undefined
   }
   if (ENUM_FIELDS.has(key)) {
     return isSafeToken(value) ? value : undefined
@@ -211,7 +214,11 @@ function safeScalar({ key, value }) {
     return value
   }
   if (typeof value === "number") {
-    return Number.isFinite(value) ? value : undefined
+    return Number.isFinite(value)
+      ? value
+      : DECIMAL_FIELDS.has(key) && isSafeDiagnosticText(String(value))
+        ? String(value)
+        : undefined
   }
   if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
     return undefined
