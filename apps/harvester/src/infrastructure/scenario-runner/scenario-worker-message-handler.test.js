@@ -39,6 +39,7 @@ test("worker handler aborts the matching active execution on cooperative cancel"
     type: "cancel",
     runId: "different-run",
   })
+  await new Promise((resolve) => setImmediate(resolve))
   assert.equal(observedSignal.aborted, false)
   handleMessage({
     type: "cancel",
