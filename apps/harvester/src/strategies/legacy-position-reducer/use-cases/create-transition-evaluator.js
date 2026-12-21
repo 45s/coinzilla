@@ -8,6 +8,7 @@ import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
+import { LegacyPositionReducerSellPolicyEvaluationError } from "../domain/transition-error.js"
 
 function validateTransitionInput({ symbol, marketPrice, marketMetadata, pairConfig }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
@@ -735,6 +736,21 @@ function handleBlockedSellDecision({ logger, input, sellDecision }) {
   return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
 }
 
+function evaluateSellWithErrorContext({ evaluateSellDecision, snapshot, input }) {
+  try {
+    return evaluateSell({
+      evaluateSellDecision,
+      snapshot,
+      input,
+    })
+  } catch (cause) {
+    throw new LegacyPositionReducerSellPolicyEvaluationError({
+      symbol: input.symbol,
+      cause,
+    })
+  }
+}
+
 function traceSellPolicyInput({ logger, input, snapshot }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_decision.input",
@@ -911,7 +927,7 @@ async function evaluateLegacyPositionReducerSellTransition({
     input,
     snapshot,
   })
-  const sellDecision = evaluateSell({
+  const sellDecision = evaluateSellWithErrorContext({
     evaluateSellDecision,
     snapshot,
     input,
