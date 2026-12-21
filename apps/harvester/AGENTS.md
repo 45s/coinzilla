@@ -22,6 +22,10 @@ Preserve existing execution safeguards; do not weaken ownership, fill accounting
 
 [TRADING_FIRST.md](./docs/TRADING_FIRST.md) is the source of truth for this priority and trading behavior.
 
+## Git conflict recovery
+
+Follow the mandatory [merge-conflict recovery and PR replacement procedure](../../AI_AGENT_WORKFLOW.md#merge-conflict-recovery-and-pr-replacement--mandatory). For Harvester PRs, preserve strategy/domain ownership while resolving conflicts; never overwrite current develop files with an old branch snapshot, and verify the complete Harvester diff, critical-behavior manifest, tests, and roadmap after replay.
+
 ## Before changing code
 
 Follow the repository [task workflow](../../docs/engineering/TASK_WORKFLOWS.md) and inspect the current Harvester implementation, consumers, tests, configuration, and roadmap before designing a change.
