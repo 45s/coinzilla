@@ -178,7 +178,6 @@ export function createSnapshotLifecycleDiagnostic({ snapshot } = {}) {
     readiness: createSnapshotReadinessDiagnostic({ snapshot }),
     gates: createTransitionSnapshotDiagnostic({
       snapshot: snapshot ?? {},
-      hasRecoveryInventory,
     }),
   }
 }
