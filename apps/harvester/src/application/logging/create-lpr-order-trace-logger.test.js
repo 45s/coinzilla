@@ -2,60 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createLprOrderTraceLogger } from "./create-lpr-order-trace-logger.js"
 
-test("routes sanitized LPR traces to DEBUG by default and preserves unrelated warnings", () => {
-  const debugRecords = []
-  const warnings = []
-  const logger = {
-    debug: (record) => debugRecords.push(record),
-    warn: (record) => warnings.push(record),
-  }
-  const traceLogger = createLprOrderTraceLogger({ logger })
-
-  traceLogger.warn({
-    message: "LPR_ORDER_TRACE order_event.received",
-    symbol: "ADAUSDT",
-    order: {
-      side: "SELL",
-      apiKey: "must-not-appear",
-    },
-  })
-  traceLogger.debug({
-    message: "LPR_ORDER_TRACE buy_decision.output",
-    symbol: "ADAUSDT",
-    buyDecision: {
-      outcome: "WAIT",
-      reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
-    },
-  })
-  traceLogger.warn({
-    message: "HARVESTER_OPERATIONAL_WARNING",
-    code: "STOP_PENDING",
-  })
-
-  assert.deepEqual(debugRecords, [
-    {
-      message: "LPR_ORDER_TRACE order_event.received",
-      strategyId: "legacy-position-reducer",
-      symbol: "ADAUSDT",
-      order: { side: "SELL" },
-    },
-    {
-      message: "LPR_ORDER_TRACE buy_decision.output",
-      strategyId: "legacy-position-reducer",
-      symbol: "ADAUSDT",
-      buyDecision: {
-        outcome: "WAIT",
-        reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
-      },
-    },
-  ], "Disabled diagnostics must remain bounded DEBUG records.")
-  assert.deepEqual(warnings, [{
-    message: "HARVESTER_OPERATIONAL_WARNING",
-    code: "STOP_PENDING",
-  }], "Unrelated operational warnings must retain their original severity.")
-})
-
-test("promotes only bounded LPR trace records to WARN when explicitly enabled", () => {
+function createTraceLoggerFixture({ enabled = false } = {}) {
   const debugRecords = []
   const warnings = []
   const errors = []
@@ -64,11 +11,15 @@ test("promotes only bounded LPR trace records to WARN when explicitly enabled", 
     warn: (record) => warnings.push(record),
     error: (record) => errors.push(record),
   }
-  const traceLogger = createLprOrderTraceLogger({
-    logger,
-    enabled: true,
-  })
+  return {
+    debugRecords,
+    warnings,
+    errors,
+    traceLogger: createLprOrderTraceLogger({ logger, enabled }),
+  }
+}
 
+function emitEnabledTraceSamples({ traceLogger }) {
   traceLogger.debug({
     message: "LPR_ORDER_TRACE buy_decision.output",
     symbol: "LINEAUSDT",
@@ -78,9 +29,7 @@ test("promotes only bounded LPR trace records to WARN when explicitly enabled", 
       reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
       explanation: "must-not-appear",
     },
-    accountSnapshot: {
-      apiKey: "must-not-appear",
-    },
+    accountSnapshot: { apiKey: "must-not-appear" },
   })
   traceLogger.warn({
     message: "LPR_ORDER_TRACE submission.result",
@@ -101,7 +50,9 @@ test("promotes only bounded LPR trace records to WARN when explicitly enabled", 
       code: "LPR_SNAPSHOT_INVALID",
     },
   })
+}
 
+function assertEnabledTraceSamples({ debugRecords, warnings, errors }) {
   assert.equal(debugRecords.length, 0,
     "Enabled LPR traces must not remain hidden at DEBUG.")
   assert.deepEqual(warnings.slice(0, 2), [
@@ -122,7 +73,7 @@ test("promotes only bounded LPR trace records to WARN when explicitly enabled", 
       submitted: false,
       reasonCode: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
     },
-  ], "The WARN stream must contain bounded decision and submission evidence only.")
+  ], "WARN must contain bounded decision and submission evidence only.")
   assert.deepEqual(warnings[2], {
     message: "HARVESTER_OPERATIONAL_WARNING",
     code: "STOP_PENDING",
@@ -136,6 +87,55 @@ test("promotes only bounded LPR trace records to WARN when explicitly enabled", 
       code: "LPR_SNAPSHOT_INVALID",
     },
   }], "LPR failures retain ERROR severity and safe error identity.")
+}
+
+test("routes sanitized LPR traces to DEBUG by default and preserves unrelated warnings", () => {
+  const fixture = createTraceLoggerFixture()
+  fixture.traceLogger.warn({
+    message: "LPR_ORDER_TRACE order_event.received",
+    symbol: "ADAUSDT",
+    order: { side: "SELL", apiKey: "must-not-appear" },
+  })
+  fixture.traceLogger.debug({
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    symbol: "ADAUSDT",
+    buyDecision: {
+      outcome: "WAIT",
+      reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+    },
+  })
+  fixture.traceLogger.warn({
+    message: "HARVESTER_OPERATIONAL_WARNING",
+    code: "STOP_PENDING",
+  })
+
+  assert.deepEqual(fixture.debugRecords, [
+    {
+      message: "LPR_ORDER_TRACE order_event.received",
+      strategyId: "legacy-position-reducer",
+      symbol: "ADAUSDT",
+      order: { side: "SELL" },
+    },
+    {
+      message: "LPR_ORDER_TRACE buy_decision.output",
+      strategyId: "legacy-position-reducer",
+      symbol: "ADAUSDT",
+      buyDecision: {
+        outcome: "WAIT",
+        reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+      },
+    },
+  ], "Disabled diagnostics must remain bounded DEBUG records.")
+  assert.deepEqual(fixture.warnings, [{
+    message: "HARVESTER_OPERATIONAL_WARNING",
+    code: "STOP_PENDING",
+  }], "Unrelated operational warnings must retain their original severity.")
+})
+
+test("promotes only bounded LPR trace records to WARN when explicitly enabled", () => {
+  const fixture = createTraceLoggerFixture({ enabled: true })
+  emitEnabledTraceSamples(fixture)
+  assertEnabledTraceSamples(fixture)
 })
 
 test("isolates trace logger transport failures", () => {
