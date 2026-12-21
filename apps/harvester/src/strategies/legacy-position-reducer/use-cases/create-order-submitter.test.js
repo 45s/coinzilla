@@ -153,7 +153,8 @@ function createSubmitter({
   onDurableSubmissionOutcome,
   canSubmit = () => true,
   logger,
-  debugLprSellOrder = false,
+  debugLprSellOrder = true,
+  promoteLprSellOrderTraceToWarn = false,
 } = {}) {
   const workflow = createLegacyPositionReducerAccountingWorkflow({
     sharedState,
@@ -197,6 +198,7 @@ function createSubmitter({
     }),
     canSubmit,
     debugLprSellOrder,
+    promoteLprSellOrderTraceToWarn,
   })
   return createSubmitterResult([submit, workflow, durableFacts])
 }
@@ -996,7 +998,7 @@ test("promotes durable LPR SELL submission traces to WARN when DEBUG_LPR_SELL_OR
     sharedState,
     broker: createBroker(),
     unresolved,
-    debugLprSellOrder: true,
+    promoteLprSellOrderTraceToWarn: true,
     logger: {
       debug: (record) => debugRecords.push(record),
       warn: (record) => warningRecords.push(record),
