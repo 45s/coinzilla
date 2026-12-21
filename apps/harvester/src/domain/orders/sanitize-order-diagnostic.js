@@ -366,18 +366,25 @@ function sanitizeFailureFields({ value } = {}) {
 }
 
 function sanitizeTradingRules({ rules, allowInvalidDecimal = false } = {}) {
-  if (!Array.isArray(rules)) {
+  const constraints = Array.isArray(rules)
+    ? rules
+    : Array.isArray(rules?.constraints)
+      ? rules.constraints
+      : undefined
+  if (!constraints) {
     return undefined
   }
   return {
-    constraints: rules.slice(0, MAX_ITEMS)
+    constraints: constraints.slice(0, MAX_ITEMS)
       .map((rule) => pickFields({
         value: rule,
         fields: OBJECT_FIELDS.tradingRule,
         allowInvalidDecimal,
       }))
       .filter(Boolean),
-    constraintCount: rules.length,
+    constraintCount: Number.isInteger(rules?.constraintCount)
+      ? rules.constraintCount
+      : constraints.length,
   }
 }
 
@@ -389,17 +396,24 @@ function sanitizeErrorCodes({ value }) {
 }
 
 function sanitizeActiveOrders({ orders }) {
-  if (!Array.isArray(orders)) {
+  const activeOrders = Array.isArray(orders)
+    ? orders
+    : Array.isArray(orders?.activeOrders)
+      ? orders.activeOrders
+      : undefined
+  if (!activeOrders) {
     return undefined
   }
   return {
-    activeOrders: orders.slice(0, MAX_ITEMS)
+    activeOrders: activeOrders.slice(0, MAX_ITEMS)
       .map((order) => pickFields({
         value: order,
         fields: OBJECT_FIELDS.order,
       }))
       .filter(Boolean),
-    activeOrderCount: orders.length,
+    activeOrderCount: Number.isInteger(orders?.activeOrderCount)
+      ? orders.activeOrderCount
+      : activeOrders.length,
   }
 }
 
