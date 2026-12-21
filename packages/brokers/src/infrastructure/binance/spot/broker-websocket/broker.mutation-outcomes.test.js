@@ -150,3 +150,29 @@ test("Binance canonical order local validation failures remain NOT_SENT", async 
   assert.equal(result.mutationOutcome, "NOT_SENT")
   assert.equal(dispatched, false)
 })
+
+
+test("Binance legacy createOrder normalizes definite filter rejections and preserves unknown outcomes", async () => {
+  const definite = Object.assign(new Error("Filter failure: PERCENT_PRICE_BY_SIDE"), {
+    code: -1013,
+    outcomeUnknown: false,
+  })
+  const unknown = Object.assign(new Error("Filter failure: PERCENT_PRICE_BY_SIDE"), {
+    code: -1013,
+    outcomeUnknown: true,
+  })
+  let currentError = definite
+  const broker = createBroker({
+    request: async () => { throw currentError },
+  })
+
+  const rejected = await broker.createOrder(orderInput)
+  assert.equal(rejected.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED")
+  assert.equal(rejected.errors[0].cause, definite)
+  assert.equal(rejected.mutationOutcome, "REJECTED")
+
+  currentError = unknown
+  const unresolved = await broker.createOrder(orderInput)
+  assert.equal(unresolved.errors[0], unknown)
+  assert.equal(unresolved.mutationOutcome, "OUTCOME_UNKNOWN")
+})

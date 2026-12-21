@@ -74,6 +74,11 @@ export const BROKER_COMPATIBILITY_METHODS = Object.freeze([
   "getSymbolFilters",
 ])
 
+export const BROKER_ERROR_CODES = Object.freeze({
+  DEFINITE_EXCHANGE_FILTER_REJECTED: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  POST_ONLY_WOULD_TAKE: "POST_ONLY_WOULD_TAKE",
+})
+
 export const BROKER_MUTATION_OUTCOMES = Object.freeze([
   "NOT_SENT",
   "REJECTED",

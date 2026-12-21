@@ -339,3 +339,13 @@ The offline `src/broker/broker-capability-matrix.test.js` runs against all publi
 For every provider, the matrix checks that each canonical capability resolves to a valid status, omitted declarations remain `UNKNOWN`, supported declarations carry method/guarantee evidence, unsupported or unknown declarations carry a reason, and declared public methods exist on the adapter. The `UserDataSession` declaration is a lifecycle-session contract rather than a direct RPC method. The matrix also checks selected environment identity and explicit conditions for supported order-placement/cancellation mutations.
 
 This is a contract-declaration regression, not a live connectivity or account-permission test. It creates adapters without connecting and performs no exchange requests. Existing provider-specific behavioral conformance tests continue to verify the actual adapter operations.
+
+
+## Definite order-rejection error vocabulary
+
+Provider implementations translate documented, authoritative provider responses into the shared `BROKER_ERROR_CODES` exported by `@coinzilla/brokers`:
+
+- `DEFINITE_EXCHANGE_FILTER_REJECTED`: the provider definitively rejected the submitted order because an exchange constraint was not satisfied. The mutation outcome is `REJECTED`; callers may clean up only the exact unacknowledged pending intent after the rejection is durably recorded.
+- `POST_ONLY_WOULD_TAKE`: the provider definitively rejected a post-only order because it would immediately execute as taker.
+
+Provider-specific numeric codes, response fields and message parsing remain inside that provider's infrastructure adapter. Consumers must use the shared semantic code and mutation outcome; they must not inspect Binance/Bitunix response codes or messages. An explicit unknown outcome always takes precedence and must never be normalized into a definite rejection. Unrecognized or ambiguous provider errors retain their original error and existing unknown-outcome classification.

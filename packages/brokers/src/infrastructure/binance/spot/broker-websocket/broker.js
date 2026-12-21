@@ -1,5 +1,6 @@
 import { defaultLogger, handleErr, toResult } from "@coinzilla/utils"
 import { getBrokerMutationOutcome } from "../../../../broker/broker-contract.js"
+import { normalizeBinanceOrderSubmissionError } from "./helpers/normalize-order-submission-error.js"
 import { adaptCanonicalFill, adaptCanonicalOrder, adaptOrder, adaptSpotAsset, adaptSpotBalance, adaptTrade, createCanonicalMarket } from "../adapters/index.js"
 import { adaptOrderRequestParams } from "./helpers/adapters/order-request-params.js"
 import { BinanceWebSocketConfig } from "./config/binance-websocket-config.js"
@@ -317,6 +318,38 @@ function createUserDataEventForwarder({ broker, onEvent, onStatus, logger }) {
   }
 }
 
+
+function createOrderSubmissionFailureResult({
+  error,
+  order,
+  where,
+  mutationOutcome,
+  requestDispatched,
+}) {
+  const normalizedError = mutationOutcome === "CONFIRMED"
+    ? error
+    : normalizeBinanceOrderSubmissionError({
+      error,
+      order,
+      requestDispatched,
+    })
+  handleErr({ where, error: normalizedError })
+  let outcome = mutationOutcome
+  if (outcome !== "CONFIRMED") {
+    outcome = normalizedError === error
+      ? getBrokerMutationOutcome({
+        error,
+        requestDispatched,
+      })
+      : "REJECTED"
+  }
+  return {
+    ...toResult({
+      errors: [normalizedError],
+    }),
+    mutationOutcome: outcome,
+  }
+}
 
 /**
  * @template T
@@ -722,17 +755,13 @@ stateChanging: true },
         mutationOutcome,
       }
     } catch (error) {
-      handleErr({ where: "BinanceWebSocketBroker.createOrder()",
-error })
-      return {
-        ...toResult({ errors: [error] }),
-        mutationOutcome: mutationOutcome === "CONFIRMED"
-          ? mutationOutcome
-          : getBrokerMutationOutcome({
-            error,
-            requestDispatched,
-          }),
-      }
+      return createOrderSubmissionFailureResult({
+        error,
+        order: input,
+        where: "BinanceWebSocketBroker.createOrder()",
+        mutationOutcome,
+        requestDispatched,
+      })
     }
   }
 
@@ -783,17 +812,13 @@ symbol })
         mutationOutcome,
       }
     } catch (error) {
-      handleErr({ where: "BinanceWebSocketBroker.createCanonicalOrder()",
-error })
-      return {
-        ...toResult({ errors: [error] }),
-        mutationOutcome: mutationOutcome === "CONFIRMED"
-          ? mutationOutcome
-          : getBrokerMutationOutcome({
-          error,
-          requestDispatched,
-        }),
-      }
+      return createOrderSubmissionFailureResult({
+        error,
+        order: input,
+        where: "BinanceWebSocketBroker.createCanonicalOrder()",
+        mutationOutcome,
+        requestDispatched,
+      })
     }
   }
 

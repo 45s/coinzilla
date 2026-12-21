@@ -8,6 +8,7 @@ test("package entry point exposes only the supported public contracts", () => {
     "BROKER_CAPABILITY_STATUSES",
     "BROKER_CAPABILITY_TYPES",
     "BROKER_COMPATIBILITY_METHODS",
+    "BROKER_ERROR_CODES",
     "BROKER_METHODS",
     "BROKER_MUTATION_OUTCOMES",
     "BinanceWebSocketBroker",

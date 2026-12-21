@@ -43,7 +43,7 @@ The `@coinzilla/brokers` entry point exports:
 - `normalizeBinanceId` — exact non-negative Binance identifier normalization, exported for package consumers that need the same identifier contract.
 - `BrokerCapabilities`, `BROKER_CAPABILITY_TYPES`, `BROKER_CAPABILITY_STATUSES` — the canonical immutable provider capability declaration contract.
 - `BrokerUnsupportedOperationError` — stable typed error for explicitly unsupported operations.
-- `BROKER_METHODS`, `BROKER_COMPATIBILITY_METHODS`, `BROKER_MUTATION_OUTCOMES`, `assertBrokerContract`, `getBrokerMutationOutcome` — structural API, compatibility, and mutation-outcome contract helpers.
+- `BROKER_METHODS`, `BROKER_COMPATIBILITY_METHODS`, `BROKER_MUTATION_OUTCOMES`, `BROKER_ERROR_CODES`, `assertBrokerContract`, `getBrokerMutationOutcome` — structural API, compatibility, shared rejection vocabulary, and mutation-outcome contract helpers.
 
 ## Exchange-neutral Broker API
 
