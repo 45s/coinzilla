@@ -113,6 +113,7 @@ function createLprCoverageDependencies({
   ownershipByClientId,
   getCurrentPosition,
   setPosition,
+  includeSellPlan = true,
 } = {}) {
   return {
     getLegacyPositionReducerMarketMetadata: () => ({
@@ -140,12 +141,16 @@ function createLprCoverageDependencies({
       ownershipByClientId,
       setPosition,
     }),
-    getLegacyPositionReducerSellPlan: async () => createLprCoveragePlanResult({
-      planResult,
-      currentPosition: getCurrentPosition(),
-      orders,
-      ownershipByClientId,
-    }),
+    ...(includeSellPlan
+      ? {
+        getLegacyPositionReducerSellPlan: async () => createLprCoveragePlanResult({
+          planResult,
+          currentPosition: getCurrentPosition(),
+          orders,
+          ownershipByClientId,
+        }),
+      }
+      : {}),
   }
 }
 
@@ -168,6 +173,7 @@ function createLprCoverageHarness({
   refreshResult = { ok: true },
   onRefresh,
   onReconcile,
+  includeSellPlan = true,
 } = {}) {
   let currentPosition = position
   const refreshCalls = []
@@ -186,6 +192,7 @@ function createLprCoverageHarness({
     setPosition: (value) => {
       currentPosition = value
     },
+    includeSellPlan,
   })
   const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
     dependencies,
@@ -294,13 +301,10 @@ nodeTest("fails closed when the canonical order registry is unavailable", async 
   )
 })
 
-nodeTest("allows shutdown when an LPR position has no active Recovery SELL to preserve", async () => {
+nodeTest("allows shutdown without the LPR planner when no Recovery SELL is resting", async () => {
   const harness = createLprCoverageHarness({
     orders: [],
-    planResult: {
-      ok: false,
-      errors: [new Error("A sell-plan preview must not be required without a resting SELL.")],
-    },
+    includeSellPlan: false,
   })
 
   const result = await harness.workflow.audit({
@@ -313,6 +317,23 @@ nodeTest("allows shutdown when an LPR position has no active Recovery SELL to pr
   assert.equal(result.data.symbols[0].noRecoveryRequired, undefined,
     "A legacy position may remain even when there is no resting order to preserve.")
   assert.equal(harness.refreshCalls.length, 1, "The account must still be refreshed before proving that no active Recovery SELL exists.")
+})
+
+nodeTest("fails closed when a resting LPR Recovery SELL has no canonical planner", async () => {
+  const harness = createLprCoverageHarness({
+    includeSellPlan: false,
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNAVAILABLE",
+  )
 })
 
 nodeTest("fails closed when an LPR Recovery SELL remains UNKNOWN after canonical reconciliation", async () => {
