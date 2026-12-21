@@ -1,5 +1,4 @@
 /** LPR cycle identity and account-state cycle projection. */
-import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createPositionId } from "../../../domain/portfolio/position.js"
 import {
@@ -91,11 +90,7 @@ export function getOrCreateLegacyPositionReducerCycleState({ state, marketId, cr
 
 // Ignore other known strategy owners; keep unowned orders visible so Legacy Position Reducer still fails closed.
 
-export function getLegacyPositionReducerMarketActiveOrders({
-  state,
-  marketId,
-  externalOrdersPolicy = EXTERNAL_ORDERS_POLICIES.IGNORE,
-}) {
+export function getLegacyPositionReducerMarketActiveOrders({ state, marketId }) {
   return state.orderRegistry.getActiveOrders()
     .filter((order) => order.market.id === marketId)
     .map((order) => ({
@@ -104,12 +99,9 @@ export function getLegacyPositionReducerMarketActiveOrders({
         clientOrderId: order.clientOrderId,
       }),
     }))
-    .filter(({ ownership }) => {
-      if (!ownership) {
-        return externalOrdersPolicy !== EXTERNAL_ORDERS_POLICIES.IGNORE
-      }
-      return ownership.strategyId === StrategyId.LEGACY_POSITION_REDUCER
-    })
+    .filter(({ ownership }) =>
+      !ownership || ownership.strategyId === StrategyId.LEGACY_POSITION_REDUCER,
+    )
     .map(({ order, ownership }) => Object.freeze({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
@@ -174,16 +166,10 @@ export function resolveLegacyPositionReducerTransitionCycleState({
   })
 }
 
-export function createLegacyPositionReducerSnapshotCycleState({
-  state,
-  marketId,
-  createCycleId,
-  externalOrdersPolicy = EXTERNAL_ORDERS_POLICIES.IGNORE,
-} = {}) {
+export function createLegacyPositionReducerSnapshotCycleState({ state, marketId, createCycleId } = {}) {
   const activeOrders = getLegacyPositionReducerMarketActiveOrders({
     state,
     marketId,
-    externalOrdersPolicy,
   })
   const cycleState = resolveLegacyPositionReducerTransitionCycleState({
     state,
