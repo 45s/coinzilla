@@ -68,7 +68,12 @@ test("passes through shared Broker order rejection semantics unchanged", async (
   client.createOrder = async () => rejectedResult
 
   assert.equal(
-    await broker.placeOrder({ order: { symbol: "BTCUSDT", type: "LIMIT" } }),
+    await broker.placeOrder({
+      order: {
+        symbol: "BTCUSDT",
+        type: "LIMIT",
+      },
+    }),
     rejectedResult,
     "Harvester's adapter must not parse or reinterpret provider-specific rejection details.",
   )
