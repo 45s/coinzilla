@@ -261,7 +261,7 @@ function createPolicyFailureDiagnostic({ failure } = {}) {
   if (!failure) {
     return undefined
   }
-  const cause = failure.cause
+  const { cause } = failure
   return {
     name: failure.name,
     code: failure.code,
@@ -381,39 +381,41 @@ function getSellDecisionBranch({ sellDecision } = {}) {
 }
 
 function getBuyDecisionBranch({ buyDecision } = {}) {
-  const decision = buyDecision?.decision ?? {}
-  const reasonCode = decision.reasonCode
-  if (buyDecision?.failure) {
+  const { decision = {}, failure } = buyDecision ?? {}
+  if (failure) {
     return "POLICY_FAILURE"
   }
-  if (decision.outcome === "SUBMIT" || reasonCode === "BUY_TRANCHE_ELIGIBLE") {
-    return "ELIGIBLE_BUY"
+  switch (decision.reasonCode) {
+    case "RECONCILIATION_INCOMPLETE":
+      return "RECONCILIATION_GATE"
+    case "STRATEGY_STOPPED":
+    case "MARKET_PAUSED":
+      return "READINESS_GATE"
+    case "BUY_EXCHANGE_FILTER_REJECTED":
+      return "EXCHANGE_FILTER"
+    case "INVESTMENT_LIMIT_REACHED":
+      return "INVESTMENT_LIMIT"
+    case "WAIT_FOR_EXISTING_RS_BUY":
+    case "WAIT_FOR_EXISTING_RS_SELL":
+      return "EXISTING_ORDER_LIFECYCLE"
+    case "CYCLE_CLOSED":
+    case "CYCLE_UNRESOLVED":
+      return "CYCLE_LIFECYCLE_BLOCK"
+    default:
+      break
   }
-  if (reasonCode === "RECONCILIATION_INCOMPLETE") {
-    return "RECONCILIATION_GATE"
+  switch (decision.outcome) {
+    case "SUBMIT":
+      return "ELIGIBLE_BUY"
+    case "RECONCILE":
+      return "ORDER_RECONCILIATION"
+    case "BLOCK":
+      return "FAIL_CLOSED_STOP"
+    case "WAIT":
+      return "POLICY_WAIT"
+    default:
+      return "POLICY_NO_ACTION"
   }
-  if (reasonCode === "STRATEGY_STOPPED" || reasonCode === "MARKET_PAUSED") {
-    return "READINESS_GATE"
-  }
-  if (reasonCode === "BUY_EXCHANGE_FILTER_REJECTED") {
-    return "EXCHANGE_FILTER"
-  }
-  if (reasonCode === "INVESTMENT_LIMIT_REACHED") {
-    return "INVESTMENT_LIMIT"
-  }
-  if (typeof reasonCode === "string" && reasonCode.startsWith("WAIT_FOR_EXISTING")) {
-    return "EXISTING_ORDER_LIFECYCLE"
-  }
-  if (decision.outcome === "RECONCILE") {
-    return "ORDER_RECONCILIATION"
-  }
-  if (decision.outcome === "BLOCK") {
-    return "FAIL_CLOSED_STOP"
-  }
-  if (decision.outcome === "WAIT") {
-    return "POLICY_WAIT"
-  }
-  return "POLICY_NO_ACTION"
 }
 
 function createDiagnosticErrorCodes({ errors } = {}) {
@@ -585,26 +587,35 @@ function traceSubmissionInvoke({
   })
 }
 
+function createSubmissionTraceDiagnostic({ submission } = {}) {
+  const data = submission?.data ?? {}
+  const error = submission?.errors?.[0]
+  return {
+    submissionSummary: createSubmissionDiagnostic({ submission }),
+    order: createSubmittedOrderDiagnostic({
+      order: data.order ?? data.submittedOrders?.[0],
+    }),
+    failure: createPolicyFailureDiagnostic({
+      failure: error,
+    }),
+    reason: data.reason ?? data.reasonCode ?? error?.code ?? null,
+  }
+}
+
 function traceSubmissionResult({
-    logger,
-    input,
-    action,
-    submission,
-  }) {
+  logger,
+  input,
+  action,
+  submission,
+}) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE submission.result",
     symbol: input.symbol,
     marketEventId: input.marketEventId ?? null,
     action: createOrderActionDiagnostic({ action }),
-    submissionSummary: createSubmissionDiagnostic({ submission }),
-    order: createSubmittedOrderDiagnostic({
-      order: submission?.data?.order ?? submission?.data?.submittedOrders?.[0],
+    ...createSubmissionTraceDiagnostic({
+      submission,
     }),
-    failure: createPolicyFailureDiagnostic({
-      failure: submission?.errors?.[0],
-    }),
-    reason: submission?.data?.reason ?? submission?.data?.reasonCode ??
-      submission?.errors?.[0]?.code ?? null,
   })
 }
 
@@ -883,6 +894,11 @@ async function evaluateLegacyPositionReducerBuyTransition({
   authorizeAction,
   evaluateBuyDecision,
 }) {
+  traceBuyPolicyInput({
+    logger,
+    input,
+    snapshot,
+  })
   const buyDecision = evaluateBuy({
     evaluateBuyDecision,
     snapshot,
