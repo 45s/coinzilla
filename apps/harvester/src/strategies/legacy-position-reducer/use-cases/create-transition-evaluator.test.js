@@ -1083,7 +1083,6 @@ test("logs the complete SELL policy input and selected profitable SELL branch", 
     "The exact SELL decision reason must be logged.")
 })
 
-
 test("emits the original LPR BUY policy cause and exact failure branch", async () => {
   const records = []
   const cause = new TypeError("Cannot read properties of undefined (reading 'filter')")
@@ -1134,7 +1133,6 @@ test("emits the original LPR BUY policy cause and exact failure branch", async (
   assert.equal(branch.reasonCode, "BUY_POLICY_RESULT")
 })
 
-
 test("classifies every LPR BUY policy branch explicitly", async () => {
   const cases = [
     { outcome: "WAIT", reasonCode: "RECONCILIATION_INCOMPLETE", expected: "RECONCILIATION_GATE" },
@@ -1171,7 +1169,6 @@ test("classifies every LPR BUY policy branch explicitly", async () => {
   }
 })
 
-
 test("classifies every LPR SELL policy branch explicitly", async () => {
   const cases = [
     { outcome: "RECONCILE", reasonCode: "OTHER", expected: "ORDER_RECONCILIATION" },
@@ -1188,7 +1185,6 @@ test("classifies every LPR SELL policy branch explicitly", async () => {
     )
   }
 })
-
 
 test("logs the raw LPR snapshot before rejecting malformed active-order input", async () => {
   const records = []
@@ -1237,7 +1233,6 @@ test("logs the raw LPR snapshot before rejecting malformed active-order input", 
   assert.match(transitionError.failure.message, /activeOrders must be an array/,
     "The transition trace must explain the exact invalid snapshot field.")
 })
-
 
 test("logs malformed recovery Position accounting before failing closed", async () => {
   const records = []
