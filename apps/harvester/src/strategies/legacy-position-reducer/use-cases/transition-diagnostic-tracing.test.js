@@ -17,54 +17,55 @@ function createTraceLogger() {
   }
 }
 
+const tracingBuyInput = {
+  symbol: "ZROUSDT",
+  marketEventId: "market-event-1",
+  marketPrice: {
+    symbol: "ZROUSDT",
+    price: "12.3",
+  },
+  pairConfig: {
+    orderQuantity: "5",
+    externalOrdersPolicy: "IGNORE",
+  },
+  marketMetadata: {
+    market: {
+      id: "binance:ZROUSDT",
+      symbol: "ZROUSDT",
+    },
+    supportedOrderTypes: ["LIMIT_MAKER"],
+    tradingRules: {
+      constraints: [{
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: {
+          amount: "0.1",
+        },
+      }],
+    },
+  },
+}
+
+const tracingSnapshot = {
+  cycleState: {
+    cycleId: "cycle-1",
+    positionId: "position-1",
+    status: "ACCUMULATING",
+  },
+  activeOrders: [],
+  reconciliationComplete: true,
+}
+
 test("logs the complete LPR BUY input and branch output", () => {
   const { logger, records } = createTraceLogger()
-  const input = {
-    symbol: "ZROUSDT",
-    marketEventId: "market-event-1",
-    marketPrice: {
-      symbol: "ZROUSDT",
-      price: "12.3",
-    },
-    pairConfig: {
-      orderQuantity: "5",
-      externalOrdersPolicy: "IGNORE",
-    },
-    marketMetadata: {
-      market: {
-        id: "binance:ZROUSDT",
-        symbol: "ZROUSDT",
-      },
-      supportedOrderTypes: ["LIMIT_MAKER"],
-      tradingRules: {
-        constraints: [{
-          type: "PRICE_INCREMENT",
-          status: "SUPPORTED",
-          value: {
-            amount: "0.1",
-          },
-        }],
-      },
-    },
-  }
-  const snapshot = {
-    cycleState: {
-      cycleId: "cycle-1",
-      positionId: "position-1",
-      status: "ACCUMULATING",
-    },
-    activeOrders: [],
-    reconciliationComplete: true,
-  }
-
   traceBuyPolicyInput({
     logger,
-    input,
-    snapshot,
+    input: tracingBuyInput,
+    snapshot: tracingSnapshot,
   })
   traceBuyPolicyOutput({
     logger,
-    input,
+    input: tracingBuyInput,
     buyDecision: {
       decision: {
         outcome: "SUBMIT",
@@ -89,7 +90,6 @@ test("logs the complete LPR BUY input and branch output", () => {
   assert.equal(buyBranch.branch, "ELIGIBLE_BUY",
     "The BUY output trace must identify the selected eligible branch.")
 })
-
 test("logs complete LPR SELL input with market and recovery Position facts", () => {
   const { logger, records } = createTraceLogger()
   traceSellPolicyInput({
