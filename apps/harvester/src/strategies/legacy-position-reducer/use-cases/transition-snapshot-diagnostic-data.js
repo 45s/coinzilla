@@ -65,19 +65,37 @@ export function createMarketPriceInputDiagnostic({ marketPrice } = {}) {
   }
 }
 
-export function createPairConfigInputDiagnostic({ pairConfig } = {}) {
+function createPairSizingDiagnostic({ pairConfig } = {}) {
   return {
     orderQuantity: pairConfig?.orderQuantity ?? null,
     sellQuantity: pairConfig?.sellQuantity ?? null,
     priceStepPercent: pairConfig?.priceStepPercent ?? null,
     investment: pairConfig?.investment ?? null,
+    keepQuantity: pairConfig?.keepQuantity ?? null,
+  }
+}
+
+function createPairFeeDiagnostic({ pairConfig } = {}) {
+  return {
     minProfit: pairConfig?.minProfit ?? null,
     makerPercent: pairConfig?.makerPercent ?? null,
     takerPercent: pairConfig?.takerPercent ?? null,
-    keepQuantity: pairConfig?.keepQuantity ?? null,
+    enableVolatilityProtection: pairConfig?.enableVolatilityProtection ?? null,
+  }
+}
+
+function createPairOrderPolicyDiagnostic({ pairConfig } = {}) {
+  return {
     externalOrdersPolicy: pairConfig?.externalOrdersPolicy ?? null,
     externalOrdersPolicyConfigured: typeof pairConfig?.externalOrdersPolicy === "string",
-    enableVolatilityProtection: pairConfig?.enableVolatilityProtection ?? null,
+  }
+}
+
+export function createPairConfigInputDiagnostic({ pairConfig } = {}) {
+  return {
+    ...createPairSizingDiagnostic({ pairConfig }),
+    ...createPairFeeDiagnostic({ pairConfig }),
+    ...createPairOrderPolicyDiagnostic({ pairConfig }),
   }
 }
 
@@ -339,7 +357,7 @@ function createSnapshotReadinessFlags({ snapshot } = {}) {
   }
 }
 
-function createSnapshotReconciliationDiagnostic({ snapshot } = {}) {
+function createSnapshotReconciliationFlags({ snapshot } = {}) {
   return {
     openOrdersReconciled: snapshot?.openOrdersReconciled ?? null,
     blockingOpenOrdersPresent: snapshot?.blockingOpenOrdersPresent ?? null,
@@ -347,8 +365,20 @@ function createSnapshotReconciliationDiagnostic({ snapshot } = {}) {
     requiresReconciliation: snapshot?.requiresReconciliation ?? null,
     safetyHaltRequired: snapshot?.safetyHaltRequired ?? null,
     accountingFailed: snapshot?.accountingFailed ?? null,
+  }
+}
+
+function createSnapshotBlockerLists({ snapshot } = {}) {
+  return {
     reconciliationBlockers: snapshot?.reconciliationBlockers ?? [],
     readinessBlockers: snapshot?.readinessBlockers ?? [],
+  }
+}
+
+function createSnapshotReconciliationDiagnostic({ snapshot } = {}) {
+  return {
+    ...createSnapshotReconciliationFlags({ snapshot }),
+    ...createSnapshotBlockerLists({ snapshot }),
   }
 }
 
