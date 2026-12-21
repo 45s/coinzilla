@@ -283,6 +283,25 @@ function assertLprReadinessBlockers({ diagnostic } = {}) {
   assert.equal(diagnostic.readiness.marketPriceFresh, true)
 }
 
+test("runtime snapshot diagnostics preserve malformed active-order evidence without throwing", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    activeOrders: null,
+  })
+
+  const result = await runtime.evaluate(runtime.input)
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /activeOrders must be an array/)
+  const diagnostic = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+  assert.ok(diagnostic, "Malformed snapshot evidence must be logged before validation.")
+  assert.deepEqual(diagnostic.activeOrders, [])
+  assert.equal(diagnostic.activeOrdersValid, false)
+  assert.equal(diagnostic.activeOrderCount, null)
+})
+
 test("logs every exact reconciliation blocker before LPR BUY policy evaluation", async () => {
   const diagnostic = await getLprRuntimeSnapshotDiagnostic({
     hasBlockingOpenOrdersForSymbol: () => true,
