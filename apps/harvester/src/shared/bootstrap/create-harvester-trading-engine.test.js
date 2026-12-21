@@ -387,6 +387,7 @@ test("preserves the startup-owned LPR trace logger and diagnostic flag", () => {
     options: {
       legacyPositionReducerLogger: traceLogger,
       debugLprSellOrder: true,
+      promoteLprSellOrderTraceToWarn: true,
     },
   })
 
@@ -394,4 +395,6 @@ test("preserves the startup-owned LPR trace logger and diagnostic flag", () => {
     "The engine must retain the startup LPR trace logger instead of replacing it with a generic strategy logger.")
   assert.equal(dependencies.debugLprSellOrder, true,
     "The existing LPR diagnostic flag must reach order-event and submitter dependencies.")
+  assert.equal(dependencies.promoteLprSellOrderTraceToWarn, true,
+    "The WARN-promotion setting must reach the LPR engine dependencies.")
 })
