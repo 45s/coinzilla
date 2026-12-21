@@ -214,7 +214,10 @@ nodeTest("uses current market metadata when the LPR-specific metadata reader is 
   const harness = createLprCoverageHarness()
   harness.dependencies.getLegacyPositionReducerMarketMetadata = undefined
   harness.dependencies.getCurrentMarketMetadata = () => ({
-    market: { id: "market-ada", symbol: "ADAUSDT" },
+    market: {
+      id: "market-ada",
+      symbol: "ADAUSDT",
+    },
   })
 
   const result = await harness.workflow.audit({
