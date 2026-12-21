@@ -5728,12 +5728,12 @@
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "A cancellation request or response is not terminal proof; every owned order must be reconciled to FILLED, CANCELED, EXPIRED or REJECTED.",
-        "Only the owning strategy may cancel/reconcile its orders and apply strategy-specific fill accounting; unowned/manual orders are never cancelled.",
-        "New BUY decisions are gated before cancellation. Late and partial fills are drained, reconciled and included in a fresh recovery-coverage proof.",
+        "A cancellation request or response is not terminal proof: every owned BUY selected for shutdown cancellation must be reconciled to FILLED, CANCELED, EXPIRED or REJECTED. A registered Recovery SELL may remain OPEN or PARTIALLY_FILLED only when its owning strategy proves exact-market coverage.",
+        "Only the owning strategy may reconcile or cancel its orders and apply strategy-specific fill accounting; unowned/manual orders are never cancelled.",
+        "New BUY decisions are gated before cancellation. Late and partial BUY fills are drained, reconciled and included in a fresh Recovery SELL coverage proof.",
         "A failed or timed-out safety participant remains incomplete unless a new authoritative proof after an order-related recovery succeeds; non-order durability failures cannot be cleared by an order sweep.",
-        "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order.",
-        "A bounded retry may repeat only markets with owned-order reconciliation, cancellation or SELL-terminality blockers, and only after fresh reconciliation while that market remains unsafe; Journal durability, user-data drain, recovery-input and recovery-coverage failures remain immediate fail-closed blockers."
+        "The final cross-strategy barrier blocks successful shutdown for pending, unknown, cancellation-pending or ownership-ambiguous orders. An active Recovery SELL is exempt from terminality only when owner registration, canonical identity, explicit Recovery SELL purpose, active status and the same market's SAFE_TO_SHUTDOWN proof are all present.",
+        "A bounded retry may repeat only markets with owned-BUY reconciliation or cancellation blockers, and only after fresh reconciliation while that market remains unsafe; Journal durability, user-data drain, recovery-input and recovery-coverage failures remain immediate fail-closed blockers."
       ]
     },
     {
