@@ -4,7 +4,7 @@ const MAX_TEXT_LENGTH = 128
 const MAX_ITEMS = 10
 
 const DECIMAL_FIELDS = new Set([
-  "price", "quantity", "executedQuantity", "executedQuoteQuantity", "marketPrice",
+  "price", "quantity", "executedQuantity", "executedQuoteQuantity", "marketPrice", "timestamp", "sequence",
   "targetPrice", "currentPrice", "minPrice", "expectedQuote", "expectedProfit",
   "profit", "profitPercent", "notional", "spent", "quoteNetCashFlow", "averageBuyPrice",
   "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity",
@@ -50,11 +50,13 @@ const SCALAR_FIELDS = new Set([
 ])
 
 const OBJECT_FIELDS = {
-  marketPrice: ["symbol", "price"],
+  marketPrice: ["symbol", "price", "timestamp", "sequence", "source", "eventId"],
   pairConfig: [
-    "minProfit", "orderQuantity", "priceStepPercent", "investment",
-    "makerPercent", "takerPercent", "keepQuantity",
+    "minProfit", "orderQuantity", "sellQuantity", "priceStepPercent", "investment",
+    "makerPercent", "takerPercent", "keepQuantity", "externalOrdersPolicy",
+    "enableVolatilityProtection",
   ],
+  legacyPosition: ["invested", "quantity"],
   marketMetadata: [
     "symbol", "marketId", "orderType", "baseAssetId", "quoteAssetId",
     "tickSize", "stepSize", "minQty", "minNotional",
@@ -391,6 +393,16 @@ function sanitizeObjectEntry({ key, value, fields }) {
   return safe ? [[key, safe]] : []
 }
 
+function sanitizeSafeTokenArray({ value } = {}) {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  const safe = value
+    .slice(0, MAX_ITEMS)
+    .filter((item) => isSafeToken(item))
+  return safe.length ? safe : undefined
+}
+
 function sanitizeSpecialEntry({ key, value }) {
   if (key === "failure") {
     const safe = sanitizeFailureFields({
@@ -416,6 +428,10 @@ function sanitizeSpecialEntry({ key, value }) {
   }
   if (key === "errorCodes") {
     const safe = sanitizeErrorCodes({ value })
+    return safe ? [[key, safe]] : []
+  }
+  if (key === "supportedOrderTypes") {
+    const safe = sanitizeSafeTokenArray({ value })
     return safe ? [[key, safe]] : []
   }
   if (key === "activeOrders") {
