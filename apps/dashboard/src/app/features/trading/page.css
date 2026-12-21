@@ -119,6 +119,8 @@
 }
 
 .selectors span,
+.selectors .market-count,
+.selectors .market-empty,
 .hint {
   color: var(--muted);
   font-size: 10px;
@@ -354,4 +356,14 @@ button:disabled {
   .debug article button {
     justify-self: end;
   }
+}
+
+.selectors .market-count {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.selectors .market-empty {
+  color: var(--muted);
+  font-size: 10px;
 }
