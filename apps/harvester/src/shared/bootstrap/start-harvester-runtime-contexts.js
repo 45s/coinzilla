@@ -210,7 +210,8 @@ function createLegacyPositionReducerRuntimeOptions({ startup } = {}) {
   return {
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
     legacyPositionReducerLogger: startup.legacyPositionReducerLogger,
-    debugLprSellOrder: startup.debugLprSellOrder === true,
+    debugLprSellOrder: true,
+    promoteLprSellOrderTraceToWarn: startup.promoteLprSellOrderTraceToWarn === true,
   }
 }
 
