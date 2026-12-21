@@ -132,7 +132,7 @@ export function createSnapshotAccountingDiagnostic({ snapshot } = {}) {
   }
 }
 
-export function createSnapshotLifecycleDiagnostic({ snapshot } = {}) {
+export function createSnapshotLifecycleDiagnostic({ snapshot, hasRecoveryInventory } = {}) {
   return {
     cycleState: createCycleStateDiagnostic({
       cycleState: snapshot?.cycleState,
@@ -144,6 +144,7 @@ export function createSnapshotLifecycleDiagnostic({ snapshot } = {}) {
     readiness: createSnapshotReadinessDiagnostic({ snapshot }),
     gates: createTransitionSnapshotDiagnostic({
       snapshot: snapshot ?? {},
+      hasRecoveryInventory,
     }),
   }
 }
@@ -157,7 +158,7 @@ export function createSnapshotOrderDiagnostic({ snapshot } = {}) {
   }
 }
 
-export function createBuyPolicyInputDiagnostic({ snapshot, input } = {}) {
+export function createBuyPolicyInputDiagnostic({ snapshot, input, hasRecoveryInventory } = {}) {
   return {
     marketPrice: createMarketPriceInputDiagnostic({
       marketPrice: input?.marketPrice,
@@ -173,7 +174,7 @@ export function createBuyPolicyInputDiagnostic({ snapshot, input } = {}) {
       marketMetadata: input?.marketMetadata,
     }),
     ...createSnapshotAccountingDiagnostic({ snapshot }),
-    ...createSnapshotLifecycleDiagnostic({ snapshot }),
+    ...createSnapshotLifecycleDiagnostic({ snapshot, hasRecoveryInventory }),
     ...createSnapshotOrderDiagnostic({ snapshot }),
   }
 }
@@ -389,7 +390,7 @@ export function createSubmissionTraceDiagnostic({ submission } = {}) {
   }
 }
 
-export function createSellPolicyInputDiagnostic({ input, snapshot } = {}) {
+export function createSellPolicyInputDiagnostic({ input, snapshot, hasRecoveryInventory } = {}) {
   return {
     marketPrice: createMarketPriceInputDiagnostic({
       marketPrice: input?.marketPrice,
@@ -404,7 +405,7 @@ export function createSellPolicyInputDiagnostic({ input, snapshot } = {}) {
       marketMetadata: input?.marketMetadata,
     }),
     ...createSnapshotAccountingDiagnostic({ snapshot }),
-    ...createSnapshotLifecycleDiagnostic({ snapshot }),
+    ...createSnapshotLifecycleDiagnostic({ snapshot, hasRecoveryInventory }),
     ...createSnapshotOrderDiagnostic({ snapshot }),
   }
 }
@@ -448,7 +449,7 @@ export function createTransitionSnapshotDiagnostic({ snapshot, hasRecoveryInvent
   }
 }
 
-export function createRawTransitionSnapshotDiagnostic({ input, snapshot } = {}) {
+export function createRawTransitionSnapshotDiagnostic({ input, snapshot, hasRecoveryInventory } = {}) {
   return {
     marketPrice: createMarketPriceInputDiagnostic({
       marketPrice: input?.marketPrice,
