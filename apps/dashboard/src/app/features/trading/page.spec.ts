@@ -68,7 +68,7 @@ describe('TradingComponent', () => {
 
     expect(text).not.toContain('exchange environment');
     expect(text).not.toContain('ORDER ENTRY LOCKED');
-    expect(text).toContain('XAGUSDT futures');
+    expect(text).toContain('Market / Symbol XAGUSDT');
     expect(text).toContain('RECONCILED');
     expect(text).toContain('Bitunix');
   });
