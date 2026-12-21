@@ -78,7 +78,7 @@ function createLegacyPositionReducerEvaluator({
   })
 }
 
-function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger } = {}) {
+function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger, legacyPositionReducerLogger } = {}) {
   return {
     volatilityLogger,
     logger: logger
@@ -87,12 +87,12 @@ function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger } = 
         strategyId: StrategyId.COIN_GRABBER,
       })
       : logger,
-    legacyPositionReducerLogger: logger
+    legacyPositionReducerLogger: legacyPositionReducerLogger ?? (logger
       ? createStrategyLogger({
         logger,
         strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       })
-      : logger,
+      : logger),
   }
 }
 
@@ -224,6 +224,7 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
       createLegacyPositionReducerOrderSubmitter({
         ...submitterOptions,
         logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
+        debugLprSellOrder: canonicalOptions.debugLprSellOrder === true,
       }),
     createLegacyPositionReducerActionAuthorizer,
     validateRecoverySellCancellationScope: validateLegacyPositionReducerCancellationScope,
@@ -235,6 +236,7 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
     ...createHarvesterStrategyLoggers({
       logger,
       volatilityLogger: canonicalOptions.volatilityLogger,
+      legacyPositionReducerLogger: canonicalOptions.legacyPositionReducerLogger,
     }),
     initialState,
   }
