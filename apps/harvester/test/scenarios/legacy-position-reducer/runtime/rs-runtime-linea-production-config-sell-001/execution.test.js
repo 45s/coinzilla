@@ -66,6 +66,29 @@ function assertSellLifecycle({ output }) {
   )
 }
 
+function assertVisibleLprDecisionDiagnostics({ execution }) {
+  const diagnosticStep = execution.trace.find((step) =>
+    step.step === "lpr-decision-diagnostics")
+  assert.ok(diagnosticStep, "The production HSR result must expose LPR decision diagnostics.")
+  const records = diagnosticStep.output
+  assert.ok(records.length > 0, "The production LPR runtime must emit bounded decision traces.")
+  assert.ok(records.every((record) => record.level === "warn"),
+    "DEBUG_LPR_SELL_ORDER=enabled must promote LPR_ORDER_TRACE records to WARN.")
+  for (const message of [
+    "LPR_ORDER_TRACE buy_decision.output",
+    "LPR_ORDER_TRACE authorization.output",
+    "LPR_ORDER_TRACE submission.result",
+  ]) {
+    assert.ok(records.some((record) => record.message === message),
+      `The production trace must include ${message}.`)
+  }
+  assert.ok(records.some((record) =>
+    record.symbol === scenario.input.symbol &&
+    typeof record.marketEventId === "string" &&
+    record.marketEventId.length > 0),
+  "Decision traces must retain symbol and market-event correlation.")
+}
+
 function assertDurableSellOwnership({ execution, output }) {
   assert.equal(
     output.durableSellIntentRecorded,
@@ -120,6 +143,7 @@ test("RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvest
     execution,
     output,
   })
+  assertVisibleLprDecisionDiagnostics({ execution })
   assert.ok(
     compareDecimal({
       left: output.action.price,
