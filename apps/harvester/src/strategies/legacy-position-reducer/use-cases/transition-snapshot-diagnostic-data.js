@@ -269,13 +269,7 @@ export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellElig
       status: snapshot.stopState?.status ?? null,
       reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
     },
-    readiness: {
-      strategyStopped: snapshot.strategyStopped,
-      buyAdmissionBlocked: snapshot.buyAdmissionBlocked === true,
-      sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
-      marketPaused: snapshot.marketPaused,
-      reconciliationComplete: snapshot.reconciliationComplete,
-    },
+    readiness: createSnapshotReadinessDiagnostic({ snapshot }),
     sellEligibility,
     gates: createTransitionSnapshotDiagnostic({ snapshot }),
   }
@@ -319,6 +313,14 @@ export function createSnapshotReadinessDiagnostic({ snapshot } = {}) {
     sellAdmissionBlocked: snapshot?.sellAdmissionBlocked,
     marketPaused: snapshot?.marketPaused,
     reconciliationComplete: snapshot?.reconciliationComplete,
+    openOrdersReconciled: snapshot?.openOrdersReconciled,
+    blockingOpenOrdersPresent: snapshot?.blockingOpenOrdersPresent,
+    marketPriceFresh: snapshot?.marketPriceFresh,
+    requiresReconciliation: snapshot?.requiresReconciliation,
+    safetyHaltRequired: snapshot?.safetyHaltRequired,
+    accountingFailed: snapshot?.accountingFailed,
+    reconciliationBlockers: snapshot?.reconciliationBlockers ?? [],
+    readinessBlockers: snapshot?.readinessBlockers ?? [],
   }
 }
 
