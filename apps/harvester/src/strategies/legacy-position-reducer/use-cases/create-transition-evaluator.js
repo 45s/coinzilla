@@ -578,6 +578,9 @@ function traceAuthorizationOutput({
     message: "LPR_ORDER_TRACE authorization.output",
     symbol: input.symbol,
     authorizationSummary: createAuthorizationDiagnostic({ authorization }),
+    errorCodes: createDiagnosticErrorCodes({
+      errors: authorization?.errors,
+    }),
     reasonCode: getAuthorizationReasonCode({ authorization }),
     failure: createPolicyFailureDiagnostic({
       failure: authorization?.errors?.[0],
@@ -602,6 +605,9 @@ function createSubmissionTraceDiagnostic({ submission } = {}) {
   const error = submission?.errors?.[0]
   return {
     submissionSummary: createSubmissionDiagnostic({ submission }),
+    errorCodes: createDiagnosticErrorCodes({
+      errors: submission?.errors,
+    }),
     order: createSubmittedOrderDiagnostic({
       order: data.order ?? data.submittedOrders?.[0],
     }),
