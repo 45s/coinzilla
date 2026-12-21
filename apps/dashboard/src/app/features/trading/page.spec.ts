@@ -79,13 +79,14 @@ describe('TradingComponent', () => {
     const orderType = Array.from(root.querySelectorAll('label'))
       .find((label) => label.textContent?.includes('Order type'))
       ?.querySelector('select') as HTMLSelectElement;
-    const marketSelector = Array.from(root.querySelectorAll('label'))
-      .find((label) => label.textContent?.includes('Market / Symbol'))
-      ?.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
+    const marketSelector = root.querySelector(
+      '.market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
 
     expect(orderType.value).toBe('LIMIT');
-    expect(marketSelector, 'The market selector must be a searchable input populated with the active exchange symbol').toBeTruthy();
+    expect(marketSelector, 'Market selection must use a native, non-editable dropdown').toBeTruthy();
     expect(marketSelector.value).toBe('XAGUSDT');
+    expect(root.querySelector('.market-selector input'), 'Market selection must not expose a text cursor or free-form input').toBeNull();
     expect(root.querySelector('.warning')).toBeNull();
   });
 
@@ -194,10 +195,9 @@ describe('TradingComponent', () => {
       },
     };
     const fixture = await createFixture(snapshot);
-    const marketLabel = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('label'),
-    ).find((label) => label.textContent?.includes('Market / Symbol'));
-    const marketSelect = marketLabel?.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
+    const marketSelect = fixture.nativeElement.querySelector(
+      '.market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
     marketSelect.value = 'BTCUSDT';
     marketSelect.dispatchEvent(new Event('change'));
     fixture.detectChanges();
@@ -251,38 +251,39 @@ describe('TradingComponent', () => {
     await flushApplicationWorkflows();
   });
 
-  it('filters the live market catalog while typing and changes market only after exact selection', async () => {
-    const snapshot = { ...workspace, data: { ...workspace.data, markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }, { symbol: 'ETHUSDT' }] } } };
+  it('shows only live catalog symbols in a non-editable market dropdown', async () => {
+    const snapshot = {
+      ...workspace,
+      data: {
+        ...workspace.data,
+        markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }, { symbol: 'ETHUSDT' }] },
+      },
+    };
     const fixture = await createFixture(snapshot);
     const root = fixture.nativeElement as HTMLElement;
-    const marketInput = root.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
-    const options = () => Array.from(root.querySelectorAll<HTMLOptionElement>('#trading-market-options option')).map((option) => option.value);
-    expect(marketInput, 'The Trading sidebar must expose a searchable market input').toBeTruthy();
-    marketInput.value = 'btc';
-    marketInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(options(), 'Typing must filter the actual exchange catalog case-insensitively').toEqual(['BTCUSDT']);
-    expect(root.querySelector('.order-panel h2')?.textContent, 'Typing a query must not switch the active market').toContain('XAGUSDT');
-    http.expectNone(BASE + '/workspace?symbol=BTCUSDT');
-    marketInput.value = 'BTCUSDT';
-    marketInput.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    http.expectOne(BASE + '/workspace?symbol=BTCUSDT').flush({ ok: true, data: { ...snapshot, symbol: 'BTCUSDT', orderMutationState: 'RECONCILIATION_REQUIRED' } });
-    await flushApplicationWorkflows();
-    fixture.detectChanges();
-    expect(root.querySelector('.order-panel h2')?.textContent, 'Selecting a listed symbol must switch the active Trading market').toContain('BTCUSDT');
+    const marketSelect = root.querySelector(
+      '.market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
+    const options = Array.from(marketSelect.options).map((option) => option.value);
+
+    expect(marketSelect.tagName).toBe('SELECT');
+    expect(options).toEqual(['XAGUSDT', 'BTCUSDT', 'ETHUSDT']);
+    expect(root.querySelector('.market-selector input')).toBeNull();
+    expect(root.querySelector('.market-selector datalist')).toBeNull();
   });
 
-  it('rejects arbitrary market text without changing the active market or requesting a workspace', async () => {
-    const fixture = await createFixture();
-    const root = fixture.nativeElement as HTMLElement;
-    const marketInput = root.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
-    marketInput.value = 'NOTAREALMARKET';
-    marketInput.dispatchEvent(new Event('input'));
-    marketInput.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(root.querySelector('.order-panel h2')?.textContent, 'Unlisted text must not replace the exchange-selected market').toContain('XAGUSDT');
-    http.expectNone(BASE + '/workspace?symbol=NOTAREALMARKET');
+  it('disables market selection when the live catalog is unavailable', async () => {
+    const snapshot = {
+      ...workspace,
+      data: { ...workspace.data, markets: { ok: false, data: [] } },
+    };
+    const fixture = await createFixture(snapshot);
+    const marketSelect = fixture.nativeElement.querySelector(
+      '.market-selector select[aria-label="Select trading market"]',
+    ) as HTMLSelectElement;
+
+    expect(marketSelect.disabled).toBe(true);
+    expect(marketSelect.options.length).toBe(0);
   });
 
   it('places broker and market configuration in a left sidebar beside the trading workspace', async () => {
@@ -306,20 +307,30 @@ describe('TradingComponent', () => {
     ).toContain('Broker');
     expect(
       sidebar!.textContent,
-      'Market type and symbol selection must stay beside the broker selector',
+      'Market type must stay beside the broker selector',
     ).toContain('Market type');
     expect(
       sidebar!.textContent,
-      'The active market selector must remain in the configuration sidebar',
-    ).toContain('Market / Symbol');
+      'Market selection belongs in the manual order panel, not the configuration sidebar',
+    ).not.toContain('Market / Symbol');
     expect(
       sidebar!.querySelectorAll('select').length,
-      'Broker and market type must remain native configuration selectors beside the searchable market input',
+      'Only broker and market type selectors belong in the configuration sidebar',
     ).toBe(2);
     expect(
-      sidebar!.querySelector('input[list="trading-market-options"]'),
-      'The available market must be selectable through a searchable input',
+      workspacePanel!.querySelector('.market-selector select'),
+      'The non-editable market dropdown must be inside the manual order panel',
     ).not.toBeNull();
+    const orderPanel = workspacePanel!.querySelector('.order-panel')!;
+    const marketSelector = orderPanel.querySelector('.market-selector')!;
+    const buySell = orderPanel.querySelector('.segmented')!;
+    const quantity = Array.from(orderPanel.querySelectorAll('label')).find((label) => label.textContent?.includes('Quantity'))!;
+    const price = Array.from(orderPanel.querySelectorAll('label')).find((label) => label.textContent?.includes('Limit price'))!;
+    const timeInForce = Array.from(orderPanel.querySelectorAll('label')).find((label) => label.textContent?.includes('Time in force'))!;
+    expect(buySell.compareDocumentPosition(marketSelector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(quantity.compareDocumentPosition(marketSelector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(price.compareDocumentPosition(marketSelector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(timeInForce.compareDocumentPosition(marketSelector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
       sidebar!.querySelector('select')?.value,
       'The broker selector must remain interactive inside the configuration sidebar',
