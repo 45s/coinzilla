@@ -114,8 +114,10 @@ function createLprCoverageDependencies({
   getCurrentPosition,
   setPosition,
   includeSellPlan = true,
+  initialState,
 } = {}) {
   return {
+    ...(initialState ? { initialState } : {}),
     getLegacyPositionReducerMarketMetadata: () => ({
       market: {
         id: "market-ada",
@@ -174,6 +176,7 @@ function createLprCoverageHarness({
   onRefresh,
   onReconcile,
   includeSellPlan = true,
+  useInitialStateRegistry = false,
 } = {}) {
   let currentPosition = position
   const refreshCalls = []
@@ -193,6 +196,7 @@ function createLprCoverageHarness({
       currentPosition = value
     },
     includeSellPlan,
+    ...(useInitialStateRegistry ? { initialState: { orderRegistry: state.registry } } : {}),
   })
   const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
     dependencies,
@@ -261,6 +265,20 @@ nodeTest("accepts the canonical AccountSnapshot returned by the runtime snapshot
 
   assert.equal(result.ok, true, "A canonical AccountSnapshot is a successful account refresh even without an { ok: true } envelope.")
   assert.equal(result.data.covered, true, "The resting Recovery SELL must still satisfy the canonical LPR plan.")
+})
+
+nodeTest("uses the canonical runtime order registry when the shutdown participant supplies no state", async () => {
+  const harness = createLprCoverageHarness({
+    useInitialStateRegistry: true,
+  })
+
+  const result = await harness.workflow.audit({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.symbols[0].clientOrderId, "lpr-sell")
+  assert.equal(harness.refreshCalls.length, 1)
 })
 
 nodeTest("fails closed when an active LPR SELL has no Recovery SELL purpose", async () => {
