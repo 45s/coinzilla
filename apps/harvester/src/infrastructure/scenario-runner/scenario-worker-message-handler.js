@@ -11,7 +11,7 @@ export function createScenarioWorkerMessageHandler({ dispatch, send, disconnect 
     }
     activeExecution = execution
     try {
-      send({
+      await send({
         type: "started",
         runId: request.runId,
       })
@@ -22,27 +22,31 @@ export function createScenarioWorkerMessageHandler({ dispatch, send, disconnect 
       if (controller.signal.aborted) {
         throw new Error("Scenario worker was cancelled")
       }
-      send({
+      await send({
         runId: request.runId,
         ok: true,
         output,
       })
     } catch (error) {
-      send({
-        runId: request.runId,
-        ok: false,
-        error: error instanceof Error ? error.message : "Scenario worker failed",
-        ...(typeof error?.name === "string" && error.name !== "Error"
-          ? { errorName: error.name }
-          : {}),
-        ...(typeof error?.code === "string" ? { errorCode: error.code } : {}),
-        ...(typeof error?.operation === "string" ? { errorOperation: error.operation } : {}),
-      })
+      try {
+        await send({
+          runId: request.runId,
+          ok: false,
+          error: error instanceof Error ? error.message : "Scenario worker failed",
+          ...(typeof error?.name === "string" && error.name !== "Error"
+            ? { errorName: error.name }
+            : {}),
+          ...(typeof error?.code === "string" ? { errorCode: error.code } : {}),
+          ...(typeof error?.operation === "string" ? { errorOperation: error.operation } : {}),
+        })
+      } catch {
+        // A failed IPC transport must not become an unhandled worker rejection.
+      }
     } finally {
       if (activeExecution === execution) {
         activeExecution = null
       }
-      disconnect?.()
+      await disconnect?.()
     }
   }
   return function handleMessage(message) {
