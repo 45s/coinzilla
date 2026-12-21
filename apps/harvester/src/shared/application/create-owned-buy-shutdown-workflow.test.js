@@ -38,7 +38,10 @@ function createHarness({
     cancelOwnedBuyOrdersForShutdown,
     reconcileOwnedOrders,
   })
-  return { state, workflow }
+  return {
+    state,
+    workflow,
+  }
 }
 
 const coinGrabberOwner = {
@@ -48,9 +51,18 @@ const coinGrabberOwner = {
 test("reconciles only non-terminal owned BUYs for the requested market and strategy", async () => {
   const orders = [
     createOrder({ clientOrderId: "buy-target" }),
-    createOrder({ clientOrderId: "buy-other-market", symbol: "DOGEUSDT" }),
-    createOrder({ clientOrderId: "buy-terminal", status: "FILLED" }),
-    createOrder({ clientOrderId: "sell-active", side: "SELL" }),
+    createOrder({
+      clientOrderId: "buy-other-market",
+      symbol: "DOGEUSDT",
+    }),
+    createOrder({
+      clientOrderId: "buy-terminal",
+      status: "FILLED",
+    }),
+    createOrder({
+      clientOrderId: "sell-active",
+      side: "SELL",
+    }),
     createOrder({ clientOrderId: "buy-unowned" }),
     createOrder({ clientOrderId: "buy-other-owner" }),
   ]
@@ -98,8 +110,14 @@ test("does not reconcile owned BUYs before the runtime enters stopping state", a
 
 test("returns successfully when no active owned BUY remains to reconcile or cancel", async () => {
   const orders = [
-    createOrder({ clientOrderId: "terminal", status: "FILLED" }),
-    createOrder({ clientOrderId: "sell", side: "SELL" }),
+    createOrder({
+      clientOrderId: "terminal",
+      status: "FILLED",
+    }),
+    createOrder({
+      clientOrderId: "sell",
+      side: "SELL",
+    }),
     createOrder({ clientOrderId: "unowned" }),
   ]
   const harness = createHarness({
@@ -124,7 +142,9 @@ test("retries a failed BUY cancellation only after recovery-mode reconciliation"
   const calls = []
   const harness = createHarness({
     orders: [order],
-    owners: { "buy-1": coinGrabberOwner },
+    owners: {
+      "buy-1": coinGrabberOwner,
+    },
     cancelOwnedBuyOrdersForShutdown: async (input) => {
       calls.push(["cancel", input])
       return { ok: false, errors: [new Error("cancel acknowledgement missing")] }
