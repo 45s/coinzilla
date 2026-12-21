@@ -196,7 +196,7 @@ function isSafeDiagnosticStack(value) {
   return typeof value === "string" &&
     value.length > 0 &&
     value.length <= 2048 &&
-    /^[A-Za-z0-9 _.,:;'"()\/\\<>@+\-\n]+$/.test(value) &&
+    /^[A-Za-z0-9 _.,:;'"()/\\<>@+\-\n]+$/.test(value) &&
     !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
 }
 
