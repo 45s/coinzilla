@@ -15,11 +15,20 @@ function assertBuyMarketAndSizing({ input } = {}) {
     "The production BUY trace must expose market price and configured sizing.")
 }
 
-function assertBuyMarketRules({ input } = {}) {
-  assert.ok(input?.marketMetadata?.marketId && input?.tradingRules?.constraints?.length > 0,
-    "The production BUY trace must expose market identity and normalized exchange rules.")
-  assert.ok(input?.pairConfig?.externalOrdersPolicy && input?.supportedOrderTypes?.length > 0,
-    "The production BUY trace must expose the pair's external-order policy and supported order types.")
+function assertBuyMarketRules({ input, expectedBranch } = {}) {
+  assert.ok(input?.marketMetadata && typeof input.tradingRulesValid === "boolean" &&
+    Number.isInteger(input.tradingRuleCount),
+  "The production BUY trace must expose market metadata and exchange-rule validity, including missing data.")
+  assert.ok(typeof input.supportedOrderTypesValid === "boolean" &&
+    Number.isInteger(input.supportedOrderTypeCount) &&
+    typeof input.pairConfig?.externalOrdersPolicyConfigured === "boolean",
+  "The production BUY trace must expose whether supported order types and external-order policy were configured.")
+  if (expectedBranch === "ELIGIBLE_BUY") {
+    assert.ok(input.marketMetadata.marketId && input.tradingRulesValid &&
+      input.tradingRuleCount > 0 && input.supportedOrderTypesValid &&
+      input.supportedOrderTypeCount > 0,
+    "An eligible BUY must have canonical market identity and complete exchange rules.")
+  }
 }
 
 function assertBuyPositionContext({ input } = {}) {
@@ -34,9 +43,9 @@ function assertBuyReadiness({ input } = {}) {
     "The production BUY trace must expose every readiness gate.")
 }
 
-function assertLprBuyPolicyInputValues({ input } = {}) {
+function assertLprBuyPolicyInputValues({ input, expectedBranch } = {}) {
   assertBuyMarketAndSizing({ input })
-  assertBuyMarketRules({ input })
+  assertBuyMarketRules({ input, expectedBranch })
   assertBuyPositionContext({ input })
   assertBuyReadiness({ input })
 }
@@ -78,6 +87,7 @@ export function assertLprBuyPolicyInput({
     record.message === "LPR_ORDER_TRACE buy_decision.input")
   assertLprBuyPolicyInputValues({
     input,
+    expectedBranch,
   })
   assertLprBuyPolicyExpectedOutcome({
     records,
