@@ -23,4 +23,15 @@ test("RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production 
     result.output.assertions.length > 0 && result.output.assertions.every(({ passed }) => passed),
     "Every independent production runtime assertion must pass.",
   )
+
+  const diagnostics = result.output.trace.find((step) => step.id === "diagnostics-1")?.outputs ?? []
+  assert.ok(diagnostics.length > 0,
+    "The production no-action scenario must expose the LPR decision diagnostics.")
+  assert.ok(diagnostics.every((record) => record.level === "warn"),
+    "DEBUG_LPR_SELL_ORDER=enabled must make all bounded LPR traces terminal-visible at WARN.")
+  assert.ok(diagnostics.some((record) =>
+    record.message === "LPR_ORDER_TRACE buy_decision.output" &&
+    record.buyDecision?.outcome === "WAIT" &&
+    record.buyDecision?.reasonCode === "RECONCILIATION_INCOMPLETE"),
+  "The visible BUY decision trace must explain the exact reconciliation blocker.")
 })
