@@ -152,9 +152,11 @@ test("wires DEBUG_LPR_SELL_ORDER to the production LPR diagnostic logger", () =>
   })
 
   assert.equal(debugRecords.length, 0)
-  assert.equal(warningRecords.length, 1)
-  assert.equal(warningRecords[0].strategyId, "legacy-position-reducer")
-  assert.equal(warningRecords[0].symbol, "ADAUSDT")
+  assert.equal(warningRecords.length, 2)
+  assert.equal(warningRecords[0].message, "LPR_ORDER_TRACE diagnostics.configuration")
+  assert.equal(warningRecords[0].outcome, "ENABLED")
+  assert.equal(warningRecords[1].strategyId, "legacy-position-reducer")
+  assert.equal(warningRecords[1].symbol, "ADAUSDT")
 })
 
 test("keeps LPR diagnostic traces at DEBUG when DEBUG_LPR_SELL_ORDER is not enabled", () => {
@@ -176,6 +178,8 @@ test("keeps LPR diagnostic traces at DEBUG when DEBUG_LPR_SELL_ORDER is not enab
     symbol: "ADAUSDT",
   })
 
-  assert.equal(debugRecords.length, 1)
+  assert.equal(debugRecords.length, 2)
+  assert.equal(debugRecords[0].message, "LPR_ORDER_TRACE diagnostics.configuration")
+  assert.equal(debugRecords[0].outcome, "DISABLED")
   assert.equal(warningRecords.length, 0)
 })
