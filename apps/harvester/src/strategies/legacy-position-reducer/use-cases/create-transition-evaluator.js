@@ -354,7 +354,12 @@ function getAuthorizationReasonCode({ authorization } = {}) {
     null
 }
 
-function traceAuthorizationInput({ logger, input, action, lifecycleDecision }) {
+function traceAuthorizationInput({
+    logger,
+    input,
+    action,
+    lifecycleDecision,
+  }) {
   logger?.warn?.({
     message: "LPR_ORDER_TRACE authorization.input",
     symbol: input.symbol,
@@ -363,7 +368,11 @@ function traceAuthorizationInput({ logger, input, action, lifecycleDecision }) {
   })
 }
 
-function traceAuthorizationOutput({ logger, input, authorization }) {
+function traceAuthorizationOutput({
+    logger,
+    input,
+    authorization,
+  }) {
   logger?.warn?.({
     message: "LPR_ORDER_TRACE authorization.output",
     symbol: input.symbol,
@@ -372,7 +381,11 @@ function traceAuthorizationOutput({ logger, input, authorization }) {
   })
 }
 
-function traceSubmissionInvoke({ logger, input, action }) {
+function traceSubmissionInvoke({
+    logger,
+    input,
+    action,
+  }) {
   logger?.warn?.({
     message: "LPR_ORDER_TRACE submission.invoke",
     symbol: input.symbol,
@@ -380,8 +393,13 @@ function traceSubmissionInvoke({ logger, input, action }) {
   })
 }
 
-function traceSubmissionResult({ logger, input, action, submission }) {
-  logger?.warn?.({
+function traceSubmissionResult({
+    logger,
+    input,
+    action,
+    submission,
+  }) {
+  logger?.debug?.({
     message: "LPR_ORDER_TRACE submission.result",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
