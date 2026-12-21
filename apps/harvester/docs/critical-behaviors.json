@@ -4801,7 +4801,8 @@
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
         "src/strategies/legacy-position-reducer/index.js",
         "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.js",
-        "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-data.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.js",
         "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.js"
       ],
       "integrationRequired": true,
@@ -4905,6 +4906,36 @@
           "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-external-order-block-001-production-lpr-honors-its-pair-policy/execution.test.js",
           "name": "RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production LPR no-action decision through HSR",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.test.js",
+          "name": "captures raw snapshot input before validation with every readiness gate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.test.js",
+          "name": "keeps malformed recovery inventory visible without changing fail-closed behavior",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.test.js",
+          "name": "captures complete BUY and SELL policy inputs",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.test.js",
+          "name": "returns a typed failed authorization result for malformed authorizer output",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
+          "name": "logs the complete LPR BUY input and branch output",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
+          "name": "logs the original transition error identity, message and stack",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
