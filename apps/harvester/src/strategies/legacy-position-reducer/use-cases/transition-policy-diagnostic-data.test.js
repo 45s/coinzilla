@@ -182,9 +182,18 @@ test("captures action, intent, decision and nested policy failure diagnostics", 
   })
   const decision = createPolicyDecisionDiagnostic({
     decision: {
-      decision: { outcome: "SUBMIT", reasonCode: "ELIGIBLE" },
-      orderIntent: { side: "BUY", quantity: "5" },
-      action: { side: "BUY", quantity: "5" },
+      decision: {
+        outcome: "SUBMIT",
+        reasonCode: "ELIGIBLE",
+      },
+      orderIntent: {
+        side: "BUY",
+        quantity: "5",
+      },
+      action: {
+        side: "BUY",
+        quantity: "5",
+      },
     },
   })
   const failure = createPolicyFailureDiagnostic({
@@ -247,7 +256,10 @@ test("captures authorization and submission results without raw broker payloads"
   const authorization = createAuthorizationDiagnostic({
     authorization: {
       ok: true,
-      data: { allowed: true, reasonCode: "AUTHORIZED" },
+      data: {
+        allowed: true,
+        reasonCode: "AUTHORIZED",
+      },
       errors: [],
     },
   })
@@ -260,7 +272,10 @@ test("captures authorization and submission results without raw broker payloads"
         order: {
           clientOrderId: "lpr-buy-1",
           brokerOrderId: "exchange-1",
-          market: { symbol: "ZROUSDT", id: "binance:ZROUSDT" },
+          market: {
+            symbol: "ZROUSDT",
+            id: "binance:ZROUSDT",
+          },
           side: "BUY",
           status: "NEW",
         },
@@ -270,9 +285,15 @@ test("captures authorization and submission results without raw broker payloads"
   const order = createSubmittedOrderDiagnostic({
     order: {
       clientOrderId: "lpr-sell-1",
-      market: { symbol: "ZROUSDT", id: "binance:ZROUSDT" },
+      market: {
+        symbol: "ZROUSDT",
+        id: "binance:ZROUSDT",
+      },
       side: "SELL",
-      ownership: { strategyId: "legacy-position-reducer", cycleId: "cycle-1" },
+      ownership: {
+        strategyId: "legacy-position-reducer",
+        cycleId: "cycle-1",
+      },
     },
   })
 
@@ -289,14 +310,25 @@ test("captures authorization and submission results without raw broker payloads"
 })
 
 test("resolves authorization success, denial and exact failure reason precedence", () => {
-  const denied = { ok: false, errors: [{ code: "DENIED" }] }
+  const denied = {
+    ok: false,
+    errors: [{ code: "DENIED" }],
+  }
 
   assert.equal(getAuthorizationFailure({
-    authorization: { ok: true, data: { allowed: true } },
+    authorization: {
+      ok: true,
+      data: { allowed: true },
+    },
   }), null)
   assert.equal(getAuthorizationFailure({ authorization: denied }), denied)
   assert.equal(getAuthorizationReasonCode({
-    authorization: { data: { reason: "FIRST", reasonCode: "SECOND" } },
+    authorization: {
+      data: {
+        reason: "FIRST",
+        reasonCode: "SECOND",
+      },
+    },
   }), "FIRST")
   assert.equal(getAuthorizationReasonCode({
     authorization: { errors: [{ code: "FALLBACK" }] },
