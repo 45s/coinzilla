@@ -190,11 +190,7 @@ function createSubmitter({
     canSubmit,
     debugLprSellOrder,
   })
-  return {
-    submit,
-    workflow,
-    durableFacts,
-  }
+  return { submit, workflow, durableFacts }
 }
 
 function createAction({ side = "BUY" } = {}) {
