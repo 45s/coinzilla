@@ -55,8 +55,26 @@ function assertPositiveDecimal({ value, field }) {
   }
 }
 
+class LegacyPositionReducerBuyPolicyTradingRulesUnavailableError extends TypeError {
+  constructor({ ruleType } = {}) {
+    super(
+      `Legacy Position Reducer BUY policy cannot evaluate ${ruleType}: normalized tradingRules.constraints must be an array`,
+    )
+    this.name = "LegacyPositionReducerBuyPolicyTradingRulesUnavailableError"
+    this.code = "HARVESTER_LPR_BUY_POLICY_TRADING_RULES_UNAVAILABLE"
+    this.operation = "evaluate-buy-decision.getRuleAmount"
+    this.ruleType = ruleType
+  }
+}
+
 function getRuleAmount({ marketMetadata, type, required = true }) {
-  const matches = marketMetadata.tradingRules.constraints.filter((rule) => rule.type === type)
+  const constraints = marketMetadata?.tradingRules?.constraints
+  if (!Array.isArray(constraints)) {
+    throw new LegacyPositionReducerBuyPolicyTradingRulesUnavailableError({
+      ruleType: type,
+    })
+  }
+  const matches = constraints.filter((rule) => rule.type === type)
   if (matches.length > 1) {
     throw new Error(`Exchange trading rule is ambiguous: ${type}`)
   }
