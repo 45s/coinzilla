@@ -18,13 +18,14 @@ function emitTrace({ logger, method, args, enabled }) {
       !record.message.startsWith(LPR_TRACE_MESSAGE_PREFIX)) {
     return logger?.[method]?.(...args)
   }
-  const level = method === "error"
-    ? "error"
-    : method === "info"
-      ? "info"
-      : enabled === true
-        ? "warn"
-        : "debug"
+  let level = "debug"
+  if (method === "error") {
+    level = "error"
+  } else if (method === "info") {
+    level = "info"
+  } else if (enabled === true) {
+    level = "warn"
+  }
   emitSafeOrderDiagnostic({
     logger,
     record: {
