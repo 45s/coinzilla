@@ -492,3 +492,29 @@ test("supports account-wide open-order reads without symbol options", async () =
 })
 
 
+
+
+test("preserves an explicitly unknown broker exception without provider-specific reclassification", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const unknownError = Object.assign(new Error("Order submission outcome is unknown"), {
+    code: -1013,
+    outcomeUnknown: true,
+  })
+  client.createOrder = async () => {
+    throw unknownError
+  }
+
+  await assert.rejects(
+    () => broker.placeOrder({
+      order: {
+        symbol: "BTCUSDT",
+        type: "LIMIT",
+      },
+    }),
+    (error) => error === unknownError,
+  )
+})
