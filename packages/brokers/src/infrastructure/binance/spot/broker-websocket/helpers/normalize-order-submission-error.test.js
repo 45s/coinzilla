@@ -45,6 +45,10 @@ test("preserves unknown filter outcomes and unrelated provider errors unchanged"
   const unrelated = Object.assign(new Error("Invalid request"), {
     code: -1013,
   })
+  const ambiguousHttpError = Object.assign(new Error("Filter failure: PERCENT_PRICE_BY_SIDE"), {
+    code: -1013,
+    status: 503,
+  })
 
   assert.equal(normalizeBinanceOrderSubmissionError({
     error: unknown,
@@ -61,6 +65,11 @@ test("preserves unknown filter outcomes and unrelated provider errors unchanged"
     order: { symbol: "BTCUSDT" },
     requestDispatched: false,
   }), unrelated)
+  assert.equal(normalizeBinanceOrderSubmissionError({
+    error: ambiguousHttpError,
+    order: { symbol: "BTCUSDT" },
+    requestDispatched: true,
+  }), ambiguousHttpError)
 })
 
 test("does not map post-only-shaped errors for other order types", () => {
