@@ -66,10 +66,27 @@ describe('TradingComponent', () => {
     const fixture = await createFixture();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-    expect(text).toContain('live exchange environment');
+    expect(text).not.toContain('exchange environment');
+    expect(text).not.toContain('ORDER ENTRY LOCKED');
     expect(text).toContain('XAGUSDT futures');
     expect(text).toContain('RECONCILED');
     expect(text).toContain('Bitunix');
+  });
+
+  it('defaults every new manual order to LIMIT and always exposes market selection', async () => {
+    const fixture = await createFixture();
+    const root = fixture.nativeElement as HTMLElement;
+    const orderType = Array.from(root.querySelectorAll('label'))
+      .find((label) => label.textContent?.includes('Order type'))
+      ?.querySelector('select') as HTMLSelectElement;
+    const marketSelector = Array.from(root.querySelectorAll('label'))
+      .find((label) => label.textContent?.includes('Market / Symbol'))
+      ?.querySelector('select') as HTMLSelectElement;
+
+    expect(orderType.value).toBe('LIMIT');
+    expect(marketSelector).toBeTruthy();
+    expect(marketSelector.value).toBe('XAGUSDT');
+    expect(root.querySelector('.warning')).toBeNull();
   });
 
   it('requires operator review and explicit confirmation before submission', async () => {
@@ -79,6 +96,9 @@ describe('TradingComponent', () => {
     ) as HTMLInputElement;
     quantity.value = '1';
     quantity.dispatchEvent(new Event('input'));
+    const price = fixture.nativeElement.querySelectorAll('input[inputmode="decimal"]')[1] as HTMLInputElement;
+    price.value = '25.50';
+    price.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(fixture.componentInstance.canReviewOrder()).toBe(true);
 
@@ -98,6 +118,9 @@ describe('TradingComponent', () => {
     ) as HTMLInputElement;
     quantity.value = '1.25';
     quantity.dispatchEvent(new Event('input'));
+    const price = fixture.nativeElement.querySelectorAll('input[inputmode="decimal"]')[1] as HTMLInputElement;
+    price.value = '25.50';
+    price.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     const review = findButton(fixture.nativeElement as HTMLElement, 'Review live order');
@@ -203,6 +226,9 @@ describe('TradingComponent', () => {
     ) as HTMLInputElement;
     quantity.value = '0.5';
     quantity.dispatchEvent(new Event('input'));
+    const price = fixture.nativeElement.querySelectorAll('input[inputmode="decimal"]')[1] as HTMLInputElement;
+    price.value = '25.50';
+    price.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     findButton(fixture.nativeElement as HTMLElement, 'Review live order').click();
     fixture.detectChanges();
