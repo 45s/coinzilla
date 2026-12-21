@@ -101,6 +101,11 @@ function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
     logger: strategyLogger,
     enabled: debugLprSellOrder,
   })
+  startup.legacyPositionReducerLogger?.debug?.({
+    message: "LPR_ORDER_TRACE diagnostics.configuration",
+    stage: "STARTUP",
+    outcome: debugLprSellOrder ? "ENABLED" : "DISABLED",
+  })
 }
 
 export function createHarvesterPortfolioContext({ startup } = {}) {
