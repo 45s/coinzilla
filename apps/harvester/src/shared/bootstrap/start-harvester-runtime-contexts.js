@@ -223,6 +223,8 @@ function createHarvesterTradingEngineOptions({ startup, portfolio, resources, fr
       getAdditionalTrackedBaseQuantity: portfolio.getAdditionalTrackedBaseQuantity,
       getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
       legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
+      legacyPositionReducerLogger: startup.legacyPositionReducerLogger,
+      debugLprSellOrder: startup.debugLprSellOrder === true,
       aggressivePairs: GC_AGGRESSIVE_CONFIG.enabled === true ? GC_AGGRESSIVE_CONFIG.pairs : {},
       aggressiveAcceptanceComplete: GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
       getAggressiveGridState: portfolio.getAggressiveGridState,
