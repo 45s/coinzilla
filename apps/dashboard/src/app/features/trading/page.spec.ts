@@ -283,7 +283,9 @@ describe('TradingComponent', () => {
     ) as HTMLSelectElement;
 
     expect(marketSelect.disabled).toBe(true);
-    expect(marketSelect.options.length).toBe(0);
+    expect(Array.from(marketSelect.options).map((option) => option.value)).toEqual(['']);
+    expect(marketSelect.options[0].disabled).toBe(true);
+    expect(marketSelect.options[0].textContent).toContain('No markets available');
   });
 
   it('keeps every position setting with broker selection in the configuration sidebar', async () => {
