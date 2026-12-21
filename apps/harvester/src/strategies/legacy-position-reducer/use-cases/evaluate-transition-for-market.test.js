@@ -388,6 +388,8 @@ nodeTest("promotes correlated LPR route and no-action decision traces to WARN wh
           decision: {
             outcome: "WAIT",
             reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+            side: "BUY",
+            purpose: "RECOVERY",
           },
         },
       }),
@@ -408,8 +410,6 @@ nodeTest("promotes correlated LPR route and no-action decision traces to WARN wh
     record.message === "LPR_ORDER_TRACE evaluation.completed")
   assert.equal(completed.outcome, "WAIT")
   assert.equal(completed.reasonCode, "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED")
-  assert.deepEqual(completed.decision, {
-    outcome: "WAIT",
-    code: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
-  })
+  assert.equal(completed.side, "BUY")
+  assert.equal(completed.purpose, "RECOVERY")
 })
