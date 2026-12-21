@@ -380,12 +380,8 @@ function getSellDecisionBranch({ sellDecision } = {}) {
   return "SELL_NO_ACTION"
 }
 
-function getBuyDecisionBranch({ buyDecision } = {}) {
-  const { decision = {}, failure } = buyDecision ?? {}
-  if (failure) {
-    return "POLICY_FAILURE"
-  }
-  switch (decision.reasonCode) {
+function getBuyDecisionReasonBranch({ reasonCode } = {}) {
+  switch (reasonCode) {
     case "RECONCILIATION_INCOMPLETE":
       return "RECONCILIATION_GATE"
     case "STRATEGY_STOPPED":
@@ -402,9 +398,12 @@ function getBuyDecisionBranch({ buyDecision } = {}) {
     case "CYCLE_UNRESOLVED":
       return "CYCLE_LIFECYCLE_BLOCK"
     default:
-      break
+      return undefined
   }
-  switch (decision.outcome) {
+}
+
+function getBuyDecisionOutcomeBranch({ outcome } = {}) {
+  switch (outcome) {
     case "SUBMIT":
       return "ELIGIBLE_BUY"
     case "RECONCILE":
@@ -418,6 +417,17 @@ function getBuyDecisionBranch({ buyDecision } = {}) {
   }
 }
 
+function getBuyDecisionBranch({ buyDecision } = {}) {
+  const { decision = {}, failure } = buyDecision ?? {}
+  if (failure) {
+    return "POLICY_FAILURE"
+  }
+  return getBuyDecisionReasonBranch({
+    reasonCode: decision.reasonCode,
+  }) ?? getBuyDecisionOutcomeBranch({
+    outcome: decision.outcome,
+  })
+}
 function createDiagnosticErrorCodes({ errors } = {}) {
   return Array.isArray(errors)
     ? errors.map((error) => error?.code ?? error?.name ?? "UNKNOWN")
