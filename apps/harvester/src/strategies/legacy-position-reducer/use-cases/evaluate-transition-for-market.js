@@ -80,7 +80,7 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
 }
 
 function createLegacyPositionReducerFailureDiagnostic({ error } = {}) {
-  const cause = error?.cause
+  const { cause } = error ?? {}
   return {
     name: error?.name,
     code: error?.code,
