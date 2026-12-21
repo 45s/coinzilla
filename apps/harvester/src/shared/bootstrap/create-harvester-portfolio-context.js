@@ -91,12 +91,10 @@ function attachPortfolioWorkflowApi({ context } = {}) {
 function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
   const promoteLprSellOrderTraceToWarn = startup.env?.DEBUG_LPR_SELL_ORDER === "enabled"
   startup.promoteLprSellOrderTraceToWarn = promoteLprSellOrderTraceToWarn
-  const strategyLogger = startup.logger
-    ? createStrategyLogger({
-      logger: startup.logger,
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    })
-    : startup.logger
+  const strategyLogger = createStrategyLogger({
+    logger: startup.logger,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
   startup.legacyPositionReducerLogger = createLprOrderTraceLogger({
     logger: strategyLogger,
     enabled: promoteLprSellOrderTraceToWarn,
