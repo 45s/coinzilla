@@ -301,3 +301,61 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
   assert.equal(completed.submitted, false)
   assert.equal(completed.deferred, true)
 })
+
+nodeTest("classifies broker rejection and authorization denial outcomes in LPR diagnostics", async () => {
+  for (const [data, expectedOutcome] of [
+    [{ rejected: true }, "BROKER_REJECTED"],
+    [{ allowed: false }, "AUTHORIZATION_DENIED"],
+  ]) {
+    const loggerCalls = []
+    const result = await evaluateLegacyPositionReducerTransitionForMarket({
+      dependencies: {
+        legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+        legacyPositionReducerLogger: {
+          debug: (event) => loggerCalls.push(event),
+        },
+        evaluateLegacyPositionReducerTransition: async () => ({
+          ok: true,
+          data,
+        }),
+      },
+      options: { symbol: "ADAUSDT" },
+      conservativeResult: {
+        ok: true,
+        data: {},
+      },
+    })
+
+    const completed = loggerCalls.find((event) =>
+      event.message === "Harvester Legacy Position Reducer evaluation completed")
+    assert.equal(result.ok, true)
+    assert.equal(completed.outcome, expectedOutcome)
+  }
+})
+
+nodeTest("preserves a failed Conservative result when LPR evaluation also succeeds", async () => {
+  let lprEvaluationCalls = 0
+  const conservativeResult = {
+    ok: false,
+    errors: [{ message: "Conservative transition failed" }],
+  }
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      evaluateLegacyPositionReducerTransition: async () => {
+        lprEvaluationCalls += 1
+        return {
+          ok: true,
+          data: { submitted: false },
+        }
+      },
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult,
+  })
+
+  assert.equal(lprEvaluationCalls, 1)
+  assert.equal(result, conservativeResult,
+    "LPR result combination must not hide a failed Conservative transition.")
+})
+
