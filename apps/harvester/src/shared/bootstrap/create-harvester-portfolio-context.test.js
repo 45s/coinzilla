@@ -142,6 +142,7 @@ test("wires DEBUG_LPR_SELL_ORDER to the production LPR diagnostic logger", () =>
   })
 
   assert.equal(startup.debugLprSellOrder, true)
+  assert.equal(startup.promoteLprSellOrderTraceToWarn, true)
   startup.legacyPositionReducerLogger.debug({
     message: "LPR_ORDER_TRACE buy_decision.output",
     symbol: "ADAUSDT",
@@ -172,7 +173,8 @@ test("keeps LPR diagnostic traces at DEBUG when DEBUG_LPR_SELL_ORDER is not enab
     },
   })
 
-  assert.equal(startup.debugLprSellOrder, false)
+  assert.equal(startup.debugLprSellOrder, true)
+  assert.equal(startup.promoteLprSellOrderTraceToWarn, false)
   startup.legacyPositionReducerLogger.debug({
     message: "LPR_ORDER_TRACE buy_decision.output",
     symbol: "ADAUSDT",
