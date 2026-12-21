@@ -491,3 +491,33 @@ nodeTest("defaults Aggressive market configuration to an empty map when the shar
   )
   assert.equal(context.stopAggressiveMarket, workflow.stopAggressiveMarket)
 })
+
+
+nodeTest("proves LPR shutdown coverage immediately when no LPR markets are configured", () => {
+  const context = {
+    dependencies: {
+      getLegacyPositionReducerShutdownSymbols: () => [],
+    },
+  }
+
+  createShutdownSafetyOperations({ context })
+  const result = context.auditLegacyPositionReducerShutdownSellCoverage()
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.covered, true)
+  assert.deepEqual(result.data.symbols, [])
+})
+
+nodeTest("fails closed when LPR markets are configured without the shutdown coverage audit", () => {
+  const context = {
+    dependencies: {
+      getLegacyPositionReducerShutdownSymbols: () => ["ADAUSDT"],
+    },
+  }
+
+  createShutdownSafetyOperations({ context })
+  const result = context.auditLegacyPositionReducerShutdownSellCoverage()
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "RECOVERY_SELL_COVERAGE_UNVERIFIED")
+})
