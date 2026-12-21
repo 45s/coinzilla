@@ -161,6 +161,7 @@ describe("Trading Console application controller", () => {
     const fixture = createFixture()
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1.250")
+    fixture.controller.setPrice("25.50")
     fixture.controller.setSide("SELL")
     fixture.controller.reviewOrder()
 
@@ -175,11 +176,13 @@ describe("Trading Console application controller", () => {
       {
         symbol: "XAGUSDT",
         side: "SELL",
-        orderType: "MARKET",
+        orderType: "LIMIT",
         tradeSide: "OPEN",
         qty: "1.250",
         clientId: "cz-manual-order-1",
         reduceOnly: false,
+        price: "25.50",
+        effect: "GTC",
         confirmation: "PLACE LIVE ORDER",
       },
     )
