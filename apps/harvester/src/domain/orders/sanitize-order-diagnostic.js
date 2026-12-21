@@ -6,7 +6,7 @@ const MAX_ITEMS = 10
 const DECIMAL_FIELDS = new Set([
   "price", "quantity", "executedQuantity", "executedQuoteQuantity", "marketPrice",
   "targetPrice", "currentPrice", "minPrice", "expectedQuote", "expectedProfit",
-  "profit", "profitPercent", "spent", "quoteNetCashFlow", "averageBuyPrice",
+  "profit", "profitPercent", "notional", "spent", "quoteNetCashFlow", "averageBuyPrice",
   "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity",
   "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
   "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
