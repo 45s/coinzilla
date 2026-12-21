@@ -39,7 +39,7 @@ test("captures canonical LPR active-order identity and ownership", () => {
     "The active-order trace must preserve the canonical client correlation ID.")
   assert.equal(order.brokerOrderId, "exchange-1",
     "The active-order trace must preserve the exchange's canonical order ID.")
-  assert.equal(order.ownership.cycleId, undefined,
+  assert.equal(order.ownership, undefined,
     "Ownership fields must be emitted as explicit diagnostic fields, not nested payloads.")
   assert.equal(order.cycleId, "cycle-1",
     "The active-order trace must preserve the exact recovery cycle identity.")
