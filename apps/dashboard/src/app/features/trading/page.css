@@ -4,7 +4,10 @@
 
 .trading-page {
   display: grid;
-  gap: 16px;
+  width: 100%;
+  min-height: calc(100vh - 112px);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 14px;
   color: var(--text);
 }
 
@@ -60,7 +63,8 @@
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  min-height: 0;
+  grid-template-columns: minmax(260px, 20vw) minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }
@@ -77,7 +81,8 @@
 .configuration-panel {
   display: grid;
   align-content: start;
-  gap: 14px;
+  align-self: stretch;
+  gap: 18px;
 }
 
 .configuration-heading {
@@ -122,8 +127,10 @@
 .trading-content {
   display: grid;
   min-width: 0;
-  align-content: start;
-  gap: 14px;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-content: stretch;
+  gap: 12px;
 }
 
 .warning {
@@ -180,7 +187,8 @@ input {
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(320px, 1.15fr);
+  min-height: 420px;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(360px, 1.1fr);
   gap: 14px;
 }
 
@@ -317,8 +325,16 @@ button:disabled {
 }
 
 @media (max-width: 900px) {
+  .trading-page {
+    min-height: auto;
+  }
+
   .dashboard-grid {
     grid-template-columns: 1fr;
+  }
+
+  .trading-content {
+    grid-template-rows: auto auto auto;
   }
 
   .heading {
