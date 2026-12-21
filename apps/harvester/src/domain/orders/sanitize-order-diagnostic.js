@@ -422,6 +422,15 @@ function sanitizeSafeTokenArray({ value } = {}) {
   return safe.length ? safe : undefined
 }
 
+function sanitizeReadinessBlockerArray({ value } = {}) {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  return value
+    .slice(0, MAX_ITEMS)
+    .filter((item) => isSafeToken(item))
+}
+
 function sanitizeFailureOrResultEntry({ key, value }) {
   if (key === "failure") {
     const safe = sanitizeFailureFields({ value })
@@ -448,7 +457,7 @@ function sanitizeMarketAndOrderEntry({ key, value }) {
     return safe ? [[key, safe]] : []
   }
   if (key === "reconciliationBlockers" || key === "readinessBlockers") {
-    const safe = sanitizeSafeTokenArray({ value })
+    const safe = sanitizeReadinessBlockerArray({ value })
     return safe ? [[key, safe]] : []
   }
   if (key === "supportedOrderTypes") {
