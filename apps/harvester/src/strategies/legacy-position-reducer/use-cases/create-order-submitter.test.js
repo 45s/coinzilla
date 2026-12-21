@@ -135,7 +135,7 @@ function createMemoryOperationalStateStore() {
   }
 }
 
-function createSubmitterResult(submit, workflow, durableFacts) {
+function createSubmitterResult([submit, workflow, durableFacts]) {
   return {
     submit,
     workflow,
@@ -198,7 +198,7 @@ function createSubmitter({
     canSubmit,
     debugLprSellOrder,
   })
-  return createSubmitterResult(submit, workflow, durableFacts)
+  return createSubmitterResult([submit, workflow, durableFacts])
 }
 
 function createAction({ side = "BUY" } = {}) {
