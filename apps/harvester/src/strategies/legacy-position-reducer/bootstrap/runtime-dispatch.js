@@ -51,6 +51,12 @@ function assertRuntimeDispatchDependencies({
   }
 }
 
+export async function rejectShutdownPreviewSubmission() {
+  return toResult({
+    error: new Error("Shutdown SELL-plan preview cannot submit orders"),
+  })
+}
+
 function createRuntimeEvaluatorFactory({ dependencies, getMarketPriceFreshness }) {
   const {
     legacyPositionReducerWorkflow,
@@ -133,9 +139,7 @@ export function createLegacyPositionReducerRuntimeDispatch(dependencies = {}) {
       ...input,
       isStopping: input.isStopping ?? (() => false),
       hasBlockingOpenOrdersForSymbol: input.hasBlockingOpenOrdersForSymbol ?? (() => false),
-      submitLegacyPositionReducerOrder: async () => toResult({
-        error: new Error("Shutdown SELL-plan preview cannot submit orders"),
-      }),
+      submitLegacyPositionReducerOrder: rejectShutdownPreviewSubmission,
     })
     return evaluator.getSellPlan({
       ...runtimeInput,
