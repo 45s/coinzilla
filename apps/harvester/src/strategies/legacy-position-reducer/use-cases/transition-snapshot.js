@@ -122,6 +122,7 @@ export function createLegacyPositionReducerTransitionSnapshot({
     state,
     marketId: market.id,
     createCycleId,
+    externalOrdersPolicy: pairConfig.externalOrdersPolicy,
   })
   const recoveryPosition = createLegacyPositionReducerPositionSnapshot({
     state,
