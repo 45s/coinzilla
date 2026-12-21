@@ -196,7 +196,7 @@ describe('TradingComponent', () => {
     const fixture = await createFixture(snapshot);
     const marketLabel = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('label'),
-    ).find((label) => label.textContent?.includes('Futures market'));
+    ).find((label) => label.textContent?.includes('Market / Symbol'));
     const marketSelect = marketLabel?.querySelector('select') as HTMLSelectElement;
     marketSelect.value = 'BTCUSDT';
     marketSelect.dispatchEvent(new Event('change'));
@@ -272,11 +272,11 @@ describe('TradingComponent', () => {
     ).toContain('Broker');
     expect(
       sidebar!.textContent,
-      'Market type and Futures market selection must stay beside the broker selector',
+      'Market type and symbol selection must stay beside the broker selector',
     ).toContain('Market type');
     expect(
       sidebar!.textContent,
-      'The active Futures market selector must remain in the configuration sidebar',
+      'The active market selector must remain in the configuration sidebar',
     ).toContain('Futures market');
     expect(
       sidebar!.querySelectorAll('select').length,
