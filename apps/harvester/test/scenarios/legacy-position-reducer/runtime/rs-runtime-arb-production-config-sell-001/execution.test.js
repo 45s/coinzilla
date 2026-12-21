@@ -3,7 +3,7 @@ import test from "node:test"
 import { compareDecimal } from "@coinzilla/utils"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
-import { assertVisibleLprDecisionDiagnostics } from "../../../shared/assert-lpr-policy-diagnostics.js"
+import { assertVisibleLprDecisionDiagnostics } from "../../shared/assert-lpr-policy-diagnostics.js"
 
 function assertExecutionPassed({ execution, result }) {
   assert.equal(
