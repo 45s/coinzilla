@@ -137,6 +137,7 @@ const OBJECT_FIELDS = {
   error: ["name", "code"],
   readiness: ["strategyStopped", "buyAdmissionBlocked", "marketPaused", "reconciliationComplete"],
   stopState: ["status", "reasonCode"],
+  stopDecision: ["outcome", "reasonCode", "code", "explanation"],
   tradingRule: ["type", "status", "amount"],
   snapshot: [
     "marketId", "cycleState", "recoveryPosition", "activeOrderCount",
