@@ -112,12 +112,10 @@ function createEvaluator({
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
   logger,
-  debugLprSellOrder = process.env.DEBUG_LPR_SELL_ORDER === "enabled",
 } = {}) {
   return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => state,
     logger,
-    debugLprSellOrder,
     evaluateSellDecision: () => sellDecision,
     evaluateBuyDecision: () => buyDecision,
     submitOrder: async (input) => {
@@ -410,14 +408,11 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
 })
 
 
-test("emits visible LPR SELL decision and authorization warnings when tracing is enabled", async () => {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+test("always emits LPR SELL decision and authorization DEBUG traces", async () => {
   const warnings = []
-  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-  try {
     const evaluate = createEvaluator({
       logger: {
-        warn: (event) => warnings.push(event),
+        debug: (event) => warnings.push(event),
       },
     })
     const result = await evaluate({
@@ -432,24 +427,12 @@ test("emits visible LPR SELL decision and authorization warnings when tracing is
     assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.output"), "The trace should record the SELL policy result.")
     assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE authorization.input"), "The trace should record the authorization request.")
     assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE submission.invoke"), "The trace should record the submission boundary.")
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
-  }
 })
 
-test("does not emit LPR warning traces when tracing is disabled", async () => {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
-  const warnings = []
-  delete process.env.DEBUG_LPR_SELL_ORDER
-  try {
+test("emits LPR DEBUG traces without any legacy trace flag", async () => {
+  const debugRecords = []
     const evaluate = createEvaluator({
-      logger: {
-        warn: (event) => warnings.push(event),
-      },
+      logger: { debug: (event) => debugRecords.push(event) },
     })
     const result = await evaluate({
       symbol: marketPrice.symbol,
@@ -458,15 +441,9 @@ test("does not emit LPR warning traces when tracing is disabled", async () => {
       pairConfig: { minProfit: "0" },
     })
 
-    assert.equal(result.ok, true, "Disabling diagnostics must not change a successful SELL submission.")
-    assert.equal(warnings.length, 0, "Disabled LPR tracing must emit no warning records.")
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
-  }
+    assert.equal(result.ok, true, "Diagnostics must not change a successful LPR evaluation.")
+    assert.ok(debugRecords.some((event) => event.message === "LPR_ORDER_TRACE snapshot.output"),
+      "LPR snapshot and decision traces must not depend on the removed trace opt-in flag.")
 })
 
 
@@ -709,13 +686,10 @@ test("reports incomplete policy actions and failed snapshot reads without placin
 })
 
 test("traces a blocked SELL decision and preserves the policy result", async () => {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
   const warnings = []
-  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-  try {
     const evaluate = createEvaluator({
       sellDecision: createSellDecision({ outcome: "WAIT" }),
-      logger: { warn: (event) => warnings.push(event) },
+      logger: { debug: (event) => warnings.push(event) },
     })
     const result = await evaluate({
       symbol: marketPrice.symbol,
@@ -729,28 +703,18 @@ test("traces a blocked SELL decision and preserves the policy result", async () 
     const blockedDecision = warnings.find((event) =>
       event.message === "LPR_ORDER_TRACE sell_decision.blocked")
     assert.equal(blockedDecision.reason, "SELL_POLICY_RESULT",
-      "The warning trace must preserve the policy reason that blocked the SELL.")
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
-  }
+      "The DEBUG trace must preserve the policy reason that blocked the SELL.")
 })
 
 test("traces BUY fallback inputs, policy output and blocked decision when SELL admission is closed", async () => {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
   const warnings = []
-  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-  try {
     const evaluate = createEvaluator({
       state: {
         ...snapshot,
         sellAdmissionBlocked: true,
       },
       buyDecision: createBuyDecision({ outcome: "WAIT" }),
-      logger: { warn: (event) => warnings.push(event) },
+      logger: { debug: (event) => warnings.push(event) },
     })
     const result = await evaluate({
       symbol: marketPrice.symbol,
@@ -770,28 +734,17 @@ test("traces BUY fallback inputs, policy output and blocked decision when SELL a
       "The trace must record the BUY policy output.")
     assert.ok(messages.includes("LPR_ORDER_TRACE buy_decision.blocked"),
       "The trace must explain why the BUY policy did not submit an order.")
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
-  }
 })
 
 test("keeps enabled LPR traces bounded instead of logging full snapshots and callback payloads", async () => {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
   const warnings = []
   const privateDiagnosticSentinel = "must-not-be-logged"
-  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-  try {
     const evaluate = createLegacyPositionReducerTransitionEvaluator({
       getSnapshot: async () => ({
         ...snapshot,
         accountSnapshot: { privateDiagnosticSentinel },
       }),
-      logger: { warn: (event) => warnings.push(event) },
-      debugLprSellOrder: true,
+      logger: { debug: (event) => warnings.push(event) },
       authorizeAction: async () => ({
         ok: true,
         data: {
@@ -819,7 +772,7 @@ test("keeps enabled LPR traces bounded instead of logging full snapshots and cal
     assert.equal(result.ok, true,
       "Diagnostic projection must not change an authorized successful SELL submission.")
     assert.equal(serializedWarnings.includes(privateDiagnosticSentinel), false,
-      "LPR warning traces must not serialize arbitrary snapshot or callback payload fields.")
+      "LPR DEBUG traces must not serialize arbitrary snapshot or callback payload fields.")
     const snapshotTrace = warnings.find((event) =>
       event.message === "LPR_ORDER_TRACE snapshot.output")
     assert.equal(Object.hasOwn(snapshotTrace, "snapshot"), false,
@@ -832,25 +785,14 @@ test("keeps enabled LPR traces bounded instead of logging full snapshots and cal
       event.message === "LPR_ORDER_TRACE submission.result")
     assert.equal(Object.hasOwn(submissionTrace, "submission"), false,
       "The submission trace must expose a safe result summary, not the callback payload.")
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
-  }
 })
 
 
 test("traces transition validation errors without changing the returned failure", async () => {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
   const warnings = []
-  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-  try {
     const evaluate = createLegacyPositionReducerTransitionEvaluator({
       getSnapshot: async () => snapshot,
-      logger: { warn: (event) => warnings.push(event) },
-      debugLprSellOrder: true,
+      logger: { debug: (event) => warnings.push(event) },
       submitOrder: async () => ({
         ok: true,
         data: { submitted: true },
@@ -872,11 +814,92 @@ test("traces transition validation errors without changing the returned failure"
       "The trace must identify the validation error type.")
     assert.equal(Object.hasOwn(errorTrace.error, "message"), false,
       "The trace must not expose free-form validation messages.")
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
-  }
+})
+
+
+test("records the exact BUY submission deferral reason and market-event correlation", async () => {
+  const debugRecords = []
+  let submitCalls = 0
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
+    getSnapshot: async () => ({
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    }),
+    logger: { debug: (record) => debugRecords.push(record) },
+    evaluateBuyDecision: () => createBuyDecision(),
+    submitOrder: async () => {
+      submitCalls += 1
+      return {
+        ok: true,
+        data: {
+          submitted: false,
+          deferred: true,
+          reason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+        },
+      }
+    },
+  })
+  const result = await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-42",
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  const submissionTrace = debugRecords.find((record) =>
+    record.message === "LPR_ORDER_TRACE submission.result")
+
+  assert.equal(result.ok, true,
+    "A safely deferred BUY must remain a handled result, not an evaluator failure.")
+  assert.equal(submitCalls, 1,
+    "The eligible BUY decision must reach the shared submission boundary.")
+  assert.equal(submissionTrace.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+    "The exact final submission-gate reason must be present in the diagnostic.")
+  assert.equal(submissionTrace.marketEventId, "market-event-42",
+    "The submission decision must retain its originating market-event correlation.")
+  assert.equal(submissionTrace.strategyId, "legacy-position-reducer",
+    "Every LPR decision trace must identify its owning strategy.")
+})
+
+test("records authorization rejection reason and does not call the order submitter", async () => {
+  const debugRecords = []
+  let submitCalls = 0
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
+    getSnapshot: async () => ({
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    }),
+    logger: { debug: (record) => debugRecords.push(record) },
+    evaluateBuyDecision: () => createBuyDecision(),
+    authorizeAction: async () => ({
+      ok: true,
+      data: {
+        allowed: false,
+        reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+      },
+    }),
+    submitOrder: async () => {
+      submitCalls += 1
+      return {
+        ok: true,
+        data: { submitted: true },
+      }
+    },
+  })
+  const result = await evaluate({
+    symbol: marketPrice.symbol,
+    marketEventId: "market-event-43",
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  const authorizationTrace = debugRecords.find((record) =>
+    record.message === "LPR_ORDER_TRACE authorization.output")
+
+  assert.equal(result.ok, true,
+    "An authorization denial must be returned as a policy result.")
+  assert.equal(submitCalls, 0,
+    "A denied BUY must never reach broker submission.")
+  assert.equal(authorizationTrace.reasonCode, "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
+    "The exact account-wide authorization rejection must be logged.")
 })

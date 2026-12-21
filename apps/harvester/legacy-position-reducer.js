@@ -1,9 +1,11 @@
 import { TRADING_ENVIRONMENTS } from "./src/domain/trading-environment.js";
+import { EXTERNAL_ORDERS_POLICIES } from "./src/domain/external-orders-policy.js";
 
 const commonLegacyPositionReducerFields = {
   enabled: true,
   tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
   enableVolatilityProtection: false,
+  externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
   minProfit: 0.01,
   makerPercent: 0.1,
   takerPercent: 0.1,

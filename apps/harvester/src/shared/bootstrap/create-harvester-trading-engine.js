@@ -55,7 +55,6 @@ function createLegacyPositionReducerEvaluator({
   canonicalOptions,
   historicalEvaluateRecoverySellerTransition,
   logger,
-  debugLprSellOrder = false,
 } = {}) {
   const suppliedEvaluator = resolveLegacyPositionReducerTransitionEvaluator({
     canonical: canonicalOptions.evaluateLegacyPositionReducerTransition,
@@ -76,7 +75,6 @@ function createLegacyPositionReducerEvaluator({
     getAccountSnapshot: canonicalOptions.getAccountSnapshot,
     getPortfolio: canonicalOptions.getPortfolio,
     logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
-    debugLprSellOrder,
   })
 }
 
@@ -166,14 +164,11 @@ function createLegacyPositionReducerRuntimeDependencies({
   canonicalOptions,
   historicalEvaluateRecoverySellerTransition,
   logger,
-  env,
 } = {}) {
-  const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
   const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
     canonicalOptions,
     historicalEvaluateRecoverySellerTransition,
     logger,
-    debugLprSellOrder,
   })
   const getLegacyPositionReducerSellPlan = canonicalOptions.getLegacyPositionReducerSellPlan ??
     evaluateLegacyPositionReducerTransition?.getSellPlan
@@ -182,7 +177,6 @@ function createLegacyPositionReducerRuntimeDependencies({
     getLegacyPositionReducerSellPlan,
   })
   return {
-    debugLprSellOrder,
     evaluateLegacyPositionReducerTransition,
     getLegacyPositionReducerSellPlan,
     ...shutdownCoverage,
@@ -194,7 +188,7 @@ function createLegacyPositionReducerRuntimeDependencies({
  * @param {object} input Composition options.
  * @returns {object} Dependencies for the account-wide trading engine.
  */
-export function createHarvesterTradingEngineDependencies({ options = {}, env = process.env } = {}) {
+export function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
   const {
     evaluateRecoverySellerTransition: historicalEvaluateRecoverySellerTransition,
     ...canonicalOptions
@@ -217,9 +211,7 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
     canonicalOptions,
     historicalEvaluateRecoverySellerTransition,
     logger,
-    env,
   })
-  const { debugLprSellOrder } = legacyPositionReducerRuntime
 
   return {
     ...canonicalOptions,
@@ -232,7 +224,6 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
       createLegacyPositionReducerOrderSubmitter({
         ...submitterOptions,
         logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
-        debugLprSellOrder,
       }),
     createLegacyPositionReducerActionAuthorizer,
     validateRecoverySellCancellationScope: validateLegacyPositionReducerCancellationScope,

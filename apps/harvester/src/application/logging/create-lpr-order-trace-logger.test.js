@@ -2,9 +2,11 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createLprOrderTraceLogger } from "./create-lpr-order-trace-logger.js"
 
-test("suppresses opt-in trace records when disabled but preserves operational warnings", () => {
+test("emits sanitized LPR traces at DEBUG regardless of opt-in flags and preserves operational warnings", () => {
+  const debugRecords = []
   const warnings = []
   const logger = {
+    debug: (record) => debugRecords.push(record),
     warn: (record) => warnings.push(record),
   }
   const traceLogger = createLprOrderTraceLogger({
@@ -14,7 +16,9 @@ test("suppresses opt-in trace records when disabled but preserves operational wa
 
   traceLogger.warn({
     message: "LPR_ORDER_TRACE order_event.received",
+    symbol: "ADAUSDT",
     order: {
+      side: "SELL",
       apiKey: "must-not-appear",
     },
   })
@@ -23,51 +27,27 @@ test("suppresses opt-in trace records when disabled but preserves operational wa
     code: "STOP_PENDING",
   })
 
-  assert.deepEqual(warnings, [
-    {
-      message: "HARVESTER_OPERATIONAL_WARNING",
-      code: "STOP_PENDING",
-    },
-  ], "Disabling LPR traces must not suppress unrelated operational warnings.")
+  assert.deepEqual(debugRecords, [{
+    message: "LPR_ORDER_TRACE order_event.received",
+    strategyId: "legacy-position-reducer",
+    symbol: "ADAUSDT",
+    order: { side: "SELL" },
+  }], "LPR traces must be available at DEBUG without a runtime opt-in.")
+  assert.deepEqual(warnings, [{
+    message: "HARVESTER_OPERATIONAL_WARNING",
+    code: "STOP_PENDING",
+  }], "Unrelated operational warnings must retain their original severity.")
 })
 
-test("sanitizes and isolates enabled trace records", () => {
-  const warnings = []
+test("isolates trace logger transport failures", () => {
   const traceLogger = createLprOrderTraceLogger({
     logger: {
-      warn: (record) => warnings.push(record),
-    },
-    enabled: true,
-  })
-
-  traceLogger.warn({
-    message: "LPR_ORDER_TRACE order_event.received",
-    symbol: "ADAUSDT",
-    order: {
-      side: "SELL",
-      price: "0.4567",
-      apiKey: "must-not-appear",
-    },
-  })
-
-  assert.deepEqual(warnings, [{
-    message: "LPR_ORDER_TRACE order_event.received",
-    symbol: "ADAUSDT",
-    order: {
-      side: "SELL",
-      price: "0.4567",
-    },
-  }], "Enabled traces must preserve useful facts and exclude arbitrary payload fields.")
-
-  const failingLogger = createLprOrderTraceLogger({
-    logger: {
-      warn() {
+      debug() {
         throw new Error("logger unavailable")
       },
     },
-    enabled: true,
   })
-  assert.doesNotThrow(() => failingLogger.warn({
+  assert.doesNotThrow(() => traceLogger.warn({
     message: "LPR_ORDER_TRACE order_event.received",
   }), "Logger transport failures must not escape the diagnostic boundary.")
 })

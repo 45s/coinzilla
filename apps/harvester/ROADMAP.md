@@ -31,6 +31,18 @@ The scope is Harvester-only. The per-market `market.data-health` operator check 
 
 ## Current priorities
 
+### P1 — LPR explicit external-order IGNORE and decision tracing (issue #2220)
+
+[Issue #2220](https://github.com/45s/coinzilla/issues/2220) owns the focused
+follow-up: every configured LPR pair explicitly uses the same external-order
+`IGNORE` policy as Conservative, and LPR evaluation/BUY admission diagnostics
+identify the exact domain decision, authorization result, submission-gate
+reason, and broker outcome. This does not bypass any other LPR safety,
+reconciliation, STOP, account-allocation, freshness, or exchange-validation
+gate. Detailed `LPR_ORDER_TRACE` records are bounded, sanitized DEBUG output
+and do not require `DEBUG_LPR_SELL_ORDER`. Implementation and offline
+regression coverage are in progress; no exchange mutations are authorized.
+
 ### P1 — strategy/market health and startup history diagnostics (issue #2202)
 
 [PR #2208](https://github.com/45s/coinzilla/pull/2208) adds a strategy-agnostic readiness projection for every configured executable strategy/market route, explicit account-versus-market scope, missing required Conservative market-snapshot records, event/evaluation counters and durations, no-action/skip reasons, and compact INFO status-transition logs. It also preserves skipped LPR evaluation evidence with market-event correlation. The startup history TypeError was traced to a production cursor adapter that exposed only three of the five methods required by the synchronizer; migration 6 and the complete cursor reconciliation contract are included. Existing best-effort progress writes and final durability boundaries from #2166/#2174 are preserved. Trading decisions, authorization, sizing, prices, accounting, recovery, safety and exchange operations are unchanged. The implementation branch is synchronized with `develop` at `150b2f8d5cb79173bcb004303af648ef086f59c9`; the merge commit preserves the PR changes and current `develop` changes. The exact final head must pass all required CI before this delivery is considered complete.

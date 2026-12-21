@@ -29,3 +29,28 @@ test("does not require a logger to emit a diagnostic", () => {
     },
   }), "Diagnostics must remain optional when no logger is configured.")
 })
+
+
+test("emits sanitized order diagnostics at the requested DEBUG level", () => {
+  const debugRecords = []
+  const warnings = []
+  emitSafeOrderDiagnostic({
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warnings.push(record),
+    },
+    level: "debug",
+    record: {
+      message: "LPR_ORDER_TRACE decision.blocked",
+      strategyId: "legacy-position-reducer",
+      reasonCode: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+      apiKey: "must-not-appear",
+    },
+  })
+  assert.equal(debugRecords[0].reasonCode, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+    "The stable blocker reason must be retained at DEBUG.")
+  assert.equal(Object.hasOwn(debugRecords[0], "apiKey"), false,
+    "Sensitive fields must remain excluded from DEBUG diagnostics.")
+  assert.equal(warnings.length, 0,
+    "DEBUG diagnostics must not be duplicated as WARN records.")
+})

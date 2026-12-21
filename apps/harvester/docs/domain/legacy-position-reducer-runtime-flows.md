@@ -33,6 +33,46 @@ Global configuration is enabled by default in `LEGACY_POSITION_REDUCER_CONFIG`; 
 
 Process restart/replay and authoritative third-asset commission valuation remain deferred.
 
+## 1.1 External-order policy and decision diagnostics
+
+Every configured LPR pair explicitly inherits `externalOrdersPolicy: IGNORE` from
+`apps/harvester/legacy-position-reducer.js`, matching the Conservative market
+policy. This setting applies only to unmatched external/manual exchange orders.
+It does not bypass LPR-owned order reconciliation, account-safety blockers,
+durable STOP, market pause, fresh-price requirements, account-wide quote/base
+authorization, exchange filters, or the final shared submission gate. A
+Harvester-generated order with ambiguous ownership remains fail-closed.
+
+LPR decision and order-lifecycle diagnostics are emitted at DEBUG without an
+operator opt-in flag. The bounded `LPR_ORDER_TRACE` records cover:
+
+1. Route-dispatch inclusion/exclusion (with a stable skip reason), runtime input eligibility, market metadata lookup, snapshot request/result,
+   cycle and inventory facts, active orders, STOP/pause/reconciliation flags.
+2. SELL eligibility, SELL policy input/result, BUY policy input/result,
+   action construction, and stable no-action/WAIT/BLOCK reason codes.
+3. Account-wide authorization request/result, including the exact rejection
+   reason when quote/base commitments are insufficient or inconsistent.
+4. Shared submission-gate deferral, including the exact gate reason (for
+   example account safety, market pause, stale price, volatility protection,
+   or post-only book crossing).
+5. Durable submission intent, SELL cycle reservation, broker invocation/result,
+   definite rejection, unknown outcome, and order lifecycle/fill handoff.
+
+Records identify the canonical `legacy-position-reducer` strategy and market;
+evaluation records also carry the originating `marketEventId` when available.
+Order submission records carry safe order/position/cycle correlation fields.
+Only allowlisted diagnostic fields are retained; arbitrary broker, account,
+snapshot, credential, and callback payloads are not logged. High-volume trace
+records use DEBUG and are written to the DEBUG/TRACE session files rather than
+the compact INFO console. Logging is failure-isolated and never controls a
+trading decision.
+
+A BUY that is not submitted must be distinguishable as one of: no BUY action
+from the domain policy, WAIT/BLOCK from a domain rule, authorization denial,
+submission-gate deferral, order validation failure, broker rejection, or an
+unknown submission outcome. The `reason`/`reasonCode` field is the actionable
+cause; a generic `submitted: false` is not sufficient evidence.
+
 ## 2. Startup is composition, not the first strategy decision
 
 The startup path restores safety state and constructs the LPR runtime. It does not submit the first BUY or SELL merely because Harvester started.

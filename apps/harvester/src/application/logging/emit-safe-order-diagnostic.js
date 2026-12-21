@@ -7,9 +7,9 @@ import { sanitizeOrderDiagnosticRecord } from "../../domain/orders/sanitize-orde
  * @param {object} input Diagnostic logger and candidate record.
  * @returns {void}
  */
-export function emitSafeOrderDiagnostic({ logger, record } = {}) {
+export function emitSafeOrderDiagnostic({ logger, record, level = "warn" } = {}) {
   try {
-    logger?.warn?.(sanitizeOrderDiagnosticRecord(record))
+    logger?.[level]?.(sanitizeOrderDiagnosticRecord(record))
   } catch {
     // Diagnostics are observational and must never affect trading outcomes.
   }

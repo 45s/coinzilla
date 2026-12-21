@@ -490,7 +490,6 @@ function validateSubmitterOptions({
 function createLegacyPositionReducerExecutor({
   broker,
   logger,
-  debugLprSellOrder = false,
   diagnosticLogger = logger,
   legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
@@ -513,7 +512,7 @@ function createLegacyPositionReducerExecutor({
   return makeExecuteStrategyDecision({
     broker,
     logger: diagnosticLogger,
-    debugLprSellOrder: debugLprSellOrder === true,
+    debugLprSellOrder: true,
     ...executionCallbacks,
     onPendingOrder: createPendingOrderCallback({
       executionCallbacks,
@@ -686,13 +685,28 @@ function createSubmissionHandlerResult({
   logger,
 }) {
   if (result.ok) {
-    return createHandledDefiniteRejectedSellResult({
+    const definiteRejectedResult = createHandledDefiniteRejectedSellResult({
       result,
       lifecycleDecision,
       action,
       marketMetadata,
       logger,
-    }) ?? toResult({
+    })
+    if (definiteRejectedResult) {
+      return definiteRejectedResult
+    }
+    if (result.data?.deferred === true) {
+      return toResult({
+        data: {
+          ...result.data,
+          submitted: false,
+          deferred: true,
+          decision: lifecycleDecision,
+          submittedOrders: [],
+        },
+      })
+    }
+    return toResult({
       data: {
         submitted: true,
         decision: lifecycleDecision,
@@ -709,15 +723,41 @@ function createSubmissionHandlerResult({
   }) ?? result
 }
 
+function getSubmissionExecutionReason({ result } = {}) {
+  const data = result?.data
+  const error = result?.errors?.[0]
+  return data?.reason ?? data?.reasonCode ?? error?.code ?? result?.error?.code ?? null
+}
+
+function createSubmissionExecutionErrorDiagnostic({ result } = {}) {
+  const error = result?.errors?.[0]
+  if (!error) {
+    return undefined
+  }
+  return {
+    name: error.name,
+    code: error.code,
+  }
+}
+
+function createSubmissionExecutionDiagnostic({ result } = {}) {
+  const data = result?.data
+  return {
+    ok: result?.ok === true,
+    submittedOrders: Array.isArray(data?.submittedOrders) ? data.submittedOrders.length : 0,
+    deferred: data?.deferred === true,
+    reason: getSubmissionExecutionReason({ result }),
+    error: createSubmissionExecutionErrorDiagnostic({ result }),
+  }
+}
+
 function traceSubmissionExecutionResult({ logger, marketMetadata, action, result }) {
   traceLprOrder({
     logger,
     stage: "decision.execution_result",
     symbol: marketMetadata?.market?.symbol,
     action,
-    ok: result?.ok === true,
-    submittedOrders: result?.data?.submittedOrders?.length ?? 0,
-    deferred: result?.data?.deferred === true,
+    ...createSubmissionExecutionDiagnostic({ result }),
   })
 }
 
@@ -833,7 +873,6 @@ function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved,
 export function createLegacyPositionReducerOrderSubmitter({
   broker,
   logger,
-  debugLprSellOrder = false,
   legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
@@ -855,13 +894,11 @@ export function createLegacyPositionReducerOrderSubmitter({
   })
   const traceLogger = createLprOrderTraceLogger({
     logger,
-    enabled: debugLprSellOrder,
   })
   const execute = createLegacyPositionReducerExecutor({
     broker,
     logger: traceLogger,
     diagnosticLogger: logger,
-    debugLprSellOrder,
     legacyPositionReducerAccountingWorkflow,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,

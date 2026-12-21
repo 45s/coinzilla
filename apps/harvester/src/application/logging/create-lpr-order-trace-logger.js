@@ -1,13 +1,13 @@
 import { emitSafeOrderDiagnostic } from "./emit-safe-order-diagnostic.js"
 
 /**
- * Wrap a logger so LPR trace records are opt-in, sanitized and failure-isolated,
- * while ordinary operational warnings continue to reach the original logger.
+ * Route LPR diagnostic traces to DEBUG after allowlist sanitization. The legacy
+ * enabled option is accepted for compatibility but no longer suppresses traces.
  *
- * @param {object} input Logger and diagnostic enablement.
+ * @param {object} input Logger and legacy diagnostic option.
  * @returns {object|undefined} Trace-aware logger facade.
  */
-export function createLprOrderTraceLogger({ logger, enabled = false } = {}) {
+export function createLprOrderTraceLogger({ logger } = {}) {
   if (!logger) {
     return undefined
   }
@@ -16,12 +16,14 @@ export function createLprOrderTraceLogger({ logger, enabled = false } = {}) {
       const [record] = args
       if (typeof record?.message === "string" &&
           record.message.startsWith("LPR_ORDER_TRACE ")) {
-        if (enabled === true) {
-          emitSafeOrderDiagnostic({
-            logger,
-            record,
-          })
-        }
+        emitSafeOrderDiagnostic({
+          logger,
+          record: {
+            strategyId: "legacy-position-reducer",
+            ...record,
+          },
+          level: "debug",
+        })
         return undefined
       }
       return logger.warn?.(...args)
