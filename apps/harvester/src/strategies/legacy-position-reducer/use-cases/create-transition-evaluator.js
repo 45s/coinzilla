@@ -777,6 +777,10 @@ function traceSellPolicyOutput({ logger, input, sellDecision }) {
     symbol: input.symbol,
     marketEventId: input.marketEventId ?? null,
     sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
+    stopState: sellDecision.stopState,
+    stopDecision: createPolicyDecisionDiagnostic({
+      decision: sellDecision.stopDecision,
+    }),
     orderIntent: createOrderIntentDiagnostic({
       orderIntent: sellDecision.orderIntent,
     }),
@@ -826,6 +830,10 @@ function traceBuyPolicyOutput({ logger, input, buyDecision }) {
     symbol: input.symbol,
     marketEventId: input.marketEventId ?? null,
     buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
+    stopState: buyDecision.stopState,
+    stopDecision: createPolicyDecisionDiagnostic({
+      decision: buyDecision.stopDecision,
+    }),
     orderIntent: createOrderIntentDiagnostic({
       orderIntent: buyDecision.orderIntent,
     }),
