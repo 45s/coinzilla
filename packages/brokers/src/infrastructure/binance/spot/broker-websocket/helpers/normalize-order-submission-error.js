@@ -1,7 +1,10 @@
 import { BROKER_ERROR_CODES } from "../../../../../broker/broker-contract.js"
 
 function resolveBinanceOrderSubmissionErrorCode({ error, order, requestDispatched }) {
-  if (!requestDispatched || error?.outcomeUnknown === true) {
+  const status = error?.status
+  const ambiguousHttpOutcome = Number.isInteger(status) &&
+    (status === 408 || status === 409 || status >= 500)
+  if (!requestDispatched || error?.outcomeUnknown === true || ambiguousHttpOutcome) {
     return undefined
   }
   if (error?.code === -1013 &&
