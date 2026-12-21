@@ -4936,6 +4936,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
           "name": "logs the original transition error identity, message and stack",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
+          "name": "logs every exact reconciliation blocker before LPR BUY policy evaluation",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -10027,6 +10032,33 @@
         "lines": 90.16,
         "branches": 81,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     }
   ],
