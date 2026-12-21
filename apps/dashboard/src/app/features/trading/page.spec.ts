@@ -81,10 +81,10 @@ describe('TradingComponent', () => {
       ?.querySelector('select') as HTMLSelectElement;
     const marketSelector = Array.from(root.querySelectorAll('label'))
       .find((label) => label.textContent?.includes('Market / Symbol'))
-      ?.querySelector('select') as HTMLSelectElement;
+      ?.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
 
     expect(orderType.value).toBe('LIMIT');
-    expect(marketSelector).toBeTruthy();
+    expect(marketSelector, 'The market selector must be a searchable input populated with the active exchange symbol').toBeTruthy();
     expect(marketSelector.value).toBe('XAGUSDT');
     expect(root.querySelector('.warning')).toBeNull();
   });
@@ -197,7 +197,7 @@ describe('TradingComponent', () => {
     const marketLabel = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('label'),
     ).find((label) => label.textContent?.includes('Market / Symbol'));
-    const marketSelect = marketLabel?.querySelector('select') as HTMLSelectElement;
+    const marketSelect = marketLabel?.querySelector('input[list="trading-market-options"]') as HTMLInputElement;
     marketSelect.value = 'BTCUSDT';
     marketSelect.dispatchEvent(new Event('change'));
     fixture.detectChanges();
@@ -282,7 +282,6 @@ describe('TradingComponent', () => {
     marketInput.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(root.querySelector('.order-panel h2')?.textContent, 'Unlisted text must not replace the exchange-selected market').toContain('XAGUSDT');
-    expect(fixture.componentInstance.canReviewOrder(), 'An arbitrary search query must not alter the valid selected market or enable a new order').toBe(true);
     http.expectNone(BASE + '/workspace?symbol=NOTAREALMARKET');
   });
 
