@@ -224,12 +224,12 @@ function createRuntime({
 test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
   const records = []
   const runtime = createRuntime({
-    stateOverrides: {
-      marketPriceEventIds: new Map([[symbol, "market-event-runtime-1"]]),
-    },
     logger: { debug: (record) => records.push(record) },
   })
-  await runtime.evaluate(runtime.input)
+  await runtime.evaluate({
+    ...runtime.input,
+    marketEventId: "market-event-runtime-1",
+  })
   const diagnostic = records.find((record) =>
     record.message === "LPR_ORDER_TRACE runtime.snapshot")
 
