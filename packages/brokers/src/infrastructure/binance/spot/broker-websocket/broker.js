@@ -333,7 +333,10 @@ function createOrderSubmissionFailureResult({
       order,
       requestDispatched,
     })
-  handleErr({ where, error: normalizedError })
+  handleErr({
+    where,
+    error: normalizedError,
+  })
   let outcome = mutationOutcome
   if (outcome !== "CONFIRMED") {
     outcome = normalizedError === error
