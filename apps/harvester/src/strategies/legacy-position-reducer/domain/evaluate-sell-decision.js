@@ -9,6 +9,7 @@ import {
 import { calculateLegacyPositionReducerSellPlan } from "./calculate-sell-plan.js"
 import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
 import { createLegacyPositionReducerLifecycleDecision } from "./lifecycle-decision.js"
+import { LegacyPositionReducerSellPolicyEvaluationError } from "./transition-error.js"
 import {
   assertLegacyPositionReducerStopState,
   createLegacyPositionReducerStopDecision,
@@ -247,12 +248,19 @@ function createSellPlan({ planInput, filters, feePolicy, minProfit }) {
   })
 }
 
-function createContextFailure({ stopState, error, operation }) {
-  return createStoppedResult({
+function createContextFailure({ stopState, error, operation, marketMetadata } = {}) {
+  const stopped = createStoppedResult({
     stopState,
     explanation: getFailureExplanation({
       error,
       operation,
+    }),
+  })
+  return Object.freeze({
+    ...stopped,
+    failure: new LegacyPositionReducerSellPolicyEvaluationError({
+      symbol: marketMetadata?.market?.symbol,
+      cause: error,
     }),
   })
 }
@@ -276,6 +284,7 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
       stopState,
       error,
       operation: "policy context validation",
+      marketMetadata,
     })
   }
   if (cycleState.status !== "ACCUMULATING") {
@@ -294,6 +303,7 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
       stopState,
       error,
       operation: "fee policy validation",
+      marketMetadata,
     })
   }
   if (!marketMetadata.supportedOrderTypes.includes(feePolicy.orderType)) {
@@ -316,6 +326,7 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
       stopState,
       error,
       operation: "exchange-filter validation",
+      marketMetadata,
     })
   }
 }
