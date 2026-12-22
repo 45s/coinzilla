@@ -6,14 +6,14 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 
-function addAmount({ amounts, asset, amount }) {
+export function addAmount({ amounts, asset, amount }) {
   const current = amounts.get(asset) ?? "0"
   amounts.set(asset, addDecimal({ left: current, 
     
     right: amount }))
 }
 
-function requireAmount({ value, field }) {
+export function requireAmount({ value, field }) {
   if (typeof value !== "string") {
     throw new TypeError(`${field} must be an exact decimal string`)
   }
