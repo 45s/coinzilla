@@ -77,6 +77,10 @@ function createPostOnlyAdapterClient() {
     getSymbolFilters: async () => ({
       ok: true,
     }),
+    getOrderPriceBounds: async () => ({
+      ok: true,
+      data: { status: "NOT_APPLICABLE" },
+    }),
     getExchangeMarkets: async () => ({
       ok: true,
       data: [],
