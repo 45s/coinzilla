@@ -222,7 +222,7 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
     ...legacyPositionReducerRuntime,
     latchLegacyPositionReducerSubmissionFailure,
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
-    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
+    handleLegacyPositionReducerOrderStatus: handleLegacyPositionReducerOrderStatus,
     legacyPositionReducerSubmissionPolicy: createLegacyPositionReducerSubmissionPolicy(),
     createLegacyPositionReducerOrderSubmitter: (submitterOptions = {}) =>
       createLegacyPositionReducerOrderSubmitter({
