@@ -328,7 +328,7 @@ function createWorkflowDependencies({
       refreshAccountSnapshot,
     }),
     getLegacyPositionReducerSellPlan,
-    handleLegacyPositionReducerOrderStatus,
+    handleLegacyPositionReducerOrderStatus: legacyPositionReducerStatusHandler,
     ...createWorkflowEventOperations({ calls }),
     ...createWorkflowNoopDependencies({ isStopping }),
     ...createWorkflowTransitionDependencies({
@@ -379,7 +379,7 @@ const DEFAULT_WORKFLOW_OPTIONS = Object.freeze({
   activeOrders: Object.freeze([]),
   requireProviderProvenance: false,
   isCurrentProcessClientOrderId: () => false,
-  handleLegacyPositionReducerOrderStatus: legacyPositionReducerStatusHandler,
+  handleLegacyPositionReducerOrderStatus,
 })
 
 function makeWorkflow(options = {}) {
@@ -2633,7 +2633,10 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
     positionId: "aggressive-grid-position-1",
     purpose: "AGGRESSIVE_SELL",
   }
-  const registry = createLifecycleRegistry({ currentOrder: order, ownership })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership,
+  })
   const { workflow, calls } = makeWorkflow({
     registry,
     terminalFills: [makeFill({
@@ -2645,7 +2648,10 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
     })],
     resolveAggressiveSellFillAllocations: () => [],
     updateAggressiveTradingAccounting: async () => toResult({
-      data: { applied: true, duplicate: false },
+      data: {
+        applied: true,
+        duplicate: false,
+      },
     }),
   })
 
