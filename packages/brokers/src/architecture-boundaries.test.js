@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { readFile } from "node:fs/promises"
 
 import {
   findForbiddenDependencies,
@@ -46,4 +47,10 @@ test("architecture enforcement permits inward dependencies and composition", asy
 
     assert.deepEqual(await findForbiddenDependencies(sourceRoot), [])
   })
+})
+
+test("public Broker facade delegates concrete provider composition to bootstrap", async () => {
+  const facade = await readFile(new URL("./broker/broker.js", import.meta.url), "utf8")
+  assert.match(facade, /from ["']\.\.\/bootstrap\//)
+  assert.doesNotMatch(facade, /from ["']\.\.\/infrastructure\//)
 })
