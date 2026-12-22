@@ -457,6 +457,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
           "name": "emits a compact market-local WAIT trace when profitable SELL price bounds defer submission",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/recovery-failure.test.js",
+          "name": "re-exports the application recovery failure contract without changing function identities",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
