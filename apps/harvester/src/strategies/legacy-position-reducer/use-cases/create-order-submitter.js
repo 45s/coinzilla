@@ -6,6 +6,7 @@ import {
   LegacyPositionReducerTransitionError,
 } from "../domain/transition-error.js"
 import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
+import { resolveLegacyPositionReducerSellPriceBounds } from "./resolve-sell-order-price-bounds.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
   logger?.warn?.({
@@ -816,6 +817,7 @@ async function executeLegacyPositionReducerSubmission({
 
 async function handleLegacyPositionReducerSubmission({
   execute,
+  broker,
   onSellReserved,
   logger,
   input,
@@ -836,12 +838,41 @@ async function handleLegacyPositionReducerSubmission({
       },
     })
   }
+  const priceResolution = await resolveLegacyPositionReducerSellPriceBounds({
+    broker,
+    marketMetadata,
+    action,
+  })
+  traceLprOrder({
+    logger,
+    stage: "dynamic_price_bounds.result",
+    symbol: marketMetadata?.market?.symbol,
+    originalPrice: action?.price ?? null,
+    resolvedPrice: priceResolution.action?.price ?? null,
+    bounds: priceResolution.bounds ?? null,
+    status: priceResolution.status,
+    reasonCode: priceResolution.reasonCode ?? null,
+    explanation: priceResolution.explanation ?? null,
+  })
+  if (priceResolution.status === "DEFERRED") {
+    return toResult({
+      data: {
+        submitted: false,
+        deferred: true,
+        reasonCode: priceResolution.reasonCode,
+        explanation: priceResolution.explanation,
+        decision: lifecycleDecision,
+        submittedOrders: [],
+        priceBounds: priceResolution.bounds ?? null,
+      },
+    })
+  }
   try {
     return await executeLegacyPositionReducerSubmission({
       execute,
       onSellReserved,
       logger,
-      action,
+      action: priceResolution.action ?? action,
       marketMetadata,
       lifecycleDecision,
     })
@@ -856,9 +887,10 @@ async function handleLegacyPositionReducerSubmission({
   }
 }
 
-function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved, logger } = {}) {
+function createLegacyPositionReducerSubmissionHandler({ execute, broker, onSellReserved, logger } = {}) {
   return async (input = {}) => handleLegacyPositionReducerSubmission({
     execute,
+    broker,
     onSellReserved,
     logger,
     input,
@@ -915,6 +947,7 @@ export function createLegacyPositionReducerOrderSubmitter({
   })
   return createLegacyPositionReducerSubmissionHandler({
     execute,
+    broker,
     onSellReserved,
     logger: traceLogger,
   })
