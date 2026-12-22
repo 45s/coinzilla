@@ -32,7 +32,10 @@ export function createLegacyPositionReducerSubmissionRejectionHandler() {
     if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
       return undefined
     }
-    const rejection = findDefiniteFilterRejection({ errors, outcome })
+    const rejection = findDefiniteFilterRejection({
+      errors,
+      outcome,
+    })
     if (!rejection || !hasConfirmedSellCleanup({
       order,
       cleanup: failureHandlingResult,
