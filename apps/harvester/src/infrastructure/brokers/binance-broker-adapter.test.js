@@ -529,11 +529,17 @@ test("forwards normalized dynamic order-price bounds without provider parsing", 
   })
 
   assert.equal(
-    await broker.getOrderPriceBounds({ symbol: "ADAUSDT", side: "SELL" }),
+    await broker.getOrderPriceBounds({
+      symbol: "ADAUSDT",
+      side: "SELL",
+    }),
     result,
   )
   assert.deepEqual(calls, [[
     "getOrderPriceBounds",
-    { symbol: "ADAUSDT", side: "SELL" },
+    {
+      symbol: "ADAUSDT",
+      side: "SELL",
+    },
   ]])
 })
