@@ -239,3 +239,15 @@ test("Conservative recovery and pause invariants remain inside the owning bounde
   )
   assert.match(balanceContext, /const\s+\{\s*strategyId\s*\}\s*=\s*dependencies/, "Shared balance context must require caller-supplied strategy ownership.")
 })
+
+
+test("shared order-status dispatch never falls through after strategy ownership is resolved", async () => {
+  const source = await readFile(path.join(sourceRoot, "use-cases/create-user-data-event-transition.js"), "utf8")
+  const ownedDispatch = source.match(/if \(ownership\?\.strategyId\)[\s\S]*?\n  const handlers = \[/)
+  assert.ok(ownedDispatch, "Strategy-owned order status must have an explicit dispatch branch before shared lifecycle handlers.")
+  assert.match(
+    ownedDispatch[0],
+    /return\s+await\s+dependencies\.handleStrategyOrderStatus\(/,
+    "A strategy-owned event must return the owning strategy result, including null, instead of falling through to Conservative handlers.",
+  )
+})
