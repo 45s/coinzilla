@@ -300,7 +300,7 @@ function createWorkflowDependencies({
   latchLegacyPositionReducerStop,
   refreshAccountSnapshot,
   getLegacyPositionReducerSellPlan,
-  handleStrategyOrderStatus,
+  handleLegacyPositionReducerOrderStatus,
   cancelAndReconcileRecoverySells,
   evaluateLatestTransition,
 } = {}) {
@@ -328,7 +328,7 @@ function createWorkflowDependencies({
       refreshAccountSnapshot,
     }),
     getLegacyPositionReducerSellPlan,
-    handleStrategyOrderStatus,
+    handleLegacyPositionReducerOrderStatus,
     ...createWorkflowEventOperations({ calls }),
     ...createWorkflowNoopDependencies({ isStopping }),
     ...createWorkflowTransitionDependencies({
@@ -379,7 +379,7 @@ const DEFAULT_WORKFLOW_OPTIONS = Object.freeze({
   activeOrders: Object.freeze([]),
   requireProviderProvenance: false,
   isCurrentProcessClientOrderId: () => false,
-  handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
+  handleLegacyPositionReducerOrderStatus: handleLegacyPositionReducerOrderStatus,
 })
 
 function makeWorkflow(options = {}) {
