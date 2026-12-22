@@ -9469,6 +9469,15 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
       "baseline": {
         "lines": 100,
