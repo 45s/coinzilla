@@ -2640,6 +2640,8 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
       side: "SELL",
       quantity: "1",
       quoteQuantity: "100",
+      brokerOrderId: "aggressive-grid-sell-1",
+      clientOrderId: "aggressive-grid-sell-client-1",
     })],
     resolveAggressiveSellFillAllocations: () => [],
     updateAggressiveTradingAccounting: async () => toResult({
