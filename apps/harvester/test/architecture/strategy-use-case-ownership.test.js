@@ -241,27 +241,26 @@ test("Conservative recovery and pause invariants remain inside the owning bounde
 })
 
 
-test("shared order-status dispatch never falls through after strategy ownership is resolved", async () => {
+test("shared order-status dispatch delegates exclusively to the owning adapter", async () => {
   const source = await readFile(path.join(sourceRoot, "use-cases/create-user-data-event-transition.js"), "utf8")
-  const ownedDispatch = source.match(/if \(ownership\?\.strategyId\)[\s\S]*?\n  const handlers = \[/)
-  assert.ok(ownedDispatch, "Strategy-owned order status must have an explicit dispatch branch before shared lifecycle handlers.")
+  const dispatch = source.match(/async function handleOrderStatus\([\s\S]*?\n\}/)
+  assert.ok(dispatch, "Shared event orchestration must expose one strategy-neutral order-status dispatcher.")
   assert.match(
-    ownedDispatch[0],
-    /strategyAdapter !== dependencies\.defaultOrderEventAdapter/,
-    "Only the explicitly designated default strategy adapter may use the shared Conservative lifecycle.",
+    dispatch[0],
+    /dependencies\.strategyOrderEventAdapters\?\.\[ownership\.strategyId\]/,
+    "Registered ownership must resolve the exact strategy adapter.",
   )
   assert.match(
-    ownedDispatch[0],
-    /return\s+await\s+strategyAdapter\.handleOrderStatus\(/,
-    "Non-default strategy-owned events must return through their owning adapter, including an explicit no-op result.",
+    dispatch[0],
+    /return await adapter\.handleOrderStatus\(/,
+    "Status handling must be delegated to the resolved strategy adapter.",
   )
   assert.match(
-    ownedDispatch[0],
-    /return null/,
-    "A strategy adapter without an order-status capability must terminate dispatch rather than enter Conservative lifecycle handlers.",
+    dispatch[0],
+    /if \(typeof adapter\?\.handleOrderStatus !== "function"\) \{\s*return null/,
+    "A strategy adapter without a status capability must terminate as a no-op rather than fall through to another strategy's lifecycle.",
   )
 })
-
 
 test("shared strategy decision executor delegates strategy-specific diagnostics through a capability", async () => {
   const source = await readFile(path.join(sourceRoot, "use-cases/execute-strategy-decision.js"), "utf8")
