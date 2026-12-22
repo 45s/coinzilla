@@ -1007,6 +1007,7 @@ function collectSellEvidence({ scenarioContext, sellProgress }) {
     sellSubmissions,
     stopFactAppended,
     submissionCount: scenarioContext.submissions.length,
+    priceBoundsCallCount: scenarioContext.getPriceBoundsCallCount(),
     buySubmissionCount: buySubmissionAttempts.length,
     sellSubmissionCount: sellSubmissionAttempts.length,
     sellSubmittedByBuyFillEvent: sellProgress.sellSubmittedByBuyFillEvent,
@@ -1368,6 +1369,7 @@ function createScenarioOutput({
         order: submission.acknowledgedOrder,
       }))),
     brokerSubmissionCallCount: evidence.submissionCount,
+    priceBoundsCallCount: evidence.priceBoundsCallCount,
     buySubmissionCallCount: evidence.buySubmissionCount,
     sellSubmissionCallCount: evidence.sellSubmissionCount,
     buyFill: Object.freeze({
