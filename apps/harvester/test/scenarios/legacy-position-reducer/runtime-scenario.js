@@ -248,6 +248,18 @@ function createRuntimeScenarioMarketMetadata({ market, baseAsset, quoteAsset, in
     orderType: "LIMIT_MAKER",
     supportedOrderTypes: ["LIMIT_MAKER", "LIMIT"],
     source: "validated-scenario-market-metadata",
+    unvalidatedConstraints: input.dynamicPriceBoundsEnabled
+      ? [{ type: "DYNAMIC_PRICE_BAND", scope: "SYMBOL" }]
+      : [],
+    orderPriceBounds: input.dynamicPriceBoundsEnabled
+      ? {
+          status: "SUPPORTED",
+          minPrice: input.dynamicPriceMin,
+          maxPrice: input.dynamicPriceMax,
+          observedAt: 1,
+          source: "SIMULATED_REFERENCE_DATA",
+        }
+      : { status: "NOT_APPLICABLE" },
     tradingRules: new TradingRules({
       market,
       constraints: [
@@ -738,10 +750,21 @@ function createRuntimeScenarioBroker({
   return {
     getSubmissionCallCount: () => state.submissionCallCount,
     getSubmittedClientOrderIds: () => [...state.submittedClientOrderIds],
+    getPriceBoundsCallCount: () => state.priceBoundsCalls.length,
+    getPriceBoundsCalls: () => [...state.priceBoundsCalls],
     broker: {
       providerInstanceId: "scenario-runner-simulation",
       providerType: "simulation",
       accountId: `scenario-${scenarioId}`,
+      getOrderPriceBounds: async ({ symbol, side }) => {
+        state.priceBoundsCalls.push({ symbol, side })
+        if (symbol !== market.symbol || side !== "SELL") {
+          return toResult({
+            error: new TypeError("Scenario broker received an unexpected order-price bounds request"),
+          })
+        }
+        return toResult({ data: orderPriceBounds })
+      },
       placeOrder: createRuntimeScenarioPlaceOrderHandler({
         state,
         market,
@@ -964,11 +987,14 @@ async function createRuntimeScenarioExecutionPorts({
     broker,
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
+    getPriceBoundsCallCount,
+    getPriceBoundsCalls,
   } = createRuntimeScenarioBroker({
     market,
     baseAsset,
     quoteAsset,
     scenarioId,
+    orderPriceBounds: marketMetadata.orderPriceBounds,
     rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
     rejectSellSubmissionOnce: scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
     throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
@@ -1001,6 +1027,8 @@ async function createRuntimeScenarioExecutionPorts({
     dispatch,
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
+    getPriceBoundsCallCount,
+    getPriceBoundsCalls,
     getFilterRefreshCalls: submissionPort.getFilterRefreshCalls,
   }
 }
@@ -1699,6 +1727,8 @@ function createRuntimeScenarioOutput({
     buyAdmissionBlocked: runtime.stopWorkflow.isBuyAdmissionBlocked(),
     sellAdmissionBlocked: runtime.stopWorkflow.isSellAdmissionBlocked(),
     brokerSubmissionCallCount: runtime.getSubmissionCallCount(),
+    priceBoundsCallCount: runtime.getPriceBoundsCallCount?.() ?? 0,
+    priceBoundsCalls: runtime.getPriceBoundsCalls?.() ?? [],
     terminalSell,
     stopAdmissionChecks,
     submissionRecovery,
@@ -1809,6 +1839,8 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     reservationRetained: output.reservedSellCycle !== null,
     reservationReleased: output.reservedSellCycle === null,
     brokerSubmissionCallCount: output.brokerSubmissionCallCount,
+    priceBoundsCallCount: output.priceBoundsCallCount,
+    priceBoundsCalls: output.priceBoundsCalls,
     stopFactAppended: output.stopFactAppended,
     buyAdmissionBlocked: output.terminalSell?.buyAdmissionBlocked ?? output.buyAdmissionBlocked,
     sellAdmissionBlocked: output.terminalSell?.sellAdmissionBlocked ?? output.sellAdmissionBlocked,
