@@ -1,9 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import {
-  createExpectedOrderCommitments,
-  requireAmount,
-} from "./recovered-order-audit.js"
+import { createExpectedOrderCommitments } from "./recovered-order-audit.js"
+import { requireAmount } from "./recovered-audit-decimals.js"
 
 function makeOpenOrder({
   clientOrderId,
