@@ -4563,7 +4563,8 @@
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/index.js",
-        "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js"
+        "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js"
       ],
       "integrationRequired": false,
       "tests": [
