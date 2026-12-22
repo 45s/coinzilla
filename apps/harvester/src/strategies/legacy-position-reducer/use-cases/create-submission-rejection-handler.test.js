@@ -54,10 +54,22 @@ test("does not handle other strategies, ambiguous outcomes, or incomplete cleanu
       },
     },
   }
-  assert.equal(handle({ ...base, ownership: {
-      strategyId: "CG_coinGrabber",
-    } }), undefined)
-  assert.equal(handle({ ...base, outcome: "REJECTED_OR_UNKNOWN" }), undefined)
+  assert.equal(
+    handle({
+      ...base,
+      ownership: {
+        strategyId: "CG_coinGrabber",
+      },
+    }),
+    undefined,
+  )
+  assert.equal(
+    handle({
+      ...base,
+      outcome: "REJECTED_OR_UNKNOWN",
+    }),
+    undefined,
+  )
   assert.equal(handle({
     ...base,
     failureHandlingResult: {
