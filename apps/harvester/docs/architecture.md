@@ -632,14 +632,15 @@ classification under `src/strategies/legacy-position-reducer`.
 submission failure after its own cleanup policy has run. The Legacy Position
 Reducer's definite SELL filter-rejection result is implemented by its own
 submission-rejection handler. The generic executor does not inspect strategy
-IDs, environment flags, or strategy-specific decision shapes. Order-status transitions resolve the registered strategy adapter before
-selecting lifecycle behavior. Only the explicitly designated default
-Conservative adapter may enter the shared Conservative lifecycle handlers.
-Non-default strategy adapters are terminal for that dispatch: an adapter's
-`handleOrderStatus` capability is invoked when present; otherwise the event
-is an explicit no-op and cannot fall through into Conservative recovery logic.
-This prevents Aggressive terminal SELL events from mutating Conservative
-recovery-cycle state.
+IDs, environment flags, or strategy-specific decision shapes. Order-status transitions resolve the registered strategy adapter and
+delegate only to that adapter's `handleOrderStatus` capability. Conservative
+BUY/SELL lifecycle policy lives in
+`src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js`.
+The LPR handler is attached only to the LPR adapter. Aggressive intentionally
+has no Conservative status fallback: an absent status capability is an explicit
+no-op. Shared event orchestration never selects another strategy's lifecycle,
+so Aggressive terminal SELL events cannot mutate Conservative recovery-cycle
+state.
 
 Provider identity defaults are composition configuration, not Harvester domain
 policy. Legacy single-Binance identity resolution lives under
