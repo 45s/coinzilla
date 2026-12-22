@@ -1472,13 +1472,7 @@ test("applies fresh normalized broker bounds before durable LPR SELL reservation
   })
 })
 
-async function createDeferredSellPreflightFixture({ logger } = {}) {
-  const sharedState = createSharedState()
-  const unresolved = []
-  const telemetry = {
-    placeOrderCalls: 0,
-    reservationCalls: 0,
-  }
+function createDeferredSellBroker({ telemetry }) {
   const broker = createBroker({
     onPlaceOrder: () => {
       telemetry.placeOrderCalls += 1
@@ -1494,6 +1488,17 @@ async function createDeferredSellPreflightFixture({ logger } = {}) {
       source: "REFERENCE_PRICE",
     },
   })
+  return broker
+}
+
+async function createDeferredSellPreflightFixture({ logger } = {}) {
+  const sharedState = createSharedState()
+  const unresolved = []
+  const telemetry = {
+    placeOrderCalls: 0,
+    reservationCalls: 0,
+  }
+  const broker = createDeferredSellBroker({ telemetry })
   const { submit, durableFacts } = createSubmitter({
     sharedState,
     broker,
@@ -1515,10 +1520,12 @@ async function createDeferredSellPreflightFixture({ logger } = {}) {
   })
   const dynamicMarketMetadata = {
     ...marketMetadata,
-    unvalidatedConstraints: [{
-      type: "DYNAMIC_PRICE_BAND",
-      scope: "SYMBOL",
-    }],
+    unvalidatedConstraints: [
+      {
+        type: "DYNAMIC_PRICE_BAND",
+        scope: "SYMBOL",
+      },
+    ],
   }
   const result = await submit({
     lifecycleDecision: {
