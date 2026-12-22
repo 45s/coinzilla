@@ -239,30 +239,36 @@ function applySellPriceBounds({ action, marketMetadata, bounds }) {
 }
 
 async function fetchBrokerPriceBounds({ broker, marketMetadata, action }) {
-  if (typeof broker?.getOrderPriceBounds === "function") {
-    try {
-      return await broker.getOrderPriceBounds({
-        symbol: marketMetadata.market?.symbol,
-        side: action.side,
-      })
-    } catch (error) {
+  if (typeof broker?.getOrderPriceBounds !== "function") {
+    return hasDynamicPriceConstraint({ marketMetadata })
+      ? {
+        status: "UNAVAILABLE",
+        explanation: "The market advertises a dynamic price constraint but the broker does not provide current normalized bounds",
+      }
+      : { status: "NOT_APPLICABLE" }
+  }
+  try {
+    const result = await broker.getOrderPriceBounds({
+      symbol: marketMetadata.market?.symbol,
+      side: action.side,
+    })
+    if (result?.ok !== true) {
       return {
-        ok: false,
-        errors: [error],
+        status: "UNAVAILABLE",
+        explanation: result?.errors?.[0]?.message ??
+          "The broker could not authoritatively resolve current order-price bounds",
       }
     }
-  }
-  if (!hasDynamicPriceConstraint({ marketMetadata })) {
     return {
-      ok: true,
-      data: {
-        status: "NOT_APPLICABLE",
-      },
+      status: "RESOLVED",
+      bounds: result.data,
     }
-  }
-  return {
-    ok: false,
-    errors: [new Error("The market advertises a dynamic price constraint but the broker does not provide current normalized bounds")],
+  } catch (error) {
+    return {
+      status: "UNAVAILABLE",
+      explanation: error?.message ??
+        "The broker could not authoritatively resolve current order-price bounds",
+    }
   }
 }
 
@@ -284,19 +290,23 @@ export async function resolveLegacyPositionReducerSellPriceBounds({
       action,
     })
   }
-  const result = await fetchBrokerPriceBounds({
+  const resolution = await fetchBrokerPriceBounds({
     broker,
     marketMetadata,
     action,
   })
-  if (result?.ok !== true) {
-    return createDeferredResult({
-      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
-      explanation: result?.errors?.[0]?.message ??
-        "The broker could not authoritatively resolve current order-price bounds",
+  if (resolution.status === "NOT_APPLICABLE") {
+    return createReadyResult({
+      action,
     })
   }
-  const bounds = result.data
+  if (resolution.status === "UNAVAILABLE") {
+    return createDeferredResult({
+      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
+      explanation: resolution.explanation,
+    })
+  }
+  const bounds = resolution.bounds
   if (bounds?.status === "NOT_APPLICABLE") {
     return createReadyResult({
       action,
