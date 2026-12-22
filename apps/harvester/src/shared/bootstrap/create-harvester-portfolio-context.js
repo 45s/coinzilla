@@ -12,7 +12,7 @@ import {
   createLegacyPositionReducerRuntimeDispatch,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
-import { resolveBinanceProviderIdentity } from "../../domain/provider-identity.js"
+import { resolveBinanceProviderIdentity } from "../../bootstrap/providers/resolve-binance-provider-identity.js"
 import {
   assertLegacyPositionReducerEvaluatorConfigured,
   assertLegacyPositionReducerRuntimeAcceptance,
