@@ -624,11 +624,15 @@ The Binance adapter prefers the broker's canonical order-placement operation
 so the application receives a `CanonicalOrder` acknowledgement rather than a
 raw exchange response.
 
-The shared executor exposes strategy-specific diagnostics only through the
-optional `onExecutionDiagnostic` capability. The Legacy Position Reducer owns
-its diagnostic filtering and `LPR_ORDER_TRACE` classification under
-`src/strategies/legacy-position-reducer`; the generic executor does not inspect
-strategy IDs, environment flags, or strategy-specific decision shapes. Order-status transitions resolve the registered strategy adapter before
+The shared executor exposes strategy-specific behavior only through
+capabilities. `onExecutionDiagnostic` reports neutral lifecycle facts; the
+Legacy Position Reducer owns its diagnostic filtering and `LPR_ORDER_TRACE`
+classification under `src/strategies/legacy-position-reducer`.
+`onSubmissionRejection` lets a strategy interpret a durably classified
+submission failure after its own cleanup policy has run. The Legacy Position
+Reducer's definite SELL filter-rejection result is implemented by its own
+submission-rejection handler. The generic executor does not inspect strategy
+IDs, environment flags, or strategy-specific decision shapes. Order-status transitions resolve the registered strategy adapter before
 selecting lifecycle behavior. Only the explicitly designated default
 Conservative adapter may enter the shared Conservative lifecycle handlers.
 Non-default strategy adapters are terminal for that dispatch: an adapter's
