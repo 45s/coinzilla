@@ -23,11 +23,11 @@ export function createLegacyPositionReducerBrokerExecutionDiagnostic({
       return
     }
     const action = resolveLegacySellAction({ decision: event.decision })
-    const ownership = event.ownership
+    const { ownership } = event
     if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER && !action) {
       return
     }
-    const { stage, decision, marketMetadata, error, ...details } = event
+    const { stage, marketMetadata, error, ...details } = event
     emitSafeOrderDiagnostic({
       logger,
       record: {
