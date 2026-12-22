@@ -21,7 +21,7 @@ test("uses a current reference price for side-specific SELL bounds", async () =>
     }]),
     request: async (method, params) => {
       calls.push({ method, params })
-      return { data: { referencePrice: "10", timestamp: 100 } }
+      return { data: { symbol: "ADAUSDT", referencePrice: "10", timestamp: 100 } }
     },
   })
 
@@ -54,7 +54,7 @@ test("falls back to the exact required average-price window when no reference pr
         error.code = -2043
         throw error
       }
-      return { data: { mins: 5, price: "10", closeTime: 200 } }
+      return { data: { symbol: "ADAUSDT", mins: 5, price: "10", closeTime: 200 } }
     },
   })
 
@@ -87,7 +87,7 @@ test("uses last traded price only when the active constraint explicitly specifie
         error.code = -2043
         throw error
       }
-      return { data: { price: "10" } }
+      return { data: { symbol: "ADAUSDT", price: "10" } }
     },
     now: () => 300,
   })
