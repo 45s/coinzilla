@@ -22,10 +22,10 @@ This document describes the current Spot LIMIT / LIMIT_MAKER boundary. It does n
 
 The Binance adapter reads public `exchangeInfo` and authenticated `myFilters` for each requested symbol. `myFilters` is symbol-specific and returns the account-relevant symbol, exchange and asset filter collections; it may repeat ordinary static filters already present in `exchangeInfo`, which are not treated as unknown constraints.
 
-| Binance source | Canonical blocker | Scope | Why trading is blocked |
+| Provider source | Canonical constraint | Scope | Required evidence |
 |---|---|---|---|
-| `PERCENT_PRICE` | `DYNAMIC_PRICE_BAND` | Symbol | Requires Binance's current reference-price semantics and weighted-average/reference-price data |
-| `PERCENT_PRICE_BY_SIDE` | `DYNAMIC_PRICE_BAND` | Symbol | BUY and SELL have separate price bands |
+| `PERCENT_PRICE` | `DYNAMIC_PRICE_BAND` | Symbol | Current reference price, or an average price matching the exact configured window |
+| `PERCENT_PRICE_BY_SIDE` | `DYNAMIC_PRICE_BAND` | Symbol | Current reference price plus side-specific multipliers |
 | `MAX_POSITION` | `BASE_ASSET_POSITION_LIMIT` | Account | Requires free + locked base balance and open BUY quantity |
 | `MAX_NUM_ORDERS` | `OPEN_ORDER_COUNT_PER_MARKET` | Account | Requires authoritative current open-order count |
 | `EXCHANGE_MAX_NUM_ORDERS` | `OPEN_ORDER_COUNT_EXCHANGE_WIDE` | Exchange | Requires authoritative exchange-wide open-order count |
