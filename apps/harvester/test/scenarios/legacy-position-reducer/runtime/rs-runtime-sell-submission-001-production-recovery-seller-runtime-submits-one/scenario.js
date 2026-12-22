@@ -53,7 +53,7 @@ export const scenario = defineScenario({
         {
           side: "SELL",
           type: "LIMIT_MAKER",
-          price: "2.039",
+          price: "2.041",
           quantity: "55",
         },
       ],
@@ -77,7 +77,7 @@ export const scenario = defineScenario({
     ],
     subcases: [{
       id: "RS-RUNTIME-SELL-SUBMISSION-001-A",
-      description: "the confirmed BUY-fill event submits the recovery SELL at the independently calculated 2.039 USDT profitable floor ((1.999 × 5 + 0.2) ÷ 5) before a later 12.3 USDT market tick; the later tick preserves the same order identity and limit without a duplicate submission",
+      description: "the confirmed BUY-fill event submits the recovery SELL at 2.041 USDT after the normalized broker interval raises the independently calculated 2.039 USDT profitable floor ((1.999 × 5 + 0.2) ÷ 5); the later 12.3 USDT market tick preserves the same order identity and limit without a duplicate submission",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js",
