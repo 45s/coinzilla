@@ -86,7 +86,7 @@ describe('TradingComponent', () => {
     expect(orderType.value).toBe('LIMIT');
     expect(marketSelector, 'Market selection must use a native, non-editable dropdown').toBeTruthy();
     expect(marketSelector.value).toBe('XAGUSDT');
-    expect(root.querySelector('.market-selector input'), 'Market selection must not expose a text cursor or free-form input').toBeNull();
+    expect(root.querySelector('.market-selector input[aria-label="Search markets"]'), 'The selector must provide a search input while selection remains restricted to catalog options.').not.toBeNull();
     expect(root.querySelector('.warning')).toBeNull();
   });
 
@@ -276,7 +276,7 @@ describe('TradingComponent', () => {
 
     expect(marketSelect.tagName).toBe('SELECT');
     expect(options).toEqual(['XAGUSDT', 'BTCUSDT', 'ETHUSDT']);
-    expect(root.querySelector('.market-selector input')).toBeNull();
+    expect(root.querySelector('.market-selector input[aria-label="Search markets"]'), 'The market selector must expose search rather than free-form symbol entry.').not.toBeNull();
     expect(root.querySelector('.market-selector datalist')).toBeNull();
   });
 
