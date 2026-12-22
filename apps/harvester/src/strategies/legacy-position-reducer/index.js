@@ -18,6 +18,7 @@ export { evaluateLegacyPositionReducerTransitionForMarket } from "./use-cases/ev
 export { createLegacyPositionReducerActionAuthorizer } from "./use-cases/create-action-authorizer.js"
 export { recordLegacyPositionReducerMixedSellReconciled } from "./use-cases/record-mixed-sell-reconciled.js"
 export { createLegacyPositionReducerOrderSubmitter } from "./use-cases/create-order-submitter.js"
+export { createLegacyPositionReducerBrokerExecutionDiagnostic } from "./use-cases/create-broker-execution-diagnostic.js"
 export { handleLegacyPositionReducerOrderStatus } from "./use-cases/create-order-event-workflow.js"
 export {
   assertLegacyPositionReducerJournalReplayDeferred,
