@@ -444,7 +444,14 @@ describe('TradingComponent', () => {
     expect(Array.from(marketSelect.options).map((option) => option.value), 'Search must filter the verified catalog case-insensitively.').toEqual(['BTCUSDT']);
     expect(fixture.componentInstance.symbol(), 'Typing a query must not select or submit a free-form symbol.').toBe('XAGUSDT');
     expect(http.match(BASE + '/workspace?symbol=BTCUSDT'), 'Typing must not trigger a market workspace request.').toHaveLength(0);
+    marketSelect.value = 'BTCUSDT';
+    marketSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.expectOne(BASE + '/workspace?symbol=BTCUSDT').flush({ ok: true, data: { ...snapshot, symbol: 'BTCUSDT' } });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
     const favorite = root.querySelector('button[aria-label="Add BTCUSDT favorite"]') as HTMLButtonElement;
+    expect(favorite, 'The selected verified market must expose an accessible favorite control.').not.toBeNull();
     favorite.click();
     fixture.detectChanges();
     expect(JSON.parse(localStorage.getItem('coinzilla.trading.favorite-markets.v1') ?? '[]'), 'Favorite changes must persist as a browser-local preference.').toContain('BTCUSDT');
