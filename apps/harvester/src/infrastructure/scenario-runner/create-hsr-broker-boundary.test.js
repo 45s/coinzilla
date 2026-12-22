@@ -11,6 +11,7 @@ const SAFE_METHODS = Object.freeze([
   "getPrices",
   "getCandles",
   "getSymbolFilters",
+  "getOrderPriceBounds",
   "getAccountSnapshot",
   "getOpenOrders",
   "getOrder",
@@ -107,6 +108,24 @@ function createBroker({ calls }) {
   }
   return broker
 }
+
+test("HSR broker boundary passes through normalized order price bounds as a read-only simulation operation", async () => {
+  const calls = []
+  const boundary = createHsrBrokerBoundary({
+    broker: createBroker({ calls }),
+  })
+
+  const result = await boundary.broker.getOrderPriceBounds({
+    symbol: "ADAUSDT",
+    side: "SELL",
+  })
+
+  assert.deepEqual(result, {
+    ok: true,
+    data: { accepted: true },
+  })
+  assert.deepEqual(calls, ["getOrderPriceBounds"])
+})
 
 test("HSR broker boundary blocks exchange mutations and unknown methods outside the explicit simulation broker contract", async () => {
   const calls = []
