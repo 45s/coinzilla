@@ -1432,17 +1432,8 @@ test("applies fresh normalized broker bounds before durable LPR SELL reservation
       data: { durable: true },
     }),
   })
-  const action = createPricedSellAction({
-    price: "1.999",
-    floor: "1.990",
-  })
-  const dynamicMarketMetadata = {
-    ...marketMetadata,
-    unvalidatedConstraints: [{
-      type: "DYNAMIC_PRICE_BAND",
-      scope: "SYMBOL",
-    }],
-  }
+  const action = createPricedSellAction({ price: "1.999", floor: "1.990" })
+  const dynamicMarketMetadata = { ...marketMetadata, unvalidatedConstraints: [{ type: "DYNAMIC_PRICE_BAND", scope: "SYMBOL" }] }
 
   const result = await submit({
     lifecycleDecision: {
