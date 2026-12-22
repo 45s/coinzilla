@@ -7,6 +7,8 @@ import {
 } from "../domain/transition-error.js"
 import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
 import { resolveLegacyPositionReducerSellPriceBounds } from "./resolve-sell-order-price-bounds.js"
+import { createLegacyPositionReducerBrokerExecutionDiagnostic } from "./create-broker-execution-diagnostic.js"
+import { createLegacyPositionReducerSubmissionRejectionHandler } from "./create-submission-rejection-handler.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
   logger?.warn?.({
@@ -513,8 +515,11 @@ function createLegacyPositionReducerExecutor({
   })
   return makeExecuteStrategyDecision({
     broker,
-    logger: diagnosticLogger,
-    debugLprSellOrder: debugLprSellOrder === true,
+    onExecutionDiagnostic: createLegacyPositionReducerBrokerExecutionDiagnostic({
+      logger: diagnosticLogger,
+      enabled: debugLprSellOrder === true,
+    }),
+    onSubmissionRejection: createLegacyPositionReducerSubmissionRejectionHandler(),
     ...executionCallbacks,
     onPendingOrder: createPendingOrderCallback({
       executionCallbacks,
