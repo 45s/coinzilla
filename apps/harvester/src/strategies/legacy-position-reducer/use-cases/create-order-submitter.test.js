@@ -1388,13 +1388,14 @@ function assertDynamicSellSubmission({
   boundsCalls,
   unresolved,
 }) {
-  assertDynamicSellSubmission({
-    result,
-    action,
-    submittedOrder,
-    boundsCalls,
-    unresolved,
-  })
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.data.submitted, true)
+  assert.equal(boundsCalls, 1)
+  assert.equal(submittedOrder.price, "2.005",
+    "The order must be raised into the current permitted interval without reducing the profitable floor.")
+  assert.equal(action.plan.price, "1.990",
+    "The strategy's original profitability floor must remain unchanged.")
+  assert.equal(unresolved.length, 0)
 }
 
 test("applies fresh normalized broker bounds before durable LPR SELL reservation and submission", async () => {
@@ -1452,14 +1453,13 @@ test("applies fresh normalized broker bounds before durable LPR SELL reservation
     marketMetadata: dynamicMarketMetadata,
   })
 
-  assert.equal(result.ok, true, result.errors?.[0]?.message)
-  assert.equal(result.data.submitted, true)
-  assert.equal(boundsCalls, 1)
-  assert.equal(submittedOrder.price, "2.005",
-    "The order must be raised into the current permitted interval without reducing the profitable floor.")
-  assert.equal(action.plan.price, "1.990",
-    "The strategy's original profitability floor must remain unchanged.")
-  assert.equal(unresolved.length, 0)
+  assertDynamicSellSubmission({
+    result,
+    action,
+    submittedOrder,
+    boundsCalls,
+    unresolved,
+  })
 })
 
 test("defers an LPR SELL before durable reservation when no profitable price intersects current broker bounds", async () => {
