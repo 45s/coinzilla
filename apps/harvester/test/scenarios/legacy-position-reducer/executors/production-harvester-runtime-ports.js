@@ -693,6 +693,7 @@ function createScenarioBrokerReadMethods({
       data: marketMetadata,
     }),
     getOrderPriceBounds: async ({ symbol, side }) => {
+      calls.push("getOrderPriceBounds")
       if (symbol !== marketMetadata.market.symbol || side !== "SELL") {
         return {
           ok: false,
@@ -978,6 +979,7 @@ function createScenarioBrokerResult({
   orderOwnershipReader,
   account,
   priceState,
+  calls,
 }) {
   return Object.freeze({
     broker: brokerBoundary.broker,
@@ -985,6 +987,7 @@ function createScenarioBrokerResult({
     submissions,
     orderOwnershipReader,
     brokerBoundaryTrace,
+    getPriceBoundsCallCount: () => calls.filter((call) => call === "getOrderPriceBounds").length,
     getBlockedBrokerOperations: brokerBoundary.getBlockedOperations,
     emitPrice: (...arguments_) => rawBroker.emitPrice(...arguments_),
     emitBookTicker: (...arguments_) => rawBroker.emitBookTicker(...arguments_),
@@ -1076,6 +1079,7 @@ function createScenarioRuntimeContext({
     emitBookTicker: brokerContext.emitBookTicker,
     emitUserDataEvent: brokerContext.emitUserDataEvent,
     brokerBoundaryTrace: brokerContext.brokerBoundaryTrace,
+    getPriceBoundsCallCount: brokerContext.getPriceBoundsCallCount,
     getBlockedBrokerOperations: brokerContext.getBlockedBrokerOperations,
     store,
     market: marketContext.market,
