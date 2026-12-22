@@ -247,8 +247,18 @@ test("shared order-status dispatch never falls through after strategy ownership 
   assert.ok(ownedDispatch, "Strategy-owned order status must have an explicit dispatch branch before shared lifecycle handlers.")
   assert.match(
     ownedDispatch[0],
-    /return\s+await\s+dependencies\.handleStrategyOrderStatus\(/,
-    "A strategy-owned event must return the owning strategy result, including null, instead of falling through to Conservative handlers.",
+    /strategyAdapter !== dependencies\.defaultOrderEventAdapter/,
+    "Only the explicitly designated default strategy adapter may use the shared Conservative lifecycle.",
+  )
+  assert.match(
+    ownedDispatch[0],
+    /return\s+await\s+strategyAdapter\.handleOrderStatus\(/,
+    "Non-default strategy-owned events must return through their owning adapter, including an explicit no-op result.",
+  )
+  assert.match(
+    ownedDispatch[0],
+    /return null/,
+    "A strategy adapter without an order-status capability must terminate dispatch rather than enter Conservative lifecycle handlers.",
   )
 })
 
