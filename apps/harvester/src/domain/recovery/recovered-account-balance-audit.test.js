@@ -48,6 +48,6 @@ test("recovered market audit rejects duplicate canonical symbols", () => {
       recoveredState: makeRecoveredState(),
       markets: [market, duplicate],
     }),
-    /Duplicate canonical Market symbol BTCUSDT/,
+    /Duplicate canonical Market metadata/,
   )
 })
