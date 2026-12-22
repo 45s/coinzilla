@@ -116,11 +116,10 @@ function validateDurableSubmissionCallbacks({
   }
 }
 
-function validateExecutionContextOptions({ options, callbacks } = {}) {
+function validateExecutionContextOptions({ options, callbacks, createClientOrderId } = {}) {
   const {
     onExecutionDiagnostic,
     onSubmissionRejection,
-    createClientOrderId,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     requireDurableSubmission = false,
@@ -162,6 +161,7 @@ function createExecutionContext({ options } = {}) {
   }
   validateExecutionContextOptions({
     options,
+    createClientOrderId,
     callbacks: {
       onPendingOrder,
       onAcknowledgedOrder,
