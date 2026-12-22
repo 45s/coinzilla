@@ -127,7 +127,7 @@ testCase("rejects malformed identities and capability declarations that disagree
   )
 })
 
-testCase("forwards supported optional broker methods through the registered BrokerPort facade", async () => {
+test("forwards supported optional broker methods through the registered BrokerPort facade", async () => {
   const { broker, calls } = createBroker()
   const bounds = Object.freeze({
     status: "SUPPORTED",
@@ -162,7 +162,7 @@ testCase("forwards supported optional broker methods through the registered Brok
   assert.deepEqual(calls, ["getOrderPriceBounds"])
 })
 
-testCase("does not invent absent optional broker methods on the registered facade", () => {
+test("does not invent absent optional broker methods on the registered facade", () => {
   const { broker } = createBroker()
   const registry = createProviderRegistry({
     providers: [createProvider({ broker })],
