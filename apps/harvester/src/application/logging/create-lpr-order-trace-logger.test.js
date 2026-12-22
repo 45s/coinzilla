@@ -12,7 +12,7 @@ test("routes LPR order traces to DEBUG by default and preserves sanitized identi
     },
   })
 
-  logger.info({
+  logger.debug({
     message: "LPR_ORDER_TRACE broker.submission.result",
     symbol: "ADAUSDT",
     apiKey: "must-not-appear",
