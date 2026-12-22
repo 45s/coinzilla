@@ -1521,7 +1521,7 @@ function assertDeferredSellTrace({ trace, symbol }) {
   assert.equal(trace.side, "SELL")
   assert.equal(trace.status, "DEFERRED")
   assert.equal(trace.reasonCode, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
-  assert.equal(trace.action, "WAIT")
+  assert.equal(trace.decision, "WAIT")
   assert.equal(trace.reason, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
   assert.equal(trace.profitabilityFloor, "1.990")
   assert.equal(trace.price, "1.990")
