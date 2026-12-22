@@ -36,7 +36,10 @@ test("promotes LPR order traces to WARN only when explicitly enabled", () => {
     enabled: true,
   })
 
-  logger.debug({ message: "LPR_ORDER_TRACE decision.blocked", reasonCode: "RISK_LIMIT" })
+  logger.debug({
+    message: "LPR_ORDER_TRACE decision.blocked",
+    reasonCode: "RISK_LIMIT",
+  })
 
   assert.equal(debug.length, 0)
   assert.equal(warn.length, 1)
@@ -50,7 +53,10 @@ test("forwards unrelated application logs unchanged", () => {
       info: (...args) => records.push(args),
     },
   })
-  const record = { message: "application.started", context: { source: "bootstrap" } }
+  const record = {
+    message: "application.started",
+    context: { source: "bootstrap" },
+  }
 
   logger.info(record, "extra")
 
