@@ -131,7 +131,7 @@ function addPositionAccountDeltas({ position, market, expectedDeltas }) {
   })
 }
 
-function createMarketContext({
+export function createMarketContext({
   recoveredState,
   markets,
   targetMarket,
