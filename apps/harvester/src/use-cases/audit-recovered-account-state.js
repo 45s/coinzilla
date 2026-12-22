@@ -3,12 +3,9 @@ import { auditRecoveredTradeHistory } from "./audit-recovered-trade-history.js"
 import { AccountSnapshot } from "../domain/account/account-snapshot.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { toResult } from "@coinzilla/utils"
 import { prepareExpectedAccountBalances } from "../domain/recovery/recovered-account-balance-audit.js"
 import {
-  addAmount,
-  requireAmount,
   createExpectedOrderCommitments,
   inspectExchangeOpenOrders,
   validateLockedBalances,
