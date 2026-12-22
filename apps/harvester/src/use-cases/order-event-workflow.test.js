@@ -2631,7 +2631,7 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
   const ownership = {
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
     positionId: "aggressive-grid-position-1",
-    purpose: "AGGRESSIVE_GRID_SELL",
+    purpose: "AGGRESSIVE_SELL",
   }
   const registry = createLifecycleRegistry({ currentOrder: order, ownership })
   const { workflow, calls } = makeWorkflow({
