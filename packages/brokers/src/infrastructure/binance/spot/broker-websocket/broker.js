@@ -1226,4 +1226,4 @@ error })
   }
 }
 
-export { BinanceWebSocketBroker as BinanceSdkBroker }
+export { BinanceWebSocketBroker, BinanceWebSocketBroker as BinanceSdkBroker }
