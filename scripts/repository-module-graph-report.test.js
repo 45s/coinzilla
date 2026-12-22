@@ -17,7 +17,7 @@ const writeRepositoryFile = ({ repositoryRoot, file, source }) => {
   writeFileSync(absolutePath, source)
 }
 
-test("reports repository source graph size and legacy cycles without failing the baseline", () => {
+test("reports repository source graph size and detected cycle components", () => {
   const repositoryRoot = mkdtempSync(join(tmpdir(), "coinzilla-module-graph-report-"))
 
   try {
@@ -54,7 +54,7 @@ test("reports repository source graph size and legacy cycles without failing the
     assert.deepEqual(
       createRepositoryModuleGraphReport({ repositoryRoot }),
       {
-        mode: "report-only",
+        mode: "enforced",
         moduleCount: 4,
         relativeEdgeCount: 3,
         cycles: [
