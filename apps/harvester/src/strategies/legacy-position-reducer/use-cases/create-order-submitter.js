@@ -815,27 +815,37 @@ async function executeLegacyPositionReducerSubmission({
   })
 }
 
+function getTracePriceIncrement({ marketMetadata }) {
+  const constraints = marketMetadata?.tradingRules?.constraints
+  if (!Array.isArray(constraints)) {
+    return null
+  }
+  const constraint = constraints.find(({ type }) => type === "PRICE_INCREMENT")
+  return constraint?.value?.amount ?? null
+}
+
+function hasDynamicPriceBand({ marketMetadata }) {
+  const constraints = marketMetadata?.unvalidatedConstraints
+  return Array.isArray(constraints) &&
+    constraints.some(({ type }) => type === "DYNAMIC_PRICE_BAND")
+}
+
 function createDynamicPriceBoundsTrace({ marketMetadata, action, priceResolution }) {
-  const constraints = marketMetadata?.tradingRules?.constraints ?? []
-  const dynamicConstraints = marketMetadata?.unvalidatedConstraints ?? []
-  const priceIncrement = constraints.find(({ type }) =>
-    type === "PRICE_INCREMENT"
-  )?.value?.amount ?? null
-  const dynamicPriceConstraintPresent = dynamicConstraints.some(({ type }) =>
-    type === "DYNAMIC_PRICE_BAND"
-  )
+  const metadata = marketMetadata ?? {}
+  const orderAction = action ?? {}
+  const resolution = priceResolution ?? {}
   return {
     stage: "dynamic_price_bounds.result",
-    symbol: marketMetadata?.market?.symbol,
-    originalPrice: action?.price ?? null,
-    profitabilityFloor: action?.plan?.price ?? null,
-    priceIncrement,
-    dynamicPriceConstraintPresent,
-    resolvedPrice: priceResolution.action?.price ?? null,
-    bounds: priceResolution.bounds ?? null,
-    status: priceResolution.status,
-    reasonCode: priceResolution.reasonCode ?? null,
-    explanation: priceResolution.explanation ?? null,
+    symbol: metadata.market?.symbol,
+    originalPrice: orderAction.price ?? null,
+    profitabilityFloor: orderAction.plan?.price ?? null,
+    priceIncrement: getTracePriceIncrement({ marketMetadata: metadata }),
+    dynamicPriceConstraintPresent: hasDynamicPriceBand({ marketMetadata: metadata }),
+    resolvedPrice: resolution.action?.price ?? null,
+    bounds: resolution.bounds ?? null,
+    status: resolution.status,
+    reasonCode: resolution.reasonCode ?? null,
+    explanation: resolution.explanation ?? null,
   }
 }
 
