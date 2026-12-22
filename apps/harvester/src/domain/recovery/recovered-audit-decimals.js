@@ -9,8 +9,9 @@ export function addAmount(amounts, asset, amount) {
 }
 
 export function requireAmount({ value, field } = {}) {
-  return assertDecimalString({
-    value,
-    field,
-  })
+  if (typeof value !== "string") {
+    throw new TypeError(`${field} must be an exact decimal string`)
+  }
+  assertDecimalString({ value, field })
+  return value
 }
