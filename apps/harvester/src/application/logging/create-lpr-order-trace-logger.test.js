@@ -46,7 +46,9 @@ test("promotes LPR order traces to WARN only when explicitly enabled", () => {
 test("forwards unrelated application logs unchanged", () => {
   const records = []
   const logger = createLprOrderTraceLogger({
-    logger: { info: (...args) => records.push(args) },
+    logger: {
+      info: (...args) => records.push(args),
+    },
   })
   const record = { message: "application.started", context: { source: "bootstrap" } }
 
@@ -61,7 +63,11 @@ test("returns undefined when no logger is configured", () => {
 
 test("does not let diagnostic logger failures escape", () => {
   const logger = createLprOrderTraceLogger({
-    logger: { warn() { throw new Error("transport unavailable") } },
+    logger: {
+      warn() {
+        throw new Error("transport unavailable")
+      },
+    },
     enabled: true,
   })
 
