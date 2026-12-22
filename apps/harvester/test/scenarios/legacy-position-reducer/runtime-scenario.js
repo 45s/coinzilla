@@ -845,8 +845,12 @@ function createRuntimeScenarioSubmitter({
   scenarioId,
   filterRefreshCalls,
 }) {
-  return createLegacyPositionReducerOrderSubmitter({
+  const submissionTrace = []
+  const submitter = createLegacyPositionReducerOrderSubmitter({
     broker,
+    logger: {
+      warn: (entry) => submissionTrace.push(entry),
+    },
     legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
       operationalStateStore,
@@ -875,6 +879,10 @@ function createRuntimeScenarioSubmitter({
       scenarioId,
     }),
   })
+  return {
+    submitter,
+    getSubmissionTrace: () => [...submissionTrace],
+  }
 }
 
 function createRuntimeScenarioSubmissionPort({
@@ -886,7 +894,7 @@ function createRuntimeScenarioSubmissionPort({
 }) {
   const filterRefreshCalls = []
   return {
-    submitter: createRuntimeScenarioSubmitter({
+    ...createRuntimeScenarioSubmitter({
       broker,
       workflow,
       stopWorkflow,
@@ -1048,6 +1056,7 @@ async function createRuntimeScenarioExecutionPorts({
     getSubmittedClientOrderIds,
     getPriceBoundsCallCount,
     getFilterRefreshCalls: submissionPort.getFilterRefreshCalls,
+    getSubmissionTrace: submissionPort.getSubmissionTrace,
   }
 }
 
@@ -1759,6 +1768,7 @@ function createRuntimeScenarioOutput({
     filterRefreshCalls: runtime.getFilterRefreshCalls?.() ?? [],
     submittedOrders,
     reservedSellCycle,
+    submissionTrace: runtime.getSubmissionTrace?.() ?? [],
     simulationFacts: runtime.operationalStateStore.getRecords().map((fact) => ({
       factId: fact.factId,
       factType: fact.factType,
@@ -2856,6 +2866,15 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
   }
   if (output.stopAdmissionChecks) {
     steps.push(createRuntimeScenarioStopAdmissionTraceStep({ output }))
+  }
+  if (output.submissionTrace.length > 0) {
+    steps.push({
+      id: "submission-trace-1",
+      kind: "diagnostic",
+      label: "Capture complete LPR order-submission and dynamic price-bound decisions",
+      outputs: output.submissionTrace,
+      source: "createLegacyPositionReducerOrderSubmitter",
+    })
   }
   steps.push({
     id: "assertions-1",
