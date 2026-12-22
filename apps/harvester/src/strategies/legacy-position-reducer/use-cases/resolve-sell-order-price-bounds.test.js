@@ -3,25 +3,44 @@ import test from "node:test"
 import { Asset, Market, Money, TradingRules } from "@coinzilla/entities"
 import { resolveLegacyPositionReducerSellPriceBounds } from "./resolve-sell-order-price-bounds.js"
 
-const baseAsset = new Asset({ id: "ada", code: "ADA" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
-const market = new Market({ venue: "venue-a", symbol: "ADAUSDT", baseAsset, quoteAsset })
+const baseAsset = new Asset({
+  id: "ada",
+  code: "ADA",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "venue-a",
+  symbol: "ADAUSDT",
+  baseAsset,
+  quoteAsset,
+})
 const marketMetadata = {
   market,
-  unvalidatedConstraints: [{ type: "DYNAMIC_PRICE_BAND", scope: "SYMBOL" }],
+  unvalidatedConstraints: [{
+    type: "DYNAMIC_PRICE_BAND",
+    scope: "SYMBOL",
+  }],
   tradingRules: new TradingRules({
     market,
     constraints: [{
       type: "PRICE_INCREMENT",
       status: "SUPPORTED",
-      value: new Money({ amount: "0.01", asset: quoteAsset }),
+      value: new Money({
+        amount: "0.01",
+        asset: quoteAsset,
+      }),
     }],
   }),
 }
 const action = (price = "10", floor = "9.50") => ({
   side: "SELL",
   price,
-  plan: { price: floor },
+  plan: {
+    price: floor,
+  },
 })
 
 test("leaves actions untouched when the market has no dynamic price constraint", async () => {
@@ -50,7 +69,12 @@ test("raises the SELL price to the current permitted lower bound without weakeni
     broker: {
       getOrderPriceBounds: async () => ({
         ok: true,
-        data: { status: "SUPPORTED", minPrice: "10.05", maxPrice: "12", observedAt: 100 },
+        data: {
+          status: "SUPPORTED",
+          minPrice: "10.05",
+          maxPrice: "12",
+          observedAt: 100,
+        },
       }),
     },
     marketMetadata,
@@ -66,7 +90,12 @@ test("caps an overly aggressive price at the permitted upper bound when profitab
     broker: {
       getOrderPriceBounds: async () => ({
         ok: true,
-        data: { status: "SUPPORTED", minPrice: "8", maxPrice: "10.05", observedAt: 100 },
+        data: {
+          status: "SUPPORTED",
+          minPrice: "8",
+          maxPrice: "10.05",
+          observedAt: 100,
+        },
       }),
     },
     marketMetadata,
@@ -81,7 +110,12 @@ test("defers rather than weakening the profitable floor when the allowed interva
     broker: {
       getOrderPriceBounds: async () => ({
         ok: true,
-        data: { status: "SUPPORTED", minPrice: "8", maxPrice: "9.49", observedAt: 100 },
+        data: {
+          status: "SUPPORTED",
+          minPrice: "8",
+          maxPrice: "9.49",
+          observedAt: 100,
+        },
       }),
     },
     marketMetadata,
@@ -96,7 +130,12 @@ test("defers when no valid tick-aligned price exists inside the profitable inter
     broker: {
       getOrderPriceBounds: async () => ({
         ok: true,
-        data: { status: "SUPPORTED", minPrice: "9.501", maxPrice: "9.509", observedAt: 100 },
+        data: {
+          status: "SUPPORTED",
+          minPrice: "9.501",
+          maxPrice: "9.509",
+          observedAt: 100,
+        },
       }),
     },
     marketMetadata,
@@ -108,14 +147,27 @@ test("defers when no valid tick-aligned price exists inside the profitable inter
 
 test("defers when the current broker interval is unavailable or malformed", async () => {
   const unavailable = await resolveLegacyPositionReducerSellPriceBounds({
-    broker: { getOrderPriceBounds: async () => ({ ok: false, errors: [new Error("stale reference data")] }) },
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: false,
+        errors: [new Error("stale reference data")],
+      }),
+    },
     marketMetadata,
     action: action(),
   })
   assert.equal(unavailable.status, "DEFERRED")
 
   const malformed = await resolveLegacyPositionReducerSellPriceBounds({
-    broker: { getOrderPriceBounds: async () => ({ ok: true, data: { status: "SUPPORTED", minPrice: "NaN" } }) },
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: true,
+        data: {
+          status: "SUPPORTED",
+          minPrice: "NaN",
+        },
+      }),
+    },
     marketMetadata,
     action: action(),
   })
@@ -131,11 +183,19 @@ test("checks fresh broker bounds even when startup metadata did not advertise a 
         calls += 1
         return {
           ok: true,
-          data: { status: "SUPPORTED", minPrice: "10.05", maxPrice: "12", observedAt: 100 },
+          data: {
+            status: "SUPPORTED",
+            minPrice: "10.05",
+            maxPrice: "12",
+            observedAt: 100,
+          },
         }
       },
     },
-    marketMetadata: { ...marketMetadata, unvalidatedConstraints: [] },
+    marketMetadata: {
+      ...marketMetadata,
+      unvalidatedConstraints: [],
+    },
     action: action("9.80", "9.50"),
   })
 
