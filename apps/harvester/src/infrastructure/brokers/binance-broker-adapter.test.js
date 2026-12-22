@@ -521,6 +521,17 @@ test("preserves an explicitly unknown broker exception without provider-specific
 })
 
 
+test("leaves normalized dynamic price bounds absent when the provider does not implement the optional method", () => {
+  const { client } = createClient()
+  delete client.getOrderPriceBounds
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+
+  assert.equal(broker.getOrderPriceBounds, undefined)
+})
+
 test("forwards normalized dynamic order-price bounds without provider parsing", async () => {
   const { calls, client, result } = createClient()
   const broker = createBinanceBrokerAdapter({
