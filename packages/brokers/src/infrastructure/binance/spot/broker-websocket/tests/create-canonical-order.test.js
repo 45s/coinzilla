@@ -173,7 +173,57 @@ test("returns a definite Binance filter rejection without fabricating a canonica
   })
 
   assert.equal(result.ok, false, "A definite Binance filter rejection must remain a failed submission result.")
-  assert.equal(result.errors[0], rejection, "The exchange rejection code and cause must be preserved for the application.")
-  assert.equal(result.errors[0].outcomeUnknown, undefined, "A definite filter rejection must not be mislabeled as an unknown outcome.")
+  assert.equal(result.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED")
+  assert.equal(result.errors[0].cause, rejection)
+  assert.equal(result.errors[0].outcomeUnknown, false)
+  assert.equal(result.mutationOutcome, "REJECTED")
   assert.deepEqual(rpc.calls.map(({ method }) => method), ["order.place"], "No canonical order metadata lookup or follow-up order action is allowed after Binance definitively rejects the request.")
 });
+
+
+test("normalizes only a definite Binance filter rejection to the shared broker error contract", async () => {
+  const rejection = Object.assign(new Error("Filter failure: PERCENT_PRICE_BY_SIDE"), {
+    code: -1013,
+    outcomeUnknown: false,
+  })
+  const { broker } = createBroker({
+    orderHandler: async () => { throw rejection },
+  })
+
+  const result = await broker.createCanonicalOrder({
+    symbol: "BTCUSDT",
+    clientOrderId: "h-definite-filter-rejection",
+    side: "SELL",
+    type: "LIMIT",
+    quantity: "0.01",
+    price: "70000.00",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED")
+  assert.equal(result.errors[0].cause, rejection)
+  assert.equal(result.mutationOutcome, "REJECTED")
+})
+
+test("does not normalize a Binance filter-shaped error with an unknown mutation outcome", async () => {
+  const rejection = Object.assign(new Error("Filter failure: PERCENT_PRICE_BY_SIDE"), {
+    code: -1013,
+    outcomeUnknown: true,
+  })
+  const { broker } = createBroker({
+    orderHandler: async () => { throw rejection },
+  })
+
+  const result = await broker.createCanonicalOrder({
+    symbol: "BTCUSDT",
+    clientOrderId: "h-unknown-filter-outcome",
+    side: "SELL",
+    type: "LIMIT",
+    quantity: "0.01",
+    price: "70000.00",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], rejection)
+  assert.equal(result.mutationOutcome, "OUTCOME_UNKNOWN")
+})

@@ -289,7 +289,7 @@
         },
         {
           "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
-          "name": "normalizes thrown definite Binance filter rejections without converting unknown outcomes",
+          "name": "preserves an explicitly unknown broker exception without provider-specific reclassification",
           "kind": "failure"
         },
         {

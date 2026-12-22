@@ -117,52 +117,59 @@ function createPostOnlyTestBroker({ client }) {
   })
 }
 
-async function assertPostOnlyRejectionClassification({ broker, client }) {
-  const rejection = Object.assign(new Error("Order would immediately match and take."), {
+async function assertPostOnlyBrokerBoundary({ broker, client }) {
+  const providerRejection = Object.assign(new Error("Order would immediately match and take."), {
     code: -2010,
   })
-  client.createCanonicalOrder = async () => ({
+  const providerFailure = {
     ok: false,
-    errors: [rejection],
-  })
-  const result = await broker.placeOrder({
+    errors: [providerRejection],
+    mutationOutcome: "REJECTED",
+  }
+  client.createCanonicalOrder = async () => providerFailure
+  const rawResult = await broker.placeOrder({
     order: {
       symbol: "BTCUSDT",
       type: "LIMIT_MAKER",
     },
   })
-  assert.equal(result.errors[0].code, "POST_ONLY_WOULD_TAKE", "Only Binance Spot’s definite maker-only rejection must be normalized to POST_ONLY_WOULD_TAKE.")
+  assert.equal(rawResult, providerFailure, "Harvester must not parse or normalize Binance response codes.")
+  assert.equal(rawResult.errors[0].code, -2010)
+
+  const normalizedError = Object.assign(new Error("Definite post-only rejection"), {
+    code: "POST_ONLY_WOULD_TAKE",
+    outcomeUnknown: false,
+  })
+  const normalizedFailure = {
+    ok: false,
+    errors: [normalizedError],
+    mutationOutcome: "REJECTED",
+  }
+  client.createCanonicalOrder = async () => normalizedFailure
+  const normalizedResult = await broker.placeOrder({
+    order: {
+      symbol: "BTCUSDT",
+      type: "LIMIT_MAKER",
+    },
+  })
+  assert.equal(normalizedResult, normalizedFailure, "The Harvester adapter must preserve the Broker-owned semantic classification.")
 
   const unrelated = Object.assign(new Error("insufficient balance"), {
     code: -2010,
   })
-  client.createCanonicalOrder = async () => ({
+  const unrelatedFailure = {
     ok: false,
     errors: [unrelated],
-  })
+    mutationOutcome: "REJECTED",
+  }
+  client.createCanonicalOrder = async () => unrelatedFailure
   const other = await broker.placeOrder({
     order: {
       symbol: "BTCUSDT",
       type: "LIMIT_MAKER",
     },
   })
-  assert.equal(other.errors[0], unrelated, "An unrelated Binance rejection must retain its original error identity.")
-
-  const unknownOutcome = Object.assign(new Error("Order would immediately match and take."), {
-    code: -2010,
-    outcomeUnknown: true,
-  })
-  client.createCanonicalOrder = async () => ({
-    ok: false,
-    errors: [unknownOutcome],
-  })
-  const unknown = await broker.placeOrder({
-    order: {
-      symbol: "BTCUSDT",
-      type: "LIMIT_MAKER",
-    },
-  })
-  assert.equal(unknown.errors[0], unknownOutcome, "An outcome-unknown rejection must not be downgraded to a definite POST_ONLY_WOULD_TAKE result.")
+  assert.equal(other.errors[0], unrelated, "An unrelated provider rejection must retain its original error identity.")
 }
 
 async function assertBookTickerCallbackForwarded({ broker, client }) {
@@ -350,12 +357,12 @@ test("fails startup when the configured post-only order type is unsupported", as
   assert.deepEqual(calls, ["connect", "filters:BTCUSDT", "disconnect"], "Missing required exchange metadata must fail before subscriptions and disconnect the broker.")
 })
 
-test("normalizes only Binance Spot's definite POST-ONLY rejection", async () => {
+test("passes through Broker-owned POST-ONLY classification without parsing Binance errors", async () => {
   const client = createPostOnlyAdapterClient()
   const broker = createPostOnlyTestBroker({
     client,
   })
-  await assertPostOnlyRejectionClassification({
+  await assertPostOnlyBrokerBoundary({
     broker,
     client,
   })
