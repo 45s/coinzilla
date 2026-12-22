@@ -152,7 +152,6 @@ function createExecutionContext({ options } = {}) {
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onSubmissionRejection,
-    requireDurableSubmission = false,
     onOrderValidationFailure = async () => {},
     canSubmit = () => true,
     onSubmissionDeferred = async () => {},
