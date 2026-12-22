@@ -80,6 +80,8 @@ jobs:
         run: pnpm run report:source-reachability
       - name: Report repository source dependency graph baseline (report-only)
         run: pnpm run report:module-graph
+      - name: Enforce repository source dependency cycle policy
+        run: pnpm run check:module-cycles
       - name: Enforce workspace package dependency and public-import policy
         run: pnpm run check:workspace-dependency-policy
 
