@@ -1869,5 +1869,5 @@ test("delegates confirmed LPR SELL filter rejection interpretation to the strate
   assert.equal(result.ok, true)
   assert.equal(result.data.rejected, true)
   assert.equal(result.data.reasonCode, "DEFINITE_EXCHANGE_FILTER_REJECTED")
-  assert.equal(result.data.clientOrderId, result.data.clientOrderId)
+  assert.equal(typeof result.data.clientOrderId, "string")
 })
