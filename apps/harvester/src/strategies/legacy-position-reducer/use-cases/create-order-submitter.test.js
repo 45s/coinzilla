@@ -1381,6 +1381,22 @@ function createPricedSellAction({ price, floor }) {
   return action
 }
 
+function assertDynamicSellSubmission({
+  result,
+  action,
+  submittedOrder,
+  boundsCalls,
+  unresolved,
+}) {
+  assertDynamicSellSubmission({
+    result,
+    action,
+    submittedOrder,
+    boundsCalls,
+    unresolved,
+  })
+}
+
 test("applies fresh normalized broker bounds before durable LPR SELL reservation and submission", async () => {
   const sharedState = createSharedState()
   const unresolved = []
