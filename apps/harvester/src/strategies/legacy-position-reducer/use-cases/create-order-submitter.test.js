@@ -1374,6 +1374,13 @@ test("keeps a definite LPR BUY filter rejection on STOP instead of SELL-cycle re
 })
 
 
+function createPricedSellAction({ price, floor }) {
+  const action = createAction({ side: "SELL" })
+  action.price = price
+  action.plan.price = floor
+  return action
+}
+
 test("applies fresh normalized broker bounds before durable LPR SELL reservation and submission", async () => {
   const sharedState = createSharedState()
   const unresolved = []
@@ -1408,9 +1415,10 @@ test("applies fresh normalized broker bounds before durable LPR SELL reservation
       data: { durable: true },
     }),
   })
-  const action = createAction({ side: "SELL" })
-  action.price = "1.999"
-  action.plan.price = "1.990"
+  const action = createPricedSellAction({
+    price: "1.999",
+    floor: "1.990",
+  })
   const dynamicMarketMetadata = {
     ...marketMetadata,
     unvalidatedConstraints: [{
@@ -1470,9 +1478,10 @@ test("defers an LPR SELL before durable reservation when no profitable price int
       }
     },
   })
-  const action = createAction({ side: "SELL" })
-  action.price = "1.999"
-  action.plan.price = "1.990"
+  const action = createPricedSellAction({
+    price: "1.999",
+    floor: "1.990",
+  })
   const dynamicMarketMetadata = {
     ...marketMetadata,
     unvalidatedConstraints: [{
