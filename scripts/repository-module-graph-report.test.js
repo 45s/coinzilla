@@ -64,7 +64,7 @@ test("reports repository source graph size and detected cycle components", () =>
           ],
         ],
       },
-      "The baseline must include Harvester, packages and scripts, exclude tests, and report cycles without enforcing them.",
+      "The graph report must include Harvester, packages and scripts, exclude tests, and retain exact cycle evidence for the CI gate.",
     )
   } finally {
     rmSync(repositoryRoot, {
