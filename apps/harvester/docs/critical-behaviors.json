@@ -79,7 +79,8 @@
     "src/bootstrap/startup/create-harvester-startup-context.js",
     "src/ledger/infrastructure/resolve-required-ledger-stores.js",
     "src/ledger/application/ports/",
-    "src/ledger/infrastructure/"
+    "src/ledger/infrastructure/",
+    "src/application/providers/"
   ],
   "behaviors": [
     {
@@ -427,7 +428,7 @@
         },
         {
           "path": "src/application/providers/provider-registry.test.js",
-          "name": "forwards supported optional broker methods through the registered BrokerPort facade",
+          "name": "[provider-registry.test.js] forwards supported optional broker methods through the registered BrokerPort facade",
           "kind": "normal"
         }
       ],
@@ -6135,6 +6136,15 @@
         "lines": 98.18,
         "branches": 95.77,
         "functions": 86.54
+      }
+    },
+    {
+      "path": "src/application/providers/provider-registry.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
