@@ -316,4 +316,12 @@ describe("Trading Console application controller", () => {
     expect(fixture.controller.orderReviewBlockers(), "A fully configured and authorized workspace must have no review blockers.") .toEqual([])
     expect(fixture.controller.canReviewOrder(), "The existing review gate must remain open only when all requirements are satisfied.").toBe(true)
   })
+
+  it("rejects a market symbol that is not present in the verified catalog", async () => {
+    const fixture = createFixture()
+    await fixture.controller.refresh()
+    fixture.controller.selectSymbol("NOTLISTEDUSDT")
+    expect(fixture.getState().symbol, "Unlisted free text must never become the active market.").toBe("XAGUSDT")
+    expect(fixture.api.getWorkspace, "Rejecting an unlisted symbol must not dispatch a workspace request.").toHaveBeenCalledOnce()
+  })
 })
