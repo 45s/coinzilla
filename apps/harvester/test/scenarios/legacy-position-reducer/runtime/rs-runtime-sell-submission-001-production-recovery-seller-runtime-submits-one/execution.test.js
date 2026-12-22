@@ -14,6 +14,7 @@ test("RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Po
     true,
     `The real production runtime must satisfy the canonical scenario outcome: ${JSON.stringify(result.output?.assertions)}`,
   )
+  assert.equal(result.output.output.priceBoundsCallCount, 1)
   assert.deepEqual(
     result.output.expected,
     scenario.then,
