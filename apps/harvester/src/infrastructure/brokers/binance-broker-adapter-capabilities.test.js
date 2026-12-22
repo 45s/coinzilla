@@ -13,6 +13,7 @@ const CLIENT_METHODS = [
   "getCanonicalOrder",
   "getAccountSnapshot",
   "getSymbolFilters",
+  "getOrderPriceBounds",
   "getExchangeMarkets",
   "getPrices",
   "getCandles",
