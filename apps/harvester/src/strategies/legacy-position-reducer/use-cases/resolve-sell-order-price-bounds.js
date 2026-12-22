@@ -12,6 +12,23 @@ function hasDynamicPriceConstraint({ marketMetadata }) {
     )
 }
 
+function createReadyResult({ action, bounds = null }) {
+  return Object.freeze({
+    status: "READY",
+    action,
+    bounds,
+  })
+}
+
+function createDeferredResult({ reasonCode, explanation, bounds = null } = {}) {
+  return Object.freeze({
+    status: "DEFERRED",
+    reasonCode,
+    explanation,
+    bounds,
+  })
+}
+
 function getPriceIncrement({ marketMetadata }) {
   const constraints = marketMetadata?.tradingRules?.constraints
   if (!Array.isArray(constraints)) {
@@ -23,116 +40,45 @@ function getPriceIncrement({ marketMetadata }) {
   if (matches.length !== 1) {
     return undefined
   }
-  const increment = matches[0].value?.amount
+  const { amount } = matches[0].value ?? {}
   try {
-    assertDecimalString({ value: increment, field: "PRICE_INCREMENT" })
+    assertDecimalString({
+      value: amount,
+      field: "PRICE_INCREMENT",
+    })
   } catch {
     return undefined
   }
-  return compareDecimal({ left: increment, right: "0" }) > 0
-    ? increment
-    : undefined
-}
-
-function createDeferredResult({ reasonCode, explanation, bounds } = {}) {
-  return Object.freeze({
-    status: "DEFERRED",
-    reasonCode,
-    explanation,
-    bounds: bounds ?? null,
-  })
+  return compareDecimal({
+    left: amount,
+    right: "0",
+  }) > 0 ? amount : undefined
 }
 
 function validateBound({ value, field }) {
   if (value === undefined || value === null) {
     return undefined
   }
-  assertDecimalString({ value, field })
-  if (compareDecimal({ left: value, right: "0" }) <= 0) {
+  assertDecimalString({
+    value,
+    field,
+  })
+  if (compareDecimal({
+    left: value,
+    right: "0",
+  }) <= 0) {
     throw new RangeError(`${field} must be greater than zero`)
   }
   return value
 }
 
-/**
- * Apply fresh broker-owned price bounds to one already-profitable SELL action.
- * The profitability floor is immutable: the final order price may only be raised
- * to the permitted interval or lowered to its upper edge while remaining above it.
- *
- * @param {{broker: object, marketMetadata: object, action: object}} input
- * @returns {Promise<{status: "READY", action: object, bounds?: object}|{status: "DEFERRED", reasonCode: string, explanation: string, bounds: object|null}>}
- */
-export async function resolveLegacyPositionReducerSellPriceBounds({
-  broker,
-  marketMetadata,
-  action,
-} = {}) {
-  if (action?.side !== "SELL") {
-    return Object.freeze({
-      status: "READY",
-      action,
-      bounds: null,
-    })
-  }
-  if (typeof broker?.getOrderPriceBounds !== "function") {
-    if (!hasDynamicPriceConstraint({ marketMetadata })) {
-      return Object.freeze({
-        status: "READY",
-        action,
-        bounds: null,
-      })
-    }
-    return createDeferredResult({
-      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
-      explanation: "The market advertises a dynamic price constraint but the broker does not provide current normalized bounds",
-    })
-  }
-
-  let result
+function readSellPriceInputs({ action, bounds }) {
   try {
-    result = await broker.getOrderPriceBounds({
-      symbol: marketMetadata.market?.symbol,
-      side: action.side,
-    })
-  } catch (error) {
-    return createDeferredResult({
-      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
-      explanation: error?.message ?? "The broker failed to resolve current order-price bounds",
-    })
-  }
-  if (result?.ok !== true) {
-    return createDeferredResult({
-      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
-      explanation: result?.errors?.[0]?.message ??
-        "The broker could not authoritatively resolve current order-price bounds",
-    })
-  }
-  const bounds = result.data
-  if (bounds?.status === "NOT_APPLICABLE") {
-    return Object.freeze({
-      status: "READY",
-      action,
-      bounds,
-    })
-  }
-  if (bounds?.status !== "SUPPORTED") {
-    return createDeferredResult({
-      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
-      explanation: "The broker returned no supported current order-price interval",
-      bounds,
-    })
-  }
-
-  let minPrice
-  let maxPrice
-  let profitabilityFloor
-  let plannedPrice
-  try {
-    minPrice = validateBound({
+    const minPrice = validateBound({
       value: bounds.minPrice,
       field: "orderPriceBounds.minPrice",
     })
-    maxPrice = validateBound({
+    const maxPrice = validateBound({
       value: bounds.maxPrice,
       field: "orderPriceBounds.maxPrice",
     })
@@ -144,8 +90,20 @@ export async function resolveLegacyPositionReducerSellPriceBounds({
       value: action.price,
       field: "sellAction.price",
     })
-    profitabilityFloor = action.plan.price
-    plannedPrice = action.price
+    if (minPrice === undefined && maxPrice === undefined) {
+      return createDeferredResult({
+        reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_INVALID",
+        explanation: "The broker returned an empty dynamic order-price interval",
+        bounds,
+      })
+    }
+    return Object.freeze({
+      status: "READY",
+      minPrice,
+      maxPrice,
+      profitabilityFloor: action.plan.price,
+      plannedPrice: action.price,
+    })
   } catch (error) {
     return createDeferredResult({
       reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_INVALID",
@@ -153,22 +111,9 @@ export async function resolveLegacyPositionReducerSellPriceBounds({
       bounds,
     })
   }
-  if (minPrice === undefined && maxPrice === undefined) {
-    return createDeferredResult({
-      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_INVALID",
-      explanation: "The broker returned an empty dynamic order-price interval",
-      bounds,
-    })
-  }
-  const priceIncrement = getPriceIncrement({ marketMetadata })
-  if (!priceIncrement) {
-    return createDeferredResult({
-      reasonCode: "DYNAMIC_ORDER_PRICE_INCREMENT_UNAVAILABLE",
-      explanation: "The SELL cannot be aligned to a validated price increment",
-      bounds,
-    })
-  }
+}
 
+function resolveTickAlignedInterval({ minPrice, maxPrice, profitabilityFloor, priceIncrement, bounds }) {
   const lowerLimit = minPrice === undefined
     ? profitabilityFloor
     : maxDecimal({
@@ -186,21 +131,21 @@ export async function resolveLegacyPositionReducerSellPriceBounds({
     })
   }
 
-  const alignedMinimum = roundDecimalToIncrement({
+  const lower = roundDecimalToIncrement({
     value: lowerLimit,
     increment: priceIncrement,
     direction: "up",
   })
-  const alignedMaximum = maxPrice === undefined
+  const upper = maxPrice === undefined
     ? undefined
     : roundDecimalToIncrement({
       value: maxPrice,
       increment: priceIncrement,
       direction: "down",
     })
-  if (alignedMaximum !== undefined && compareDecimal({
-    left: alignedMinimum,
-    right: alignedMaximum,
+  if (upper !== undefined && compareDecimal({
+    left: lower,
+    right: upper,
   }) > 0) {
     return createDeferredResult({
       reasonCode: "NO_TICK_ALIGNED_PROFITABLE_SELL_PRICE",
@@ -208,33 +153,166 @@ export async function resolveLegacyPositionReducerSellPriceBounds({
       bounds,
     })
   }
+  return Object.freeze({
+    status: "READY",
+    lower,
+    upper,
+  })
+}
 
+function resolveFinalSellPrice({ plannedPrice, profitabilityFloor, minPrice, maxPrice, lower, upper, bounds }) {
   let price = maxDecimal({
     left: plannedPrice,
-    right: alignedMinimum,
+    right: lower,
   })
-  if (alignedMaximum !== undefined && compareDecimal({
+  if (upper !== undefined && compareDecimal({
     left: price,
-    right: alignedMaximum,
+    right: upper,
   }) > 0) {
-    price = alignedMaximum
+    price = upper
   }
-  if (compareDecimal({ left: price, right: profitabilityFloor }) < 0 ||
-      (minPrice !== undefined && compareDecimal({ left: price, right: minPrice }) < 0) ||
-      (maxPrice !== undefined && compareDecimal({ left: price, right: maxPrice }) > 0)) {
+  if (compareDecimal({
+    left: price,
+    right: profitabilityFloor,
+  }) < 0 ||
+      (minPrice !== undefined && compareDecimal({
+        left: price,
+        right: minPrice,
+      }) < 0) ||
+      (maxPrice !== undefined && compareDecimal({
+        left: price,
+        right: maxPrice,
+      }) > 0)) {
     return createDeferredResult({
       reasonCode: "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS",
       explanation: "The profitable SELL price cannot be placed inside the current broker interval",
       bounds,
     })
   }
-
   return Object.freeze({
     status: "READY",
+    price,
+  })
+}
+
+function applySellPriceBounds({ action, marketMetadata, bounds }) {
+  const inputs = readSellPriceInputs({
+    action,
+    bounds,
+  })
+  if (inputs.status !== "READY") {
+    return inputs
+  }
+  const priceIncrement = getPriceIncrement({
+    marketMetadata,
+  })
+  if (!priceIncrement) {
+    return createDeferredResult({
+      reasonCode: "DYNAMIC_ORDER_PRICE_INCREMENT_UNAVAILABLE",
+      explanation: "The SELL cannot be aligned to a validated price increment",
+      bounds,
+    })
+  }
+  const interval = resolveTickAlignedInterval({
+    ...inputs,
+    priceIncrement,
+    bounds,
+  })
+  if (interval.status !== "READY") {
+    return interval
+  }
+  const finalPrice = resolveFinalSellPrice({
+    ...inputs,
+    ...interval,
+    bounds,
+  })
+  if (finalPrice.status !== "READY") {
+    return finalPrice
+  }
+  return createReadyResult({
     action: Object.freeze({
       ...action,
-      price,
+      price: finalPrice.price,
     }),
+    bounds,
+  })
+}
+
+async function fetchBrokerPriceBounds({ broker, marketMetadata, action }) {
+  if (typeof broker?.getOrderPriceBounds === "function") {
+    try {
+      return await broker.getOrderPriceBounds({
+        symbol: marketMetadata.market?.symbol,
+        side: action.side,
+      })
+    } catch (error) {
+      return {
+        ok: false,
+        errors: [error],
+      }
+    }
+  }
+  if (!hasDynamicPriceConstraint({ marketMetadata })) {
+    return {
+      ok: true,
+      data: {
+        status: "NOT_APPLICABLE",
+      },
+    }
+  }
+  return {
+    ok: false,
+    errors: [new Error("The market advertises a dynamic price constraint but the broker does not provide current normalized bounds")],
+  }
+}
+
+/**
+ * Apply fresh broker-owned price bounds to one already-profitable SELL action.
+ * The profitability floor is immutable: the final order price may only be raised
+ * to the permitted interval or lowered to its upper edge while remaining above it.
+ *
+ * @param {{broker: object, marketMetadata: object, action: object}} input
+ * @returns {Promise<{status: "READY", action: object, bounds?: object}|{status: "DEFERRED", reasonCode: string, explanation: string, bounds: object|null}>}
+ */
+export async function resolveLegacyPositionReducerSellPriceBounds({
+  broker,
+  marketMetadata,
+  action,
+} = {}) {
+  if (action?.side !== "SELL") {
+    return createReadyResult({
+      action,
+    })
+  }
+  const result = await fetchBrokerPriceBounds({
+    broker,
+    marketMetadata,
+    action,
+  })
+  if (result?.ok !== true) {
+    return createDeferredResult({
+      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
+      explanation: result?.errors?.[0]?.message ??
+        "The broker could not authoritatively resolve current order-price bounds",
+    })
+  }
+  const bounds = result.data
+  if (bounds?.status === "NOT_APPLICABLE") {
+    return createReadyResult({
+      action,
+      bounds,
+    })
+  }
+  if (bounds?.status !== "SUPPORTED") {
+    return createDeferredResult({
+      reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
+      explanation: "The broker returned no supported current order-price interval",
+      bounds,
+    })
+  }
+  return applySellPriceBounds({
+    action,
+    marketMetadata,
     bounds,
   })
 }
