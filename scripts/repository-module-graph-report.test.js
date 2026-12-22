@@ -9,7 +9,7 @@ import { dirname, join } from "node:path"
 import { tmpdir } from "node:os"
 import test from "node:test"
 
-import { createRepositoryModuleGraphReport } from "./repository-module-graph-report.js"
+import { assertNoDependencyCycles, createRepositoryModuleGraphReport } from "./repository-module-graph-report.js"
 
 const writeRepositoryFile = ({ repositoryRoot, file, source }) => {
   const absolutePath = join(repositoryRoot, ...file.split("/"))
@@ -72,4 +72,15 @@ test("reports repository source graph size and legacy cycles without failing the
       force: true,
     })
   }
+})
+
+
+test("fails architecture verification when a production dependency cycle is present", () => {
+  assert.doesNotThrow(() => assertNoDependencyCycles({ cycles: [] }))
+  assert.throws(
+    () => assertNoDependencyCycles({
+      cycles: [["apps/harvester/src/domain/a.js", "apps/harvester/src/domain/b.js"]],
+    }),
+    /Production module dependency cycles are forbidden/,
+  )
 })
