@@ -12,7 +12,7 @@ import {
 } from "../../../src/bootstrap/start-harvester.js"
 import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
-import { resolveBinanceProviderIdentity } from "../../../src/domain/provider-identity.js"
+import { resolveBinanceProviderIdentity } from "../../../src/bootstrap/providers/resolve-binance-provider-identity.js"
 import {
   appConfig,
   binanceEnv,
