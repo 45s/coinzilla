@@ -32,8 +32,8 @@ export function createHarvesterOrderEventAdapters({
       reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder ?? dependencies.reconcileLegacyPositionReducerMixedSell,
       latchLegacyPositionReducerStop,
     }),
-    ...(typeof dependencies.handleStrategyOrderStatus === "function"
-      ? { handleOrderStatus: dependencies.handleStrategyOrderStatus }
+    ...(typeof dependencies.handleLegacyPositionReducerOrderStatus === "function"
+      ? { handleOrderStatus: dependencies.handleLegacyPositionReducerOrderStatus }
       : {}),
   })
   return Object.freeze({
