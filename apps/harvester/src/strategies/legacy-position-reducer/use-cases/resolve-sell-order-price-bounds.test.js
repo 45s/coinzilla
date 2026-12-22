@@ -212,3 +212,157 @@ test("checks fresh broker bounds even when startup metadata did not advertise a 
   assert.equal(result.status, "READY")
   assert.equal(result.action.price, "10.05")
 })
+
+test("leaves non-SELL actions unchanged without querying broker bounds", async () => {
+  const input = {
+    side: "BUY",
+    price: "9.80",
+  }
+  let calls = 0
+  const result = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => {
+        calls += 1
+        return { ok: false }
+      },
+    },
+    marketMetadata,
+    action: input,
+  })
+
+  assert.equal(result.status, "READY")
+  assert.equal(result.action, input)
+  assert.equal(calls, 0)
+})
+
+test("defers when the broker throws while resolving current price bounds", async () => {
+  const result = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => {
+        throw new Error("current reference data unavailable")
+      },
+    },
+    marketMetadata,
+    action: action(),
+  })
+
+  assert.equal(result.status, "DEFERRED")
+  assert.equal(result.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE")
+  assert.match(result.explanation, /current reference data unavailable/)
+})
+
+test("accepts an explicit broker response that dynamic price bounds do not apply to", async () => {
+  const result = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: true,
+        data: { status: "NOT_APPLICABLE" },
+      }),
+    },
+    marketMetadata,
+    action: action(),
+  })
+
+  assert.equal(result.status, "READY")
+  assert.equal(result.action.price, "10")
+  assert.deepEqual(result.bounds, { status: "NOT_APPLICABLE" })
+})
+
+test("defers unsupported broker bounds and missing validated price increments", async () => {
+  const unsupported = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: true,
+        data: { status: "UNSUPPORTED" },
+      }),
+    },
+    marketMetadata,
+    action: action(),
+  })
+  assert.equal(unsupported.status, "DEFERRED")
+  assert.equal(unsupported.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE")
+
+  const noIncrement = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: true,
+        data: {
+          status: "SUPPORTED",
+          minPrice: "10",
+          maxPrice: "12",
+        },
+      }),
+    },
+    marketMetadata: {
+      market,
+      unvalidatedConstraints: [],
+    },
+    action: action(),
+  })
+  assert.equal(noIncrement.status, "DEFERRED")
+  assert.equal(noIncrement.reasonCode, "DYNAMIC_ORDER_PRICE_INCREMENT_UNAVAILABLE")
+})
+
+test("defers malformed, non-positive, and empty broker price intervals", async () => {
+  const empty = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: true,
+        data: {
+          status: "SUPPORTED",
+        },
+      }),
+    },
+    marketMetadata,
+    action: action(),
+  })
+  assert.equal(empty.status, "DEFERRED")
+  assert.equal(empty.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_INVALID")
+
+  const nonPositive = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: true,
+        data: {
+          status: "SUPPORTED",
+          minPrice: "0",
+          maxPrice: "12",
+        },
+      }),
+    },
+    marketMetadata,
+    action: action(),
+  })
+  assert.equal(nonPositive.status, "DEFERRED")
+  assert.equal(nonPositive.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_INVALID")
+
+  const invalidIncrement = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: true,
+        data: {
+          status: "SUPPORTED",
+          minPrice: "10",
+          maxPrice: "12",
+        },
+      }),
+    },
+    marketMetadata: {
+      market,
+      tradingRules: new TradingRules({
+        market,
+        constraints: [{
+          type: "PRICE_INCREMENT",
+          status: "SUPPORTED",
+          value: new Money({
+            amount: "not-a-decimal",
+            asset: quoteAsset,
+          }),
+        }],
+      }),
+    },
+    action: action(),
+  })
+  assert.equal(invalidIncrement.status, "DEFERRED")
+  assert.equal(invalidIncrement.reasonCode, "DYNAMIC_ORDER_PRICE_INCREMENT_UNAVAILABLE")
+})
