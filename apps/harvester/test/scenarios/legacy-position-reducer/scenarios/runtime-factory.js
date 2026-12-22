@@ -207,7 +207,7 @@ export const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
   investment: 10,
   baseBalanceFree: "50",
   dynamicPriceBoundsEnabled: true,
-  dynamicPriceMin: "2.030",
+  dynamicPriceMin: "2.041",
   dynamicPriceMax: "2.050",
 })
 
