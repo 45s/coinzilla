@@ -115,7 +115,7 @@ function readLprSellWaitToken(value, pattern, maxLength) {
 }
 
 function readLprSellWaitPrice(value) {
-  return readLprSellWaitToken(value, /^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/, 16)
+  return readLprSellWaitToken(value, /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/, 16)
 }
 
 function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
