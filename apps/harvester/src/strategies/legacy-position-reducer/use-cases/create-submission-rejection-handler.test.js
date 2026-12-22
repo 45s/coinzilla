@@ -4,11 +4,19 @@ import { createLegacyPositionReducerSubmissionRejectionHandler } from "./create-
 
 test("handles a definite LPR SELL filter rejection only after durable cleanup", () => {
   const handle = createLegacyPositionReducerSubmissionRejectionHandler()
-  const order = { side: "SELL", clientOrderId: "lpr-sell-1" }
+  const order = {
+    side: "SELL",
+    clientOrderId: "lpr-sell-1",
+  }
   const result = handle({
     order,
-    ownership: { strategyId: "legacy-position-reducer" },
-    errors: [{ code: "DEFINITE_EXCHANGE_FILTER_REJECTED", message: "filter rejected" }],
+    ownership: {
+      strategyId: "legacy-position-reducer",
+    },
+    errors: [{
+      code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      message: "filter rejected",
+    }],
     outcome: "REJECTED",
     failureHandlingResult: {
       ok: true,
@@ -24,16 +32,35 @@ test("handles a definite LPR SELL filter rejection only after durable cleanup", 
 test("does not handle other strategies, ambiguous outcomes, or incomplete cleanup", () => {
   const handle = createLegacyPositionReducerSubmissionRejectionHandler()
   const base = {
-    order: { side: "SELL", clientOrderId: "lpr-sell-2" },
+    order: {
+      side: "SELL",
+      clientOrderId: "lpr-sell-2",
+    },
     ownership: { strategyId: "legacy-position-reducer" },
-    errors: [{ code: "DEFINITE_EXCHANGE_FILTER_REJECTED" }],
+    errors: [{
+      code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    }],
     outcome: "REJECTED",
-    failureHandlingResult: { ok: true, data: { removed: true, released: true } },
+    failureHandlingResult: {
+      ok: true,
+      data: {
+        removed: true,
+        released: true,
+      },
+    },
   }
-  assert.equal(handle({ ...base, ownership: { strategyId: "CG_coinGrabber" } }), undefined)
+  assert.equal(handle({ ...base, ownership: {
+      strategyId: "CG_coinGrabber",
+    } }), undefined)
   assert.equal(handle({ ...base, outcome: "REJECTED_OR_UNKNOWN" }), undefined)
   assert.equal(handle({
     ...base,
-    failureHandlingResult: { ok: true, data: { removed: true, released: false } },
+    failureHandlingResult: {
+      ok: true,
+      data: {
+        removed: true,
+        released: false,
+      },
+    },
   }), undefined)
 })
