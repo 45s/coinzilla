@@ -832,16 +832,17 @@ async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } =
     brokerOrderId: order.brokerOrderId,
     marketId: order.market.id,
   })
-  if (ownership?.strategyId) {
-    if (typeof dependencies.handleStrategyOrderStatus !== "function") {
-      throw new TypeError("Strategy-owned order status requires an injected public strategy handler")
-    }
-    return await dependencies.handleStrategyOrderStatus({
-      dependencies,
-      order,
-      symbol,
-      recoveryMode,
-    }) ?? null
+  if (ownership?.strategyId && typeof dependencies.handleStrategyOrderStatus !== "function") {
+    throw new TypeError("Strategy-owned order status requires an injected public strategy handler")
+  }
+  const strategyResult = await dependencies.handleStrategyOrderStatus?.({
+    dependencies,
+    order,
+    symbol,
+    recoveryMode,
+  })
+  if (strategyResult) {
+    return strategyResult
   }
   const handlers = [
     handleOpenSellReplacement,
