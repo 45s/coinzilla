@@ -1,7 +1,7 @@
 import { Market } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, subtractDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
-import { addAmount, requireAmount } from "./recovered-order-audit.js"
+import { addAmount, requireAmount } from "./recovered-audit-decimals.js"
 
 function getInitialTradingSnapshot({ projection }) {
   const firstTradingSession = projection.data.sessions.find((session) =>
