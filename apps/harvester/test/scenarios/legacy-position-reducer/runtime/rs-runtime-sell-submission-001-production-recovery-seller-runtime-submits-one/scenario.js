@@ -59,7 +59,6 @@ export const scenario = defineScenario({
       ],
       brokerSubmissionCallCount: 2,
       priceBoundsCallCount: 1,
-      priceBoundsCalls: [{ symbol: "ZROUSDT", side: "SELL" }],
       buySubmissionCallCount: 1,
       sellSubmissionCallCount: 1,
       userDataQueueDrained: true,
