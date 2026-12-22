@@ -6,7 +6,10 @@ test("Conservative strategy owns partial BUY waiting lifecycle", async () => {
   const order = {
     side: "BUY",
     status: "PARTIALLY_FILLED",
-    market: { id: "btc-market", symbol: "BTCUSDT" },
+    market: {
+      id: "btc-market",
+      symbol: "BTCUSDT",
+    },
     executedQuantity: { amount: "0.5" },
   }
   const dependencies = {
