@@ -31,6 +31,7 @@ test("getOrderPriceBounds resolves side-specific bounds from the live reference 
     }),
     referencePrice: () => ({
       symbol: "ADAUSDT",
+      symbol: "ADAUSDT",
       referencePrice: "10",
       timestamp: 1_700_000_000_000,
     }),
@@ -74,6 +75,7 @@ test("getOrderPriceBounds uses the exact filter average window when reference pr
     }),
     referencePrice: () => { throw noReferencePrice },
     avgPrice: () => ({
+      symbol: "ADAUSDT",
       mins: 5,
       price: "10",
       closeTime: 1_700_000_000_123,
