@@ -300,7 +300,7 @@ function createWorkflowDependencies({
   latchLegacyPositionReducerStop,
   refreshAccountSnapshot,
   getLegacyPositionReducerSellPlan,
-  handleLegacyPositionReducerOrderStatus,
+  handleLegacyPositionReducerOrderStatus: legacyPositionReducerStatusHandler,
   cancelAndReconcileRecoverySells,
   evaluateLatestTransition,
 } = {}) {
@@ -379,7 +379,7 @@ const DEFAULT_WORKFLOW_OPTIONS = Object.freeze({
   activeOrders: Object.freeze([]),
   requireProviderProvenance: false,
   isCurrentProcessClientOrderId: () => false,
-  handleLegacyPositionReducerOrderStatus: handleLegacyPositionReducerOrderStatus,
+  handleLegacyPositionReducerOrderStatus: legacyPositionReducerStatusHandler,
 })
 
 function makeWorkflow(options = {}) {
