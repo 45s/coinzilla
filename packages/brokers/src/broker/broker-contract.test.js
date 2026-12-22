@@ -6,6 +6,7 @@ import {
   BROKER_COMPATIBILITY_METHODS,
   BROKER_METHODS,
   BROKER_MUTATION_OUTCOMES,
+  BROKER_ERROR_CODES,
   getBrokerMutationOutcome,
 } from "./broker-contract.js"
 import { BinanceWebSocketBroker } from "../infrastructure/binance/spot/broker-websocket/broker.js"
@@ -133,4 +134,12 @@ test("Broker contract is structural and does not require CoreBroker inheritance"
   ]))
 
   assert.equal(assertBrokerContract({ broker }), broker)
+})
+
+
+test("the shared Broker contract exposes exchange-neutral definite filter rejection semantics", () => {
+  assert.equal(
+    BROKER_ERROR_CODES.DEFINITE_EXCHANGE_FILTER_REJECTED,
+    "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  )
 })
