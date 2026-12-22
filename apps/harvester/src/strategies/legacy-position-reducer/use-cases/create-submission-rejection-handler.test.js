@@ -20,7 +20,10 @@ test("handles a definite LPR SELL filter rejection only after durable cleanup", 
     outcome: "REJECTED",
     failureHandlingResult: {
       ok: true,
-      data: { removed: true, released: true },
+      data: {
+        removed: true,
+        released: true,
+      },
     },
   })
   assert.equal(result.ok, true)
@@ -36,7 +39,9 @@ test("does not handle other strategies, ambiguous outcomes, or incomplete cleanu
       side: "SELL",
       clientOrderId: "lpr-sell-2",
     },
-    ownership: { strategyId: "legacy-position-reducer" },
+    ownership: {
+      strategyId: "legacy-position-reducer",
+    },
     errors: [{
       code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
     }],
