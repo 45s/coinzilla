@@ -55,6 +55,10 @@ export class TradingConsoleFacade {
     this.state()
     return this.controller.canReviewOrder()
   })
+  readonly orderReviewBlockers = computed(() => {
+    this.state()
+    return this.controller.orderReviewBlockers()
+  })
 
   selectBroker(value: TradingBroker): void {
     this.controller.selectBroker(value)

@@ -129,6 +129,10 @@ The dashboard is a separate client application. Persisted trading-history and th
 - [Dashboard documentation index](docs/README.md)
 - [Repository documentation index](../../docs/README.md)
 
+## Trading console
+
+The Trading configuration workspace searches the verified backend-provided exchange market catalog case-insensitively. Favorite symbols are browser-local display preferences; stale favorites remain unavailable unless present in the current verified catalog. A disabled Review live order action lists the outstanding workspace, account snapshot, connection, private-session reconciliation, server-side live-mutation, market-selection and input gates. BUY/SELL only selects order side; review and a separate explicit confirmation remain mandatory before a real order request. Dashboard never calls an exchange directly.
+
 ## Local operator workspace
 
 The Dashboard includes an **Operator** workspace backed by the same application-level operator facade used by Telegram Command Center. It reads runtime status, markets, portfolio positions, open orders, and balances from Harvester snapshots. Commands include:

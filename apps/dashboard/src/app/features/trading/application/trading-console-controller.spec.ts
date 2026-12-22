@@ -282,4 +282,40 @@ describe("Trading Console application controller", () => {
     await fixture.controller.copyAll()
     expect(fixture.runtime.copyText).toHaveBeenCalledOnce()
   })
+
+  it("explains every independent gate that prevents order review", async () => {
+    const fixture = createFixture({
+      workspace: {
+        ...workspace,
+        connected: false,
+        userDataReady: false,
+        allowLiveOrderMutations: false,
+        orderMutationState: "RECONCILIATION_REQUIRED",
+        data: { markets: { ok: true, data: [{ symbol: "XAGUSDT" }] }, errors: [{ name: "orders", message: "snapshot unavailable" }] },
+      },
+    })
+    await fixture.controller.refresh()
+    fixture.controller.setQuantity("1")
+    fixture.controller.setPrice("25")
+    expect(fixture.controller.orderReviewBlockers(), "All independent backend and snapshot gates must be reported together.").toEqual([
+      "Account snapshots are incomplete; refresh and resolve the reported read errors.",
+      "Broker connection is not ready.",
+      "Private user-data session must be reconciled.",
+      "Live order mutations are disabled by the backend.",
+      "Order gate is RECONCILIATION_REQUIRED; reconcile the private session.",
+    ])
+  })
+
+  it("reports missing quantity and limit price without weakening authorization", async () => {
+    const fixture = createFixture()
+    await fixture.controller.refresh()
+    expect(fixture.controller.orderReviewBlockers(), "Missing required order inputs must be explained before review.").toEqual([
+      "Enter a positive contract quantity.",
+      "Enter a positive limit price.",
+    ])
+    fixture.controller.setQuantity("1")
+    fixture.controller.setPrice("25")
+    expect(fixture.controller.orderReviewBlockers(), "A fully configured and authorized workspace must have no review blockers.") .toEqual([])
+    expect(fixture.controller.canReviewOrder(), "The existing review gate must remain open only when all requirements are satisfied.").toBe(true)
+  })
 })

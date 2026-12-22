@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from "@angular/core"
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from "@angular/core"
+import { filterMarketSymbols, normalizeFavoriteSymbols, toggleFavoriteSymbol } from "./application/trading-market-selector"
 
 import type {
   TradingBroker,
@@ -7,6 +8,7 @@ import type {
   TradingOrderType,
 } from "./application/trading-console-controller"
 import { TradingConsoleFacade } from "./infrastructure/trading-console-facade"
+import { TradingMarketFavoritesStorage } from "./infrastructure/trading-market-favorites-storage"
 
 @Component({
   selector: "app-trading",
@@ -17,6 +19,7 @@ import { TradingConsoleFacade } from "./infrastructure/trading-console-facade"
 })
 export class TradingComponent implements OnInit {
   private readonly console = inject(TradingConsoleFacade)
+  private readonly favoritesStorage = inject(TradingMarketFavoritesStorage)
 
   readonly broker = this.console.broker
   readonly marketType = this.console.marketType
@@ -36,6 +39,36 @@ export class TradingComponent implements OnInit {
   readonly effect = this.console.effect
   readonly diagnostics = this.console.diagnostics
   readonly canReviewOrder = this.console.canReviewOrder
+  readonly orderReviewBlockers = this.console.orderReviewBlockers
+  readonly marketQuery = signal("")
+  readonly favoritesOnly = signal(false)
+  readonly favoriteSymbols = signal(this.readFavorites())
+  readonly filteredSymbols = computed(() => {
+    const catalog = this.availableSymbols()
+    const favoriteSet = new Set(this.favoriteSymbols())
+    const visible = this.favoritesOnly() ? catalog.filter((symbol) => favoriteSet.has(symbol.toUpperCase())) : catalog
+    return filterMarketSymbols(visible, this.marketQuery())
+  })
+
+  private readFavorites(): readonly string[] {
+    try {
+      return normalizeFavoriteSymbols(JSON.parse(this.favoritesStorage.read() ?? "[]"))
+    } catch {
+      return []
+    }
+  }
+
+  setMarketQuery(value: string): void { this.marketQuery.set(value) }
+
+  toggleFavoritesOnly(): void { this.favoritesOnly.update((value) => !value) }
+
+  isFavorite(symbol: string): boolean { return this.favoriteSymbols().includes(symbol.toUpperCase()) }
+
+  toggleFavorite(symbol: string): void {
+    const next = toggleFavoriteSymbol(this.favoriteSymbols(), symbol)
+    this.favoriteSymbols.set(next)
+    this.favoritesStorage.write(JSON.stringify(next))
+  }
 
   ngOnInit(): void {
     void this.console.start()
