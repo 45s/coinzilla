@@ -519,3 +519,21 @@ test("preserves an explicitly unknown broker exception without provider-specific
     (error) => error === unknownError,
   )
 })
+
+
+test("forwards normalized dynamic order-price bounds without provider parsing", async () => {
+  const { calls, client, result } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+
+  assert.equal(
+    await broker.getOrderPriceBounds({ symbol: "ADAUSDT", side: "SELL" }),
+    result,
+  )
+  assert.deepEqual(calls, [[
+    "getOrderPriceBounds",
+    { symbol: "ADAUSDT", side: "SELL" },
+  ]])
+})
