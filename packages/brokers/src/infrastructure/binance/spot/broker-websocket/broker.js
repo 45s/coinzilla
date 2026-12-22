@@ -368,7 +368,45 @@ function createOrderSubmissionFailureResult({
  *
  * @property {ReturnType<typeof createBinanceBrokerCapabilities>} capabilities - Immutable, instance-specific capability declaration.
  */
-export class BinanceWebSocketBroker {
+export async function resolveCurrentOrderPriceBounds({
+  symbol,
+  side,
+  tradingConnection,
+  now,
+}) {
+  if (typeof symbol !== "string" || !symbol.trim()) {
+    throw new TypeError("getOrderPriceBounds requires a non-empty symbol")
+  }
+  if (side !== "BUY" && side !== "SELL") {
+    throw new TypeError("getOrderPriceBounds side must be BUY or SELL")
+  }
+  const response = await tradingConnection.request("exchangeInfo", { symbol })
+  return resolveDynamicOrderPriceBounds({
+    symbol,
+    side,
+    exchangeInfo: response?.data,
+    request: ({ method, params }) => tradingConnection.request(method, params),
+    now,
+  })
+}
+
+function createOrderPriceBoundsFailure({ symbol, side, error }) {
+  const failure = new Error(
+    `Order price bounds could not be authoritatively resolved for ${symbol ?? "unknown market"} ${side ?? "unknown side"}`,
+    { cause: error },
+  )
+  failure.name = "BinanceSpotOrderPriceBoundsResolutionError"
+  failure.code = BROKER_ERROR_CODES.ORDER_PRICE_BOUNDS_UNAVAILABLE
+  failure.context = Object.freeze({
+    symbol: symbol ?? null,
+    side: side ?? null,
+    causeName: error?.name ?? null,
+    causeCode: error?.code ?? null,
+  })
+  return failure
+}
+
+class BinanceWebSocketBroker {
   /**
    * @param {{apiKey: string, apiSecret: string, websocketApiUrl?: string, websocketStreamsUrl?: string, reconnectDelay?: number, logger?: object}} [input]
    * @param {{apiClientFactory?: (config: BinanceWebSocketConfig) => BinanceWebSocketApiClient, marketClientFactory?: (config: BinanceWebSocketConfig, logger: object) => BinanceStreamsClient, setTimeoutFn?: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>, clearTimeoutFn?: (timer: ReturnType<typeof setTimeout>) => void, nowFn?: () => number, marketStreamStallTimeoutMs?: number, marketStreamRecoveryWindowMs?: number, marketStreamMaxRecoveryAttempts?: number, userDataRecoveryWarningThreshold?: number}} [dependencies]
@@ -995,35 +1033,21 @@ error })
    * @param {{symbol: string, side: "BUY"|"SELL"}} input
    * @returns {Promise<BrokerResult<object>>}
    */
-  async getOrderPriceBounds({ symbol, side } = {}) {
+  async getOrderPriceBounds(input = {}) {
+    const { symbol, side } = input
     try {
-      if (typeof symbol !== "string" || !symbol.trim()) {
-        throw new TypeError("getOrderPriceBounds requires a non-empty symbol")
-      }
-      if (side !== "BUY" && side !== "SELL") {
-        throw new TypeError("getOrderPriceBounds side must be BUY or SELL")
-      }
-      const response = await this.tradingConnection.request("exchangeInfo", { symbol })
-      const data = await resolveDynamicOrderPriceBounds({
+      const data = await resolveCurrentOrderPriceBounds({
         symbol,
         side,
-        exchangeInfo: response?.data,
-        request: (method, params) => this.tradingConnection.request(method, params),
+        tradingConnection: this.tradingConnection,
         now: this.now,
       })
       return toResult({ data })
     } catch (error) {
-      const failure = new Error(
-        `Order price bounds could not be authoritatively resolved for ${symbol ?? "unknown market"} ${side ?? "unknown side"}`,
-        { cause: error },
-      )
-      failure.name = "BinanceSpotOrderPriceBoundsResolutionError"
-      failure.code = BROKER_ERROR_CODES.ORDER_PRICE_BOUNDS_UNAVAILABLE
-      failure.context = Object.freeze({
-        symbol: symbol ?? null,
-        side: side ?? null,
-        causeName: error?.name ?? null,
-        causeCode: error?.code ?? null,
+      const failure = createOrderPriceBoundsFailure({
+        symbol,
+        side,
+        error,
       })
       handleErr({
         where: "BinanceWebSocketBroker.getOrderPriceBounds()",
