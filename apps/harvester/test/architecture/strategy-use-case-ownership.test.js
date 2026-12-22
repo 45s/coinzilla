@@ -251,3 +251,13 @@ test("shared order-status dispatch never falls through after strategy ownership 
     "A strategy-owned event must return the owning strategy result, including null, instead of falling through to Conservative handlers.",
   )
 })
+
+
+test("shared strategy decision executor delegates strategy-specific diagnostics through a capability", async () => {
+  const source = await readFile(path.join(sourceRoot, "use-cases/execute-strategy-decision.js"), "utf8")
+  assert.doesNotMatch(
+    source,
+    /legacy-position-reducer|debugLprSellOrder|LPR_ORDER_TRACE|findLegacyPositionReducerSellAction/,
+    "The shared decision executor must not inspect or trace a concrete strategy; strategy-owned diagnostics are injected as a capability.",
+  )
+})
