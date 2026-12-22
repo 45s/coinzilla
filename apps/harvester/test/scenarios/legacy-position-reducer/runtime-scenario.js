@@ -741,11 +741,13 @@ function createRuntimeScenarioBroker({
   rejectSellSubmission = false,
   rejectSellSubmissionOnce = false,
   throwSellSubmission = false,
+  orderPriceBounds,
 }) {
   const state = {
     submissionCallCount: 0,
     rejectedSellSubmissionCount: 0,
     submittedClientOrderIds: [],
+    priceBoundsCalls: [],
   }
   return {
     getSubmissionCallCount: () => state.submissionCallCount,
