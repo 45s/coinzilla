@@ -1,5 +1,5 @@
 import { defaultLogger, handleErr, toResult } from "@coinzilla/utils"
-import { BROKER_ERROR_CODES, getBrokerMutationOutcome } from "../../../../broker/broker-contract.js"
+import { getBrokerMutationOutcome } from "../../../../broker/broker-contract.js"
 import { normalizeBinanceOrderSubmissionError } from "./helpers/normalize-order-submission-error.js"
 import { adaptCanonicalFill, adaptCanonicalOrder, adaptOrder, adaptSpotAsset, adaptSpotBalance, adaptTrade, createCanonicalMarket } from "../adapters/index.js"
 import { adaptOrderRequestParams } from "./helpers/adapters/order-request-params.js"
@@ -15,6 +15,7 @@ import { UserDataSession } from "../../../../application/user-data-session.js"
 import { createMyTradesParams, createOrderHistoryParams } from "./helpers/history-query-params.js"
 import { adaptSymbolFiltersResponse } from "./helpers/adapters/symbol-filters.js"
 import { resolveDynamicOrderPriceBounds } from "./helpers/order-price-bounds.js"
+import { BinanceSpotOrderPriceBoundsResolutionError } from "./errors/binance-spot-order-price-bounds-resolution-error.js"
 import { adaptCanonicalFills, createCanonicalFillMarket } from "./helpers/adapters/canonical-fills.js"
 import { normalizeBinanceId } from "../adapters/normalize-binance-id.js"
 import { adaptBookTickerMessage } from "./helpers/adapt-book-ticker.js"
@@ -390,21 +391,6 @@ export async function resolveCurrentOrderPriceBounds({
   })
 }
 
-function createOrderPriceBoundsFailure({ symbol, side, error }) {
-  const failure = new Error(
-    `Order price bounds could not be authoritatively resolved for ${symbol ?? "unknown market"} ${side ?? "unknown side"}`,
-    { cause: error },
-  )
-  failure.name = "BinanceSpotOrderPriceBoundsResolutionError"
-  failure.code = BROKER_ERROR_CODES.ORDER_PRICE_BOUNDS_UNAVAILABLE
-  failure.context = Object.freeze({
-    symbol: symbol ?? null,
-    side: side ?? null,
-    causeName: error?.name ?? null,
-    causeCode: error?.code ?? null,
-  })
-  return failure
-}
 
 class BinanceWebSocketBroker {
   /**
@@ -1044,10 +1030,10 @@ error })
       })
       return toResult({ data })
     } catch (error) {
-      const failure = createOrderPriceBoundsFailure({
+      const failure = new BinanceSpotOrderPriceBoundsResolutionError({
         symbol,
         side,
-        error,
+        cause: error,
       })
       handleErr({
         where: "BinanceWebSocketBroker.getOrderPriceBounds()",
