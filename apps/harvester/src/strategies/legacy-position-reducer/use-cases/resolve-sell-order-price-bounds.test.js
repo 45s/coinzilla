@@ -301,6 +301,26 @@ test("defers unsupported broker bounds and missing validated price increments", 
   })
   assert.equal(noIncrement.status, "DEFERRED")
   assert.equal(noIncrement.reasonCode, "DYNAMIC_ORDER_PRICE_INCREMENT_UNAVAILABLE")
+
+  const unsupportedIncrement = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => ({
+        ok: true,
+        data: {
+          status: "SUPPORTED",
+          minPrice: "10",
+          maxPrice: "12",
+        },
+      }),
+    },
+    marketMetadata: {
+      market,
+      tradingRules: { constraints: [] },
+    },
+    action: action(),
+  })
+  assert.equal(unsupportedIncrement.status, "DEFERRED")
+  assert.equal(unsupportedIncrement.reasonCode, "DYNAMIC_ORDER_PRICE_INCREMENT_UNAVAILABLE")
 })
 
 test("defers malformed, non-positive, and empty broker price intervals", async () => {
