@@ -418,6 +418,11 @@
           "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
           "name": "preserves normalized LPR dynamic price-bound decision evidence",
           "kind": "normal"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
+          "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
