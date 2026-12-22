@@ -295,6 +295,8 @@ describe("Trading Console application controller", () => {
       },
     })
     await fixture.controller.refresh()
+    fixture.controller.setQuantity("1")
+    fixture.controller.setPrice("25")
     expect(fixture.controller.orderReviewBlockers(), "All independent backend and snapshot gates must be reported together.").toEqual([
       "Account snapshots are incomplete; refresh and resolve the reported read errors.",
       "Broker connection is not ready.",
