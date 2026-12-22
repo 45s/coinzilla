@@ -19,9 +19,11 @@ export function assertRepositoryModuleCyclePolicy({ cycles } = {}) {
   }
 
   if (cycles.length > 0) {
-    const details = cycles
-      .map((cycle, index) => `  ${index + 1}. ${cycle.join(" -> ")}`)
-      .join("\n")
+    const detailLines = []
+    for (const [index, cycle] of cycles.entries()) {
+      detailLines.push(`  ${index + 1}. ${cycle.join(" -> ")}`)
+    }
+    const details = detailLines.join("\n")
     throw new Error(
       `Repository module dependency cycles are forbidden (${cycles.length} cycle components):\n${details}`,
     )

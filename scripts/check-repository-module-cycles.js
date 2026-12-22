@@ -17,7 +17,7 @@ try {
       `Production JavaScript modules: ${report.moduleCount}`,
       `Resolved relative dependency edges: ${report.relativeEdgeCount}`,
       `Cycle components: ${result.cycleCount}`,
-    ].join("\n") + "\n",
+    ].join("\n").concat("\n"),
   )
 } catch (error) {
   process.stderr.write(`${error.message}\n`)
