@@ -646,12 +646,14 @@ policy. Legacy single-Binance identity resolution lives under
 `src/bootstrap/providers`; domain modules consume the resolved provider
 identity without embedding Binance defaults.
 
-Recovered-account reconciliation delegates exact order commitment, exchange
-open-order inspection, and locked-balance validation to
-`src/domain/recovery/recovered-order-audit.js`. The use case retains recovery
-orchestration and result assembly; the extracted domain service owns the
-cohesive order-reservation and exchange-parity policies. All quantities and
-prices remain exact decimal strings.
+Recovered-account reconciliation delegates exact order commitment,
+exchange open-order inspection, and locked-balance validation to
+`src/domain/recovery/recovered-order-audit.js`. Account snapshot parity,
+Portfolio deltas, commission-asset identity, and historical third-asset
+commission valuation are owned by
+`src/domain/recovery/recovered-account-balance-audit.js`. The use case retains
+recovery orchestration, preflight validation, and result assembly. Both domain
+services preserve exact decimal-string accounting and durable baseline ordering.
 
 ## In-process Conservative trading engine
 
