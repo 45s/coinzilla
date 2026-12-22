@@ -56,3 +56,32 @@ test("composes isolated public order-event adapters for all strategy identities"
   })
   assert.deepEqual(calls, ["conservative", "aggressive", "legacy-position-reducer"])
 })
+
+
+test("binds order-status capabilities to the owning strategy adapter", () => {
+  const handleLegacyStatus = async () => null
+  const adapters = createHarvesterOrderEventAdapters({
+    state: {
+      completedRecoverySellSymbols: new Set(),
+      completedRecoverySellOrdersBySymbol: new Map(),
+    },
+    dependencies: {
+      updateTradingAccounting: async () => ({ ok: true }),
+      updateAggressiveTradingAccounting: async () => ({ ok: true }),
+      updateLegacyPositionReducerAccounting: async () => ({ ok: true }),
+      handleStrategyOrderStatus: handleLegacyStatus,
+    },
+    recordBuyExecutionFill: () => {},
+    recordSellExecutionFill: () => {},
+  })
+  assert.equal(typeof adapters.defaultOrderEventAdapter.handleOrderStatus, "function")
+  assert.equal(
+    adapters.byStrategyId[StrategyId.LEGACY_POSITION_REDUCER].handleOrderStatus,
+    handleLegacyStatus,
+  )
+  assert.equal(
+    adapters.byStrategyId[StrategyId.COIN_GRABBER_AGGRESSIVE].handleOrderStatus,
+    undefined,
+    "Aggressive must not inherit the Conservative or Legacy Position Reducer order-status lifecycle.",
+  )
+})
