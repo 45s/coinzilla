@@ -2617,3 +2617,36 @@ test("defers partial Legacy Position Reducer BUY repricing while authoritative r
   assert.deepEqual(calls.evaluations, [])
   assert.deepEqual(legacyPositionReducerAccountingCalls, [fill])
 })
+
+
+test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycle fallback", async () => {
+  const order = makeOrder({
+    side: "SELL",
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+    brokerOrderId: "aggressive-grid-sell-1",
+    clientOrderId: "aggressive-grid-sell-client-1",
+  })
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "aggressive-grid-position-1",
+    purpose: "AGGRESSIVE_GRID_SELL",
+  }
+  const registry = createLifecycleRegistry({ currentOrder: order, ownership })
+  const { workflow, calls } = makeWorkflow({ registry })
+
+  await workflow.processUserDataEventTransition({
+    event: {
+      eventType: "executionReport",
+      executedOrder: order,
+      clientOrderId: order.clientOrderId,
+    },
+  })
+
+  assert.deepEqual(
+    calls.completedCycles,
+    [],
+    "An Aggressive-owned SELL must be handled by its strategy adapter and must never trigger Conservative recovery-cycle completion.",
+  )
+})
