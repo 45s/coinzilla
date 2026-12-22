@@ -833,15 +833,21 @@ async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } =
     marketId: order.market.id,
   })
   if (ownership?.strategyId) {
-    if (typeof dependencies.handleStrategyOrderStatus !== "function") {
-      throw new TypeError("Strategy-owned order status requires an injected public strategy handler")
+    const strategyAdapter = dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
+    if (!strategyAdapter) {
+      throw new TypeError(`Strategy-owned order status has no registered strategy adapter: ${ownership.strategyId}`)
     }
-    return await dependencies.handleStrategyOrderStatus({
-      dependencies,
-      order,
-      symbol,
-      recoveryMode,
-    }) ?? null
+    if (strategyAdapter !== dependencies.defaultOrderEventAdapter) {
+      if (typeof strategyAdapter.handleOrderStatus === "function") {
+        return await strategyAdapter.handleOrderStatus({
+          dependencies,
+          order,
+          symbol,
+          recoveryMode,
+        }) ?? null
+      }
+      return null
+    }
   }
   const handlers = [
     handleOpenSellReplacement,
