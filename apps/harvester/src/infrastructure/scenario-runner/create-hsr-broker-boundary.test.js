@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { BROKER_METHODS, BROKER_COMPATIBILITY_METHODS } from "@coinzilla/brokers"
+import { BROKER_METHODS, BROKER_COMPATIBILITY_METHODS, BROKER_OPTIONAL_METHODS } from "@coinzilla/brokers"
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { createHsrBrokerBoundary } from "./create-hsr-broker-boundary.js"
 
@@ -35,6 +35,7 @@ const UNKNOWN_METHODS = Object.freeze([
 
 const ALL_BROKER_METHODS = Object.freeze([...new Set([
   ...BROKER_METHODS,
+  ...BROKER_OPTIONAL_METHODS,
   ...BROKER_COMPATIBILITY_METHODS,
   ...BROKER_PORT_METHODS,
   ...UNKNOWN_METHODS,
