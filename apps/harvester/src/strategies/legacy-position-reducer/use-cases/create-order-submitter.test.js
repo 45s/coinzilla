@@ -1391,10 +1391,12 @@ function createDynamicSellTestAction() {
 function createDynamicSellTestMarketMetadata() {
   return {
     ...marketMetadata,
-    unvalidatedConstraints: [{
-      type: "DYNAMIC_PRICE_BAND",
-      scope: "SYMBOL",
-    }],
+    unvalidatedConstraints: [
+      {
+        type: "DYNAMIC_PRICE_BAND",
+        scope: "SYMBOL",
+      },
+    ],
   }
 }
 
@@ -1556,7 +1558,10 @@ test("emits a compact market-local WAIT trace when profitable SELL price bounds 
   assert.equal(fixture.result.ok, true)
   assert.equal(fixture.result.data.deferred, true)
   assert.equal(fixture.result.data.reasonCode, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
-  assertDeferredSellTrace({ trace: deferredTrace, symbol: market.symbol })
+  assertDeferredSellTrace({
+    trace: deferredTrace,
+    symbol: market.symbol,
+  })
   assert.deepEqual(fixture.telemetry, {
     placeOrderCalls: 0,
     reservationCalls: 0,

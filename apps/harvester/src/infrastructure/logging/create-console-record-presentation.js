@@ -107,7 +107,7 @@ function summarizeCataloguedFailure({ data } = {}) {
   }
 }
 
-function readLprSellWaitToken(value, pattern, maxLength) {
+function readLprSellWaitToken({ value, pattern, maxLength } = {}) {
   if (typeof value !== "string" || value.length > maxLength || !pattern.test(value)) {
     return null
   }
@@ -115,7 +115,11 @@ function readLprSellWaitToken(value, pattern, maxLength) {
 }
 
 function readLprSellWaitPrice(value) {
-  return readLprSellWaitToken(value, /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/, 16)
+  return readLprSellWaitToken({
+    value,
+    pattern: /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/,
+    maxLength: 16,
+  })
 }
 
 function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
@@ -172,7 +176,10 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
       details: {},
     }
   }
-  const lprSellPriceBoundsWait = summarizeLprSellPriceBoundsWait({ data, message })
+  const lprSellPriceBoundsWait = summarizeLprSellPriceBoundsWait({
+    data,
+    message,
+  })
   if (lprSellPriceBoundsWait) {
     return lprSellPriceBoundsWait
   }
