@@ -54,7 +54,7 @@ test("recovered order commitments aggregate exact remaining BUY quote and SELL b
     recoveredState: { orderRegistry: registry },
   })
   assert.equal(result.expectedByBrokerId.size, 2)
-  assert.equal(result.expectedLocked.get("USDT"), "40.100")
+  assert.equal(result.expectedLocked.get("USDT"), "40.1")
   assert.equal(result.expectedLocked.get("BTC"), "1.75")
 })
 
