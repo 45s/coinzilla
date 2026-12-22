@@ -14,6 +14,7 @@ import { NativeWebSocketTransport } from "./utils/transport.js"
 import { UserDataSession } from "../../../../application/user-data-session.js"
 import { createMyTradesParams, createOrderHistoryParams } from "./helpers/history-query-params.js"
 import { adaptSymbolFiltersResponse } from "./helpers/adapters/symbol-filters.js"
+import { resolveDynamicOrderPriceBounds } from "./helpers/order-price-bounds.js"
 import { adaptCanonicalFills, createCanonicalFillMarket } from "./helpers/adapters/canonical-fills.js"
 import { normalizeBinanceId } from "../adapters/normalize-binance-id.js"
 import { adaptBookTickerMessage } from "./helpers/adapt-book-ticker.js"
@@ -984,6 +985,51 @@ error })
       handleErr({ where: "BinanceWebSocketBroker.getExchangeMarkets()",
 error })
       return toResult({ error })
+    }
+  }
+
+  /**
+   * Resolve current normalized side-specific order-price bounds immediately before submission.
+   * Provider metadata and live reference-price protocol details stay inside this adapter.
+   *
+   * @param {{symbol: string, side: "BUY"|"SELL"}} input
+   * @returns {Promise<BrokerResult<object>>}
+   */
+  async getOrderPriceBounds({ symbol, side } = {}) {
+    try {
+      if (typeof symbol !== "string" || !symbol.trim()) {
+        throw new TypeError("getOrderPriceBounds requires a non-empty symbol")
+      }
+      if (side !== "BUY" && side !== "SELL") {
+        throw new TypeError("getOrderPriceBounds side must be BUY or SELL")
+      }
+      const response = await this.tradingConnection.request("exchangeInfo", { symbol })
+      const data = await resolveDynamicOrderPriceBounds({
+        symbol,
+        side,
+        exchangeInfo: response?.data,
+        request: (method, params) => this.tradingConnection.request(method, params),
+        now: this.now,
+      })
+      return toResult({ data })
+    } catch (error) {
+      const failure = new Error(
+        `Order price bounds could not be authoritatively resolved for ${symbol ?? "unknown market"} ${side ?? "unknown side"}`,
+        { cause: error },
+      )
+      failure.name = "BinanceSpotOrderPriceBoundsResolutionError"
+      failure.code = "BROKER_ORDER_PRICE_BOUNDS_UNAVAILABLE"
+      failure.context = Object.freeze({
+        symbol: symbol ?? null,
+        side: side ?? null,
+        causeName: error?.name ?? null,
+        causeCode: error?.code ?? null,
+      })
+      handleErr({
+        where: "BinanceWebSocketBroker.getOrderPriceBounds()",
+        error: failure,
+      })
+      return toResult({ errors: [failure] })
     }
   }
 
