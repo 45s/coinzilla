@@ -114,6 +114,14 @@ function createBroker({ calls }) {
   return broker
 }
 
+test("HSR broker boundary leaves absent optional price-bound capability unavailable", () => {
+  const broker = createBroker({ calls: [] })
+  delete broker.getOrderPriceBounds
+  const boundary = createHsrBrokerBoundary({ broker })
+
+  assert.equal(boundary.broker.getOrderPriceBounds, undefined)
+})
+
 test("HSR broker boundary passes through normalized order price bounds as a read-only simulation operation", async () => {
   const calls = []
   const boundary = createHsrBrokerBoundary({
