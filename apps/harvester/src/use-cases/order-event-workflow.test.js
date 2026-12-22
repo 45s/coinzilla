@@ -2634,7 +2634,18 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
     purpose: "AGGRESSIVE_GRID_SELL",
   }
   const registry = createLifecycleRegistry({ currentOrder: order, ownership })
-  const { workflow, calls } = makeWorkflow({ registry })
+  const { workflow, calls } = makeWorkflow({
+    registry,
+    terminalFills: [makeFill({
+      side: "SELL",
+      quantity: "1",
+      quoteQuantity: "100",
+    })],
+    resolveAggressiveSellFillAllocations: () => [],
+    updateAggressiveTradingAccounting: async () => toResult({
+      data: { applied: true, duplicate: false },
+    }),
+  })
 
   await workflow.processUserDataEventTransition({
     event: {
