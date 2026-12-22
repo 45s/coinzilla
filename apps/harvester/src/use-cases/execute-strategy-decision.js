@@ -1,24 +1,15 @@
 import { randomUUID } from "node:crypto"
 import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
-import { emitSafeOrderDiagnostic } from "../application/logging/emit-safe-order-diagnostic.js"
 import { createPendingCanonicalOrder } from "../domain/orders/create-pending-canonical-order.js"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
 
-function traceLprOrder({ context, stage, ...details } = {}) {
-  if (context.debugLprSellOrder === true &&
-      details.ownership?.strategyId === "legacy-position-reducer") {
-    emitSafeOrderDiagnostic({
-      logger: context.logger,
-      record: {
-        strategyId: details.ownership?.strategyId ?? "legacy-position-reducer",
-        ...details,
-        message: `LPR_ORDER_TRACE broker.${stage}`,
-      },
-      level: "debug",
-    })
-  }
+function traceExecutionDiagnostic({ context, stage, ...details } = {}) {
+  context.onExecutionDiagnostic?.({
+    stage,
+    ...details,
+  })
 }
 
 function getOwnershipMetadata({ ownership } = {}) {
@@ -124,8 +115,7 @@ function validateDurableSubmissionCallbacks({
 function createExecutionContext({ options } = {}) {
   const {
     broker,
-    logger,
-    debugLprSellOrder = false,
+    onExecutionDiagnostic,
     onPendingOrder,
     onAcknowledgedOrder,
     onSubmissionFailure,
@@ -139,6 +129,9 @@ function createExecutionContext({ options } = {}) {
   } = options
   if (typeof broker?.placeOrder !== "function") {
     throw new TypeError("makeExecuteStrategyDecision requires a broker placeOrder port")
+  }
+  if (onExecutionDiagnostic !== undefined && typeof onExecutionDiagnostic !== "function") {
+    throw new TypeError("onExecutionDiagnostic must be a function")
   }
   if (typeof createClientOrderId !== "function") {
     throw new TypeError("makeExecuteStrategyDecision requires createClientOrderId to be a function")
@@ -165,8 +158,7 @@ function createExecutionContext({ options } = {}) {
   })
   return {
     broker,
-    logger,
-    debugLprSellOrder,
+    onExecutionDiagnostic,
     providerIdentity,
     onPendingOrder,
     onAcknowledgedOrder,
@@ -304,7 +296,7 @@ async function createPendingOrderCandidates({ context, decision, marketMetadata 
         tradingRules: marketMetadata.tradingRules,
       })
     } catch (error) {
-      traceLprOrder({
+      traceExecutionDiagnostic({
         context,
         stage: "order_validation.failed",
         order: candidate.pendingOrder,
@@ -335,7 +327,7 @@ function traceDurableSubmissionOutcome({
   result,
   error,
 } = {}) {
-  traceLprOrder({
+  traceExecutionDiagnostic({
     context,
     stage,
     order,
@@ -411,7 +403,7 @@ async function persistDurableSubmissionOutcome({ context, order, outcome, purpos
 async function persistDurableSubmissionIntent({ context, candidate } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
   try {
-    traceLprOrder({ context,
+    traceExecutionDiagnostic({ context,
        stage: "durable_intent.request",
        order: pendingOrder,
        purpose,
@@ -421,7 +413,7 @@ async function persistDurableSubmissionIntent({ context, candidate } = {}) {
       purpose,
       ...getOwnershipMetadata({ ownership }),
     })
-    traceLprOrder({ context,
+    traceExecutionDiagnostic({ context,
        stage: "durable_intent.response",
        order: pendingOrder,
        purpose,
@@ -437,7 +429,7 @@ async function persistDurableSubmissionIntent({ context, candidate } = {}) {
     }
     return result
   } catch (error) {
-    traceLprOrder({
+    traceExecutionDiagnostic({
       context,
       stage: "durable_intent.error",
       order: pendingOrder,
@@ -627,7 +619,7 @@ async function persistPreparedSubmission({ context, candidate } = {}) {
 }
 
 async function registerPendingOrder({ context, candidate }) {
-  traceLprOrder({
+  traceExecutionDiagnostic({
     context,
     stage: "pending_order.registration.request",
     order: candidate.pendingOrder,
@@ -643,7 +635,7 @@ async function registerPendingOrder({ context, candidate }) {
       ...getOwnershipMetadata({ ownership: candidate.ownership }),
     })
   } catch (error) {
-    traceLprOrder({
+    traceExecutionDiagnostic({
       context,
       stage: "pending_order.registration.error",
       order: candidate.pendingOrder,
@@ -657,7 +649,7 @@ async function registerPendingOrder({ context, candidate }) {
     throw error
   }
   const registeredOwnership = registration?.ownership
-  traceLprOrder({
+  traceExecutionDiagnostic({
     context,
     stage: "pending_order.registration.result",
     order: candidate.pendingOrder,
@@ -693,7 +685,7 @@ async function prepareRegisteredSubmission({ context, candidate }) {
     candidate: submissionCandidate,
   })
   if (postRegistrationResult) {
-    traceLprOrder({
+    traceExecutionDiagnostic({
       context,
       stage: "submission.deferred_after_registration",
       order: submissionCandidate.pendingOrder,
@@ -709,7 +701,7 @@ async function prepareRegisteredSubmission({ context, candidate }) {
 }
 
 async function preparePendingSubmission({ context, candidate } = {}) {
-  traceLprOrder({
+  traceExecutionDiagnostic({
     context,
     stage: "pre_submission.gates",
     order: candidate.pendingOrder,
@@ -723,7 +715,7 @@ async function preparePendingSubmission({ context, candidate } = {}) {
     ...getOwnershipMetadata({ ownership: candidate.ownership }),
   })
   if (initialDeferral) {
-    traceLprOrder({
+    traceExecutionDiagnostic({
       context,
       stage: "submission.deferred_before_registration",
       order: candidate.pendingOrder,
@@ -1010,7 +1002,7 @@ function traceBrokerPlacementResponse({
       candidate,
       brokerResult,
     }) {
-  traceLprOrder({
+  traceExecutionDiagnostic({
     context,
     stage: "place_order.response",
     order: candidate.pendingOrder,
@@ -1025,7 +1017,7 @@ function traceBrokerPlacementException({
       candidate,
       error,
     }) {
-  traceLprOrder({
+  traceExecutionDiagnostic({
     context,
     stage: "place_order.exception",
     order: candidate.pendingOrder,
@@ -1040,7 +1032,7 @@ function traceBrokerPlacementException({
 
 async function invokeBrokerOrder({ context, candidate }) {
   const { orderIntent } = candidate
-  traceLprOrder({
+  traceExecutionDiagnostic({
     context,
     stage: "place_order.request",
     order: candidate.pendingOrder,
@@ -1070,7 +1062,7 @@ async function invokeBrokerOrder({ context, candidate }) {
 
 async function handleBrokerPlacementResult({ context, candidate, brokerResult }) {
   if (!brokerResult?.ok || !(brokerResult.data instanceof CanonicalOrder)) {
-    traceLprOrder({
+    traceExecutionDiagnostic({
       context,
       stage: "place_order.rejected_or_unconfirmed",
       order: candidate.pendingOrder,
@@ -1088,7 +1080,7 @@ async function handleBrokerPlacementResult({ context, candidate, brokerResult })
     })
   }
   const acknowledgedOrder = brokerResult.data
-  traceLprOrder({
+  traceExecutionDiagnostic({
     context,
     stage: "acknowledgement.received",
     order: acknowledgedOrder,
@@ -1096,7 +1088,7 @@ async function handleBrokerPlacementResult({ context, candidate, brokerResult })
     ownership: candidate.ownership,
   })
   if (acknowledgedOrder.clientOrderId !== candidate.pendingOrder.clientOrderId) {
-    traceLprOrder({
+    traceExecutionDiagnostic({
       context,
       stage: "acknowledgement.identity_mismatch",
       order: candidate.pendingOrder,
@@ -1121,7 +1113,7 @@ async function submitBrokerOrder({ context, candidate } = {}) {
     candidate,
   })
   if (gate.deferral) {
-    traceLprOrder({
+    traceExecutionDiagnostic({
       context,
       stage: "submission.deferred_before_broker",
       order: candidate.pendingOrder,
@@ -1197,35 +1189,17 @@ async function executePendingOrders({ context, pendingOrders } = {}) {
   return toResult({ data: { submittedOrders } })
 }
 
-function findLegacyPositionReducerSellAction({ decision }) {
-  return decision?.actions?.find((action) =>
-    action?.strategyId === "legacy-position-reducer" && action?.side === "SELL")
-}
-
 function traceStrategyDecisionExecutionError({
-      context,
-      decision,
-      marketMetadata,
-      error,
-    }) {
-  if (context.debugLprSellOrder !== true) {
-    return
-  }
-  const lprAction = findLegacyPositionReducerSellAction({ decision })
-  if (!lprAction) {
-    return
-  }
-  emitSafeOrderDiagnostic({
-    logger: context.logger,
-    record: {
-      message: "LPR_ORDER_TRACE broker.decision_execution.error",
-      symbol: marketMetadata?.market?.symbol,
-      action: lprAction,
-      error: {
-        name: error?.name,
-        code: error?.code,
-      },
-    },
+  context,
+  decision,
+  marketMetadata,
+  error,
+}) {
+  context.onExecutionDiagnostic?.({
+    stage: "decision_execution.error",
+    decision,
+    marketMetadata,
+    error,
   })
 }
 
