@@ -159,6 +159,20 @@ function createSimulatedBrokerOperation({ operation, broker, method, trace }) {
   }
 }
 
+function resolveSafeSimulationMethod({ property, broker, guardedBroker }) {
+  const operation = getOwnBrokerMethod({
+    broker,
+    method: property,
+  })
+  if (typeof operation !== "function") {
+    if (OPTIONAL_SIMULATION_METHODS.has(property)) {
+      return undefined
+    }
+    throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
+  }
+  return (...arguments_) => Reflect.apply(operation, guardedBroker, arguments_)
+}
+
 function resolveGuardedBrokerProperty({
   property,
   broker,
@@ -207,19 +221,11 @@ function resolveGuardedBrokerProperty({
       trace,
     })
   }
-  const operation = getOwnBrokerMethod({
+  return resolveSafeSimulationMethod({
+    property,
     broker,
-    method: property,
+    guardedBroker,
   })
-  if (typeof operation !== "function") {
-    if (OPTIONAL_SIMULATION_METHODS.has(property)) {
-      return undefined
-    }
-    throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
-  }
-  return (...arguments_) => {
-    return Reflect.apply(operation, guardedBroker, arguments_)
-  }
 }
 
 function createGuardedBroker({
