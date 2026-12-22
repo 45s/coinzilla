@@ -875,6 +875,21 @@ async function resolveSubmissionAction({
       action: priceResolution.action ?? action,
     }
   }
+  const profitabilityFloor = action?.plan?.price ?? null
+  traceLprOrder({
+    logger,
+    stage: "sell_submission.deferred",
+    symbol: marketMetadata?.market?.symbol,
+    side: action?.side ?? "SELL",
+    status: "DEFERRED",
+    reasonCode: priceResolution.reasonCode,
+    decision: "WAIT",
+    reason: priceResolution.reasonCode,
+    profitabilityFloor,
+    price: profitabilityFloor,
+    minPrice: priceResolution.bounds?.minPrice ?? null,
+    maxPrice: priceResolution.bounds?.maxPrice ?? null,
+  })
   return {
     deferredResult: toResult({
       data: {
