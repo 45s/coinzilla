@@ -1,4 +1,4 @@
-import { emitSafeOrderDiagnostic } from "./emit-safe-order-diagnostic.js"
+import { emitSafeOrderDiagnostic } from "../../../../application/logging/emit-safe-order-diagnostic.js"
 
 const LPR_TRACE_MESSAGE_PREFIX = "LPR_ORDER_TRACE "
 const LOG_METHODS = Object.freeze([
