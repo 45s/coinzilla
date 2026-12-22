@@ -11,7 +11,10 @@ function createBroker(handlers) {
   })
   const rpc = createFakeRpcClient(handlers)
   broker.tradingConnection = rpc
-  return { broker, rpc }
+  return {
+    broker,
+    rpc,
+  }
 }
 
 test("getOrderPriceBounds resolves side-specific bounds from the live reference price", async () => {
@@ -30,7 +33,6 @@ test("getOrderPriceBounds resolves side-specific bounds from the live reference 
       }],
     }),
     referencePrice: () => ({
-      symbol: "ADAUSDT",
       symbol: "ADAUSDT",
       referencePrice: "10",
       timestamp: 1_700_000_000_000,
@@ -58,9 +60,10 @@ test("getOrderPriceBounds resolves side-specific bounds from the live reference 
 })
 
 test("getOrderPriceBounds uses the exact filter average window when reference price is absent", async () => {
-  const noReferencePrice = Object.assign(new Error("Reference price unavailable"), {
-    code: -2043,
-  })
+  const noReferencePrice = Object.assign(
+    new Error("Reference price unavailable"),
+    { code: -2043 },
+  )
   const { broker, rpc } = createBroker({
     exchangeInfo: () => ({
       symbols: [{
@@ -73,7 +76,9 @@ test("getOrderPriceBounds uses the exact filter average window when reference pr
         }],
       }],
     }),
-    referencePrice: () => { throw noReferencePrice },
+    referencePrice: () => {
+      throw noReferencePrice
+    },
     avgPrice: () => ({
       symbol: "ADAUSDT",
       mins: 5,
