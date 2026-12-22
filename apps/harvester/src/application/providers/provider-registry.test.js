@@ -127,6 +127,50 @@ testCase("rejects malformed identities and capability declarations that disagree
   )
 })
 
+testCase("forwards supported optional broker methods through the registered BrokerPort facade", async () => {
+  const { broker, calls } = createBroker()
+  const bounds = Object.freeze({
+    status: "SUPPORTED",
+    minPrice: "2.041",
+    maxPrice: "2.050",
+  })
+  broker.getOrderPriceBounds = async (request) => {
+    calls.push("getOrderPriceBounds")
+    assert.deepEqual(request, {
+      symbol: "ZROUSDT",
+      side: "SELL",
+    })
+    return {
+      ok: true,
+      data: bounds,
+    }
+  }
+  const registry = createProviderRegistry({
+    providers: [createProvider({ broker })],
+  })
+  const registeredBroker = registry.get("binanceTestnet").broker
+
+  const result = await registeredBroker.getOrderPriceBounds({
+    symbol: "ZROUSDT",
+    side: "SELL",
+  })
+
+  assert.deepEqual(result, {
+    ok: true,
+    data: bounds,
+  })
+  assert.deepEqual(calls, ["getOrderPriceBounds"])
+})
+
+testCase("does not invent absent optional broker methods on the registered facade", () => {
+  const { broker } = createBroker()
+  const registry = createProviderRegistry({
+    providers: [createProvider({ broker })],
+  })
+
+  assert.equal(registry.get("binanceTestnet").broker.getOrderPriceBounds, undefined)
+})
+
 testCase("returns immutable provider metadata without exposing broker internals", () => {
   const provider = createProvider()
   const registry = createProviderRegistry({ providers: [provider] })
