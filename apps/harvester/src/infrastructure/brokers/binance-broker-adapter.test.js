@@ -18,6 +18,7 @@ data: {} }
     getCanonicalOrder: async (input) => { calls.push(["getCanonicalOrder", input]); return result },
     getAccountSnapshot: async () => { calls.push(["getAccountSnapshot"]); return result },
     getSymbolFilters: async (input) => { calls.push(["getSymbolFilters", input]); return result },
+    getOrderPriceBounds: async (input) => { calls.push(["getOrderPriceBounds", input]); return result },
     getExchangeMarkets: async () => { calls.push(["getExchangeMarkets"]); return result },
     getPrices: async (input) => { calls.push(["getPrices", input]); return result },
     getCandles: async (input) => { calls.push(["getCandles", input]); return result },
