@@ -57,7 +57,7 @@ Non-interactive output remains plain text. The terminal is intentionally a
 summary, not a second diagnostic dump: it prints the event message plus a
 small allowlist of actionable fields (including the stable `diagnosticId`
 for catalogued startup failures), omits stacks/fingerprints/audit internals,
-and caps ordinary lines at 200 characters. Catalogued failures use a dedicated
+and caps ordinary lines at 200 characters. LPR SELL price-bound WAIT traces use the compact action/reason/price summary plus normalized `minPrice` and `maxPrice`, so the profitability floor and broker interval remain visible within that limit. Catalogued failures use a dedicated
 operator format: stable `diagnosticId`, exact failure `stage`, the concrete
 `cause`, and a short `action` are prioritized in that order. If the cause does not fit, continuation lines preserve it in bounded chunks while
 the first line retains the stable identity, stage and action. The complete
