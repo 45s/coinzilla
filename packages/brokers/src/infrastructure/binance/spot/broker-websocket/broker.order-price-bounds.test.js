@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { BinanceSdkBroker } from "./broker.js"
+import { BinanceWebSocketBroker } from "./broker.js"
 import { createFakeRpcClient } from "./test-helpers/fake-broker-clients.js"
 
 function createBroker(handlers) {
-  const broker = new BinanceSdkBroker({
+  const broker = new BinanceWebSocketBroker({
     apiKey: "test-key",
     apiSecret: "test-secret",
     tradingMode: "testnet",
