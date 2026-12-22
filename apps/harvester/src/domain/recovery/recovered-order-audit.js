@@ -8,8 +8,8 @@ import {
 
 export function addAmount({ amounts, asset, amount }) {
   const current = amounts.get(asset) ?? "0"
-  amounts.set(asset, addDecimal({ left: current, 
-    
+  amounts.set(asset, addDecimal({ left: current,
+
     right: amount }))
 }
 
@@ -17,8 +17,8 @@ export function requireAmount({ value, field }) {
   if (typeof value !== "string") {
     throw new TypeError(`${field} must be an exact decimal string`)
   }
-  
-  assertDecimalString({ value, 
+
+  assertDecimalString({ value,
     field })
   return value
 }
@@ -263,11 +263,11 @@ function validateOwnedOpenOrder({ order, identity, expected, symbol, brokerOrder
     expected.side !== order.side ||
     expected.type !== order.type ||
     expectedStatus !== actualStatus ||
-    compareDecimal({ left: expected.originalQuantity.amount, 
+    compareDecimal({ left: expected.originalQuantity.amount,
       right: identity.originalQuantity }) !== 0 ||
-    compareDecimal({ left: expected.executedQuantity.amount, 
+    compareDecimal({ left: expected.executedQuantity.amount,
       right: identity.executedQuantity }) !== 0 ||
-    compareDecimal({ left: expectedPrice, 
+    compareDecimal({ left: expectedPrice,
       right: actualPrice }) !== 0
   ) {
     throw new Error(`Exchange open-order facts contradict recovered ownership for broker order ${brokerOrderId}`)
@@ -370,7 +370,7 @@ export function validateLockedBalances({
 }) {
   for (const [asset, expected] of expectedLocked) {
     const actual = currentByAsset.get(asset)?.locked ?? "0"
-    if (compareDecimal({ left: actual, 
+    if (compareDecimal({ left: actual,
       right: expected }) !== 0) {
       throw new Error(
         `Exchange locked balance does not match recovered order commitments for ${asset}: expected ${expected}, received ${actual}`,
@@ -381,7 +381,7 @@ export function validateLockedBalances({
     const initialLocked = baselineByAsset.get(asset)?.locked ?? "0"
     const expected = expectedLocked.get(asset) ??
       (thirdAssetCommissionCodes.has(asset) && !marketAssetCodes.has(asset) ? initialLocked : "0")
-    if (compareDecimal({ left: actual.locked, 
+    if (compareDecimal({ left: actual.locked,
       right: expected }) !== 0) {
       throw new Error(
         `Exchange has unexplained locked funds for ${asset}: expected ${expected}, received ${actual.locked}`,
