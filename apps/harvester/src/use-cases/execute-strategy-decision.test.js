@@ -4,7 +4,10 @@ import { Asset, CanonicalOrder, Fill, Market, Money, Quantity, TradingRules } fr
 import { makeExecuteStrategyDecision } from "./execute-strategy-decision.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
-import { createLegacyPositionReducerBrokerExecutionDiagnostic, createLegacyPositionReducerSubmissionRejectionHandler } from "../strategies/legacy-position-reducer/index.js"
+import {
+  createLegacyPositionReducerBrokerExecutionDiagnostic,
+  createLegacyPositionReducerSubmissionRejectionHandler,
+} from "../strategies/legacy-position-reducer/index.js"
 
 const baseAsset = new Asset({ id: "doge",
 code: "DOGE" })
