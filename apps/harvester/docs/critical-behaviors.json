@@ -81,7 +81,8 @@
     "src/ledger/application/ports/",
     "src/ledger/infrastructure/",
     "src/application/providers/",
-    "src/bootstrap/config/resolve-harvester-options.js"
+    "src/bootstrap/config/resolve-harvester-options.js",
+    "src/application/logging/create-lpr-order-trace-logger.js"
   ],
   "behaviors": [
     {
@@ -6220,6 +6221,15 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/application/operator/create-harvester-readiness-report.js",
       "baseline": {
         "lines": 96.82,
@@ -6294,6 +6304,15 @@
         "lines": 83.47,
         "branches": 81.54,
         "functions": 95.18
+      }
+    },
+    {
+      "path": "src/bootstrap/config/resolve-harvester-options.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -10301,24 +10320,6 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/sync-orders.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/config/resolve-harvester-options.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
