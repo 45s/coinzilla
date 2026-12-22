@@ -24,11 +24,16 @@ export function createHarvesterOrderEventAdapters({
     recordBuyExecutionFill,
     recordSellExecutionFill,
   })
-  const legacyPositionReducer = createLegacyPositionReducerOrderEventAdapter({
-    updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,
-    recordSellExecutionFill,
-    reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder ?? dependencies.reconcileLegacyPositionReducerMixedSell,
-    latchLegacyPositionReducerStop,
+  const legacyPositionReducer = Object.freeze({
+    ...createLegacyPositionReducerOrderEventAdapter({
+      updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,
+      recordSellExecutionFill,
+      reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder ?? dependencies.reconcileLegacyPositionReducerMixedSell,
+      latchLegacyPositionReducerStop,
+    }),
+    ...(typeof dependencies.handleStrategyOrderStatus === "function"
+      ? { handleOrderStatus: dependencies.handleStrategyOrderStatus }
+      : {}),
   })
   return Object.freeze({
     defaultOrderEventAdapter: conservative,
