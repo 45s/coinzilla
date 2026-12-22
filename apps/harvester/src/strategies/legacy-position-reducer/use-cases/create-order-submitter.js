@@ -837,6 +837,7 @@ function createDynamicPriceBoundsTrace({ marketMetadata, action, priceResolution
   return {
     stage: "dynamic_price_bounds.result",
     symbol: metadata.market?.symbol,
+    side: orderAction.side ?? null,
     originalPrice: orderAction.price ?? null,
     profitabilityFloor: orderAction.plan?.price ?? null,
     priceIncrement: getTracePriceIncrement({ marketMetadata: metadata }),
