@@ -41,9 +41,9 @@ function validateAuditInput({
   if (targetMarket !== undefined && !(targetMarket instanceof Market)) {
     throw new TypeError("targetMarket must be a canonical Market")
   }
-  
+
   if (!projection.data.requiresExchangeReconciliation) {
-    return toResult({ data: Object.freeze({ skipped: true, 
+    return toResult({ data: Object.freeze({ skipped: true,
       reason: "NO_PRIOR_TRADING_STATE" }) })
   }
   if (!Array.isArray(recoveredState.journalFills)) {
