@@ -1470,6 +1470,82 @@ test("applies fresh normalized broker bounds before durable LPR SELL reservation
   })
 })
 
+async function createDeferredSellPreflightFixture({ logger } = {}) {
+  const sharedState = createSharedState()
+  const unresolved = []
+  const telemetry = { placeOrderCalls: 0, reservationCalls: 0 }
+  const broker = createBroker({
+    onPlaceOrder: () => {
+      telemetry.placeOrderCalls += 1
+    },
+  })
+  broker.getOrderPriceBounds = async () => ({
+    ok: true,
+    data: {
+      status: "SUPPORTED",
+      minPrice: "1.800",
+      maxPrice: "1.989",
+      observedAt: 100,
+      source: "REFERENCE_PRICE",
+    },
+  })
+  const { submit, durableFacts } = createSubmitter({
+    sharedState,
+    broker,
+    unresolved,
+    logger,
+    onSellReserved: async () => {
+      telemetry.reservationCalls += 1
+      return { ok: true, data: { durable: true } }
+    },
+  })
+  const action = createPricedSellAction({ price: "1.999", floor: "1.990" })
+  const dynamicMarketMetadata = {
+    ...marketMetadata,
+    unvalidatedConstraints: [{ type: "DYNAMIC_PRICE_BAND", scope: "SYMBOL" }],
+  }
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+    },
+    action,
+    marketMetadata: dynamicMarketMetadata,
+  })
+  return { result, telemetry, durableFacts, unresolved }
+}
+
+function assertDeferredSellTrace({ trace, symbol }) {
+  assert.ok(trace, "A compact market-local trace must identify why the profitable SELL was withheld.")
+  assert.equal(trace.symbol, symbol)
+  assert.equal(trace.side, "SELL")
+  assert.equal(trace.status, "DEFERRED")
+  assert.equal(trace.reasonCode, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
+  assert.equal(trace.action, "WAIT")
+  assert.equal(trace.reason, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
+  assert.equal(trace.profitabilityFloor, "1.990")
+  assert.equal(trace.price, "1.990")
+  assert.equal(trace.minPrice, "1.800")
+  assert.equal(trace.maxPrice, "1.989")
+}
+
+test("emits a compact market-local WAIT trace when profitable SELL price bounds defer submission", async () => {
+  const traceRecords = []
+  const fixture = await createDeferredSellPreflightFixture({
+    logger: { debug: (record) => traceRecords.push(record) },
+  })
+  const deferredTrace = traceRecords.find((record) =>
+    record.message === "LPR_ORDER_TRACE reservation.sell_submission.deferred")
+
+  assert.equal(fixture.result.ok, true)
+  assert.equal(fixture.result.data.deferred, true)
+  assert.equal(fixture.result.data.reasonCode, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
+  assertDeferredSellTrace({ trace: deferredTrace, symbol: market.symbol })
+  assert.deepEqual(fixture.telemetry, { placeOrderCalls: 0, reservationCalls: 0 })
+  assert.equal(fixture.durableFacts.length, 0)
+  assert.equal(fixture.unresolved.length, 0)
+})
+
 test("defers an LPR SELL before durable reservation when no profitable price intersects current broker bounds", async () => {
   const sharedState = createSharedState()
   const unresolved = []
