@@ -652,9 +652,11 @@ exchange open-order inspection, and locked-balance validation to
 `src/domain/recovery/recovered-order-audit.js`. Account snapshot parity,
 Portfolio deltas, commission-asset identity, and historical third-asset
 commission valuation are owned by
-`src/domain/recovery/recovered-account-balance-audit.js`. The use case retains
-recovery orchestration, preflight validation, and result assembly. Both domain
-services preserve exact decimal-string accounting and durable baseline ordering.
+`src/domain/recovery/recovered-account-balance-audit.js`. Shared exact decimal
+validation and aggregation live in
+`src/domain/recovery/recovered-audit-decimals.js`. The use case retains recovery
+orchestration, preflight validation, and result assembly. The domain services
+preserve exact decimal-string accounting and durable baseline ordering.
 
 ## In-process Conservative trading engine
 
