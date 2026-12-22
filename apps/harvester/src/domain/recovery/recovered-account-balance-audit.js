@@ -98,17 +98,17 @@ function createAccountBalanceContext({
       throw new Error(`Current account snapshot contains duplicate asset code ${code}`)
     }
     currentByAsset.set(code, {
-      total: addDecimal({ left: balance.free.amount, 
+      total: addDecimal({ left: balance.free.amount,
         right: balance.locked.amount,
       }
       ),
-      
+
       locked: balance.locked.amount,
     })
   }
-  return { baseline, 
-    baselineByAsset, 
-    baselineSequenceByAsset, 
+  return { baseline,
+    baselineByAsset,
+    baselineSequenceByAsset,
     currentByAsset }
 }
 
@@ -232,7 +232,7 @@ function validateCommissionIdentity({ commission, market, commissionAssetIdByCod
 
 function applyThirdAssetCommission({
   commission,
-  
+
   fill,
   market,
   baselineByAsset,
@@ -241,7 +241,7 @@ function applyThirdAssetCommission({
   thirdAssetCommissionCodes,
 }) {
   const { amount, asset } = commission
-  if (compareDecimal({ left: amount, 
+  if (compareDecimal({ left: amount,
     right: "0" }) === 0) {
     return
   }
@@ -270,7 +270,7 @@ function applyThirdAssetCommission({
   addAmount({
     amounts: expectedDeltas,
     asset,
-    amount: subtractDecimal({ left: "0", 
+    amount: subtractDecimal({ left: "0",
       right: amount }),
   })
 }
@@ -404,7 +404,7 @@ function createRelevantAssetCodes({
     ...marketAssetCodes,
     ...expectedDeltas.keys(),
   ])
-  return { assetCodes, 
+  return { assetCodes,
     marketAssetCodes }
 }
 
@@ -418,14 +418,14 @@ function validateAccountBalances({ assetCodes, baselineByAsset, currentByAsset, 
     }
     const initial = baselineByAsset.get(asset).total
     const delta = expectedDeltas.get(asset) ?? "0"
-    const expected = addDecimal({ left: initial, 
+    const expected = addDecimal({ left: initial,
       right: delta })
-    if (compareDecimal({ left: expected, 
+    if (compareDecimal({ left: expected,
       right: "0" }) < 0) {
       throw new Error(`Replayed strategy accounting predicts a negative account balance for ${asset}`)
     }
     const actual = currentByAsset.get(asset).total
-    if (compareDecimal({ left: actual, 
+    if (compareDecimal({ left: actual,
       right: expected }) !== 0) {
       throw new Error(
         `Exchange balance does not match replayed Harvester ownership for ${asset}: expected ${expected}, received ${actual}`,
