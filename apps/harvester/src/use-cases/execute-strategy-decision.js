@@ -6,10 +6,14 @@ import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/or
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
 
 function traceExecutionDiagnostic({ context, stage, ...details } = {}) {
-  context.onExecutionDiagnostic?.({
-    stage,
-    ...details,
-  })
+  try {
+    context.onExecutionDiagnostic?.({
+      stage,
+      ...details,
+    })
+  } catch {
+    // Strategy diagnostics are observational and must never affect submission.
+  }
 }
 
 function getOwnershipMetadata({ ownership } = {}) {
@@ -1195,7 +1199,8 @@ function traceStrategyDecisionExecutionError({
   marketMetadata,
   error,
 }) {
-  context.onExecutionDiagnostic?.({
+  traceExecutionDiagnostic({
+    context,
     stage: "decision_execution.error",
     decision,
     marketMetadata,
