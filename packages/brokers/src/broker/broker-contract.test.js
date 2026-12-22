@@ -5,6 +5,7 @@ import {
   assertBrokerContract,
   BROKER_COMPATIBILITY_METHODS,
   BROKER_METHODS,
+  BROKER_OPTIONAL_METHODS,
   BROKER_MUTATION_OUTCOMES,
   BROKER_ERROR_CODES,
   getBrokerMutationOutcome,
@@ -141,5 +142,38 @@ test("the shared Broker contract exposes exchange-neutral definite filter reject
   assert.equal(
     BROKER_ERROR_CODES.DEFINITE_EXCHANGE_FILTER_REJECTED,
     "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  )
+})
+
+
+test("dynamic order-price bounds are an optional typed broker capability", () => {
+  assert.ok(BROKER_OPTIONAL_METHODS.includes("getOrderPriceBounds"))
+  assert.equal(
+    BROKER_ERROR_CODES.ORDER_PRICE_BOUNDS_UNAVAILABLE,
+    "ORDER_PRICE_BOUNDS_UNAVAILABLE",
+  )
+  const broker = Object.fromEntries([
+    ...BROKER_METHODS,
+    ...BROKER_COMPATIBILITY_METHODS,
+  ].map((method) => [method, async () => ({ ok: true, data: null })]))
+  assert.equal(assertBrokerContract({ broker }), broker)
+
+  broker.getOrderPriceBounds = async () => ({
+    ok: true,
+    data: { status: "NOT_APPLICABLE" },
+  })
+  assert.equal(assertBrokerContract({ broker }), broker)
+})
+
+test("rejects a malformed optional dynamic order-price bounds operation", () => {
+  const broker = Object.fromEntries([
+    ...BROKER_METHODS,
+    ...BROKER_COMPATIBILITY_METHODS,
+  ].map((method) => [method, async () => ({ ok: true, data: null })]))
+  broker.getOrderPriceBounds = true
+
+  assert.throws(
+    () => assertBrokerContract({ broker }),
+    /invalid optional methods: getOrderPriceBounds/,
   )
 })
