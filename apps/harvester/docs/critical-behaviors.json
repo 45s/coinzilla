@@ -108,7 +108,8 @@
         "src/use-cases/submission-failure-handling.js",
         "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
         "src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
+        "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -385,6 +386,31 @@
         {
           "path": "src/shared/application/create-submission-gate.test.js",
           "name": "passes strategy ownership to the per-market external-order submission gate",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.test.js",
+          "name": "raises the SELL price to the current permitted lower bound without weakening profitability",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.test.js",
+          "name": "caps an overly aggressive price at the permitted upper bound when profitability remains intact",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.test.js",
+          "name": "defers when no valid tick-aligned price exists inside the profitable interval",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "applies fresh normalized broker bounds before durable LPR SELL reservation and submission",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "defers an LPR SELL before durable reservation when no profitable price intersects current broker bounds",
           "kind": "failure"
         }
       ],
