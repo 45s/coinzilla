@@ -696,3 +696,10 @@ The server modules and route adapter are hosted in Harvester; the Dashboard call
 ### LPR process-session isolation — recovery disabled
 
 When Conservative process-restart recovery is disabled, LPR starts with fresh process-session STOP state and does not restore an unresolved LPR investment STOP from an earlier process session. A STOP raised during the current process remains active and durable for the lifetime of that process. When process-restart recovery is enabled, the existing durable STOP restoration behavior remains unchanged. Generic account safety blockers and the Operational State Store integrity/durability checks remain independent and fail closed.
+
+
+## LPR dynamic SELL price-band preflight — issue #2195 / branch `fix/lpr-dynamic-order-price-bounds-2235` (2026-12-22)
+
+A source audit found the remaining gap after merged #2196/#2234: market metadata preserved `DYNAMIC_PRICE_BAND` only as an unvalidated descriptor, while LPR checked static `TradingRules` and could submit the same profitable limit repeatedly into a changing dynamic band. The new preflight consumes only the exchange-neutral optional Broker `getOrderPriceBounds({ symbol, side })` contract. It runs before durable SELL intent and cycle reservation, preserves the independently calculated profitability floor, aligns to the canonical tick, and adjusts only within the permitted interval. If no profitable tick-aligned price exists or current bounds cannot be established, LPR defers without broker mutation or reservation.
+
+The provider adapter resolves current side-specific bounds from authoritative reference-price evidence and uses only an average-price window matching the active constraint when no reference price is set. No last-price approximation is used for non-zero windows. Unit, broker adapter, and production HSR runtime coverage exercise an in-range profitable SELL; LPR unit coverage also proves a no-intersection condition defers before durable intent, reservation, and broker submission. No LIVE/TESTNET writes are authorized. Keep #2195 open until exact-head CI and scenario execution pass.
