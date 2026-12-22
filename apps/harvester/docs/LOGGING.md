@@ -58,7 +58,8 @@ summary, not a second diagnostic dump: it prints the event message plus a
 small allowlist of actionable fields (including the stable `diagnosticId`
 for catalogued startup failures), omits stacks/fingerprints/audit internals,
 and caps ordinary lines at 200 characters. LPR SELL price-bound WAIT traces are projected into one
-concise line containing the symbol, stable reason, profitability floor, and normalized broker interval. Catalogued failures use a dedicated
+concise line containing the symbol, stable reason, profitability floor, and normalized broker interval.
+Catalogued failures use a dedicated
 operator format: stable `diagnosticId`, exact failure `stage`, the concrete
 `cause`, and a short `action` are prioritized in that order. If the cause does not fit, continuation lines preserve it in bounded chunks while
 the first line retains the stable identity, stage and action. The complete

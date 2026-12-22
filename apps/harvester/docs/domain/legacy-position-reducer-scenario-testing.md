@@ -33,7 +33,13 @@ The existing `DEBUG_LPR_SELL_ORDER` environment setting controls terminal visibi
   `DEFERRED` status, stable `reasonCode`, profitability floor, and available normalized min/max bounds.
   The terminal projection must show one concise `LPR SELL WAIT` line with the symbol, stable reason,
   profitability floor, and broker interval. It must not change eligibility, lower the profitability floor,
-  create a durable intent, reserve the cycle, or call the broker. Policy failures retain a component-specific error name/code plus the original cause identity/message/stack when safe. Decision records use stable outcomes and reason codes rather than free-form explanations. Missing normalized BUY/SELL trading-rule collections fail with component-specific errors instead of leaking native collection TypeErrors. The sanitizer excludes raw account snapshots, broker/result payloads, credentials, signatures, URLs and unsafe free-form provider messages. Unrelated application warnings retain their original severity.
+  create a durable intent, reserve the cycle, or call the broker.
+- Policy failures retain a component-specific error name/code plus the original cause identity/message/stack
+  when safe. Decision records use stable outcomes and reason codes rather than free-form explanations.
+  Missing normalized BUY/SELL trading-rule collections fail with component-specific errors instead of
+  leaking native collection TypeErrors. The sanitizer excludes raw account snapshots, broker/result payloads,
+  credentials, signatures, URLs and unsafe free-form provider messages. Unrelated application warnings retain
+  their original severity.
 - This setting is diagnostic only. It must never change LPR eligibility, sizing, prices, authorization, exchange filters, order submission, accounting or recovery behavior.
 
 Production HSR scenarios should assert the underlying result independently of diagnostic output. When testing trace visibility, assert the exact stage/reason and safe fields, and also assert that the same scenario outcome is preserved when the flag is disabled.
