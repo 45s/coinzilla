@@ -1,3 +1,16 @@
+## Focused DDD remediation — 2026-12-22 (issue #2243)
+
+The six-finding repository audit is being closed through owner-scoped changes rather than a cross-domain mega-PR:
+
+- [PR #2244](https://github.com/45s/coinzilla/pull/2244) moves concrete broker provider construction behind the Brokers Bootstrap composition root.
+- [PR #2245](https://github.com/45s/coinzilla/pull/2245) moves Conservative order-status policy and LPR diagnostics/rejection interpretation into their owning strategies, relocates Binance identity configuration to Bootstrap, and extracts recovered-account order/balance audit policies into domain services.
+- [PR #2246](https://github.com/45s/coinzilla/pull/2246) adds executable Database package domain/application dependency-direction checks.
+- [PR #2247](https://github.com/45s/coinzilla/pull/2247) changes the production module-cycle report from informational-only to a zero-cycle CI gate.
+
+**Status: IN PROGRESS.** These PRs remain draft until exact-head package tests, Harvester targeted tests, repository quality, coverage, documentation-link and dependency checks pass. The work preserves public contracts, exact decimal accounting, order identity, idempotency and durability barriers. No LIVE/TESTNET exchange operations are authorized or performed.
+
+---
+
 ## Exact-head regression corrections — 2026-12-13 (PR #2120)
 
 The current verification pass exposed and corrected four concrete regressions in the migrated composition/test boundaries:
