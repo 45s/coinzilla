@@ -125,6 +125,7 @@ function createExecutionContext({ options } = {}) {
     onSubmissionFailure,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
+    onSubmissionRejection,
     requireDurableSubmission = false,
     onOrderValidationFailure = async () => {},
     canSubmit = () => true,
@@ -133,6 +134,9 @@ function createExecutionContext({ options } = {}) {
   } = options
   if (typeof broker?.placeOrder !== "function") {
     throw new TypeError("makeExecuteStrategyDecision requires a broker placeOrder port")
+  }
+  if (onSubmissionRejection !== undefined && typeof onSubmissionRejection !== "function") {
+    throw new TypeError("onSubmissionRejection must be a function")
   }
   if (onExecutionDiagnostic !== undefined && typeof onExecutionDiagnostic !== "function") {
     throw new TypeError("onExecutionDiagnostic must be a function")
@@ -169,6 +173,7 @@ function createExecutionContext({ options } = {}) {
     onSubmissionFailure,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
+    onSubmissionRejection,
     onOrderValidationFailure,
     onSubmissionDeferred,
     getSubmissionDeferral: createSubmissionDeferralResolver({ canSubmit }),
@@ -812,42 +817,13 @@ async function handleBrokerPlacementException({ context, candidate, error } = {}
   })
 }
 
-function findDefiniteFilterRejection({ errors, outcome } = {}) {
+function findDefiniteExchangeFilterRejection({ errors, outcome } = {}) {
   if (outcome !== "REJECTED") {
     return undefined
   }
   return errors.find((error) =>
     error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
     error?.outcomeUnknown !== true)
-}
-
-function hasConfirmedLprSellRejectionCleanup({ order, cleanup } = {}) {
-  const result = cleanup?.data ?? cleanup
-  return order?.side === "SELL" &&
-    result?.removed === true &&
-    result?.released === true
-}
-
-function createHandledLprFilterRejectionResult({
-  definiteFilterRejection,
-  pendingOrder,
-  failureHandlingResult,
-} = {}) {
-  if (!definiteFilterRejection || !hasConfirmedLprSellRejectionCleanup({
-    order: pendingOrder,
-    cleanup: failureHandlingResult,
-  })) {
-    return undefined
-  }
-  return toResult({
-    data: {
-      submitted: false,
-      rejected: true,
-      reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
-      errorMessage: definiteFilterRejection.message,
-      clientOrderId: pendingOrder.clientOrderId,
-    },
-  })
 }
 
 async function handleBrokerFailureResult({ context, candidate, brokerResult } = {}) {
@@ -883,7 +859,7 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
   if (failureHandlingResult?.ok === false) {
     return failureHandlingResult
   }
-  const definiteFilterRejection = findDefiniteFilterRejection({
+  const definiteFilterRejection = findDefiniteExchangeFilterRejection({
     errors,
     outcome,
   })
@@ -896,10 +872,12 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
       return refreshResult
     }
   }
-  const handledRejection = createHandledLprFilterRejectionResult({
-    definiteFilterRejection,
-    pendingOrder,
+  const handledRejection = await context.onSubmissionRejection?.({
+    order: pendingOrder,
+    errors,
+    outcome,
     failureHandlingResult,
+    ownership,
   })
   return handledRejection ?? toResult({ errors })
 }
