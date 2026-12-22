@@ -15,6 +15,6 @@ describe("trading market selector", () => {
     const current = ["BTCUSDT"]
     expect(toggleFavoriteSymbol(current, "ETHUSDT")).toEqual(["BTCUSDT", "ETHUSDT"], "Adding a favorite must return a new collection without mutating the original.")
     expect(toggleFavoriteSymbol(current, "BTCUSDT")).toEqual([], "Selecting an existing favorite must remove it.")
-    expect(current).toEqual(["BTCUSDT"])
+    expect(current, "Favorite toggling must leave the original collection untouched.").toEqual(["BTCUSDT"])
   })
 })
