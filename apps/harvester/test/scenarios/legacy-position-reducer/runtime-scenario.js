@@ -750,22 +750,18 @@ function createRuntimeScenarioBroker({
     submissionCallCount: 0,
     rejectedSellSubmissionCount: 0,
     submittedClientOrderIds: [],
-    priceBoundsCalls: [],
+    priceBoundsCallCount: 0,
   }
   return {
     getSubmissionCallCount: () => state.submissionCallCount,
     getSubmittedClientOrderIds: () => [...state.submittedClientOrderIds],
-    getPriceBoundsCallCount: () => state.priceBoundsCalls.length,
-    getPriceBoundsCalls: () => [...state.priceBoundsCalls],
+    getPriceBoundsCallCount: () => state.priceBoundsCallCount,
     broker: {
       providerInstanceId: "scenario-runner-simulation",
       providerType: "simulation",
       accountId: `scenario-${scenarioId}`,
       getOrderPriceBounds: async ({ symbol, side }) => {
-        state.priceBoundsCalls.push({
-          symbol,
-          side,
-        })
+        state.priceBoundsCallCount += 1
         if (symbol !== market.symbol || side !== "SELL") {
           return toResult({
             error: new TypeError("Scenario broker received an unexpected order-price bounds request"),
@@ -996,7 +992,6 @@ async function createRuntimeScenarioExecutionPorts({
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
     getPriceBoundsCallCount,
-    getPriceBoundsCalls,
   } = createRuntimeScenarioBroker({
     market,
     baseAsset,
@@ -1036,7 +1031,6 @@ async function createRuntimeScenarioExecutionPorts({
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
     getPriceBoundsCallCount,
-    getPriceBoundsCalls,
     getFilterRefreshCalls: submissionPort.getFilterRefreshCalls,
   }
 }
@@ -1736,7 +1730,6 @@ function createRuntimeScenarioOutput({
     sellAdmissionBlocked: runtime.stopWorkflow.isSellAdmissionBlocked(),
     brokerSubmissionCallCount: runtime.getSubmissionCallCount(),
     priceBoundsCallCount: runtime.getPriceBoundsCallCount(),
-    priceBoundsCalls: runtime.getPriceBoundsCalls?.() ?? [],
     terminalSell,
     stopAdmissionChecks,
     submissionRecovery,
@@ -1848,7 +1841,6 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     reservationReleased: output.reservedSellCycle === null,
     brokerSubmissionCallCount: output.brokerSubmissionCallCount,
     priceBoundsCallCount: output.priceBoundsCallCount,
-    priceBoundsCalls: output.priceBoundsCalls,
     stopFactAppended: output.stopFactAppended,
     buyAdmissionBlocked: output.terminalSell?.buyAdmissionBlocked ?? output.buyAdmissionBlocked,
     sellAdmissionBlocked: output.terminalSell?.sellAdmissionBlocked ?? output.sellAdmissionBlocked,
