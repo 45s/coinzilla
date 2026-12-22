@@ -7,8 +7,14 @@ function makeMarket(symbol = "BTCUSDT") {
   return new Market({
     venue: "binance",
     symbol,
-    baseAsset: new Asset({ id: "binance:BTC", code: "BTC" }),
-    quoteAsset: new Asset({ id: "binance:USDT", code: "USDT" }),
+    baseAsset: new Asset({
+      id: "binance:BTC",
+      code: "BTC",
+    }),
+    quoteAsset: new Asset({
+      id: "binance:USDT",
+      code: "USDT",
+    }),
   })
 }
 
