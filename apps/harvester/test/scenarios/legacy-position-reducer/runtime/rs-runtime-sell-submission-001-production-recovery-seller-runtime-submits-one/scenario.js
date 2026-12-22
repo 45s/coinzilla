@@ -58,6 +58,8 @@ export const scenario = defineScenario({
         },
       ],
       brokerSubmissionCallCount: 2,
+      priceBoundsCallCount: 1,
+      priceBoundsCalls: [{ symbol: "ZROUSDT", side: "SELL" }],
       buySubmissionCallCount: 1,
       sellSubmissionCallCount: 1,
       userDataQueueDrained: true,
@@ -68,6 +70,8 @@ export const scenario = defineScenario({
     mustNot: [
       "wait for the later market tick to create the first eligible recovery SELL",
       "duplicate or reprice the reserved SELL after a subsequent market update",
+      "submit the SELL without resolving current normalized dynamic price bounds",
+      "weaken the original profitable SELL floor to enter the broker permitted interval",
       "submit a real exchange order",
       "persist to a real account or durable operational store",
     ],
