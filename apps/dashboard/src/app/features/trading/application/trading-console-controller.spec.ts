@@ -291,7 +291,7 @@ describe("Trading Console application controller", () => {
         userDataReady: false,
         allowLiveOrderMutations: false,
         orderMutationState: "RECONCILIATION_REQUIRED",
-        data: { errors: [{ name: "orders", message: "snapshot unavailable" }] },
+        data: { markets: { ok: true, data: [{ symbol: "XAGUSDT" }] }, errors: [{ name: "orders", message: "snapshot unavailable" }] },
       },
     })
     await fixture.controller.refresh()
