@@ -300,7 +300,7 @@ function createWorkflowDependencies({
   latchLegacyPositionReducerStop,
   refreshAccountSnapshot,
   getLegacyPositionReducerSellPlan,
-  handleStrategyOrderStatus,
+  handleLegacyPositionReducerOrderStatus: legacyPositionReducerStatusHandler,
   cancelAndReconcileRecoverySells,
   evaluateLatestTransition,
 } = {}) {
@@ -328,7 +328,7 @@ function createWorkflowDependencies({
       refreshAccountSnapshot,
     }),
     getLegacyPositionReducerSellPlan,
-    handleStrategyOrderStatus,
+    handleLegacyPositionReducerOrderStatus: legacyPositionReducerStatusHandler,
     ...createWorkflowEventOperations({ calls }),
     ...createWorkflowNoopDependencies({ isStopping }),
     ...createWorkflowTransitionDependencies({
@@ -379,7 +379,7 @@ const DEFAULT_WORKFLOW_OPTIONS = Object.freeze({
   activeOrders: Object.freeze([]),
   requireProviderProvenance: false,
   isCurrentProcessClientOrderId: () => false,
-  handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
+  handleLegacyPositionReducerOrderStatus,
 })
 
 function makeWorkflow(options = {}) {
@@ -2616,4 +2616,56 @@ test("defers partial Legacy Position Reducer BUY repricing while authoritative r
   assert.equal(state.deferredEvaluations.has(partialOrder.market.symbol), true)
   assert.deepEqual(calls.evaluations, [])
   assert.deepEqual(legacyPositionReducerAccountingCalls, [fill])
+})
+
+
+test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycle fallback", async () => {
+  const order = makeOrder({
+    side: "SELL",
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+    brokerOrderId: "aggressive-grid-sell-1",
+    clientOrderId: "aggressive-grid-sell-client-1",
+  })
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "aggressive-grid-position-1",
+    purpose: "AGGRESSIVE_SELL",
+  }
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership,
+  })
+  const { workflow, calls } = makeWorkflow({
+    registry,
+    terminalFills: [makeFill({
+      side: "SELL",
+      quantity: "1",
+      quoteQuantity: "100",
+      brokerOrderId: "aggressive-grid-sell-1",
+      clientOrderId: "aggressive-grid-sell-client-1",
+    })],
+    resolveAggressiveSellFillAllocations: () => [],
+    updateAggressiveTradingAccounting: async () => toResult({
+      data: {
+        applied: true,
+        duplicate: false,
+      },
+    }),
+  })
+
+  await workflow.processUserDataEventTransition({
+    event: {
+      eventType: "executionReport",
+      executedOrder: order,
+      clientOrderId: order.clientOrderId,
+    },
+  })
+
+  assert.deepEqual(
+    calls.completedCycles,
+    [],
+    "An Aggressive-owned SELL must be handled by its strategy adapter and must never trigger Conservative recovery-cycle completion.",
+  )
 })

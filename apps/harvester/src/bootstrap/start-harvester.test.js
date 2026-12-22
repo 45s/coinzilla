@@ -7,7 +7,7 @@ import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
 import { createLegacyPosition, createLegacyPositionAccounting } from "../strategies/legacy-position-reducer/domain/legacy-position.js"
 import { createPositionId } from "../domain/portfolio/position.js"
-import { resolveBinanceProviderIdentity } from "../domain/provider-identity.js"
+import { resolveBinanceProviderIdentity } from "./providers/resolve-binance-provider-identity.js"
 import { createHarvesterPortfolioContext, createHarvesterStartupContext } from "./start-harvester.js"
 import { recordSafetyBlockerRaised, recordSafetyBlockerResolved } from "../use-cases/record-safety-control-facts.js"
 import {

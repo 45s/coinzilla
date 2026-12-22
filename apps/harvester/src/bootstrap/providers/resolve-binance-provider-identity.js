@@ -35,7 +35,7 @@ function resolveIdentityLabel({ value, fallback, field }) {
 }
 
 /**
- * Resolve the legacy single-Binance configuration to an explicit provider-instance identity.
+ * Resolve the legacy single-Binance composition configuration to an explicit provider-instance identity.
  *
  * @param {{tradingMode: "testnet" | "live", providerInstanceId?: string, accountId?: string}} input
  * @returns {Readonly<{providerType: "binance", providerInstanceId: string, accountId: string}>}

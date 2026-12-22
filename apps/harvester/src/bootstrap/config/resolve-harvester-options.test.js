@@ -721,3 +721,30 @@ test("normalizes historical Recovery Seller execution routes to the canonical LP
     ETHUSDT: "legacy-position-reducer",
   }, "New runtime market ownership must publish the canonical LPR identity.")
 })
+
+
+test("promotes LPR order traces to terminal WARN only when DEBUG_LPR_SELL_ORDER is exactly enabled", async () => {
+  const fixture = createFixture({
+    env: {
+      TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+      DEBUG_LPR_SELL_ORDER: "enabled",
+    },
+  })
+  const result = await resolveHarvesterOptions(fixture.input)
+
+  assert.equal(result.promoteLprSellOrderTraceToWarn, true,
+    "The explicit diagnostic flag must promote only sanitized LPR traces to terminal WARN.")
+})
+
+test("keeps LPR order trace promotion disabled for other DEBUG_LPR_SELL_ORDER values", async () => {
+  for (const value of [undefined, "true", "disabled"]) {
+    const env = {
+      TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+      ...(value === undefined ? {} : { DEBUG_LPR_SELL_ORDER: value }),
+    }
+    const result = await resolveHarvesterOptions(createFixture({ env }).input)
+
+    assert.equal(result.promoteLprSellOrderTraceToWarn, false,
+      "Only the exact value 'enabled' may promote LPR traces to terminal WARN.")
+  }
+})

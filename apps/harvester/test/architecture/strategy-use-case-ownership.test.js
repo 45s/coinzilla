@@ -239,3 +239,34 @@ test("Conservative recovery and pause invariants remain inside the owning bounde
   )
   assert.match(balanceContext, /const\s+\{\s*strategyId\s*\}\s*=\s*dependencies/, "Shared balance context must require caller-supplied strategy ownership.")
 })
+
+
+test("shared order-status dispatch delegates exclusively to the owning adapter", async () => {
+  const source = await readFile(path.join(sourceRoot, "use-cases/create-user-data-event-transition.js"), "utf8")
+  const dispatch = source.match(/async function handleOrderStatus\([\s\S]*?\n\}/)
+  assert.ok(dispatch, "Shared event orchestration must expose one strategy-neutral order-status dispatcher.")
+  assert.match(
+    dispatch[0],
+    /dependencies\.strategyOrderEventAdapters\?\.\[ownership\.strategyId\]/,
+    "Registered ownership must resolve the exact strategy adapter.",
+  )
+  assert.match(
+    dispatch[0],
+    /return await adapter\.handleOrderStatus\(/,
+    "Status handling must be delegated to the resolved strategy adapter.",
+  )
+  assert.match(
+    dispatch[0],
+    /if \(typeof adapter\?\.handleOrderStatus !== "function"\) \{\s*return null/,
+    "A strategy adapter without a status capability must terminate as a no-op rather than fall through to another strategy's lifecycle.",
+  )
+})
+
+test("shared strategy decision executor delegates strategy-specific diagnostics through a capability", async () => {
+  const source = await readFile(path.join(sourceRoot, "use-cases/execute-strategy-decision.js"), "utf8")
+  assert.doesNotMatch(
+    source,
+    /legacy-position-reducer|debugLprSellOrder|LPR_ORDER_TRACE|findLegacyPositionReducerSellAction/,
+    "The shared decision executor must not inspect or trace a concrete strategy; strategy-owned diagnostics are injected as a capability.",
+  )
+})

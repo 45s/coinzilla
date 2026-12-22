@@ -17,7 +17,7 @@ import {
   recordRecoveryCycleNotCompleted,
 } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "../../../../src/shared/bootstrap/create-harvester-trading-engine.js"
-import { resolveBinanceProviderIdentity } from "../../../../src/domain/provider-identity.js"
+import { resolveBinanceProviderIdentity } from "../../../../src/bootstrap/providers/resolve-binance-provider-identity.js"
 import { createAccountRuntimeRegistry } from "../../../../src/application/providers/account-runtime-registry.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
 import { createHarnessBroker } from "../../../../test-support/conservative-trading-engine-harness.js"

@@ -78,8 +78,10 @@ jobs:
         run: pnpm run test:module-dependency-analysis
       - name: Report entry-point-aware source reachability (report-only)
         run: pnpm run report:source-reachability
-      - name: Enforce zero production module dependency cycles
+      - name: Report repository source dependency graph baseline (report-only)
         run: pnpm run report:module-graph
+      - name: Enforce repository source dependency cycle policy
+        run: pnpm run check:module-cycles
       - name: Enforce workspace package dependency and public-import policy
         run: pnpm run check:workspace-dependency-policy
 

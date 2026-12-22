@@ -12,12 +12,15 @@ export {
   applyLegacySellAllocation,
 } from "./domain/legacy-position.js"
 export { createLegacyPositionReducerRuntimeDispatch } from "./bootstrap/runtime-dispatch.js"
+export { createLprOrderTraceLogger } from "./application/logging/create-lpr-order-trace-logger.js"
 export { createLegacyPositionReducerStopWorkflow } from "./use-cases/create-stop-workflow.js"
 export { createLegacyPositionReducerAccountingWorkflow } from "./use-cases/create-accounting-workflow.js"
 export { evaluateLegacyPositionReducerTransitionForMarket } from "./use-cases/evaluate-transition-for-market.js"
 export { createLegacyPositionReducerActionAuthorizer } from "./use-cases/create-action-authorizer.js"
 export { recordLegacyPositionReducerMixedSellReconciled } from "./use-cases/record-mixed-sell-reconciled.js"
 export { createLegacyPositionReducerOrderSubmitter } from "./use-cases/create-order-submitter.js"
+export { createLegacyPositionReducerSubmissionRejectionHandler } from "./use-cases/create-submission-rejection-handler.js"
+export { createLegacyPositionReducerBrokerExecutionDiagnostic } from "./use-cases/create-broker-execution-diagnostic.js"
 export { handleLegacyPositionReducerOrderStatus } from "./use-cases/create-order-event-workflow.js"
 export {
   assertLegacyPositionReducerJournalReplayDeferred,

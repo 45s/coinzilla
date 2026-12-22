@@ -3,7 +3,7 @@ import nodeTest from "node:test"
 import {
   evaluateLegacyPositionReducerTransitionForMarket,
 } from "./evaluate-transition-for-market.js"
-import { createLprOrderTraceLogger } from "../../../application/logging/create-lpr-order-trace-logger.js"
+import { createLprOrderTraceLogger } from "../application/logging/create-lpr-order-trace-logger.js"
 
 nodeTest("returns the Conservative result unchanged when the market has no Legacy Position Reducer route", async () => {
   const conservativeResult = {

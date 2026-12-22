@@ -19,6 +19,30 @@ function createRecord({ phase, status, timestamp = TIMESTAMP, correlationId = "r
   })
 }
 
+test("projects LPR SELL price-bound WAIT diagnostics into one concise terminal line", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "warn",
+    method: "warn",
+    data: {
+      message: "LPR_ORDER_TRACE reservation.sell_submission.deferred",
+      symbol: "LINEAUSDT",
+      side: "SELL",
+      status: "DEFERRED",
+      reasonCode: "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS",
+      profitabilityFloor: "1.990",
+      minPrice: "1.800",
+      maxPrice: "1.989",
+    },
+  })
+
+  assert.equal(
+    record.summary.message,
+    "LPR SELL WAIT LINEAUSDT: PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS; floor=1.990; broker=[1.800,1.989]",
+  )
+  assert.deepEqual(record.summary.details, {})
+})
+
 test("includes shutdown phase and status in the console deduplication identity", () => {
   const marketIntakeStarted = createRecord({
     phase: "MARKET_INTAKE_STOP",
