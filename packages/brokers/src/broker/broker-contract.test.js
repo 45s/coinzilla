@@ -172,7 +172,10 @@ test("rejects a malformed optional dynamic order-price bounds operation", () => 
   const broker = Object.fromEntries([
     ...BROKER_METHODS,
     ...BROKER_COMPATIBILITY_METHODS,
-  ].map((method) => [method, async () => ({ ok: true, data: null })]))
+  ].map((method) => [method, async () => ({
+    ok: true,
+    data: null,
+  })]))
   broker.getOrderPriceBounds = true
 
   assert.throws(
