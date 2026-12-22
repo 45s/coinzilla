@@ -1,4 +1,5 @@
 import { SystemCustomError } from "@coinzilla/utils"
+import { BROKER_OPTIONAL_METHODS } from "@coinzilla/brokers"
 
 const SAFE_SIMULATION_METHODS = new Set([
   "connect",
@@ -20,6 +21,7 @@ const SAFE_SIMULATION_METHODS = new Set([
   "placeOrder",
   "cancelOrder",
 ])
+const OPTIONAL_SIMULATION_METHODS = new Set(BROKER_OPTIONAL_METHODS)
 const SAFE_BROKER_PROPERTIES = new Set([
   "simulationOnly",
   "providerInstanceId",
@@ -210,6 +212,9 @@ function resolveGuardedBrokerProperty({
     method: property,
   })
   if (typeof operation !== "function") {
+    if (OPTIONAL_SIMULATION_METHODS.has(property)) {
+      return undefined
+    }
     throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
   }
   return (...arguments_) => {
