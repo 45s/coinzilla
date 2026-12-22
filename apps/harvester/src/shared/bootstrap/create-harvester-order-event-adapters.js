@@ -15,6 +15,7 @@ export function createHarvesterOrderEventAdapters({
     updateTradingAccounting: dependencies.updateTradingAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
+    dependencies,
   })
   const aggressive = createAggressiveOrderEventAdapter({
     updateAggressiveTradingAccounting: dependencies.updateAggressiveTradingAccounting,
