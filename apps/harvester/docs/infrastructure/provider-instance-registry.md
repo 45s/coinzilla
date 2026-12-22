@@ -31,7 +31,7 @@ Each entry supplies:
 - a BrokerPort implementation; and
 - its deeply immutable provider declaration, built with the canonical `BrokerCapabilities` value from `@coinzilla/entities` and populated with evidence by the Brokers provider implementation (first delivered for Binance in [PR #1366](https://github.com/45s/coinzilla/pull/1366)).
 
-Registration fails closed for an empty registry, duplicate or malformed identities, an invalid BrokerPort, a missing/unsupported capability declaration, a provider-type mismatch, or a missing/mismatched selected environment. Registry lookup requires the exact `providerInstanceId`; there is no implicit default, fallback, or provider selection by brand. The metadata listing is immutable and does not expose broker objects.
+Registration fails closed for an empty registry, duplicate or malformed identities, an invalid BrokerPort, a missing/unsupported capability declaration, a provider-type mismatch, or a missing/mismatched selected environment. Registry lookup requires the exact `providerInstanceId`; there is no implicit default, fallback, or provider selection by brand. The metadata listing is immutable and does not expose broker objects. The registered BrokerPort facade forwards every supported optional method supplied by the adapter (including normalized current order-price bounds); an optional method that the adapter does not implement remains absent rather than being replaced by a stub or silently discarded.
 
 The registry owns connection lifecycle:
 
