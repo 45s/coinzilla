@@ -117,6 +117,7 @@ test("getOrderPriceBounds fails closed when authoritative reference data cannot 
       throw error
     },
     avgPrice: () => ({
+      symbol: "ADAUSDT",
       mins: 5,
       price: "10",
       closeTime: 1_700_000_000_123,
