@@ -66,11 +66,12 @@ describe('TradingComponent', () => {
     const fixture = await createFixture();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-    expect(text).not.toContain('exchange environment');
-    expect(text).not.toContain('ORDER ENTRY LOCKED');
-    expect(text).toContain('Market / Symbol XAGUSDT');
-    expect(text).toContain('RECONCILED');
-    expect(text).toContain('Bitunix');
+    expect(text, 'The manual trading page must not expose a fabricated exchange environment field.').not.toContain('exchange environment');
+    expect(text, 'The page must not show the obsolete generic order lock banner.').not.toContain('ORDER ENTRY LOCKED');
+    expect(text, 'The configuration must show the market selector and the selected exchange symbol separately.').toContain('Market / Symbol');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.market-selector select')?.textContent, 'The selected live catalog symbol must be present in the market options.').toContain('XAGUSDT');
+    expect(text, 'A reconciled private user-data session must be visible.').toContain('RECONCILED');
+    expect(text, 'The selected broker must be visible in the operator configuration.').toContain('Bitunix');
   });
 
   it('defaults every new manual order to LIMIT and always exposes market selection', async () => {
@@ -86,7 +87,7 @@ describe('TradingComponent', () => {
     expect(orderType.value).toBe('LIMIT');
     expect(marketSelector, 'Market selection must use a native, non-editable dropdown').toBeTruthy();
     expect(marketSelector.value).toBe('XAGUSDT');
-    expect(root.querySelector('.market-selector input'), 'Market selection must not expose a text cursor or free-form input').toBeNull();
+    expect(root.querySelector('.market-selector input[aria-label="Search markets"]'), 'The selector must provide a search input while selection remains restricted to catalog options.').not.toBeNull();
     expect(root.querySelector('.warning')).toBeNull();
   });
 
@@ -276,7 +277,7 @@ describe('TradingComponent', () => {
 
     expect(marketSelect.tagName).toBe('SELECT');
     expect(options).toEqual(['XAGUSDT', 'BTCUSDT', 'ETHUSDT']);
-    expect(root.querySelector('.market-selector input')).toBeNull();
+    expect(root.querySelector('.market-selector input[aria-label="Search markets"]'), 'The market selector must expose search rather than free-form symbol entry.').not.toBeNull();
     expect(root.querySelector('.market-selector datalist')).toBeNull();
   });
 
@@ -426,5 +427,38 @@ describe('TradingComponent', () => {
       .toEqual(['XAGUSDT', 'BTCUSDT']);
     expect(marketSelect.disabled, 'A retained catalog must allow the operator to select another market after a read failure')
       .toBe(false);
+  });
+
+  it('searches the verified catalog and persists favorites without selecting typed text', async () => {
+    localStorage.setItem('coinzilla.trading.favorite-markets.v1', JSON.stringify(['STALEUSDT']));
+    const snapshot = {
+      ...workspace,
+      data: { ...workspace.data, markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }, { symbol: 'ETHUSDT' }] } },
+    };
+    const fixture = await createFixture(snapshot);
+    const root = fixture.nativeElement as HTMLElement;
+    const search = root.querySelector('input[aria-label="Search markets"]') as HTMLInputElement;
+    search.value = 'btc';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const marketSelect = root.querySelector('.market-selector select') as HTMLSelectElement;
+    expect(Array.from(marketSelect.options).map((option) => option.value), 'Search must filter the verified catalog case-insensitively.').toEqual(['BTCUSDT']);
+    expect(fixture.componentInstance.symbol(), 'Typing a query must not select or submit a free-form symbol.').toBe('XAGUSDT');
+    expect(http.match(BASE + '/workspace?symbol=BTCUSDT'), 'Typing must not trigger a market workspace request.').toHaveLength(0);
+    marketSelect.value = 'BTCUSDT';
+    marketSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.expectOne(BASE + '/workspace?symbol=BTCUSDT').flush({ ok: true, data: { ...snapshot, symbol: 'BTCUSDT' } });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+    const favorite = root.querySelector('button[aria-label="Add BTCUSDT favorite"]') as HTMLButtonElement;
+    expect(favorite, 'The selected verified market must expose an accessible favorite control.').not.toBeNull();
+    favorite.click();
+    fixture.detectChanges();
+    expect(JSON.parse(localStorage.getItem('coinzilla.trading.favorite-markets.v1') ?? '[]'), 'Favorite changes must persist as a browser-local preference.').toContain('BTCUSDT');
+    findButton(root, '★ Favorites').click();
+    fixture.detectChanges();
+    expect(Array.from(marketSelect.options).map((option) => option.value), 'Favorites must intersect with the verified catalog and exclude stale favorites.').toEqual(['BTCUSDT']);
+    localStorage.removeItem('coinzilla.trading.favorite-markets.v1');
   });
 });

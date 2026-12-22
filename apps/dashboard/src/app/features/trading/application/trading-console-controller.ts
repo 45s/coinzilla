@@ -99,6 +99,7 @@ export interface TradingConsoleController {
   getState(): TradingConsoleState
   supportedSelection(): boolean
   canReviewOrder(): boolean
+  orderReviewBlockers(): readonly string[]
   selectBroker(value: TradingBroker): void
   selectMarketType(value: TradingMarketType): void
   selectSymbol(value: string): void
@@ -196,21 +197,26 @@ function hasWorkspaceReadErrors(workspace: TradingConsoleWorkspace | null): bool
   return Array.isArray(errors) && errors.length > 0
 }
 
-function canReviewOrder(
-  state: TradingConsoleState,
-  capabilities: TradingConsoleCapabilities,
-): boolean {
+function orderReviewBlockers(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): readonly string[] {
+  const blockers: string[] = []
+  if (!isSupportedSelection(state, capabilities)) return ["This broker and market type are not supported for manual orders."]
   const workspace = state.workspace
-  return isSupportedSelection(state, capabilities)
-    && !hasWorkspaceReadErrors(workspace)
-    && workspace !== null
-    && workspace.connected
-    && workspace.userDataReady
-    && workspace.allowLiveOrderMutations
-    && workspace.orderMutationState === "READY"
-    && state.symbol.trim().length > 0
-    && state.qty.trim().length > 0
-    && (state.orderType !== "LIMIT" || state.price.trim().length > 0)
+  if (!workspace) blockers.push(state.error ? "Workspace unavailable: " + state.error : "Load the broker workspace before reviewing an order.")
+  else {
+    if (hasWorkspaceReadErrors(workspace)) blockers.push("Account snapshots are incomplete; refresh and resolve the reported read errors.")
+    if (!workspace.connected) blockers.push("Broker connection is not ready.")
+    if (!workspace.userDataReady) blockers.push("Private user-data session must be reconciled.")
+    if (!workspace.allowLiveOrderMutations) blockers.push("Live order mutations are disabled by the backend.")
+    if (workspace.orderMutationState !== "READY") blockers.push("Order gate is " + workspace.orderMutationState + "; reconcile the private session.")
+  }
+  if (!state.symbol.trim() || !state.availableSymbols.includes(state.symbol)) blockers.push("Select a market from the verified live exchange catalog.")
+  if (!state.qty.trim()) blockers.push("Enter a positive contract quantity.")
+  if (state.orderType === "LIMIT" && !state.price.trim()) blockers.push("Enter a positive limit price.")
+  return blockers
+}
+
+function canReviewOrder(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): boolean {
+  return orderReviewBlockers(state, capabilities).length === 0
 }
 
 function redact(value: unknown): unknown {
@@ -573,6 +579,7 @@ export function createTradingConsoleController(
       stateManager.getState(),
       options.capabilities,
     ),
+    orderReviewBlockers: () => orderReviewBlockers(stateManager.getState(), options.capabilities),
     ...selection,
     availableSymbols: () => stateManager.getState().availableSymbols,
     setSide: (value: TradingOrderSide) => stateManager.update({ side: value }),
