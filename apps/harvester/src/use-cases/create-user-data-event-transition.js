@@ -12,6 +12,8 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 
 import { toResult } from "@coinzilla/utils"
+import { getOrderLifecycleStatus, logOrderLifecycle } from "../application/logging/order-lifecycle-log.js"
+import { failureResult, withFailure } from "../application/recovery/recovery-failure.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../domain/external-orders-policy.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import {
