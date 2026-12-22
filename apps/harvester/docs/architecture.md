@@ -628,11 +628,14 @@ The shared executor exposes strategy-specific diagnostics only through the
 optional `onExecutionDiagnostic` capability. The Legacy Position Reducer owns
 its diagnostic filtering and `LPR_ORDER_TRACE` classification under
 `src/strategies/legacy-position-reducer`; the generic executor does not inspect
-strategy IDs, environment flags, or strategy-specific decision shapes. The
-same ownership rule applies to order-status transitions: once an order has
-registered strategy ownership, its owning strategy handler is terminal for
-that dispatch, including an explicit no-op result. Shared Conservative
-lifecycle handlers are reserved for unowned orders.
+strategy IDs, environment flags, or strategy-specific decision shapes. Order-status transitions resolve the registered strategy adapter before
+selecting lifecycle behavior. Only the explicitly designated default
+Conservative adapter may enter the shared Conservative lifecycle handlers.
+Non-default strategy adapters are terminal for that dispatch: an adapter's
+`handleOrderStatus` capability is invoked when present; otherwise the event
+is an explicit no-op and cannot fall through into Conservative recovery logic.
+This prevents Aggressive terminal SELL events from mutating Conservative
+recovery-cycle state.
 
 Provider identity defaults are composition configuration, not Harvester domain
 policy. Legacy single-Binance identity resolution lives under
