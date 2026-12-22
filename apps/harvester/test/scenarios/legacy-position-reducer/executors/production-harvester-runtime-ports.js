@@ -318,7 +318,23 @@ function createScenarioMarket({ input }) {
     tradingRules,
     orderType: "LIMIT_MAKER",
     supportedOrderTypes: Object.freeze(["LIMIT_MAKER", "LIMIT"]),
-    unvalidatedConstraints: Object.freeze([]),
+    unvalidatedConstraints: Object.freeze(input.dynamicPriceBoundsEnabled === true
+      ? [{
+          type: "DYNAMIC_PRICE_BAND",
+          scope: "SYMBOL",
+        }]
+      : []),
+    orderPriceBounds: Object.freeze(input.dynamicPriceBoundsEnabled === true
+      ? {
+          status: "SUPPORTED",
+          minPrice: input.dynamicPriceMin,
+          maxPrice: input.dynamicPriceMax,
+          observedAt: 1_800_000_000_000,
+          source: "SIMULATED_REFERENCE_DATA",
+        }
+      : {
+          status: "NOT_APPLICABLE",
+        }),
     source: "hsr-simulation",
   })
   return Object.freeze({
@@ -676,6 +692,18 @@ function createScenarioBrokerReadMethods({
       ok: true,
       data: marketMetadata,
     }),
+    getOrderPriceBounds: async ({ symbol, side }) => {
+      if (symbol !== marketMetadata.market.symbol || side !== "SELL") {
+        return {
+          ok: false,
+          errors: [new TypeError("Scenario price bounds require the exact market and SELL side.")],
+        }
+      }
+      return {
+        ok: true,
+        data: marketMetadata.orderPriceBounds,
+      }
+    },
     getPrices: async ({ symbol }) => ({
       ok: true,
       data: {
