@@ -462,6 +462,11 @@
           "path": "src/use-cases/recovery-failure.test.js",
           "name": "re-exports the application recovery failure contract without changing function identities",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "production LPR runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -1477,6 +1482,16 @@
           "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "re-evaluates Conservative policy after successful constrained-dust completion",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "production LPR runtime dispatch does not create a SELL intent below LINEA profitability eligibility",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "production LPR quantity eligibility submits a mixed LINEA SELL under Binance quote-fee policy",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
