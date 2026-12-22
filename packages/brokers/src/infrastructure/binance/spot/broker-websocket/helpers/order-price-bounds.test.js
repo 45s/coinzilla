@@ -111,7 +111,7 @@ test("intersects all applicable dynamic constraints", async () => {
       { filterType: "PERCENT_PRICE", multiplierUp: "1.2", multiplierDown: "0.8", avgPriceMins: 5 },
       { filterType: "PERCENT_PRICE_BY_SIDE", bidMultiplierUp: "1.2", bidMultiplierDown: "0.8", askMultiplierUp: "1.1", askMultiplierDown: "0.9", avgPriceMins: 5 },
     ]),
-    request: async () => ({ data: { referencePrice: "10", timestamp: 100 } }),
+    request: async () => ({ data: { symbol: "ADAUSDT", referencePrice: "10", timestamp: 100 } }),
   })
 
   assert.equal(result.minPrice, "9")
@@ -160,7 +160,7 @@ test("fails closed for malformed bounds and an unavailable required average wind
         error.code = -2043
         throw error
       }
-      return { data: { mins: 5, price: "10", closeTime: 200 } }
+      return { data: { symbol: "ADAUSDT", mins: 5, price: "10", closeTime: 200 } }
     },
   }).then(() => null, (error) => error)
   assert.match(unavailableWindow.message, /does not match the required 1-minute/)
