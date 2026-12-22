@@ -58,7 +58,10 @@ test("recovered order commitments aggregate exact remaining BUY quote and SELL b
 
 test("recovered order audit rejects non-string decimal evidence", () => {
   assert.throws(
-    () => requireAmount({ value: 1, field: "originalQuantity" }),
+    () => requireAmount({
+      value: 1,
+      field: "originalQuantity",
+    }),
     /exact decimal string/,
   )
 })
