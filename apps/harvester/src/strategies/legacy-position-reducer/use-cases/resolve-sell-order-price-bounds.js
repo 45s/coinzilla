@@ -67,7 +67,7 @@ export async function resolveLegacyPositionReducerSellPriceBounds({
   marketMetadata,
   action,
 } = {}) {
-  if (action?.side !== "SELL" || !hasDynamicPriceConstraint({ marketMetadata })) {
+  if (action?.side !== "SELL") {
     return Object.freeze({
       status: "READY",
       action,
@@ -75,9 +75,16 @@ export async function resolveLegacyPositionReducerSellPriceBounds({
     })
   }
   if (typeof broker?.getOrderPriceBounds !== "function") {
+    if (!hasDynamicPriceConstraint({ marketMetadata })) {
+      return Object.freeze({
+        status: "READY",
+        action,
+        bounds: null,
+      })
+    }
     return createDeferredResult({
       reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
-      explanation: "The broker does not provide current normalized dynamic order-price bounds",
+      explanation: "The market advertises a dynamic price constraint but the broker does not provide current normalized bounds",
     })
   }
 
