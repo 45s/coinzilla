@@ -1501,7 +1501,12 @@ async function createDeferredSellPreflightFixture({ logger } = {}) {
     logger,
     onSellReserved: async () => {
       telemetry.reservationCalls += 1
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: {
+          durable: true,
+        },
+      }
     },
   })
   const action = createPricedSellAction({
