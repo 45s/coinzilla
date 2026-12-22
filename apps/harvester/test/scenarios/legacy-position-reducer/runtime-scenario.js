@@ -851,6 +851,7 @@ function createRuntimeScenarioSubmitter({
     logger: {
       warn: (entry) => submissionTrace.push(entry),
     },
+    promoteLprSellOrderTraceToWarn: true,
     legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
       operationalStateStore,
