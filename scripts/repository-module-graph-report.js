@@ -3,13 +3,12 @@ import { createModuleDependencyGraph } from "./module-dependency-graph.js"
 import { findDependencyCycles } from "./module-dependency-cycles.js"
 
 /**
- * Create a non-blocking baseline report for the repository's production source graph.
+ * Create a repository production-source dependency graph report.
  *
- * Cycle components are reported as data and do not make this function fail. The
- * caller decides when reviewed architectural rules are ready to become gates.
+ * The report retains cycle evidence; assertNoDependencyCycles is the CI gate.
  *
  * @param {{repositoryRoot: string}} options
- * @returns {{mode: "report-only", moduleCount: number, relativeEdgeCount: number, cycles: string[][]}}
+ * @returns {{mode: "enforced", moduleCount: number, relativeEdgeCount: number, cycles: string[][]}}
  */
 export function createRepositoryModuleGraphReport({ repositoryRoot }) {
   const modules = collectRepositoryJavaScriptModules({
@@ -21,9 +20,27 @@ export function createRepositoryModuleGraphReport({ repositoryRoot }) {
   const cycles = findDependencyCycles(graph)
 
   return {
-    mode: "report-only",
+    mode: "enforced",
     moduleCount: graph.nodes.length,
     relativeEdgeCount: graph.edges.length,
     cycles,
   }
+}
+
+/**
+ * Enforce an acyclic production module graph.
+ *
+ * @param {{cycles: string[][]}} options
+ * @returns {void}
+ * @throws {Error} When one or more production dependency cycles exist.
+ */
+export function assertNoDependencyCycles({ cycles } = {}) {
+  if (!Array.isArray(cycles)) {
+    throw new TypeError("Production dependency cycle results must be an array")
+  }
+  if (cycles.length === 0) {
+    return
+  }
+  const evidence = cycles.map((component) => component.join(" -> ")).join("; ")
+  throw new Error(`Production module dependency cycles are forbidden: ${evidence}`)
 }

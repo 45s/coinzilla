@@ -9,7 +9,7 @@ import { dirname, join } from "node:path"
 import { tmpdir } from "node:os"
 import test from "node:test"
 
-import { createRepositoryModuleGraphReport } from "./repository-module-graph-report.js"
+import { assertNoDependencyCycles, createRepositoryModuleGraphReport } from "./repository-module-graph-report.js"
 
 const writeRepositoryFile = ({ repositoryRoot, file, source }) => {
   const absolutePath = join(repositoryRoot, ...file.split("/"))
@@ -17,7 +17,7 @@ const writeRepositoryFile = ({ repositoryRoot, file, source }) => {
   writeFileSync(absolutePath, source)
 }
 
-test("reports repository source graph size and legacy cycles without failing the baseline", () => {
+test("reports repository source graph size and detected cycle components", () => {
   const repositoryRoot = mkdtempSync(join(tmpdir(), "coinzilla-module-graph-report-"))
 
   try {
@@ -54,7 +54,7 @@ test("reports repository source graph size and legacy cycles without failing the
     assert.deepEqual(
       createRepositoryModuleGraphReport({ repositoryRoot }),
       {
-        mode: "report-only",
+        mode: "enforced",
         moduleCount: 4,
         relativeEdgeCount: 3,
         cycles: [
@@ -64,7 +64,7 @@ test("reports repository source graph size and legacy cycles without failing the
           ],
         ],
       },
-      "The baseline must include Harvester, packages and scripts, exclude tests, and report cycles without enforcing them.",
+      "The graph report must include Harvester, packages and scripts, exclude tests, and retain exact cycle evidence for the CI gate.",
     )
   } finally {
     rmSync(repositoryRoot, {
@@ -72,4 +72,15 @@ test("reports repository source graph size and legacy cycles without failing the
       force: true,
     })
   }
+})
+
+
+test("fails architecture verification when a production dependency cycle is present", () => {
+  assert.doesNotThrow(() => assertNoDependencyCycles({ cycles: [] }))
+  assert.throws(
+    () => assertNoDependencyCycles({
+      cycles: [["apps/harvester/src/domain/a.js", "apps/harvester/src/domain/b.js"]],
+    }),
+    /Production module dependency cycles are forbidden/,
+  )
 })

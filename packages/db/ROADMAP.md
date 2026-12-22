@@ -8,6 +8,7 @@
 - Application-owned relational schema infrastructure ([#1486](https://github.com/45s/coinzilla/issues/1486), [PR #1489](https://github.com/45s/coinzilla/pull/1489)) is merged.
 - SQLite infrastructure audit and hardening ([#1395](https://github.com/45s/coinzilla/issues/1395), [PR #1396](https://github.com/45s/coinzilla/pull/1396)) is merged.
 - Provider-neutral CRUD and SQLite backup/restore primitives are implemented; preserve their public contracts and existing failure semantics.
+- The provider-neutral DDD boundary and public-facade architecture regression suite is proposed in [PR #2246](https://github.com/45s/coinzilla/pull/2246), under repository audit [#2243](https://github.com/45s/coinzilla/issues/2243). It is not accepted until exact-head Database package tests and repository checks pass.
 
 ## Official MongoDB driver reference strategy — #1865
 
