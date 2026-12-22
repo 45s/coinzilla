@@ -183,7 +183,7 @@ test("returns NOT_APPLICABLE when no dynamic price constraint exists", async () 
   assert.equal(requested, false)
 })
 
-test("fails closed for malformed bounds, mismatched evidence, and unavailable average windows", async () => {
+test("fails closed for malformed dynamic multipliers", async () => {
   const malformed = await resolveDynamicOrderPriceBounds({
     symbol: "ADAUSDT",
     side: "SELL",
@@ -201,8 +201,11 @@ test("fails closed for malformed bounds, mismatched evidence, and unavailable av
       },
     }),
   }).then(() => null, (error) => error)
-  assert.match(malformed.message, /greater than zero/)
 
+  assert.match(malformed.message, /greater than zero/)
+})
+
+test("fails closed when reference evidence belongs to another market", async () => {
   const mismatched = await resolveDynamicOrderPriceBounds({
     symbol: "ADAUSDT",
     side: "SELL",
@@ -220,8 +223,11 @@ test("fails closed for malformed bounds, mismatched evidence, and unavailable av
       },
     }),
   }).then(() => null, (error) => error)
-  assert.match(mismatched.message, /mismatched market identity/)
 
+  assert.match(mismatched.message, /mismatched market identity/)
+})
+
+test("fails closed when the available average-price window differs from the active constraint", async () => {
   const unavailableWindow = await resolveDynamicOrderPriceBounds({
     symbol: "ADAUSDT",
     side: "SELL",
@@ -247,5 +253,6 @@ test("fails closed for malformed bounds, mismatched evidence, and unavailable av
       }
     },
   }).then(() => null, (error) => error)
+
   assert.match(unavailableWindow.message, /does not match the required 1-minute/)
 })
