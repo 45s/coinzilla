@@ -35,23 +35,31 @@ function resolveDynamicPriceFilters({ symbolInfo, side }) {
     if (!Number.isSafeInteger(avgPriceMins) || avgPriceMins < 0) {
       throw new TypeError("Dynamic order price constraint requires a non-negative avgPriceMins")
     }
+    const normalizedLowerMultiplier = readPositiveMultiplier({
+      value: lowerMultiplier,
+      field: "dynamicPrice.lowerMultiplier",
+    })
+    const normalizedUpperMultiplier = readPositiveMultiplier({
+      value: upperMultiplier,
+      field: "dynamicPrice.upperMultiplier",
+    })
+    if (compareDecimal({
+      left: normalizedLowerMultiplier,
+      right: normalizedUpperMultiplier,
+    }) > 0) {
+      throw new RangeError("Dynamic order price lower multiplier exceeds its upper multiplier")
+    }
     return Object.freeze({
-      lowerMultiplier: readPositiveMultiplier({
-        value: lowerMultiplier,
-        field: "dynamicPrice.lowerMultiplier",
-      }),
-      upperMultiplier: readPositiveMultiplier({
-        value: upperMultiplier,
-        field: "dynamicPrice.upperMultiplier",
-      }),
+      lowerMultiplier: normalizedLowerMultiplier,
+      upperMultiplier: normalizedUpperMultiplier,
       avgPriceMins,
     })
   })
 }
 
-function validateReferencePrice({ data }) {
+function validateReferencePrice({ data, symbol }) {
   if (!data || typeof data !== "object" || Array.isArray(data) ||
-      !Object.hasOwn(data, "referencePrice")) {
+      data.symbol !== symbol || !Object.hasOwn(data, "referencePrice")) {
     throw new TypeError("Reference-price response is missing referencePrice")
   }
   if (data.referencePrice === null) {
@@ -77,7 +85,7 @@ function validateReferencePrice({ data }) {
 async function readReferencePrice({ symbol, request }) {
   try {
     const response = await request("referencePrice", { symbol })
-    return validateReferencePrice({ data: response?.data })
+    return validateReferencePrice({ data: response?.data, symbol })
   } catch (error) {
     if (error?.code === -2043) {
       return undefined
@@ -86,9 +94,9 @@ async function readReferencePrice({ symbol, request }) {
   }
 }
 
-function validateAveragePrice({ data, avgPriceMins }) {
+function validateAveragePrice({ data, avgPriceMins, symbol }) {
   if (!data || typeof data !== "object" || Array.isArray(data) ||
-      data.mins !== avgPriceMins) {
+      data.symbol !== symbol || data.mins !== avgPriceMins) {
     throw new TypeError(
       `Average-price response window does not match the required ${avgPriceMins}-minute constraint`,
     )
@@ -113,6 +121,9 @@ function validateAveragePrice({ data, avgPriceMins }) {
 async function readAveragePrice({ symbol, avgPriceMins, request, now }) {
   if (avgPriceMins === 0) {
     const response = await request("ticker.price", { symbol })
+    if (response?.data?.symbol !== symbol) {
+      throw new TypeError("Last-price response symbol does not match the requested market")
+    }
     const price = response?.data?.price
     assertDecimalString({
       value: price,
@@ -131,6 +142,7 @@ async function readAveragePrice({ symbol, avgPriceMins, request, now }) {
   return validateAveragePrice({
     data: response?.data,
     avgPriceMins,
+    symbol,
   })
 }
 
@@ -171,12 +183,14 @@ export async function resolveDynamicOrderPriceBounds({
   if (typeof request !== "function" || typeof now !== "function") {
     throw new TypeError("Dynamic order price bounds require request and clock functions")
   }
-  const symbolInfo = exchangeInfo?.symbols?.find((item) => item.symbol === symbol)
-  if (!symbolInfo) {
+  const matchingMarkets = Array.isArray(exchangeInfo?.symbols)
+    ? exchangeInfo.symbols.filter((item) => item.symbol === symbol)
+    : []
+  if (matchingMarkets.length !== 1) {
     throw new Error(`Dynamic order price bounds could not find market metadata for ${symbol}`)
   }
   const filters = resolveDynamicPriceFilters({
-    symbolInfo,
+    symbolInfo: matchingMarkets[0],
     side,
   })
   if (filters.length === 0) {
