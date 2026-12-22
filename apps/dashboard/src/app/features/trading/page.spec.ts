@@ -427,4 +427,30 @@ describe('TradingComponent', () => {
     expect(marketSelect.disabled, 'A retained catalog must allow the operator to select another market after a read failure')
       .toBe(false);
   });
+
+  it('searches the verified catalog and persists favorites without selecting typed text', async () => {
+    localStorage.setItem('coinzilla.trading.favorite-markets.v1', JSON.stringify(['STALEUSDT']));
+    const snapshot = {
+      ...workspace,
+      data: { ...workspace.data, markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }, { symbol: 'ETHUSDT' }] } },
+    };
+    const fixture = await createFixture(snapshot);
+    const root = fixture.nativeElement as HTMLElement;
+    const search = root.querySelector('input[aria-label="Search markets"]') as HTMLInputElement;
+    search.value = 'btc';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const marketSelect = root.querySelector('.market-selector select') as HTMLSelectElement;
+    expect(Array.from(marketSelect.options).map((option) => option.value), 'Search must filter the verified catalog case-insensitively.').toEqual(['BTCUSDT']);
+    expect(fixture.componentInstance.symbol(), 'Typing a query must not select or submit a free-form symbol.').toBe('XAGUSDT');
+    expect(http.match(BASE + '/workspace?symbol=BTCUSDT'), 'Typing must not trigger a market workspace request.').toHaveLength(0);
+    const favorite = root.querySelector('button[aria-label="Add BTCUSDT favorite"]') as HTMLButtonElement;
+    favorite.click();
+    fixture.detectChanges();
+    expect(JSON.parse(localStorage.getItem('coinzilla.trading.favorite-markets.v1') ?? '[]'), 'Favorite changes must persist as a browser-local preference.').toContain('BTCUSDT');
+    findButton(root, '★ Favorites').click();
+    fixture.detectChanges();
+    expect(Array.from(marketSelect.options).map((option) => option.value), 'Favorites must intersect with the verified catalog and exclude stale favorites.').toEqual(['BTCUSDT']);
+    localStorage.removeItem('coinzilla.trading.favorite-markets.v1');
+  });
 });
