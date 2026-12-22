@@ -15,6 +15,7 @@ export {
   BROKER_METHODS,
   BROKER_COMPATIBILITY_METHODS,
   BROKER_MUTATION_OUTCOMES,
+  BROKER_ERROR_CODES,
   assertBrokerContract,
   getBrokerMutationOutcome,
 } from "./broker/broker-contract.js"

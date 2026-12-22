@@ -4,79 +4,6 @@ import { validateCancellationEligibility } from "../../domain/orders/validate-ca
 import { assertBrokerPort } from "../../application/ports/broker.port.js"
 import { createBinanceMarketMetadata } from "./binance-market-metadata.js"
 
-function normalizePostOnlyError({
-    error,
-    order,
-  }) {
-  const isPostOnlyRejection = error?.outcomeUnknown !== true &&
-    order?.type === "LIMIT_MAKER" &&
-    error?.code === -2010 &&
-    error.message === "Order would immediately match and take."
-  if (!isPostOnlyRejection) {
-    return undefined
-  }
-  const normalizedError = new Error(error.message, { cause: error })
-  normalizedError.code = "POST_ONLY_WOULD_TAKE"
-  return normalizedError
-}
-
-function isDefiniteExchangeFilterError({ error } = {}) {
-  if (error?.outcomeUnknown === true || error?.code !== -1013) {
-    return false
-  }
-  return typeof error.message === "string" &&
-    error.message.startsWith("Filter failure:")
-}
-
-function createExchangeFilterRejectionContext({ order } = {}) {
-  return {
-    ...(typeof order?.clientOrderId === "string"
-      ? { clientOrderId: order.clientOrderId }
-      : {}),
-    ...(typeof (order?.market?.symbol ?? order?.symbol) === "string"
-      ? { symbol: order.market?.symbol ?? order.symbol }
-      : {}),
-  }
-}
-
-function normalizeExchangeFilterError({ error, order } = {}) {
-  if (!isDefiniteExchangeFilterError({ error })) {
-    return undefined
-  }
-  const normalizedError = new Error(error.message, { cause: error })
-  normalizedError.code = "DEFINITE_EXCHANGE_FILTER_REJECTED"
-  const context = createExchangeFilterRejectionContext({ order })
-  if (Object.keys(context).length > 0) {
-    normalizedError.context = Object.freeze(context)
-  }
-  return normalizedError
-}
-
-function normalizePlaceOrderResult({ result, order } = {}) {
-  if (result?.ok !== false || !Array.isArray(result.errors) || result.errors.length !== 1) {
-    return result
-  }
-  const [error] = result.errors
-  if (error?.outcomeUnknown === true) {
-    return result
-  }
-  const normalizedError = normalizePostOnlyError({
-    error,
-    order,
-  }) ??
-    normalizeExchangeFilterError({
-      error,
-      order,
-    })
-  if (!normalizedError) {
-    return result
-  }
-  return {
-    ...result,
-    errors: [normalizedError],
-  }
-}
-
 const createBroker = ({ config, logger }) => new BinanceWebSocketBroker({
   apiKey: config.apiKey,
   apiSecret: config.apiSecret,
@@ -211,32 +138,9 @@ function createCancelOrderHandler({ client }) {
 }
 
 function createPlaceOrderHandler({ client } = {}) {
-  return async ({ order }) => {
-    try {
-      const result = typeof client.createCanonicalOrder === "function"
-        ? await client.createCanonicalOrder(order)
-        : await client.createOrder(order)
-      return normalizePlaceOrderResult({
-        result,
-        order,
-      })
-    } catch (error) {
-      if (error?.outcomeUnknown === true) {
-        throw error
-      }
-      const normalizedError = normalizePostOnlyError({
-        error,
-        order,
-      }) ?? normalizeExchangeFilterError({
-        error,
-        order,
-      })
-      if (!normalizedError) {
-        throw error
-      }
-      return toResult({ error: normalizedError })
-    }
-  }
+  return async ({ order }) => typeof client.createCanonicalOrder === "function"
+    ? client.createCanonicalOrder(order)
+    : client.createOrder(order)
 }
 
 function createBrokerPort({ client, capabilities }) {
