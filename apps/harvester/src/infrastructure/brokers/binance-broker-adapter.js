@@ -44,7 +44,6 @@ function assertRequiredBrokerMethods({ client }) {
     "getCanonicalOrder",
     "getAccountSnapshot",
     "getSymbolFilters",
-    "getOrderPriceBounds",
     "getExchangeMarkets",
     "getPrices",
     "getCandles",
@@ -157,10 +156,6 @@ function createBrokerPort({ client, capabilities }) {
     getCanonicalOrder: (input) => client.getCanonicalOrder(input),
     getAccountSnapshot: () => client.getAccountSnapshot(),
     getExchangeMarkets: () => client.getExchangeMarkets(),
-    getOrderPriceBounds: ({ symbol, side }) => client.getOrderPriceBounds({
-      symbol,
-      side,
-    }),
     getSymbolFilters: async ({ symbol }) => {
       try {
         const data = await getCanonicalMarketMetadata({
@@ -188,6 +183,12 @@ function createBrokerPort({ client, capabilities }) {
       onObservation,
       onStatus,
     }),
+  }
+  if (typeof client.getOrderPriceBounds === "function") {
+    broker.getOrderPriceBounds = ({ symbol, side }) => client.getOrderPriceBounds({
+      symbol,
+      side,
+    })
   }
   return Object.freeze(broker)
 }
