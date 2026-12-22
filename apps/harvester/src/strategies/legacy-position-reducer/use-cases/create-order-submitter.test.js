@@ -1473,7 +1473,10 @@ test("applies fresh normalized broker bounds before durable LPR SELL reservation
 async function createDeferredSellPreflightFixture({ logger } = {}) {
   const sharedState = createSharedState()
   const unresolved = []
-  const telemetry = { placeOrderCalls: 0, reservationCalls: 0 }
+  const telemetry = {
+    placeOrderCalls: 0,
+    reservationCalls: 0,
+  }
   const broker = createBroker({
     onPlaceOrder: () => {
       telemetry.placeOrderCalls += 1
@@ -1499,10 +1502,16 @@ async function createDeferredSellPreflightFixture({ logger } = {}) {
       return { ok: true, data: { durable: true } }
     },
   })
-  const action = createPricedSellAction({ price: "1.999", floor: "1.990" })
+  const action = createPricedSellAction({
+    price: "1.999",
+    floor: "1.990",
+  })
   const dynamicMarketMetadata = {
     ...marketMetadata,
-    unvalidatedConstraints: [{ type: "DYNAMIC_PRICE_BAND", scope: "SYMBOL" }],
+    unvalidatedConstraints: [{
+      type: "DYNAMIC_PRICE_BAND",
+      scope: "SYMBOL",
+    }],
   }
   const result = await submit({
     lifecycleDecision: {
@@ -1512,7 +1521,12 @@ async function createDeferredSellPreflightFixture({ logger } = {}) {
     action,
     marketMetadata: dynamicMarketMetadata,
   })
-  return { result, telemetry, durableFacts, unresolved }
+  return {
+    result,
+    telemetry,
+    durableFacts,
+    unresolved,
+  }
 }
 
 function assertDeferredSellTrace({ trace, symbol }) {
@@ -1532,7 +1546,9 @@ function assertDeferredSellTrace({ trace, symbol }) {
 test("emits a compact market-local WAIT trace when profitable SELL price bounds defer submission", async () => {
   const traceRecords = []
   const fixture = await createDeferredSellPreflightFixture({
-    logger: { debug: (record) => traceRecords.push(record) },
+    logger: {
+      debug: (record) => traceRecords.push(record),
+    },
   })
   const deferredTrace = traceRecords.find((record) =>
     record.message === "LPR_ORDER_TRACE reservation.sell_submission.deferred")
@@ -1541,7 +1557,10 @@ test("emits a compact market-local WAIT trace when profitable SELL price bounds 
   assert.equal(fixture.result.data.deferred, true)
   assert.equal(fixture.result.data.reasonCode, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
   assertDeferredSellTrace({ trace: deferredTrace, symbol: market.symbol })
-  assert.deepEqual(fixture.telemetry, { placeOrderCalls: 0, reservationCalls: 0 })
+  assert.deepEqual(fixture.telemetry, {
+    placeOrderCalls: 0,
+    reservationCalls: 0,
+  })
   assert.equal(fixture.durableFacts.length, 0)
   assert.equal(fixture.unresolved.length, 0)
 })
