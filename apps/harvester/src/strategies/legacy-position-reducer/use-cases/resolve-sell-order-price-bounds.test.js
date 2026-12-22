@@ -122,3 +122,24 @@ test("defers when the current broker interval is unavailable or malformed", asyn
   assert.equal(malformed.status, "DEFERRED")
   assert.equal(malformed.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_INVALID")
 })
+
+test("checks fresh broker bounds even when startup metadata did not advertise a dynamic band", async () => {
+  let calls = 0
+  const result = await resolveLegacyPositionReducerSellPriceBounds({
+    broker: {
+      getOrderPriceBounds: async () => {
+        calls += 1
+        return {
+          ok: true,
+          data: { status: "SUPPORTED", minPrice: "10.05", maxPrice: "12", observedAt: 100 },
+        }
+      },
+    },
+    marketMetadata: { ...marketMetadata, unvalidatedConstraints: [] },
+    action: action("9.80", "9.50"),
+  })
+
+  assert.equal(calls, 1)
+  assert.equal(result.status, "READY")
+  assert.equal(result.action.price, "10.05")
+})
