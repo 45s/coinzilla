@@ -8,6 +8,7 @@ import type {
   TradingOrderType,
 } from "./application/trading-console-controller"
 import { TradingConsoleFacade } from "./infrastructure/trading-console-facade"
+import { TradingMarketFavoritesStorage } from "./infrastructure/trading-market-favorites-storage"
 
 @Component({
   selector: "app-trading",
@@ -18,6 +19,7 @@ import { TradingConsoleFacade } from "./infrastructure/trading-console-facade"
 })
 export class TradingComponent implements OnInit {
   private readonly console = inject(TradingConsoleFacade)
+  private readonly favoritesStorage = inject(TradingMarketFavoritesStorage)
 
   readonly broker = this.console.broker
   readonly marketType = this.console.marketType
@@ -50,7 +52,7 @@ export class TradingComponent implements OnInit {
 
   private readFavorites(): readonly string[] {
     try {
-      return normalizeFavoriteSymbols(JSON.parse(localStorage.getItem("coinzilla.trading.favorite-markets.v1") ?? "[]"))
+      return normalizeFavoriteSymbols(JSON.parse(this.favoritesStorage.read() ?? "[]"))
     } catch {
       return []
     }
@@ -65,7 +67,7 @@ export class TradingComponent implements OnInit {
   toggleFavorite(symbol: string): void {
     const next = toggleFavoriteSymbol(this.favoriteSymbols(), symbol)
     this.favoriteSymbols.set(next)
-    try { localStorage.setItem("coinzilla.trading.favorite-markets.v1", JSON.stringify(next)) } catch { /* Optional browser preference. */ }
+    this.favoritesStorage.write(JSON.stringify(next))
   }
 
   ngOnInit(): void {
