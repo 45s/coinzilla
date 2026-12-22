@@ -307,7 +307,7 @@ export async function resolveLegacyPositionReducerSellPriceBounds({
       explanation: resolution.explanation,
     })
   }
-  const bounds = resolution.bounds
+  const { bounds } = resolution
   if (bounds?.status === "NOT_APPLICABLE") {
     return createReadyResult({
       action,
