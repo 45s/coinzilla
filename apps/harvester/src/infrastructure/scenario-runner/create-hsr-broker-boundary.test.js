@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { BROKER_METHODS, BROKER_COMPATIBILITY_METHODS, BROKER_OPTIONAL_METHODS } from "@coinzilla/brokers"
+import {
+  BROKER_METHODS,
+  BROKER_COMPATIBILITY_METHODS,
+  BROKER_OPTIONAL_METHODS,
+} from "@coinzilla/brokers"
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { createHsrBrokerBoundary } from "./create-hsr-broker-boundary.js"
 
