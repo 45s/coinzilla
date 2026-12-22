@@ -249,7 +249,10 @@ function createRuntimeScenarioMarketMetadata({ market, baseAsset, quoteAsset, in
     supportedOrderTypes: ["LIMIT_MAKER", "LIMIT"],
     source: "validated-scenario-market-metadata",
     unvalidatedConstraints: input.dynamicPriceBoundsEnabled
-      ? [{ type: "DYNAMIC_PRICE_BAND", scope: "SYMBOL" }]
+      ? [{
+          type: "DYNAMIC_PRICE_BAND",
+          scope: "SYMBOL",
+        }]
       : [],
     orderPriceBounds: input.dynamicPriceBoundsEnabled
       ? {
@@ -759,7 +762,10 @@ function createRuntimeScenarioBroker({
       providerType: "simulation",
       accountId: `scenario-${scenarioId}`,
       getOrderPriceBounds: async ({ symbol, side }) => {
-        state.priceBoundsCalls.push({ symbol, side })
+        state.priceBoundsCalls.push({
+          symbol,
+          side,
+        })
         if (symbol !== market.symbol || side !== "SELL") {
           return toResult({
             error: new TypeError("Scenario broker received an unexpected order-price bounds request"),
@@ -1729,7 +1735,7 @@ function createRuntimeScenarioOutput({
     buyAdmissionBlocked: runtime.stopWorkflow.isBuyAdmissionBlocked(),
     sellAdmissionBlocked: runtime.stopWorkflow.isSellAdmissionBlocked(),
     brokerSubmissionCallCount: runtime.getSubmissionCallCount(),
-    priceBoundsCallCount: runtime.getPriceBoundsCallCount?.() ?? 0,
+    priceBoundsCallCount: runtime.getPriceBoundsCallCount(),
     priceBoundsCalls: runtime.getPriceBoundsCalls?.() ?? [],
     terminalSell,
     stopAdmissionChecks,
