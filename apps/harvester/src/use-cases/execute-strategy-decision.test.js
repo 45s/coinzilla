@@ -4,6 +4,7 @@ import { Asset, CanonicalOrder, Fill, Market, Money, Quantity, TradingRules } fr
 import { makeExecuteStrategyDecision } from "./execute-strategy-decision.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerBrokerExecutionDiagnostic } from "../strategies/legacy-position-reducer/index.js"
 
 const baseAsset = new Asset({ id: "doge",
 code: "DOGE" })
@@ -1091,10 +1092,12 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
 
 function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure, onDurableSubmissionOutcome, debugLprSellOrder = false } = {}) {
   return makeExecuteStrategyDecision({
-    debugLprSellOrder,
-    logger: {
-      debug: (event) => warnings.push(event),
-    },
+    onExecutionDiagnostic: createLegacyPositionReducerBrokerExecutionDiagnostic({
+      enabled: debugLprSellOrder,
+      logger: {
+        debug: (event) => warnings.push(event),
+      },
+    }),
     broker: {
       providerInstanceId: "binanceTestnet",
       providerType: "binance",
