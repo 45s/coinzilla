@@ -430,6 +430,16 @@
           "path": "src/application/providers/provider-registry.test.js",
           "name": "forwards supported optional broker methods through the registered BrokerPort facade",
           "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
+          "name": "leaves normalized dynamic price bounds absent when the provider does not implement the optional method",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
+          "name": "forwards normalized dynamic order-price bounds without provider parsing",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
