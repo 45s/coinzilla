@@ -973,6 +973,26 @@ async function createRuntimeScenarioState({
   }
 }
 
+function createRuntimeScenarioBrokerForExecution({
+  scenarioId,
+  market,
+  baseAsset,
+  quoteAsset,
+  marketMetadata,
+}) {
+  return createRuntimeScenarioBroker({
+    market,
+    baseAsset,
+    quoteAsset,
+    scenarioId,
+    orderPriceBounds: marketMetadata.orderPriceBounds,
+    rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
+    rejectSellSubmissionOnce: scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
+    throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
+      scenarioId === "RS-007-001",
+  })
+}
+
 async function createRuntimeScenarioExecutionPorts({
   scenarioId,
   market,
@@ -992,16 +1012,12 @@ async function createRuntimeScenarioExecutionPorts({
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
     getPriceBoundsCallCount,
-  } = createRuntimeScenarioBroker({
+  } = createRuntimeScenarioBrokerForExecution({
+    scenarioId,
     market,
     baseAsset,
     quoteAsset,
-    scenarioId,
-    orderPriceBounds: marketMetadata.orderPriceBounds,
-    rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
-    rejectSellSubmissionOnce: scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
-    throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
-      scenarioId === "RS-007-001",
+    marketMetadata,
   })
   const submissionPort = createRuntimeScenarioSubmissionPort({
     broker,
@@ -1690,6 +1706,20 @@ function toScenarioOrder({ order }) {
   }
 }
 
+function createRuntimeScenarioSubmittedAction({ submittedAction }) {
+  if (!submittedAction) {
+    return null
+  }
+  return {
+    side: submittedAction.side,
+    purpose: submittedAction.purpose,
+    quantity: submittedAction.quantity,
+    price: submittedAction.price,
+    cycleId: submittedAction.cycleId,
+    positionId: submittedAction.positionId,
+  }
+}
+
 function createRuntimeScenarioOutput({
   runtime,
   data,
@@ -1699,14 +1729,7 @@ function createRuntimeScenarioOutput({
   stopAdmissionChecks = null,
   submissionRecovery = null,
 }) {
-  const action = submittedAction ? {
-    side: submittedAction.side,
-    purpose: submittedAction.purpose,
-    quantity: submittedAction.quantity,
-    price: submittedAction.price,
-    cycleId: submittedAction.cycleId,
-    positionId: submittedAction.positionId,
-  } : null
+  const action = createRuntimeScenarioSubmittedAction({ submittedAction })
   const submittedOrders = (data.submittedOrders ?? []).map((order) => toScenarioOrder({
     order,
   }))
