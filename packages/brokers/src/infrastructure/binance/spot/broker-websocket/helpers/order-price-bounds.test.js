@@ -3,7 +3,10 @@ import test from "node:test"
 import { resolveDynamicOrderPriceBounds } from "./order-price-bounds.js"
 
 const exchangeInfo = (filters) => ({
-  symbols: [{ symbol: "ADAUSDT", filters }],
+  symbols: [{
+    symbol: "ADAUSDT",
+    filters,
+  }],
 })
 
 test("uses a current reference price for side-specific SELL bounds", async () => {
@@ -19,9 +22,18 @@ test("uses a current reference price for side-specific SELL bounds", async () =>
       askMultiplierDown: "0.9",
       avgPriceMins: 5,
     }]),
-    request: async (method, params) => {
-      calls.push({ method, params })
-      return { data: { symbol: "ADAUSDT", referencePrice: "10", timestamp: 100 } }
+    request: async ({ method, params }) => {
+      calls.push({
+        method,
+        params,
+      })
+      return {
+        data: {
+          symbol: "ADAUSDT",
+          referencePrice: "10",
+          timestamp: 100,
+        },
+      }
     },
   })
 
@@ -33,7 +45,10 @@ test("uses a current reference price for side-specific SELL bounds", async () =>
     observedAt: 100,
     source: "REFERENCE_PRICE",
   })
-  assert.deepEqual(calls, [{ method: "referencePrice", params: { symbol: "ADAUSDT" } }])
+  assert.deepEqual(calls, [{
+    method: "referencePrice",
+    params: { symbol: "ADAUSDT" },
+  }])
 })
 
 test("falls back to the exact required average-price window when no reference price exists", async () => {
@@ -47,14 +62,21 @@ test("falls back to the exact required average-price window when no reference pr
       multiplierDown: "0.8",
       avgPriceMins: 5,
     }]),
-    request: async (method, params) => {
+    request: async ({ method }) => {
       calls.push(method)
       if (method === "referencePrice") {
         const error = new Error("No reference price")
         error.code = -2043
         throw error
       }
-      return { data: { symbol: "ADAUSDT", mins: 5, price: "10", closeTime: 200 } }
+      return {
+        data: {
+          symbol: "ADAUSDT",
+          mins: 5,
+          price: "10",
+          closeTime: 200,
+        },
+      }
     },
   })
 
@@ -80,14 +102,19 @@ test("uses last traded price only when the active constraint explicitly specifie
       multiplierDown: "0.9",
       avgPriceMins: 0,
     }]),
-    request: async (method) => {
+    request: async ({ method }) => {
       calls.push(method)
       if (method === "referencePrice") {
         const error = new Error("No reference price")
         error.code = -2043
         throw error
       }
-      return { data: { symbol: "ADAUSDT", price: "10" } }
+      return {
+        data: {
+          symbol: "ADAUSDT",
+          price: "10",
+        },
+      }
     },
     now: () => 300,
   })
@@ -108,10 +135,28 @@ test("intersects all applicable dynamic constraints", async () => {
     symbol: "ADAUSDT",
     side: "SELL",
     exchangeInfo: exchangeInfo([
-      { filterType: "PERCENT_PRICE", multiplierUp: "1.2", multiplierDown: "0.8", avgPriceMins: 5 },
-      { filterType: "PERCENT_PRICE_BY_SIDE", bidMultiplierUp: "1.2", bidMultiplierDown: "0.8", askMultiplierUp: "1.1", askMultiplierDown: "0.9", avgPriceMins: 5 },
+      {
+        filterType: "PERCENT_PRICE",
+        multiplierUp: "1.2",
+        multiplierDown: "0.8",
+        avgPriceMins: 5,
+      },
+      {
+        filterType: "PERCENT_PRICE_BY_SIDE",
+        bidMultiplierUp: "1.2",
+        bidMultiplierDown: "0.8",
+        askMultiplierUp: "1.1",
+        askMultiplierDown: "0.9",
+        avgPriceMins: 5,
+      },
     ]),
-    request: async () => ({ data: { symbol: "ADAUSDT", referencePrice: "10", timestamp: 100 } }),
+    request: async () => ({
+      data: {
+        symbol: "ADAUSDT",
+        referencePrice: "10",
+        timestamp: 100,
+      },
+    }),
   })
 
   assert.equal(result.minPrice, "9")
@@ -123,15 +168,22 @@ test("returns NOT_APPLICABLE when no dynamic price constraint exists", async () 
   const result = await resolveDynamicOrderPriceBounds({
     symbol: "ADAUSDT",
     side: "SELL",
-    exchangeInfo: exchangeInfo([{ filterType: "PRICE_FILTER", tickSize: "0.01" }]),
-    request: async () => { requested = true },
+    exchangeInfo: exchangeInfo([{
+      filterType: "PRICE_FILTER",
+      tickSize: "0.01",
+    }]),
+    request: async () => {
+      requested = true
+    },
   })
 
-  assert.deepEqual(result, { status: "NOT_APPLICABLE" })
+  assert.deepEqual(result, {
+    status: "NOT_APPLICABLE",
+  })
   assert.equal(requested, false)
 })
 
-test("fails closed for malformed bounds and an unavailable required average window", async () => {
+test("fails closed for malformed bounds, mismatched evidence, and unavailable average windows", async () => {
   const malformed = await resolveDynamicOrderPriceBounds({
     symbol: "ADAUSDT",
     side: "SELL",
@@ -141,9 +193,34 @@ test("fails closed for malformed bounds and an unavailable required average wind
       multiplierDown: "0",
       avgPriceMins: 5,
     }]),
-    request: async () => ({ data: { referencePrice: "10", timestamp: 100 } }),
+    request: async () => ({
+      data: {
+        symbol: "ADAUSDT",
+        referencePrice: "10",
+        timestamp: 100,
+      },
+    }),
   }).then(() => null, (error) => error)
   assert.match(malformed.message, /greater than zero/)
+
+  const mismatched = await resolveDynamicOrderPriceBounds({
+    symbol: "ADAUSDT",
+    side: "SELL",
+    exchangeInfo: exchangeInfo([{
+      filterType: "PERCENT_PRICE",
+      multiplierUp: "1.2",
+      multiplierDown: "0.8",
+      avgPriceMins: 5,
+    }]),
+    request: async () => ({
+      data: {
+        symbol: "OTHERUSDT",
+        referencePrice: "10",
+        timestamp: 100,
+      },
+    }),
+  }).then(() => null, (error) => error)
+  assert.match(mismatched.message, /mismatched market identity/)
 
   const unavailableWindow = await resolveDynamicOrderPriceBounds({
     symbol: "ADAUSDT",
@@ -154,13 +231,20 @@ test("fails closed for malformed bounds and an unavailable required average wind
       multiplierDown: "0.8",
       avgPriceMins: 1,
     }]),
-    request: async (method) => {
+    request: async ({ method }) => {
       if (method === "referencePrice") {
         const error = new Error("No reference price")
         error.code = -2043
         throw error
       }
-      return { data: { symbol: "ADAUSDT", mins: 5, price: "10", closeTime: 200 } }
+      return {
+        data: {
+          symbol: "ADAUSDT",
+          mins: 5,
+          price: "10",
+          closeTime: 200,
+        },
+      }
     },
   }).then(() => null, (error) => error)
   assert.match(unavailableWindow.message, /does not match the required 1-minute/)
