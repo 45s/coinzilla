@@ -815,6 +815,49 @@ async function executeLegacyPositionReducerSubmission({
   })
 }
 
+async function resolveSubmissionAction({
+  broker,
+  marketMetadata,
+  action,
+  lifecycleDecision,
+  logger,
+}) {
+  const priceResolution = await resolveLegacyPositionReducerSellPriceBounds({
+    broker,
+    marketMetadata,
+    action,
+  })
+  traceLprOrder({
+    logger,
+    stage: "dynamic_price_bounds.result",
+    symbol: marketMetadata?.market?.symbol,
+    originalPrice: action?.price ?? null,
+    resolvedPrice: priceResolution.action?.price ?? null,
+    bounds: priceResolution.bounds ?? null,
+    status: priceResolution.status,
+    reasonCode: priceResolution.reasonCode ?? null,
+    explanation: priceResolution.explanation ?? null,
+  })
+  if (priceResolution.status !== "DEFERRED") {
+    return {
+      action: priceResolution.action ?? action,
+    }
+  }
+  return {
+    deferredResult: toResult({
+      data: {
+        submitted: false,
+        deferred: true,
+        reasonCode: priceResolution.reasonCode,
+        explanation: priceResolution.explanation,
+        decision: lifecycleDecision,
+        submittedOrders: [],
+        priceBounds: priceResolution.bounds ?? null,
+      },
+    }),
+  }
+}
+
 async function handleLegacyPositionReducerSubmission({
   execute,
   broker,
@@ -838,41 +881,22 @@ async function handleLegacyPositionReducerSubmission({
       },
     })
   }
-  const priceResolution = await resolveLegacyPositionReducerSellPriceBounds({
+  const submissionAction = await resolveSubmissionAction({
     broker,
     marketMetadata,
     action,
-  })
-  traceLprOrder({
+    lifecycleDecision,
     logger,
-    stage: "dynamic_price_bounds.result",
-    symbol: marketMetadata?.market?.symbol,
-    originalPrice: action?.price ?? null,
-    resolvedPrice: priceResolution.action?.price ?? null,
-    bounds: priceResolution.bounds ?? null,
-    status: priceResolution.status,
-    reasonCode: priceResolution.reasonCode ?? null,
-    explanation: priceResolution.explanation ?? null,
   })
-  if (priceResolution.status === "DEFERRED") {
-    return toResult({
-      data: {
-        submitted: false,
-        deferred: true,
-        reasonCode: priceResolution.reasonCode,
-        explanation: priceResolution.explanation,
-        decision: lifecycleDecision,
-        submittedOrders: [],
-        priceBounds: priceResolution.bounds ?? null,
-      },
-    })
+  if (submissionAction.deferredResult) {
+    return submissionAction.deferredResult
   }
   try {
     return await executeLegacyPositionReducerSubmission({
       execute,
       onSellReserved,
       logger,
-      action: priceResolution.action ?? action,
+      action: submissionAction.action,
       marketMetadata,
       lifecycleDecision,
     })
