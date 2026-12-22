@@ -30,6 +30,7 @@ const publicFunctions = [
   "validateLegacyPositionReducerRecoverySellCancellationScope",
   "canReconcileLegacyPositionReducerUnknownSell",
   "createLegacyPositionReducerOrderEventAdapter",
+  "createLprOrderTraceLogger",
 ]
 
 test("exports the supported Legacy Position Reducer public API", () => {
