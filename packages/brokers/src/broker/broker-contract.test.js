@@ -155,7 +155,10 @@ test("dynamic order-price bounds are an optional typed broker capability", () =>
   const broker = Object.fromEntries([
     ...BROKER_METHODS,
     ...BROKER_COMPATIBILITY_METHODS,
-  ].map((method) => [method, async () => ({ ok: true, data: null })]))
+  ].map((method) => [method, async () => ({
+    ok: true,
+    data: null,
+  })]))
   assert.equal(assertBrokerContract({ broker }), broker)
 
   broker.getOrderPriceBounds = async () => ({
