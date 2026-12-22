@@ -541,6 +541,10 @@ function createProductionBinanceBrokerClient({ calls, tradingMode }) {
       ok: true,
       data: createRawBinanceSymbolFilters(symbol),
     }),
+    getOrderPriceBounds: async () => ({
+      ok: true,
+      data: { status: "NOT_APPLICABLE" },
+    }),
     ...createBrokerOrderQueryPorts({ calls }),
     ...createBrokerMarketDataPorts({ calls }),
     ...createBrokerUserDataPorts({ calls }),
