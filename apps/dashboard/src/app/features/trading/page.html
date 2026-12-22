@@ -41,7 +41,7 @@
             (change)="selectSymbol($any($event.target).value)" [disabled]="!filteredSymbols().length"
             aria-label="Select trading market">
             @if (!filteredSymbols().length) {
-              <option value="" disabled>{{loading() ? 'Loading markets…' : (favoritesOnly() ? 'No favorites in the verified catalog' : 'No matching markets')}}</option>
+              <option value="" disabled>{{loading() ? 'Loading markets…' : (!availableSymbols().length ? 'No markets available' : (favoritesOnly() ? 'No favorites in the verified catalog' : 'No matching markets'))}}</option>
             }
             @for (marketSymbol of filteredSymbols(); track marketSymbol) {
               <option [value]="marketSymbol">{{marketSymbol}}</option>
