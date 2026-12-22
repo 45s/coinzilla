@@ -5942,7 +5942,7 @@
         "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
         "src/bootstrap/config/resolve-harvester-options.js",
-        "src/application/logging/create-lpr-order-trace-logger.js"
+        "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -5992,17 +5992,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/application/logging/create-lpr-order-trace-logger.test.js",
+          "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.test.js",
           "name": "routes sanitized LPR traces to DEBUG by default and preserves unrelated warnings",
           "kind": "normal"
         },
         {
-          "path": "src/application/logging/create-lpr-order-trace-logger.test.js",
+          "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.test.js",
           "name": "promotes only bounded LPR trace records to WARN when explicitly enabled",
           "kind": "normal"
         },
         {
-          "path": "src/application/logging/create-lpr-order-trace-logger.test.js",
+          "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.test.js",
           "name": "isolates trace logger transport failures",
           "kind": "failure"
         }
