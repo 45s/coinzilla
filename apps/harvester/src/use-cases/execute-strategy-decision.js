@@ -116,7 +116,7 @@ function validateDurableSubmissionCallbacks({
   }
 }
 
-function validateExecutionContextOptions({ options } = {}) {
+function validateExecutionContextOptions({ options, callbacks } = {}) {
   const {
     onExecutionDiagnostic,
     onSubmissionRejection,
@@ -134,7 +134,7 @@ function validateExecutionContextOptions({ options } = {}) {
   if (typeof createClientOrderId !== "function") {
     throw new TypeError("makeExecuteStrategyDecision requires createClientOrderId to be a function")
   }
-  validateRequiredExecutionCallbacks({ callbacks: options })
+  validateRequiredExecutionCallbacks({ callbacks })
   validateDurableSubmissionCallbacks({
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
@@ -160,7 +160,17 @@ function createExecutionContext({ options } = {}) {
   if (typeof broker?.placeOrder !== "function") {
     throw new TypeError("makeExecuteStrategyDecision requires a broker placeOrder port")
   }
-  validateExecutionContextOptions({ options })
+  validateExecutionContextOptions({
+    options,
+    callbacks: {
+      onPendingOrder,
+      onAcknowledgedOrder,
+      onSubmissionFailure,
+      onOrderValidationFailure,
+      canSubmit,
+      onSubmissionDeferred,
+    },
+  })
   const currentProcessClientOrderIds = new Set()
   const providerIdentity = resolveProviderIdentity({
     broker,
