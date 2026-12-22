@@ -16,7 +16,8 @@ This document describes the current Spot LIMIT / LIMIT_MAKER boundary. It does n
 3. The domain readiness gate preserves this array for diagnostics but does not block startup solely because it is non-empty. Harvester validates the supported static rules; Binance remains authoritative for additional constraints and may reject an order that violates them.
 4. Filters explicitly irrelevant to the currently supported order types may be excluded by the adapter. The exclusion list must be justified by the actual order types Harvester can submit and covered by adapter tests.
 5. An absent filter is not the same as an active but unvalidated filter. An empty array means the adapter inspected all required metadata sources and found no applicable unvalidated constraints.
-6. If an authoritative metadata source cannot be retrieved or is malformed, the adapter returns failure. It must not return apparently complete metadata.\n7. When metadata advertises `DYNAMIC_PRICE_BAND`, LPR SELL submission requires fresh normalized bounds from the optional broker `getOrderPriceBounds({ symbol, side })` operation. Missing, unsupported, malformed or unavailable bounds defer the SELL before durable intent/reservation and broker mutation.
+6. If an authoritative metadata source cannot be retrieved or is malformed, the adapter returns failure. It must not return apparently complete metadata.
+7. When metadata advertises `DYNAMIC_PRICE_BAND`, LPR SELL submission requires fresh normalized bounds from the optional broker `getOrderPriceBounds({ symbol, side })` operation. Missing, unsupported, malformed or unavailable bounds defer the SELL before durable intent/reservation and broker mutation.
 
 ## Current Binance mapping
 
