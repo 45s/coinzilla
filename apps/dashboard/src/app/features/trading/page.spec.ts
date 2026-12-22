@@ -66,11 +66,12 @@ describe('TradingComponent', () => {
     const fixture = await createFixture();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-    expect(text).not.toContain('exchange environment');
-    expect(text).not.toContain('ORDER ENTRY LOCKED');
-    expect(text).toContain('Market / Symbol XAGUSDT');
-    expect(text).toContain('RECONCILED');
-    expect(text).toContain('Bitunix');
+    expect(text, 'The manual trading page must not expose a fabricated exchange environment field.').not.toContain('exchange environment');
+    expect(text, 'The page must not show the obsolete generic order lock banner.').not.toContain('ORDER ENTRY LOCKED');
+    expect(text, 'The configuration must show the market selector and the selected exchange symbol separately.').toContain('Market / Symbol');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.market-selector select')?.textContent, 'The selected live catalog symbol must be present in the market options.').toContain('XAGUSDT');
+    expect(text, 'A reconciled private user-data session must be visible.').toContain('RECONCILED');
+    expect(text, 'The selected broker must be visible in the operator configuration.').toContain('Bitunix');
   });
 
   it('defaults every new manual order to LIMIT and always exposes market selection', async () => {
