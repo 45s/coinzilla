@@ -109,7 +109,8 @@
         "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
         "src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
         "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
-        "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.js"
+        "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.js",
+        "src/domain/orders/sanitize-order-diagnostic.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -412,6 +413,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
           "name": "defers an LPR SELL before durable reservation when no profitable price intersects current broker bounds",
           "kind": "failure"
+        },
+        {
+          "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
+          "name": "preserves normalized LPR dynamic price-bound decision evidence",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
