@@ -116,6 +116,32 @@ function validateDurableSubmissionCallbacks({
   }
 }
 
+function validateExecutionContextOptions({ options } = {}) {
+  const {
+    onExecutionDiagnostic,
+    onSubmissionRejection,
+    createClientOrderId,
+    onDurableSubmissionIntent,
+    onDurableSubmissionOutcome,
+    requireDurableSubmission = false,
+  } = options
+  if (onSubmissionRejection !== undefined && typeof onSubmissionRejection !== "function") {
+    throw new TypeError("onSubmissionRejection must be a function")
+  }
+  if (onExecutionDiagnostic !== undefined && typeof onExecutionDiagnostic !== "function") {
+    throw new TypeError("onExecutionDiagnostic must be a function")
+  }
+  if (typeof createClientOrderId !== "function") {
+    throw new TypeError("makeExecuteStrategyDecision requires createClientOrderId to be a function")
+  }
+  validateRequiredExecutionCallbacks({ callbacks: options })
+  validateDurableSubmissionCallbacks({
+    onDurableSubmissionIntent,
+    onDurableSubmissionOutcome,
+    requireDurableSubmission,
+  })
+}
+
 function createExecutionContext({ options } = {}) {
   const {
     broker,
@@ -135,30 +161,7 @@ function createExecutionContext({ options } = {}) {
   if (typeof broker?.placeOrder !== "function") {
     throw new TypeError("makeExecuteStrategyDecision requires a broker placeOrder port")
   }
-  if (onSubmissionRejection !== undefined && typeof onSubmissionRejection !== "function") {
-    throw new TypeError("onSubmissionRejection must be a function")
-  }
-  if (onExecutionDiagnostic !== undefined && typeof onExecutionDiagnostic !== "function") {
-    throw new TypeError("onExecutionDiagnostic must be a function")
-  }
-  if (typeof createClientOrderId !== "function") {
-    throw new TypeError("makeExecuteStrategyDecision requires createClientOrderId to be a function")
-  }
-  validateRequiredExecutionCallbacks({
-    callbacks: {
-      onPendingOrder,
-      onAcknowledgedOrder,
-      onSubmissionFailure,
-      onOrderValidationFailure,
-      canSubmit,
-      onSubmissionDeferred,
-    },
-  })
-  validateDurableSubmissionCallbacks({
-    onDurableSubmissionIntent,
-    onDurableSubmissionOutcome,
-    requireDurableSubmission,
-  })
+  validateExecutionContextOptions({ options })
   const currentProcessClientOrderIds = new Set()
   const providerIdentity = resolveProviderIdentity({
     broker,
