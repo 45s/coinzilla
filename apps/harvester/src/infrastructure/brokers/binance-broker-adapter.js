@@ -157,7 +157,10 @@ function createBrokerPort({ client, capabilities }) {
     getCanonicalOrder: (input) => client.getCanonicalOrder(input),
     getAccountSnapshot: () => client.getAccountSnapshot(),
     getExchangeMarkets: () => client.getExchangeMarkets(),
-    getOrderPriceBounds: ({ symbol, side }) => client.getOrderPriceBounds({ symbol, side }),
+    getOrderPriceBounds: ({ symbol, side }) => client.getOrderPriceBounds({
+      symbol,
+      side,
+    }),
     getSymbolFilters: async ({ symbol }) => {
       try {
         const data = await getCanonicalMarketMetadata({
