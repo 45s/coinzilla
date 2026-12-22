@@ -1427,7 +1427,7 @@ test("applies fresh normalized broker bounds before durable LPR SELL reservation
   assert.equal(boundsCalls, 1)
   assert.equal(submittedOrder.price, "2.005",
     "The order must be raised into the current permitted interval without reducing the profitable floor.")
-  assert.equal(submittedOrder.plan.price, "1.990",
+  assert.equal(action.plan.price, "1.990",
     "The strategy's original profitability floor must remain unchanged.")
   assert.equal(unresolved.length, 0)
 })
