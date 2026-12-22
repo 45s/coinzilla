@@ -349,17 +349,13 @@ test("defers malformed, non-positive, and empty broker price intervals", async (
     },
     marketMetadata: {
       market,
-      tradingRules: new TradingRules({
-        market,
+      tradingRules: {
         constraints: [{
           type: "PRICE_INCREMENT",
           status: "SUPPORTED",
-          value: new Money({
-            amount: "not-a-decimal",
-            asset: quoteAsset,
-          }),
+          value: { amount: "not-a-decimal" },
         }],
-      }),
+      },
     },
     action: action(),
   })
