@@ -12,8 +12,14 @@ function validateSide({ side }) {
 }
 
 function readPositiveMultiplier({ value, field }) {
-  assertDecimalString({ value, field })
-  if (compareDecimal({ left: value, right: "0" }) <= 0) {
+  assertDecimalString({
+    value,
+    field,
+  })
+  if (compareDecimal({
+    left: value,
+    right: "0",
+  }) <= 0) {
     throw new RangeError(`${field} must be greater than zero`)
   }
   return value
@@ -60,7 +66,7 @@ function resolveDynamicPriceFilters({ symbolInfo, side }) {
 function validateReferencePrice({ data, symbol }) {
   if (!data || typeof data !== "object" || Array.isArray(data) ||
       data.symbol !== symbol || !Object.hasOwn(data, "referencePrice")) {
-    throw new TypeError("Reference-price response is missing referencePrice")
+    throw new TypeError("Reference-price response is missing or mismatched market identity/referencePrice")
   }
   if (data.referencePrice === null) {
     return undefined
@@ -69,7 +75,10 @@ function validateReferencePrice({ data, symbol }) {
     value: data.referencePrice,
     field: "referencePrice",
   })
-  if (compareDecimal({ left: data.referencePrice, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: data.referencePrice,
+    right: "0",
+  }) <= 0) {
     throw new RangeError("Reference price must be greater than zero")
   }
   if (!Number.isSafeInteger(data.timestamp) || data.timestamp < 0) {
@@ -84,8 +93,14 @@ function validateReferencePrice({ data, symbol }) {
 
 async function readReferencePrice({ symbol, request }) {
   try {
-    const response = await request("referencePrice", { symbol })
-    return validateReferencePrice({ data: response?.data, symbol })
+    const response = await request({
+      method: "referencePrice",
+      params: { symbol },
+    })
+    return validateReferencePrice({
+      data: response?.data,
+      symbol,
+    })
   } catch (error) {
     if (error?.code === -2043) {
       return undefined
@@ -98,14 +113,17 @@ function validateAveragePrice({ data, avgPriceMins, symbol }) {
   if (!data || typeof data !== "object" || Array.isArray(data) ||
       data.symbol !== symbol || data.mins !== avgPriceMins) {
     throw new TypeError(
-      `Average-price response window does not match the required ${avgPriceMins}-minute constraint`,
+      `Average-price response market/window does not match the required ${avgPriceMins}-minute constraint`,
     )
   }
   assertDecimalString({
     value: data.price,
     field: "averagePrice",
   })
-  if (compareDecimal({ left: data.price, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: data.price,
+    right: "0",
+  }) <= 0) {
     throw new RangeError("Average price must be greater than zero")
   }
   if (!Number.isSafeInteger(data.closeTime) || data.closeTime < 0) {
@@ -120,7 +138,10 @@ function validateAveragePrice({ data, avgPriceMins, symbol }) {
 
 async function readAveragePrice({ symbol, avgPriceMins, request, now }) {
   if (avgPriceMins === 0) {
-    const response = await request("ticker.price", { symbol })
+    const response = await request({
+      method: "ticker.price",
+      params: { symbol },
+    })
     if (response?.data?.symbol !== symbol) {
       throw new TypeError("Last-price response symbol does not match the requested market")
     }
@@ -129,7 +150,10 @@ async function readAveragePrice({ symbol, avgPriceMins, request, now }) {
       value: price,
       field: "lastPrice",
     })
-    if (compareDecimal({ left: price, right: "0" }) <= 0) {
+    if (compareDecimal({
+      left: price,
+      right: "0",
+    }) <= 0) {
       throw new RangeError("Last price must be greater than zero")
     }
     return Object.freeze({
@@ -138,12 +162,53 @@ async function readAveragePrice({ symbol, avgPriceMins, request, now }) {
       source: "LAST_PRICE",
     })
   }
-  const response = await request("avgPrice", { symbol })
+  const response = await request({
+    method: "avgPrice",
+    params: { symbol },
+  })
   return validateAveragePrice({
     data: response?.data,
     avgPriceMins,
     symbol,
   })
+}
+
+async function resolvePriceEvidenceForFilter({
+  symbol,
+  filter,
+  referencePrice,
+  averagePrices,
+  request,
+  now,
+}) {
+  if (referencePrice) {
+    return referencePrice
+  }
+  if (!averagePrices.has(filter.avgPriceMins)) {
+    const evidence = await readAveragePrice({
+      symbol,
+      avgPriceMins: filter.avgPriceMins,
+      request,
+      now,
+    })
+    averagePrices.set(filter.avgPriceMins, evidence)
+  }
+  return averagePrices.get(filter.avgPriceMins)
+}
+
+function createFilterPriceBounds({ filter, evidence }) {
+  return {
+    minPrice: multiplyDecimal({
+      left: evidence.price,
+      right: filter.lowerMultiplier,
+    }),
+    maxPrice: multiplyDecimal({
+      left: evidence.price,
+      right: filter.upperMultiplier,
+    }),
+    observedAt: evidence.observedAt,
+    source: evidence.source,
+  }
 }
 
 function combineBounds({ bounds }) {
@@ -196,51 +261,36 @@ export async function resolveDynamicOrderPriceBounds({
   if (filters.length === 0) {
     return Object.freeze({ status: "NOT_APPLICABLE" })
   }
-
   const referencePrice = await readReferencePrice({
     symbol,
     request,
   })
   const averagePrices = new Map()
-  const bounds = []
-  const observedAt = []
-  const sources = new Set()
-
+  const filterBounds = []
   for (const filter of filters) {
-    let priceEvidence = referencePrice
-    if (!priceEvidence) {
-      if (!averagePrices.has(filter.avgPriceMins)) {
-        averagePrices.set(filter.avgPriceMins, await readAveragePrice({
-          symbol,
-          avgPriceMins: filter.avgPriceMins,
-          request,
-          now,
-        }))
-      }
-      priceEvidence = averagePrices.get(filter.avgPriceMins)
-    }
-    const lower = multiplyDecimal({
-      left: priceEvidence.price,
-      right: filter.lowerMultiplier,
+    const evidence = await resolvePriceEvidenceForFilter({
+      symbol,
+      filter,
+      referencePrice,
+      averagePrices,
+      request,
+      now,
     })
-    const upper = multiplyDecimal({
-      left: priceEvidence.price,
-      right: filter.upperMultiplier,
-    })
-    bounds.push({
-      minPrice: lower,
-      maxPrice: upper,
-    })
-    observedAt.push(priceEvidence.observedAt)
-    sources.add(priceEvidence.source)
+    filterBounds.push(createFilterPriceBounds({
+      filter,
+      evidence,
+    }))
   }
-
-  const combined = combineBounds({ bounds })
+  const combined = combineBounds({
+    bounds: filterBounds,
+  })
+  const observedAt = Math.min(...filterBounds.map((bound) => bound.observedAt))
+  const sources = new Set(filterBounds.map((bound) => bound.source))
   return Object.freeze({
     status: "SUPPORTED",
     side,
     ...combined,
-    observedAt: Math.min(...observedAt),
+    observedAt,
     source: sources.size === 1 ? [...sources][0] : "MIXED_REFERENCE_DATA",
   })
 }
