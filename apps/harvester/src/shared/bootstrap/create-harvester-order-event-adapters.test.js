@@ -69,7 +69,7 @@ test("binds order-status capabilities to the owning strategy adapter", () => {
       updateTradingAccounting: async () => ({ ok: true }),
       updateAggressiveTradingAccounting: async () => ({ ok: true }),
       updateLegacyPositionReducerAccounting: async () => ({ ok: true }),
-      handleStrategyOrderStatus: handleLegacyStatus,
+      handleLegacyPositionReducerOrderStatus: handleLegacyStatus,
     },
     recordBuyExecutionFill: () => {},
     recordSellExecutionFill: () => {},
