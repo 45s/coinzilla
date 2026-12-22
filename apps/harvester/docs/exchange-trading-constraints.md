@@ -17,7 +17,7 @@ This document describes the current Spot LIMIT / LIMIT_MAKER boundary. It does n
 4. Filters explicitly irrelevant to the currently supported order types may be excluded by the adapter. The exclusion list must be justified by the actual order types Harvester can submit and covered by adapter tests.
 5. An absent filter is not the same as an active but unvalidated filter. An empty array means the adapter inspected all required metadata sources and found no applicable unvalidated constraints.
 6. If an authoritative metadata source cannot be retrieved or is malformed, the adapter returns failure. It must not return apparently complete metadata.
-7. LPR requests fresh normalized bounds from the optional broker `getOrderPriceBounds({ symbol, side })` operation for every SELL when the broker exposes it, so a dynamic constraint added after startup is still detected. If metadata advertises `DYNAMIC_PRICE_BAND` but the operation is absent, or current bounds are unsupported, malformed or unavailable, LPR defers before durable intent/reservation and broker mutation.
+7. LPR requests fresh normalized bounds from the optional broker `getOrderPriceBounds({ symbol, side })` operation for every SELL when the broker exposes it, so a dynamic constraint added after startup is still detected. If metadata advertises `DYNAMIC_PRICE_BAND` but the operation is absent, or current bounds are unsupported, malformed or unavailable, LPR defers before durable intent/reservation and broker mutation. The provider registry must preserve every optional BrokerPort method actually supplied by the adapter; an implemented capability must not disappear when the provider is registered, and an unsupported optional method remains absent.
 
 ## Current Binance mapping
 
