@@ -420,7 +420,7 @@ test("completes deferred SELL recalculation only after terminal order reconcilia
   const order = makeOrder({
     clientOrderId: "sell-terminal-1",
     side: "SELL",
-    status: "CANCELED",
+    status: "FILLED",
     price: "12.3",
     quantity: "55",
   })
@@ -434,6 +434,8 @@ test("completes deferred SELL recalculation only after terminal order reconcilia
 
   assert.equal(result.ok, true, "A reconciled terminal SELL must release its deferred replacement intent.")
   assert.equal(result.data.recoverySellRecalculationScheduled, true)
+  assert.equal(result.data.terminalFillHistoryReconciled, true,
+    "The deferred terminal SELL result must retain explicit reconciliation evidence.")
   assert.equal(state.replacementIntents.has("ADAUSDT"), false,
     "The replacement intent must be removed only after terminal reconciliation.")
   assert.equal(

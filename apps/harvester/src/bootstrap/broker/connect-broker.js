@@ -5,7 +5,7 @@ import {
   mapBrokerConnectedData,
   mapBrokerConnectionFailedData,
 } from "../../application/events/lifecycle-event-dtos.js"
-import { resolveBinanceProviderIdentity } from "../../domain/provider-identity.js"
+import { resolveBinanceProviderIdentity } from "../providers/resolve-binance-provider-identity.js"
 
 function logSystem({ logger, ...data }) {
   const write = typeof logger?.system === "function" ? logger.system : logger?.info

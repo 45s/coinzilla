@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import {
   ProviderIdentityConfigError,
   resolveBinanceProviderIdentity,
-} from "./provider-identity.js"
+} from "./resolve-binance-provider-identity.js"
 
 const testCase = (...args) => test(`[provider-identity.test.js] ${args[0]}`, ...args.slice(1))
 

@@ -29,6 +29,19 @@ The supplied 2026-12-16 terminal output still omitted the canonical execution ID
 
 The scope is Harvester-only. The per-market `market.data-health` operator check summarizes existing route, accepted-price, required-book and volatility readiness evidence. It introduces no shared Entities contract, Broker API change, provider adapter change, or new trading gate. The underlying existing checks remain authoritative and market-local. See [startup readiness diagnostics](docs/architecture/startup-readiness.md#harvester-owned-market-data-health-summary).
 
+## Repository DDD architecture audit — [#2243](https://github.com/45s/coinzilla/issues/2243)
+
+**Status: IN PROGRESS.** The audit's Harvester-owned findings are being implemented in
+[PR #2245](https://github.com/45s/coinzilla/pull/2245): strategy-owned order-status
+dispatch (including no Aggressive-to-Conservative fallthrough), strategy-owned LPR
+diagnostics/rejection handling, Bootstrap-owned Binance identity resolution, and
+domain services for recovered-account order and balance reconciliation. Related
+owner-scoped enforcement work is tracked in [Brokers PR #2244](https://github.com/45s/coinzilla/pull/2244),
+[Database PR #2246](https://github.com/45s/coinzilla/pull/2246), and
+[repository cycle-gate PR #2247](https://github.com/45s/coinzilla/pull/2247).
+Keep the audit open until all exact-head required workflows pass and each PR is
+reviewed; no LIVE/TESTNET exchange writes are part of this work.
+
 ## Current priorities
 
 ### P1 — LPR explicit external-order IGNORE and decision tracing (issue #2220)

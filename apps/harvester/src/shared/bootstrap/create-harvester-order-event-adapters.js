@@ -1,7 +1,10 @@
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createConservativeOrderEventAdapter } from "../../strategies/coin-grabber/conservative/index.js"
 import { createAggressiveOrderEventAdapter } from "../../strategies/coin-grabber/aggressive/index.js"
-import { createLegacyPositionReducerOrderEventAdapter } from "../../strategies/legacy-position-reducer/index.js"
+import {
+  createLegacyPositionReducerOrderEventAdapter,
+  handleLegacyPositionReducerOrderStatus,
+} from "../../strategies/legacy-position-reducer/index.js"
 
 export function createHarvesterOrderEventAdapters({
   state,
@@ -15,6 +18,7 @@ export function createHarvesterOrderEventAdapters({
     updateTradingAccounting: dependencies.updateTradingAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
+    dependencies,
   })
   const aggressive = createAggressiveOrderEventAdapter({
     updateAggressiveTradingAccounting: dependencies.updateAggressiveTradingAccounting,
@@ -24,11 +28,15 @@ export function createHarvesterOrderEventAdapters({
     recordBuyExecutionFill,
     recordSellExecutionFill,
   })
-  const legacyPositionReducer = createLegacyPositionReducerOrderEventAdapter({
-    updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,
-    recordSellExecutionFill,
-    reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder ?? dependencies.reconcileLegacyPositionReducerMixedSell,
-    latchLegacyPositionReducerStop,
+  const legacyPositionReducer = Object.freeze({
+    ...createLegacyPositionReducerOrderEventAdapter({
+      updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,
+      recordSellExecutionFill,
+      reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder ?? dependencies.reconcileLegacyPositionReducerMixedSell,
+      latchLegacyPositionReducerStop,
+    }),
+    handleOrderStatus: dependencies.handleLegacyPositionReducerOrderStatus ??
+      handleLegacyPositionReducerOrderStatus,
   })
   return Object.freeze({
     defaultOrderEventAdapter: conservative,

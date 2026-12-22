@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { createLprOrderTraceLogger } from "../../../application/logging/create-lpr-order-trace-logger.js"
+import { createLprOrderTraceLogger } from "../application/logging/create-lpr-order-trace-logger.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
@@ -7,6 +7,8 @@ import {
 } from "../domain/transition-error.js"
 import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
 import { resolveLegacyPositionReducerSellPriceBounds } from "./resolve-sell-order-price-bounds.js"
+import { createLegacyPositionReducerBrokerExecutionDiagnostic } from "./create-broker-execution-diagnostic.js"
+import { createLegacyPositionReducerSubmissionRejectionHandler } from "./create-submission-rejection-handler.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
   logger?.warn?.({
@@ -513,8 +515,11 @@ function createLegacyPositionReducerExecutor({
   })
   return makeExecuteStrategyDecision({
     broker,
-    logger: diagnosticLogger,
-    debugLprSellOrder: debugLprSellOrder === true,
+    onExecutionDiagnostic: createLegacyPositionReducerBrokerExecutionDiagnostic({
+      logger: diagnosticLogger,
+      enabled: debugLprSellOrder === true,
+    }),
+    onSubmissionRejection: createLegacyPositionReducerSubmissionRejectionHandler(),
     ...executionCallbacks,
     onPendingOrder: createPendingOrderCallback({
       executionCallbacks,
@@ -875,6 +880,21 @@ async function resolveSubmissionAction({
       action: priceResolution.action ?? action,
     }
   }
+  const profitabilityFloor = action?.plan?.price ?? null
+  traceLprOrder({
+    logger,
+    stage: "sell_submission.deferred",
+    symbol: marketMetadata?.market?.symbol,
+    side: action?.side ?? "SELL",
+    status: "DEFERRED",
+    reasonCode: priceResolution.reasonCode,
+    decision: "WAIT",
+    reason: priceResolution.reasonCode,
+    profitabilityFloor,
+    price: profitabilityFloor,
+    minPrice: priceResolution.bounds?.minPrice ?? null,
+    maxPrice: priceResolution.bounds?.maxPrice ?? null,
+  })
   return {
     deferredResult: toResult({
       data: {

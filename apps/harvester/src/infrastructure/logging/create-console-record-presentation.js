@@ -107,6 +107,54 @@ function summarizeCataloguedFailure({ data } = {}) {
   }
 }
 
+function readLprSellWaitToken({ value, pattern, maxLength } = {}) {
+  if (typeof value !== "string" || value.length > maxLength || !pattern.test(value)) {
+    return null
+  }
+  return value
+}
+
+function readLprSellWaitPrice(value) {
+  return readLprSellWaitToken({
+    value,
+    pattern: /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/,
+    maxLength: 16,
+  })
+}
+
+function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
+  if (
+    message !== "LPR_ORDER_TRACE reservation.sell_submission.deferred"
+    || data.side !== "SELL"
+    || data.status !== "DEFERRED"
+  ) {
+    return null
+  }
+  const symbol = readLprSellWaitToken({
+    value: data.symbol,
+    pattern: /^[A-Z0-9]{2,16}$/,
+    maxLength: 16,
+  })
+  const reasonCode = readLprSellWaitToken({
+    value: data.reasonCode,
+    pattern: /^[A-Z0-9_]{1,48}$/,
+    maxLength: 48,
+  })
+  if (!symbol || !reasonCode) {
+    return null
+  }
+  const floor = readLprSellWaitPrice(data.profitabilityFloor) ?? "unavailable"
+  const minPrice = readLprSellWaitPrice(data.minPrice)
+  const maxPrice = readLprSellWaitPrice(data.maxPrice)
+  const brokerBounds = minPrice && maxPrice
+    ? `broker=[${minPrice},${maxPrice}]`
+    : "broker bounds unavailable"
+  return {
+    message: `LPR SELL WAIT ${symbol}: ${reasonCode}; floor=${floor}; ${brokerBounds}`,
+    details: {},
+  }
+}
+
 function summarizeConsoleData({ data, shutdownPresentation } = {}) {
   if (shutdownPresentation) {
     return {
@@ -135,6 +183,13 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
       message: `recovery SELL cancellation requested: ${data.symbol}, reason ${data.reason}`,
       details: {},
     }
+  }
+  const lprSellPriceBoundsWait = summarizeLprSellPriceBoundsWait({
+    data,
+    message,
+  })
+  if (lprSellPriceBoundsWait) {
+    return lprSellPriceBoundsWait
   }
   const cataloguedFailure = summarizeCataloguedFailure({ data })
   if (cataloguedFailure) {

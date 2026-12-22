@@ -975,7 +975,13 @@ export function completeDeferredLegacyPositionReducerSellRecalculation({ depende
     return null
   }
   state.replacementIntents.delete(symbol)
-  return scheduleLegacyPositionReducerSellRecalculation({ order })
+  const recalculation = scheduleLegacyPositionReducerSellRecalculation({ order })
+  return toResult({
+    data: {
+      ...recalculation.data,
+      terminalFillHistoryReconciled: true,
+    },
+  })
 }
 
 /**

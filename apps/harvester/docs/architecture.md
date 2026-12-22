@@ -624,6 +624,40 @@ The Binance adapter prefers the broker's canonical order-placement operation
 so the application receives a `CanonicalOrder` acknowledgement rather than a
 raw exchange response.
 
+The shared executor exposes strategy-specific behavior only through
+capabilities. `onExecutionDiagnostic` reports neutral lifecycle facts; the
+Legacy Position Reducer owns its diagnostic filtering and `LPR_ORDER_TRACE`
+classification under `src/strategies/legacy-position-reducer`.
+`onSubmissionRejection` lets a strategy interpret a durably classified
+submission failure after its own cleanup policy has run. The Legacy Position
+Reducer's definite SELL filter-rejection result is implemented by its own
+submission-rejection handler. The generic executor does not inspect strategy
+IDs, environment flags, or strategy-specific decision shapes. Order-status transitions resolve the registered strategy adapter and
+delegate only to that adapter's `handleOrderStatus` capability. Conservative
+BUY/SELL lifecycle policy lives in
+`src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js`.
+The LPR handler is attached only to the LPR adapter. Aggressive intentionally
+has no Conservative status fallback: an absent status capability is an explicit
+no-op. Shared event orchestration never selects another strategy's lifecycle,
+so Aggressive terminal SELL events cannot mutate Conservative recovery-cycle
+state.
+
+Provider identity defaults are composition configuration, not Harvester domain
+policy. Legacy single-Binance identity resolution lives under
+`src/bootstrap/providers`; domain modules consume the resolved provider
+identity without embedding Binance defaults.
+
+Recovered-account reconciliation delegates exact order commitment,
+exchange open-order inspection, and locked-balance validation to
+`src/domain/recovery/recovered-order-audit.js`. Account snapshot parity,
+Portfolio deltas, commission-asset identity, and historical third-asset
+commission valuation are owned by
+`src/domain/recovery/recovered-account-balance-audit.js`. Shared exact decimal
+validation and aggregation live in
+`src/domain/recovery/recovered-audit-decimals.js`. The use case retains recovery
+orchestration, preflight validation, and result assembly. The domain services
+preserve exact decimal-string accounting and durable baseline ordering.
+
 ## In-process Conservative trading engine
 
 `makeConservativeTradingEngine` receives a broker-independent strategy policy
