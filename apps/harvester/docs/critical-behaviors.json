@@ -548,6 +548,11 @@
           "path": "src/shared/bootstrap/create-harvester-order-event-adapters.test.js",
           "name": "binds the public LPR order-status handler by default to only the LPR adapter",
           "kind": "normal"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js",
+          "name": "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
