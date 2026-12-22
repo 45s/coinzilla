@@ -7,6 +7,7 @@ const SAFE_SIMULATION_METHODS = new Set([
   "getPrices",
   "getCandles",
   "getSymbolFilters",
+  "getOrderPriceBounds",
   "getAccountSnapshot",
   "getOpenOrders",
   "getOrder",
