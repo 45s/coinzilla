@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { createLprOrderTraceLogger } from "../../../application/logging/create-lpr-order-trace-logger.js"
+import { createLprOrderTraceLogger } from "../application/logging/create-lpr-order-trace-logger.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
