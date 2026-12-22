@@ -47,15 +47,12 @@
               <option [value]="marketSymbol">{{marketSymbol}}</option>
             }
           </select>
-          <div class="market-favorites" aria-label="Favorite markets">
-            @for (marketSymbol of filteredSymbols(); track marketSymbol) {
-              <button type="button" class="favorite-star" [class.active]="isFavorite(marketSymbol)"
-                [attr.aria-label]="(isFavorite(marketSymbol) ? 'Remove ' : 'Add ') + marketSymbol + ' favorite'"
-                [attr.aria-pressed]="isFavorite(marketSymbol)" (click)="toggleFavorite(marketSymbol)">
-                {{isFavorite(marketSymbol) ? '★' : '☆'}} {{marketSymbol}}
-              </button>
-            }
-          </div>
+          <button type="button" class="favorite-star" [class.active]="isFavorite(symbol())"
+            [disabled]="!availableSymbols().includes(symbol())"
+            [attr.aria-label]="(isFavorite(symbol()) ? 'Remove ' : 'Add ') + symbol() + ' favorite'"
+            [attr.aria-pressed]="isFavorite(symbol())" (click)="toggleFavorite(symbol())">
+            {{isFavorite(symbol()) ? '★' : '☆'}} Favorite selected market
+          </button>
         </div>
         @if (!availableSymbols().length) {
           <span class="market-empty" role="status">{{loading() ? 'Loading the live Bitunix Futures market catalog…' : 'No verified markets are available. Refresh the workspace to retry.'}}</span>
