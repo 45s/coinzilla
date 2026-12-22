@@ -420,7 +420,7 @@ test("completes deferred SELL recalculation only after terminal order reconcilia
   const order = makeOrder({
     clientOrderId: "sell-terminal-1",
     side: "SELL",
-    status: "CANCELED",
+    status: "FILLED",
     price: "12.3",
     quantity: "55",
   })
