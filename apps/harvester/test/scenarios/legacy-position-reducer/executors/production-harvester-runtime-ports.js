@@ -677,6 +677,7 @@ function createScenarioBrokerReadMethods({
   marketMetadata,
   priceState,
   now,
+  calls,
 }) {
   return {
     getAccountSnapshot: async () => ({
@@ -835,6 +836,7 @@ function createScenarioBrokerInstance({
       marketMetadata,
       priceState,
       now,
+      calls,
     }),
     ...createScenarioBrokerIdentityPorts({ providerIdentity }),
     submitSimulatedOrder: createScenarioPlaceOrder({
