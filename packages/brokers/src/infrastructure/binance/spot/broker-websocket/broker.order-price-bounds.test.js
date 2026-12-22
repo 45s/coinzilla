@@ -138,4 +138,6 @@ test("getOrderPriceBounds fails closed when authoritative reference data cannot 
   assert.equal(result.errors[0].name, "BinanceSpotOrderPriceBoundsResolutionError")
   assert.equal(result.errors[0].code, "ORDER_PRICE_BOUNDS_UNAVAILABLE")
   assert.equal(result.errors[0].context.symbol, "ADAUSDT")
+  assert.equal(result.errors[0].context.causeName, "TypeError")
+  assert.ok(result.errors[0].cause instanceof TypeError)
 })
