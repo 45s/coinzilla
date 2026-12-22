@@ -31,9 +31,11 @@ The existing `DEBUG_LPR_SELL_ORDER` environment setting controls terminal visibi
 - When dynamic SELL price-bound preflight defers an otherwise eligible recovery SELL, emit the compact
   `reservation.sell_submission.deferred` trace before returning. It must include the market, SELL side,
   `DEFERRED` status, stable `reasonCode`, profitability floor, and available normalized min/max bounds.
-  The terminal projection must show one concise `LPR SELL WAIT` line with the symbol, stable reason,
-  profitability floor, and broker interval. It must not change eligibility, lower the profitability floor,
-  create a durable intent, reserve the cycle, or call the broker.
+  With `DEBUG_LPR_SELL_ORDER=enabled`, the terminal projection must show one concise
+  `LPR SELL WAIT` line with the symbol, stable reason, profitability floor, and broker interval.
+  With the flag disabled, assert the same sanitized trace remains in DEBUG session diagnostics.
+  It must not change eligibility, lower the profitability floor, create a durable intent, reserve the
+  cycle, or call the broker.
 - Policy failures retain a component-specific error name/code plus the original cause identity/message/stack
   when safe. Decision records use stable outcomes and reason codes rather than free-form explanations.
   Missing normalized BUY/SELL trading-rule collections fail with component-specific errors instead of

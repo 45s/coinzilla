@@ -464,13 +464,14 @@ A cursor version must never advance after incomplete pages, provider errors, map
 
 ## Legacy Position Reducer decision trace
 
-LPR emits bounded `LPR_ORDER_TRACE` records at DEBUG for every market
+LPR emits bounded `LPR_ORDER_TRACE` records for every market
 evaluation and the order-decision/submission lifecycle. These include policy
 NO_ACTION/WAIT/BLOCK reasons, account-wide authorization outcomes, shared
 submission-gate deferrals, durable intent/reservation boundaries, broker
-outcomes and safe order lifecycle correlation. LPR trace emission does not
-require `DEBUG_LPR_SELL_ORDER`; that legacy flag no longer suppresses the
-diagnostics. Records are sanitized and failure-isolated, and DEBUG output is
-written to the session diagnostic files rather than promoted to WARN or INFO.
-The traces are evidence for diagnosis only and never authorize, block, or
-otherwise influence trading.
+outcomes and safe order lifecycle correlation. Records are sanitized and
+failure-isolated. By default, traces are DEBUG and are written to the session
+diagnostic files. Setting `DEBUG_LPR_SELL_ORDER=enabled` promotes only these
+LPR trace records to WARN for terminal visibility; it does not enable or
+suppress trace emission, and it never changes trading behavior. Unrelated
+application records retain their original severity. The traces are evidence
+for diagnosis only and never authorize, block, or otherwise influence trading.
