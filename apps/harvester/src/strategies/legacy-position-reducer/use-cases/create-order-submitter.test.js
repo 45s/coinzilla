@@ -1475,7 +1475,10 @@ test("defers an LPR SELL before durable reservation when no profitable price int
   action.plan.price = "1.990"
   const dynamicMarketMetadata = {
     ...marketMetadata,
-    unvalidatedConstraints: [{ type: "DYNAMIC_PRICE_BAND", scope: "SYMBOL" }],
+    unvalidatedConstraints: [{
+      type: "DYNAMIC_PRICE_BAND",
+      scope: "SYMBOL",
+    }],
   }
 
   const result = await submit({
