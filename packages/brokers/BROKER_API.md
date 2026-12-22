@@ -168,6 +168,16 @@ These methods remain present on all provider facades for existing consumers. The
 | `createOrder(input)` | Legacy Spot-shaped `Order` placement facade. Binance supports it behind safety gates; Bitunix Spot implements LIMIT base `quantity` and MARKET quote `quoteQuantity` behind explicit opt-in; Bitunix Futures reports unsupported. Use `createFuturesOrder()` with explicit Futures semantics. |
 | `getSymbolFilters({ symbol })` | Raw provider metadata retained for existing infrastructure adapters. It is not a normalized `TradingRules` value and is not part of the canonical method catalog. |
 
+## Dynamic order-price bounds
+
+The optional `getOrderPriceBounds({ symbol, side })` operation returns the broker's current normalized permitted price interval for the requested order side:
+
+- `{ status: "NOT_APPLICABLE" }` means the broker has authoritatively confirmed that no dynamic price interval applies to this market/order.
+- `{ status: "SUPPORTED", side, minPrice?, maxPrice?, observedAt, source }` provides exact decimal-string bounds derived from current authoritative reference-price evidence. Bounds are inclusive.
+- An unavailable, stale, malformed, unsupported or failed source must return a failed `BrokerOperationResult` with `BROKER_ERROR_CODES.ORDER_PRICE_BOUNDS_UNAVAILABLE`; it must not fabricate a bound or silently downgrade to a ticker value with different semantics.
+
+This operation is optional because providers without a documented dynamic price constraint need not implement it. Any consumer whose normalized market metadata advertises `DYNAMIC_PRICE_BAND` must fail closed before order mutation when this operation is absent or cannot provide authoritative bounds. Strategy/domain consumers use only the normalized interval and must not inspect provider filter names, wire fields, or error payloads. Provider registries and BrokerPort facades must forward this method whenever the selected adapter implements it; optional capability validation without facade forwarding is insufficient. If the adapter does not implement it, the registered facade must leave the method absent.
+
 ### Canonical Binance order-history query semantics
 
 `getCanonicalOrderHistory()` remains one bounded, symbol-scoped query; it does not paginate automatically.

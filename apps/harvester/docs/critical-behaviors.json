@@ -79,7 +79,8 @@
     "src/bootstrap/startup/create-harvester-startup-context.js",
     "src/ledger/infrastructure/resolve-required-ledger-stores.js",
     "src/ledger/application/ports/",
-    "src/ledger/infrastructure/"
+    "src/ledger/infrastructure/",
+    "src/application/providers/"
   ],
   "behaviors": [
     {
@@ -108,7 +109,10 @@
         "src/use-cases/submission-failure-handling.js",
         "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
         "src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
+        "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.js",
+        "src/domain/orders/sanitize-order-diagnostic.js",
+        "src/application/providers/provider-registry.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -386,6 +390,56 @@
           "path": "src/shared/application/create-submission-gate.test.js",
           "name": "passes strategy ownership to the per-market external-order submission gate",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.test.js",
+          "name": "raises the SELL price to the current permitted lower bound without weakening profitability",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.test.js",
+          "name": "caps an overly aggressive price at the permitted upper bound when profitability remains intact",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.test.js",
+          "name": "defers when no valid tick-aligned price exists inside the profitable interval",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "applies fresh normalized broker bounds before durable LPR SELL reservation and submission",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "defers an LPR SELL before durable reservation when no profitable price intersects current broker bounds",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
+          "name": "preserves normalized LPR dynamic price-bound decision evidence",
+          "kind": "normal"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
+          "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "src/application/providers/provider-registry.test.js",
+          "name": "forwards supported optional broker methods through the registered BrokerPort facade",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
+          "name": "leaves normalized dynamic price bounds absent when the provider does not implement the optional method",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
+          "name": "forwards normalized dynamic order-price bounds without provider parsing",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -6095,6 +6149,15 @@
       }
     },
     {
+      "path": "src/application/providers/provider-registry.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/account/create-account-snapshot-manager.js",
       "baseline": {
         "lines": 83.47,
@@ -9434,6 +9497,15 @@
         "lines": 89.2,
         "branches": 69.23,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {

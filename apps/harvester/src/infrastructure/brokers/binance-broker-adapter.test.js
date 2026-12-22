@@ -18,6 +18,7 @@ data: {} }
     getCanonicalOrder: async (input) => { calls.push(["getCanonicalOrder", input]); return result },
     getAccountSnapshot: async () => { calls.push(["getAccountSnapshot"]); return result },
     getSymbolFilters: async (input) => { calls.push(["getSymbolFilters", input]); return result },
+    getOrderPriceBounds: async (input) => { calls.push(["getOrderPriceBounds", input]); return result },
     getExchangeMarkets: async () => { calls.push(["getExchangeMarkets"]); return result },
     getPrices: async (input) => { calls.push(["getPrices", input]); return result },
     getCandles: async (input) => { calls.push(["getCandles", input]); return result },
@@ -517,4 +518,39 @@ test("preserves an explicitly unknown broker exception without provider-specific
     }),
     (error) => error === unknownError,
   )
+})
+
+
+test("leaves normalized dynamic price bounds absent when the provider does not implement the optional method", () => {
+  const { client } = createClient()
+  delete client.getOrderPriceBounds
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+
+  assert.equal(broker.getOrderPriceBounds, undefined)
+})
+
+test("forwards normalized dynamic order-price bounds without provider parsing", async () => {
+  const { calls, client, result } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+
+  assert.equal(
+    await broker.getOrderPriceBounds({
+      symbol: "ADAUSDT",
+      side: "SELL",
+    }),
+    result,
+  )
+  assert.deepEqual(calls, [[
+    "getOrderPriceBounds",
+    {
+      symbol: "ADAUSDT",
+      side: "SELL",
+    },
+  ]])
 })

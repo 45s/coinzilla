@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { BROKER_METHODS, BROKER_COMPATIBILITY_METHODS } from "@coinzilla/brokers"
+import {
+  BROKER_METHODS,
+  BROKER_COMPATIBILITY_METHODS,
+  BROKER_OPTIONAL_METHODS,
+} from "@coinzilla/brokers"
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { createHsrBrokerBoundary } from "./create-hsr-broker-boundary.js"
 
@@ -11,6 +15,7 @@ const SAFE_METHODS = Object.freeze([
   "getPrices",
   "getCandles",
   "getSymbolFilters",
+  "getOrderPriceBounds",
   "getAccountSnapshot",
   "getOpenOrders",
   "getOrder",
@@ -34,6 +39,7 @@ const UNKNOWN_METHODS = Object.freeze([
 
 const ALL_BROKER_METHODS = Object.freeze([...new Set([
   ...BROKER_METHODS,
+  ...BROKER_OPTIONAL_METHODS,
   ...BROKER_COMPATIBILITY_METHODS,
   ...BROKER_PORT_METHODS,
   ...UNKNOWN_METHODS,
@@ -107,6 +113,32 @@ function createBroker({ calls }) {
   }
   return broker
 }
+
+test("HSR broker boundary leaves absent optional price-bound capability unavailable", () => {
+  const broker = createBroker({ calls: [] })
+  delete broker.getOrderPriceBounds
+  const boundary = createHsrBrokerBoundary({ broker })
+
+  assert.equal(boundary.broker.getOrderPriceBounds, undefined)
+})
+
+test("HSR broker boundary passes through normalized order price bounds as a read-only simulation operation", async () => {
+  const calls = []
+  const boundary = createHsrBrokerBoundary({
+    broker: createBroker({ calls }),
+  })
+
+  const result = await boundary.broker.getOrderPriceBounds({
+    symbol: "ADAUSDT",
+    side: "SELL",
+  })
+
+  assert.deepEqual(result, {
+    ok: true,
+    data: { accepted: true },
+  })
+  assert.deepEqual(calls, ["getOrderPriceBounds"])
+})
 
 test("HSR broker boundary blocks exchange mutations and unknown methods outside the explicit simulation broker contract", async () => {
   const calls = []

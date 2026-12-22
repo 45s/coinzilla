@@ -485,9 +485,10 @@ function assertScenarioRunSucceeded({
       output: result.output,
     })}`)
   assert.equal(result.output.passed, true,
-    `Scenario ${scenario.id} must satisfy its expected assertions. Failed assertions: ${JSON.stringify(
-      result.output.assertions.filter((assertion) => assertion.passed !== true),
-    )}`)
+    `Scenario ${scenario.id} must satisfy its expected assertions. Failure evidence: ${JSON.stringify({
+      assertions: result.output.assertions.filter((assertion) => assertion.passed !== true),
+      trace: result.output.trace,
+    })}`)
   assert.ok(result.output.assertions.length > 0,
     `Scenario ${scenario.id} must return its assertion evidence.`)
   assert.ok(result.output.assertions.every((assertion) =>

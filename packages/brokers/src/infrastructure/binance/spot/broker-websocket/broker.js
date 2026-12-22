@@ -14,6 +14,8 @@ import { NativeWebSocketTransport } from "./utils/transport.js"
 import { UserDataSession } from "../../../../application/user-data-session.js"
 import { createMyTradesParams, createOrderHistoryParams } from "./helpers/history-query-params.js"
 import { adaptSymbolFiltersResponse } from "./helpers/adapters/symbol-filters.js"
+import { resolveDynamicOrderPriceBounds } from "./helpers/order-price-bounds.js"
+import { BinanceSpotOrderPriceBoundsResolutionError } from "./errors/binance-spot-order-price-bounds-resolution-error.js"
 import { adaptCanonicalFills, createCanonicalFillMarket } from "./helpers/adapters/canonical-fills.js"
 import { normalizeBinanceId } from "../adapters/normalize-binance-id.js"
 import { adaptBookTickerMessage } from "./helpers/adapt-book-ticker.js"
@@ -367,7 +369,30 @@ function createOrderSubmissionFailureResult({
  *
  * @property {ReturnType<typeof createBinanceBrokerCapabilities>} capabilities - Immutable, instance-specific capability declaration.
  */
-export class BinanceWebSocketBroker {
+export async function resolveCurrentOrderPriceBounds({
+  symbol,
+  side,
+  tradingConnection,
+  now,
+}) {
+  if (typeof symbol !== "string" || !symbol.trim()) {
+    throw new TypeError("getOrderPriceBounds requires a non-empty symbol")
+  }
+  if (side !== "BUY" && side !== "SELL") {
+    throw new TypeError("getOrderPriceBounds side must be BUY or SELL")
+  }
+  const response = await tradingConnection.request("exchangeInfo", { symbol })
+  return resolveDynamicOrderPriceBounds({
+    symbol,
+    side,
+    exchangeInfo: response?.data,
+    request: ({ method, params }) => tradingConnection.request(method, params),
+    now,
+  })
+}
+
+
+class BinanceWebSocketBroker {
   /**
    * @param {{apiKey: string, apiSecret: string, websocketApiUrl?: string, websocketStreamsUrl?: string, reconnectDelay?: number, logger?: object}} [input]
    * @param {{apiClientFactory?: (config: BinanceWebSocketConfig) => BinanceWebSocketApiClient, marketClientFactory?: (config: BinanceWebSocketConfig, logger: object) => BinanceStreamsClient, setTimeoutFn?: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>, clearTimeoutFn?: (timer: ReturnType<typeof setTimeout>) => void, nowFn?: () => number, marketStreamStallTimeoutMs?: number, marketStreamRecoveryWindowMs?: number, marketStreamMaxRecoveryAttempts?: number, userDataRecoveryWarningThreshold?: number}} [dependencies]
@@ -987,6 +1012,37 @@ error })
     }
   }
 
+  /**
+   * Resolve current normalized side-specific order-price bounds immediately before submission.
+   * Provider metadata and live reference-price protocol details stay inside this adapter.
+   *
+   * @param {{symbol: string, side: "BUY"|"SELL"}} input
+   * @returns {Promise<BrokerResult<object>>}
+   */
+  async getOrderPriceBounds(input = {}) {
+    const { symbol, side } = input
+    try {
+      const data = await resolveCurrentOrderPriceBounds({
+        symbol,
+        side,
+        tradingConnection: this.tradingConnection,
+        now: this.now,
+      })
+      return toResult({ data })
+    } catch (error) {
+      const failure = new BinanceSpotOrderPriceBoundsResolutionError({
+        symbol,
+        side,
+        cause: error,
+      })
+      handleErr({
+        where: "BinanceWebSocketBroker.getOrderPriceBounds()",
+        error: failure,
+      })
+      return toResult({ errors: [failure] })
+    }
+  }
+
   /** @param {{symbol: string}} options @returns {Promise<BrokerResult<object>>} Symbol filters and market metadata. */
   async getSymbolFilters({ symbol }) {
     try {
@@ -1156,4 +1212,4 @@ error })
   }
 }
 
-export { BinanceWebSocketBroker as BinanceSdkBroker }
+export { BinanceWebSocketBroker, BinanceWebSocketBroker as BinanceSdkBroker }

@@ -321,6 +321,32 @@ test("preserves safe invalid numeric inputs so LPR validation failures are diagn
 })
 
 
+test("preserves normalized LPR dynamic price-bound decision evidence", () => {
+  const record = {
+    message: "LPR_ORDER_TRACE reservation.dynamic_price_bounds.result",
+    priceIncrement: "0.001",
+    dynamicPriceConstraintPresent: true,
+    resolvedPrice: "2.041",
+    bounds: {
+      status: "SUPPORTED",
+      side: "SELL",
+      minPrice: "2.041",
+      maxPrice: "2.050",
+      observedAt: 123,
+      source: "SIMULATED_REFERENCE_DATA",
+    },
+    explanation: "SELL price raised to the current permitted interval",
+  }
+
+  const sanitized = sanitizeOrderDiagnosticRecord(record)
+
+  assert.equal(sanitized.priceIncrement, "0.001")
+  assert.equal(sanitized.dynamicPriceConstraintPresent, true)
+  assert.equal(sanitized.resolvedPrice, "2.041")
+  assert.deepEqual(sanitized.bounds, record.bounds)
+  assert.equal(sanitized.explanation, record.explanation)
+})
+
 test("preserves exchange rules and active orders across repeated diagnostic sanitization", () => {
   const record = {
     message: "LPR_ORDER_TRACE sell_decision.input",

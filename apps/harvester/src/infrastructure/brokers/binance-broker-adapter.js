@@ -184,6 +184,12 @@ function createBrokerPort({ client, capabilities }) {
       onStatus,
     }),
   }
+  if (typeof client.getOrderPriceBounds === "function") {
+    broker.getOrderPriceBounds = ({ symbol, side }) => client.getOrderPriceBounds({
+      symbol,
+      side,
+    })
+  }
   return Object.freeze(broker)
 }
 

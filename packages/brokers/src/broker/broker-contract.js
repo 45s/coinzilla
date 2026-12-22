@@ -30,6 +30,7 @@
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} getPrices
  * @property {(input?: object) => Promise<BrokerOperationResult<unknown>>} getCandles
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} createCanonicalOrder
+ * @property {(input: {symbol: string, side: "BUY"|"SELL"}) => Promise<BrokerOperationResult<object>>} [getOrderPriceBounds]
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} cancelOrder
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} cancelAllOpenOrders
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} subscribeForPrices
@@ -64,6 +65,10 @@ export const BROKER_METHODS = Object.freeze([
  * Existing public methods retained for compatibility. These methods are not
  * aliases for canonical operations unless explicitly documented in BROKER_API.md.
  */
+export const BROKER_OPTIONAL_METHODS = Object.freeze([
+  "getOrderPriceBounds",
+])
+
 export const BROKER_COMPATIBILITY_METHODS = Object.freeze([
   "getAssets",
   "getOrder",
@@ -78,6 +83,7 @@ export const BROKER_COMPATIBILITY_METHODS = Object.freeze([
 export const BROKER_ERROR_CODES = Object.freeze({
   DEFINITE_EXCHANGE_FILTER_REJECTED: "DEFINITE_EXCHANGE_FILTER_REJECTED",
   POST_ONLY_WOULD_TAKE: "POST_ONLY_WOULD_TAKE",
+  ORDER_PRICE_BOUNDS_UNAVAILABLE: "ORDER_PRICE_BOUNDS_UNAVAILABLE",
 })
 
 export const BROKER_MUTATION_OUTCOMES = Object.freeze([
@@ -107,6 +113,12 @@ export function assertBrokerContract({ broker } = {}) {
   )
   if (missingMethods.length > 0) {
     throw new TypeError(`Broker implementation is missing required methods: ${missingMethods.join(", ")}`)
+  }
+  const invalidOptionalMethods = BROKER_OPTIONAL_METHODS.filter((method) =>
+    broker[method] !== undefined && typeof broker[method] !== "function",
+  )
+  if (invalidOptionalMethods.length > 0) {
+    throw new TypeError(`Broker implementation has invalid optional methods: ${invalidOptionalMethods.join(", ")}`)
   }
   return broker
 }

@@ -248,6 +248,21 @@ function createRuntimeScenarioMarketMetadata({ market, baseAsset, quoteAsset, in
     orderType: "LIMIT_MAKER",
     supportedOrderTypes: ["LIMIT_MAKER", "LIMIT"],
     source: "validated-scenario-market-metadata",
+    unvalidatedConstraints: input.dynamicPriceBoundsEnabled
+      ? [{
+          type: "DYNAMIC_PRICE_BAND",
+          scope: "SYMBOL",
+        }]
+      : [],
+    orderPriceBounds: input.dynamicPriceBoundsEnabled
+      ? {
+          status: "SUPPORTED",
+          minPrice: input.dynamicPriceMin,
+          maxPrice: input.dynamicPriceMax,
+          observedAt: 1,
+          source: "SIMULATED_REFERENCE_DATA",
+        }
+      : { status: "NOT_APPLICABLE" },
     tradingRules: new TradingRules({
       market,
       constraints: [
@@ -729,19 +744,31 @@ function createRuntimeScenarioBroker({
   rejectSellSubmission = false,
   rejectSellSubmissionOnce = false,
   throwSellSubmission = false,
+  orderPriceBounds,
 }) {
   const state = {
     submissionCallCount: 0,
     rejectedSellSubmissionCount: 0,
     submittedClientOrderIds: [],
+    priceBoundsCallCount: 0,
   }
   return {
     getSubmissionCallCount: () => state.submissionCallCount,
     getSubmittedClientOrderIds: () => [...state.submittedClientOrderIds],
+    getPriceBoundsCallCount: () => state.priceBoundsCallCount,
     broker: {
       providerInstanceId: "scenario-runner-simulation",
       providerType: "simulation",
       accountId: `scenario-${scenarioId}`,
+      getOrderPriceBounds: async ({ symbol, side }) => {
+        state.priceBoundsCallCount += 1
+        if (symbol !== market.symbol || side !== "SELL") {
+          return toResult({
+            error: new TypeError("Scenario broker received an unexpected order-price bounds request"),
+          })
+        }
+        return toResult({ data: orderPriceBounds })
+      },
       placeOrder: createRuntimeScenarioPlaceOrderHandler({
         state,
         market,
@@ -818,8 +845,13 @@ function createRuntimeScenarioSubmitter({
   scenarioId,
   filterRefreshCalls,
 }) {
-  return createLegacyPositionReducerOrderSubmitter({
+  const submissionTrace = []
+  const submitter = createLegacyPositionReducerOrderSubmitter({
     broker,
+    logger: {
+      warn: (entry) => submissionTrace.push(entry),
+    },
+    promoteLprSellOrderTraceToWarn: true,
     legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
       operationalStateStore,
@@ -848,6 +880,10 @@ function createRuntimeScenarioSubmitter({
       scenarioId,
     }),
   })
+  return {
+    submitter,
+    getSubmissionTrace: () => [...submissionTrace],
+  }
 }
 
 function createRuntimeScenarioSubmissionPort({
@@ -859,7 +895,7 @@ function createRuntimeScenarioSubmissionPort({
 }) {
   const filterRefreshCalls = []
   return {
-    submitter: createRuntimeScenarioSubmitter({
+    ...createRuntimeScenarioSubmitter({
       broker,
       workflow,
       stopWorkflow,
@@ -946,6 +982,26 @@ async function createRuntimeScenarioState({
   }
 }
 
+function createRuntimeScenarioBrokerForExecution({
+  scenarioId,
+  market,
+  baseAsset,
+  quoteAsset,
+  marketMetadata,
+}) {
+  return createRuntimeScenarioBroker({
+    market,
+    baseAsset,
+    quoteAsset,
+    scenarioId,
+    orderPriceBounds: marketMetadata.orderPriceBounds,
+    rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
+    rejectSellSubmissionOnce: scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
+    throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
+      scenarioId === "RS-007-001",
+  })
+}
+
 async function createRuntimeScenarioExecutionPorts({
   scenarioId,
   market,
@@ -964,15 +1020,13 @@ async function createRuntimeScenarioExecutionPorts({
     broker,
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
-  } = createRuntimeScenarioBroker({
+    getPriceBoundsCallCount,
+  } = createRuntimeScenarioBrokerForExecution({
+    scenarioId,
     market,
     baseAsset,
     quoteAsset,
-    scenarioId,
-    rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
-    rejectSellSubmissionOnce: scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
-    throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
-      scenarioId === "RS-007-001",
+    marketMetadata,
   })
   const submissionPort = createRuntimeScenarioSubmissionPort({
     broker,
@@ -1001,7 +1055,9 @@ async function createRuntimeScenarioExecutionPorts({
     dispatch,
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
+    getPriceBoundsCallCount,
     getFilterRefreshCalls: submissionPort.getFilterRefreshCalls,
+    getSubmissionTrace: submissionPort.getSubmissionTrace,
   }
 }
 
@@ -1660,6 +1716,20 @@ function toScenarioOrder({ order }) {
   }
 }
 
+function createRuntimeScenarioSubmittedAction({ submittedAction }) {
+  if (!submittedAction) {
+    return null
+  }
+  return {
+    side: submittedAction.side,
+    purpose: submittedAction.purpose,
+    quantity: submittedAction.quantity,
+    price: submittedAction.price,
+    cycleId: submittedAction.cycleId,
+    positionId: submittedAction.positionId,
+  }
+}
+
 function createRuntimeScenarioOutput({
   runtime,
   data,
@@ -1669,14 +1739,7 @@ function createRuntimeScenarioOutput({
   stopAdmissionChecks = null,
   submissionRecovery = null,
 }) {
-  const action = submittedAction ? {
-    side: submittedAction.side,
-    purpose: submittedAction.purpose,
-    quantity: submittedAction.quantity,
-    price: submittedAction.price,
-    cycleId: submittedAction.cycleId,
-    positionId: submittedAction.positionId,
-  } : null
+  const action = createRuntimeScenarioSubmittedAction({ submittedAction })
   const submittedOrders = (data.submittedOrders ?? []).map((order) => toScenarioOrder({
     order,
   }))
@@ -1699,12 +1762,14 @@ function createRuntimeScenarioOutput({
     buyAdmissionBlocked: runtime.stopWorkflow.isBuyAdmissionBlocked(),
     sellAdmissionBlocked: runtime.stopWorkflow.isSellAdmissionBlocked(),
     brokerSubmissionCallCount: runtime.getSubmissionCallCount(),
+    priceBoundsCallCount: runtime.getPriceBoundsCallCount(),
     terminalSell,
     stopAdmissionChecks,
     submissionRecovery,
     filterRefreshCalls: runtime.getFilterRefreshCalls?.() ?? [],
     submittedOrders,
     reservedSellCycle,
+    submissionTrace: runtime.getSubmissionTrace?.() ?? [],
     simulationFacts: runtime.operationalStateStore.getRecords().map((fact) => ({
       factId: fact.factId,
       factType: fact.factType,
@@ -1809,6 +1874,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     reservationRetained: output.reservedSellCycle !== null,
     reservationReleased: output.reservedSellCycle === null,
     brokerSubmissionCallCount: output.brokerSubmissionCallCount,
+    priceBoundsCallCount: output.priceBoundsCallCount,
     stopFactAppended: output.stopFactAppended,
     buyAdmissionBlocked: output.terminalSell?.buyAdmissionBlocked ?? output.buyAdmissionBlocked,
     sellAdmissionBlocked: output.terminalSell?.sellAdmissionBlocked ?? output.sellAdmissionBlocked,
@@ -2754,6 +2820,16 @@ function createRuntimeScenarioStopAdmissionTraceStep({ output }) {
   }
 }
 
+function createRuntimeScenarioSubmissionTraceStep({ output }) {
+  return {
+    id: "submission-trace-1",
+    kind: "diagnostic",
+    label: "Capture complete LPR order-submission and dynamic price-bound decisions",
+    outputs: output.submissionTrace,
+    source: "createLegacyPositionReducerOrderSubmitter",
+  }
+}
+
 function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertions }) {
   const steps = [
     {
@@ -2801,6 +2877,9 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
   }
   if (output.stopAdmissionChecks) {
     steps.push(createRuntimeScenarioStopAdmissionTraceStep({ output }))
+  }
+  if (output.submissionTrace.length > 0) {
+    steps.push(createRuntimeScenarioSubmissionTraceStep({ output }))
   }
   steps.push({
     id: "assertions-1",

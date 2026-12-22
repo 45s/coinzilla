@@ -318,7 +318,23 @@ function createScenarioMarket({ input }) {
     tradingRules,
     orderType: "LIMIT_MAKER",
     supportedOrderTypes: Object.freeze(["LIMIT_MAKER", "LIMIT"]),
-    unvalidatedConstraints: Object.freeze([]),
+    unvalidatedConstraints: Object.freeze(input.dynamicPriceBoundsEnabled === true
+      ? [{
+          type: "DYNAMIC_PRICE_BAND",
+          scope: "SYMBOL",
+        }]
+      : []),
+    orderPriceBounds: Object.freeze(input.dynamicPriceBoundsEnabled === true
+      ? {
+          status: "SUPPORTED",
+          minPrice: input.dynamicPriceMin,
+          maxPrice: input.dynamicPriceMax,
+          observedAt: 1_800_000_000_000,
+          source: "SIMULATED_REFERENCE_DATA",
+        }
+      : {
+          status: "NOT_APPLICABLE",
+        }),
     source: "hsr-simulation",
   })
   return Object.freeze({
@@ -661,6 +677,7 @@ function createScenarioBrokerReadMethods({
   marketMetadata,
   priceState,
   now,
+  calls,
 }) {
   return {
     getAccountSnapshot: async () => ({
@@ -676,6 +693,19 @@ function createScenarioBrokerReadMethods({
       ok: true,
       data: marketMetadata,
     }),
+    getOrderPriceBounds: async ({ symbol, side }) => {
+      calls.push("getOrderPriceBounds")
+      if (symbol !== marketMetadata.market.symbol || side !== "SELL") {
+        return {
+          ok: false,
+          errors: [new TypeError("Scenario price bounds require the exact market and SELL side.")],
+        }
+      }
+      return {
+        ok: true,
+        data: marketMetadata.orderPriceBounds,
+      }
+    },
     getPrices: async ({ symbol }) => ({
       ok: true,
       data: {
@@ -806,6 +836,7 @@ function createScenarioBrokerInstance({
       marketMetadata,
       priceState,
       now,
+      calls,
     }),
     ...createScenarioBrokerIdentityPorts({ providerIdentity }),
     submitSimulatedOrder: createScenarioPlaceOrder({
@@ -950,6 +981,7 @@ function createScenarioBrokerResult({
   orderOwnershipReader,
   account,
   priceState,
+  calls,
 }) {
   return Object.freeze({
     broker: brokerBoundary.broker,
@@ -957,6 +989,7 @@ function createScenarioBrokerResult({
     submissions,
     orderOwnershipReader,
     brokerBoundaryTrace,
+    getPriceBoundsCallCount: () => calls.filter((call) => call === "getOrderPriceBounds").length,
     getBlockedBrokerOperations: brokerBoundary.getBlockedOperations,
     emitPrice: (...arguments_) => rawBroker.emitPrice(...arguments_),
     emitBookTicker: (...arguments_) => rawBroker.emitBookTicker(...arguments_),
@@ -1048,6 +1081,7 @@ function createScenarioRuntimeContext({
     emitBookTicker: brokerContext.emitBookTicker,
     emitUserDataEvent: brokerContext.emitUserDataEvent,
     brokerBoundaryTrace: brokerContext.brokerBoundaryTrace,
+    getPriceBoundsCallCount: brokerContext.getPriceBoundsCallCount,
     getBlockedBrokerOperations: brokerContext.getBlockedBrokerOperations,
     store,
     market: marketContext.market,

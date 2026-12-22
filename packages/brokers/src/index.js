@@ -13,6 +13,7 @@ export {
 export { BrokerUnsupportedOperationError } from "./broker/errors/broker-unsupported-operation-error.js"
 export {
   BROKER_METHODS,
+  BROKER_OPTIONAL_METHODS,
   BROKER_COMPATIBILITY_METHODS,
   BROKER_MUTATION_OUTCOMES,
   BROKER_ERROR_CODES,

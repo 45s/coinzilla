@@ -6,6 +6,7 @@ import {
   LegacyPositionReducerTransitionError,
 } from "../domain/transition-error.js"
 import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
+import { resolveLegacyPositionReducerSellPriceBounds } from "./resolve-sell-order-price-bounds.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
   logger?.warn?.({
@@ -814,8 +815,84 @@ async function executeLegacyPositionReducerSubmission({
   })
 }
 
+function getTracePriceIncrement({ marketMetadata }) {
+  const constraints = marketMetadata?.tradingRules?.constraints
+  if (!Array.isArray(constraints)) {
+    return null
+  }
+  const constraint = constraints.find(({ type }) => type === "PRICE_INCREMENT")
+  return constraint?.value?.amount ?? null
+}
+
+function hasDynamicPriceBand({ marketMetadata }) {
+  const constraints = marketMetadata?.unvalidatedConstraints
+  return Array.isArray(constraints) &&
+    constraints.some(({ type }) => type === "DYNAMIC_PRICE_BAND")
+}
+
+function createDynamicPriceBoundsTrace({ marketMetadata, action, priceResolution }) {
+  const metadata = marketMetadata ?? {}
+  const orderAction = action ?? {}
+  const resolution = priceResolution ?? {}
+  return {
+    stage: "dynamic_price_bounds.result",
+    symbol: metadata.market?.symbol,
+    side: orderAction.side ?? null,
+    originalPrice: orderAction.price ?? null,
+    profitabilityFloor: orderAction.plan?.price ?? null,
+    priceIncrement: getTracePriceIncrement({ marketMetadata: metadata }),
+    dynamicPriceConstraintPresent: hasDynamicPriceBand({ marketMetadata: metadata }),
+    resolvedPrice: resolution.action?.price ?? null,
+    bounds: resolution.bounds ?? null,
+    status: resolution.status,
+    reasonCode: resolution.reasonCode ?? null,
+    explanation: resolution.explanation ?? null,
+  }
+}
+
+async function resolveSubmissionAction({
+  broker,
+  marketMetadata,
+  action,
+  lifecycleDecision,
+  logger,
+}) {
+  const priceResolution = await resolveLegacyPositionReducerSellPriceBounds({
+    broker,
+    marketMetadata,
+    action,
+  })
+  traceLprOrder({
+    logger,
+    ...createDynamicPriceBoundsTrace({
+      marketMetadata,
+      action,
+      priceResolution,
+    }),
+  })
+  if (priceResolution.status !== "DEFERRED") {
+    return {
+      action: priceResolution.action ?? action,
+    }
+  }
+  return {
+    deferredResult: toResult({
+      data: {
+        submitted: false,
+        deferred: true,
+        reasonCode: priceResolution.reasonCode,
+        explanation: priceResolution.explanation,
+        decision: lifecycleDecision,
+        submittedOrders: [],
+        priceBounds: priceResolution.bounds ?? null,
+      },
+    }),
+  }
+}
+
 async function handleLegacyPositionReducerSubmission({
   execute,
+  broker,
   onSellReserved,
   logger,
   input,
@@ -836,12 +913,22 @@ async function handleLegacyPositionReducerSubmission({
       },
     })
   }
+  const submissionAction = await resolveSubmissionAction({
+    broker,
+    marketMetadata,
+    action,
+    lifecycleDecision,
+    logger,
+  })
+  if (submissionAction.deferredResult) {
+    return submissionAction.deferredResult
+  }
   try {
     return await executeLegacyPositionReducerSubmission({
       execute,
       onSellReserved,
       logger,
-      action,
+      action: submissionAction.action,
       marketMetadata,
       lifecycleDecision,
     })
@@ -856,9 +943,10 @@ async function handleLegacyPositionReducerSubmission({
   }
 }
 
-function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved, logger } = {}) {
+function createLegacyPositionReducerSubmissionHandler({ execute, broker, onSellReserved, logger } = {}) {
   return async (input = {}) => handleLegacyPositionReducerSubmission({
     execute,
+    broker,
     onSellReserved,
     logger,
     input,
@@ -915,6 +1003,7 @@ export function createLegacyPositionReducerOrderSubmitter({
   })
   return createLegacyPositionReducerSubmissionHandler({
     execute,
+    broker,
     onSellReserved,
     logger: traceLogger,
   })

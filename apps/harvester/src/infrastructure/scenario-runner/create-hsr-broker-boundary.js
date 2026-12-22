@@ -1,4 +1,5 @@
 import { SystemCustomError } from "@coinzilla/utils"
+import { BROKER_OPTIONAL_METHODS } from "@coinzilla/brokers"
 
 const SAFE_SIMULATION_METHODS = new Set([
   "connect",
@@ -7,6 +8,7 @@ const SAFE_SIMULATION_METHODS = new Set([
   "getPrices",
   "getCandles",
   "getSymbolFilters",
+  "getOrderPriceBounds",
   "getAccountSnapshot",
   "getOpenOrders",
   "getOrder",
@@ -19,6 +21,7 @@ const SAFE_SIMULATION_METHODS = new Set([
   "placeOrder",
   "cancelOrder",
 ])
+const OPTIONAL_SIMULATION_METHODS = new Set(BROKER_OPTIONAL_METHODS)
 const SAFE_BROKER_PROPERTIES = new Set([
   "simulationOnly",
   "providerInstanceId",
@@ -156,6 +159,20 @@ function createSimulatedBrokerOperation({ operation, broker, method, trace }) {
   }
 }
 
+function resolveSafeSimulationMethod({ property, broker, guardedBroker }) {
+  const operation = getOwnBrokerMethod({
+    broker,
+    method: property,
+  })
+  if (typeof operation !== "function") {
+    if (OPTIONAL_SIMULATION_METHODS.has(property)) {
+      return undefined
+    }
+    throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
+  }
+  return (...arguments_) => Reflect.apply(operation, guardedBroker, arguments_)
+}
+
 function resolveGuardedBrokerProperty({
   property,
   broker,
@@ -204,16 +221,11 @@ function resolveGuardedBrokerProperty({
       trace,
     })
   }
-  const operation = getOwnBrokerMethod({
+  return resolveSafeSimulationMethod({
+    property,
     broker,
-    method: property,
+    guardedBroker,
   })
-  if (typeof operation !== "function") {
-    throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
-  }
-  return (...arguments_) => {
-    return Reflect.apply(operation, guardedBroker, arguments_)
-  }
 }
 
 function createGuardedBroker({

@@ -46,6 +46,15 @@ function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
   }
 }
 
+function createNotApplicablePriceBoundsResult() {
+  return {
+    ok: true,
+    data: {
+      status: "NOT_APPLICABLE",
+    },
+  }
+}
+
 function createPostOnlyAdapterClient() {
   return {
     capabilities: createBinanceCapabilities(),
@@ -77,6 +86,7 @@ function createPostOnlyAdapterClient() {
     getSymbolFilters: async () => ({
       ok: true,
     }),
+    getOrderPriceBounds: async () => createNotApplicablePriceBoundsResult(),
     getExchangeMarkets: async () => ({
       ok: true,
       data: [],

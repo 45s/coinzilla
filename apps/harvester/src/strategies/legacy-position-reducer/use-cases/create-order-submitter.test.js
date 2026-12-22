@@ -1372,3 +1372,163 @@ test("keeps a definite LPR BUY filter rejection on STOP instead of SELL-cycle re
   assert.equal(filterRefreshCalls.length, 0, "A BUY filter rejection must not use the LPR SELL filter-refresh recovery path.")
   assert.equal(workflow.getActiveOrders().length, 0, "The definitely rejected BUY must not remain as a pending broker order.")
 })
+
+
+function createPricedSellAction({ price, floor }) {
+  const action = createAction({ side: "SELL" })
+  action.price = price
+  action.plan.price = floor
+  return action
+}
+
+function createDynamicSellTestAction() {
+  return createPricedSellAction({
+    price: "1.999",
+    floor: "1.990",
+  })
+}
+
+function createDynamicSellTestMarketMetadata() {
+  return {
+    ...marketMetadata,
+    unvalidatedConstraints: [{
+      type: "DYNAMIC_PRICE_BAND",
+      scope: "SYMBOL",
+    }],
+  }
+}
+
+function assertDynamicSellSubmission({
+  result,
+  action,
+  submittedOrder,
+  boundsCalls,
+  unresolved,
+}) {
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.data.submitted, true)
+  assert.equal(boundsCalls, 1)
+  assert.equal(submittedOrder.price, "2.005",
+    "The order must be raised into the current permitted interval without reducing the profitable floor.")
+  assert.equal(action.plan.price, "1.990",
+    "The strategy's original profitability floor must remain unchanged.")
+  assert.equal(unresolved.length, 0)
+}
+
+test("applies fresh normalized broker bounds before durable LPR SELL reservation and submission", async () => {
+  const sharedState = createSharedState()
+  const unresolved = []
+  let submittedOrder
+  let boundsCalls = 0
+  const broker = createBroker({
+    onPlaceOrder: ({ order }) => {
+      submittedOrder = order
+    },
+  })
+  broker.getOrderPriceBounds = async ({ symbol, side }) => {
+    boundsCalls += 1
+    assert.equal(symbol, market.symbol)
+    assert.equal(side, "SELL")
+    return {
+      ok: true,
+      data: {
+        status: "SUPPORTED",
+        minPrice: "2.005",
+        maxPrice: "2.020",
+        observedAt: 100,
+        source: "REFERENCE_PRICE",
+      },
+    }
+  }
+  const { submit } = createSubmitter({
+    sharedState,
+    broker,
+    unresolved,
+    onSellReserved: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+  const action = createDynamicSellTestAction()
+  const dynamicMarketMetadata = createDynamicSellTestMarketMetadata()
+
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+    },
+    action,
+    marketMetadata: dynamicMarketMetadata,
+  })
+
+  assertDynamicSellSubmission({
+    result,
+    action,
+    submittedOrder,
+    boundsCalls,
+    unresolved,
+  })
+})
+
+test("defers an LPR SELL before durable reservation when no profitable price intersects current broker bounds", async () => {
+  const sharedState = createSharedState()
+  const unresolved = []
+  let placeOrderCalls = 0
+  let reservationCalls = 0
+  const broker = createBroker({
+    onPlaceOrder: () => {
+      placeOrderCalls += 1
+    },
+  })
+  broker.getOrderPriceBounds = async () => ({
+    ok: true,
+    data: {
+      status: "SUPPORTED",
+      minPrice: "1.800",
+      maxPrice: "1.989",
+      observedAt: 100,
+      source: "REFERENCE_PRICE",
+    },
+  })
+  const { submit, durableFacts } = createSubmitter({
+    sharedState,
+    broker,
+    unresolved,
+    onSellReserved: async () => {
+      reservationCalls += 1
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+  })
+  const action = createPricedSellAction({
+    price: "1.999",
+    floor: "1.990",
+  })
+  const dynamicMarketMetadata = {
+    ...marketMetadata,
+    unvalidatedConstraints: [{
+      type: "DYNAMIC_PRICE_BAND",
+      scope: "SYMBOL",
+    }],
+  }
+
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+    },
+    action,
+    marketMetadata: dynamicMarketMetadata,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.equal(result.data.reasonCode, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
+  assert.equal(placeOrderCalls, 0)
+  assert.equal(reservationCalls, 0)
+  assert.equal(durableFacts.length, 0,
+    "A known no-intersection condition must not create a durable submission intent or consume the sole SELL reservation.")
+  assert.equal(unresolved.length, 0)
+})

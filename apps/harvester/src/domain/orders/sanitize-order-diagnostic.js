@@ -5,6 +5,7 @@ const MAX_ITEMS = 10
 
 const DECIMAL_FIELDS = new Set([
   "price", "quantity", "executedQuantity", "executedQuoteQuantity", "marketPrice", "timestamp", "sequence",
+  "priceIncrement", "resolvedPrice", "maxPrice", "observedAt", "originalPrice", "profitabilityFloor",
   "targetPrice", "currentPrice", "minPrice", "expectedQuote", "expectedProfit",
   "profit", "profitPercent", "notional", "spent", "quoteNetCashFlow", "averageBuyPrice",
   "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity",
@@ -20,11 +21,15 @@ const DECIMAL_FIELDS = new Set([
 
 const ENUM_FIELDS = new Set([
   "reason", "reasonCode", "code", "name", "outcome", "status", "side", "purpose",
-  "type", "stage", "decision", "kind", "branch",
+  "type", "stage", "decision", "kind", "branch", "source",
 ])
+
+const TEXT_FIELDS = new Set(["explanation"])
 
 const SCALAR_FIELDS = new Set([
   "message", "stage", "symbol", "marketId", "marketEventId", "side", "status", "type", "purpose",
+  "priceIncrement", "resolvedPrice", "dynamicPriceConstraintPresent", "maxPrice", "source", "explanation",
+  "originalPrice", "profitabilityFloor",
   "price", "quantity", "executedQuantity", "executedQuoteQuantity", "clientOrderId",
   "brokerOrderId", "orderId", "strategyId", "positionId", "cycleId", "outcome",
   "reason", "reasonCode", "code", "name", "ok", "durable", "submitted", "deferred",
@@ -54,6 +59,7 @@ const SCALAR_FIELDS = new Set([
 
 const OBJECT_FIELDS = {
   marketPrice: ["symbol", "price", "timestamp", "sequence", "source", "eventId"],
+  bounds: ["status", "side", "minPrice", "maxPrice", "observedAt", "source"],
   pairConfig: [
     "minProfit", "orderQuantity", "sellQuantity", "priceStepPercent", "investment",
     "makerPercent", "takerPercent", "keepQuantity", "externalOrdersPolicy",
@@ -182,6 +188,9 @@ function isSafeSymbol(value) {
 function isSafeDiagnosticString({ key, value, allowInvalidDecimal }) {
   if (key === "message") {
     return isSafeTraceMessage(value)
+  }
+  if (TEXT_FIELDS.has(key)) {
+    return isSafeDiagnosticText(value)
   }
   if (DECIMAL_FIELDS.has(key)) {
     return isSafeDecimal(value) ||

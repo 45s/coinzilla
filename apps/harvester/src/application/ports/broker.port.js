@@ -18,6 +18,10 @@ export const BROKER_PORT_METHODS = Object.freeze([
   "subscribeForUserData",
 ])
 
+export const BROKER_PORT_OPTIONAL_METHODS = Object.freeze([
+  "getOrderPriceBounds",
+])
+
 /**
  * Validate the structural application port at the composition boundary.
  * The application owns this contract; infrastructure supplies its implementation.
@@ -33,6 +37,12 @@ export function assertBrokerPort({ broker } = {}) {
 
   if (missing.length > 0) {
     throw new TypeError(`Harvester broker port is missing methods: ${missing.join(", ")}`)
+  }
+  const invalidOptionalMethods = BROKER_PORT_OPTIONAL_METHODS.filter((method) =>
+    broker[method] !== undefined && typeof broker[method] !== "function",
+  )
+  if (invalidOptionalMethods.length > 0) {
+    throw new TypeError(`Harvester broker port has invalid optional methods: ${invalidOptionalMethods.join(", ")}`)
   }
 
   return broker
