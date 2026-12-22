@@ -1839,3 +1839,35 @@ test("uses an explicit action clientOrderId for GC reservation correlation", asy
   assert.equal(execute.isCurrentProcessClientOrderId(clientOrderId), true,
     "The caller-supplied correlation ID must be registered as a current-process order ID.")
 })
+
+
+test("delegates confirmed LPR SELL filter rejection interpretation to the strategy capability", async () => {
+  const warnings = []
+  const ownership = {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-filter-rejection",
+    purpose: "RECOVERY_SELL",
+    cycleId: "lpr-cycle-filter-rejection",
+  }
+  const execute = createLprSellBrokerTraceExecutor({
+    warnings,
+    placeOrder: async () => ({
+      ok: false,
+      errors: [Object.assign(new Error("exchange filter rejected order"), {
+        code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      })],
+    }),
+    onSubmissionFailure: async () => ({
+      ok: true,
+      data: { removed: true, released: true },
+    }),
+  })
+  const result = await execute({
+    decision: createLprSellTraceDecision({ ownership }),
+    marketMetadata,
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.data.rejected, true)
+  assert.equal(result.data.reasonCode, "DEFINITE_EXCHANGE_FILTER_REJECTED")
+  assert.equal(result.data.clientOrderId, result.data.clientOrderId)
+})
