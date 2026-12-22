@@ -14,6 +14,7 @@ export const RUNTIME_FIXTURE = Object.freeze({
       "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
       "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
       "conservativeMinProfit", "rejectSide", "rejectStrategyId",
+      "dynamicPriceBoundsEnabled", "dynamicPriceMin", "dynamicPriceMax",
     ],
     additionalProperties: false,
 properties: Object.freeze({
@@ -144,6 +145,19 @@ properties: Object.freeze({
         type: "string",
         enum: ["NONE", "CG_coinGrabber", "RS_recoverySeller"],
       }),
+      dynamicPriceBoundsEnabled: Object.freeze({
+        type: "boolean",
+      }),
+      dynamicPriceMin: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
+      dynamicPriceMax: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
     }),
   }),
   input: Object.freeze({
@@ -180,6 +194,9 @@ properties: Object.freeze({
     conservativeMinProfit: 0.2,
     rejectSide: "NONE",
     rejectStrategyId: "NONE",
+    dynamicPriceBoundsEnabled: false,
+    dynamicPriceMin: "0.001",
+    dynamicPriceMax: "999999999",
   }),
 })
 
@@ -189,6 +206,9 @@ export const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
   investment: 10,
   baseBalanceFree: "50",
+  dynamicPriceBoundsEnabled: true,
+  dynamicPriceMin: "2.030",
+  dynamicPriceMax: "2.050",
 })
 
 export const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
