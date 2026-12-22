@@ -130,8 +130,16 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
   ) {
     return null
   }
-  const symbol = readLprSellWaitToken(data.symbol, /^[A-Z0-9]{2,16}$/, 16)
-  const reasonCode = readLprSellWaitToken(data.reasonCode, /^[A-Z0-9_]{1,48}$/, 48)
+  const symbol = readLprSellWaitToken({
+    value: data.symbol,
+    pattern: /^[A-Z0-9]{2,16}$/,
+    maxLength: 16,
+  })
+  const reasonCode = readLprSellWaitToken({
+    value: data.reasonCode,
+    pattern: /^[A-Z0-9_]{1,48}$/,
+    maxLength: 48,
+  })
   if (!symbol || !reasonCode) {
     return null
   }
