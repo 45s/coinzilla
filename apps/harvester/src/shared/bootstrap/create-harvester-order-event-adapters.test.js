@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../domain/strategy-ids.js"
+import { handleLegacyPositionReducerOrderStatus } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventAdapters } from "./create-harvester-order-event-adapters.js"
 
 test("composes isolated public order-event adapters for all strategy identities", async () => {
@@ -57,6 +58,31 @@ test("composes isolated public order-event adapters for all strategy identities"
   assert.deepEqual(calls, ["conservative", "aggressive", "legacy-position-reducer"])
 })
 
+
+test("binds the public LPR order-status handler by default to only the LPR adapter", () => {
+  const adapters = createHarvesterOrderEventAdapters({
+    state: {
+      completedRecoverySellSymbols: new Set(),
+      completedRecoverySellOrdersBySymbol: new Map(),
+    },
+    dependencies: {
+      updateTradingAccounting: async () => ({ ok: true }),
+      updateAggressiveTradingAccounting: async () => ({ ok: true }),
+      updateLegacyPositionReducerAccounting: async () => ({ ok: true }),
+    },
+    recordBuyExecutionFill: () => {},
+    recordSellExecutionFill: () => {},
+  })
+
+  assert.equal(
+    adapters.byStrategyId[StrategyId.LEGACY_POSITION_REDUCER].handleOrderStatus,
+    handleLegacyPositionReducerOrderStatus,
+  )
+  assert.equal(
+    adapters.byStrategyId[StrategyId.COIN_GRABBER_AGGRESSIVE].handleOrderStatus,
+    undefined,
+  )
+})
 
 test("binds order-status capabilities to the owning strategy adapter", () => {
   const handleLegacyStatus = async () => null

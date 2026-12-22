@@ -1,7 +1,10 @@
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createConservativeOrderEventAdapter } from "../../strategies/coin-grabber/conservative/index.js"
 import { createAggressiveOrderEventAdapter } from "../../strategies/coin-grabber/aggressive/index.js"
-import { createLegacyPositionReducerOrderEventAdapter } from "../../strategies/legacy-position-reducer/index.js"
+import {
+  createLegacyPositionReducerOrderEventAdapter,
+  handleLegacyPositionReducerOrderStatus,
+} from "../../strategies/legacy-position-reducer/index.js"
 
 export function createHarvesterOrderEventAdapters({
   state,
@@ -32,9 +35,8 @@ export function createHarvesterOrderEventAdapters({
       reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder ?? dependencies.reconcileLegacyPositionReducerMixedSell,
       latchLegacyPositionReducerStop,
     }),
-    ...(typeof dependencies.handleLegacyPositionReducerOrderStatus === "function"
-      ? { handleOrderStatus: dependencies.handleLegacyPositionReducerOrderStatus }
-      : {}),
+    handleOrderStatus: dependencies.handleLegacyPositionReducerOrderStatus ??
+      handleLegacyPositionReducerOrderStatus,
   })
   return Object.freeze({
     defaultOrderEventAdapter: conservative,

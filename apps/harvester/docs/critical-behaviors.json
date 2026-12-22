@@ -543,6 +543,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
           "name": "stages LPR SELL fills for terminal mixed-allocation reconciliation",
           "kind": "normal"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-order-event-adapters.test.js",
+          "name": "binds the public LPR order-status handler by default to only the LPR adapter",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
