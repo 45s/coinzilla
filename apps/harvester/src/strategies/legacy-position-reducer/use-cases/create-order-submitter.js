@@ -815,6 +815,30 @@ async function executeLegacyPositionReducerSubmission({
   })
 }
 
+function createDynamicPriceBoundsTrace({ marketMetadata, action, priceResolution }) {
+  const constraints = marketMetadata?.tradingRules?.constraints ?? []
+  const dynamicConstraints = marketMetadata?.unvalidatedConstraints ?? []
+  const priceIncrement = constraints.find(({ type }) =>
+    type === "PRICE_INCREMENT"
+  )?.value?.amount ?? null
+  const dynamicPriceConstraintPresent = dynamicConstraints.some(({ type }) =>
+    type === "DYNAMIC_PRICE_BAND"
+  )
+  return {
+    stage: "dynamic_price_bounds.result",
+    symbol: marketMetadata?.market?.symbol,
+    originalPrice: action?.price ?? null,
+    profitabilityFloor: action?.plan?.price ?? null,
+    priceIncrement,
+    dynamicPriceConstraintPresent,
+    resolvedPrice: priceResolution.action?.price ?? null,
+    bounds: priceResolution.bounds ?? null,
+    status: priceResolution.status,
+    reasonCode: priceResolution.reasonCode ?? null,
+    explanation: priceResolution.explanation ?? null,
+  }
+}
+
 async function resolveSubmissionAction({
   broker,
   marketMetadata,
@@ -829,22 +853,11 @@ async function resolveSubmissionAction({
   })
   traceLprOrder({
     logger,
-    stage: "dynamic_price_bounds.result",
-    symbol: marketMetadata?.market?.symbol,
-    originalPrice: action?.price ?? null,
-    profitabilityFloor: action?.plan?.price ?? null,
-    priceIncrement: marketMetadata?.tradingRules?.constraints?.find((constraint) =>
-      constraint.type === "PRICE_INCREMENT"
-    )?.value?.amount ?? null,
-    dynamicPriceConstraintPresent: Array.isArray(marketMetadata?.unvalidatedConstraints) &&
-      marketMetadata.unvalidatedConstraints.some((constraint) =>
-        constraint?.type === "DYNAMIC_PRICE_BAND"
-      ),
-    resolvedPrice: priceResolution.action?.price ?? null,
-    bounds: priceResolution.bounds ?? null,
-    status: priceResolution.status,
-    reasonCode: priceResolution.reasonCode ?? null,
-    explanation: priceResolution.explanation ?? null,
+    ...createDynamicPriceBoundsTrace({
+      marketMetadata,
+      action,
+      priceResolution,
+    }),
   })
   if (priceResolution.status !== "DEFERRED") {
     return {
