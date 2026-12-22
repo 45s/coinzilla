@@ -19,6 +19,15 @@ test("RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Po
     scenario.then,
     "HSR must retain the canonical runtime Then oracle.",
   )
+  const diagnostics = result.output.trace.find(({ step }) =>
+    step === "lpr-decision-diagnostics")?.output ?? []
+  const sellPriceBounds = diagnostics.find((entry) =>
+    entry.message === "LPR_ORDER_TRACE reservation.dynamic_price_bounds.result" &&
+    entry.side === "SELL")
+  assert.equal(sellPriceBounds?.resolvedPrice, "2.041")
+  assert.equal(sellPriceBounds?.profitabilityFloor, "2.039")
+  assert.equal(sellPriceBounds?.bounds?.minPrice, "2.041")
+  assert.equal(sellPriceBounds?.bounds?.maxPrice, "2.050")
   assert.ok(
     result.output.assertions.length > 0 && result.output.assertions.every(({ passed }) => passed),
     "Every independent production runtime assertion must pass.",
