@@ -316,3 +316,4 @@ describe("Trading Console application controller", () => {
     expect(fixture.controller.orderReviewBlockers(), "A fully configured and authorized workspace must have no review blockers.") .toEqual([])
     expect(fixture.controller.canReviewOrder(), "The existing review gate must remain open only when all requirements are satisfied.").toBe(true)
   })
+})
