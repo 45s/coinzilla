@@ -832,6 +832,14 @@ async function resolveSubmissionAction({
     stage: "dynamic_price_bounds.result",
     symbol: marketMetadata?.market?.symbol,
     originalPrice: action?.price ?? null,
+    profitabilityFloor: action?.plan?.price ?? null,
+    priceIncrement: marketMetadata?.tradingRules?.constraints?.find((constraint) =>
+      constraint.type === "PRICE_INCREMENT"
+    )?.value?.amount ?? null,
+    dynamicPriceConstraintPresent: Array.isArray(marketMetadata?.unvalidatedConstraints) &&
+      marketMetadata.unvalidatedConstraints.some((constraint) =>
+        constraint?.type === "DYNAMIC_PRICE_BAND"
+      ),
     resolvedPrice: priceResolution.action?.price ?? null,
     bounds: priceResolution.bounds ?? null,
     status: priceResolution.status,
