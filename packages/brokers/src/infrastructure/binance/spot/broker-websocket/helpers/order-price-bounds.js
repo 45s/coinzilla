@@ -37,7 +37,7 @@ function resolveDynamicPriceFilters({ symbolInfo, side }) {
     const upperMultiplier = filter.filterType === "PERCENT_PRICE_BY_SIDE"
       ? filter[`${sidePrefix}MultiplierUp`]
       : filter.multiplierUp
-    const avgPriceMins = filter.avgPriceMins
+    const { avgPriceMins } = filter
     if (!Number.isSafeInteger(avgPriceMins) || avgPriceMins < 0) {
       throw new TypeError("Dynamic order price constraint requires a non-negative avgPriceMins")
     }
@@ -224,7 +224,10 @@ function combineBounds({ bounds }) {
       right: maxPrice,
     }) < 0 ? bound.maxPrice : maxPrice
   }
-  return { minPrice, maxPrice }
+  return {
+    minPrice,
+    maxPrice,
+  }
 }
 
 /**
