@@ -428,7 +428,7 @@
         },
         {
           "path": "src/application/providers/provider-registry.test.js",
-          "name": "[provider-registry.test.js] forwards supported optional broker methods through the registered BrokerPort facade",
+          "name": "forwards supported optional broker methods through the registered BrokerPort facade",
           "kind": "normal"
         }
       ],
