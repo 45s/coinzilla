@@ -19,33 +19,28 @@ function createRecord({ phase, status, timestamp = TIMESTAMP, correlationId = "r
   })
 }
 
-test("keeps LPR SELL price-bound WAIT reason and interval visible in the terminal summary", () => {
+test("projects LPR SELL price-bound WAIT diagnostics into one concise terminal line", () => {
   const record = createConsoleRecordPresentation({
     timestamp: TIMESTAMP,
     level: "warn",
     method: "warn",
     data: {
       message: "LPR_ORDER_TRACE reservation.sell_submission.deferred",
-      action: "WAIT",
       symbol: "LINEAUSDT",
-      reason: "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS",
       side: "SELL",
-      price: "1.990",
+      status: "DEFERRED",
+      reasonCode: "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS",
+      profitabilityFloor: "1.990",
       minPrice: "1.800",
       maxPrice: "1.989",
     },
   })
 
-  assert.equal(record.summary.message, "LPR_ORDER_TRACE reservation.sell_submission.deferred")
-  assert.deepEqual(record.summary.details, {
-    action: "WAIT",
-    symbol: "LINEAUSDT",
-    reason: "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS",
-    side: "SELL",
-    price: "1.990",
-    minPrice: "1.800",
-    maxPrice: "1.989",
-  }, "The terminal summary must show the exact profitable floor and broker interval that withheld the SELL.")
+  assert.equal(
+    record.summary.message,
+    "LPR SELL WAIT LINEAUSDT: PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS; floor=1.990; broker=[1.800,1.989]",
+  )
+  assert.deepEqual(record.summary.details, {})
 })
 
 test("includes shutdown phase and status in the console deduplication identity", () => {
