@@ -5940,7 +5940,8 @@
       "sourceModules": [
         "src/domain/orders/sanitize-order-diagnostic.js",
         "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
+        "src/bootstrap/config/resolve-harvester-options.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -5978,6 +5979,16 @@
           "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
           "name": "projects LPR SELL price-bound WAIT diagnostics into one concise terminal line",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-harvester-options.test.js",
+          "name": "promotes LPR order traces to terminal WARN only when DEBUG_LPR_SELL_ORDER is exactly enabled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-harvester-options.test.js",
+          "name": "keeps LPR order trace promotion disabled for other DEBUG_LPR_SELL_ORDER values",
+          "kind": "failure"
         }
       ]
     },

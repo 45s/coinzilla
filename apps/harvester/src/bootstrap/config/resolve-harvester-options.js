@@ -413,7 +413,7 @@ function resolveMarketPriceStrategyIds({ marketPairs, conservativePairs, legacyP
   return Object.freeze(strategyIdsBySymbol)
 }
 
-function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, executionRoutes } = {}) {
+function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, executionRoutes, env } = {}) {
   publishConfigurationEvidence({
     eventPublisher,
     logger,
@@ -434,6 +434,7 @@ function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, exec
     brokerName: resolved.runtime.brokerName,
     tradingMode: resolved.runtime.tradingMode,
     tradingEnabled: resolved.runtime.tradingEnabled && resolved.evidence.enabledSymbols.length > 0,
+    promoteLprSellOrderTraceToWarn: env?.DEBUG_LPR_SELL_ORDER === "enabled",
     executionRoutes: Object.freeze([...(resolved.resolvedPairs.executionRoutes ?? executionRoutes ?? [])]),
     marketPriceStrategyIds: resolveMarketPriceStrategyIds({
       marketPairs: resolved.resolvedPairs.marketPairs,
@@ -469,5 +470,6 @@ export async function resolveHarvesterOptions({
     eventPublisher,
     logger,
     executionRoutes: resolved.resolvedPairs.executionRoutes,
+    env,
   })
 }
