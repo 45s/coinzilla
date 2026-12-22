@@ -328,3 +328,13 @@ button:disabled {
     justify-self: end;
   }
 }
+
+.market-selector { display: grid; gap: 7px; min-width: 0; }
+.market-filter-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.market-filter-row button, .market-favorites button {
+  border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
+  background: var(--surface); color: var(--text); cursor: pointer; font: inherit; font-size: 10px;
+}
+.market-filter-row button.active, .market-favorites button.active { border-color: var(--accent); color: var(--accent); }
+.market-favorites { display: flex; flex-wrap: wrap; gap: 5px; max-height: 112px; overflow: auto; }
+.order-blockers { margin: -5px 0 0; padding: 9px 10px 9px 25px; border: 1px solid #b65c4e66; border-radius: 7px; color: var(--muted); font-size: 10px; line-height: 1.5; }
