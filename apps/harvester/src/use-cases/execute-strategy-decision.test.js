@@ -1862,7 +1862,10 @@ test("delegates confirmed LPR SELL filter rejection interpretation to the strate
     }),
     onSubmissionFailure: async () => ({
       ok: true,
-      data: { removed: true, released: true },
+      data: {
+        removed: true,
+        released: true,
+      },
     }),
   })
   const result = await execute({
