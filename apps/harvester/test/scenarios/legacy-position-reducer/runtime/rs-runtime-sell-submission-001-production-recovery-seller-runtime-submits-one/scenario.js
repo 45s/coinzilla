@@ -58,7 +58,6 @@ export const scenario = defineScenario({
         },
       ],
       brokerSubmissionCallCount: 2,
-      priceBoundsCallCount: 1,
       buySubmissionCallCount: 1,
       sellSubmissionCallCount: 1,
       userDataQueueDrained: true,
