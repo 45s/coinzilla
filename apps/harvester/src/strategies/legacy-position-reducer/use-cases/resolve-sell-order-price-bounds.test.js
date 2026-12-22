@@ -35,7 +35,7 @@ const marketMetadata = {
     }],
   }),
 }
-const action = (price = "10", floor = "9.50") => ({
+const action = ({ price = "10", floor = "9.50" } = {}) => ({
   side: "SELL",
   price,
   plan: {
@@ -78,7 +78,7 @@ test("raises the SELL price to the current permitted lower bound without weakeni
       }),
     },
     marketMetadata,
-    action: action("9.80", "9.50"),
+    action: action({ price: "9.80", floor: "9.50" }),
   })
   assert.equal(result.status, "READY")
   assert.equal(result.action.price, "10.05")
@@ -99,7 +99,7 @@ test("caps an overly aggressive price at the permitted upper bound when profitab
       }),
     },
     marketMetadata,
-    action: action("10.20", "9.50"),
+    action: action({ price: "10.20", floor: "9.50" }),
   })
   assert.equal(result.status, "READY")
   assert.equal(result.action.price, "10.05")
@@ -119,7 +119,7 @@ test("defers rather than weakening the profitable floor when the allowed interva
       }),
     },
     marketMetadata,
-    action: action("10", "9.50"),
+    action: action({ price: "10", floor: "9.50" }),
   })
   assert.equal(result.status, "DEFERRED")
   assert.equal(result.reasonCode, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
