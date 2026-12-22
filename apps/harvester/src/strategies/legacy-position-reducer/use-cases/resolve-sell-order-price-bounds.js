@@ -74,12 +74,13 @@ function validateBound({ value, field }) {
 
 function readSellPriceInputs({ action, bounds }) {
   try {
+    const { minPrice: rawMinPrice, maxPrice: rawMaxPrice } = bounds
     const minPrice = validateBound({
-      value: bounds.minPrice,
+      value: rawMinPrice,
       field: "orderPriceBounds.minPrice",
     })
     const maxPrice = validateBound({
-      value: bounds.maxPrice,
+      value: rawMaxPrice,
       field: "orderPriceBounds.maxPrice",
     })
     assertDecimalString({
