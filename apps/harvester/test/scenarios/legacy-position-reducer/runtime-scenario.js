@@ -2820,6 +2820,16 @@ function createRuntimeScenarioStopAdmissionTraceStep({ output }) {
   }
 }
 
+function createRuntimeScenarioSubmissionTraceStep({ output }) {
+  return {
+    id: "submission-trace-1",
+    kind: "diagnostic",
+    label: "Capture complete LPR order-submission and dynamic price-bound decisions",
+    outputs: output.submissionTrace,
+    source: "createLegacyPositionReducerOrderSubmitter",
+  }
+}
+
 function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertions }) {
   const steps = [
     {
@@ -2869,13 +2879,7 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
     steps.push(createRuntimeScenarioStopAdmissionTraceStep({ output }))
   }
   if (output.submissionTrace.length > 0) {
-    steps.push({
-      id: "submission-trace-1",
-      kind: "diagnostic",
-      label: "Capture complete LPR order-submission and dynamic price-bound decisions",
-      outputs: output.submissionTrace,
-      source: "createLegacyPositionReducerOrderSubmitter",
-    })
+    steps.push(createRuntimeScenarioSubmissionTraceStep({ output }))
   }
   steps.push({
     id: "assertions-1",
