@@ -1,7 +1,6 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
-import { createLprOrderTraceLogger } from "../../application/logging/create-lpr-order-trace-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import {
   assertStrategyPortfolioCapabilities,
@@ -10,6 +9,7 @@ import {
 import {
   createLegacyPositionReducerAccountingWorkflow,
   createLegacyPositionReducerRuntimeDispatch,
+  createLprOrderTraceLogger,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
 import { resolveBinanceProviderIdentity } from "../../bootstrap/providers/resolve-binance-provider-identity.js"
