@@ -624,6 +624,28 @@ The Binance adapter prefers the broker's canonical order-placement operation
 so the application receives a `CanonicalOrder` acknowledgement rather than a
 raw exchange response.
 
+The shared executor exposes strategy-specific diagnostics only through the
+optional `onExecutionDiagnostic` capability. The Legacy Position Reducer owns
+its diagnostic filtering and `LPR_ORDER_TRACE` classification under
+`src/strategies/legacy-position-reducer`; the generic executor does not inspect
+strategy IDs, environment flags, or strategy-specific decision shapes. The
+same ownership rule applies to order-status transitions: once an order has
+registered strategy ownership, its owning strategy handler is terminal for
+that dispatch, including an explicit no-op result. Shared Conservative
+lifecycle handlers are reserved for unowned orders.
+
+Provider identity defaults are composition configuration, not Harvester domain
+policy. Legacy single-Binance identity resolution lives under
+`src/bootstrap/providers`; domain modules consume the resolved provider
+identity without embedding Binance defaults.
+
+Recovered-account reconciliation delegates exact order commitment, exchange
+open-order inspection, and locked-balance validation to
+`src/domain/recovery/recovered-order-audit.js`. The use case retains recovery
+orchestration and result assembly; the extracted domain service owns the
+cohesive order-reservation and exchange-parity policies. All quantities and
+prices remain exact decimal strings.
+
 ## In-process Conservative trading engine
 
 `makeConservativeTradingEngine` receives a broker-independent strategy policy
