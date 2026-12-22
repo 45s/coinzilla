@@ -526,6 +526,7 @@ function createSelectionActions({
       refreshIfSupported()
     },
     selectSymbol(value) {
+      if (!stateManager.getState().availableSymbols.includes(value)) return
       stateManager.update({ symbol: value, workspace: null, confirm: false })
       refreshIfSupported()
     },
