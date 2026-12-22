@@ -1,5 +1,5 @@
 import { defaultLogger, handleErr, toResult } from "@coinzilla/utils"
-import { getBrokerMutationOutcome } from "../../../../broker/broker-contract.js"
+import { BROKER_ERROR_CODES, getBrokerMutationOutcome } from "../../../../broker/broker-contract.js"
 import { normalizeBinanceOrderSubmissionError } from "./helpers/normalize-order-submission-error.js"
 import { adaptCanonicalFill, adaptCanonicalOrder, adaptOrder, adaptSpotAsset, adaptSpotBalance, adaptTrade, createCanonicalMarket } from "../adapters/index.js"
 import { adaptOrderRequestParams } from "./helpers/adapters/order-request-params.js"
@@ -1018,7 +1018,7 @@ error })
         { cause: error },
       )
       failure.name = "BinanceSpotOrderPriceBoundsResolutionError"
-      failure.code = "BROKER_ORDER_PRICE_BOUNDS_UNAVAILABLE"
+      failure.code = BROKER_ERROR_CODES.ORDER_PRICE_BOUNDS_UNAVAILABLE
       failure.context = Object.freeze({
         symbol: symbol ?? null,
         side: side ?? null,
