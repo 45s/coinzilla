@@ -112,7 +112,9 @@
         "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
         "src/strategies/legacy-position-reducer/use-cases/resolve-sell-order-price-bounds.js",
         "src/domain/orders/sanitize-order-diagnostic.js",
-        "src/application/providers/provider-registry.js"
+        "src/application/providers/provider-registry.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
+        "src/use-cases/recovery-failure.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -439,6 +441,21 @@
         {
           "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
           "name": "forwards normalized dynamic order-price bounds without provider parsing",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.test.js",
+          "name": "handles a definite LPR SELL filter rejection only after durable cleanup",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.test.js",
+          "name": "does not handle other strategies, ambiguous outcomes, or incomplete cleanup",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "emits a compact market-local WAIT trace when profitable SELL price bounds defer submission",
           "kind": "normal"
         }
       ],
@@ -964,7 +981,8 @@
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
         "src/strategies/coin-grabber/conservative/domain/strategy-policy.js",
         "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
-        "src/use-cases/create-market-price-transition-handler.js"
+        "src/use-cases/create-market-price-transition-handler.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1327,6 +1345,11 @@
           "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
           "name": "fails closed when LPR shutdown cannot refresh through an unavailable runtime manager",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.test.js",
+          "name": "Conservative strategy owns partial BUY waiting lifecycle",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -1561,7 +1584,9 @@
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/bootstrap/providers/create-exchange-account-readers.js",
         "src/bootstrap/providers/resolve-execution-symbols-by-provider.js",
-        "src/bootstrap/providers/resolve-market-data-symbols-by-provider.js"
+        "src/bootstrap/providers/resolve-market-data-symbols-by-provider.js",
+        "src/bootstrap/providers/resolve-binance-provider-identity.js",
+        "src/bootstrap/providers/resolve-provider-instances.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1613,6 +1638,21 @@
         {
           "path": "src/bootstrap/providers/start-provider-accounts.test.js",
           "name": "fails startup when no configured account can start",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/resolve-provider-instances.test.js",
+          "name": "preserves the legacy single-Binance environment configuration",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/resolve-provider-instances.test.js",
+          "name": "rejects unsupported provider types before constructing an adapter",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/resolve-provider-instances.test.js",
+          "name": "rejects duplicate provider instance identifiers",
           "kind": "failure"
         }
       ],
@@ -5867,7 +5907,9 @@
       "id": "LPR_ORDER_DIAGNOSTICS",
       "title": "Opt-in, bounded and sanitized Legacy Position Reducer order lifecycle diagnostics",
       "sourceModules": [
-        "src/domain/orders/sanitize-order-diagnostic.js"
+        "src/domain/orders/sanitize-order-diagnostic.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -5885,6 +5927,26 @@
           "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
           "name": "bounds diagnostic arrays and rejects free-form reason text",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.test.js",
+          "name": "LPR execution diagnostic owns strategy filtering and preserves safe lifecycle context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.test.js",
+          "name": "LPR execution diagnostic is silent when disabled",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "emits a compact market-local WAIT trace when profitable SELL price bounds defer submission",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "projects LPR SELL price-bound WAIT diagnostics into one concise terminal line",
+          "kind": "normal"
         }
       ]
     },
@@ -6239,6 +6301,15 @@
       }
     },
     {
+      "path": "src/bootstrap/providers/resolve-binance-provider-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/providers/resolve-execution-symbols-by-provider.js",
       "baseline": {
         "lines": 97.55,
@@ -6272,6 +6343,15 @@
         "lines": 87.86,
         "branches": 89.86,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/providers/resolve-provider-instances.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -7198,6 +7278,15 @@
       }
     },
     {
+      "path": "src/ledger/application/ports/ledger-execution-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/application/ports/ledger-history-cursor-repository.js",
       "baselineStatus": "new",
       "minimum": {
@@ -7207,7 +7296,34 @@
       }
     },
     {
+      "path": "src/ledger/application/ports/ledger-order-history-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-execution-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-history-repositories.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-position-repository.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -7234,7 +7350,25 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/prepare-ledger-persistence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/resolve-required-ledger-stores.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/subscribe-live-ledger-executions.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8422,6 +8556,15 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js",
       "baseline": {
         "lines": 94.13,
@@ -8720,6 +8863,15 @@
       },
       "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
@@ -9166,6 +9318,15 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.js",
       "baselineStatus": "new",
       "minimum": {
@@ -9256,6 +9417,20 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      },
+      "latestObserved": {
+        "lines": 90.16,
+        "branches": 81,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
       "baseline": {
         "lines": 96.59,
@@ -9289,6 +9464,15 @@
         "lines": 85.15,
         "branches": 90.91,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -9595,6 +9779,33 @@
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js",
       "baseline": {
         "lines": 92.59,
@@ -9882,6 +10093,15 @@
       }
     },
     {
+      "path": "src/use-cases/recovery-failure.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/use-cases/resolve-offline-user-data-account-blockers.js",
       "baseline": {
         "lines": 95.24,
@@ -10022,110 +10242,6 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/sync-orders.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/application/ports/ledger-execution-repository.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/application/ports/ledger-order-history-repository.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-execution-repository.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-position-repository.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/prepare-ledger-persistence.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/subscribe-live-ledger-executions.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      },
-      "latestObserved": {
-        "lines": 90.16,
-        "branches": 81,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
