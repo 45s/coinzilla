@@ -38,8 +38,8 @@ test("uses recovery and combined-cycle targets while reporting legacy break-even
 
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery's allocated proceeds must independently cover recovery cost plus minProfit.")
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "20.2",
-    "Legacy break-even remains a diagnostic; it does not set the mixed SELL price floor.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.2",
+    "Legacy break-even reports only the historical cost of the legacy slice and is never scaled across the mixed SELL.")
   assert.equal(plan.combinedRequiredNetQuoteProceeds, "10.21",
     "The combined cycle must independently recover both costs plus minProfit.")
   assert.equal(plan.requiredNetQuoteProceeds, "10.21",
@@ -60,8 +60,8 @@ test("raises the SELL target to prevent legacy profit subsidizing a recovery sho
 
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery allocation must receive enough proceeds to earn minProfit independently.")
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.0101",
-    "The legacy target must use its fixed historical cost, not recovery cost.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.0001",
+    "Legacy break-even must remain the cost of the legacy slice itself, not a target scaled over the mixed SELL.")
   assert.equal(plan.combinedRequiredNetQuoteProceeds, "10.0101",
     "Combined target remains separately visible.")
   assert.equal(plan.requiredNetQuoteProceeds, "10.1101",
@@ -133,8 +133,8 @@ test("grosses up base-asset commission without dropping the authorized legacy sl
     "The authorized legacy slice must remain included.")
   assert.equal(plan.legacyBaseDebitQuantity, "0.01",
     "Legacy base debit must include its allocated base commission without exceeding the authorized legacy quantity.")
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "20.2",
-    "The legacy break-even target remains a diagnostic based on the historical cost of the actual legacy debit.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.2",
+    "The legacy break-even diagnostic is only the historical cost of the legacy debit; it is never scaled across the mixed SELL.")
   assert.equal(plan.requiredNetQuoteProceeds, "10.21",
     "The mixed SELL floor must use recovery and combined-cycle targets, not the legacy break-even diagnostic.")
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
@@ -298,6 +298,8 @@ test("prices the complete recovery plus legacy slice against their combined actu
     "The mixed SELL must contain 100 recovery ADA plus the configured 0.1 legacy ADA.")
   assert.equal(result.legacyCostBasis, "0.1",
     "Only the 0.1 ADA legacy slice included in this cycle contributes its 0.1 USDT historical cost.")
+  assert.equal(result.legacyRequiredNetQuoteProceeds, "0.1",
+    "The legacy break-even diagnostic remains the 0.1 USDT cost of the 0.1 ADA slice; it must not be scaled across 100.1 ADA.")
   assert.equal(result.recoveryRequiredNetQuoteProceeds, "12.02201",
     "The recovery allocation target must still protect the recovery BUY cost plus minProfit.")
   assert.equal(result.combinedRequiredNetQuoteProceeds, "12.11",
