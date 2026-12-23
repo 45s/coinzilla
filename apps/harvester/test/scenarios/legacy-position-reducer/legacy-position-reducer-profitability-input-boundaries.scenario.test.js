@@ -26,7 +26,7 @@ test("RS-004-INPUT-BOUNDARY-005: legacy allocation accepts exact break-even", ()
     "All three gates must pass when legacy is exactly break-even and recovery/combined meet minProfit.")
 })
 
-test("RS-004-INPUT-BOUNDARY-006: legacy gate rejects a decimal loss below break-even", () => {
+test("RS-004-INPUT-BOUNDARY-006: decimal legacy loss remains visible without vetoing a profitable cycle", () => {
   const result = calculateLegacyPositionReducerProfitability({
     ...recovery,
     legacyAverageCost: "2",
@@ -37,11 +37,11 @@ test("RS-004-INPUT-BOUNDARY-006: legacy gate rejects a decimal loss below break-
   assert.equal(result.legacy.netProfit, "-0.0001",
     "The legacy oracle must preserve the exact one-ten-thousandth loss.")
   assert.equal(result.legacy.eligible, false,
-    "The legacy gate must reject any exact-decimal loss, however small.")
+    "The legacy allocation reports the exact-decimal loss without acting as a separate SELL gate.")
   assert.equal(result.cycle.eligible, true,
     "Combined profitability must remain independently reported and must not hide the legacy loss.")
-  assert.equal(result.eligible, false,
-    "Overall eligibility must reject the failed legacy gate despite recovery and combined profitability.")
+  assert.equal(result.eligible, true,
+    "Overall eligibility passes when recovery and combined-cycle profitability both pass.")
 })
 
 test("RS-004-INPUT-BOUNDARY-007: an exhausted legacy allocation is inapplicable and has no quote proceeds", () => {

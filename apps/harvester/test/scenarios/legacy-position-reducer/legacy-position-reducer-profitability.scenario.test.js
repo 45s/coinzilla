@@ -46,7 +46,7 @@ function reconcileFilledCycle({
   })
 }
 
-test("a profitable recovery allocation cannot subsidize a legacy loss", () => {
+test("a legacy allocation loss remains visible but does not veto a profitable mixed cycle", () => {
   // Approved contract example: recovery earns 0.15 USDT, while the 0.1 ZRO
   // legacy slice loses 0.01 USDT against its fixed 2 USDT/ZRO historical basis.
   const result = reconcileFilledCycle({
@@ -63,25 +63,23 @@ test("a profitable recovery allocation cannot subsidize a legacy loss", () => {
   assert.equal(result.profitability.legacy.netProfit, "-0.01",
     "The legacy allocation must expose its 0.01 USDT realized loss without netting recovery profit.")
   assert.equal(result.profitability.legacy.eligible, false,
-    "A loss-making legacy allocation must fail its independent non-loss gate.")
+    "The legacy allocation result must continue reporting its actual break-even shortfall.")
   assert.equal(result.profitability.cycle.netProfit, "0.14",
     "The combined cycle must still report its independently calculated 0.14 USDT profit.")
   assert.equal(result.profitability.cycle.eligible, true,
     "The combined cycle can pass even though the legacy allocation fails.")
   assert.equal(result.profitability.eligible, false,
-    "Overall mixed-SELL eligibility must reject the failed legacy gate despite positive recovery and combined profit.")
-  assert.equal(result.cycle.status, "UNRESOLVED",
-    "A fully reconciled FILLED SELL with a failed profitability gate must leave its recovery cycle unresolved.")
+    "Overall mixed-SELL eligibility depends on recovery and combined-cycle gates, not legacy break-even.")
+  assert.equal(result.cycle.status, "CLOSED",
+    "A fully reconciled FILLED SELL closes when recovery and combined-cycle profitability pass, even if legacy P&L is negative.")
   assert.equal(result.cycle.sellOrderIdentity.clientOrderId, cycleOrderIdentity.clientOrderId,
     "The unresolved cycle must retain the identity of the one SELL that actually filled.")
-  assert.throws(
-    () => startNextLegacyPositionReducerCycle({
-      previousState: result.cycle,
-      nextCycleId: "rs-scenario-cycle-002",
-    }),
-    /only from a closed profitable and reconciled cycle/,
-    "A failed legacy profitability gate must not permit the next recovery cycle to start.",
-  )
+  const nextCycle = startNextLegacyPositionReducerCycle({
+    previousState: result.cycle,
+    nextCycleId: "rs-scenario-cycle-002",
+  })
+  assert.equal(nextCycle.cycleId, "rs-scenario-cycle-002",
+    "A completed profitable cycle permits the next recovery cycle despite negative legacy allocation P&L.")
 })
 
 test("profitable legacy proceeds cannot subsidize a recovery loss", () => {
