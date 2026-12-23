@@ -134,7 +134,7 @@ export const EXPECTED_PLAN_BASE_FEE = Object.freeze({
   requiredNetQuoteProceeds: "10.03",
   legacyCostBasis: "0.02",
   grossQuoteProceeds: "10.03",
-  price: "10.03",
+  price: "10.05",
 })
 
 export const EXPECTED_QUOTE_FEE_ORDER_INTENT = Object.freeze({
