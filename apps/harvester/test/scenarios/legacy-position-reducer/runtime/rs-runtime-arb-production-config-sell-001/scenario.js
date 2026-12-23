@@ -42,7 +42,7 @@ export const scenario = defineScenario({
       "RS_ONE_SELL_PER_CYCLE",
       "RS_RESERVATION_CONSERVATION",
       "RS_CUSTODY_CONSERVATION",
-      "RS_LEGACY_HISTORICAL_COST_INCLUDED_IN_COMBINED",
+      "RS_PROFIT_LEGACY_COST_INCLUDED_IN_COMBINED",
     ],
   },
   given: {

@@ -44,7 +44,7 @@ test("RS-004-SCENARIO-BOUNDARY-002: recovery profit one thousandth below minProf
     "The recovery-only cycle must expose the exact shortfall rather than round it away.")
   assert.equal(result.cycle.eligible, false,
     "The combined gate must reject profit below the absolute one-cent minimum.")
-  assert.equal(result.eligible, true,
+  assert.equal(result.eligible, false,
     "Overall eligibility must fail when recovery or combined-cycle profit is below its threshold.")
 })
 

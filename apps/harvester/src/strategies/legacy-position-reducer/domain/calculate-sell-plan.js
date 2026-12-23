@@ -242,7 +242,8 @@ function calculateProfitabilityTargets({
   legacyCostBasis,
   minProfit,
   recoverySellQuantity,
-  legacySellQuantity,
+  legacyQuantity,
+  availableBaseQuantity,
   totalSellQuantity,
 }) {
   const recoveryRequiredNetQuoteProceeds = calculateAllocationRequiredTotalProceeds({
@@ -251,11 +252,23 @@ function calculateProfitabilityTargets({
     allocationSellQuantity: recoverySellQuantity,
     totalSellQuantity,
   })
-  const legacyRequiredNetQuoteProceeds = calculateAllocationRequiredTotalProceeds({
-    allocationCostBasis: legacyCostBasis,
-    allocationSellQuantity: legacySellQuantity,
-    totalSellQuantity,
-  })
+  // Keep this allocation-only diagnostic algebraically exact. The proportional
+  // legacy SELL slice is totalSellQuantity * legacyQuantity / availableBaseQuantity;
+  // calculating through its rounded repeating decimal introduces a false residual.
+  const legacyRequiredNetQuoteProceeds = compareDecimal({
+    left: legacyQuantity,
+    right: "0",
+  }) === 0
+    ? "0"
+    : divideDecimal({
+      left: multiplyDecimal({
+        left: legacyCostBasis,
+        right: availableBaseQuantity,
+      }),
+      right: legacyQuantity,
+      scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+      rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
+    })
   const combinedRequiredNetQuoteProceeds = addDecimal({
     left: addDecimal({
       left: recoveryCostBasis,
@@ -497,6 +510,7 @@ function prepareSellPlanQuantities({
   })
   return Object.freeze({
     legacyQuantity,
+    availableBaseQuantity,
     quantities,
   })
 }
@@ -521,6 +535,8 @@ function calculateSellPlanEconomics({
   quantities,
   recoveryCostBasis,
   legacyAverageCost,
+  legacyQuantity,
+  availableBaseQuantity,
   minProfit,
   quoteFeeRate,
   thirdAssetFeeQuoteValue,
@@ -535,7 +551,8 @@ function calculateSellPlanEconomics({
     legacyCostBasis,
     minProfit,
     recoverySellQuantity: quantities.recoverySellQuantity,
-    legacySellQuantity: quantities.legacySellQuantity,
+    legacyQuantity,
+    availableBaseQuantity,
     totalSellQuantity: quantities.quantity,
   })
   const quoteTarget = calculateQuoteTarget({
@@ -599,7 +616,7 @@ export function calculateLegacyPositionReducerSellPlan({
     quantityStepSize,
   }
   validateInput(input)
-  const { legacyQuantity, quantities } = prepareSellPlanQuantities({
+  const { legacyQuantity, availableBaseQuantity, quantities } = prepareSellPlanQuantities({
     recoveryQuantity,
     configuredLegacyQuantity,
     legacyRemainingQuantity,
@@ -612,6 +629,8 @@ export function calculateLegacyPositionReducerSellPlan({
     quantities,
     recoveryCostBasis,
     legacyAverageCost,
+    legacyQuantity,
+    availableBaseQuantity,
     minProfit,
     quoteFeeRate,
     thirdAssetFeeQuoteValue,
