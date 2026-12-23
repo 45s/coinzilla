@@ -264,10 +264,7 @@ function calculateProfitabilityTargets({
     right: minProfit,
   })
   const requiredNetQuoteProceeds = maxDecimal({
-    left: maxDecimal({
-      left: recoveryRequiredNetQuoteProceeds,
-      right: legacyRequiredNetQuoteProceeds,
-    }),
+    left: recoveryRequiredNetQuoteProceeds,
     right: combinedRequiredNetQuoteProceeds,
   })
 
@@ -514,8 +511,9 @@ function prepareSellPlanQuantities({
  *
  * thirdAssetFeeQuoteValue is an optional pure-planner arithmetic input. Production
  * LPR rejects THIRD-asset fee policies before planning; no operator config is read.
- * The highest total-net-proceeds target required by recovery, legacy and combined
- * profitability is used. Quote/base/third-asset fee assumptions are planning
+ * The legacy break-even target remains visible for allocation diagnostics, but it is
+ * not an independent SELL gate. The order floor is the greater of recovery and
+ * combined-cycle requirements. Quote/base/third-asset fee assumptions are planning
  * inputs; actual fill
  * commissions remain authoritative for final accounting.
  */

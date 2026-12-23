@@ -181,3 +181,32 @@ test("rejects negative proceeds and invalid recovery cost inputs", () => {
     "Recovery profitability requires a positive authoritative BUY cost basis.",
   )
 })
+
+
+test("accepts the ADA cycle when recovery and combined profit pass despite a legacy allocation loss", () => {
+  const result = calculateLegacyPositionReducerProfitability({
+    recoveryCostBasis: "12",
+    recoveryNetQuoteProceeds: "12.1",
+    minProfit: "0.01",
+    legacyAverageCost: "1",
+    legacyBaseDebit: "0.1",
+    legacyNetQuoteProceeds: "0.0121",
+  })
+
+  assert.equal(result.recovery.netProfit, "0.1",
+    "The 100 ADA recovery allocation sold at 0.121 USDT must earn 0.10 USDT.")
+  assert.equal(result.recovery.eligible, true,
+    "Recovery must exceed the configured 0.01 USDT minimum profit.")
+  assert.equal(result.legacy.costBasis, "0.1",
+    "Only the 0.1 ADA legacy slice sold in this cycle contributes 0.10 USDT historical cost.")
+  assert.equal(result.legacy.netProfit, "-0.0879",
+    "The legacy allocation's actual loss must remain visible in its separate accounting result.")
+  assert.equal(result.cycle.costBasis, "12.1",
+    "The combined cycle cost must be 12 USDT recovery BUY cost plus 0.10 USDT legacy-slice cost.")
+  assert.equal(result.cycle.netQuoteProceeds, "12.1121",
+    "The complete 100.1 ADA SELL at 0.121 USDT must produce 12.1121 USDT before fees.")
+  assert.equal(result.cycle.netProfit, "0.0121",
+    "The combined cycle must earn more than the configured 0.01 USDT minimum.")
+  assert.equal(result.eligible, true,
+    "A legacy allocation loss must not veto a SELL when recovery and combined-cycle profitability pass.")
+})

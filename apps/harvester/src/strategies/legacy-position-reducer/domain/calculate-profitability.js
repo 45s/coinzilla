@@ -162,14 +162,15 @@ function calculateCombinedCycle({ recovery, legacy, minProfit }) {
 }
 
 /**
- * Evaluate the independent recovery, legacy and combined profitability gates
- * for one Legacy Position Reducer cycle SELL.
+ * Evaluate recovery and combined-cycle profitability for one Legacy Position
+ * Reducer cycle SELL while retaining the legacy allocation's actual P&L.
  *
- * Recovery must earn at least minProfit, legacy must not realize a loss against
- * its fixed historical cost basis, and the combined cycle must earn at least
- * minProfit. Overall eligibility requires every applicable gate to pass.
- * All proceeds must already be net of actual quote fees and reliably valued
- * third-asset fees. legacyBaseDebit includes allocated base-asset commissions.
+ * Recovery must earn at least minProfit and the combined cycle must earn at
+ * least minProfit after including the fixed historical cost of the legacy slice
+ * sold in this cycle. Legacy break-even remains a separately reported accounting
+ * diagnostic, not an independent SELL or cycle-closure veto. All proceeds must
+ * already be net of actual quote fees and reliably valued third-asset fees.
+ * legacyBaseDebit includes allocated base-asset commissions.
  */
 // Historical helper name retained for existing domain consumers.
 
@@ -205,7 +206,7 @@ export function calculateLegacyPositionReducerProfitability({
     legacy,
     minProfit,
   })
-  const eligible = recovery.eligible && legacy.eligible && cycle.eligible
+  const eligible = recovery.eligible && cycle.eligible
 
   return Object.freeze({
     recovery,
