@@ -278,6 +278,9 @@ These APPLICATION-layer cases exercise the production Legacy Position Reducer ru
 | Scenario ID | Claim | HSR catalogue readiness | Domain coverage |
 | --- | --- | --- | --- |
 | `RS-RUNTIME-SELL-SUBMISSION-001` | Normal production-flow SELL submission and reservation | Non-executable | PARTIAL |
+| `RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001` | ADAUSDT operator config submits the first recovery SELL after confirmed BUY fill, including the configured 0.1 ADA legacy slice | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001` | ARBUSDT operator config submits first SELL after confirmed BUY fill | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001` | LINEAUSDT operator config submits first SELL after confirmed BUY fill | Executable in isolated HSR | PARTIAL |
 | `RS-RUNTIME-SELL-REJECTION-001` | Broker rejection is surfaced and STOP is latched | Non-executable | PARTIAL |
 | `RS-RUNTIME-SELL-PARTIAL-CANCEL-001` | Partial terminal SELL is reconciled before STOP | Non-executable | PARTIAL |
 | `RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001` | Fully FILLED under-target SELL reconciles accounting, pauses the market and latches STOP | Non-executable | PARTIAL |
@@ -1348,7 +1351,7 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 
 ### RS-004 — Recovery, legacy, and combined profitability gates are independent
 
-**Status:** PARTIAL — domain cases prove recovery and combined-cycle thresholds, legacy P&L visibility and recovery-only eligibility. The 2026-12-23 owner correction allows legacy allocation losses when recovery and combined-cycle gates pass; a recovery shortfall remains blocking. Three application-transition boundary cases prove no submission one tick below recovery-dominant, combined-dominant and tied recovery/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for all three profitability gates passing at exact recovery/combined thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
+**Status:** PARTIAL — domain cases prove recovery and combined-cycle thresholds, legacy P&L visibility and recovery-only eligibility. The 2026-12-23 owner correction allows legacy allocation losses when recovery and combined-cycle gates pass; a recovery shortfall remains blocking. Three application-transition boundary cases prove no submission one tick below recovery-dominant, combined-dominant and tied recovery/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for recovery and combined-cycle gates passing at exact thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
 
 **Specification worked example — mixed SELL planning (no fees):**
 
