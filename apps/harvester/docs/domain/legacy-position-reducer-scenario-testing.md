@@ -1100,6 +1100,21 @@ Tick-rounded price   = 10.11 USDT/ZRO
 
 The mixed SELL must recover the 10.00 USDT recovery BUY cost, the 0.20 USDT historical cost of only the 0.01 ZRO legacy slice sold this cycle, and 0.01 USDT minimum profit. It must not apply the 20.20 USDT legacy break-even target to the entire 1.01 ZRO order.
 
+#### 10.2.1 Exact ADA mixed-inventory regression
+
+The production-planner regression uses the owner-approved inventory/cost example and keeps fee assets explicit:
+
+- Historical legacy inventory: 100 ADA acquired for 100 USDT; fixed average cost is 1 USDT/ADA.
+- Recovery BUY: 100 ADA at 0.12 USDT = 12.00 USDT quote cost.
+- BUY commission: 0.1% in the quote asset = 0.012 USDT; recovery cost basis is 12.012 USDT while net recovery quantity remains 100 ADA.
+- Authorized legacy slice: 0.1 ADA, historical cost 0.10 USDT.
+- Mixed SELL quantity: 100.1 ADA.
+- Combined net proceeds required: 12.012 + 0.10 + 0.01 = 12.122 USDT.
+- Recovery-only target: (12.012 + 0.01) × 100.1 / 100 = 12.034022 USDT. The combined target is higher and therefore controls.
+- The legacy break-even diagnostic is 100.1 USDT when scaled across the order; it is not an eligibility gate and must never raise the SELL floor.
+- With a 0.1% quote-asset SELL fee reserve, gross proceeds must cover 12.122 / 0.999 = 12.134134134… USDT. Dividing by 100.1 ADA and rounding upward to the 0.0001 tick gives a 0.1213 USDT/ADA limit.
+
+At 0.1213, gross proceeds are 12.14213 USDT and net proceeds after the 0.1% quote fee are 12.12998787 USDT, above the 12.122 USDT requirement. The real startHarvester() HSR scenario must submit this 100.1 ADA SELL from the confirmed BUY-fill event, before a later market tick. The no-fee planner boundary separately proves the exact 12.11 USDT net target and 0.1210 USDT/ADA minimum tick price.
 ### 10.3 Legacy allocation P&L and recovery gate
 
 | Recovery profit | Legacy allocation profit | Combined profit | Expected |

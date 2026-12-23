@@ -65,13 +65,13 @@ export const scenario = defineScenario({
   then: {
     action: {
       side: "SELL",
-      price: "0.1275",
-      quantity: "100",
+      price: "0.1213",
+      quantity: "100.1",
     },
     orders: [{
       side: "BUY",
       type: "LIMIT",
-      price: "0.1262",
+      price: "0.12",
       quantity: "100",
       executedQuantity: "0",
       status: "OPEN",
@@ -85,8 +85,8 @@ export const scenario = defineScenario({
     }],
     buyFill: {
       grossQuantity: "100",
-      commissionAmount: "0.1",
-      commissionAsset: "ADA",
+      commissionAmount: "0.012",
+      commissionAsset: "USDT",
     },
     buySubmissionCallCount: 1,
     sellSubmissionCallCount: 1,

@@ -89,7 +89,7 @@ function assertDurableSellOwnership({ execution, output }) {
     "The confirmed BUY-fill event must be fully processed before the scenario evaluates the SELL.",
   )
   for (const assertionName of [
-    "the canonical BUY Fill records the configured base-asset commission exactly",
+    "the canonical BUY Fill records the configured commission asset and amount exactly",
     "the BUY-fill user-data event submits the profitable resting SELL before any later market tick",
     "the SELL intent is recorded before broker acknowledgement",
     "the SELL outcome is recorded after broker acknowledgement",
