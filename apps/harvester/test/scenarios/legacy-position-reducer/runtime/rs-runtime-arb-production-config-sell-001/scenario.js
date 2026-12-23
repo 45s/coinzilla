@@ -29,7 +29,7 @@ export const scenario = defineScenario({
       "RS_BUY_CONFIRMED_FILL_ONLY",
       "RS_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET",
       "RS_PROFIT_RECOVERY_MINIMUM",
-      "RS_PROFIT_LEGACY_NON_NEGATIVE",
+      "RS_PROFIT_LEGACY_COST_INCLUDED_IN_COMBINED",
       "RS_PROFIT_COMBINED_MINIMUM",
       "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
       "RS_ACCOUNT_BASE_RESERVATION",
@@ -42,7 +42,7 @@ export const scenario = defineScenario({
       "RS_ONE_SELL_PER_CYCLE",
       "RS_RESERVATION_CONSERVATION",
       "RS_CUSTODY_CONSERVATION",
-      "RS_NO_CROSS_SUBSIDY",
+      "RS_LEGACY_HISTORICAL_COST_INCLUDED_IN_COMBINED",
     ],
   },
   given: {
@@ -63,7 +63,7 @@ export const scenario = defineScenario({
   then: {
     action: {
       side: "SELL",
-      price: "0.5781",
+      price: "0.1034",
       quantity: "100.9",
     },
     orders: [{
@@ -119,7 +119,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-arb-production-config-sell-001/execution.test.js",
-    title: "RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the operator-maintained LPR configuration through HSR and submits its first SELL",
+    title: "RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL",
   },
   status: "PARTIAL",
   evidence: null,
