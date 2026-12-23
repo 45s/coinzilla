@@ -4800,7 +4800,12 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/helpers/calculate-terminal-mixed-sell-profitability.test.js",
-          "name": "evaluates independent recovery, legacy and combined profitability from staged allocations",
+          "name": "reports separate recovery and legacy P&L with combined-cycle profitability from staged allocations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/helpers/calculate-terminal-mixed-sell-profitability.test.js",
+          "name": "allows a legacy allocation loss when recovery and combined-cycle profitability pass",
           "kind": "normal"
         },
         {
