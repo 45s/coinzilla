@@ -64,7 +64,7 @@ test("calculates recovery and legacy proceeds and legacy base debit from canonic
   assert.equal(Object.isFrozen(totals), true)
 })
 
-test("evaluates independent recovery, legacy and combined profitability from staged allocations", () => {
+test("reports separate recovery and legacy P&L with combined-cycle profitability from staged allocations", () => {
   const result = calculateTerminalMixedSellOrderProfitability({
     portfolio: {
       getPosition: ({ marketId, positionId }) => {
@@ -108,4 +108,49 @@ test("rejects profitability calculation without the owned recovery Position", ()
     }),
     /requires its owned recovery Position/,
   )
+})
+
+
+test("allows a legacy allocation loss when recovery and combined-cycle profitability pass", () => {
+  const result = calculateTerminalMixedSellOrderProfitability({
+    portfolio: {
+      getPosition: ({ marketId, positionId }) => {
+        assert.equal(marketId, "market:ADAUSDT")
+        assert.equal(positionId, "lpr:market:ADAUSDT")
+        return { spent: { amount: "12" } }
+      },
+    },
+    positionId: "lpr:market:ADAUSDT",
+    legacyPosition: { averageCost: "1" },
+    market: {
+      id: "market:ADAUSDT",
+      quoteAsset: {
+        id: quoteAssetId,
+      },
+    },
+    canonicalFillAllocations: [{
+      recovery: {
+        quoteProceeds: "12.1",
+        commissions: [],
+      },
+      legacy: {
+        quoteProceeds: "0.0121",
+        baseDebit: "0.1",
+        commissions: [],
+      },
+    }],
+    minProfit: "0.01",
+  })
+
+  assert.equal(result.recovery.netProfit, "0.1")
+  assert.equal(result.recovery.eligible, true)
+  assert.equal(result.legacy.costBasis, "0.1")
+  assert.equal(result.legacy.netProfit, "-0.0879")
+  assert.equal(result.legacy.eligible, false)
+  assert.equal(result.cycle.netQuoteProceeds, "12.1121")
+  assert.equal(result.cycle.costBasis, "12.1")
+  assert.equal(result.cycle.netProfit, "0.0121")
+  assert.equal(result.cycle.eligible, true)
+  assert.equal(result.eligible, true,
+    "The terminal mixed SELL is profitable when recovery and combined-cycle gates pass, despite a negative legacy allocation result.")
 })
