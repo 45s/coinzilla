@@ -44,7 +44,7 @@ export const scenario = defineScenario({
   executionStatus: "EXECUTABLE",
   readinessReasons: Object.freeze([]),
   family: "RS-004",
-  name: "recovery profit cannot subsidize a legacy loss even when the combined cycle is profitable",
+  name: "legacy allocation loss is reported but does not veto profitable recovery and combined-cycle economics",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
@@ -59,14 +59,14 @@ export const scenario = defineScenario({
   covers: {
     rules: [
       "RS_PROFIT_RECOVERY_MINIMUM",
-      "RS_PROFIT_LEGACY_NON_NEGATIVE",
+      "RS_PROFIT_LEGACY_COST_INCLUDED_IN_COMBINED",
       "RS_PROFIT_COMBINED_MINIMUM",
-      "RS_NO_CROSS_SUBSIDY",
+      "RS_RECOVERY_MINIMUM_CANNOT_BE_SUBSIDIZED",
     ],
     decisions: ["RS_SELL_ELIGIBILITY"],
     states: [],
     transitions: [],
-    invariants: ["RS_NO_CROSS_SUBSIDY", "RS_FINANCIAL_CONSERVATION"],
+    invariants: ["RS_RECOVERY_MINIMUM_CANNOT_BE_SUBSIDIZED", "RS_FINANCIAL_CONSERVATION"],
   },
   given: {
     profitabilityInput: Object.freeze({
@@ -107,20 +107,20 @@ export const scenario = defineScenario({
     "minProfit": "0.01",
     "eligible": true
   },
-  "eligible": false
+  "eligible": true
 }),
   mustNot: [
     "replace the independent recovery, legacy and combined gates with one combined-only calculation",
-    "allow profit in one allocation to subsidize a loss or sub-threshold result in another allocation",
+    "omit the legacy slice historical cost from combined-cycle profitability or hide its actual P&L",
     "derive the expected oracle by calling the production profitability function",
   ],
   subcases: [{
     id: "RS-004-008-A",
-    description: "recovery profit cannot subsidize a legacy loss even when the combined cycle is profitable",
+    description: "legacy allocation loss is reported but does not veto profitable recovery and combined-cycle economics",
     status: "TEST-MAPPED",
     test: {
       file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/recovery-profitable-legacy-loss/execution.test.js",
-      title: "RS-004-008: recovery profit cannot subsidize a legacy loss even when the combined cycle is profitable",
+      title: "RS-004-008: legacy allocation loss is reported but does not veto profitable recovery and combined-cycle economics",
     },
     evidence: null,
   }],
@@ -129,7 +129,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/recovery-profitable-legacy-loss/execution.test.js",
-    title: "RS-004-008: recovery profit cannot subsidize a legacy loss even when the combined cycle is profitable",
+    title: "RS-004-008: legacy allocation loss is reported but does not veto profitable recovery and combined-cycle economics",
   },
   status: "TEST-MAPPED",
   evidence: null,
