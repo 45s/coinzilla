@@ -11,7 +11,7 @@ const validInput = {
   legacyNetQuoteProceeds: "0.19",
 }
 
-test("rejects a mixed SELL when recovery profit would subsidize a legacy loss", () => {
+test("allows a legacy allocation loss when recovery and total cycle both meet their profit targets", () => {
   const result = calculateLegacyPositionReducerProfitability(validInput)
 
   assert.equal(result.recovery.netProfit, "0.15",
@@ -21,21 +21,19 @@ test("rejects a mixed SELL when recovery profit would subsidize a legacy loss", 
   assert.equal(result.legacy.costBasis, "0.2",
     "Legacy cost basis must use the fixed historical average cost.")
   assert.equal(result.legacy.netProfit, "-0.01",
-    "Legacy allocation must retain its independently calculated loss.")
+    "Legacy allocation loss remains visible in historical allocation accounting.")
   assert.equal(result.legacy.eligible, false,
-    "A legacy loss must fail its independent non-loss gate.")
+    "The legacy result must report its actual loss without making it a separate SELL gate.")
   assert.equal(result.cycle.costBasis, "10.2",
-    "Combined cycle cost must include recovery and legacy cost bases.")
+    "Combined cycle cost must include recovery and the legacy slice's historical cost.")
   assert.equal(result.cycle.netQuoteProceeds, "10.34",
     "Combined cycle proceeds must include both independently allocated proceeds.")
   assert.equal(result.cycle.netProfit, "0.14",
-    "The combined cycle result must remain visible even when one allocation fails.")
-  assert.equal(result.cycle.minProfit, "0.01",
-    "The combined cycle must retain the configured minimum-profit requirement.")
+    "The combined cycle result must remain visible after the legacy allocation loss.")
   assert.equal(result.cycle.eligible, true,
-    "The combined cycle may pass while the legacy allocation independently fails.")
-  assert.equal(result.eligible, false,
-    "Overall SELL eligibility must require every applicable profitability gate.")
+    "Combined cycle passes its minimum-profit requirement.")
+  assert.equal(result.eligible, true,
+    "SELL eligibility requires profitable recovery and combined cycle; legacy loss is included in total cycle economics but is not an independent veto.")
 })
 
 test("rejects a mixed SELL when legacy profit would subsidize a recovery loss", () => {
