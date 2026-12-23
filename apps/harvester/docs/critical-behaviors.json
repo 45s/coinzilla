@@ -5065,6 +5065,16 @@
           "kind": "normal"
         },
         {
+          "path": "src/strategies/legacy-position-reducer/domain/calculate-sell-plan.test.js",
+          "name": "prices the complete recovery plus legacy slice against their combined actual costs",
+          "kind": "normal"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-production-config-sell-001/execution.test.js",
+          "name": "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL",
+          "kind": "integration"
+        },
+        {
           "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
           "name": "logs the original transition error identity, message and stack",
           "kind": "failure"
@@ -5080,7 +5090,9 @@
         "Runtime evaluation consumes canonical market, account, STOP and order state; it does not reconstruct or infer strategy ownership.",
         "LPR BUY and SELL decisions remain separate domain policies and use the same canonical single-cycle reservation contract.",
         "A filled recovery BUY can create only one reserved mixed SELL; duplicate transition attempts must not create a second SELL.",
-        "Missing/stale prices, paused or unreconciled state, active orders and unverified STOP persistence fail closed."
+        "Missing/stale prices, paused or unreconciled state, active orders and unverified STOP persistence fail closed.",
+        "Mixed SELL profitability requires both recovery and combined-cycle net profit to meet minProfit; the legacy break-even diagnostic never gates or raises the mixed SELL floor.",
+        "The mixed SELL proceeds target is max(recovery allocation target, combined-cycle target), with actual supported fee gross-up and exchange tick rounding."
       ]
     },
     {
