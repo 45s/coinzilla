@@ -1235,8 +1235,8 @@ when:
   - evaluate the mixed SELL plan
 then:
   totalBaseQuantity: "1.01"
-  requiredNetProceedsQuote: "20.20"
-  unroundedPriceQuotePerBase: "20.00"
+  requiredNetProceedsQuote: "10.21"
+  unroundedPriceQuotePerBase: "10.10891089..."
 must_not:
   - treat sellQuantity as the total SELL quantity or a cap
   - use combined profit to bypass either allocation gate

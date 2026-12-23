@@ -741,8 +741,8 @@ scenario:
     - event: evaluate-mixed-sell-plan
   then:
     combinedQuantity: "1.01"
-    requiredNetProceedsQuote: "20.20"
-    unroundedLimitPriceQuotePerBase: "20.00"
+    requiredNetProceedsQuote: "10.21"
+    unroundedLimitPriceQuotePerBase: "10.10891089..."
   mustNot:
     - treat sellQuantity as total SELL quantity
     - include off-Spot or reserved legacy quantity
