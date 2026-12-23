@@ -65,20 +65,20 @@ export const scenario = defineScenario({
   then: {
     action: {
       side: "SELL",
-      price: "0.1279",
+      price: "0.1275",
       quantity: "100",
     },
     orders: [{
       side: "BUY",
       type: "LIMIT",
-      price: "0.1266",
+      price: "0.1262",
       quantity: "100",
       executedQuantity: "0",
       status: "OPEN",
     }, {
       side: "SELL",
       type: "LIMIT",
-      price: "0.1279",
+      price: "0.1275",
       quantity: "100",
       executedQuantity: "0",
       status: "OPEN",
@@ -120,7 +120,7 @@ export const scenario = defineScenario({
     "apps/harvester/src/use-cases/record-order-submission-outcome.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-arb-production-config-sell-001/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-production-config-sell-001/execution.test.js",
     title: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the operator-maintained LPR configuration through HSR and submits its first SELL",
   },
   status: "PARTIAL",
