@@ -30,7 +30,7 @@ function assertCanonicalOrders({ output }) {
   assert.deepEqual(
     output.buyFill,
     scenario.then.buyFill,
-    "The canonical BUY Fill must preserve the configured gross quantity and actual base-asset commission.",
+    "The canonical BUY Fill must preserve the configured gross quantity and actual commission asset and amount.",
   )
   assert.deepEqual(
     output.action,
