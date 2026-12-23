@@ -79,7 +79,7 @@ test("grosses up quote commission after applying all independent profitability t
   assert.equal(plan.requiredNetQuoteProceeds, "10.21",
     "Quote fees must not change the recovery/combined required net proceeds.")
   assert.equal(plan.grossQuoteProceeds, "10.313131313131313131313131313131313132",
-    "Gross quote proceeds must cover the stricter legacy target after quote commission.")
+    "Gross quote proceeds must cover the recovery and combined-cycle target after quote commission.")
   assert.equal(plan.price, "10.22",
     "The fee-adjusted price must round upward to the exchange tick.")
 })
@@ -95,7 +95,7 @@ test("grosses up quote fees and a supplied third-asset quote amount as pure arit
   assert.equal(plan.requiredNetQuoteProceeds, "10.21",
     "The recovery/combined target must be selected before fee gross-up.")
   assert.equal(plan.grossQuoteProceeds, "10.363636363636363636363636363636363637",
-    "Quote and third-asset fees must be added after selecting the max allocation target.")
+    "Quote and third-asset fees must be added after selecting the greater recovery/combined target.")
   assert.equal(plan.price, "10.27",
     "The fee-adjusted mixed SELL price must round upward to the configured tick.")
 })

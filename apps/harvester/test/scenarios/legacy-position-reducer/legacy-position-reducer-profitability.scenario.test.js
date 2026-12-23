@@ -68,12 +68,12 @@ test("a legacy allocation loss remains visible but does not veto a profitable mi
     "The combined cycle must still report its independently calculated 0.14 USDT profit.")
   assert.equal(result.profitability.cycle.eligible, true,
     "The combined cycle can pass even though the legacy allocation fails.")
-  assert.equal(result.profitability.eligible, false,
+  assert.equal(result.profitability.eligible, true,
     "Overall mixed-SELL eligibility depends on recovery and combined-cycle gates, not legacy break-even.")
   assert.equal(result.cycle.status, "CLOSED",
     "A fully reconciled FILLED SELL closes when recovery and combined-cycle profitability pass, even if legacy P&L is negative.")
   assert.equal(result.cycle.sellOrderIdentity.clientOrderId, cycleOrderIdentity.clientOrderId,
-    "The unresolved cycle must retain the identity of the one SELL that actually filled.")
+    "The closed cycle must retain the identity of the one SELL that actually filled.")
   const nextCycle = startNextLegacyPositionReducerCycle({
     previousState: result.cycle,
     nextCycleId: "rs-scenario-cycle-002",

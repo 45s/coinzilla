@@ -324,7 +324,7 @@ function assertSpecificationZroSellPlan({ snapshot, cycleState, marketMetadata, 
   assert.equal(result.orderIntent.plan.requiredNetQuoteProceeds, "10.21",
     "The planner must cover recovery cost plus the actual legacy slice cost and minProfit, without imposing legacy break-even on the whole order.")
   assert.equal(result.orderIntent.plan.price, "10.11",
-    "The unrounded 20.00 USDT/ZRO oracle must be represented at the supplied 0.01 TradingRules price increment.")
+    "The 10.11 USDT/ZRO cycle-cost floor must be represented at the supplied 0.01 TradingRules price increment.")
 }
 
 function createTransitionEvaluator({ snapshot, onSubmit }) {

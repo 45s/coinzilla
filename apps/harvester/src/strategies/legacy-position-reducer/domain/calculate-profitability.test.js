@@ -59,7 +59,7 @@ test("rejects a mixed SELL when legacy profit would subsidize a recovery loss", 
     "Overall SELL eligibility must reject a recovery loss despite profitable legacy proceeds.")
 })
 
-test("accepts a mixed SELL only when recovery, legacy and combined gates all pass", () => {
+test("accepts a mixed SELL when recovery and combined gates pass and legacy P&L is reported", () => {
   const result = calculateLegacyPositionReducerProfitability({
     ...validInput,
     legacyNetQuoteProceeds: "0.21",
@@ -70,11 +70,11 @@ test("accepts a mixed SELL only when recovery, legacy and combined gates all pas
   assert.equal(result.legacy.netProfit, "0.01",
     "Legacy profit must be calculated against its historical cost basis.")
   assert.equal(result.legacy.eligible, true,
-    "Legacy allocation must be non-loss-making.")
+    "Legacy allocation P&L is reported separately and is not an eligibility gate.")
   assert.equal(result.cycle.eligible, true,
     "Combined cycle profit must meet pair-level minProfit.")
   assert.equal(result.eligible, true,
-    "Overall eligibility passes only after every applicable gate passes.")
+    "Overall eligibility passes when recovery and combined-cycle gates pass.")
 })
 
 test("accepts a break-even legacy allocation when recovery and combined gates pass", () => {
