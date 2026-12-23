@@ -288,7 +288,7 @@ These APPLICATION-layer cases exercise the production Legacy Position Reducer ru
 | `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001` | STOP blocks new BUY spending while an eligible first recovery SELL remains allowed | Non-executable | PARTIAL |
 | `RS-RUNTIME-GRAPH-001` | Initial production BUY submission and duplicate-BUY prevention | Executable in isolated HSR | PARTIAL |
 | `RS-RUNTIME-GRAPH-002` | Cross-strategy concurrent BUY/SELL graph | BLOCKED | PARTIAL |
-| `RS-RUNTIME-GRAPH-003` | Full initial BUY fill is processed by the production user-data path and applied to Portfolio | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-GRAPH-003` | Production BUY-fill event submits one profitable mixed SELL at the combined-cycle floor; legacy allocation loss remains visible | Executable in isolated HSR | PARTIAL |
 | `RS-RUNTIME-GRAPH-004` | Partial initial BUY fill applies only 40 ARB / 39.88 USDT and leaves 60 ARB on the open BUY without submitting a SELL | Executable in isolated HSR | PARTIAL |
 
 **Automated tests:** the six legacy application cases are exercised by `apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js`. The per-case runtime graph tests live beside their canonical definitions under `apps/harvester/test/scenarios/legacy-position-reducer/market-tick/` and `market-tick-buy-fill/`.
