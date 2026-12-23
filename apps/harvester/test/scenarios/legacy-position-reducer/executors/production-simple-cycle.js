@@ -1062,8 +1062,8 @@ function assertRestingSellMatchesPlan({ fixture, sellMarketPrice }) {
     right: sellAction.plan.price,
   }) < 0, true,
   "The deterministic market price must be strictly below the real profitable SELL plan target.")
-  assert.equal(sellAction.plan.price, "0.5775",
-    "The independent ARBUSDT oracle is 0.5775 USDT: the configured 231/400 legacy basis dominates recovery and combined targets for the 100 + 1 unit mixed SELL with zero test fees.")
+  assert.equal(sellAction.plan.price, "0.5009",
+    "The combined-cycle ARBUSDT oracle includes the 50 USDT recovery cost, the 0.5775 USDT historical cost of the 1 ARB legacy slice, and 0.01 USDT minProfit across the 100.9 ARB mixed SELL.")
   assert.equal(sellAction.price, sellAction.plan.price,
     "Below the profitable target, the submitted resting SELL limit must remain exactly at the planned minimum.")
   assert.equal(sellOrder.limitPrice.amount, sellAction.plan.price,
