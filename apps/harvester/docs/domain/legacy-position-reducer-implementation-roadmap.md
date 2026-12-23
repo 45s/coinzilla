@@ -237,7 +237,7 @@ Model only the concepts required by the approved LPR contract:
 - Custody: Spot-available, EARN/off-Spot and unresolved quantities are distinct; transfers do not change historical cost basis.
 - Recovery tranche: canonical BUY-fill quantity, cost basis and actual commissions.
 - Active/pending/partial/unknown order reservations.
-- One all applicable recovery, legacy and combined-cycle profitability gates: mixed SELL net proceeds after all fees must recover recovery BUY cost plus allocated legacy historical cost and earn at least `minProfit`; recovery-only SELLs omit the legacy cost. Keep recovery and legacy allocations separate for accounting, not separate eligibility gates.
+- Two applicable profitability gates: recovery net profit and combined-cycle net profit must each meet `minProfit`. Mixed SELL net proceeds after all fees must recover recovery BUY cost plus the historical cost of only the legacy slice sold in the cycle; recovery-only SELLs omit legacy cost. Keep recovery and legacy allocations separate for accounting, but do not impose a legacy break-even eligibility gate.
 - Apply the smaller-remainder rule: legacy SELL quantity is capped downward to the remaining authorized, Spot-available, unreserved quantity; sell that smaller amount only when exchange filters and all applicable recovery, legacy and combined-cycle profitability gates pass, otherwise retain it. After legacy inventory is exhausted, continue recovery-only cycles (e.g. BUY 5 ZRO → SELL 5 ZRO) subject to the recovery and combined-cycle gates with zero legacy cost.
 
 Agreed illustrative config shape (proposal only, not runtime configuration):

@@ -456,11 +456,11 @@ This exact shape is a source observation. The canonical factory remains the pref
 - Reaching the LPR recovery investment limit blocks new BUYs only. An already-open recovery SELL remains live and untouched: do not cancel, replace or reprice it because the BUY budget is exhausted. Continue canonical fill/order reconciliation until its terminal outcome is known before considering another cycle.
 - Do not import Conservative SELL replacement/cancellation behavior.
 
-### 4.5 Profitability is three independent gates
+### 4.5 Profitability has two eligibility gates
 
-Recovery, legacy (when legacy is included), and combined-cycle profitability must each pass their own applicable condition. Positive profit in one allocation cannot subsidize a loss in another.
+Recovery net profit and combined-cycle net profit must each meet pair-level `minProfit`. Legacy allocation P&L is calculated and reported against its fixed historical basis, but it is not a separate eligibility gate. A legacy allocation loss is allowed when both required gates pass; legacy profit cannot subsidize a recovery shortfall.
 
-A test must assert all three calculated results and the final eligibility decision. Do not assert only a combined total or a boolean.
+A test must assert recovery profit, legacy allocation P&L, combined-cycle profit and the final eligibility decision. Do not assert only a combined total or a boolean, and never scale the legacy slice's independent break-even amount across the mixed SELL quantity.
 
 ### 4.6 Actual fills are accounting authority
 
@@ -1909,7 +1909,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 11. Reservation effects | Available Spot is reduced by aggregate Portfolio base and active commitments exactly once. Do not subtract locked balances or reservations twice. |
 | 12. Order effects | No order is submitted by this family. External/manual/startup-snapshot orders remain external and cannot become LPR-owned. |
 | 13. Commission effects | N/A before execution. Later canonical SELL commissions belong to RS-006 and must not change historical basis. |
-| 14. Profitability calculation | N/A at authorization. A valid legacy allocation is only an input to the separate RS-004 profitability gates. |
+| 14. Profitability calculation | N/A at authorization. A valid legacy allocation is an accounting input to the RS-004 recovery and combined-cycle profitability gates; legacy P&L is not an independent eligibility gate. |
 | 15. Invariants | Legacy basis, recovery inventory and verified Spot custody remain distinct; no synthetic inventory; no cross-strategy ownership; no double-subtracted commitments. |
 | 16. Failure cases | Missing/zero/negative/malformed basis; stale/missing snapshot; Spot total below aggregate Portfolio base; EARN-only custody; conflicting account/market identity; insufficient Spot; unexplained locked balance. |
 | 17. Duplicate/replay cases | Repeated identical snapshots are idempotent. Conflicting snapshots/identities are rejected. Restart restoration is not supported by this family. |
@@ -3046,7 +3046,7 @@ The audit of the canonical LPR scenario tree found two structural gaps that made
 The consolidated PR #2149 fills those mappings:
 
 - RS-001 authorization/custody and RS-002 BUY accounting use their family factories' explicit rule and invariant mappings.
-- RS-003 mixed SELL planning maps additive legacy allocation, verified unreserved Spot quantity, account-wide commitments, and the recovery/legacy/combined profitability gates. RS-003-010 and RS-003-011 now have explicit fail-closed rules for supported exchange filters and required TradingRules metadata.
+- RS-003 mixed SELL planning maps additive legacy allocation, verified unreserved Spot quantity, account-wide commitments, and the recovery plus combined-cycle profitability gates; legacy allocation P&L remains separately reported. RS-003-010 and RS-003-011 now have explicit fail-closed rules for supported exchange filters and required TradingRules metadata.
 - RS-004 maps recovery and combined-cycle profitability gates, legacy P&L reporting and the recovery-minimum guard.
 - RS-005 maps confirmed BUY-fill lifecycle, immediate profitable resting SELL, single-SELL lifecycle, and terminal/cancel/expire paths.
 - RS-006 maps canonical SELL fill identity, mixed allocation conservation and atomic dual projection.
