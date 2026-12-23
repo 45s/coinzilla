@@ -1686,17 +1686,16 @@ Required cases:
 1. Recovery profitability gate passes exactly at the configured minimum-profit threshold.
 2. Recovery profitability fails just below the threshold.
 3. Recovery profitability exceeds the threshold by the smallest meaningful exact increment.
-4. Legacy profitability gate passes at break-even where the contract permits it.
-5. Legacy profitability fails below break-even and blocks SELL eligibility as specified.
-6. Legacy profitability passes above break-even.
-7. Combined-cycle profitability gate is independently evaluated and cannot replace either allocation gate.
-8. Recovery profitable plus legacy loss-making is rejected even if the combined cycle is profitable.
-9. Legacy profitable plus recovery loss-making is rejected even if the combined cycle is profitable.
-10. Combined profitable while one allocation fails is rejected.
-11. All independent gates passing produces the expected eligible result.
+4. Legacy allocation P&L is reported at break-even, below break-even and above break-even.
+5. A legacy allocation loss does not block SELL when recovery and combined-cycle gates pass.
+6. Combined-cycle profitability includes the fixed historical cost of only the legacy quantity sold in this cycle.
+7. Recovery profitable plus legacy loss-making is accepted when the combined cycle also passes.
+8. Legacy profitable plus recovery loss-making remains rejected because recovery must meet minProfit.
+9. Combined profit below minProfit is rejected even when recovery passes.
+10. Recovery and combined-cycle gates passing produces the expected eligible result.
 12. Recovery-only operation still enforces recovery and combined gates after legacy exhaustion.
 13. All gates use actual net proceeds and actual fee assets, not gross order value.
-14. Mixed SELL target uses the approved maximum of the independent allocation net-proceeds requirements with exact fee gross-up.
+14. Mixed SELL target uses the maximum of recovery and combined-cycle net-proceeds requirements with exact fee gross-up; legacy break-even is diagnostic only.
 15. LIMIT_MAKER uses the configured maker fee reserve; ordinary LIMIT uses the approved higher maker/taker reserve.
 16. makerPercent zero/non-zero selects the owner-approved order type exactly.
 17. SELL price/quantity rounding at tick/step boundaries preserves required net proceeds.

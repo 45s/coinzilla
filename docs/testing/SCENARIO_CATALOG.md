@@ -1358,20 +1358,20 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 - Recovery proceeds requirement: `(10 + 0.01) * 1.01 / 1 = 10.1101 USDT`.
 - Legacy proceeds requirement: `0.20 * 1.01 / 0.01 = 20.20 USDT`.
 - Combined requirement: `10 + 0.20 + 0.01 = 10.21 USDT`.
-- Required proceeds = `max(10.1101, 20.20, 10.21) = 20.20 USDT`.
-- Unrounded price = `20.20 / 1.01 = 20.00 USDT/ZRO`.
+- Recovery target = `10.1101 USDT`; combined target = `10.21 USDT`.
+- Required proceeds = `max(10.1101, 10.21) = 10.21 USDT`.
+- Unrounded price = `10.21 / 1.01 = 10.1089...`; upward tick rounding gives `10.11 USDT/ZRO`.
 
-At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy receives `0.20 USDT` (break-even), and combined profit is `+10.00 USDT`; every applicable gate passes. Using only the combined requirement `10.21` would fail the legacy gate and is therefore incorrect.
+At `10.11 USDT/ZRO`, the complete 1.01 ZRO order generates `10.2111 USDT`, covering 10.00 USDT recovery cost, 0.20 USDT legacy-slice cost and 0.01 USDT minProfit. The legacy allocation P&L is reported separately; it is not an independent SELL veto.
 
-**Cross-subsidy negative oracle:**
+**Current profitability asymmetry:**
 
-- Recovery cost `10.00`, proceeds `10.15` => `+0.15`.
-- Legacy cost `0.20`, proceeds `0.19` => `-0.01`.
-- Combined cost `10.20`, proceeds `10.34` => `+0.14`.
-- Recovery and combined are profitable, but legacy fails; overall eligibility must fail.
-- The reverse direction is also required: recovery cost `10.00`, proceeds `9.995` (loss `-0.005`); legacy cost `0.20`, proceeds `0.30` (profit `+0.10`); combined profit `+0.095`. Recovery fails, so overall eligibility must fail.
+- Recovery cost `10.00`, proceeds `10.15` => recovery profit `+0.15`.
+- Legacy cost `0.20`, proceeds `0.19` => legacy allocation loss `-0.01`, retained in its P&L.
+- Combined cost `10.20`, proceeds `10.34` => combined profit `+0.14`; SELL is eligible because recovery and combined gates pass.
+- Reverse direction remains blocked: recovery cost `10.00`, proceeds `9.995` (below minProfit); legacy cost `0.20`, proceeds `0.30`; combined profit `+0.095`. Recovery fails, so overall eligibility fails.
 
-**Must not happen:** collapse three gates into one; let either allocation subsidize the other; evaluate gross rather than actual net proceeds; close an executed cycle after a failed realized gate.
+**Must not happen:** omit legacy historical cost from the combined cycle; hide legacy allocation loss in accounting; let legacy profit bypass the recovery minimum; evaluate gross rather than actual net proceeds; close an executed cycle after a failed combined/recovery gate.
 
 **New scenario tests:** `legacy-position-reducer/legacy-position-reducer-profitability.scenario.test.js`
 
@@ -1385,8 +1385,8 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 **Additional pre-submit scenario tests:** `legacy-position-reducer/legacy-position-reducer-sell-planner.scenario.test.js`
 
 - `the pre-submit transition enforces the recovery-dominant profitability boundary`
-- `the pre-submit transition enforces the legacy-dominant profitability boundary`
-- `the pre-submit transition accepts exact equality when recovery, legacy and combined targets coincide`
+- `the pre-submit transition uses the combined-cycle target when it exceeds the recovery target`
+- `the pre-submit transition accepts exact equality when recovery and combined targets coincide`
 
 **Remaining:** actual fee-aware net proceeds and commission allocation; partial/multiple fill history; durable post-fill accounting and adverse STOP application effects.
 

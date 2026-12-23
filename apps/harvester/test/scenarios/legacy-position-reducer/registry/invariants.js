@@ -5,6 +5,7 @@ export const RS_INVARIANT_IDS = Object.freeze([
   "RS_QUANTITY_CONSERVATION",
   "RS_FINANCIAL_CONSERVATION",
   "RS_RECOVERY_MINIMUM_CANNOT_BE_SUBSIDIZED",
+  "RS_NO_CROSS_SUBSIDY", // Deprecated historical scenario metadata; legacy loss is no longer a veto.
   "RS_LEGACY_HISTORICAL_COST_INCLUDED_IN_COMBINED",
   "RS_EXACT_ONCE",
   "RS_CONFLICT_REJECTION",

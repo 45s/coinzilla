@@ -502,7 +502,7 @@ function prepareSellPlanQuantities({
 }
 
 /**
- * Plan one LPR SELL whose recovery, legacy and combined proceeds targets pass independently.
+ * Plan one LPR SELL whose recovery and combined-cycle proceeds targets pass.
  *
  * configuredLegacyQuantity is the per-cycle slice. legacyRemainingQuantity is
  * the authorized remainder. verifiedUnreservedLegacyQuantity must be supplied
@@ -557,7 +557,7 @@ function calculateSellPlanEconomics({
 }
 
 /**
- * Plan one LPR SELL whose recovery, legacy and combined proceeds targets pass independently.
+ * Plan one LPR SELL whose recovery and combined-cycle proceeds targets pass.
  *
  * configuredLegacyQuantity is the per-cycle slice. legacyRemainingQuantity is
  * the authorized remainder. verifiedUnreservedLegacyQuantity must be supplied
@@ -566,9 +566,9 @@ function calculateSellPlanEconomics({
  *
  * thirdAssetFeeQuoteValue is a required explicit quote-currency estimate. Pass
  * "0" only when no third-asset fee applies; missing/unvalued fees are not zero.
- * The highest total-net-proceeds target required by recovery, legacy and combined
- * profitability is used. Quote/base/third-asset fee assumptions are planning
- * inputs; actual fill commissions remain authoritative for final accounting.
+ * The legacy break-even target is retained for allocation diagnostics only. The
+ * order floor is the greater of recovery and combined-cycle requirements. Fee
+ * assumptions are planning inputs; actual fill commissions remain authoritative.
  */
 export function calculateLegacyPositionReducerSellPlan({
   recoveryQuantity,
