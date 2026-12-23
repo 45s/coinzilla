@@ -52,7 +52,7 @@ test("rejects a mixed SELL when legacy profit would subsidize a recovery loss", 
   assert.equal(result.legacy.netProfit, "0.1",
     "Legacy allocation must retain its independent profit.")
   assert.equal(result.legacy.eligible, true,
-    "A profitable legacy allocation passes its non-loss requirement.")
+    "Legacy allocation P&L reports a profit; this diagnostic does not gate SELL eligibility.")
   assert.equal(result.cycle.netProfit, "0.095",
     "Combined cycle profit must remain independently calculated.")
   assert.equal(result.cycle.eligible, true,
@@ -88,7 +88,7 @@ test("accepts a break-even legacy allocation when recovery and combined gates pa
   assert.equal(result.legacy.netProfit, "0",
     "Legacy proceeds equal to historical cost must be represented as break-even.")
   assert.equal(result.legacy.eligible, true,
-    "The legacy non-loss gate accepts exact break-even proceeds.")
+    "Legacy allocation P&L reports exact break-even; this diagnostic does not gate SELL eligibility.")
   assert.equal(result.eligible, true,
     "A break-even legacy slice is allowed when recovery and combined gates pass.")
 })
@@ -105,7 +105,7 @@ test("combined cycle gate rejects proceeds below minProfit", () => {
   assert.equal(result.recovery.eligible, true,
     "Recovery allocation meets its minimum-profit threshold.")
   assert.equal(result.legacy.eligible, false,
-    "Legacy loss must independently fail.")
+    "Legacy allocation P&L must report its loss even when the recovery allocation passes.")
   assert.equal(result.cycle.netProfit, "0.009",
     "Combined cycle net profit must be calculated without rounding away the shortfall.")
   assert.equal(result.cycle.eligible, false,
