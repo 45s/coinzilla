@@ -262,7 +262,7 @@ Required test families:
 - Mixed-cycle profitability: recovery profitable / legacy loss-making is accepted when the combined cycle also meets minProfit; recovery loss-making / legacy profitable remains rejected. Also cover legacy P&L below/at/above break-even, combined minProfit boundaries and recovery-only continuation.
 - After each successful cycle, deduct the actual legacy quantity sold from the remaining legacy quantity exactly once; never recalculate the original average cost.
 - Reservations, partial SELLs, cancellation races, unknown outcomes and exact-once fill identity.
-- Exchange quantity-step/minimum-quantity/minimum-notional and residual boundaries, including remaining legacy quantity below `sellQuantity`; verify smaller remainder is sold only when the all applicable recovery, legacy and combined-cycle profitability gates and exchange filters pass, otherwise retained. Constrained dust is retained only after successful full reconciliation and never re-enters later cycle accounting, while ordinary sellable residual remains actionable.
+- Exchange quantity-step/minimum-quantity/minimum-notional and residual boundaries, including remaining legacy quantity below `sellQuantity`; verify smaller remainder is sold only when the recovery and combined-cycle profitability gates and exchange filters pass, otherwise retained; legacy P&L remains diagnostic. Constrained dust is retained only after successful full reconciliation and never re-enters later cycle accounting, while ordinary sellable residual remains actionable.
 - Invalid, contradictory, stale or incomplete evidence fails closed.
 
 Never fabricate BUY fills or seed Portfolio from unverified wallet snapshots.

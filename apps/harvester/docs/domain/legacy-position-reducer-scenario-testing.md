@@ -1335,7 +1335,7 @@ required recovery net proceeds = 10.010000 USDT
 10.010001 -> PASS (one quote unit above)
 ~~~
 
-The actual smallest unit must come from the market/quote precision under test. Do not assume six decimal places for every market. Test recovery, legacy and combined gates independently; a passing combined result never repairs a failing allocation gate.
+The actual smallest unit must come from the market/quote precision under test. Do not assume six decimal places for every market. Test recovery and combined-cycle eligibility gates independently; separately assert legacy allocation P&L. A passing combined result never repairs a failing recovery gate.
 
 #### 10.6.6 Dust is a post-completion classification, not a filter bypass
 
@@ -1474,7 +1474,7 @@ Combined net profit = 21.188790 - (10.010000 + 0.200000)
                     = 10.978790 USDT
 ~~~
 
-All applicable gates pass: recovery profit is at least 0.010000 USDT, legacy is non-loss-making, and combined profit is at least 0.010000 USDT.
+Both eligibility gates pass: recovery profit is at least 0.010000 USDT and combined profit is at least 0.010000 USDT. The legacy allocation's +0.009790 USDT P&L is reported separately and is not a gate.
 
 **Required transition and final state**
 
@@ -1506,9 +1506,9 @@ The LPR recovery Position has no remaining quantity from this cycle. The legacy 
 
 **Forbidden side effects:** no second SELL identity; no replacement/reprice after S1; no legacy decrement on planning, submission or partial-fill delivery; no duplicate accounting for replayed S1/S2; no fee treated as zero; no double subtraction of Spot locks/commitments; no mutation of another strategy's Position or budget; no next cycle before closure.
 
-#### LPR-E2E-002 — recovery profit cannot subsidize a legacy loss
+#### LPR-E2E-002 — profitable recovery and combined cycle allow a legacy allocation loss
 
-**Purpose:** prove that a positive recovery result and positive combined result cannot override a failing legacy gate.
+**Purpose:** prove that a losing legacy allocation does not veto a SELL when recovery and combined-cycle net profit both meet `minProfit`; legacy profit is not hidden or used to subsidize recovery.
 
 Initial logical state:
 
@@ -1518,7 +1518,7 @@ Initial logical state:
 | LPR legacy authorization | 0.010000 ZRO | 0.200000 USDT (20.000000 USDT/ZRO) |
 | Combined candidate | 1.010000 ZRO | 10.200000 USDT |
 
-There are no active orders or reservations. The single SELL order is fully filled for 1.010000 ZRO at 15.000000 USDT/ZRO. No commission applies. The exact allocation is:
+There are no active orders or reservations. The candidate SELL is 1.010000 ZRO at 15.000000 USDT/ZRO. No commission applies. The candidate proceeds and allocation results are:
 
 ~~~text
 Recovery gross/net proceeds = 1.000000 * 15.000000
@@ -1530,17 +1530,17 @@ Recovery profit = 15.000000 - 10.000000
                 = +5.000000 USDT  (passes)
 
 Legacy profit = 0.150000 - 0.200000
-              = -0.050000 USDT  (fails)
+              = -0.050000 USDT  (reported loss; not an eligibility gate)
 
 Combined profit = 15.150000 - 10.200000
                 = +4.950000 USDT  (passes)
 ~~~
 
-This is a pre-submission decision scenario: the SELL is only a candidate, not an execution. No canonical SELL Fill exists. The production evaluator must reject the candidate before broker submission. The Portfolio/Position and legacy projections therefore remain exactly as initialized: recovery quantity 1.000000 ZRO and cost 10.000000 USDT; legacy quantity 0.010000 ZRO and basis 0.200000 USDT; no proceeds and no realized accounting delta. The cycle remains `ACCUMULATING`.
+This is a pre-submission decision scenario: the SELL is a candidate, not an execution. No canonical SELL Fill exists. The production evaluator must return `SUBMIT` with one 1.010000 ZRO SELL intent. The domain-only scenario does not call a broker. The Portfolio/Position and legacy projections remain exactly as initialized until an actual canonical SELL Fill is received: recovery quantity 1.000000 ZRO and cost 10.000000 USDT; legacy quantity 0.010000 ZRO and basis 0.200000 USDT; no proceeds and no realized accounting delta. The cycle remains `ACCUMULATING` until the submitted order is terminally reconciled.
 
-**Superseded by the 2026-12-23 owner decision:** this legacy-loss case is eligible when recovery and combined-cycle gates pass; the legacy loss remains visible in P&L. Assert the exact production decision value returned by the evaluator.
+**Expected decision:** SELL is eligible because recovery profit is +5.000000 USDT and combined profit is +4.950000 USDT, both above the 0.010000 USDT minimum, despite the legacy allocation's -0.050000 USDT loss.
 
-**Forbidden side effects:** no broker call; no SELL identity or reservation; no Portfolio/Position mutation; no legacy decrement; no cross-subsidy; no hiding the legacy loss in a combined number.
+**Forbidden side effects:** no broker call from the domain-only scenario; no synthetic Fill; no Portfolio/Position mutation before a canonical Fill; no legacy decrement before terminal reconciliation; no hiding the legacy loss in the combined result; no allowing legacy profit to rescue a recovery shortfall.
 
 #### LPR-E2E-003 — unknown SELL submission is reconciled, never blindly retried
 
