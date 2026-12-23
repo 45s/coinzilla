@@ -1348,7 +1348,7 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 
 ### RS-004 — Recovery, legacy, and combined profitability gates are independent
 
-**Status:** PARTIAL — domain cases prove recovery and combined-cycle thresholds, legacy P&L visibility and recovery-only eligibility. The 2026-12-23 owner correction allows legacy allocation losses when recovery and combined-cycle gates pass; a recovery shortfall remains blocking. Three application-transition boundary cases now prove no submission one tick below recovery-dominant, legacy-dominant and tied recovery/legacy/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for all three profitability gates passing at exact recovery/combined thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
+**Status:** PARTIAL — domain cases prove recovery and combined-cycle thresholds, legacy P&L visibility and recovery-only eligibility. The 2026-12-23 owner correction allows legacy allocation losses when recovery and combined-cycle gates pass; a recovery shortfall remains blocking. Three application-transition boundary cases prove no submission one tick below recovery-dominant, combined-dominant and tied recovery/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for all three profitability gates passing at exact recovery/combined thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
 
 **Specification worked example — mixed SELL planning (no fees):**
 
@@ -1356,7 +1356,7 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 - Legacy: `0.01 ZRO`, fixed average cost `20 USDT/ZRO`, legacy cost `0.20 USDT`.
 - `minProfit = 0.01 USDT`; combined quantity = `1.01 ZRO`.
 - Recovery proceeds requirement: `(10 + 0.01) * 1.01 / 1 = 10.1101 USDT`.
-- Legacy proceeds requirement: `0.20 * 1.01 / 0.01 = 20.20 USDT`.
+- Legacy slice cost included in the combined cycle: `0.01 * 20.00 = 0.20 USDT`; legacy break-even proceeds are diagnostic only.
 - Combined requirement: `10 + 0.20 + 0.01 = 10.21 USDT`.
 - Recovery target = `10.1101 USDT`; combined target = `10.21 USDT`.
 - Required proceeds = `max(10.1101, 10.21) = 10.21 USDT`.

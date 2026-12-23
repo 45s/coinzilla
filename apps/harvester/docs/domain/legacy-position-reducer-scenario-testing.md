@@ -746,7 +746,7 @@ scenario:
   mustNot:
     - treat sellQuantity as total SELL quantity
     - include off-Spot or reserved legacy quantity
-    - replace independent gates with combined-only profitability
+    - apply an independent legacy break-even target to the entire mixed SELL
   subcases:
     - id: RS-003-001-A
       description: configured legacy slice exceeds verified Spot remainder
@@ -1065,49 +1065,49 @@ Every event must carry canonical identity and exact facts. Identical duplicates 
 
 ### 10.2 Required mixed SELL oracle example
 
-The LPR specification's no-commission ZRO example is the reference worked example:
+Use this exact input:
 
 | Input | Value |
 | --- | ---: |
 | Recovery quantity | 1 ZRO |
 | Recovery cost | 10.00 USDT |
-| Legacy quantity | 0.01 ZRO |
-| Legacy average cost | 20.00 USDT/ZRO |
-| Legacy cost | 0.20 USDT |
+| Legacy quantity sold this cycle | 0.01 ZRO |
+| Fixed legacy average cost | 20.00 USDT/ZRO |
+| Legacy cost included this cycle | 0.20 USDT |
 | Minimum profit | 0.01 USDT |
-| Combined quantity | 1.01 ZRO |
+| Combined SELL quantity | 1.01 ZRO |
 
-Derive the minimum net proceeds independently:
+Calculate the recovery and combined-cycle requirements:
 
 ~~~text
 Recovery requirement = (10.00 + 0.01) * 1.01 / 1
                      = 10.1101 USDT
 
-Legacy requirement   = 0.20 * 1.01 / 0.01
-                     = 20.20 USDT
+Legacy historical cost = 0.01 * 20.00
+                       = 0.20 USDT
+Legacy break-even proceeds are diagnostic only.
 
 Combined requirement = 10.00 + 0.20 + 0.01
                      = 10.21 USDT
 
-Required proceeds    = max(10.1101, 20.20, 10.21)
-                     = 20.20 USDT
+Required proceeds    = max(10.1101, 10.21)
+                     = 10.21 USDT
 
-Unrounded price      = 20.20 / 1.01
-                     = 20.00 USDT/ZRO
+Unrounded price      = 10.21 / 1.01
+                     = 10.10891089... USDT/ZRO
+Tick-rounded price   = 10.11 USDT/ZRO
 ~~~
 
-This proves why a combined-only calculation is incorrect: 10.21 USDT does not satisfy the independent 20.20 USDT legacy proceeds requirement.
+The mixed SELL must recover the 10.00 USDT recovery BUY cost, the 0.20 USDT historical cost of only the 0.01 ZRO legacy slice sold this cycle, and 0.01 USDT minimum profit. It must not apply the 20.20 USDT legacy break-even target to the entire 1.01 ZRO order.
 
-### 10.3 Cross-subsidy examples
+### 10.3 Legacy allocation P&L and recovery gate
 
-Both directions must fail:
-
-| Recovery profit | Legacy profit | Combined profit | Expected |
+| Recovery profit | Legacy allocation profit | Combined profit | Expected |
 | ---: | ---: | ---: | --- |
-| +0.15 USDT | -0.01 USDT | +0.14 USDT | FAIL: legacy gate |
+| +0.15 USDT | -0.01 USDT | +0.14 USDT | PASS: recovery and combined gates; legacy loss remains reported |
 | -0.005 USDT | +0.10 USDT | +0.095 USDT | FAIL: recovery gate |
 
-A passing combined result never overrides a failing required allocation.
+A legacy allocation loss is allowed only when recovery and combined-cycle gates both pass. A profitable legacy allocation cannot rescue a recovery allocation below minProfit.
 
 ### 10.4 Fee handling
 
@@ -1280,29 +1280,29 @@ The accounting assertions are the base debits 0.990990 + 0.010010 = 1.001000 ZRO
 
 #### 10.6.4 Quote-fee gross-up and exchange tick rounding
 
-Assume the independent proceeds oracle requires 20.20 USDT net, the quote fee reserve is 0.001 (0.1%), total SELL quantity is 1.01, and the market price tick is 0.01.
+Assume the combined-cycle proceeds oracle requires 10.21 USDT net, the quote fee reserve is 0.001 (0.1%), total SELL quantity is 1.01, and the market price tick is 0.01.
 
 ~~~text
-Gross quote target = 20.20 / (1 - 0.001)
-                   = 20.20 / 0.999
-                   = 20.220220... USDT
+Gross quote target = 10.21 / (1 - 0.001)
+                   = 10.21 / 0.999
+                   = 10.220220... USDT
 
-Unrounded minimum price = 20.220220... / 1.01
-                        = 20.020020... USDT
+Unrounded minimum price = 10.220220... / 1.01
+                         = 10.119030... USDT
 
 Round price UP to 0.01 tick:
-  planned price = 20.03 USDT
+  planned price = 10.12 USDT
 
 At 1.01 quantity:
-  gross quote proceeds = 1.01 * 20.03
-                       = 20.2303 USDT
-  quote fee = 20.2303 * 0.001
-            = 0.0202303 USDT
-  net quote proceeds = 20.2303 - 0.0202303
-                     = 20.2100697 USDT
+  gross quote proceeds = 1.01 * 10.12
+                       = 10.2212 USDT
+  quote fee = 10.2212 * 0.001
+            = 0.0102212 USDT
+  net quote proceeds = 10.2212 - 0.0102212
+                     = 10.2109788 USDT
 ~~~
 
-The rounded plan preserves the required 20.20 USDT net proceeds. The repeating division must use the repository's exact decimal scale/rounding contract; the independent oracle should compare the resulting tick-aligned price and proceeds, not a JavaScript floating-point approximation.
+The rounded plan preserves the required 10.21 USDT net proceeds. The repeating division must use the repository's exact decimal scale/rounding contract; compare the resulting tick-aligned price and net proceeds, not a JavaScript floating-point approximation.
 
 For a base-asset SELL fee, the order quantity must also be grossed up against available base. Example: 1.001000 ZRO available, base fee rate 0.001, and quantity step 0.001 produce a gross order quantity of 1.000 ZRO, base fee 0.001 ZRO, and total base debit 1.001 ZRO. The order quantity alone is not the full base debit.
 
@@ -1736,9 +1736,9 @@ Core source ownership: cycle state, lifecycle decision, accounting workflow, ord
 The canonical production-composed RS-005-016 scenario now has two mapped subcases:
 
 - **RS-005-016-A — TEST-MAPPED:** configured BUY → confirmed BUY Fill → production user-data event orchestration → mixed recovery/legacy SELL → canonical terminal reconciliation → durable accounting → cycle closure → next-cycle BUY.
-- **RS-005-016-B — TEST-MAPPED:** the same production BUY-fill event occurs with market 0.55 USDT below the independently derived 0.5775 USDT ARBUSDT profitable limit. The event itself must submit one owned SELL LIMIT at 0.5775; a later simulated execution at 0.60 USDT proves the resting order can subsequently fill. The scenario asserts the plan oracle, actual submitted action, broker acknowledgement and absence of a manual follow-up market tick.
+- **RS-005-016-B — TEST-MAPPED:** the same production BUY-fill event occurs with market 0.50 USDT below the combined-cycle 0.5019 USDT ARBUSDT profitable limit. The event itself must submit one owned SELL LIMIT at 0.5019; a later simulated execution at 0.60 USDT proves the resting order can subsequently fill. The scenario asserts the plan oracle, actual submitted action, broker acknowledgement and absence of a manual follow-up market tick.
 
-The focused transition-evaluator regression separately covers a market at 12.3 with a profitable plan at 12.4. This correction does not weaken recovery, legacy or combined profitability gates, fees, quantity allocation, exchange filters, custody authorization, durable submission, one-SELL reservation, STOP, pause or terminal reconciliation. Both RS-005-016 subcases remain TEST-MAPPED until the consolidated PR is merged and exact merged-head evidence is recorded; RS-005 and the broader #1780 matrix remain PARTIAL.
+The focused transition-evaluator regression separately covers a market at 12.3 with a profitable plan at 12.4. This correction removes only the independent legacy break-even veto; recovery and combined-cycle profitability gates remain mandatory, fees, quantity allocation, exchange filters, custody authorization, durable submission, one-SELL reservation, STOP, pause or terminal reconciliation. Both RS-005-016 subcases remain TEST-MAPPED until the consolidated PR is merged and exact merged-head evidence is recorded; RS-005 and the broader #1780 matrix remain PARTIAL.
 
 ### RS-006 — Exact-once mixed SELL accounting and atomicity (P0)
 
