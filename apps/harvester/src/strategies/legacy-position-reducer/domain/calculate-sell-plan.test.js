@@ -274,3 +274,34 @@ test("plans a supported quote/base-fee SELL without an operator third-asset valu
   assert.deepEqual(plan, calculateLegacyPositionReducerSellPlan(validInput),
     "The production LPR plan must not require an operator-configured third-asset quote amount when the SELL fee policy is quote/base and third-asset fees are rejected separately.")
 })
+
+
+test("prices the complete recovery plus legacy slice against their combined actual costs", () => {
+  const result = calculateLegacyPositionReducerSellPlan({
+    recoveryQuantity: "100",
+    configuredLegacyQuantity: "0.1",
+    legacyRemainingQuantity: "100",
+    verifiedUnreservedLegacyQuantity: "0.1",
+    recoveryCostBasis: "12",
+    legacyAverageCost: "1",
+    minProfit: "0.01",
+    quoteFeeRate: "0",
+    baseFeeRate: "0",
+    thirdAssetFeeQuoteValue: "0",
+    priceTickSize: "0.0001",
+    quantityStepSize: "0.0001",
+  })
+
+  assert.equal(result.quantity, "100.1",
+    "The mixed SELL must contain 100 recovery ADA plus the configured 0.1 legacy ADA.")
+  assert.equal(result.legacyCostBasis, "0.1",
+    "Only the 0.1 ADA legacy slice included in this cycle contributes its 0.1 USDT historical cost.")
+  assert.equal(result.recoveryRequiredNetQuoteProceeds, "12.02201",
+    "The recovery allocation target must still protect the recovery BUY cost plus minProfit.")
+  assert.equal(result.combinedRequiredNetQuoteProceeds, "12.11",
+    "The complete cycle must recover 12 USDT recovery cost plus 0.1 USDT legacy-slice cost and 0.01 USDT minProfit.")
+  assert.equal(result.requiredNetQuoteProceeds, "12.11",
+    "The mixed SELL target must use combined actual cycle cost, not require the legacy slice to break even independently.")
+  assert.equal(result.price, "0.121",
+    "The exact exchange-tick price must generate at least 12.11 USDT gross proceeds across 100.1 ADA.")
+})
