@@ -60,13 +60,14 @@ export const scenario = defineScenario({
     rules: [
       "RS_PROFIT_RECOVERY_MINIMUM",
       "RS_PROFIT_LEGACY_COST_INCLUDED_IN_COMBINED",
+      "RS_LEGACY_ALLOCATION_PNL_REPORTED",
       "RS_PROFIT_COMBINED_MINIMUM",
       "RS_RECOVERY_MINIMUM_CANNOT_BE_SUBSIDIZED",
     ],
     decisions: ["RS_SELL_ELIGIBILITY"],
     states: [],
     transitions: [],
-    invariants: ["RS_RECOVERY_MINIMUM_CANNOT_BE_SUBSIDIZED", "RS_FINANCIAL_CONSERVATION"],
+    invariants: ["RS_RECOVERY_MINIMUM_CANNOT_BE_SUBSIDIZED", "RS_LEGACY_HISTORICAL_COST_INCLUDED_IN_COMBINED", "RS_FINANCIAL_CONSERVATION"],
   },
   given: {
     profitabilityInput: Object.freeze({
@@ -110,7 +111,7 @@ export const scenario = defineScenario({
   "eligible": true
 }),
   mustNot: [
-    "replace the independent recovery, legacy and combined gates with one combined-only calculation",
+    "remove the recovery or combined-cycle minimum-profit gate",
     "omit the legacy slice historical cost from combined-cycle profitability or hide its actual P&L",
     "derive the expected oracle by calling the production profitability function",
   ],
