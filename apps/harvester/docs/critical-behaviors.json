@@ -5813,7 +5813,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
+        "src/use-cases/create-market-price-transition-handler.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -5906,16 +5907,66 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.test.js",
           "name": "fails closed when the active LPR Recovery SELL no longer matches the refreshed sell plan",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "retries a timed-out fresh-price wait on the next bounded safety pass",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "refreshes stale price evidence returned by the final recovery SELL coverage audit",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "re-audits recovery SELL coverage after a late accepted market price invalidates a safe marker",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "retries a timed-out fresh-price wait from the final coverage audit within the second safety pass",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
+          "name": "rejects recovery coverage when a later accepted market price event arrives before the safety marker",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.test.js",
+          "name": "captures the accepted market-price event identity used by the recovery coverage audit",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "does not retry a final coverage refresh failure that is not a market-price timeout",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
+          "name": "accepts recovery coverage when the accepted market-price event identity is unchanged",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "retries when a late accepted price invalidates coverage immediately before the safety marker",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "retries when a late BUY fill invalidates coverage immediately before the safety marker",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
         "A cancellation request or response is not terminal proof: every owned BUY selected for shutdown cancellation must be reconciled to FILLED, CANCELED, EXPIRED or REJECTED. A registered Recovery SELL may remain OPEN or PARTIALLY_FILLED only when its owning strategy proves exact-market coverage.",
         "Only the owning strategy may reconcile or cancel its orders and apply strategy-specific fill accounting; unowned/manual orders are never cancelled.",
-        "New BUY decisions are gated before cancellation. Late and partial BUY fills are drained, reconciled and included in a fresh Recovery SELL coverage proof.",
+        "New BUY decisions are gated before cancellation. Late and partial BUY fills are drained, reconciled and included in a fresh Recovery SELL coverage proof. Accepted market-price evidence is also versioned: the coverage audit captures the accepted event ID and the final safety marker rejects a proof if a newer accepted price arrived in between.",
         "A failed or timed-out safety participant remains incomplete unless a new authoritative proof after an order-related recovery succeeds; non-order durability failures cannot be cleared by an order sweep.",
         "The final cross-strategy barrier blocks successful shutdown for pending, unknown, cancellation-pending or ownership-ambiguous orders. An active Recovery SELL is exempt from terminality only when owner registration, canonical identity, explicit Recovery SELL purpose, active status and the same market's SAFE_TO_SHUTDOWN proof are all present.",
-        "A bounded retry may repeat only markets with owned-BUY reconciliation or cancellation blockers, and only after fresh reconciliation while that market remains unsafe; Journal durability, user-data drain, recovery-input and recovery-coverage failures remain immediate fail-closed blockers."
+        "A bounded retry may repeat markets with owned-BUY reconciliation or cancellation blockers and explicit retryable recovery-price refresh timeouts, only after fresh reconciliation while that market remains unsafe. A stale final coverage audit waits for a fresh accepted market event and is repeated. Permanent recovery-input/coverage, Journal durability and user-data drain failures remain fail-closed; no cached coverage proof may be reused across a later safety pass."
       ]
     },
     {

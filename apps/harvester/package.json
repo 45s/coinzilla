@@ -82,6 +82,7 @@
       "test/scenarios/shared/worker-adapters.test.js",
       "scripts/archive-testnet-session.test.js",
       "scripts/capture-harvester-archive-process-identity.test.js",
+      "scripts/register-dev-runner-signal-handlers.test.js",
       "scripts/reset-operational-state.test.js",
       "src/infrastructure/logging/configure-harvester-logging-directory.test.js",
       "src/infrastructure/logging/order-history-projection-console.test.js",
