@@ -121,7 +121,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-production-config-sell-001/execution.test.js",
-    title: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the operator-maintained LPR configuration through HSR and submits its first SELL",
+    title: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL",
   },
   status: "PARTIAL",
   evidence: null,
