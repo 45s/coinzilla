@@ -1348,7 +1348,7 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 
 ### RS-004 — Recovery, legacy, and combined profitability gates are independent
 
-**Status:** PARTIAL — four new domain cases prove both cross-subsidy directions, exact-threshold acceptance and recovery-only eligibility. Three application-transition boundary cases now prove no submission one tick below recovery-dominant, legacy-dominant and tied recovery/legacy/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for all three profitability gates passing at exact recovery/combined thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
+**Status:** PARTIAL — domain cases prove recovery and combined-cycle thresholds, legacy P&L visibility and recovery-only eligibility. The 2026-12-23 owner correction allows legacy allocation losses when recovery and combined-cycle gates pass; a recovery shortfall remains blocking. Three application-transition boundary cases now prove no submission one tick below recovery-dominant, legacy-dominant and tied recovery/legacy/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for all three profitability gates passing at exact recovery/combined thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
 
 **Specification worked example — mixed SELL planning (no fees):**
 
@@ -1377,7 +1377,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 
 - `registry-and-runner.scenario.test.js` — `RS-004-011`: registry validation and a real-domain all-gates-pass profitability case (PR #1819; TEST-MAPPED, exact-head CI passed; merge evidence pending).
 
-- `a profitable recovery allocation cannot subsidize a legacy loss`
+- `a legacy allocation loss is reported but does not veto a profitable recovery and combined cycle`
 - `profitable legacy proceeds cannot subsidize a recovery loss`
 - `a mixed recovery and legacy cycle closes at exact profitability thresholds when every gate passes`
 - `recovery-only operation still requires recovery and combined profit after legacy exhaustion`
@@ -1840,3 +1840,6 @@ The DSR-executable `CON-SELL-001` case `ada-historical-min-profit-dust` replays 
 - `RS-RUNTIME-GRAPH-008`: partial BUY expiry retains 40 ARB / 39.88 USDT confirmed inventory.
 
 These graphs use the real Harvester composition and isolated simulated broker. GRAPH-004 links to the second-partial, cancellation and expiry branches; GRAPH-005 links to the full-completion branch. They do not claim BUY rejection, quote-reservation conservation, restart/replay, or VERIFIED RS domain coverage.
+
+
+**LPR profitability policy update (2026-12-23):** The current owner contract requires the recovery allocation and complete combined cycle to each meet `minProfit`. The combined cost includes the actual recovery BUY cost plus the fixed historical cost of only the legacy quantity sold in that cycle. Legacy allocation P&L remains separately reported, but legacy break-even is not an independent order or cycle-closure gate. This supersedes earlier catalog examples that rejected a profitable mixed cycle solely because its legacy allocation lost money.

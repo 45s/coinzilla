@@ -125,7 +125,7 @@ Concurrent operation is a product requirement, not an optional future optimizati
 - A pause/disable for one strategy does not implicitly pause/disable the other; existing orders remain owned and reconcilable by their originating strategy.
 - Same-market concurrent tests must prove multiple independent Positions can coexist, no shared quote is double-spent, no base quantity is reserved/sold twice, and no fill is attributed to multiple Positions or strategies.
 
-The shared Portfolio is actual-accounting truth. Strategy-owned Positions are independent accounting allocations inside that one Portfolio, not separate wallets or duplicated exchange custody. Their aggregate remains bounded by authoritative exchange balances and centrally aggregated reservations. Each strategy's investment budget is independent; the shared allocator protects the common physical balances. LPR-2a/2b now implement stable Position identity, immutable order ownership, verified external legacy Spot allocation, canonical mixed-fill attribution, exact-once terminal reconciliation, atomic recovery/legacy accounting, snapshot-relative base/quote flow and independent recovery, legacy and combined-cycle profitability calculation. LPR policy and runtime integration remain separate phases.
+The shared Portfolio is actual-accounting truth. Strategy-owned Positions are independent accounting allocations inside that one Portfolio, not separate wallets or duplicated exchange custody. Their aggregate remains bounded by authoritative exchange balances and centrally aggregated reservations. Each strategy's investment budget is independent; the shared allocator protects the common physical balances. LPR-2a/2b now implement stable Position identity, immutable order ownership, verified external legacy Spot allocation, canonical mixed-fill attribution, exact-once terminal reconciliation, atomic recovery/legacy accounting, snapshot-relative base/quote flow and recovery and combined-cycle profitability calculation with separately reported legacy allocation P&L. LPR policy and runtime integration remain separate phases.
 
 ## LPR-1 — Conservative source audit and reuse map
 
@@ -203,7 +203,7 @@ Model only the concepts required by the approved LPR contract:
 - Custody: Spot-available, EARN/off-Spot and unresolved quantities are distinct; transfers do not change historical cost basis.
 - Recovery tranche: canonical BUY-fill quantity, cost basis and actual commissions.
 - Active/pending/partial/unknown order reservations.
-- Apply three independent gates: recovery net profit must be at least pair-level `minProfit`; legacy net profit must be non-negative against its fixed historical cost; and combined net profit must be at least pair-level `minProfit`. Overall eligibility requires all applicable gates. A recovery profit cannot subsidize a legacy loss, and a legacy profit cannot subsidize a recovery loss.
+- Apply two eligibility gates: recovery net profit and combined-cycle net profit must each meet pair-level `minProfit`. Include the fixed historical cost of only the legacy slice sold in the combined-cycle cost. Report legacy allocation P&L separately; legacy break-even is not an independent veto. A legacy loss may be offset only when recovery and combined-cycle gates both pass; legacy profit cannot offset a recovery shortfall.
 - Reuse Conservative's configured investment-limit logic. At the limit, stop submitting new BUYs but leave an already-open recovery SELL live and unchanged until it is filled/terminal; continue reconciliation.
 - Follow Conservative's third-asset commission rule: require a reliable quote-currency valuation; missing, stale, ambiguous or unavailable valuation is not zero and fails closed before either accounting projection commits.
 - Reuse Conservative BUY cadence, tranche sizing/configuration and pending-order safeguards where applicable, rather than introducing parallel LPR-only behavior.
@@ -257,7 +257,7 @@ Required test families:
 - Successful-cycle legacy quantity decrement by the actual legacy quantity sold; original average cost is never recalculated.
 - Spot/EARN custody separation, transfers and insufficient Spot quantity.
 - Recovery BUY fills, partial fills, actual commissions and cost basis.
-- Mixed-cycle profitability in both cross-subsidy directions: recovery profitable / legacy loss-making, and recovery loss-making / legacy profitable; both must reject even when the combined cycle passes. Also cover both allocations profitable, break-even legacy, combined minProfit boundaries and recovery-only continuation.
+- Mixed-cycle profitability: recovery profitable / legacy loss-making is accepted when the combined cycle also meets minProfit; recovery loss-making / legacy profitable remains rejected. Also cover legacy P&L below/at/above break-even, combined minProfit boundaries and recovery-only continuation.
 - After each successful cycle, deduct the actual legacy quantity sold from the remaining legacy quantity exactly once; never recalculate the original average cost.
 - Reservations, partial SELLs, cancellation races, unknown outcomes and exact-once fill identity.
 - Exchange quantity-step/minimum-quantity/minimum-notional and residual boundaries, including remaining legacy quantity below `sellQuantity`; verify smaller remainder is sold only when the all applicable recovery, legacy and combined-cycle profitability gates and exchange filters pass, otherwise retained. Constrained dust is retained only after successful full reconciliation and never re-enters later cycle accounting, while ordinary sellable residual remains actionable.
@@ -277,7 +277,7 @@ Never fabricate BUY fills or seed Portfolio from unverified wallet snapshots.
 - recovery-tranche and eligible legacy quantity decisions from actual net fills, fixed legacy basis, verified Spot availability and shared reservations;
 - BUY planning within the LPR strategy/pair investment budget, reusing only the explicitly approved Conservative-neutral cadence and fee rules;
 - mixed SELL planning whose quantity never exceeds actual net recovery inventory plus the authorized, verified, unreserved legacy slice;
-- independent recovery, legacy and combined-cycle profitability gates, with exact decimal arithmetic and actual allocated commissions;
+- recovery and combined-cycle eligibility gates plus separately reported legacy P&L, with exact decimal arithmetic and actual allocated commissions;
 - explicit SUBMIT, WAIT, BLOCK, and RECONCILE outcomes with stable reason codes;
 - state transitions for pending/open/partial/unknown/terminal orders without releasing reservations or starting another cycle on uncertain evidence.
 
@@ -310,7 +310,7 @@ The current owner contract requires three independent profitability gates: recov
 
 The final-residual-without-a-new-BUY liquidation remains explicitly deferred under FITDIB and is not an LPR-3 deliverable. Advanced pause/disable/abandon/resume/restart semantics also remain deferred.
 
-**Acceptance:** deterministic tests cover both cross-subsidy directions, all-gates-pass, break-even legacy, recovery-only continuation, exact boundaries, invalid state, partial/terminal/unknown order states, commission and filter constraints, and every explicit wait/block/reconcile outcome. The pure policy does not submit orders or perform I/O. Preserve all existing CG regression behavior.
+**Acceptance:** deterministic tests cover the legacy-loss-allowed/recovery-loss-rejected asymmetry, recovery-and-combined-gates-pass, legacy P&L boundaries, recovery-only continuation, exact boundaries, invalid state, partial/terminal/unknown order states, commission and filter constraints, and every explicit wait/block/reconcile outcome. The pure policy does not submit orders or perform I/O. Preserve all existing CG regression behavior.
 
 ## LPR-4 — Concurrent Trading Engine integration
 
@@ -346,7 +346,7 @@ The projection remains candidate-only: it never restores an executable Portfolio
 
 **Deliverable:** deterministic end-to-end LPR lifecycle proof and current documentation.
 
-Cover: 50 ZRO / 100 USDT average-cost calculation; 0.5 Spot / 49.5 EARN custody; 0.01 legacy slice; independent recovery, legacy and combined-cycle profitability gates and max-of-allocation SELL price target; partial/terminal fills and base/quote commissions; exact-once reservations/accounting; cycle completion after terminal reconciliation; fixed original average cost and decreasing remaining legacy quantity/custody across cycles; EARN redemption and authoritative Spot reconciliation; unknown outcomes, external orders, concurrent CG/LPR operation on the same and different markets, shared reservations, strategy-specific attribution and exchange constraints. Restart/recovery and third-asset commission valuation are out of scope for this initial runtime acceptance.
+Cover: 50 ZRO / 100 USDT average-cost calculation; 0.5 Spot / 49.5 EARN custody; 0.01 legacy slice; recovery and combined-cycle profitability gates, legacy historical cost included in combined SELL target, and legacy P&L reported separately; partial/terminal fills and base/quote commissions; exact-once reservations/accounting; cycle completion after terminal reconciliation; fixed original average cost and decreasing remaining legacy quantity/custody across cycles; EARN redemption and authoritative Spot reconciliation; unknown outcomes, external orders, concurrent CG/LPR operation on the same and different markets, shared reservations, strategy-specific attribution and exchange constraints. Restart/recovery and third-asset commission valuation are out of scope for this initial runtime acceptance.
 
 Update the canonical LPR specification, architecture, runtime config docs only when config is approved, tests index, docs index, Harvester roadmap and PR descriptions.
 
