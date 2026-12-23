@@ -2433,7 +2433,7 @@ The LPR specification distinguishes a candidate SELL order that violates an exch
 
 **Residual after successful cycle:**
 
-- Only after the SELL is terminal and fully reconciled, all canonical fills/commissions/proceeds/reservations are resolved, and all applicable recovery, legacy and combined profitability gates pass, may a precisely identified residual that cannot be sold solely because of current exchange quantity/notional filters be classified as retained bonus dust.
+- Only after the SELL is terminal and fully reconciled, all canonical fills/commissions/proceeds/reservations are resolved, and the recovery and combined-cycle profitability gates pass; legacy P&L remains diagnostic, may a precisely identified residual that cannot be sold solely because of current exchange quantity/notional filters be classified as retained bonus dust.
 - Record the exact residual quantity and the specific limiting quantity/notional filter.
 - Retained bonus dust remains in the account but is permanently excluded from all future LPR cycle calculations: it is not recovery inventory, not legacy inventory, not part of a later SELL target, not part of later profitability, and not counted again as available LPR inventory.
 - Ordinary sellable residual is not dust and cannot be hidden or discarded.
@@ -2500,7 +2500,7 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 ### PR 3 — RS-003 and RS-004: mixed SELL planning and profitability
 
 - **Objective:** prove the exact additive SELL plan and all independent profitability gates.
-- **Scope:** recovery net quantity + eligible legacy slice; smaller remainder/exhaustion; verified unreserved Spot; shared reservations; allocation split; fee reserves/gross-up; maker/taker order type; tick/step/min/max filters; minimum notional; exact net proceeds; all three profitability gates; no-submit behavior; post-completion dust distinction.
+- **Scope:** recovery net quantity + eligible legacy slice; smaller remainder/exhaustion; verified unreserved Spot; shared reservations; allocation split; fee reserves/gross-up; maker/taker order type; tick/step/min/max filters; minimum notional; exact net proceeds; both profitability eligibility gates plus legacy P&L accounting; no-submit behavior; post-completion dust distinction.
 - **Files:** add `scenarios/mixed-sell-planning.js`, `scenarios/profitability.js`, `mixed-sell-planning.scenario.test.js`, `profitability.scenario.test.js`; update targeted-test registration. Exercise `calculate-sell-plan.js`, `calculate-profitability.js`, `evaluate-sell-decision.js`, `create-legacy-position-reducer-transition-evaluator.js`, the action authorizer and shared allocator.
 - **Tests:** real DOMAIN planner/evaluator/profitability with independent decimal oracles; assert exact price, quantity, order type, fee reserve, net proceeds, split, filter result and broker non-submission. Include exact/adjacent thresholds, precision, tiny serialized quantities and missing metadata.
 - **Acceptance:** all unblocked RS-003/004 cases have stable IDs/tests; neither allocation subsidizes another; all supported fees are netted; filter violation follows the approved STOP contract; dust is only post-successful-completion quantity/notional residual. Full application wiring must use the real workflow snapshot.

@@ -263,7 +263,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - [RS-001 — Legacy basis versus Spot custody](#rs-001--legacy-basis-is-not-proof-of-current-spot-custody)
 - [RS-002 — Recovery BUY accounting](#rs-002--recovery-buy-accounting-uses-confirmed-net-fills-and-actual-commissions)
 - [RS-003 — Additive mixed SELL quantity](#rs-003--a-mixed-recoverylegacy-sell-uses-the-additive-legacy-slice)
-- [RS-004 — Recovery and combined-cycle profitability gates](#rs-004--recovery-and-combined-cycle-profitability-gates-legacy-pnl-is-diagnostic)
+- [RS-004 — Recovery and combined-cycle profitability gates](#rs-004--recovery-and-combined-cycle-gates-legacy-result-is-diagnostic)
 - [RS-005 — One SELL lifecycle per cycle](#rs-005--a-recovery-cycle-may-submit-only-one-sell-lifecycle)
 - [RS-006 — Atomic mixed SELL accounting](#rs-006--mixed-sell-accounting-commits-both-allocations-atomically)
 - [RS-007 — Unknown outcome and no blind retry](#rs-007--unknown-submission-outcome-preserves-identity-and-forbids-blind-retry)
@@ -1349,7 +1349,7 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 
 **Remaining:** concurrent reservation races/interleavings beyond the single controlled post-snapshot commitment delta; full canonical inventory/custody composition for legacy exhaustion; partial and multiple fills; base/quote/mixed commission allocation beyond the one quote-asset Fill split; exchange tick/step/min/max boundaries beyond the existing minimum-notional case; durable reservation/commit behavior; precision failure; constrained-dust classification and exclusion.
 
-### RS-004 — Recovery and combined-cycle profitability gates; legacy P&L is diagnostic
+### RS-004 — Recovery and combined-cycle gates; legacy result is diagnostic
 
 **Status:** PARTIAL — domain cases prove recovery and combined-cycle thresholds, legacy P&L visibility and recovery-only eligibility. The 2026-12-23 owner correction allows legacy allocation losses when recovery and combined-cycle gates pass; a recovery shortfall remains blocking. Three application-transition boundary cases prove no submission one tick below recovery-dominant, combined-dominant and tied recovery/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for recovery and combined-cycle gates passing at exact thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
 
