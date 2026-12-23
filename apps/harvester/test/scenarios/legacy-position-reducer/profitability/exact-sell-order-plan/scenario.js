@@ -53,7 +53,7 @@ export const scenario = defineScenario({
     transitions: [],
     invariants: [
       "RS_FINANCIAL_CONSERVATION",
-      "RS_PROFIT_LEGACY_COST_INCLUDED_IN_COMBINED",
+      "RS_LEGACY_HISTORICAL_COST_INCLUDED_IN_COMBINED",
       "RS_STABLE_OWNERSHIP",
     ],
   },
