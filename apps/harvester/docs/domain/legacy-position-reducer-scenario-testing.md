@@ -3141,7 +3141,6 @@ Startup readiness is strategy-aware: the market inventory includes LPR-only conf
 
 The HSR fixture accepts historical uppercase and canonical lowercase external-order policy tokens at its input boundary, then normalizes them to the canonical lowercase `EXTERNAL_ORDERS_POLICIES` value before composing the production runtime.
 
-
 ## Owner-directed profitability policy update — 2026-12-23
 
 The canonical [LPR domain specification](./legacy-position-reducer-domain-specification.md) and issue [#1780](https://github.com/45s/coinzilla/issues/1780) supersede the historical 2026-11-17 independent legacy non-loss/no-cross-subsidy rule.

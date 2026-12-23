@@ -1844,5 +1844,4 @@ The DSR-executable `CON-SELL-001` case `ada-historical-min-profit-dust` replays 
 
 These graphs use the real Harvester composition and isolated simulated broker. GRAPH-004 links to the second-partial, cancellation and expiry branches; GRAPH-005 links to the full-completion branch. They do not claim BUY rejection, quote-reservation conservation, restart/replay, or VERIFIED RS domain coverage.
 
-
 **LPR profitability policy update (2026-12-23):** The current owner contract requires the recovery allocation and complete combined cycle to each meet `minProfit`. The combined cost includes the actual recovery BUY cost plus the fixed historical cost of only the legacy quantity sold in that cycle. Legacy allocation P&L remains separately reported, but legacy break-even is not an independent order or cycle-closure gate. This supersedes earlier catalog examples that rejected a profitable mixed cycle solely because its legacy allocation lost money.
