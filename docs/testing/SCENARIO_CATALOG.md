@@ -263,7 +263,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - [RS-001 — Legacy basis versus Spot custody](#rs-001--legacy-basis-is-not-proof-of-current-spot-custody)
 - [RS-002 — Recovery BUY accounting](#rs-002--recovery-buy-accounting-uses-confirmed-net-fills-and-actual-commissions)
 - [RS-003 — Additive mixed SELL quantity](#rs-003--a-mixed-recoverylegacy-sell-uses-the-additive-legacy-slice)
-- [RS-004 — Independent profitability gates](#rs-004--recovery-legacy-and-combined-profitability-gates-are-independent)
+- [RS-004 — Recovery and combined-cycle profitability gates](#rs-004--recovery-and-combined-cycle-gates-legacy-result-is-diagnostic)
 - [RS-005 — One SELL lifecycle per cycle](#rs-005--a-recovery-cycle-may-submit-only-one-sell-lifecycle)
 - [RS-006 — Atomic mixed SELL accounting](#rs-006--mixed-sell-accounting-commits-both-allocations-atomically)
 - [RS-007 — Unknown outcome and no blind retry](#rs-007--unknown-submission-outcome-preserves-identity-and-forbids-blind-retry)
@@ -278,6 +278,9 @@ These APPLICATION-layer cases exercise the production Legacy Position Reducer ru
 | Scenario ID | Claim | HSR catalogue readiness | Domain coverage |
 | --- | --- | --- | --- |
 | `RS-RUNTIME-SELL-SUBMISSION-001` | Normal production-flow SELL submission and reservation | Non-executable | PARTIAL |
+| `RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001` | ADAUSDT operator config submits the first recovery SELL after confirmed BUY fill, including the configured 0.1 ADA legacy slice | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001` | ARBUSDT operator config submits first SELL after confirmed BUY fill | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001` | LINEAUSDT operator config submits first SELL after confirmed BUY fill | Executable in isolated HSR | PARTIAL |
 | `RS-RUNTIME-SELL-REJECTION-001` | Broker rejection is surfaced and STOP is latched | Non-executable | PARTIAL |
 | `RS-RUNTIME-SELL-PARTIAL-CANCEL-001` | Partial terminal SELL is reconciled before STOP | Non-executable | PARTIAL |
 | `RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001` | Fully FILLED under-target SELL reconciles accounting, pauses the market and latches STOP | Non-executable | PARTIAL |
@@ -285,7 +288,7 @@ These APPLICATION-layer cases exercise the production Legacy Position Reducer ru
 | `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001` | STOP blocks new BUY spending while an eligible first recovery SELL remains allowed | Non-executable | PARTIAL |
 | `RS-RUNTIME-GRAPH-001` | Initial production BUY submission and duplicate-BUY prevention | Executable in isolated HSR | PARTIAL |
 | `RS-RUNTIME-GRAPH-002` | Cross-strategy concurrent BUY/SELL graph | BLOCKED | PARTIAL |
-| `RS-RUNTIME-GRAPH-003` | Full initial BUY fill is processed by the production user-data path and applied to Portfolio | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-GRAPH-003` | Production BUY-fill event submits one profitable mixed SELL at the combined-cycle floor; legacy allocation loss remains visible | Executable in isolated HSR | PARTIAL |
 | `RS-RUNTIME-GRAPH-004` | Partial initial BUY fill applies only 40 ARB / 39.88 USDT and leaves 60 ARB on the open BUY without submitting a SELL | Executable in isolated HSR | PARTIAL |
 
 **Automated tests:** the six legacy application cases are exercised by `apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js`. The per-case runtime graph tests live beside their canonical definitions under `apps/harvester/test/scenarios/legacy-position-reducer/market-tick/` and `market-tick-buy-fill/`.
@@ -787,7 +790,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 - [RS-001 — Legacy basis versus Spot custody](#rs-001--legacy-basis-is-not-proof-of-current-spot-custody)
 - [RS-002 — Recovery BUY accounting](#rs-002--recovery-buy-accounting-uses-confirmed-net-fills-and-actual-commissions)
 - [RS-003 — Additive mixed SELL quantity](#rs-003--a-mixed-recoverylegacy-sell-uses-the-additive-legacy-slice)
-- [RS-004 — Independent profitability gates](#rs-004--recovery-legacy-and-combined-profitability-gates-are-independent)
+- [RS-004 — Recovery and combined-cycle profitability gates](#rs-004--recovery-and-combined-cycle-gates-legacy-result-is-diagnostic)
 - [RS-005 — One SELL lifecycle per cycle](#rs-005--a-recovery-cycle-may-submit-only-one-sell-lifecycle)
 - [RS-006 — Atomic mixed SELL accounting](#rs-006--mixed-sell-accounting-commits-both-allocations-atomically)
 - [RS-007 — Unknown outcome and no blind retry](#rs-007--unknown-submission-outcome-preserves-identity-and-forbids-blind-retry)
@@ -1232,8 +1235,8 @@ when:
   - evaluate the mixed SELL plan
 then:
   totalBaseQuantity: "1.01"
-  requiredNetProceedsQuote: "20.20"
-  unroundedPriceQuotePerBase: "20.00"
+  requiredNetProceedsQuote: "10.21"
+  unroundedPriceQuotePerBase: "10.10891089..."
 must_not:
   - treat sellQuantity as the total SELL quantity or a cap
   - use combined profit to bypass either allocation gate
@@ -1346,9 +1349,9 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 
 **Remaining:** concurrent reservation races/interleavings beyond the single controlled post-snapshot commitment delta; full canonical inventory/custody composition for legacy exhaustion; partial and multiple fills; base/quote/mixed commission allocation beyond the one quote-asset Fill split; exchange tick/step/min/max boundaries beyond the existing minimum-notional case; durable reservation/commit behavior; precision failure; constrained-dust classification and exclusion.
 
-### RS-004 — Recovery, legacy, and combined profitability gates are independent
+### RS-004 — Recovery and combined-cycle gates; legacy result is diagnostic
 
-**Status:** PARTIAL — four new domain cases prove both cross-subsidy directions, exact-threshold acceptance and recovery-only eligibility. Three application-transition boundary cases now prove no submission one tick below recovery-dominant, legacy-dominant and tied recovery/legacy/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for all three profitability gates passing at exact recovery/combined thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
+**Status:** PARTIAL — domain cases prove recovery and combined-cycle thresholds, legacy P&L visibility and recovery-only eligibility. The 2026-12-23 owner correction allows legacy allocation losses when recovery and combined-cycle gates pass; a recovery shortfall remains blocking. Three application-transition boundary cases prove no submission one tick below recovery-dominant, combined-dominant and tied recovery/combined plan prices, and submission at/above those targets. [PR #1819](https://github.com/45s/coinzilla/pull/1819) adds registry-driven case `RS-004-011` for recovery and combined-cycle gates passing at exact thresholds with legacy break-even; it is TEST-MAPPED on exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`. All five exact-head workflows pass, but the case is not VERIFIED until owner review/merge and merged-head evidence. Actual fill-commission-aware profitability and post-fill application outcomes remain incomplete.
 
 **Specification worked example — mixed SELL planning (no fees):**
 
@@ -1356,28 +1359,28 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 - Legacy: `0.01 ZRO`, fixed average cost `20 USDT/ZRO`, legacy cost `0.20 USDT`.
 - `minProfit = 0.01 USDT`; combined quantity = `1.01 ZRO`.
 - Recovery proceeds requirement: `(10 + 0.01) * 1.01 / 1 = 10.1101 USDT`.
-- Legacy proceeds requirement: `0.20 * 1.01 / 0.01 = 20.20 USDT`.
+- Legacy slice cost included in the combined cycle: `0.01 * 20.00 = 0.20 USDT`; legacy break-even proceeds are diagnostic only.
 - Combined requirement: `10 + 0.20 + 0.01 = 10.21 USDT`.
-- Required proceeds = `max(10.1101, 20.20, 10.21) = 20.20 USDT`.
-- Unrounded price = `20.20 / 1.01 = 20.00 USDT/ZRO`.
+- Recovery target = `10.1101 USDT`; combined target = `10.21 USDT`.
+- Required proceeds = `max(10.1101, 10.21) = 10.21 USDT`.
+- Unrounded price = `10.21 / 1.01 = 10.1089...`; upward tick rounding gives `10.11 USDT/ZRO`.
 
-At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy receives `0.20 USDT` (break-even), and combined profit is `+10.00 USDT`; every applicable gate passes. Using only the combined requirement `10.21` would fail the legacy gate and is therefore incorrect.
+At `10.11 USDT/ZRO`, the complete 1.01 ZRO order generates `10.2111 USDT`, covering 10.00 USDT recovery cost, 0.20 USDT legacy-slice cost and 0.01 USDT minProfit. The legacy allocation P&L is reported separately; it is not an independent SELL veto.
 
-**Cross-subsidy negative oracle:**
+**Current profitability asymmetry:**
 
-- Recovery cost `10.00`, proceeds `10.15` => `+0.15`.
-- Legacy cost `0.20`, proceeds `0.19` => `-0.01`.
-- Combined cost `10.20`, proceeds `10.34` => `+0.14`.
-- Recovery and combined are profitable, but legacy fails; overall eligibility must fail.
-- The reverse direction is also required: recovery cost `10.00`, proceeds `9.995` (loss `-0.005`); legacy cost `0.20`, proceeds `0.30` (profit `+0.10`); combined profit `+0.095`. Recovery fails, so overall eligibility must fail.
+- Recovery cost `10.00`, proceeds `10.15` => recovery profit `+0.15`.
+- Legacy cost `0.20`, proceeds `0.19` => legacy allocation loss `-0.01`, retained in its P&L.
+- Combined cost `10.20`, proceeds `10.34` => combined profit `+0.14`; SELL is eligible because recovery and combined gates pass.
+- Reverse direction remains blocked: recovery cost `10.00`, proceeds `9.995` (below minProfit); legacy cost `0.20`, proceeds `0.30`; combined profit `+0.095`. Recovery fails, so overall eligibility fails.
 
-**Must not happen:** collapse three gates into one; let either allocation subsidize the other; evaluate gross rather than actual net proceeds; close an executed cycle after a failed realized gate.
+**Must not happen:** omit legacy historical cost from the combined cycle; hide legacy allocation loss in accounting; let legacy profit bypass the recovery minimum; evaluate gross rather than actual net proceeds; close an executed cycle after a failed combined/recovery gate.
 
 **New scenario tests:** `legacy-position-reducer/legacy-position-reducer-profitability.scenario.test.js`
 
 - `registry-and-runner.scenario.test.js` — `RS-004-011`: registry validation and a real-domain all-gates-pass profitability case (PR #1819; TEST-MAPPED, exact-head CI passed; merge evidence pending).
 
-- `a profitable recovery allocation cannot subsidize a legacy loss`
+- `a legacy allocation loss is reported but does not veto a profitable recovery and combined cycle`
 - `profitable legacy proceeds cannot subsidize a recovery loss`
 - `a mixed recovery and legacy cycle closes at exact profitability thresholds when every gate passes`
 - `recovery-only operation still requires recovery and combined profit after legacy exhaustion`
@@ -1385,8 +1388,8 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 **Additional pre-submit scenario tests:** `legacy-position-reducer/legacy-position-reducer-sell-planner.scenario.test.js`
 
 - `the pre-submit transition enforces the recovery-dominant profitability boundary`
-- `the pre-submit transition enforces the legacy-dominant profitability boundary`
-- `the pre-submit transition accepts exact equality when recovery, legacy and combined targets coincide`
+- `the pre-submit transition uses the combined-cycle target when it exceeds the recovery target`
+- `the pre-submit transition accepts exact equality when recovery and combined targets coincide`
 
 **Remaining:** actual fee-aware net proceeds and commission allocation; partial/multiple fill history; durable post-fill accounting and adverse STOP application effects.
 
@@ -1840,3 +1843,7 @@ The DSR-executable `CON-SELL-001` case `ada-historical-min-profit-dust` replays 
 - `RS-RUNTIME-GRAPH-008`: partial BUY expiry retains 40 ARB / 39.88 USDT confirmed inventory.
 
 These graphs use the real Harvester composition and isolated simulated broker. GRAPH-004 links to the second-partial, cancellation and expiry branches; GRAPH-005 links to the full-completion branch. They do not claim BUY rejection, quote-reservation conservation, restart/replay, or VERIFIED RS domain coverage.
+
+**LPR profitability policy update (2026-12-23):** The current owner contract requires the recovery allocation and complete combined cycle to each meet `minProfit`. The combined cost includes the actual recovery BUY cost plus the fixed historical cost of only the legacy quantity sold in that cycle. Legacy allocation P&L remains separately reported, but legacy break-even is not an independent order or cycle-closure gate. This supersedes earlier catalog examples that rejected a profitable mixed cycle solely because its legacy allocation lost money.
+
+The exact ADA regression in PR #2257 uses 100 ADA legacy inventory acquired for 100 USDT, a 100 ADA recovery BUY at 0.12 USDT (12.00 USDT), and 0.1 ADA legacy inventory (0.10 USDT): mixed SELL quantity 100.1 ADA, required no-fee net proceeds 12.11 USDT including 0.01 USDT `minProfit`, and minimum 0.1210 USDT/ADA at a 0.0001 tick. The legacy-only break-even diagnostic is 0.10 USDT for the legacy slice and is never scaled across the full order. The production HSR case separately models actual quote-asset commissions and submits 100.1 ADA at 0.1213 USDT/ADA from the confirmed BUY-fill event.

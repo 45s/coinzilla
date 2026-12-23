@@ -9,7 +9,7 @@ export const RUNTIME_FIXTURE = Object.freeze({
       "marketPrice", "symbol", "baseAssetCode", "quoteAssetCode", "venue",
       "initialBuyPrice", "quoteBalanceFree", "baseBalanceFree", "priceIncrement", "quantityIncrement",
       "minQuantity", "minNotional", "investment", "orderQuantity", "sellQuantity",
-      "keepQuantity", "minProfit", "priceStepPercent", "makerPercent", "takerPercent",
+      "keepQuantity", "minProfit", "priceStepPercent", "makerPercent", "takerPercent", "buyCommissionAsset",
       "pricePrecision", "quantityPrecision",
       "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
       "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
@@ -102,6 +102,10 @@ properties: Object.freeze({
         minimum: 0,
         exclusiveMaximum: 100,
       }),
+      buyCommissionAsset: Object.freeze({
+        type: "string",
+        enum: ["BASE", "QUOTE"],
+      }),
       pricePrecision: Object.freeze({
         type: "number",
       }),
@@ -182,6 +186,7 @@ properties: Object.freeze({
     makerPercent: 0,
     takerPercent: 0,
     buyCommissionPercent: 0,
+    buyCommissionAsset: "BASE",
     pricePrecision: 3,
     quantityPrecision: 2,
     legacyInvested: 100,
@@ -241,7 +246,7 @@ export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
 // These inputs take every strategy-policy value from the real operator-maintained
 // pair configuration. TradingRules values below are deterministic offline market
 // metadata fixtures; they are not asserted to be a live exchange snapshot.
-function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quantityIncrement, minQuantity, marketPrice }) {
+function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quantityIncrement, minQuantity, marketPrice, buyCommissionAsset = "BASE" }) {
   const pair = legacyPositionReducerPairs[symbol]
   if (!pair) {
     throw new Error(`Missing operator-maintained LPR pair configuration for ${symbol}`)
@@ -275,6 +280,7 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
     buyCommissionPercent: pair.makerPercent === 0
       ? pair.makerPercent
       : Math.max(pair.makerPercent, pair.takerPercent),
+    buyCommissionAsset,
     pricePrecision: marketSpecification.pricePrecision,
     quantityPrecision: marketSpecification.quantityPrecision,
     legacyInvested: pair.legacyPosition.invested,
@@ -308,6 +314,17 @@ export const RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInp
   quantityIncrement: "1",
   minQuantity: "1",
 })
+
+export const RUNTIME_ADAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+  symbol: "ADAUSDT",
+  baseAssetCode: "ADA",
+  marketPrice: "0.1204",
+  priceIncrement: "0.0001",
+  quantityIncrement: "0.1",
+  minQuantity: "0.1",
+  buyCommissionAsset: "QUOTE",
+})
+
 
 
 // ADAUSDT uses operator-maintained LPR pair values and token precision.

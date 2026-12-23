@@ -44,7 +44,7 @@ function assertCompletedGraph({ result, scenarioDefinition }) {
   assert.equal(submissionStep.event.type, "MARKET_TICK",
     "The graph must create the real production BUY order through the market-data path.")
   assert.equal(submissionStep.event.price, "0.5",
-    "The market at the production BUY-fill event must remain 0.5, below the 0.5775 profitable SELL floor.")
+    "The market at the production BUY-fill event must remain at 0.5; no later market tick follows the BUY fill.")
   assert.equal(fillStep.event.type, "BUY_FILL",
     "The second graph event must report the full BUY fill; no market tick follows the fill.")
   return fillStep
@@ -74,8 +74,8 @@ function assertSellSubmissionEvidence({ fillStep }) {
     "The Position must have exactly one active recovery SELL after the full BUY fill.")
   assert.equal(activeSells[0].quantity, "101",
     "The recovery SELL must cover the full 100 ARB confirmed inventory plus the authorized one-unit legacy slice.")
-  assert.equal(activeSells[0].price, "0.5775",
-    "The broker-acknowledged SELL must rest at the independently derived legacy break-even floor, not wait for market to reach it.")
+  assert.equal(activeSells[0].price, "0.5",
+    "The broker-acknowledged SELL must use the current market price because it already meets the recovery and combined-cycle floor; legacy break-even is not an independent veto.")
   assert.equal(activeSells[0].strategyId, "legacy-position-reducer",
     "The actual SELL submission must retain canonical LPR strategy ownership.")
   assert.equal(fillStep.evidence.submissionCount, 2,
@@ -84,8 +84,8 @@ function assertSellSubmissionEvidence({ fillStep }) {
     "The captured production business state must report the actual broker placement-call count.")
   assert.equal(fillStep.evidence.businessState.sellSubmissionCallCount, 1,
     "Exactly one SELL placement call must occur during the BUY-fill event.")
-  assert.equal(fillStep.evidence.businessState.sellOrderPrice, "0.5775",
-    "The canonical Then oracle must independently require the profitable SELL floor.")
+  assert.equal(fillStep.evidence.businessState.sellOrderPrice, "0.5",
+    "The canonical Then oracle must require the profitable mixed SELL price selected by the combined-cycle policy.")
   assert.equal(fillStep.evidence.businessState.sellOrderQuantity, "101",
     "The canonical Then oracle must require the full recovery plus authorized legacy quantity.")
   assert.equal(fillStep.evidence.businessState.sellOrderStrategyId, "legacy-position-reducer",
@@ -101,7 +101,7 @@ function assertPortfolioFillEvidence({ fillStep }) {
     "The graph evidence must prove exact-once fill application, ownership consistency and broker isolation.")
 }
 
-test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable resting SELL below target", async () => {
+test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits one profitable SELL when market meets the combined-cycle floor", async () => {
   assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
   const result = await executeWithHsr({
     strategyId: "legacy-position-reducer",

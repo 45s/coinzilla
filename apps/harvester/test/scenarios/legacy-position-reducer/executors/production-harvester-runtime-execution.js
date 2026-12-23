@@ -373,11 +373,17 @@ function createFilledOrder({ order, now }) {
   })
 }
 
-function createBuyFill({ order, quoteAsset, baseAsset, buyCommissionPercent = 0 }) {
+function createBuyFill({ order, quoteAsset, baseAsset, buyCommissionPercent = 0, buyCommissionAsset = "BASE" }) {
   const price = order.limitPrice.amount
   const quantity = order.originalQuantity.amount
+  const quoteQuantity = multiplyDecimal({
+    left: price,
+    right: quantity,
+  })
+  const commissionAsset = buyCommissionAsset === "QUOTE" ? quoteAsset : baseAsset
+  const commissionBasis = buyCommissionAsset === "QUOTE" ? quoteQuantity : quantity
   const commissionAmount = multiplyDecimal({
-    left: quantity,
+    left: commissionBasis,
     right: percentageToRate({
       percent: String(buyCommissionPercent),
     }),
@@ -389,7 +395,7 @@ function createBuyFill({ order, quoteAsset, baseAsset, buyCommissionPercent = 0 
     ? [new Commission({
       amount: new Money({
         amount: commissionAmount,
-        asset: baseAsset,
+        asset: commissionAsset,
       }),
     })]
     : []
@@ -411,10 +417,7 @@ function createBuyFill({ order, quoteAsset, baseAsset, buyCommissionPercent = 0 
       asset: baseAsset,
     }),
     quoteQuantity: new Money({
-      amount: multiplyDecimal({
-        left: price,
-        right: quantity,
-      }),
+      amount: quoteQuantity,
       asset: quoteAsset,
     }),
     commissions,
@@ -861,6 +864,7 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
     quoteAsset,
     baseAsset,
     buyCommissionPercent: scenarioContext.input.buyCommissionPercent ?? 0,
+    buyCommissionAsset: scenarioContext.input.buyCommissionAsset ?? "BASE",
   })
   const executedOrder = createFilledOrder({
     order: buyOrder,
@@ -1051,7 +1055,7 @@ function createRuntimeStateAssertions({ harvester, buyFill, buyFillResult, expec
       expected: true,
     }),
     createAssertion({
-      name: "the canonical BUY Fill records the configured base-asset commission exactly",
+      name: "the canonical BUY Fill records the configured commission asset and amount exactly",
       actual: {
         grossQuantity: buyFill.quantity.amount,
         commissionAmount: buyFill.commissions[0]?.amount.amount ?? "0",

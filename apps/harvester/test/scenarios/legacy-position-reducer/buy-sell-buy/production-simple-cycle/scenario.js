@@ -5,7 +5,7 @@ const testTitle = "RS-005-016 executes the configured Legacy Position Reducer BU
 
 const simpleCycleInput = Object.freeze({
   initialBuyPrice: "0.5",
-  sellMarketPrice: "0.55",
+  sellMarketPrice: "0.5",
   sellExecutionPrice: "0.6",
 })
 
@@ -120,7 +120,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     evidence: null,
   }, {
     id: "RS-005-016-B",
-    description: "a confirmed BUY-fill event submits the profitable resting SELL at its independent 0.5775 USDT plan floor while current market is 0.55 USDT, without waiting for a later market tick or weakening profitability",
+    description: "a confirmed BUY-fill event submits the profitable resting SELL at its combined-cycle 0.5009 USDT plan floor while current market is 0.50 USDT, without waiting for a later market tick or weakening profitability",
     status: "TEST-MAPPED",
     test: {
       file: testFile,

@@ -45,7 +45,7 @@ test("RS-004-SCENARIO-BOUNDARY-002: recovery profit one thousandth below minProf
   assert.equal(result.cycle.eligible, false,
     "The combined gate must reject profit below the absolute one-cent minimum.")
   assert.equal(result.eligible, false,
-    "Overall eligibility must fail when an applicable gate is below its threshold.")
+    "Overall eligibility must fail when recovery or combined-cycle profit is below its threshold.")
 })
 
 test("RS-004-SCENARIO-BOUNDARY-003: recovery gate accepts profit above minProfit", () => {
@@ -64,7 +64,7 @@ test("RS-004-SCENARIO-BOUNDARY-003: recovery gate accepts profit above minProfit
     "Overall eligibility must pass when both applicable gates exceed the threshold.")
 })
 
-test("RS-004-SCENARIO-BOUNDARY-004: profitable recovery cannot subsidize legacy loss", () => {
+test("RS-004-SCENARIO-BOUNDARY-004: legacy loss does not veto profitable recovery and combined cycle", () => {
   const result = calculateLegacyPositionReducerProfitability({
     recoveryCostBasis: "10",
     recoveryNetQuoteProceeds: "10.15",
@@ -83,9 +83,9 @@ test("RS-004-SCENARIO-BOUNDARY-004: profitable recovery cannot subsidize legacy 
   assert.equal(result.legacy.netProfit, "-0.01",
     "The legacy slice must expose its own one-cent loss.")
   assert.equal(result.legacy.eligible, false,
-    "The legacy gate must reject its loss regardless of recovery profit.")
+    "The legacy break-even diagnostic must retain the exact allocation loss.")
   assert.equal(result.cycle.eligible, true,
     "The combined-cycle gate result must remain independently visible.")
-  assert.equal(result.eligible, false,
-    "Overall SELL eligibility must reject cross-subsidy even when the combined gate passes.")
+  assert.equal(result.eligible, true,
+    "Overall eligibility passes because recovery and combined-cycle profitability pass.")
 })

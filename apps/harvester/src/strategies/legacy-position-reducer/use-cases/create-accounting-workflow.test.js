@@ -896,7 +896,7 @@ test("treats a repeated terminal LPR accounting event as an exact no-op", async 
     "A replay must not release or recreate the terminal order reservation a second time.")
 })
 
-test("accounts a loss-making legacy allocation but marks the mixed SELL ineligible", async () => {
+test("accounts a loss-making legacy allocation without vetoing a profitable mixed SELL", async () => {
   const context = makeContext()
   const legacyPosition = createLegacyPosition({
     invested: "150",
@@ -930,8 +930,8 @@ test("accounts a loss-making legacy allocation but marks the mixed SELL ineligib
     "The legacy allocation must independently fail its non-loss profitability gate.")
   assert.equal(result.data.profitability.cycle.eligible, true,
     "The combined cycle result remains visible even though one allocation gate fails.")
-  assert.equal(result.data.profitability.eligible, false,
-    "Public eligibility must reject the mixed SELL when the legacy allocation loses money.")
+  assert.equal(result.data.profitability.eligible, true,
+    "Public eligibility depends on recovery and combined-cycle profitability, not legacy allocation break-even.")
   assert.equal(workflow.getLegacyPosition({ marketId: market.id }).remainingQuantity, "49.99",
     "Actual legacy base debit must still be recorded after a loss-making execution.")
   assert.equal(workflow.getActiveOrders().length, 0,

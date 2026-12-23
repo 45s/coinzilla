@@ -242,7 +242,6 @@ function calculateProfitabilityTargets({
   legacyCostBasis,
   minProfit,
   recoverySellQuantity,
-  legacySellQuantity,
   totalSellQuantity,
 }) {
   const recoveryRequiredNetQuoteProceeds = calculateAllocationRequiredTotalProceeds({
@@ -251,11 +250,9 @@ function calculateProfitabilityTargets({
     allocationSellQuantity: recoverySellQuantity,
     totalSellQuantity,
   })
-  const legacyRequiredNetQuoteProceeds = calculateAllocationRequiredTotalProceeds({
-    allocationCostBasis: legacyCostBasis,
-    allocationSellQuantity: legacySellQuantity,
-    totalSellQuantity,
-  })
+  // Report the legacy allocation's own break-even amount only. Never scale this
+  // diagnostic over the mixed SELL quantity or use it as an order-price gate.
+  const legacyRequiredNetQuoteProceeds = legacyCostBasis
   const combinedRequiredNetQuoteProceeds = addDecimal({
     left: addDecimal({
       left: recoveryCostBasis,
@@ -264,10 +261,7 @@ function calculateProfitabilityTargets({
     right: minProfit,
   })
   const requiredNetQuoteProceeds = maxDecimal({
-    left: maxDecimal({
-      left: recoveryRequiredNetQuoteProceeds,
-      right: legacyRequiredNetQuoteProceeds,
-    }),
+    left: recoveryRequiredNetQuoteProceeds,
     right: combinedRequiredNetQuoteProceeds,
   })
 
@@ -505,7 +499,7 @@ function prepareSellPlanQuantities({
 }
 
 /**
- * Plan one LPR SELL whose recovery, legacy and combined proceeds targets pass independently.
+ * Plan one LPR SELL whose recovery and combined-cycle proceeds targets pass.
  *
  * configuredLegacyQuantity is the per-cycle slice. legacyRemainingQuantity is
  * the authorized remainder. verifiedUnreservedLegacyQuantity must be supplied
@@ -514,8 +508,9 @@ function prepareSellPlanQuantities({
  *
  * thirdAssetFeeQuoteValue is an optional pure-planner arithmetic input. Production
  * LPR rejects THIRD-asset fee policies before planning; no operator config is read.
- * The highest total-net-proceeds target required by recovery, legacy and combined
- * profitability is used. Quote/base/third-asset fee assumptions are planning
+ * The legacy break-even target remains visible for allocation diagnostics, but it is
+ * not an independent SELL gate. The order floor is the greater of recovery and
+ * combined-cycle requirements. Quote/base/third-asset fee assumptions are planning
  * inputs; actual fill
  * commissions remain authoritative for final accounting.
  */
@@ -537,7 +532,6 @@ function calculateSellPlanEconomics({
     legacyCostBasis,
     minProfit,
     recoverySellQuantity: quantities.recoverySellQuantity,
-    legacySellQuantity: quantities.legacySellQuantity,
     totalSellQuantity: quantities.quantity,
   })
   const quoteTarget = calculateQuoteTarget({
@@ -559,7 +553,7 @@ function calculateSellPlanEconomics({
 }
 
 /**
- * Plan one LPR SELL whose recovery, legacy and combined proceeds targets pass independently.
+ * Plan one LPR SELL whose recovery and combined-cycle proceeds targets pass.
  *
  * configuredLegacyQuantity is the per-cycle slice. legacyRemainingQuantity is
  * the authorized remainder. verifiedUnreservedLegacyQuantity must be supplied
@@ -568,9 +562,9 @@ function calculateSellPlanEconomics({
  *
  * thirdAssetFeeQuoteValue is a required explicit quote-currency estimate. Pass
  * "0" only when no third-asset fee applies; missing/unvalued fees are not zero.
- * The highest total-net-proceeds target required by recovery, legacy and combined
- * profitability is used. Quote/base/third-asset fee assumptions are planning
- * inputs; actual fill commissions remain authoritative for final accounting.
+ * The legacy break-even target is retained for allocation diagnostics only. The
+ * order floor is the greater of recovery and combined-cycle requirements. Fee
+ * assumptions are planning inputs; actual fill commissions remain authoritative.
  */
 export function calculateLegacyPositionReducerSellPlan({
   recoveryQuantity,

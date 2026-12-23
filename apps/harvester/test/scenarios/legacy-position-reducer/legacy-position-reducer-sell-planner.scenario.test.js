@@ -317,14 +317,14 @@ function assertSpecificationZroSellPlan({ snapshot, cycleState, marketMetadata, 
     "The planner must derive 1.01 ZRO as 1.00 recovery plus the additive 0.01 authorized legacy slice.")
   assert.equal(result.orderIntent.plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery proceeds must independently satisfy its 10.00 USDT basis plus 0.01 USDT minimum profit.")
-  assert.equal(result.orderIntent.plan.legacyRequiredNetQuoteProceeds, "20.2",
-    "Legacy proceeds must independently recover its 0.20 USDT historical basis.")
+  assert.equal(result.orderIntent.plan.legacyRequiredNetQuoteProceeds, "0.2",
+    "Legacy break-even reports only the 0.20 USDT historical cost of the legacy slice; it is never scaled across the mixed SELL.")
   assert.equal(result.orderIntent.plan.combinedRequiredNetQuoteProceeds, "10.21",
     "Combined proceeds must independently recover both bases plus the 0.01 USDT minimum profit.")
-  assert.equal(result.orderIntent.plan.requiredNetQuoteProceeds, "20.2",
-    "The planner must choose the maximum independent target, not the weaker combined-only 10.21 USDT target.")
-  assert.equal(result.orderIntent.plan.price, "20",
-    "The unrounded 20.00 USDT/ZRO oracle must be represented at the supplied 0.01 TradingRules price increment.")
+  assert.equal(result.orderIntent.plan.requiredNetQuoteProceeds, "10.21",
+    "The planner must cover recovery cost plus the actual legacy slice cost and minProfit, without imposing legacy break-even on the whole order.")
+  assert.equal(result.orderIntent.plan.price, "10.11",
+    "The 10.11 USDT/ZRO cycle-cost floor must be represented at the supplied 0.01 TradingRules price increment.")
 }
 
 function createTransitionEvaluator({ snapshot, onSubmit }) {
@@ -421,9 +421,9 @@ test("the SELL planner derives the specification ZRO quantity from canonical wor
 
   await assertPriceBoundary({
     scenario,
-    belowPrice: "19.99",
-    targetPrice: "20",
-    abovePrice: "20.01",
+    belowPrice: "10.10",
+    targetPrice: "10.11",
+    abovePrice: "10.12",
   })
 })
 
@@ -454,7 +454,7 @@ test("the pre-submit transition enforces the recovery-dominant profitability bou
   })
 })
 
-test("the pre-submit transition enforces the legacy-dominant profitability boundary", async () => {
+test("the pre-submit transition uses the combined-cycle target when it exceeds recovery target", async () => {
   const scenario = await createPlannerScenario({
     legacyInvested: "0.20",
   })
@@ -468,19 +468,19 @@ test("the pre-submit transition enforces the legacy-dominant profitability bound
     planInput: scenario.snapshot.planInput,
   })
 
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "20.2",
-    "The fixed historical legacy basis must set the strictest required proceeds when its average cost is high.")
-  assert.equal(plan.requiredNetQuoteProceeds, "20.2",
-    "The legacy allocation must control the planned minimum proceeds.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.2",
+    "The legacy break-even diagnostic remains the unscaled historical cost of the legacy slice and cannot set the mixed SELL target.")
+  assert.equal(plan.requiredNetQuoteProceeds, "10.21",
+    "The combined-cycle target must include the actual legacy slice cost plus minProfit.")
   await assertPriceBoundary({
     scenario,
-    belowPrice: "19.99",
-    targetPrice: "20",
-    abovePrice: "20.01",
+    belowPrice: "10.10",
+    targetPrice: "10.11",
+    abovePrice: "10.12",
   })
 })
 
-test("the pre-submit transition accepts exact equality when recovery, legacy and combined targets coincide", async () => {
+test("the pre-submit transition accepts exact equality when recovery and combined targets coincide", async () => {
   const scenario = await createPlannerScenario({
     legacyInvested: "0.1001",
   })
@@ -496,12 +496,12 @@ test("the pre-submit transition accepts exact equality when recovery, legacy and
 
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery profitability threshold must match the common equality target.")
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "10.1101",
-    "Legacy non-loss threshold must match the common equality target.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.1001",
+    "Legacy break-even remains the unscaled 0.1001 USDT historical cost of the legacy slice.")
   assert.equal(plan.combinedRequiredNetQuoteProceeds, "10.1101",
     "Combined profitability threshold must match the common equality target.")
   assert.equal(plan.requiredNetQuoteProceeds, "10.1101",
-    "Exact equality across all three gates must remain eligible.")
+    "Exact equality across recovery and combined-cycle gates must remain eligible.")
   await assertPriceBoundary({
     scenario,
     belowPrice: "10.00",
@@ -610,7 +610,7 @@ test("an existing account SELL reservation blocks a second Recovery SELL evaluat
 
 test("actual TradingRules minimum-notional violations block the derived SELL without adjustment or submission", async () => {
   const scenario = await createPlannerScenario({
-    minimumNotional: "20.21",
+    minimumNotional: "10.22",
   })
   const result = evaluateLegacyPositionReducerSellDecision({
     pairConfig,
@@ -621,7 +621,7 @@ test("actual TradingRules minimum-notional violations block the derived SELL wit
   })
 
   assert.equal(result.decision.outcome, "BLOCK",
-    "The actual TradingRules minimum notional of 20.21 USDT must reject the derived 20.20 USDT order notional.")
+    "The actual TradingRules minimum notional of 10.22 USDT must reject the derived 10.21 USDT order notional.")
   assert.equal(result.stopState.status, "STOPPED",
     "A SELL that violates a supported exchange filter must latch the returned global STOP state.")
   assert.equal(result.orderIntent, undefined,

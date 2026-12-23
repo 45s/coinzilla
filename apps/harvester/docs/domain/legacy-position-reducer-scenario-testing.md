@@ -206,7 +206,7 @@ This table describes the current develop implementation at the audit checkpoint.
 | Existing file | Responsibility and scenario boundary |
 | --- | --- |
 | apps/harvester/src/domain/app-config.js | Validates application configuration, selects pairs for the resolved trading environment and resolves runtime configuration. It does not own LPR profitability or inventory policy. |
-| apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-profitability.js | Calculates the independent recovery, legacy and combined-cycle profitability gates from supplied exact values. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-profitability.js | Calculates recovery and combined-cycle eligibility plus separately reported legacy allocation P&L from supplied exact values. |
 | apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js | Plans the additive recovery-plus-legacy SELL, eligible legacy slice, fee gross-up, quantity allocation and minimum price using exact decimal arithmetic. |
 | apps/harvester/src/strategies/legacy-position-reducer/domain/cycle-state.js | Owns immutable cycle identity, one SELL identity per cycle, unknown submission state, terminal reconciliation outcome and next-cycle preconditions. |
 | apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js | Pure LPR BUY eligibility and intent planning using configured tranche quantity, cadence/reference price and market precision. |
@@ -456,11 +456,11 @@ This exact shape is a source observation. The canonical factory remains the pref
 - Reaching the LPR recovery investment limit blocks new BUYs only. An already-open recovery SELL remains live and untouched: do not cancel, replace or reprice it because the BUY budget is exhausted. Continue canonical fill/order reconciliation until its terminal outcome is known before considering another cycle.
 - Do not import Conservative SELL replacement/cancellation behavior.
 
-### 4.5 Profitability is three independent gates
+### 4.5 Profitability has two eligibility gates
 
-Recovery, legacy (when legacy is included), and combined-cycle profitability must each pass their own applicable condition. Positive profit in one allocation cannot subsidize a loss in another.
+Recovery net profit and combined-cycle net profit must each meet pair-level `minProfit`. Legacy allocation P&L is calculated and reported against its fixed historical basis, but it is not a separate eligibility gate. A legacy allocation loss is allowed when both required gates pass; legacy profit cannot subsidize a recovery shortfall.
 
-A test must assert all three calculated results and the final eligibility decision. Do not assert only a combined total or a boolean.
+A test must assert recovery profit, legacy allocation P&L, combined-cycle profit and the final eligibility decision. Do not assert only a combined total or a boolean, and never scale the legacy slice's independent break-even amount across the mixed SELL quantity.
 
 ### 4.6 Actual fills are accounting authority
 
@@ -741,12 +741,12 @@ scenario:
     - event: evaluate-mixed-sell-plan
   then:
     combinedQuantity: "1.01"
-    requiredNetProceedsQuote: "20.20"
-    unroundedLimitPriceQuotePerBase: "20.00"
+    requiredNetProceedsQuote: "10.21"
+    unroundedLimitPriceQuotePerBase: "10.10891089..."
   mustNot:
     - treat sellQuantity as total SELL quantity
     - include off-Spot or reserved legacy quantity
-    - replace independent gates with combined-only profitability
+    - apply an independent legacy break-even target to the entire mixed SELL
   subcases:
     - id: RS-003-001-A
       description: configured legacy slice exceeds verified Spot remainder
@@ -830,7 +830,7 @@ Examples:
 - Authorization/custody: `RS_LEGACY_BASIS_REQUIRED`, `RS_SPOT_CUSTODY_REQUIRED`, `RS_EXTERNAL_INVENTORY_NOT_OWNED`.
 - BUY: `RS_BUY_CONFIRMED_FILL_ONLY`, `RS_BUY_NET_BASE_AFTER_FEES`, `RS_BUY_ACTUAL_QUOTE_COST`, `RS_BUY_BUDGET_LIMIT`.
 - SELL: `RS_SELL_ADDITIVE_LEGACY_SLICE`, `RS_SELL_VERIFIED_UNRESERVED_QUANTITY`, `RS_SELL_ONE_LIFECYCLE_PER_CYCLE`.
-- Profit: `RS_PROFIT_RECOVERY_MINIMUM`, `RS_PROFIT_LEGACY_NON_NEGATIVE`, `RS_PROFIT_COMBINED_MINIMUM`, `RS_NO_CROSS_SUBSIDY`.
+- Profit: `RS_PROFIT_RECOVERY_MINIMUM`, `RS_PROFIT_LEGACY_COST_INCLUDED_IN_COMBINED`, `RS_PROFIT_COMBINED_MINIMUM`, `RS_RECOVERY_MINIMUM_CANNOT_BE_SUBSIDIZED`.
 - Accounting: `RS_CANONICAL_FILL_EXACT_ONCE`, `RS_MIXED_ALLOCATION_CONSERVATION`, `RS_DUAL_PROJECTION_ATOMICITY`.
 - Safety: `RS_UNKNOWN_OUTCOME_NO_RETRY`, `RS_STOP_BLOCKS_NEW_TRADING`, `RS_RECONCILIATION_CONTINUES`.
 - Shared account: `RS_ACCOUNT_BASE_RESERVATION`, `RS_ACCOUNT_QUOTE_RESERVATION`, `RS_STRATEGY_OWNERSHIP_ISOLATION`.
@@ -885,7 +885,7 @@ Start with these invariant categories:
 - Custody conservation: only verified, unreserved Spot is eligible for a Spot SELL.
 - Quantity conservation: recovery allocation + legacy allocation equals canonical SELL Fill quantity under approved fee treatment.
 - Financial conservation: all actual costs, proceeds and commissions are allocated once.
-- No cross-subsidy: recovery, legacy and combined gates are independently evaluated.
+- Legacy historical cost is included in combined-cycle cost; recovery and combined-cycle gates are mandatory, while legacy P&L is diagnostic and does not independently veto.
 - Exact-once: identical canonical events do not mutate accounting twice.
 - Conflict rejection: changed facts under a stable identity do not partially mutate state.
 - Atomicity: recovery and legacy projections commit together or neither changes.
@@ -1065,49 +1065,64 @@ Every event must carry canonical identity and exact facts. Identical duplicates 
 
 ### 10.2 Required mixed SELL oracle example
 
-The LPR specification's no-commission ZRO example is the reference worked example:
+Use this exact input:
 
 | Input | Value |
 | --- | ---: |
 | Recovery quantity | 1 ZRO |
 | Recovery cost | 10.00 USDT |
-| Legacy quantity | 0.01 ZRO |
-| Legacy average cost | 20.00 USDT/ZRO |
-| Legacy cost | 0.20 USDT |
+| Legacy quantity sold this cycle | 0.01 ZRO |
+| Fixed legacy average cost | 20.00 USDT/ZRO |
+| Legacy cost included this cycle | 0.20 USDT |
 | Minimum profit | 0.01 USDT |
-| Combined quantity | 1.01 ZRO |
+| Combined SELL quantity | 1.01 ZRO |
 
-Derive the minimum net proceeds independently:
+Calculate the recovery and combined-cycle requirements:
 
 ~~~text
 Recovery requirement = (10.00 + 0.01) * 1.01 / 1
                      = 10.1101 USDT
 
-Legacy requirement   = 0.20 * 1.01 / 0.01
-                     = 20.20 USDT
+Legacy historical cost = 0.01 * 20.00
+                       = 0.20 USDT
+Legacy break-even proceeds are diagnostic only.
 
 Combined requirement = 10.00 + 0.20 + 0.01
                      = 10.21 USDT
 
-Required proceeds    = max(10.1101, 20.20, 10.21)
-                     = 20.20 USDT
+Required proceeds    = max(10.1101, 10.21)
+                     = 10.21 USDT
 
-Unrounded price      = 20.20 / 1.01
-                     = 20.00 USDT/ZRO
+Unrounded price      = 10.21 / 1.01
+                     = 10.10891089... USDT/ZRO
+Tick-rounded price   = 10.11 USDT/ZRO
 ~~~
 
-This proves why a combined-only calculation is incorrect: 10.21 USDT does not satisfy the independent 20.20 USDT legacy proceeds requirement.
+The mixed SELL must recover the 10.00 USDT recovery BUY cost, the 0.20 USDT historical cost of only the 0.01 ZRO legacy slice sold this cycle, and 0.01 USDT minimum profit. The legacy break-even diagnostic is only 0.20 USDT for the 0.01 ZRO slice; it must not be scaled across the 1.01 ZRO order.
 
-### 10.3 Cross-subsidy examples
+#### 10.2.1 Exact ADA mixed-inventory regression
 
-Both directions must fail:
+The production-planner regression uses the owner-approved inventory/cost example and keeps fee assets explicit:
 
-| Recovery profit | Legacy profit | Combined profit | Expected |
+- Historical legacy inventory: 100 ADA acquired for 100 USDT; fixed average cost is 1 USDT/ADA.
+- Recovery BUY: 100 ADA at 0.12 USDT = 12.00 USDT quote cost.
+- BUY commission: 0.1% in the quote asset = 0.012 USDT; recovery cost basis is 12.012 USDT while net recovery quantity remains 100 ADA.
+- Authorized legacy slice: 0.1 ADA, historical cost 0.10 USDT.
+- Mixed SELL quantity: 100.1 ADA.
+- Combined net proceeds required: 12.012 + 0.10 + 0.01 = 12.122 USDT.
+- Recovery-only target: (12.012 + 0.01) × 100.1 / 100 = 12.034022 USDT. The combined target is higher and therefore controls.
+- The legacy break-even diagnostic is 0.10 USDT for the 0.1 ADA slice; it must never be scaled across the full SELL quantity or raise the SELL floor.
+- With a 0.1% quote-asset SELL fee reserve, gross proceeds must cover 12.122 / 0.999 = 12.134134134… USDT. Dividing by 100.1 ADA and rounding upward to the 0.0001 tick gives a 0.1213 USDT/ADA limit.
+
+At 0.1213, gross proceeds are 12.14213 USDT and net proceeds after the 0.1% quote fee are 12.12998787 USDT, above the 12.122 USDT requirement. The real startHarvester() HSR scenario must submit this 100.1 ADA SELL from the confirmed BUY-fill event, before a later market tick. The no-fee planner boundary separately proves the exact 12.11 USDT net target and 0.1210 USDT/ADA minimum tick price.
+### 10.3 Legacy allocation P&L and recovery gate
+
+| Recovery profit | Legacy allocation profit | Combined profit | Expected |
 | ---: | ---: | ---: | --- |
-| +0.15 USDT | -0.01 USDT | +0.14 USDT | FAIL: legacy gate |
+| +0.15 USDT | -0.01 USDT | +0.14 USDT | PASS: recovery and combined gates; legacy loss remains reported |
 | -0.005 USDT | +0.10 USDT | +0.095 USDT | FAIL: recovery gate |
 
-A passing combined result never overrides a failing required allocation.
+A legacy allocation loss is allowed only when recovery and combined-cycle gates both pass. A profitable legacy allocation cannot rescue a recovery allocation below minProfit.
 
 ### 10.4 Fee handling
 
@@ -1280,29 +1295,29 @@ The accounting assertions are the base debits 0.990990 + 0.010010 = 1.001000 ZRO
 
 #### 10.6.4 Quote-fee gross-up and exchange tick rounding
 
-Assume the independent proceeds oracle requires 20.20 USDT net, the quote fee reserve is 0.001 (0.1%), total SELL quantity is 1.01, and the market price tick is 0.01.
+Assume the combined-cycle proceeds oracle requires 10.21 USDT net, the quote fee reserve is 0.001 (0.1%), total SELL quantity is 1.01, and the market price tick is 0.01.
 
 ~~~text
-Gross quote target = 20.20 / (1 - 0.001)
-                   = 20.20 / 0.999
-                   = 20.220220... USDT
+Gross quote target = 10.21 / (1 - 0.001)
+                   = 10.21 / 0.999
+                   = 10.220220... USDT
 
-Unrounded minimum price = 20.220220... / 1.01
-                        = 20.020020... USDT
+Unrounded minimum price = 10.220220... / 1.01
+                         = 10.119030... USDT
 
 Round price UP to 0.01 tick:
-  planned price = 20.03 USDT
+  planned price = 10.12 USDT
 
 At 1.01 quantity:
-  gross quote proceeds = 1.01 * 20.03
-                       = 20.2303 USDT
-  quote fee = 20.2303 * 0.001
-            = 0.0202303 USDT
-  net quote proceeds = 20.2303 - 0.0202303
-                     = 20.2100697 USDT
+  gross quote proceeds = 1.01 * 10.12
+                       = 10.2212 USDT
+  quote fee = 10.2212 * 0.001
+            = 0.0102212 USDT
+  net quote proceeds = 10.2212 - 0.0102212
+                     = 10.2109788 USDT
 ~~~
 
-The rounded plan preserves the required 20.20 USDT net proceeds. The repeating division must use the repository's exact decimal scale/rounding contract; the independent oracle should compare the resulting tick-aligned price and proceeds, not a JavaScript floating-point approximation.
+The rounded plan preserves the required 10.21 USDT net proceeds. The repeating division must use the repository's exact decimal scale/rounding contract; compare the resulting tick-aligned price and net proceeds, not a JavaScript floating-point approximation.
 
 For a base-asset SELL fee, the order quantity must also be grossed up against available base. Example: 1.001000 ZRO available, base fee rate 0.001, and quantity step 0.001 produce a gross order quantity of 1.000 ZRO, base fee 0.001 ZRO, and total base debit 1.001 ZRO. The order quantity alone is not the full base debit.
 
@@ -1320,7 +1335,7 @@ required recovery net proceeds = 10.010000 USDT
 10.010001 -> PASS (one quote unit above)
 ~~~
 
-The actual smallest unit must come from the market/quote precision under test. Do not assume six decimal places for every market. Test recovery, legacy and combined gates independently; a passing combined result never repairs a failing allocation gate.
+The actual smallest unit must come from the market/quote precision under test. Do not assume six decimal places for every market. Test recovery and combined-cycle eligibility gates independently; separately assert legacy allocation P&L. A passing combined result never repairs a failing recovery gate.
 
 #### 10.6.6 Dust is a post-completion classification, not a filter bypass
 
@@ -1459,7 +1474,7 @@ Combined net profit = 21.188790 - (10.010000 + 0.200000)
                     = 10.978790 USDT
 ~~~
 
-All applicable gates pass: recovery profit is at least 0.010000 USDT, legacy is non-loss-making, and combined profit is at least 0.010000 USDT.
+Both eligibility gates pass: recovery profit is at least 0.010000 USDT and combined profit is at least 0.010000 USDT. The legacy allocation's +0.009790 USDT P&L is reported separately and is not a gate.
 
 **Required transition and final state**
 
@@ -1491,9 +1506,9 @@ The LPR recovery Position has no remaining quantity from this cycle. The legacy 
 
 **Forbidden side effects:** no second SELL identity; no replacement/reprice after S1; no legacy decrement on planning, submission or partial-fill delivery; no duplicate accounting for replayed S1/S2; no fee treated as zero; no double subtraction of Spot locks/commitments; no mutation of another strategy's Position or budget; no next cycle before closure.
 
-#### LPR-E2E-002 — recovery profit cannot subsidize a legacy loss
+#### LPR-E2E-002 — profitable recovery and combined cycle allow a legacy allocation loss
 
-**Purpose:** prove that a positive recovery result and positive combined result cannot override a failing legacy gate.
+**Purpose:** prove that a losing legacy allocation does not veto a SELL when recovery and combined-cycle net profit both meet `minProfit`; legacy profit is not hidden or used to subsidize recovery.
 
 Initial logical state:
 
@@ -1503,7 +1518,7 @@ Initial logical state:
 | LPR legacy authorization | 0.010000 ZRO | 0.200000 USDT (20.000000 USDT/ZRO) |
 | Combined candidate | 1.010000 ZRO | 10.200000 USDT |
 
-There are no active orders or reservations. The single SELL order is fully filled for 1.010000 ZRO at 15.000000 USDT/ZRO. No commission applies. The exact allocation is:
+There are no active orders or reservations. The candidate SELL is 1.010000 ZRO at 15.000000 USDT/ZRO. No commission applies. The candidate proceeds and allocation results are:
 
 ~~~text
 Recovery gross/net proceeds = 1.000000 * 15.000000
@@ -1515,17 +1530,17 @@ Recovery profit = 15.000000 - 10.000000
                 = +5.000000 USDT  (passes)
 
 Legacy profit = 0.150000 - 0.200000
-              = -0.050000 USDT  (fails)
+              = -0.050000 USDT  (reported loss; not an eligibility gate)
 
 Combined profit = 15.150000 - 10.200000
                 = +4.950000 USDT  (passes)
 ~~~
 
-This is a pre-submission decision scenario: the SELL is only a candidate, not an execution. No canonical SELL Fill exists. The production evaluator must reject the candidate before broker submission. The Portfolio/Position and legacy projections therefore remain exactly as initialized: recovery quantity 1.000000 ZRO and cost 10.000000 USDT; legacy quantity 0.010000 ZRO and basis 0.200000 USDT; no proceeds and no realized accounting delta. The cycle remains `ACCUMULATING`.
+This is a pre-submission decision scenario: the SELL is a candidate, not an execution. No canonical SELL Fill exists. The production evaluator must return `SUBMIT` with one 1.010000 ZRO SELL intent. The domain-only scenario does not call a broker. The Portfolio/Position and legacy projections remain exactly as initialized until an actual canonical SELL Fill is received: recovery quantity 1.000000 ZRO and cost 10.000000 USDT; legacy quantity 0.010000 ZRO and basis 0.200000 USDT; no proceeds and no realized accounting delta. The cycle remains `ACCUMULATING` until the submitted order is terminally reconciled.
 
-**Expected decision:** `BLOCK`/ineligible before submission because `RS_PROFIT_LEGACY_NON_NEGATIVE` fails, even though recovery and combined gates pass. Assert the exact production decision value returned by the evaluator.
+**Expected decision:** SELL is eligible because recovery profit is +5.000000 USDT and combined profit is +4.950000 USDT, both above the 0.010000 USDT minimum, despite the legacy allocation's -0.050000 USDT loss.
 
-**Forbidden side effects:** no broker call; no SELL identity or reservation; no Portfolio/Position mutation; no legacy decrement; no cross-subsidy; no hiding the legacy loss in a combined number.
+**Forbidden side effects:** no broker call from the domain-only scenario; no synthetic Fill; no Portfolio/Position mutation before a canonical Fill; no legacy decrement before terminal reconciliation; no hiding the legacy loss in the combined result; no allowing legacy profit to rescue a recovery shortfall.
 
 #### LPR-E2E-003 — unknown SELL submission is reconciled, never blindly retried
 
@@ -1686,17 +1701,16 @@ Required cases:
 1. Recovery profitability gate passes exactly at the configured minimum-profit threshold.
 2. Recovery profitability fails just below the threshold.
 3. Recovery profitability exceeds the threshold by the smallest meaningful exact increment.
-4. Legacy profitability gate passes at break-even where the contract permits it.
-5. Legacy profitability fails below break-even and blocks SELL eligibility as specified.
-6. Legacy profitability passes above break-even.
-7. Combined-cycle profitability gate is independently evaluated and cannot replace either allocation gate.
-8. Recovery profitable plus legacy loss-making is rejected even if the combined cycle is profitable.
-9. Legacy profitable plus recovery loss-making is rejected even if the combined cycle is profitable.
-10. Combined profitable while one allocation fails is rejected.
-11. All independent gates passing produces the expected eligible result.
+4. Legacy allocation P&L is reported at break-even, below break-even and above break-even.
+5. A legacy allocation loss does not block SELL when recovery and combined-cycle gates pass.
+6. Combined-cycle profitability includes the fixed historical cost of only the legacy quantity sold in this cycle.
+7. Recovery profitable plus legacy loss-making is accepted when the combined cycle also passes.
+8. Legacy profitable plus recovery loss-making remains rejected because recovery must meet minProfit.
+9. Combined profit below minProfit is rejected even when recovery passes.
+10. Recovery and combined-cycle gates passing produces the expected eligible result.
 12. Recovery-only operation still enforces recovery and combined gates after legacy exhaustion.
 13. All gates use actual net proceeds and actual fee assets, not gross order value.
-14. Mixed SELL target uses the approved maximum of the independent allocation net-proceeds requirements with exact fee gross-up.
+14. Mixed SELL target uses the maximum of recovery and combined-cycle net-proceeds requirements with exact fee gross-up; legacy break-even is diagnostic only.
 15. LIMIT_MAKER uses the configured maker fee reserve; ordinary LIMIT uses the approved higher maker/taker reserve.
 16. makerPercent zero/non-zero selects the owner-approved order type exactly.
 17. SELL price/quantity rounding at tick/step boundaries preserves required net proceeds.
@@ -1737,9 +1751,9 @@ Core source ownership: cycle state, lifecycle decision, accounting workflow, ord
 The canonical production-composed RS-005-016 scenario now has two mapped subcases:
 
 - **RS-005-016-A — TEST-MAPPED:** configured BUY → confirmed BUY Fill → production user-data event orchestration → mixed recovery/legacy SELL → canonical terminal reconciliation → durable accounting → cycle closure → next-cycle BUY.
-- **RS-005-016-B — TEST-MAPPED:** the same production BUY-fill event occurs with market 0.55 USDT below the independently derived 0.5775 USDT ARBUSDT profitable limit. The event itself must submit one owned SELL LIMIT at 0.5775; a later simulated execution at 0.60 USDT proves the resting order can subsequently fill. The scenario asserts the plan oracle, actual submitted action, broker acknowledgement and absence of a manual follow-up market tick.
+- **RS-005-016-B — TEST-MAPPED:** the same production BUY-fill event occurs with market 0.50 USDT below the combined-cycle 0.5009 USDT ARBUSDT profitable limit. The event itself must submit one owned SELL LIMIT at 0.5009; a later simulated execution at 0.60 USDT proves the resting order can subsequently fill. The scenario asserts the plan oracle, actual submitted action, broker acknowledgement and absence of a manual follow-up market tick.
 
-The focused transition-evaluator regression separately covers a market at 12.3 with a profitable plan at 12.4. This correction does not weaken recovery, legacy or combined profitability gates, fees, quantity allocation, exchange filters, custody authorization, durable submission, one-SELL reservation, STOP, pause or terminal reconciliation. Both RS-005-016 subcases remain TEST-MAPPED until the consolidated PR is merged and exact merged-head evidence is recorded; RS-005 and the broader #1780 matrix remain PARTIAL.
+The focused transition-evaluator regression separately covers a market at 12.3 with a profitable plan at 12.4. This correction removes only the independent legacy break-even veto; recovery and combined-cycle profitability gates remain mandatory, fees, quantity allocation, exchange filters, custody authorization, durable submission, one-SELL reservation, STOP, pause or terminal reconciliation. Both RS-005-016 subcases remain TEST-MAPPED until the consolidated PR is merged and exact merged-head evidence is recorded; RS-005 and the broader #1780 matrix remain PARTIAL.
 
 ### RS-006 — Exact-once mixed SELL accounting and atomicity (P0)
 
@@ -1895,7 +1909,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 11. Reservation effects | Available Spot is reduced by aggregate Portfolio base and active commitments exactly once. Do not subtract locked balances or reservations twice. |
 | 12. Order effects | No order is submitted by this family. External/manual/startup-snapshot orders remain external and cannot become LPR-owned. |
 | 13. Commission effects | N/A before execution. Later canonical SELL commissions belong to RS-006 and must not change historical basis. |
-| 14. Profitability calculation | N/A at authorization. A valid legacy allocation is only an input to the separate RS-004 profitability gates. |
+| 14. Profitability calculation | N/A at authorization. A valid legacy allocation is an accounting input to the RS-004 recovery and combined-cycle profitability gates; legacy P&L is not an independent eligibility gate. |
 | 15. Invariants | Legacy basis, recovery inventory and verified Spot custody remain distinct; no synthetic inventory; no cross-strategy ownership; no double-subtracted commitments. |
 | 16. Failure cases | Missing/zero/negative/malformed basis; stale/missing snapshot; Spot total below aggregate Portfolio base; EARN-only custody; conflicting account/market identity; insufficient Spot; unexplained locked balance. |
 | 17. Duplicate/replay cases | Repeated identical snapshots are idempotent. Conflicting snapshots/identities are rejected. Restart restoration is not supported by this family. |
@@ -1977,14 +1991,14 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 12. Order effects | Assert exact order type, price, quantity, fee reserve and no-submit on every failing gate. |
 | 13. Commission effects | Use actual base/quote fees for realized profitability. Planning reserves maker fee for LIMIT_MAKER and approved higher maker/taker fee for ordinary LIMIT. Third-asset valuation remains blocked. |
 | 14. Profitability calculation | Recovery: recovery net proceeds minus recovery cost basis >= minProfit. Legacy: legacy net proceeds minus legacy cost consumed >= 0 where break-even is approved. Combined: total net proceeds minus both cost bases >= minProfit. SELL net proceeds exclude quote fees and any approved third-asset quote value. |
-| 15. Invariants | Three gates are independent; exact equality passes only where specified; no cross-subsidy; gross proceeds are never substituted for net proceeds. |
+| 15. Invariants | Recovery and combined-cycle gates are mandatory; legacy P&L is separately reported and included in combined cost; gross proceeds are never substituted for net proceeds. |
 | 16. Failure cases | Below/equal/above thresholds; missing fee; wrong fee asset; invalid division/precision; filter failure; one allocation profitable while another loses; post-fill adverse result. |
 | 17. Duplicate/replay cases | Repeated pure evaluation is deterministic and side-effect-free; duplicate actual Fill accounting is handled by RS-006, not by recalculating a synthetic result. |
 | 18. Required assertions | Exact per-allocation cost/proceeds/profit, combined profit, target max, fee gross-up, rounded order fields and failed-gate reason. |
 | 19. Existing regression tests | calculate-profitability.test.js; calculate-sell-plan.test.js; legacy-position-reducer-profitability.scenario.test.js; legacy-position-reducer-sell-planner.scenario.test.js. New scenario evidence remains PARTIAL. |
 | 20. Missing scenario tests | Actual partial/multiple fill fees, all exact threshold neighbors, complete mixed-commission cases and post-fill adverse application outcomes. |
 | 21. Blocked decisions | Third-asset fee quote valuation source is not approved. Do not compute a successful third-asset profitability case or assume a zero fee. |
-| 22. Acceptance criteria | Every #1780 section D case has independent oracle values and complete plan assertions; both cross-subsidy directions and recovery-only operation are proved. |
+| 22. Acceptance criteria | Every #1780 section D case has independent oracle values and complete plan assertions; legacy allocation loss with a profitable recovery/combined cycle is accepted; recovery loss with a profitable legacy allocation is rejected; recovery-only operation is proved. |
 
 #### RS-005 — One SELL lifecycle per cycle
 
@@ -2419,7 +2433,7 @@ The LPR specification distinguishes a candidate SELL order that violates an exch
 
 **Residual after successful cycle:**
 
-- Only after the SELL is terminal and fully reconciled, all canonical fills/commissions/proceeds/reservations are resolved, and all applicable recovery, legacy and combined profitability gates pass, may a precisely identified residual that cannot be sold solely because of current exchange quantity/notional filters be classified as retained bonus dust.
+- Only after the SELL is terminal and fully reconciled, all canonical fills/commissions/proceeds/reservations are resolved, and the recovery and combined-cycle profitability gates pass; legacy P&L remains diagnostic, may a precisely identified residual that cannot be sold solely because of current exchange quantity/notional filters be classified as retained bonus dust.
 - Record the exact residual quantity and the specific limiting quantity/notional filter.
 - Retained bonus dust remains in the account but is permanently excluded from all future LPR cycle calculations: it is not recovery inventory, not legacy inventory, not part of a later SELL target, not part of later profitability, and not counted again as available LPR inventory.
 - Ordinary sellable residual is not dust and cannot be hidden or discarded.
@@ -2486,7 +2500,7 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 ### PR 3 — RS-003 and RS-004: mixed SELL planning and profitability
 
 - **Objective:** prove the exact additive SELL plan and all independent profitability gates.
-- **Scope:** recovery net quantity + eligible legacy slice; smaller remainder/exhaustion; verified unreserved Spot; shared reservations; allocation split; fee reserves/gross-up; maker/taker order type; tick/step/min/max filters; minimum notional; exact net proceeds; all three profitability gates; no-submit behavior; post-completion dust distinction.
+- **Scope:** recovery net quantity + eligible legacy slice; smaller remainder/exhaustion; verified unreserved Spot; shared reservations; allocation split; fee reserves/gross-up; maker/taker order type; tick/step/min/max filters; minimum notional; exact net proceeds; both profitability eligibility gates plus legacy P&L accounting; no-submit behavior; post-completion dust distinction.
 - **Files:** add `scenarios/mixed-sell-planning.js`, `scenarios/profitability.js`, `mixed-sell-planning.scenario.test.js`, `profitability.scenario.test.js`; update targeted-test registration. Exercise `calculate-sell-plan.js`, `calculate-profitability.js`, `evaluate-sell-decision.js`, `create-legacy-position-reducer-transition-evaluator.js`, the action authorizer and shared allocator.
 - **Tests:** real DOMAIN planner/evaluator/profitability with independent decimal oracles; assert exact price, quantity, order type, fee reserve, net proceeds, split, filter result and broker non-submission. Include exact/adjacent thresholds, precision, tiny serialized quantities and missing metadata.
 - **Acceptance:** all unblocked RS-003/004 cases have stable IDs/tests; neither allocation subsidizes another; all supported fees are netted; filter violation follows the approved STOP contract; dust is only post-successful-completion quantity/notional residual. Full application wiring must use the real workflow snapshot.
@@ -3032,8 +3046,8 @@ The audit of the canonical LPR scenario tree found two structural gaps that made
 The consolidated PR #2149 fills those mappings:
 
 - RS-001 authorization/custody and RS-002 BUY accounting use their family factories' explicit rule and invariant mappings.
-- RS-003 mixed SELL planning maps additive legacy allocation, verified unreserved Spot quantity, account-wide commitments, and the recovery/legacy/combined profitability gates. RS-003-010 and RS-003-011 now have explicit fail-closed rules for supported exchange filters and required TradingRules metadata.
-- RS-004 maps all three independent profitability gates and no-cross-subsidy.
+- RS-003 mixed SELL planning maps additive legacy allocation, verified unreserved Spot quantity, account-wide commitments, and the recovery plus combined-cycle profitability gates; legacy allocation P&L remains separately reported. RS-003-010 and RS-003-011 now have explicit fail-closed rules for supported exchange filters and required TradingRules metadata.
+- RS-004 maps recovery and combined-cycle profitability gates, legacy P&L reporting and the recovery-minimum guard.
 - RS-005 maps confirmed BUY-fill lifecycle, immediate profitable resting SELL, single-SELL lifecycle, and terminal/cancel/expire paths.
 - RS-006 maps canonical SELL fill identity, mixed allocation conservation and atomic dual projection.
 - RS-007 runtime unknown/rejected outcomes map durable intent/outcome, no blind retry, reservation retention and STOP admission.
@@ -3141,3 +3155,16 @@ When a unit test isolates the per-market external-order submission gate, explici
 Startup readiness is strategy-aware: the market inventory includes LPR-only configured pairs, and an LPR route uses its explicit pair-level external-order policy before falling back to the shared Conservative market policy. An external-order BLOCK policy makes an affected LPR evaluation return domain WAIT / RECONCILIATION_INCOMPLETE (without inventing an owned-order identity) and gates submission for that symbol; it must not disable that symbol's market-data subscription for an LPR route. Production market-data composition must retain every enabled LPR execution route even when the shared Conservative policy would otherwise omit that symbol. Conservative-only BLOCK routes retain their existing subscription behavior. Startup-readiness regression coverage must assert both sides of this distinction: LPR BLOCK routes remain required so the domain can report WAIT, while Conservative-only BLOCK routes are not required and preserve their existing market-data suppression. Keep the market feed active so the production runtime can observe the event and report the domain WAIT / RECONCILIATION_INCOMPLETE decision. The production HSR scenario additionally proves that the real engine receives the account snapshot manager's unowned-order reader; without that wiring the offline scenario attempted an order despite the account audit reporting an unowned ADAUSDT order.
 
 The HSR fixture accepts historical uppercase and canonical lowercase external-order policy tokens at its input boundary, then normalizes them to the canonical lowercase `EXTERNAL_ORDERS_POLICIES` value before composing the production runtime.
+
+## Owner-directed profitability policy update — 2026-12-23
+
+The canonical [LPR domain specification](./legacy-position-reducer-domain-specification.md) and issue [#1780](https://github.com/45s/coinzilla/issues/1780) supersede the historical 2026-11-17 independent legacy non-loss/no-cross-subsidy rule.
+
+- The SELL floor is `max(recoveryTarget, combinedTarget)`. The legacy break-even target is an accounting diagnostic only.
+- Recovery net profit must meet `minProfit`.
+- Combined-cycle net profit must meet `minProfit` after including the recovery BUY cost and the fixed historical cost of only the legacy quantity sold in this cycle.
+- Legacy allocation P&L remains separately reported against the fixed original average cost. A negative legacy allocation result is not a separate SELL or cycle-closure veto.
+- A legacy loss must never be hidden from accounting, and legacy historical cost must never be omitted from the combined-cycle cost.
+- Recovery loss remains a veto even when legacy proceeds make the combined cycle profitable.
+
+Older cross-subsidy examples in this playbook are historical evidence of the superseded policy, not current acceptance criteria. Current scenario oracles must use the updated contract above.

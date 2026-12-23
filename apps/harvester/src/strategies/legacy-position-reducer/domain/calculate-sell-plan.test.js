@@ -33,23 +33,23 @@ test("returns a frozen deterministic plan without mutating caller input", () => 
     "Planning must not mutate the verified Spot custody snapshot.")
 })
 
-test("raises the SELL target to prevent recovery profit subsidizing a legacy loss", () => {
+test("uses recovery and combined-cycle targets while reporting legacy break-even separately", () => {
   const plan = calculateLegacyPositionReducerSellPlan(validInput)
 
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery's allocated proceeds must independently cover recovery cost plus minProfit.")
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "20.2",
-    "Legacy's allocated proceeds must independently recover its fixed historical cost.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.2",
+    "Legacy break-even reports only the historical cost of the legacy slice and is never scaled across the mixed SELL.")
   assert.equal(plan.combinedRequiredNetQuoteProceeds, "10.21",
     "The combined cycle must independently recover both costs plus minProfit.")
-  assert.equal(plan.requiredNetQuoteProceeds, "20.2",
-    "The SELL target must be the greatest of the three applicable profitability targets.")
-  assert.equal(plan.grossQuoteProceeds, "20.2",
-    "With no quote or third-asset fee, gross proceeds equal the required net proceeds.")
+  assert.equal(plan.requiredNetQuoteProceeds, "10.21",
+    "The SELL target must be the greater of recovery and combined-cycle requirements, not the legacy break-even diagnostic.")
+  assert.equal(plan.grossQuoteProceeds, "10.21",
+    "With no quote or third-asset fee, gross proceeds equal the recovery/combined required net proceeds.")
   assert.equal(plan.quantity, "1.01",
     "The SELL quantity must contain the full recovery tranche and authorized legacy slice.")
-  assert.equal(plan.price, "20",
-    "The minimum price must satisfy the stricter legacy allocation gate.")
+  assert.equal(plan.price, "10.11",
+    "The minimum price must recover both actual cycle costs plus minProfit at the configured tick.")
 })
 
 test("raises the SELL target to prevent legacy profit subsidizing a recovery shortfall", () => {
@@ -60,8 +60,8 @@ test("raises the SELL target to prevent legacy profit subsidizing a recovery sho
 
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery allocation must receive enough proceeds to earn minProfit independently.")
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.0101",
-    "The legacy target must use its fixed historical cost, not recovery cost.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.0001",
+    "Legacy break-even must remain the cost of the legacy slice itself, not a target scaled over the mixed SELL.")
   assert.equal(plan.combinedRequiredNetQuoteProceeds, "10.0101",
     "Combined target remains separately visible.")
   assert.equal(plan.requiredNetQuoteProceeds, "10.1101",
@@ -70,17 +70,17 @@ test("raises the SELL target to prevent legacy profit subsidizing a recovery sho
     "The minimum price must satisfy recovery profitability even when legacy is profitable.")
 })
 
-test("grosses up quote commission after applying all independent profitability targets", () => {
+test("grosses up quote commission after selecting recovery and combined profitability targets", () => {
   const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     quoteFeeRate: "0.01",
   })
 
-  assert.equal(plan.requiredNetQuoteProceeds, "20.2",
-    "Quote fees must not change the required net allocation proceeds.")
-  assert.equal(plan.grossQuoteProceeds, "20.404040404040404040404040404040404041",
-    "Gross quote proceeds must cover the stricter legacy target after quote commission.")
-  assert.equal(plan.price, "20.21",
+  assert.equal(plan.requiredNetQuoteProceeds, "10.21",
+    "Quote fees must not change the recovery/combined required net proceeds.")
+  assert.equal(plan.grossQuoteProceeds, "10.313131313131313131313131313131313132",
+    "Gross quote proceeds must cover the recovery and combined-cycle target after quote commission.")
+  assert.equal(plan.price, "10.22",
     "The fee-adjusted price must round upward to the exchange tick.")
 })
 
@@ -92,11 +92,11 @@ test("grosses up quote fees and a supplied third-asset quote amount as pure arit
     thirdAssetFeeQuoteValue: "0.05",
   })
 
-  assert.equal(plan.requiredNetQuoteProceeds, "20.2",
-    "The stricter legacy allocation target must be selected before fee gross-up.")
-  assert.equal(plan.grossQuoteProceeds, "20.454545454545454545454545454545454546",
-    "Quote and third-asset fees must be added after selecting the max allocation target.")
-  assert.equal(plan.price, "20.26",
+  assert.equal(plan.requiredNetQuoteProceeds, "10.21",
+    "The recovery/combined target must be selected before fee gross-up.")
+  assert.equal(plan.grossQuoteProceeds, "10.363636363636363636363636363636363637",
+    "Quote and third-asset fees must be added after selecting the greater recovery/combined target.")
+  assert.equal(plan.price, "10.27",
     "The fee-adjusted mixed SELL price must round upward to the configured tick.")
 })
 
@@ -133,8 +133,10 @@ test("grosses up base-asset commission without dropping the authorized legacy sl
     "The authorized legacy slice must remain included.")
   assert.equal(plan.legacyBaseDebitQuantity, "0.01",
     "Legacy base debit must include its allocated base commission without exceeding the authorized legacy quantity.")
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, plan.requiredNetQuoteProceeds,
-    "The legacy target must include the base-fee-adjusted historical cost.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.2",
+    "The legacy break-even diagnostic is only the historical cost of the legacy debit; it is never scaled across the mixed SELL.")
+  assert.equal(plan.requiredNetQuoteProceeds, "10.21",
+    "The mixed SELL floor must use recovery and combined-cycle targets, not the legacy break-even diagnostic.")
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery target must remain independent of the legacy allocation after exact base-fee allocation.")
   assert.notEqual(plan.legacySellQuantity, "0",
@@ -147,9 +149,9 @@ test("rounds the minimum price upward to the exchange price tick", () => {
     priceTickSize: "0.1",
   })
 
-  assert.equal(plan.requiredNetQuoteProceeds, "20.2",
-    "The required proceeds must satisfy the stricter independent legacy gate.")
-  assert.equal(plan.price, "20",
+  assert.equal(plan.requiredNetQuoteProceeds, "10.21",
+    "The required proceeds must satisfy recovery and combined-cycle profitability.")
+  assert.equal(plan.price, "10.2",
     "The calculated minimum price must be rounded upward to the configured tick.")
 })
 
@@ -177,8 +179,8 @@ test("uses the smaller remaining authorized legacy quantity", () => {
     "Legacy quantity must be capped at the smaller authorized remainder.")
   assert.equal(plan.legacyCostBasis, "0.2",
     "Historical cost must use the fixed average for the actual allocated quantity.")
-  assert.equal(plan.requiredNetQuoteProceeds, "20.2",
-    "The smaller legacy slice must still pass its independent non-loss gate.")
+  assert.equal(plan.requiredNetQuoteProceeds, "10.21",
+    "The smaller legacy slice contributes only its actual historical cost to the combined-cycle target.")
 })
 
 test("does not silently omit authorized legacy inventory when Spot availability is unverified or reserved", () => {
@@ -273,4 +275,37 @@ test("plans a supported quote/base-fee SELL without an operator third-asset valu
 
   assert.deepEqual(plan, calculateLegacyPositionReducerSellPlan(validInput),
     "The production LPR plan must not require an operator-configured third-asset quote amount when the SELL fee policy is quote/base and third-asset fees are rejected separately.")
+})
+
+
+test("prices the complete recovery plus legacy slice against their combined actual costs", () => {
+  const result = calculateLegacyPositionReducerSellPlan({
+    recoveryQuantity: "100",
+    configuredLegacyQuantity: "0.1",
+    legacyRemainingQuantity: "100",
+    verifiedUnreservedLegacyQuantity: "0.1",
+    recoveryCostBasis: "12",
+    legacyAverageCost: "1",
+    minProfit: "0.01",
+    quoteFeeRate: "0",
+    baseFeeRate: "0",
+    thirdAssetFeeQuoteValue: "0",
+    priceTickSize: "0.0001",
+    quantityStepSize: "0.0001",
+  })
+
+  assert.equal(result.quantity, "100.1",
+    "The mixed SELL must contain 100 recovery ADA plus the configured 0.1 legacy ADA.")
+  assert.equal(result.legacyCostBasis, "0.1",
+    "Only the 0.1 ADA legacy slice included in this cycle contributes its 0.1 USDT historical cost.")
+  assert.equal(result.legacyRequiredNetQuoteProceeds, "0.1",
+    "The legacy break-even diagnostic remains the 0.1 USDT cost of the 0.1 ADA slice; it must not be scaled across 100.1 ADA.")
+  assert.equal(result.recoveryRequiredNetQuoteProceeds, "12.02201",
+    "The recovery allocation target must still protect the recovery BUY cost plus minProfit.")
+  assert.equal(result.combinedRequiredNetQuoteProceeds, "12.11",
+    "The complete cycle must recover 12 USDT recovery cost plus 0.1 USDT legacy-slice cost and 0.01 USDT minProfit.")
+  assert.equal(result.requiredNetQuoteProceeds, "12.11",
+    "The mixed SELL target must use combined actual cycle cost, not require the legacy slice to break even independently.")
+  assert.equal(result.price, "0.121",
+    "The exact exchange-tick price must generate at least 12.11 USDT gross proceeds across 100.1 ADA.")
 })

@@ -102,18 +102,18 @@ export const EXPECTED_PLAN_ZERO_FEE = Object.freeze({
   recoveryBaseDebitQuantity: "1",
   legacyBaseDebitQuantity: "0.01",
   recoveryRequiredNetQuoteProceeds: "10.1101",
-  legacyRequiredNetQuoteProceeds: "20.2",
+  legacyRequiredNetQuoteProceeds: "0.2",
   combinedRequiredNetQuoteProceeds: "10.21",
-  requiredNetQuoteProceeds: "20.2",
+  requiredNetQuoteProceeds: "10.21",
   legacyCostBasis: "0.2",
-  grossQuoteProceeds: "20.2",
-  price: "20",
+  grossQuoteProceeds: "10.21",
+  price: "10.11",
 })
 
 export const EXPECTED_PLAN_QUOTE_FEE = Object.freeze({
   ...EXPECTED_PLAN_ZERO_FEE,
-  grossQuoteProceeds: "20.240480961923847695390781563126252506",
-  price: "20.05",
+  grossQuoteProceeds: "10.230460921843687374749498997995991984",
+  price: "10.13",
 })
 
 export const EXPECTED_PLAN_BASE_FEE = Object.freeze({
@@ -129,18 +129,18 @@ export const EXPECTED_PLAN_BASE_FEE = Object.freeze({
   recoveryBaseDebitQuantity: "1",
   legacyBaseDebitQuantity: "0.001",
   recoveryRequiredNetQuoteProceeds: "10.02001",
-  legacyRequiredNetQuoteProceeds: "20.020000000000000000000000000000000021",
+  legacyRequiredNetQuoteProceeds: "0.02",
   combinedRequiredNetQuoteProceeds: "10.03",
-  requiredNetQuoteProceeds: "20.020000000000000000000000000000000021",
+  requiredNetQuoteProceeds: "10.03",
   legacyCostBasis: "0.02",
-  grossQuoteProceeds: "20.020000000000000000000000000000000021",
-  price: "20.05",
+  grossQuoteProceeds: "10.03",
+  price: "10.05",
 })
 
 export const EXPECTED_QUOTE_FEE_ORDER_INTENT = Object.freeze({
   side: "SELL",
   type: "LIMIT",
-  price: "20.05",
+  price: "10.13",
   quantity: "1.01",
   quoteFeeRate: "0.002",
   baseFeeRate: "0",
@@ -152,7 +152,7 @@ export const EXPECTED_QUOTE_FEE_ORDER_INTENT = Object.freeze({
 export const EXPECTED_BASE_FEE_ORDER_INTENT = Object.freeze({
   side: "SELL",
   type: "LIMIT",
-  price: "20.05",
+  price: "10.05",
   quantity: "1",
   quoteFeeRate: "0",
   baseFeeRate: "0.001",
@@ -164,7 +164,7 @@ export const EXPECTED_BASE_FEE_ORDER_INTENT = Object.freeze({
 export const EXPECTED_ZERO_FEE_LIMIT_MAKER_ORDER_INTENT = Object.freeze({
   side: "SELL",
   type: "LIMIT_MAKER",
-  price: "20",
+  price: "10.11",
   quantity: "1.01",
   quoteFeeRate: "0",
   baseFeeRate: "0",
