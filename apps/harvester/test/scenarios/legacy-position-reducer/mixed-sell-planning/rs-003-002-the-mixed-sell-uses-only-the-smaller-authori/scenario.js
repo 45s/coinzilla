@@ -19,8 +19,14 @@ export const scenario = defineScenario(withHsrExecution(createSellPlanScenario({
       recoveryRequiredNetQuoteProceeds: "10.06005",
       legacyRequiredNetQuoteProceeds: "20.1",
       combinedRequiredNetQuoteProceeds: "10.11",
-      requiredNetQuoteProceeds: "20.1",
-      price: "20",
+      requiredNetQuoteProceeds: "10.11",
+      price: "10.06",
     },
-    rules: ["RS_SELL_ADDITIVE_LEGACY_SLICE", "RS_SELL_VERIFIED_UNRESERVED_QUANTITY"],
+    rules: [
+      "RS_SELL_ADDITIVE_LEGACY_SLICE",
+      "RS_SELL_VERIFIED_UNRESERVED_QUANTITY",
+      "RS_PROFIT_RECOVERY_MINIMUM",
+      "RS_PROFIT_LEGACY_COST_INCLUDED_IN_COMBINED",
+      "RS_PROFIT_COMBINED_MINIMUM",
+    ],
   })))
