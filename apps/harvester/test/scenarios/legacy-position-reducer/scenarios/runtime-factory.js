@@ -309,6 +309,16 @@ export const RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInp
   minQuantity: "1",
 })
 
+export const RUNTIME_ADAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+  symbol: "ADAUSDT",
+  baseAssetCode: "ADA",
+  marketPrice: "0.1266",
+  priceIncrement: "0.0001",
+  quantityIncrement: "0.1",
+  minQuantity: "0.1",
+})
+
+
 
 // ADAUSDT uses operator-maintained LPR pair values and token precision.
 // The scenario explicitly selects the supported BLOCK policy to prove the

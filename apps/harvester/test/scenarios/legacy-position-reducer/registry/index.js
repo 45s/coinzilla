@@ -34,8 +34,8 @@ if (legacyPositionReducerMixedSellFillAccountingScenarios.length !== 7) {
 const LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-RUNTIME",
 )
-if (LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length !== 27) {
-  throw new Error(`Expected 27 discovered Legacy Position Reducer runtime scenarios; found ${LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length}.`)
+if (LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length !== 28) {
+  throw new Error(`Expected 28 discovered Legacy Position Reducer runtime scenarios; found ${LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length}.`)
 }
 const legacyPositionReducerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-003",

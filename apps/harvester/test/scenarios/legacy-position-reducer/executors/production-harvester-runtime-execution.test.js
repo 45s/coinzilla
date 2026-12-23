@@ -14,6 +14,7 @@ import {
 } from "./production-harvester-runtime-ports.js"
 import { scenario as arbProductionConfigScenario } from "../runtime/rs-runtime-arb-production-config-sell-001/scenario.js"
 import { scenario as lineaProductionConfigScenario } from "../runtime/rs-runtime-linea-production-config-sell-001/scenario.js"
+import { scenario as adaProductionConfigScenario } from "../runtime/rs-runtime-ada-production-config-sell-001/scenario.js"
 import {
   applyRecoverySellerProductionGraphEvent,
   captureRecoverySellerProductionGraphEvidence,
@@ -450,10 +451,11 @@ test("production graph preserves partial execution quantity through cancellation
 })
 
 
-test("production-config HSR options do not invent third-asset fee settings for ARB or LINEA", async () => {
+test("production-config HSR options do not invent third-asset fee settings for ARB, LINEA or ADA", async () => {
   for (const definition of [
     arbProductionConfigScenario,
     lineaProductionConfigScenario,
+    adaProductionConfigScenario,
   ]) {
     const options = await createLegacyPositionReducerHarvesterRuntimeOptions({
       definition,
