@@ -17,7 +17,7 @@ export const scenario = defineScenario(withHsrExecution(createSellPlanScenario({
       recoverySellQuantity: "1",
       legacySellQuantity: "0.01",
       recoveryRequiredNetQuoteProceeds: "10.1101",
-      legacyRequiredNetQuoteProceeds: "20.2",
+      legacyRequiredNetQuoteProceeds: "0.2",
       combinedRequiredNetQuoteProceeds: "10.21",
       requiredNetQuoteProceeds: "10.21",
       price: "10.11",

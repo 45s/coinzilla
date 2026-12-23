@@ -317,8 +317,8 @@ function assertSpecificationZroSellPlan({ snapshot, cycleState, marketMetadata, 
     "The planner must derive 1.01 ZRO as 1.00 recovery plus the additive 0.01 authorized legacy slice.")
   assert.equal(result.orderIntent.plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery proceeds must independently satisfy its 10.00 USDT basis plus 0.01 USDT minimum profit.")
-  assert.equal(result.orderIntent.plan.legacyRequiredNetQuoteProceeds, "20.2",
-    "Legacy proceeds must independently recover its 0.20 USDT historical basis.")
+  assert.equal(result.orderIntent.plan.legacyRequiredNetQuoteProceeds, "0.2",
+    "Legacy break-even reports only the 0.20 USDT historical cost of the legacy slice; it is never scaled across the mixed SELL.")
   assert.equal(result.orderIntent.plan.combinedRequiredNetQuoteProceeds, "10.21",
     "Combined proceeds must independently recover both bases plus the 0.01 USDT minimum profit.")
   assert.equal(result.orderIntent.plan.requiredNetQuoteProceeds, "10.21",
@@ -468,8 +468,8 @@ test("the pre-submit transition uses the combined-cycle target when it exceeds r
     planInput: scenario.snapshot.planInput,
   })
 
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "20.2",
-    "The fixed historical legacy basis must set the strictest required proceeds when its average cost is high.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.2",
+    "The legacy break-even diagnostic remains the unscaled historical cost of the legacy slice and cannot set the mixed SELL target.")
   assert.equal(plan.requiredNetQuoteProceeds, "10.21",
     "The combined-cycle target must include the actual legacy slice cost plus minProfit.")
   await assertPriceBoundary({
@@ -496,8 +496,8 @@ test("the pre-submit transition accepts exact equality when recovery and combine
 
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery profitability threshold must match the common equality target.")
-  assert.equal(plan.legacyRequiredNetQuoteProceeds, "10.1101",
-    "Legacy break-even remains visible as an allocation diagnostic at this price.")
+  assert.equal(plan.legacyRequiredNetQuoteProceeds, "0.1001",
+    "Legacy break-even remains the unscaled 0.1001 USDT historical cost of the legacy slice.")
   assert.equal(plan.combinedRequiredNetQuoteProceeds, "10.1101",
     "Combined profitability threshold must match the common equality target.")
   assert.equal(plan.requiredNetQuoteProceeds, "10.1101",
