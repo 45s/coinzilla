@@ -18,6 +18,11 @@ Start with the procedure matching the task. Do not treat a runbook as standing a
 - [Telegram Command Center operator runbook](telegram-command-center.md) — command menu, inline navigation, confirmed controls, authorization and troubleshooting.
 - [Incident audit playbook](../INCIDENT_AUDIT_PLAYBOOK.md) — evidence capture and incident investigation workflow.
 
+## Local DEV shutdown and retry
+
+- The DEV runner keeps its signal handlers registered until the Harvester child exits. Every Ctrl+C / SIGTERM is delivered to the child (directly on POSIX, by the shared Windows console on Windows). If a shutdown attempt reports `SHUTDOWN_INCOMPLETE`, the Harvester deliberately retains broker/user-data/runtime resources and its process lock; after that attempt settles, another Ctrl+C requests a fresh safety-proof attempt. Do not force-kill the process or release the lock while shutdown safety is unproven. Diagnose the correlated `strategyBlockers`, per-market safety snapshots, and pending operations before retrying.
+- A missing/stale recovery price gets an event-driven wait bounded to 5 seconds. A price-refresh timeout can trigger one further complete Conservative safety pass; the final Recovery SELL coverage audit also refreshes and re-audits stale price evidence. Each proof is bound to the accepted market-price event ID, so a newer price invalidates the old proof. If the bounded retry still cannot prove coverage, leave the process running and lock held; do not bypass the blocker.
+
 ## Important safety boundaries
 
 - Set `TRADING_MODE=testnet` for Binance Spot TESTNET or `TRADING_MODE=live` for Binance Spot LIVE. Binance is the only broker; trading is enabled in either mode and there is no separate trading-enable switch or runtime-profile selector. Missing or invalid mode fails startup. LIVE uses real funds and requires dedicated LIVE API credentials with withdrawals disabled. `NODE_ENV` does not select the exchange. Startup currently does not restore prior trading state after process restart; see #654.

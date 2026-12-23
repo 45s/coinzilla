@@ -1581,3 +1581,349 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
     shutdownCorrelationId === "conservative-shutdown-debug-session" &&
     typeof symbol === "string"))
 })
+
+
+test("retries a timed-out fresh-price wait on the next bounded safety pass", async () => {
+  const calls = []
+  let freshPriceAvailable = false
+  let recoveryAttempts = 0
+  let refreshAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
+    const [symbol] = symbols
+    recoveryAttempts += 1
+    calls.push(`recovery:${symbol}:${recoveryAttempts}`)
+    if (!freshPriceAvailable) {
+      return {
+        ok: false,
+        errors: [Object.assign(
+          new Error("Shutdown recovery price is stale: STALE_MARKET_PRICE"),
+          {
+            code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+            reason: "STALE_MARKET_PRICE",
+          },
+        )],
+      }
+    }
+    return { ok: true }
+  }
+  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => {
+    refreshAttempts += 1
+    calls.push(`wait-price:${symbol}:${refreshAttempts}`)
+    if (refreshAttempts === 1) {
+      throw Object.assign(new Error("No fresh market-price event arrived before the first deadline"), {
+        code: "MARKET_PRICE_REFRESH_TIMEOUT",
+        timeoutMs: 5000,
+      })
+    }
+    freshPriceAvailable = true
+    return {
+      symbol,
+      price: "0.124",
+      timestamp: 10_001,
+    }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(refreshAttempts, 2, "A retryable first price-refresh timeout must permit one fresh bounded wait on the next safety pass.")
+  assert.equal(recoveryAttempts, 3, "Recovery must be re-evaluated before the first wait, on the retry pass, and after the fresh price arrives.")
+  assert.equal(participant.isSafeToShutdown(), true, "Shutdown may become safe only after the later fresh price supports a successful recovery reconciliation and coverage proof.")
+})
+
+test("refreshes stale price evidence returned by the final recovery SELL coverage audit", async () => {
+  const calls = []
+  let coverageAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.auditShutdownRecoverySellCoverage = async ({ symbols } = {}) => {
+    const [symbol] = symbols
+    coverageAttempts += 1
+    calls.push(`coverage:${symbol}:${coverageAttempts}`)
+    if (coverageAttempts === 1) {
+      return {
+        ok: true,
+        data: {
+          covered: false,
+          findings: [{
+            symbol,
+            reason: "STALE_MARKET_PRICE",
+          }],
+        },
+      }
+    }
+    return {
+      ok: true,
+      data: {
+        covered: true,
+        findings: [],
+      },
+    }
+  }
+  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
+    calls.push(`wait-price:${symbol}`)
+    assert.equal(timeoutMs, 5000, "A stale final coverage audit must wait for the established bounded market-data freshness interval.")
+    return {
+      symbol,
+      price: "0.125",
+      timestamp: 10_002,
+    }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(coverageAttempts, 2, "The final recovery SELL coverage audit must run again after fresh market-price evidence arrives.")
+  assert.ok(calls.includes("wait-price:DOGEUSDT"), "A stale coverage finding must trigger an event-driven price refresh rather than a timer or immediate terminal failure.")
+  assert.equal(participant.isSafeToShutdown(), true, "A market may become safe only after the refreshed-price coverage audit explicitly confirms coverage.")
+})
+
+
+test("re-audits recovery SELL coverage after a late accepted market price invalidates a safe marker", async () => {
+  const calls = []
+  let coverageAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.auditShutdownRecoverySellCoverage = async ({ symbols } = {}) => {
+    const [symbol] = symbols
+    coverageAttempts += 1
+    calls.push(`coverage:${symbol}:${coverageAttempts}`)
+    if (coverageAttempts === 2) {
+      return {
+        ok: true,
+        data: {
+          covered: false,
+          findings: [{
+            symbol,
+            reason: "STALE_MARKET_PRICE",
+          }],
+        },
+      }
+    }
+    return {
+      ok: true,
+      data: {
+        covered: true,
+        findings: [],
+      },
+    }
+  }
+  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => {
+    calls.push(`wait-price:${symbol}`)
+    return {
+      symbol,
+      price: "0.126",
+      timestamp: 10_003,
+    }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+  assert.equal(participant.isSafeToShutdown(), true, "The first proof must establish a safe marker before late market evidence is introduced.")
+
+  engine.invalidate("DOGEUSDT")
+  await participant.waitUntilSafe()
+
+  assert.equal(coverageAttempts, 3, "A late accepted market price must force a new authoritative coverage audit instead of reusing the previous pass's proof, including a post-refresh audit.")
+  assert.ok(calls.includes("wait-price:DOGEUSDT"), "The re-audit must refresh stale price evidence through the market event stream.")
+  assert.equal(participant.isSafeToShutdown(), true, "The market may become safe again only after coverage is re-proven against the later accepted price.")
+})
+
+
+test("retries a timed-out fresh-price wait from the final coverage audit within the second safety pass", async () => {
+  const calls = []
+  let coverageAttempts = 0
+  let refreshAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.auditShutdownRecoverySellCoverage = async ({ symbols } = {}) => {
+    const [symbol] = symbols
+    coverageAttempts += 1
+    calls.push(`coverage:${symbol}:${coverageAttempts}`)
+    if (coverageAttempts <= 2) {
+      return {
+        ok: true,
+        data: {
+          covered: false,
+          findings: [{
+            symbol,
+            reason: "STALE_MARKET_PRICE",
+          }],
+        },
+      }
+    }
+    return {
+      ok: true,
+      data: {
+        covered: true,
+        findings: [],
+      },
+    }
+  }
+  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => {
+    refreshAttempts += 1
+    calls.push(`wait-price:${symbol}:${refreshAttempts}`)
+    if (refreshAttempts === 1) {
+      throw Object.assign(
+        new Error("No fresh price event arrived before the coverage refresh deadline"),
+        {
+          code: "MARKET_PRICE_REFRESH_TIMEOUT",
+          timeoutMs: 5000,
+        },
+      )
+    }
+    return {
+      symbol,
+      price: "0.127",
+      timestamp: 10_004,
+    }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(refreshAttempts, 2, "A final-coverage refresh timeout must remain retryable for the one permitted second safety pass.")
+  assert.equal(coverageAttempts, 3, "The retry pass must repeat the authoritative coverage audit after a fresh price event arrives.")
+  assert.equal(participant.isSafeToShutdown(), true, "Coverage may become safe only after the post-timeout audit confirms it.")
+})
+
+
+test("does not retry a final coverage refresh failure that is not a market-price timeout", async () => {
+  const calls = []
+  let coverageAttempts = 0
+  let refreshAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.auditShutdownRecoverySellCoverage = async ({ symbols } = {}) => {
+    const [symbol] = symbols
+    coverageAttempts += 1
+    return {
+      ok: true,
+      data: {
+        covered: false,
+        findings: [{
+          symbol,
+          reason: "STALE_MARKET_PRICE",
+        }],
+      },
+    }
+  }
+  engine.waitForFreshMarketPrice = async () => {
+    refreshAttempts += 1
+    throw Object.assign(
+      new Error("Market-price subscription failed while waiting for fresh coverage evidence"),
+      {
+        code: "MARKET_PRICE_REFRESH_FAILED",
+      },
+    )
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+
+  participant.beginShutdown()
+  await assert.rejects(participant.waitUntilSafe())
+
+  assert.equal(refreshAttempts, 1, "Only a timeout may enter the bounded recovery-price retry; other refresh failures remain terminal blockers.")
+  assert.equal(coverageAttempts, 1, "A non-timeout refresh failure must not start a second coverage pass.")
+  assert.equal(participant.isSafeToShutdown(), false, "Shutdown must remain unsafe when the fresh-price wait fails for a non-timeout reason.")
+})
+
+
+test("retries when a late accepted price invalidates coverage immediately before the safety marker", async () => {
+  const calls = []
+  let safetyAuditAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  const auditSafety = engine.auditShutdownSafety.bind(engine)
+  engine.auditShutdownSafety = async (options = {}) => {
+    safetyAuditAttempts += 1
+    if (safetyAuditAttempts === 1) {
+      engine.invalidate(options.symbol)
+      const snapshot = engine.getShutdownSafetySnapshot()
+      snapshot.markets[0].blockers = ["LATE_MARKET_PRICE_INVALIDATED_RECOVERY_COVERAGE"]
+      return {
+        ok: true,
+        data: snapshot,
+      }
+    }
+    return auditSafety(options)
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(safetyAuditAttempts, 2, "The late-price marker blocker must trigger exactly one fresh safety pass.")
+  assert.equal(calls.filter((call) => call.startsWith("coverage:DOGEUSDT")).length, 2, "The retry must obtain new Recovery SELL coverage instead of reusing the first pass.")
+  assert.equal(participant.isSafeToShutdown(), true, "The market may become safe only after the second pass re-proves coverage and publishes a matching safety marker.")
+})
+
+
+test("retries when a late BUY fill invalidates coverage immediately before the safety marker", async () => {
+  const calls = []
+  let safetyAuditAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  const auditSafety = engine.auditShutdownSafety.bind(engine)
+  engine.auditShutdownSafety = async (options = {}) => {
+    safetyAuditAttempts += 1
+    if (safetyAuditAttempts === 1) {
+      engine.invalidate(options.symbol)
+      const snapshot = engine.getShutdownSafetySnapshot()
+      snapshot.markets[0].blockers = ["LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE"]
+      return {
+        ok: true,
+        data: snapshot,
+      }
+    }
+    return auditSafety(options)
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(safetyAuditAttempts, 2, "The late-BUY coverage blocker must trigger exactly one fresh safety pass.")
+  assert.equal(calls.filter((call) => call.startsWith("coverage:DOGEUSDT")).length, 2, "The retry must obtain new Recovery SELL coverage after the late BUY evidence is reconciled.")
+  assert.equal(participant.isSafeToShutdown(), true, "The market may become safe only after the second pass re-proves coverage and publishes a matching safety marker.")
+})

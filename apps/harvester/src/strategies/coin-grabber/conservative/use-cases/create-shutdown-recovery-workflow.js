@@ -783,11 +783,16 @@ async function auditShutdownRecoverySellCoverage({ dependencies, symbols: reques
           }))
         }
       }
+      const marketPriceEventIds = Object.freeze(Object.fromEntries(symbols.map((symbol) => [
+        symbol,
+        dependencies.state?.marketPriceEventIds?.get(symbol) ?? null,
+      ])))
       return toResult({
         data: Object.freeze({
           covered: findings.length === 0,
           findings: Object.freeze(findings),
           symbols: Object.freeze([...symbols]),
+          marketPriceEventIds,
         }),
       })
     },

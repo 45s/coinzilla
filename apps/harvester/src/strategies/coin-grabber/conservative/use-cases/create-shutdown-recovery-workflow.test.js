@@ -58,6 +58,7 @@ function createOwnedRecoveryCoverageState({
   const state = {
     shutdownRecoveryReplanSymbols: new Set(["ADAUSDT"]),
     prices: new Map([["ADAUSDT", { price: "10" }]]),
+    marketPriceEventIds: new Map(),
     lastBuyPrices: new Map(),
     paused: new Set(),
     pendingRecoveryManagedCancellations: new Set(),
@@ -275,3 +276,24 @@ nodeTest("reconciles an empty market scope only while stopping", async () => {
 })
 
 
+
+
+nodeTest("captures the accepted market-price event identity used by the recovery coverage audit", async () => {
+  const harness = createOwnedRecoveryCoverageHarness({
+    activeOrders: [
+      createRecoverySellOrder({
+        clientOrderId: "cg-recovery-sell",
+        brokerOrderId: "exchange-cg-recovery-sell",
+        remainingQuantity: "9",
+      }),
+    ],
+  })
+  harness.state.marketPriceEventIds.set("ADAUSDT", 42)
+
+  const result = await harness.workflow.auditShutdownRecoverySellCoverage({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true, "A fully covered market must produce a successful coverage audit.")
+  assert.deepEqual(result.data.marketPriceEventIds, { ADAUSDT: 42 }, "The coverage result must carry the exact accepted market-price event identity captured in the same serialized transition.")
+})

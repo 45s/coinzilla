@@ -351,3 +351,63 @@ test("fails closed when Recovery SELL coverage is not proven", async () => {
   assert.equal(result.data.markets[0].status, "UNSAFE", "An active SELL without authoritative owner coverage must keep shutdown incomplete.")
   assert.ok(result.data.markets[0].blockers.includes("RECOVERY_SELL_COVERAGE_UNVERIFIED"), "The failure must identify missing Recovery SELL coverage rather than generic SELL terminality.")
 })
+
+
+test("rejects recovery coverage when a later accepted market price event arrives before the safety marker", async () => {
+  const state = createState()
+  state.marketPriceEventIds = new Map([["BTCUSDT", 42]])
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: { BTCUSDT: { enabled: true } },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        marketPriceEventIds: { BTCUSDT: 41 },
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "UNSAFE", "A safety marker must not reuse Recovery SELL coverage calculated against an older accepted market price.")
+  assert.ok(result.data.markets[0].blockers.includes("LATE_MARKET_PRICE_INVALIDATED_RECOVERY_COVERAGE"), "The blocker must identify the market-price race that invalidated the coverage proof.")
+})
+
+
+test("accepts recovery coverage when the accepted market-price event identity is unchanged", async () => {
+  const state = createState()
+  state.marketPriceEventIds = new Map([["BTCUSDT", 42]])
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: { BTCUSDT: { enabled: true } },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        marketPriceEventIds: { BTCUSDT: 42 },
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "SAFE_TO_SHUTDOWN", "The final safety marker may be published when the accepted price event still matches the coverage proof.")
+  assert.deepEqual(result.data.markets[0].blockers, [], "Matching price evidence must not add a late-price invalidation blocker.")
+})
