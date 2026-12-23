@@ -78,8 +78,8 @@ export const scenario = defineScenario({
     }, {
       side: "SELL",
       type: "LIMIT",
-      price: "0.1275",
-      quantity: "100",
+      price: "0.1213",
+      quantity: "100.1",
       executedQuantity: "0",
       status: "OPEN",
     }],
