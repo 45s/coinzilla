@@ -5,7 +5,7 @@ const testTitle = "RS-005-016 executes the configured Legacy Position Reducer BU
 
 const simpleCycleInput = Object.freeze({
   initialBuyPrice: "0.5",
-  sellMarketPrice: "0.55",
+  sellMarketPrice: "0.5",
   sellExecutionPrice: "0.6",
 })
 
