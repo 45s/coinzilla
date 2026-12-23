@@ -203,6 +203,55 @@ function getBuyEvidenceSignatureFromState({ state, symbol } = {}) {
   return JSON.stringify(evidence)
 }
 
+function addLateMarketPriceCoverageBlocker({
+  state,
+  symbol,
+  coverageResult,
+  blockers,
+} = {}) {
+  const marketPriceEventIds = coverageResult?.data?.marketPriceEventIds
+  if (!marketPriceEventIds || !Object.hasOwn(marketPriceEventIds, symbol)) {
+    return
+  }
+  const expectedEventId = marketPriceEventIds[symbol]
+  const currentEventId = state.marketPriceEventIds?.get(symbol) ?? null
+  if (currentEventId === expectedEventId) {
+    return
+  }
+  addBlocker({
+    blockers,
+    reason: "LATE_MARKET_PRICE_INVALIDATED_RECOVERY_COVERAGE",
+  })
+}
+function addRecoveryCoverageEvidenceBlockers({
+  state,
+  symbol,
+  coverageResult,
+  blockers,
+} = {}) {
+  getCoverageBlockers({
+    coverageResult,
+    symbol,
+    blockers,
+  })
+  const expectedBuyEvidenceSignature = coverageResult?.data?.buyEvidenceSignature
+  if (typeof expectedBuyEvidenceSignature === "string" &&
+      getBuyEvidenceSignatureFromState({
+        state,
+        symbol,
+      }) !== expectedBuyEvidenceSignature) {
+    addBlocker({
+      blockers,
+      reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
+    })
+  }
+  addLateMarketPriceCoverageBlocker({
+    state,
+    symbol,
+    coverageResult,
+    blockers,
+  })
+}
 function getMarketSafetyBlockers({
   state,
   symbol,
@@ -232,22 +281,12 @@ function getMarketSafetyBlockers({
     })
   }
 
-  getCoverageBlockers({
-    coverageResult,
+  addRecoveryCoverageEvidenceBlockers({
+    state,
     symbol,
+    coverageResult,
     blockers,
   })
-  const expectedBuyEvidenceSignature = coverageResult?.data?.buyEvidenceSignature
-  if (typeof expectedBuyEvidenceSignature === "string" &&
-      getBuyEvidenceSignatureFromState({
-        state,
-        symbol,
-      }) !== expectedBuyEvidenceSignature) {
-    addBlocker({
-      blockers,
-      reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
-    })
-  }
   getMarketOrderBlockers({
     state,
     symbol,

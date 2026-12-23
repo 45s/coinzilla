@@ -13,6 +13,7 @@ import {
   persistHarvesterArchiveProcessIdentity,
 } from "./capture-harvester-archive-process-identity.js"
 import { forwardChildOutput } from "./forward-child-output.js"
+import { registerDevRunnerSignalHandlers } from "./register-dev-runner-signal-handlers.js"
 import { createHarvesterLogSessionPaths } from "../src/infrastructure/logging/create-harvester-log-session-paths.js"
 
 async function readLoggerStreamsCompletion({ sessionDirectory, runtimeSessionId } = {}) {
@@ -292,11 +293,12 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
     }
   }
 
-  const onSigint = () => handleSignal("SIGINT")
-  const onSigterm = () => handleSignal("SIGTERM")
-
-  process.once("SIGINT", onSigint)
-  process.once("SIGTERM", onSigterm)
+  // Keep forwarding signals until the child closes. A later signal retries
+  // shutdown after the previous Harvester safety attempt has settled.
+  const unregisterSignalHandlers = registerDevRunnerSignalHandlers({
+    processRef: process,
+    handleSignal,
+  })
 
   const forwardOutput = async ({ stream, output }) => {
     try {
@@ -348,8 +350,7 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
       logStreamFailed,
       outputForwardingFailed,
     })
-    process.removeListener("SIGINT", onSigint)
-    process.removeListener("SIGTERM", onSigterm)
+    unregisterSignalHandlers()
     const outputChunkCounts = await Promise.all(outputForwarding)
     const droppedChunks = sumOutputChunkCounts({ outputChunkCounts })
     const logStreamsClosed = await closeLogStreams()
