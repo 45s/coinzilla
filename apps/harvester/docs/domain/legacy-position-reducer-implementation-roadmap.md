@@ -211,7 +211,7 @@ Model only the concepts required by the approved LPR contract:
 - Reuse Conservative BUY cadence, tranche sizing/configuration and pending-order safeguards where applicable, rather than introducing parallel LPR-only behavior.
 - When authorized legacy inventory is exhausted, continue normal recovery-only BUY/SELL cycles until the operator stops LPR. Each recovery-only SELL must recover the recovery BUY investment and applicable fees, then earn at least the existing pair-level `minProfit`; when a legacy slice is included, its allocated historical cost is added to the same cycle-level recovery target. Exhaustion alone does not pause LPR or require reauthorization. Existing orders/fills/reservations remain owned and reconciled.
 - Exchange-filter-constrained dust may be classified only after a fully reconciled successful cycle; retain it as bonus inventory and permanently exclude it from all later LPR cycle quantity, cost, proceeds, profitability, and availability calculations. Ordinary sellable residual must not be classified as dust.
-- If remaining authorized legacy inventory is smaller than `sellQuantity`, use the smaller available/unreserved quantity in the current cycle SELL only when exchange filters and the all applicable recovery, legacy and combined-cycle profitability gates pass; otherwise retain it. No extra final-liquidation authorization is needed solely because the remainder is smaller.
+- If remaining authorized legacy inventory is smaller than `sellQuantity`, use the smaller available/unreserved quantity in the current cycle SELL only when exchange filters and both recovery and combined-cycle profitability gates pass; otherwise retain it. No extra final-liquidation authorization is needed solely because the remainder is smaller.
 
 Agreed illustrative config shape (proposal only, not runtime configuration):
 
@@ -238,7 +238,7 @@ Model only the concepts required by the approved LPR contract:
 - Recovery tranche: canonical BUY-fill quantity, cost basis and actual commissions.
 - Active/pending/partial/unknown order reservations.
 - Two applicable profitability gates: recovery net profit and combined-cycle net profit must each meet `minProfit`. Mixed SELL net proceeds after all fees must recover recovery BUY cost plus the historical cost of only the legacy slice sold in the cycle; recovery-only SELLs omit legacy cost. Keep recovery and legacy allocations separate for accounting, but do not impose a legacy break-even eligibility gate.
-- Apply the smaller-remainder rule: legacy SELL quantity is capped downward to the remaining authorized, Spot-available, unreserved quantity; sell that smaller amount only when exchange filters and all applicable recovery, legacy and combined-cycle profitability gates pass, otherwise retain it. After legacy inventory is exhausted, continue recovery-only cycles (e.g. BUY 5 ZRO → SELL 5 ZRO) subject to the recovery and combined-cycle gates with zero legacy cost.
+- Apply the smaller-remainder rule: legacy SELL quantity is capped downward to the remaining authorized, Spot-available, unreserved quantity; sell that smaller amount only when exchange filters and both recovery and combined-cycle profitability gates pass, otherwise retain it. After legacy inventory is exhausted, continue recovery-only cycles (e.g. BUY 5 ZRO → SELL 5 ZRO) subject to the recovery and combined-cycle gates with zero legacy cost.
 
 Agreed illustrative config shape (proposal only, not runtime configuration):
 
