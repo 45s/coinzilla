@@ -152,7 +152,7 @@ export const EXPECTED_QUOTE_FEE_ORDER_INTENT = Object.freeze({
 export const EXPECTED_BASE_FEE_ORDER_INTENT = Object.freeze({
   side: "SELL",
   type: "LIMIT",
-  price: "10.03",
+  price: "10.05",
   quantity: "1",
   quoteFeeRate: "0",
   baseFeeRate: "0.001",
