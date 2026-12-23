@@ -32,6 +32,8 @@ test("allows a legacy allocation loss when recovery and total cycle both meet th
     "The combined cycle result must remain visible after the legacy allocation loss.")
   assert.equal(result.cycle.eligible, true,
     "Combined cycle passes its minimum-profit requirement.")
+  assert.equal(result.cycle.minProfit, "0.01",
+    "The combined cycle must retain the configured minimum-profit threshold.")
   assert.equal(result.eligible, true,
     "SELL eligibility requires profitable recovery and combined cycle; legacy loss is included in total cycle economics but is not an independent veto.")
 })

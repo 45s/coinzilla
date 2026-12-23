@@ -39,7 +39,7 @@ test("uses recovery and combined-cycle targets while reporting legacy break-even
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery's allocated proceeds must independently cover recovery cost plus minProfit.")
   assert.equal(plan.legacyRequiredNetQuoteProceeds, "20.2",
-    "Legacy's allocated proceeds must independently recover its fixed historical cost.")
+    "Legacy break-even remains a diagnostic; it does not set the mixed SELL price floor.")
   assert.equal(plan.combinedRequiredNetQuoteProceeds, "10.21",
     "The combined cycle must independently recover both costs plus minProfit.")
   assert.equal(plan.requiredNetQuoteProceeds, "10.21",
@@ -70,7 +70,7 @@ test("raises the SELL target to prevent legacy profit subsidizing a recovery sho
     "The minimum price must satisfy recovery profitability even when legacy is profitable.")
 })
 
-test("grosses up quote commission after applying all independent profitability targets", () => {
+test("grosses up quote commission after selecting recovery and combined profitability targets", () => {
   const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     quoteFeeRate: "0.01",
