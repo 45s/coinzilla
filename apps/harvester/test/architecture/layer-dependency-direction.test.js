@@ -10,11 +10,11 @@ const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
-  domain: ["src/domain", "src/ledger/domain", "src/shared/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
-  application: ["src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
-  useCases: ["src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
-  infrastructure: ["src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
-  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap"],
+  domain: ["src/domain", "src/ledger/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
+  application: ["src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/youtube-manager/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
+  useCases: ["src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
+  infrastructure: ["src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
+  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/trading-console", "src/youtube-manager", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap"],
 }
 const forbiddenExternalPackages = [
   "@coinzilla/brokers",
@@ -93,6 +93,46 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
   )
 })
 
+
+
+test("generic Harvester domain modules do not import or enumerate concrete strategy identities", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = modules
+    .filter(({ file }) => file.startsWith("apps/harvester/src/domain/"))
+    .filter(({ source }) => /\bStrategyId\b/.test(source))
+    .map(({ file }) => file)
+    .sort()
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "The generic Harvester domain must model strategy ownership as data, not depend on or enumerate concrete strategies.",
+      "Move external configuration validation to the configuration boundary and make account-wide domain services iterate strategy-owned aggregates generically.",
+      JSON.stringify(violations, null, 2),
+    ].join("\n"),
+  )
+})
+
+test("generic Harvester use cases do not own concrete strategy policy or lifecycle facts", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const concreteStrategyPolicy = /\bStrategyId\b|LEGACY_POSITION_REDUCER_STOP_(?:PRODUCER|REASON)|HISTORICAL_RECOVERY_SELLER_STOP_|RECOVERY_SELLER_UNEXPECTED_CONDITION/
+  const violations = modules
+    .filter(({ file }) => file.startsWith("apps/harvester/src/use-cases/"))
+    .filter(({ source }) => concreteStrategyPolicy.test(source))
+    .map(({ file }) => file)
+    .sort()
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "Generic Harvester use cases must receive strategy-owned predicates and blocker policies through explicit capabilities.",
+      "Move strategy-specific market-order routing and LPR STOP fact interpretation into the owning bounded context.",
+      JSON.stringify(violations, null, 2),
+    ].join("\n"),
+  )
+})
 
 test("Harvester strategies and shared modules enforce strategy-first DDD isolation", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
