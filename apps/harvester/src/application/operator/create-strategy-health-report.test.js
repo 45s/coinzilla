@@ -208,8 +208,9 @@ test("redacts unsafe strategy diagnostic values and freezes strategy health", ()
     "Strategy health must not copy arbitrary diagnostics or secret-bearing payloads.",
   )
   assert.equal(Object.isFrozen(report.strategies), true, "The strategy collection must be immutable.")
-  const [coinGrabber] = report.strategies
-  const [btc] = coinGrabber.markets
+  const lpr = report.strategies.find(({ strategyId }) =>
+    strategyId === "legacy-position-reducer")
+  const [btc] = lpr.markets
   assert.equal(Object.isFrozen(btc), true, "Each strategy-market health record must be immutable.")
   assert.equal(btc.decision.reason, null, "Unsafe human-readable reasons must be rejected by the report allowlist.")
 })
