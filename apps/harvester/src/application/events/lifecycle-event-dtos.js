@@ -44,7 +44,10 @@ const requireDecisionExplanation = ({ value, field }) => {
 }
 
 const requireReasonCode = ({ value, field }) => {
-  const code = requireString({ value, field })
+  const code = requireString({
+    value,
+    field,
+  })
   if (!/^[A-Z0-9_]{1,80}$/.test(code)) {
     throw new TypeError(`${field} must be a stable uppercase reason code`)
   }
@@ -826,21 +829,43 @@ function mapStrategyRecoveryEvidence({ value } = {}) {
   }
 }
 
+function mapStrategyDecisionAction({ value: action, index } = {}) {
+  return {
+    side: action?.side === "BUY" || action?.side === "SELL"
+      ? action.side
+      : (() => { throw new TypeError(`actions[${index}].side must be BUY or SELL`) })(),
+    type: requireString({
+      value: action?.type,
+      field: `actions[${index}].type`,
+    }),
+    price: requireDecimalString({
+      value: action?.price,
+      field: `actions[${index}].price`,
+    }),
+    quantity: requireDecimalString({
+      value: action?.quantity,
+      field: `actions[${index}].quantity`,
+    }),
+    ...(action?.reasonCode !== undefined || action?.reason !== undefined ? {
+      reasonCode: requireReasonCode({
+        value: action.reasonCode ?? action.reason,
+        field: `actions[${index}].reasonCode`,
+      }),
+    } : {}),
+    ...(action?.explanation === undefined ? {} : {
+      reason: requireString({
+        value: action.explanation,
+        field: `actions[${index}].reason`,
+      }),
+    }),
+  }
+}
+
 export const mapStrategyDecisionData = (input = {}) =>
   mapData({
     input,
     operation: "Strategy-decision event mapping",
-    mapper: ({
-      strategy,
-      symbol,
-      referencePrice,
-      reason,
-      reasonCode,
-      explanation,
-      inputs,
-      actions,
-      recoveryEvidence,
-    }) => {
+    mapper: ({ strategy, symbol, referencePrice, reason, reasonCode, inputs, actions, recoveryEvidence }) => {
       if (strategy !== "CONSERVATIVE") {
         throw new TypeError("strategy must be CONSERVATIVE")
       }
@@ -857,51 +882,24 @@ export const mapStrategyDecisionData = (input = {}) =>
           value: referencePrice,
           field: "referencePrice",
         }),
-        ...(typeof reason === "string" && reason.trim() ? { reason: reason.trim().slice(0, 160) } : {}),
-        ...(typeof reasonCode === "string" && reasonCode.trim()
-          ? { reasonCode: requireReasonCode({ value: reasonCode, field: "reasonCode" }) }
+        ...(typeof reason === "string" && reason.trim()
+          ? { reason: reason.trim().slice(0, 160) }
           : {}),
-        ...(explanation === undefined ? {} : {
-          explanation: requireDecisionExplanation({
-            value: explanation,
-            field: "explanation",
-          }),
-        }),
+        ...(typeof reasonCode === "string" && reasonCode.trim()
+          ? {
+            reasonCode: requireReasonCode({
+              value: reasonCode,
+              field: "reasonCode",
+            }),
+          }
+          : {}),
         ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
         ...(recoveryEvidence === undefined ? {} : {
           recoveryEvidence: mapStrategyRecoveryEvidence({ value: recoveryEvidence }),
         }),
         actions: mapArrayWithIndex({
           values: actions,
-          mapper: ({ value: action, index }) => ({
-            side: action?.side === "BUY" || action?.side === "SELL"
-              ? action.side
-              : (() => { throw new TypeError(`actions[${index}].side must be BUY or SELL`) })(),
-            type: requireString({
-              value: action?.type,
-              field: `actions[${index}].type`,
-            }),
-            price: requireDecimalString({
-              value: action?.price,
-              field: `actions[${index}].price`,
-            }),
-            quantity: requireDecimalString({
-              value: action?.quantity,
-              field: `actions[${index}].quantity`,
-            }),
-            ...(action?.reasonCode !== undefined || action?.reason !== undefined ? {
-              reasonCode: requireReasonCode({
-                value: action.reasonCode ?? action.reason,
-                field: `actions[${index}].reasonCode`,
-              }),
-            } : {}),
-            ...(action?.explanation === undefined ? {} : {
-              reason: requireString({
-                value: action.explanation,
-                field: `actions[${index}].reason`,
-              }),
-            }),
-          }),
+          mapper: mapStrategyDecisionAction,
         }),
       }
     },
