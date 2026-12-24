@@ -202,6 +202,14 @@ nodeTest("rejects a Conservative Recovery SELL owned by a different Position", a
     "RECOVERY_SELL_OWNERSHIP_UNVERIFIED",
     "The mismatch must be reported as an ownership failure rather than a price or quantity mismatch.",
   )
+  assert.equal(result.data.findings[0].activeQuantity, "10")
+  assert.equal(result.data.findings[0].keepQuantity, "1")
+  assert.equal(result.data.findings[0].sellableQuantity, "9")
+  assert.equal(result.data.findings[0].committedQuantity, "9")
+  assert.equal(result.data.findings[0].outstandingRecoveryAmount, "100")
+  assert.equal(result.data.findings[0].activeSellCount, 1)
+  assert.equal(result.data.findings[0].requiredQuantity, "9")
+  assert.equal(result.data.findings[0].requiredPrice, "12")
 })
 
 nodeTest("audits only Conservative-owned Recovery SELLs when another strategy has a resting SELL", async () => {

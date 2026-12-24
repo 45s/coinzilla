@@ -774,12 +774,16 @@ async function auditShutdownRecoverySellCoverage({ dependencies, symbols: reques
           findings.push(Object.freeze({
             symbol,
             reason: assessment.reason ?? "RECOVERY_SELL_COVERAGE_INVALID",
-            requiredQuantity: assessment.requiredQuantity ?? null,
+            activeQuantity: assessment.activeQuantity ?? null,
+            keepQuantity: assessment.keepQuantity ?? null,
+            sellableQuantity: assessment.sellableQuantity ?? null,
             committedQuantity: assessment.committedQuantity ?? null,
+            requiredQuantity: assessment.requiredQuantity ?? null,
             requiredPrice: assessment.requiredPrice ?? null,
             committedPrice: assessment.committedPrice ?? null,
             outstandingRecoveryAmount: assessment.outstandingRecoveryAmount ?? null,
             activeSellCount: assessment.activeSellCount ?? 0,
+            inventoryDisposition: assessment.inventoryDisposition ?? null,
           }))
         }
       }

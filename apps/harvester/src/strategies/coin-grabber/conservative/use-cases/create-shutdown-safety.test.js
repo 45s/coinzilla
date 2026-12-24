@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createConservativeShutdownSafety } from "./create-shutdown-safety.js"
 
 const test = (...args) => {
@@ -9,15 +10,22 @@ const test = (...args) => {
 }
 
 function createState() {
+  const ownershipByClientOrderId = new Map()
   return {
     registry: {
       orders: [],
       getActiveOrders: () => [],
+      getOwnership: ({ clientOrderId }) => ownershipByClientOrderId.has(clientOrderId)
+        ? ownershipByClientOrderId.get(clientOrderId)
+        : { strategyId: StrategyId.COIN_GRABBER },
     },
+    ownershipByClientOrderId,
     replacementIntents: new Map(),
     trailingBuyRepriceIntents: new Map(),
     shutdownRecoveryReplanSymbols: new Set(),
     recoveryManagedPausedMarkets: new Set(),
+    strategySafetyPauseStatuses: new Map(),
+    operatorPausedMarkets: new Set(),
     paused: new Set(),
     durablePausedMarkets: new Set(),
     completedRecoverySellSymbols: new Set(),
@@ -26,6 +34,221 @@ function createState() {
     deferredEvaluations: new Set(),
   }
 }
+
+
+test("does not let another strategy's unresolved orders block Conservative shutdown", async () => {
+  const state = createState()
+  const lprBuy = {
+    clientOrderId: "lpr-open-buy",
+    brokerOrderId: "lpr-broker-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "BTCUSDT" },
+  }
+  const lprSell = {
+    clientOrderId: "lpr-open-sell",
+    brokerOrderId: "lpr-broker-sell",
+    side: "SELL",
+    status: "UNKNOWN",
+    market: { symbol: "BTCUSDT" },
+  }
+  state.registry.orders.push(lprBuy, lprSell)
+  state.registry.getActiveOrders = () => [lprBuy, lprSell]
+  state.ownershipByClientOrderId.set(lprBuy.clientOrderId, {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    purpose: "ENTRY",
+  })
+  state.ownershipByClientOrderId.set(lprSell.clientOrderId, {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    purpose: "RECOVERY_SELL",
+  })
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: { BTCUSDT: { enabled: true } },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.markets[0].status, "SAFE_TO_SHUTDOWN")
+  assert.deepEqual(result.data.markets[0].blockers, [])
+  assert.equal(result.data.markets[0].diagnostics.orders.otherStrategyOrderCount, 2)
+  assert.deepEqual(result.data.markets[0].diagnostics.orders.otherStrategyIds, [
+    StrategyId.LEGACY_POSITION_REDUCER,
+  ])
+})
+
+test("fails closed when an active canonical order has no verifiable strategy owner", async () => {
+  const state = createState()
+  const order = {
+    clientOrderId: "unattributed-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "BTCUSDT" },
+  }
+  state.registry.orders.push(order)
+  state.registry.getActiveOrders = () => [order]
+  state.ownershipByClientOrderId.set(order.clientOrderId, undefined)
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: { BTCUSDT: { enabled: true } },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "UNSAFE")
+  assert.ok(result.data.markets[0].blockers.includes("ORDER_OWNERSHIP_UNVERIFIED"))
+  assert.equal(result.data.markets[0].diagnostics.orders.ownershipUnverifiedActiveOrderCount, 1)
+  assert.equal(
+    result.data.markets[0].diagnostics.orders.ownershipUnverifiedActiveOrders[0].clientOrderId,
+    "unattributed-buy",
+  )
+})
+
+function createUnsafeMarketDiagnosticState() {
+  const state = createState()
+  const buyOrder = {
+    clientOrderId: "cg-open-buy",
+    brokerOrderId: "cg-broker-buy",
+    side: "BUY",
+    status: "OPEN",
+    executedQuantity: { amount: "0.25" },
+    remainingQuantity: { amount: "0.75" },
+    market: { symbol: "BTCUSDT" },
+  }
+  const recoverySell = {
+    clientOrderId: "cg-open-recovery-sell",
+    brokerOrderId: "cg-broker-sell",
+    side: "SELL",
+    status: "OPEN",
+    remainingQuantity: { amount: "0.5" },
+    limitPrice: { amount: "14" },
+    market: { symbol: "BTCUSDT" },
+  }
+  state.registry.orders.push(buyOrder, recoverySell)
+  state.registry.getActiveOrders = () => [buyOrder, recoverySell]
+  state.paused.add("BTCUSDT")
+  state.durablePausedMarkets.add("BTCUSDT")
+  state.replacementIntents.set("BTCUSDT", { clientOrderId: "replacement-intent-1" })
+  state.operatorPausedMarkets.add("BTCUSDT")
+  state.strategySafetyPauseStatuses.set("BTCUSDT", {
+    symbol: "BTCUSDT",
+    reason: "ORDER_SUBMISSION_UNKNOWN",
+    status: "INCOMPLETE",
+    pauseFactPersisted: true,
+    pauseEventPublished: true,
+    canceled: 0,
+    reconciled: 0,
+    unresolvedOrders: [{
+      clientOrderId: "cg-open-buy",
+      brokerOrderId: "cg-broker-buy",
+      status: "OPEN",
+    }],
+    blockerPersisted: true,
+    blockerId: "pause-blocker-1",
+    incompleteReasons: ["owned BUY remains unresolved"],
+  })
+  state.marketPriceEventIds = new Map([["BTCUSDT", 42]])
+  state.prices = new Map([["BTCUSDT", {
+    price: "13.9",
+    timestamp: 1700000000000,
+  }]])
+  return state
+}
+
+function createStaleMarketPriceCoverageResult() {
+  return {
+    ok: true,
+    data: {
+      covered: false,
+      symbols: ["BTCUSDT"],
+      findings: [{
+        symbol: "BTCUSDT",
+        reason: "STALE_MARKET_PRICE",
+        activeQuantity: "1",
+        keepQuantity: "0.1",
+        sellableQuantity: "0.9",
+        outstandingRecoveryAmount: "12.5",
+        activeSellCount: 0,
+        committedQuantity: "0",
+        requiredQuantity: "0.9",
+        requiredPrice: "13.9",
+      }],
+      marketPriceEventIds: { BTCUSDT: 41 },
+    },
+  }
+}
+
+test("captures exact pause, order, transition, coverage and price evidence for an unsafe market", async () => {
+  const state = createUnsafeMarketDiagnosticState()
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: { BTCUSDT: { enabled: true } },
+    runTransition: ({ task }) => task(),
+  })
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: false,
+    journalDurable: false,
+    coverageResult: createStaleMarketPriceCoverageResult(),
+    externalBlockers: ["BROKER_HEALTH_UNAVAILABLE"],
+  })
+  const [{ diagnostics, status }] = result.data.markets
+
+  assert.equal(status, "UNSAFE")
+  assert.equal(diagnostics.safetyInputs.shutdownBuyGateActive, true)
+  assert.equal(diagnostics.safetyInputs.reconciliationComplete, false)
+  assert.equal(diagnostics.safetyInputs.journalDurable, false)
+  assert.equal(diagnostics.pause.reason, "ORDER_SUBMISSION_UNKNOWN")
+  assert.equal(diagnostics.pause.status, "INCOMPLETE")
+  assert.equal(diagnostics.pause.operatorPaused, true)
+  assert.equal(diagnostics.pause.unresolvedOrderCount, 1)
+  assert.equal(diagnostics.orders.unresolvedOwnedBuyOrders[0].remainingQuantity, "0.75")
+  assert.equal(diagnostics.orders.activeOwnedSellCount, 1)
+  assert.equal(diagnostics.orders.activeOwnedSellOrders[0].clientOrderId, "cg-open-recovery-sell")
+  assert.equal(diagnostics.orders.activeOwnedSellOrders[0].limitPrice, "14")
+  assert.equal(diagnostics.pendingTransitions.orderReplacement, true)
+  assert.equal(diagnostics.recoverySellCoverage.findings[0].reason, "STALE_MARKET_PRICE")
+  assert.equal(diagnostics.recoverySellCoverage.findings[0].activeQuantity, "1")
+  assert.equal(diagnostics.recoverySellCoverage.findings[0].keepQuantity, "0.1")
+  assert.equal(diagnostics.recoverySellCoverage.findings[0].sellableQuantity, "0.9")
+  assert.equal(diagnostics.recoverySellCoverage.findings[0].requiredQuantity, "0.9")
+  assert.equal(diagnostics.recoverySellCoverage.marketPriceEventMatches, false)
+  assert.equal(diagnostics.marketPrice.available, true)
+  assert.equal(diagnostics.marketPrice.price, "13.9")
+  assert.equal(diagnostics.marketPrice.timestamp, 1700000000000)
+  assert.equal(diagnostics.marketPrice.eventId, 42)
+  assert.deepEqual(diagnostics.externalBlockers, ["BROKER_HEALTH_UNAVAILABLE"])
+})
 
 test("keeps a hard strategy safety pause as a shutdown blocker", async () => {
   const state = createState()
