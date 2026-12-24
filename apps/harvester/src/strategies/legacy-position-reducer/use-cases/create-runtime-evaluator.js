@@ -112,11 +112,14 @@ function resolveLprAdmissionBlockReason({ blocked, stopState, suppliedReason, si
   if (!blocked) {
     return null
   }
-  if (stopState?.status === "STOPPED" && stopState?.decision?.explanation) {
+  if (side === "BUY" && stopState?.status === "STOPPED" && stopState?.decision?.explanation) {
     return stopState.decision.explanation
   }
   if (suppliedReason) {
     return suppliedReason
+  }
+  if (side === "SELL" && stopState?.status === "STOPPED") {
+    return "SELL admission is blocked by an independent SELL safety gate; the durable STOP only blocks new BUY spending."
   }
   return `${side} admission is blocked, but the LPR STOP workflow did not provide a reason.`
 }
