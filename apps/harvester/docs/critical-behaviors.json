@@ -6019,7 +6019,8 @@
         "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.js",
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
         "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -6114,6 +6115,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
           "name": "keeps LPR BUY and SELL admission blocked after durable STOP resolution",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.test.js",
+          "name": "preserves human-readable admission reasons in the transition snapshot",
+          "kind": "normal"
         }
       ]
     },
