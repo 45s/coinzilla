@@ -570,11 +570,14 @@ function getAggressiveDecisionReason({ blockers, buyPlanState, sellPlanState } =
     return "Order plans are ready because the applicable inventory, grid, budget, profitability and exchange-filter checks passed; this policy returns plans for controlled execution."
   }
   const skippedReasons = [...new Set((buyPlanState?.skippedLevels ?? []).map(({ reason }) => reason))]
-  const skippedDescriptions = skippedReasons.map((reason) => ({
-    OCCUPIED: "all candidate grid levels already have owned BUY orders",
-    MIN_NOTIONAL: "the next grid level is below exchange minimum notional",
-    BUDGET_LIMIT: "remaining investment budget cannot cover the next grid level",
-  }[reason] ?? `grid planning skipped a level for ${reason}`))
+  const skippedDescriptions = skippedReasons.map((reason) => {
+    const descriptions = {
+      OCCUPIED: "all candidate grid levels already have owned BUY orders",
+      MIN_NOTIONAL: "the next grid level is below exchange minimum notional",
+      BUDGET_LIMIT: "remaining investment budget cannot cover the next grid level",
+    }
+    return descriptions[reason] ?? `grid planning skipped a level for ${reason}`
+  })
   if (skippedDescriptions.length > 0) {
     return `No BUY or SELL plan is eligible because ${skippedDescriptions.join("; ")} and no uncovered sellable inventory remains.`
   }
