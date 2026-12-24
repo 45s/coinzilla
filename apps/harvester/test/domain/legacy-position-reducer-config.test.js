@@ -17,6 +17,8 @@ test("every configured LPR market satisfies the generic configuration contract",
   for (const [symbol, pair] of Object.entries(legacyPositionReducerPairs)) {
     assert.equal(typeof pair.enabled, "boolean", `${symbol}.enabled must be boolean`)
     assert.equal(typeof pair.enableVolatilityProtection, "boolean", `${symbol}.enableVolatilityProtection must be boolean`)
+    assert.equal(typeof pair.tradingEnvironment, "string", `${symbol}.tradingEnvironment must be a string`)
+    assert.equal(typeof pair.externalOrdersPolicy, "string", `${symbol}.externalOrdersPolicy must be a string`)
     assert.ok(pair.legacyPosition && typeof pair.legacyPosition === "object", `${symbol}.legacyPosition must be an object`)
 
     for (const field of numericFields) {
