@@ -30,6 +30,14 @@ const requireString = ({ value, field }) => {
   return value.trim()
 }
 
+const requireReasonCode = ({ value, field }) => {
+  const code = requireString({ value, field })
+  if (!/^[A-Z0-9_]{1,80}$/.test(code)) {
+    throw new TypeError(`${field} must be a stable uppercase reason code`)
+  }
+  return code
+}
+
 const requireBoolean = ({ value, field }) => {
   if (typeof value !== "boolean") {
     throw new TypeError(`${field} must be a boolean`)
@@ -715,7 +723,7 @@ function mapRecoveryPlannedSell({ value } = {}) {
       value: value.notional,
       field: "recoveryEvidence.plannedSell.notional",
     }),
-    reasonCode: requireString({
+    reasonCode: requireReasonCode({
       value: value.reasonCode,
       field: "recoveryEvidence.plannedSell.reasonCode",
     }),
@@ -782,7 +790,7 @@ function mapStrategyRecoveryEvidence({ value } = {}) {
       value: value.status,
       field: "recoveryEvidence.status",
     }),
-    reasonCode: requireString({
+    reasonCode: requireReasonCode({
       value: value.reasonCode,
       field: "recoveryEvidence.reasonCode",
     }),
@@ -822,7 +830,7 @@ export const mapStrategyDecisionData = (input = {}) =>
         }),
         ...(typeof reason === "string" && reason.trim() ? { reason: reason.trim().slice(0, 160) } : {}),
         ...(typeof reasonCode === "string" && reasonCode.trim()
-          ? { reasonCode: reasonCode.trim().slice(0, 80) }
+          ? { reasonCode: requireReasonCode({ value: reasonCode, field: "reasonCode" }) }
           : {}),
         ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
         ...(recoveryEvidence === undefined ? {} : {
@@ -847,7 +855,7 @@ export const mapStrategyDecisionData = (input = {}) =>
               field: `actions[${index}].quantity`,
             }),
             ...(action?.reasonCode !== undefined || action?.reason !== undefined ? {
-              reasonCode: requireString({
+              reasonCode: requireReasonCode({
                 value: action.reasonCode ?? action.reason,
                 field: `actions[${index}].reasonCode`,
               }),
