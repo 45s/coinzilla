@@ -149,9 +149,20 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
   const brokerBounds = minPrice && maxPrice
     ? `broker=[${minPrice},${maxPrice}]`
     : "broker bounds unavailable"
+  const reasonDescriptions = {
+    PROFITABILITY_FLOOR_ABOVE_MAX_PRICE: "The minimum profitable SELL price is above the exchange maximum price.",
+    PRICE_BELOW_PROFITABILITY_FLOOR: "The SELL limit price is below the required profitability floor.",
+    PRICE_ABOVE_EXCHANGE_MAX: "The required SELL price exceeds the exchange maximum price.",
+    PRICE_FILTER_BLOCKED: "No profitable SELL price is available within the exchange price filters.",
+  }
+  const reason = isSafeConsoleReason(data.reason)
+    ? data.reason
+    : reasonDescriptions[reasonCode] ??
+      `SELL submission is deferred because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+  const details = addVisibleReason({ details: {}, reason })
   return {
-    message: `LPR SELL WAIT ${symbol}: ${reasonCode}; floor=${floor}; ${brokerBounds}`,
-    details: {},
+    message: `LPR SELL WAIT ${symbol}: ${reasonCode}; REASON=${details.REASON}; floor=${floor}; ${brokerBounds}`,
+    details,
   }
 }
 
@@ -179,9 +190,10 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
     && typeof data.symbol === "string"
     && typeof data.reason === "string"
   ) {
+    const details = addVisibleReason({ details: {}, reason: data.reason })
     return {
-      message: `recovery SELL cancellation requested: ${data.symbol}, reason ${data.reason}`,
-      details: {},
+      message: `recovery SELL cancellation requested: ${data.symbol}`,
+      details,
     }
   }
   const lprSellPriceBoundsWait = summarizeLprSellPriceBoundsWait({
