@@ -324,6 +324,7 @@ async function submitAuthorizedAction({
     logger,
     input,
     authorization,
+    lifecycleDecision,
   })
   const authorizationFailure = getAuthorizationFailure({ authorization })
   if (authorizationFailure) {
@@ -333,6 +334,7 @@ async function submitAuthorizedAction({
     logger,
     input,
     action,
+    lifecycleDecision,
   })
   const submission = await submitOrder({
     lifecycleDecision,
@@ -344,6 +346,7 @@ async function submitAuthorizedAction({
     input,
     action,
     submission,
+    lifecycleDecision,
   })
   return submission
 }
@@ -367,6 +370,8 @@ function handleBlockedSellDecision({ logger, input, sellDecision }) {
     symbol: input.symbol,
     outcome: sellDecision.decision?.outcome ?? "NO_DECISION",
     reasonCode: sellDecision.decision?.reasonCode ?? "NO_SUBMIT_DECISION",
+    reason: sellDecision.decision?.explanation ?? sellDecision.decision?.reason ??
+      "The SELL policy returned no executable SELL action.",
     explanation: sellDecision.decision?.explanation ?? null,
   })
   return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
@@ -427,6 +432,8 @@ async function evaluateLegacyPositionReducerSellTransition({
     message: "LPR_ORDER_TRACE sell_action.created",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
+    reasonCode: sellDecision.decision?.reasonCode ?? null,
+    reason: sellDecision.decision?.explanation ?? sellDecision.decision?.reason ?? null,
   })
   return submitAuthorizedAction({
     logger,
@@ -471,6 +478,8 @@ async function evaluateLegacyPositionReducerBuyTransition({
       symbol: input.symbol,
       outcome: buyDecision.decision?.outcome ?? "NO_DECISION",
       reasonCode: buyDecision.decision?.reasonCode ?? "NO_BUY_ACTION",
+      reason: buyDecision.decision?.explanation ?? buyDecision.decision?.reason ??
+        "The BUY policy returned no executable BUY action.",
       explanation: buyDecision.decision?.explanation ?? null,
       branch,
     })
@@ -480,6 +489,8 @@ async function evaluateLegacyPositionReducerBuyTransition({
     message: "LPR_ORDER_TRACE buy_action.created",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
+    reasonCode: buyDecision.decision?.reasonCode ?? null,
+    reason: buyDecision.decision?.explanation ?? buyDecision.decision?.reason ?? null,
   })
   return submitAuthorizedAction({
     logger,
