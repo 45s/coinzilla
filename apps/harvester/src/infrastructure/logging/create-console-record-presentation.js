@@ -160,10 +160,41 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
     ? data.reason
     : reasonDescriptions[reasonCode] ??
       `SELL submission is deferred because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
-  const details = addVisibleReason({ details: {}, reason })
+  const details = addVisibleReason({
+    details: {},
+    reason,
+  })
   return {
     message: `LPR SELL WAIT ${symbol}: ${reasonCode}; REASON=${details.REASON}; floor=${floor}; ${brokerBounds}`,
     details,
+  }
+}
+
+function summarizeRecoverySellCancellation({ data, message } = {}) {
+  if (message !== "Harvester recovery SELL cancellation requested" ||
+      typeof data.symbol !== "string" ||
+      typeof data.reason !== "string") {
+    return null
+  }
+  const reasonCode = typeof data.reasonCode === "string" ? data.reasonCode : data.reason
+  let reason = data.reason
+  if (!isSafeConsoleReason(reason)) {
+    if (typeof reasonCode === "string") {
+      reason = `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+    } else {
+      reason = "Recovery SELL cancellation was requested by the strategy lifecycle."
+    }
+  }
+  const details = {}
+  if (typeof data.reasonCode === "string") {
+    details.reasonCode = data.reasonCode
+  }
+  return {
+    message: `recovery SELL cancellation requested: ${data.symbol}`,
+    details: addVisibleReason({
+      details,
+      reason,
+    }),
   }
 }
 
@@ -177,34 +208,20 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return { message: String(data ?? "") }
   }
-
   const message = String(data.message ?? "Harvester event")
-    .replace(/[\r\n]+/g, " ")
+    .replace(/[\\r\\n]+/g, " ")
   if (message === "Order history projection failed") {
     return summarizeOrderHistoryProjectionFailure({
       data,
       message,
     })
   }
-  if (
-    message === "Harvester recovery SELL cancellation requested"
-    && typeof data.symbol === "string"
-    && typeof data.reason === "string"
-  ) {
-    const reasonCode = typeof data.reasonCode === "string" ? data.reasonCode : data.reason
-    const reason = isSafeConsoleReason(data.reason)
-      ? data.reason
-      : typeof reasonCode === "string"
-        ? `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
-        : "Recovery SELL cancellation was requested by the strategy lifecycle."
-    const details = addVisibleReason({
-      details: typeof data.reasonCode === "string" ? { reasonCode: data.reasonCode } : {},
-      reason,
-    })
-    return {
-      message: `recovery SELL cancellation requested: ${data.symbol}`,
-      details,
-    }
+  const recoverySellCancellation = summarizeRecoverySellCancellation({
+    data,
+    message,
+  })
+  if (recoverySellCancellation) {
+    return recoverySellCancellation
   }
   const lprSellPriceBoundsWait = summarizeLprSellPriceBoundsWait({
     data,
@@ -222,7 +239,6 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
     message,
   })
 }
-
 
 function isSafeConsoleReason(value) {
   return typeof value === "string" &&
@@ -262,7 +278,10 @@ function summarizeStandardConsoleData({ data, message } = {}) {
   )
   return {
     message,
-    details: addVisibleReason({ details, reason: data.reason }),
+    details: addVisibleReason({
+      details,
+      reason: data.reason,
+    }),
   }
 }
 
@@ -275,7 +294,10 @@ export function createConsoleRecordPresentation({ timestamp, level, method, data
   const summary = isOrderLifecycle
     ? {
       message: "Order lifecycle",
-      details: addVisibleReason({ details: { ...data, reason: undefined }, reason: data.reason }),
+      details: addVisibleReason({
+        details: { ...data, reason: undefined },
+        reason: data.reason,
+      }),
     }
     : summarizeConsoleData({
       data,
