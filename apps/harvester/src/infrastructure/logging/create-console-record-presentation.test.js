@@ -209,3 +209,22 @@ test("renders a human-readable REASON for recovery SELL cancellation decisions",
   assert.equal(record.summary.details.REASON,
     "Recovery SELL cancellation was requested because stop state active.")
 })
+
+
+test("displays the human explanation while retaining the stable strategy reason code", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: "2026-12-24T00:00:00.000Z",
+    level: "info",
+    method: "info",
+    data: {
+      message: "Harvester strategy decision published",
+      reason: "INITIAL_BUY",
+      reasonCode: "BUY_ORDER_ELIGIBLE",
+      explanation: "BUY is eligible because the market is active and no owned BUY order exists.",
+    },
+  })
+  assert.equal(record.summary.details.reason, "INITIAL_BUY")
+  assert.equal(record.summary.details.reasonCode, "BUY_ORDER_ELIGIBLE")
+  assert.equal(record.summary.details.REASON,
+    "BUY is eligible because the market is active and no owned BUY order exists.")
+})
