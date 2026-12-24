@@ -165,6 +165,25 @@ export function createDiagnosticErrorCodes({ errors } = {}) {
     : []
 }
 
+function resolveAuthorizationDataReason(dataReason) {
+  if (!dataReason) {
+    return null
+  }
+  return isReasonCode(dataReason)
+    ? `Authorization was denied because ${describeDecisionReasonCode(dataReason)}.`
+    : dataReason
+}
+
+function resolveAuthorizationGateFallback({ allowed, reasonCode } = {}) {
+  if (allowed) {
+    return "Authorization approved because the final submission gate allowed this action."
+  }
+  if (reasonCode) {
+    return `Authorization was denied because ${describeDecisionReasonCode(reasonCode)}.`
+  }
+  return "Authorization denied by the final submission gate."
+}
+
 function resolveAuthorizationReason({
   authorization,
   lifecycleDecision,
@@ -172,32 +191,15 @@ function resolveAuthorizationReason({
   reasonCode,
   errorMessage,
 } = {}) {
-  const explanation = authorization?.data?.explanation
-  if (explanation) {
-    return explanation
-  }
-  const reasonText = authorization?.data?.reasonText
-  if (reasonText) {
-    return reasonText
-  }
-  const dataReason = authorization?.data?.reason
-  if (dataReason) {
-    return isReasonCode(dataReason)
-      ? `Authorization was denied because ${describeDecisionReasonCode(dataReason)}.`
-      : dataReason
-  }
-  if (errorMessage) {
-    return errorMessage
-  }
-  if (!allowed && reasonCode) {
-    return `Authorization was denied because ${describeDecisionReasonCode(reasonCode)}.`
-  }
-  if (lifecycleDecision?.explanation) {
-    return lifecycleDecision.explanation
-  }
-  return allowed
-    ? "Authorization approved because the final submission gate allowed this action."
-    : "Authorization denied by the final submission gate."
+  const candidates = [
+    authorization?.data?.explanation,
+    authorization?.data?.reasonText,
+    resolveAuthorizationDataReason(authorization?.data?.reason),
+    errorMessage,
+    lifecycleDecision?.explanation,
+  ]
+  return candidates.find(Boolean) ??
+    resolveAuthorizationGateFallback({ allowed, reasonCode })
 }
 
 export function createAuthorizationDiagnostic({ authorization, lifecycleDecision } = {}) {
