@@ -400,6 +400,11 @@ test("retains human-readable reasons for both BUY and SELL decisions without exp
       reasonCode: "STRATEGY_STOPPED",
       explanation: "The durable STOP gate still blocks new BUY spending.",
     },
+    authorizationSummary: {
+      allowed: false,
+      reasonCode: "AUTHORIZATION_DENIED",
+      reason: "Authorization denied because an account-wide safety blocker is active.",
+    },
     failedGates: ["RECONCILIATION_COMPLETE", "SELL_ADMISSION_OPEN"],
     unsafeReason: "must-not-appear",
   })
@@ -407,6 +412,8 @@ test("retains human-readable reasons for both BUY and SELL decisions without exp
   assert.equal(sanitized.reason, "SELL is waiting because reconciliation is incomplete.")
   assert.equal(sanitized.sellDecision.explanation, "The order snapshot is not authoritative yet.")
   assert.equal(sanitized.buyDecision.explanation, "The durable STOP gate still blocks new BUY spending.")
+  assert.equal(sanitized.authorizationSummary.reason,
+    "Authorization denied because an account-wide safety blocker is active.")
   assert.deepEqual(sanitized.failedGates, ["RECONCILIATION_COMPLETE", "SELL_ADMISSION_OPEN"])
   assert.equal(JSON.stringify(sanitized).includes("must-not-appear"), false)
 })
