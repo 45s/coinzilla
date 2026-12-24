@@ -70,7 +70,7 @@ export function calculateSimpleCycleSellOracle({
   priceTickSize,
   recoveryQuantity = String(pairConfig.orderQuantity),
 }) {
-  recoveryQuantity = String(recoveryQuantity)
+  const normalizedRecoveryQuantity = String(recoveryQuantity)
   const legacyRemainingQuantity = String(pairConfig.legacyPosition.quantity)
   const configuredLegacyQuantity = String(pairConfig.sellQuantity)
   const legacyQuantity = compareDecimal({
@@ -80,11 +80,11 @@ export function calculateSimpleCycleSellOracle({
     ? legacyRemainingQuantity
     : configuredLegacyQuantity
   const totalSellQuantity = addDecimal({
-    left: recoveryQuantity,
+    left: normalizedRecoveryQuantity,
     right: legacyQuantity,
   })
   const recoveryCostBasis = multiplyDecimal({
-    left: recoveryQuantity,
+    left: normalizedRecoveryQuantity,
     right: initialBuyPrice,
   })
   const legacyCostBasis = calculateLegacyCostBasis({
@@ -92,7 +92,7 @@ export function calculateSimpleCycleSellOracle({
     legacyQuantity,
   })
   const requiredProceeds = calculateRequiredProceeds({
-    recoveryQuantity,
+    recoveryQuantity: normalizedRecoveryQuantity,
     totalSellQuantity,
     recoveryCostBasis,
     legacyCostBasis,
@@ -109,7 +109,7 @@ export function calculateSimpleCycleSellOracle({
     direction: "up",
   })
   return Object.freeze({
-    recoveryQuantity,
+    recoveryQuantity: normalizedRecoveryQuantity,
     legacyQuantity,
     totalSellQuantity,
     recoveryCostBasis,
