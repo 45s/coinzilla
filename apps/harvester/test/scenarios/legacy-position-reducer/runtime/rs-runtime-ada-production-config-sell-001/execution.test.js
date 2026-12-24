@@ -103,7 +103,7 @@ function assertDurableSellOwnership({ execution, output }) {
   }
 }
 
-test("RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL using a test-owned strategy fixture", async () => {
+test("RS-RUNTIME-ADA-PRODUCTION-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL using a test-owned strategy fixture", async () => {
   const result = await executeWithHsr({
     strategyId: "legacy-position-reducer",
     scenario,
