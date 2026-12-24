@@ -33,11 +33,13 @@ export function traceAuthorizationOutput({
     logger,
     input,
     authorization,
+    lifecycleDecision,
   }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE authorization.output",
     symbol: input.symbol,
-    authorizationSummary: createAuthorizationDiagnostic({ authorization }),
+    authorizationSummary: createAuthorizationDiagnostic({ authorization, lifecycleDecision }),
+    reason: createAuthorizationDiagnostic({ authorization, lifecycleDecision }).reason,
     errorCodes: createDiagnosticErrorCodes({
       errors: authorization?.errors,
     }),
@@ -52,11 +54,14 @@ export function traceSubmissionInvoke({
     logger,
     input,
     action,
+    lifecycleDecision,
   }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE submission.invoke",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
+    reasonCode: lifecycleDecision?.reasonCode ?? null,
+    reason: lifecycleDecision?.explanation ?? lifecycleDecision?.reason ?? null,
   })
 }
 
@@ -65,9 +70,11 @@ export function traceSubmissionResult({
   input,
   action,
   submission,
+  lifecycleDecision,
 }) {
   const diagnostic = createSubmissionTraceDiagnostic({
     submission,
+    lifecycleDecision,
   })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE submission.result",
@@ -128,6 +135,7 @@ export function traceSellPolicyOutput({ logger, input, sellDecision }) {
     branch,
     outcome: sellDecision.decision?.outcome ?? null,
     reasonCode: sellDecision.decision?.reasonCode ?? null,
+    reason: sellDecision.decision?.explanation ?? sellDecision.decision?.reason ?? null,
     explanation: sellDecision.decision?.explanation ?? null,
   })
   return branch
@@ -184,6 +192,7 @@ export function traceBuyPolicyOutput({ logger, input, buyDecision }) {
     branch,
     outcome: buyDecision.decision?.outcome ?? null,
     reasonCode: buyDecision.decision?.reasonCode ?? null,
+    reason: buyDecision.decision?.explanation ?? buyDecision.decision?.reason ?? null,
     explanation: buyDecision.decision?.explanation ?? null,
   })
   return branch
@@ -218,6 +227,8 @@ export function traceTransitionError({ logger, input, error }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE transition.error",
     symbol: input?.symbol,
+    reasonCode: error?.code ?? error?.name ?? null,
+    reason: error?.message ?? "The LPR transition failed without an error message.",
     error: {
       name: error?.name,
       message: error?.message,
