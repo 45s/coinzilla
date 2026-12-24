@@ -223,6 +223,7 @@ function isSafeDiagnosticText(value) {
   return typeof value === "string" &&
     value.length > 0 &&
     value.length <= MAX_TEXT_LENGTH &&
+    /\s/.test(value) &&
     /^[A-Za-z0-9 _.,:;'"()/-]+$/.test(value) &&
     !/(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?:\/\/|mongodb(?:\+srv)?:\/\//i.test(value)
 }
