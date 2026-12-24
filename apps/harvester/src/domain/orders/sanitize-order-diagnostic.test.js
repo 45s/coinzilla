@@ -92,10 +92,10 @@ test("keeps only bounded order, ownership and result facts", () => {
     "Diagnostics retain actionable order identity but exclude arbitrary provider and account payloads.")
 })
 
-test("bounds diagnostic arrays and rejects free-form reason text", () => {
+test("bounds diagnostic arrays and rejects unsafe reason text", () => {
   const sanitized = sanitizeOrderDiagnosticRecord({
     message: "LPR_ORDER_TRACE order_event.received",
-    reason: "provider response contains private details",
+    reason: "apiKey=must-not-appear",
     errors: [
       {
         name: "RangeError",
@@ -115,7 +115,7 @@ test("bounds diagnostic arrays and rejects free-form reason text", () => {
   })
 
   assert.equal(sanitized.reason, undefined,
-    "Free-form reason strings must not be copied into operator diagnostics.")
+    "Reason text containing credential material must be rejected.")
   assert.deepEqual(sanitized.errors, [
     {
       name: "RangeError",
@@ -253,12 +253,15 @@ test("retains bounded decision, market and fill summaries", () => {
   )
 })
 
-test("retains stable LPR decision codes and original failure causes without free-form explanations", () => {
+test("preserves bounded decision explanations and original failure causes", () => {
   const sanitized = sanitizeOrderDiagnosticRecord({
     message: "LPR_ORDER_TRACE buy_decision.output",
+    reason: "BUY is blocked because the recovery cycle is unresolved.",
+    reasonCode: "CYCLE_UNRESOLVED",
     buyDecision: {
       outcome: "BLOCK",
-      reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
+      reasonCode: "CYCLE_UNRESOLVED",
+      explanation: "The prior recovery cycle has no confirmed terminal SELL.",
     },
     failure: {
       name: "LegacyPositionReducerBuyPolicyEvaluationError",
@@ -271,8 +274,10 @@ test("retains stable LPR decision codes and original failure causes without free
     },
   })
 
-  assert.equal(sanitized.buyDecision.explanation, undefined,
-    "Free-form decision explanations must not bypass the diagnostic text boundary.")
+  assert.equal(sanitized.reason, "BUY is blocked because the recovery cycle is unresolved.")
+  assert.equal(sanitized.reasonCode, "CYCLE_UNRESOLVED")
+  assert.equal(sanitized.buyDecision.explanation, "The prior recovery cycle has no confirmed terminal SELL.",
+    "A bounded, allowlisted explanation must remain visible with its stable reason code.")
   assert.equal(sanitized.failure.cause.name, "TypeError",
     "Native Error names inherited from the Error prototype must remain visible.")
   assert.equal(sanitized.failure.cause.message, "Cannot read properties of undefined (reading 'filter')")
@@ -282,9 +287,12 @@ test("retains stable LPR decision codes and original failure causes without free
 
   assert.deepEqual(sanitized, {
     message: "LPR_ORDER_TRACE buy_decision.output",
+    reason: "BUY is blocked because the recovery cycle is unresolved.",
+    reasonCode: "CYCLE_UNRESOLVED",
     buyDecision: {
       outcome: "BLOCK",
-      reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
+      reasonCode: "CYCLE_UNRESOLVED",
+      explanation: "The prior recovery cycle has no confirmed terminal SELL.",
     },
     failure: {
       name: "LegacyPositionReducerBuyPolicyEvaluationError",
@@ -374,4 +382,31 @@ test("preserves exchange rules and active orders across repeated diagnostic sani
   assert.deepEqual(twice.activeOrders, once.activeOrders)
   assert.equal(twice.tradingRules.constraintCount, 1)
   assert.equal(twice.activeOrderCount, 1)
+})
+
+
+test("retains human-readable reasons for both BUY and SELL decisions without exposing unsafe text", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE sell_decision.output",
+    reason: "SELL is waiting because reconciliation is incomplete.",
+    reasonCode: "RECONCILIATION_INCOMPLETE",
+    sellDecision: {
+      outcome: "WAIT",
+      reasonCode: "RECONCILIATION_INCOMPLETE",
+      explanation: "The order snapshot is not authoritative yet.",
+    },
+    buyDecision: {
+      outcome: "BLOCK",
+      reasonCode: "STRATEGY_STOPPED",
+      explanation: "The durable STOP gate still blocks new BUY spending.",
+    },
+    failedGates: ["RECONCILIATION_COMPLETE", "SELL_ADMISSION_OPEN"],
+    unsafeReason: "must-not-appear",
+  })
+
+  assert.equal(sanitized.reason, "SELL is waiting because reconciliation is incomplete.")
+  assert.equal(sanitized.sellDecision.explanation, "The order snapshot is not authoritative yet.")
+  assert.equal(sanitized.buyDecision.explanation, "The durable STOP gate still blocks new BUY spending.")
+  assert.deepEqual(sanitized.failedGates, ["RECONCILIATION_COMPLETE", "SELL_ADMISSION_OPEN"])
+  assert.equal(JSON.stringify(sanitized).includes("must-not-appear"), false)
 })
