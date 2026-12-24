@@ -6136,8 +6136,7 @@
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
         "src/strategies/coin-grabber/conservative/domain/strategy.js",
         "src/strategies/coin-grabber/aggressive/domain/strategy.js",
-        "src/application/events/lifecycle-event-dtos.js",
-        "src/use-cases/publish-strategy-decision.js"
+        "src/application/events/lifecycle-event-dtos.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
