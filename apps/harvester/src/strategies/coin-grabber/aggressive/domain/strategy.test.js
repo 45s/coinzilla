@@ -793,3 +793,222 @@ test("explains the actual blocker for every no-action aggressive decision", () =
   assert.equal(decision.reasonCode, "AGGRESSIVE_GRID_STATE_REQUIRED",
     "The stable blocker identity must remain separate from the human-readable reason.")
 })
+
+
+test("blocks malformed active grid SELL quantity facts instead of treating the lot as covered", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+      inventoryLotId: buyFill.id,
+      remainingQuantity: { amount: 0.5 },
+      limitPrice: new Money({
+        amount: "12",
+        asset: quoteAsset,
+      }),
+    }],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED"))
+  assert.equal(decision.sellPlans, undefined)
+})
+
+test("blocks duplicate active grid SELL coverage for one originating BUY lot", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const activeOrder = {
+    purpose: "GRID_SELL",
+    inventoryLotId: buyFill.id,
+    remainingQuantity: new Quantity({
+      amount: "0.5",
+      asset: baseAsset,
+    }),
+    limitPrice: new Money({
+      amount: "12",
+      asset: quoteAsset,
+    }),
+  }
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [activeOrder, activeOrder],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_COVERAGE_CONFLICT"))
+  assert.equal(decision.sellPlans, undefined)
+})
+
+test("blocks active grid SELL orders whose originating BUY lot is absent", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+      inventoryLotId: "missing-originating-buy-fill",
+      remainingQuantity: new Quantity({
+        amount: "0.5",
+        asset: baseAsset,
+      }),
+      limitPrice: new Money({
+        amount: "12",
+        asset: quoteAsset,
+      }),
+    }],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_ORDER_ORIGINATING_LOT_MISSING"))
+  assert.equal(decision.sellPlans, undefined)
+})
+
+test("explains ready Aggressive SELL plans separately from skipped occupied BUY levels", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+    },
+    portfolio,
+    inventoryBasisLedger,
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [1, 2, 3],
+    },
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+      minQuantity: "0.01",
+      minNotional: "10",
+    },
+  })
+
+  assert.equal(decision.reasonCode, "ORDER_PLANS_READY")
+  assert.match(decision.reason, /Order plans are ready/)
+  assert.equal(decision.sellPlans.length, 1)
+})
+
+test("explains an Aggressive no-plan decision when all grid levels are occupied", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 100,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [1, 2, 3],
+    },
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+      minQuantity: "0.01",
+      minNotional: "10",
+    },
+  })
+
+  assert.equal(decision.reasonCode, "NO_EXECUTABLE_INTENT")
+  assert.match(decision.reason, /all candidate grid levels already have owned BUY orders/)
+})
+
+test("explains an Aggressive no-plan decision when no grid budget remains", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 100,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "100",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+      minQuantity: "0.01",
+      minNotional: "10",
+    },
+  })
+
+  assert.equal(decision.reasonCode, "NO_EXECUTABLE_INTENT")
+  assert.match(decision.reason, /no uncovered grid level or sellable inventory/)
+})
