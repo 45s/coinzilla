@@ -1294,6 +1294,8 @@ function assertPublishedOrderSubmissionLifecycle({ harness, events, timeline, li
   assert.equal(events[0].data.referencePrice, "100")
   assert.match(events[0].data.reason, /BUY is eligible/i,
     "The decision event must expose the human-readable eligibility reason.")
+  assert.equal(events[0].data.reasonCode, "BUY_ORDER_ELIGIBLE",
+    "The decision event must preserve the stable reason code separately.")
   assert.equal(events[0].data.inputs.freeQuoteBalance, "1000")
   assert.equal(events[0].data.inputs.investmentLimit, "1000")
   assert.equal(events[0].data.inputs.priceStepPercent, "0.05")
