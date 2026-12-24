@@ -1,5 +1,18 @@
 # Harvester roadmap
 
+## Issue #2263 — remaining Harvester DDD ownership and boundary gaps
+
+**Status: IN PROGRESS.** The current-source audit is checking generic Harvester
+roots and strategy bounded contexts against the accepted strategy-first DDD
+architecture. One concrete gap is confirmed in
+`src/domain/recovery/recovered-account-balance-audit.js`: account-wide Position
+aggregation hardcodes only Coin Grabber and LPR identities, omitting other
+strategy-owned Positions. A regression test covers Conservative, Aggressive and
+LPR Positions; the implementation and exact-head verification remain pending.
+The completed #2243 remediation is not being reopened. Keep the audit limited
+to Harvester-owned code, preserve all trading/accounting/safety invariants, and
+perform no LIVE/TESTNET exchange operations.
+
 ## Issue #2207 — compact dual-store broker history (PR #2207)
 
 The compact Ledger workflow replaces permanent per-fill storage with one exact-decimal market position per provider/account/environment/market and separate pending/unresolved order records. SQLite Trading History and MongoDB Ledger are independent stores, explicitly enabled from the owning configuration. One broker-history synchronizer writes all available enabled stores; if one is unavailable, another healthy store continues and the run is marked `partially_completed` with the missing store named. Startup, live-fill triggers and Dashboard manual sync share one account-scoped service and concurrency guard. Staged reconciliation seeds from the most advanced consistent active projection before replaying broker history, preventing retention-limited responses from erasing known history while applying newer fills idempotently. Terminal orders remain until fill reconciliation confirms completion. Dashboard exposes positions, unresolved orders, progress, coverage, per-store health and convergence. Existing SQLite files and legacy per-fill records are preserved; new compact synchronization does not write per-fill records. Retention/API limits are reported honestly and never promoted to lifetime completeness. The scope excludes trading decisions, strategy behavior, process locks, Journal and unrelated shutdown work. Keep the issue open until exact-head CI, both-store projection tests and Dashboard production build pass.

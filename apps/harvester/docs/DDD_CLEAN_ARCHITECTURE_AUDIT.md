@@ -1,3 +1,19 @@
+## Current-source DDD follow-up — [#2263](https://github.com/45s/coinzilla/issues/2263)
+
+**Status: IN PROGRESS.** The current-source audit found a strategy-ownership leak in
+`src/domain/recovery/recovered-account-balance-audit.js`: the generic account-wide
+balance audit imports `StrategyId` and enumerates only Coin Grabber and the
+historical Recovery Seller/LPR identities. Its Portfolio aggregation therefore
+omits any other strategy-owned Position, including the declared Aggressive
+strategy identity. A focused regression test now exercises all three Position
+owners; the test-first RED result and exact-head CI are pending. The remediation
+must make aggregation strategy-neutral while preserving exact decimal deltas,
+account-wide reconciliation and the existing fail-closed checks. This is a
+current-source finding, separate from the completed #2243 remediation. No
+exchange operations are authorized or performed.
+
+---
+
 ## Focused DDD remediation — 2026-12-22 (issue #2243)
 
 The six-finding repository audit is being closed through owner-scoped changes rather than a cross-domain mega-PR:
