@@ -1778,7 +1778,11 @@ test("explains successful actions and no-action decisions with their actual elig
     settings,
     portfolio: new Portfolio(),
     marketMetadata,
-    activeOrders: [{ market, side: "BUY", status: "OPEN" }],
+    activeOrders: [{
+      market,
+      side: "BUY",
+      status: "OPEN",
+    }],
   })
   assert.match(waitingDecision.reason, /active BUY order/i,
     "A no-action decision must identify the active BUY that prevents duplication.")
