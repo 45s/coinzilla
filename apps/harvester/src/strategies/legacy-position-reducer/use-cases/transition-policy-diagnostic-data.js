@@ -174,6 +174,7 @@ export function createAuthorizationDiagnostic({ authorization, lifecycleDecision
     reasonCode: getAuthorizationReasonCode({ authorization }),
     reason: authorization?.data?.explanation ??
       authorization?.data?.reasonText ??
+      (isReasonCode(authorization?.data?.reason) ? null : authorization?.data?.reason) ??
       errorMessage ??
       lifecycleDecision?.explanation ??
       (allowed
@@ -218,6 +219,7 @@ export function createSubmissionDiagnostic({ submission, lifecycleDecision } = {
     reasonCode: getSubmissionReasonCode({ submission }),
     reason: data.explanation ??
       data.reasonText ??
+      (isReasonCode(data.reason) ? null : data.reason) ??
       error?.message ??
       lifecycleDecision?.explanation ??
       (submitted
