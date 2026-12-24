@@ -171,7 +171,9 @@ function createStopLatch({
   getStopSnapshot,
   setStopSnapshot,
   setBuyAdmissionBlocked,
+  setBuyAdmissionBlockReason,
   setSellAdmissionBlocked,
+  setSellAdmissionBlockReason,
   setRequiresControlledRestart,
 } = {}) {
   let pendingLatch = null
@@ -191,7 +193,9 @@ function createStopLatch({
       return pendingLatch
     }
     setRequiresControlledRestart(false)
+    setBuyAdmissionBlockReason(explanation)
     setBuyAdmissionBlocked(true)
+    setSellAdmissionBlockReason("A durable STOP latch is pending; SELL admission remains closed until the safety decision is persisted.")
     setSellAdmissionBlocked(true)
     pendingLatch = persistStopLatch({
       operationalStateStore,
@@ -215,7 +219,9 @@ function createStopResolver({
   getStopSnapshot,
   setStopSnapshot,
   setBuyAdmissionBlocked,
+  setBuyAdmissionBlockReason,
   setSellAdmissionBlocked,
+  setSellAdmissionBlockReason,
   setRequiresControlledRestart,
   isAuthenticatedLocalOperatorIdentity,
   now,
@@ -240,6 +246,9 @@ function createStopResolver({
       })
       setBuyAdmissionBlocked(true)
       setSellAdmissionBlocked(true)
+      const restartReason = "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted."
+      setBuyAdmissionBlockReason(restartReason)
+      setSellAdmissionBlockReason(restartReason)
       setRequiresControlledRestart(true)
     }
     return result
@@ -252,7 +261,9 @@ function createLegacyPositionReducerStopWorkflowApi({
   getStopSnapshot,
   setStopSnapshot,
   setBuyAdmissionBlocked,
+  setBuyAdmissionBlockReason,
   setSellAdmissionBlocked,
+  setSellAdmissionBlockReason,
   setRequiresControlledRestart,
   getBuyAdmissionBlocked,
   getSellAdmissionBlocked,
@@ -266,7 +277,9 @@ function createLegacyPositionReducerStopWorkflowApi({
       getStopSnapshot,
       setStopSnapshot,
       setBuyAdmissionBlocked,
+      setBuyAdmissionBlockReason,
       setSellAdmissionBlocked,
+      setSellAdmissionBlockReason,
       setRequiresControlledRestart,
     }),
     resolve: createStopResolver({
@@ -274,7 +287,9 @@ function createLegacyPositionReducerStopWorkflowApi({
       getStopSnapshot,
       setStopSnapshot,
       setBuyAdmissionBlocked,
+      setBuyAdmissionBlockReason,
       setSellAdmissionBlocked,
+      setSellAdmissionBlockReason,
       setRequiresControlledRestart,
       isAuthenticatedLocalOperatorIdentity,
       now,
@@ -283,7 +298,9 @@ function createLegacyPositionReducerStopWorkflowApi({
     getState: () => getStopSnapshot().stopState,
     getBlockerId: () => getStopSnapshot().blockerId,
     isBuyAdmissionBlocked: getBuyAdmissionBlocked,
+    getBuyAdmissionBlockReason,
     isSellAdmissionBlocked: getSellAdmissionBlocked,
+    getSellAdmissionBlockReason,
     requiresControlledRestart: getRequiresControlledRestart,
   })
 }
@@ -294,7 +311,11 @@ function createLegacyPositionReducerStopWorkflowState({ blocker }) {
     blockerId: blocker?.data?.blockerId ?? null,
   }
   let buyAdmissionBlocked = Boolean(blocker)
+  let buyAdmissionBlockReason = blocker
+    ? "A persisted Legacy Position Reducer safety blocker requires reconciliation and operator review."
+    : null
   let sellAdmissionBlocked = false
+  let sellAdmissionBlockReason = null
   let requiresControlledRestart = false
   const getStopSnapshot = () => snapshot
   const setStopSnapshot = (next) => {
@@ -302,9 +323,21 @@ function createLegacyPositionReducerStopWorkflowState({ blocker }) {
   }
   const setBuyAdmissionBlocked = (blocked) => {
     buyAdmissionBlocked = blocked === true
+    if (!buyAdmissionBlocked) {
+      buyAdmissionBlockReason = null
+    }
+  }
+  const setBuyAdmissionBlockReason = (reason) => {
+    buyAdmissionBlockReason = typeof reason === "string" ? reason : null
   }
   const setSellAdmissionBlocked = (blocked) => {
     sellAdmissionBlocked = blocked === true
+    if (!sellAdmissionBlocked) {
+      sellAdmissionBlockReason = null
+    }
+  }
+  const setSellAdmissionBlockReason = (reason) => {
+    sellAdmissionBlockReason = typeof reason === "string" ? reason : null
   }
   const setRequiresControlledRestart = (required) => {
     requiresControlledRestart = required === true
@@ -313,10 +346,14 @@ function createLegacyPositionReducerStopWorkflowState({ blocker }) {
     getStopSnapshot,
     setStopSnapshot,
     setBuyAdmissionBlocked,
+    setBuyAdmissionBlockReason,
     setSellAdmissionBlocked,
+    setSellAdmissionBlockReason,
     setRequiresControlledRestart,
     getBuyAdmissionBlocked: () => buyAdmissionBlocked,
+    getBuyAdmissionBlockReason: () => buyAdmissionBlockReason,
     getSellAdmissionBlocked: () => sellAdmissionBlocked,
+    getSellAdmissionBlockReason: () => sellAdmissionBlockReason,
     getRequiresControlledRestart: () => requiresControlledRestart,
   }
 }
