@@ -6012,13 +6012,21 @@
         "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
         "src/bootstrap/config/resolve-harvester-options.js",
-        "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js"
+        "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.js",
+        "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
         "DEBUG_LPR_SELL_ORDER is resolved at the Harvester bootstrap boundary; diagnostics remain disabled unless the value is exactly enabled.",
         "LPR diagnostics are observational only and retain bounded allowlisted facts; credentials, raw broker payloads and free-form error messages are excluded.",
-        "Missing loggers or diagnostic transport failures never alter strategy evaluation, order submission, accounting or reconciliation outcomes."
+        "Missing loggers or diagnostic transport failures never alter strategy evaluation, order submission, accounting or reconciliation outcomes.",
+        "Every LPR decision trace exposes a bounded human-readable reason separately from its stable reasonCode; failed eligibility gates identify each failed predicate and actual value.",
+        "Authorization, submission, skip, block and action records carry the originating decision explanation; free-form provider payloads and credential-bearing text remain excluded."
       ],
       "tests": [
         {
@@ -6028,7 +6036,7 @@
         },
         {
           "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
-          "name": "bounds diagnostic arrays and rejects free-form reason text",
+          "name": "bounds diagnostic arrays and rejects unsafe reason text",
           "kind": "failure"
         },
         {
@@ -6075,6 +6083,16 @@
           "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.test.js",
           "name": "isolates trace logger transport failures",
           "kind": "failure"
+        },
+        {
+          "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
+          "name": "retains human-readable reasons for both BUY and SELL decisions without exposing unsafe text",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
+          "name": "explains every failed SELL eligibility gate with its actual state",
+          "kind": "failure"
         }
       ]
     },
@@ -6088,7 +6106,10 @@
         "src/bootstrap/readiness/startup-readiness-audit.js",
         "src/bootstrap/subscriptions/subscribe-to-market-data.js",
         "src/bootstrap/user-data/subscribe-to-user-data.js",
-        "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js"
+        "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
+        "src/infrastructure/logging/create-console-record-presentation.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy.js",
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -6097,7 +6118,9 @@
         "Account-wide open-order and safety readiness retain ACCOUNT scope and are reflected in effective market/strategy readiness without being mislabeled as market-local blockers.",
         "A completed no-action decision is IDLE with its stable reason code; waiting, skipped, blocked and failed evaluations remain distinguishable.",
         "Event and evaluation counters, durations and status-transition logs are observational only and cannot change trading decisions, authorization, submission, accounting, recovery or safety behavior.",
-        "Strategy health projections use allowlisted fields and never copy credentials, raw broker payloads or arbitrary diagnostic objects."
+        "Strategy health projections use allowlisted fields and never copy credentials, raw broker payloads or arbitrary diagnostic objects.",
+        "Every configured strategy decision, including successful actions and NO_ACTION, WAIT, BLOCK and SKIP outcomes, exposes a bounded human-readable reason separately from its stable reasonCode.",
+        "Strategy health reports and terminal summaries preserve the decision reason; terminal output labels it REASON and the explanation is derived from the evaluated strategy predicates."
       ],
       "tests": [
         {
@@ -6153,6 +6176,26 @@
         {
           "path": "src/bootstrap/start-harvester/readiness.test.js",
           "name": "includes LPR-only markets in startup readiness and applies their external-order policy",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "publishes a human-readable REASON for every executable strategy decision",
+          "kind": "integration"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "renders human-readable decision explanations under the visible REASON label",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
+          "name": "explains successful actions and no-action decisions with their actual eligibility reason",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "explains the actual blocker for every no-action aggressive decision",
           "kind": "failure"
         }
       ]
