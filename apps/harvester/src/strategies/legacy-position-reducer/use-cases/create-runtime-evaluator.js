@@ -327,11 +327,11 @@ function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
 
 function createRuntimeStopStateDiagnostic(snapshot) {
   const decision = snapshot.stopState?.decision ?? {}
-  const reason = decision.explanation ??
-    decision.reason ??
-    (snapshot.stopState?.status === "STOPPED"
-      ? "The durable LPR STOP state blocks new BUY spending."
-      : null)
+  const reason = snapshot.stopState?.status === "STOPPED"
+    ? decision.explanation ??
+      decision.reason ??
+      "The durable LPR STOP state blocks new BUY spending."
+    : null
   return {
     status: snapshot.stopState?.status ?? null,
     reasonCode: decision.reasonCode ?? null,
