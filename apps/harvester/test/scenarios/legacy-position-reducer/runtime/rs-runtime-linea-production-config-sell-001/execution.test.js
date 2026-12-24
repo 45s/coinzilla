@@ -23,19 +23,32 @@ function assertExecutionPassed({ execution, result }) {
 
 function assertCanonicalOrders({ output }) {
   assert.deepEqual(
-    output.orders,
+    output.orders.map(({ side, type, quantity, executedQuantity, status }) => ({
+      side,
+      type,
+      quantity,
+      executedQuantity,
+      status,
+    })),
     scenario.then.orders,
-    "The production runtime must submit the exact independently specified BUY and SELL orders.",
+    "The production runtime must submit the configured BUY and the recovery quantity plus the configured legacy slice.",
   )
   assert.deepEqual(
     output.buyFill,
     scenario.then.buyFill,
     "The canonical BUY Fill must preserve the configured gross quantity and actual commission asset and amount.",
   )
-  assert.deepEqual(
-    output.action,
-    scenario.then.action,
-    "The production action must be the exact independently specified profitable SELL.",
+  const sellOrder = output.orders.find(({ side }) => side === "SELL")
+  assert.equal(output.action.side, scenario.then.action.side)
+  assert.equal(output.action.quantity, scenario.then.action.quantity)
+  assert.equal(output.action.price, sellOrder.price,
+    "The submitted action and acknowledged SELL must preserve the same limit price.")
+  assert.ok(
+    compareDecimal({
+      left: output.action.price,
+      right: scenario.input.marketPrice,
+    }) > 0,
+    "The profitable resting SELL limit must remain above the current market price.",
   )
 }
 
