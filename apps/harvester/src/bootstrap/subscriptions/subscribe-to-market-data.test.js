@@ -603,3 +603,77 @@ test("records domain BLOCK decisions as BLOCKED in strategy health", async () =>
   assert.equal(infoLogs[0].status, "BLOCKED")
   assert.equal(infoLogs[0].reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
 })
+
+
+test("publishes a human-readable REASON for every executable strategy decision", async () => {
+  const cases = [
+    {
+      strategyId: "coin-grabber",
+      decision: {
+        action: "NO_ACTION",
+        reasonCode: "NO_EXECUTABLE_INTENT",
+        reason: "No BUY or SELL intent is eligible at the current market state.",
+      },
+      result: (decision) => ({ decision }),
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      decision: {
+        outcome: "NO_ACTION",
+        reasonCode: "NO_REDUCIBLE_POSITION",
+        explanation: "No recovery inventory is eligible for a SELL.",
+      },
+      result: (decision) => ({ legacyPositionReducer: { decision } }),
+    },
+    {
+      strategyId: "coin-grabber-aggressive",
+      decision: {
+        action: "NO_ACTION",
+        reasonCode: "AGGRESSIVE_GRID_STATE_REQUIRED",
+        reason: "No order is eligible because the grid anchor and reservation state are unavailable.",
+      },
+      result: (decision) => ({ decision }),
+    },
+  ]
+
+  for (const scenario of cases) {
+    const infoLogs = []
+    const fixture = createFixture({
+      executionRoutes: [{
+        symbol: "BTCUSDT",
+        strategyId: scenario.strategyId,
+      }],
+      logger: {
+        info: (event) => infoLogs.push(event),
+      },
+      subscribeForPrices: async ({ onPrice }) => {
+        await onPrice({
+          symbol: "BTCUSDT",
+          price: "65000",
+          timestamp: 10_000,
+        })
+        return {
+          ok: true,
+          data: {
+            unsubscribe: async () => {},
+            stream: "price",
+          },
+        }
+      },
+      processMarketPrice: async () => ({
+        ok: true,
+        data: scenario.result(scenario.decision),
+      }),
+    })
+
+    await fixture.result
+
+    const health = fixture.marketPriceIntake.get("BTCUSDT").strategyHealth[scenario.strategyId]
+    const expectedReason = scenario.decision.explanation ?? scenario.decision.reason
+    assert.equal(health.decision.reason, expectedReason,
+      `${scenario.strategyId} health must retain the decision's human-readable reason.`)
+    assert.equal(infoLogs[0].reason, expectedReason,
+      `${scenario.strategyId} terminal status transition must expose REASON.`)
+    assert.equal(health.decision.reasonCode, scenario.decision.reasonCode)
+  }
+})
