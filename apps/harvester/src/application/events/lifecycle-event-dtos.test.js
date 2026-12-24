@@ -1552,6 +1552,7 @@ test("strategy decision event retains reason and exact decision inputs", () => {
     referencePrice: "100",
     reason: "BUY is eligible: no active owned order blocks the next cycle.",
     reasonCode: "BUY_ORDER_ELIGIBLE",
+    explanation: "BUY is eligible because the market is active and no owned order blocks the next cycle.",
     inputs: {
       lastBuyPrice: null,
       activeOrderCount: 0,
@@ -1583,6 +1584,8 @@ test("strategy decision event retains reason and exact decision inputs", () => {
   assert.equal(result.ok, true)
   assert.equal(result.data.reason, "BUY is eligible: no active owned order blocks the next cycle.")
   assert.equal(result.data.reasonCode, "BUY_ORDER_ELIGIBLE")
+  assert.equal(result.data.explanation,
+    "BUY is eligible because the market is active and no owned order blocks the next cycle.")
   assert.equal(result.data.inputs.freeQuoteBalance, "1000")
 })
 
