@@ -31,7 +31,9 @@ function createSellPolicyOutputRecord({ input, sellDecision, branch }) {
       input,
       stage: "SELL_POLICY_OUTPUT",
     }),
-    sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
+    sellDecision: createPolicyDecisionDiagnostic({
+      decision: sellDecision,
+    }),
     failure: createPolicyFailureDiagnostic({ failure: sellDecision.failure }),
     stopState: sellDecision.stopState,
     stopDecision: createPolicyDecisionDiagnostic({
