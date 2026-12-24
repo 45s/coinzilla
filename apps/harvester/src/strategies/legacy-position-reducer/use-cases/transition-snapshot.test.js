@@ -5,8 +5,14 @@ import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 
 import { createLegacyPositionReducerTransitionSnapshot } from "./transition-snapshot.js"
 
-const baseAsset = new Asset({ id: "asset:BTC", code: "BTC" })
-const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
+const baseAsset = new Asset({
+  id: "asset:BTC",
+  code: "BTC",
+})
+const quoteAsset = new Asset({
+  id: "asset:USDT",
+  code: "USDT",
+})
 const market = new Market({
   venue: "test",
   symbol: "BTCUSDT",
@@ -43,8 +49,14 @@ function createSnapshotInput(readiness = {}) {
     pairConfig: { sellQuantity: "1" },
     accountSnapshot: {
       balances: [new Balance({
-        free: new Quantity({ amount: "1", asset: baseAsset }),
-        locked: new Quantity({ amount: "0", asset: baseAsset }),
+        free: new Quantity({
+          amount: "1",
+          asset: baseAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: baseAsset,
+        }),
       })],
     },
     reservationOperations: {
