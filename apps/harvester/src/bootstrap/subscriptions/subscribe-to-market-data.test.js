@@ -690,8 +690,16 @@ test("logs strategy reason changes even when status and reasonCode remain stable
       info: (event) => infoLogs.push(event),
     },
     subscribeForPrices: async ({ onPrice }) => {
-      await onPrice({ symbol: "BTCUSDT", price: "65000", timestamp: 10_000 })
-      await onPrice({ symbol: "BTCUSDT", price: "65001", timestamp: 10_001 })
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65000",
+        timestamp: 10_000,
+      })
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65001",
+        timestamp: 10_001,
+      })
       return {
         ok: true,
         data: {
