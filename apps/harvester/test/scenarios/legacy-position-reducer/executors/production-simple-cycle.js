@@ -469,7 +469,9 @@ function createOrderEventCallbacks({
     resolveRecoveryManagedCancellation: () => false,
     cancelAndReconcileRecoverySells: async () =>
       toResult({ data: { reconciled: true } }),
-    getReconciledBuyExecutionPrice: () => initialBuyPrice,
+    getReconciledBuyExecutionPrice: () => accounting.getBuyExecutionVwap({
+      cycleId: "integration-cycle-1",
+    }) ?? initialBuyPrice,
     assertReconciledSellExecution() {},
     completeRecoveryCycle: async () =>
       toResult({ data: { completed: true } }),
@@ -999,7 +1001,7 @@ async function dispatchInitialBuy({ fixture, initialBuyPrice }) {
   })
 }
 
-function assertAppliedBuyFillAccounting({ fixture, order, ownership, initialBuyPrice }) {
+function assertAppliedBuyFillAccounting({ fixture, order, ownership }) {
   assertLegacyPositionReducerOrderOwnership({
     accounting: fixture.accounting,
     order,
@@ -1020,7 +1022,7 @@ function assertAppliedBuyFillAccounting({ fixture, order, ownership, initialBuyP
     "The BUY Fill must be durably appended before Portfolio publication.")
 }
 
-function createLegacyPositionReducerBuyFill({ order, initialBuyPrice }) {
+function createLegacyPositionReducerBuyFill({ order }) {
   return new Fill({
     tradeId: "offline-trade-1",
     brokerOrderId: order.brokerOrderId,
@@ -1031,7 +1033,7 @@ function createLegacyPositionReducerBuyFill({ order, initialBuyPrice }) {
     market,
     side: "BUY",
     price: new Money({
-      amount: initialBuyPrice,
+      amount: order.limitPrice.amount,
       asset: quoteAsset,
     }),
     quantity: new Quantity({
@@ -1041,7 +1043,7 @@ function createLegacyPositionReducerBuyFill({ order, initialBuyPrice }) {
     quoteQuantity: new Money({
       amount: multiplyDecimal({
         left: String(pairConfig.orderQuantity),
-        right: initialBuyPrice,
+        right: order.limitPrice.amount,
       }),
       asset: quoteAsset,
     }),
@@ -1051,7 +1053,7 @@ function createLegacyPositionReducerBuyFill({ order, initialBuyPrice }) {
   })
 }
 
-function assertRestingSellMatchesPlan({ fixture, sellMarketPrice, initialBuyPrice }) {
+function assertRestingSellMatchesPlan({ fixture, sellMarketPrice, recoveryBuyPrice }) {
   const sellOrder = fixture.offlineBroker.getAcknowledgedOrder()
   const sellAction = fixture.submitter.submittedActions.at(-1)
   assert.equal(sellOrder.side, "SELL",
@@ -1065,7 +1067,7 @@ function assertRestingSellMatchesPlan({ fixture, sellMarketPrice, initialBuyPric
   "The deterministic market price must be strictly below the real profitable SELL plan target.")
   const expected = calculateSimpleCycleSellOracle({
     pairConfig,
-    initialBuyPrice,
+    initialBuyPrice: recoveryBuyPrice,
     priceTickSize: priceIncrement,
   })
   assert.equal(sellOrder.originalQuantity.amount, expected.totalSellQuantity,
@@ -1085,7 +1087,6 @@ function assertRestingSellMatchesPlan({ fixture, sellMarketPrice, initialBuyPric
 async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice, sellMarketPrice }) {
   const fill = createLegacyPositionReducerBuyFill({
     order,
-    initialBuyPrice,
   })
   const terminalOrder = createFilledOrder({
     order,
@@ -1118,13 +1119,12 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
   const { sellOrder, sellAction } = assertRestingSellMatchesPlan({
     fixture,
     sellMarketPrice,
-    initialBuyPrice,
+    recoveryBuyPrice: order.limitPrice.amount,
   })
   assertAppliedBuyFillAccounting({
     fixture,
     order,
     ownership,
-    initialBuyPrice,
   })
   return {
     fill,
