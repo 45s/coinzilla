@@ -6135,7 +6135,8 @@
         "src/bootstrap/user-data/subscribe-to-user-data.js",
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
         "src/strategies/coin-grabber/conservative/domain/strategy.js",
-        "src/strategies/coin-grabber/aggressive/domain/strategy.js"
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js",
+        "src/application/events/lifecycle-event-dtos.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -6232,6 +6233,21 @@
         {
           "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
           "name": "renders a human-readable REASON for recovery SELL cancellation decisions",
+          "kind": "normal"
+        },
+        {
+          "path": "src/application/events/lifecycle-event-dtos.test.js",
+          "name": "strategy decision event retains reason and exact decision inputs",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js",
+          "name": "publishes actionable decisions and order submission facts around broker I/O",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "displays the human explanation while retaining the stable strategy reason code",
           "kind": "normal"
         }
       ]
