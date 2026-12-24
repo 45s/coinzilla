@@ -544,6 +544,9 @@ test("blocks new BUY admission while explaining the active STOP gate", async () 
     "The BUY policy must receive the admission gate without globally stopping the runtime.")
   const snapshotTrace = records.find((record) =>
     record.message === "LPR_ORDER_TRACE runtime.snapshot")
+  assert.equal(snapshotTrace.reasonCode, "BUY_ADMISSION_BLOCKED")
+  assert.equal(snapshotTrace.reason,
+    "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.")
   assert.equal(snapshotTrace.readiness.buyAdmissionBlockedReason,
     "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.",
     "The runtime snapshot must explain why BUY admission is blocked.")
