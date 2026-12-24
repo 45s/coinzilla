@@ -113,7 +113,7 @@ sequenceDiagram
   B->>O: Prepare only when current recovery config requires it
   B->>J: Prepare process evidence Journal
   B->>H: Prepare SQLite history only when localTradingHistory is enabled
-  Note over B,H: Enabled by default; explicit false skips file open, migrations, observers and writes
+  Note over B,H: When enabled; disabled skips file open, migrations, observers and writes
   B->>L: Prepare Ledger when ledger is enabled
   Note over L: MongoDB Ledger and SQLite history are independent peer stores; neither is a fallback
 ```
