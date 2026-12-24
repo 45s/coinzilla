@@ -1454,12 +1454,18 @@ test("explains every failed SELL eligibility gate with its actual state", async 
     "RECONCILIATION_COMPLETE",
     "RECOVERY_INVENTORY_PRESENT",
   ])
-  assert.match(skipped.reason, /active SELL order/)
-  assert.match(skipped.reason, /2 partially filled recovery BUY orders/)
-  assert.match(skipped.reason, /cycle status is CLOSED/)
-  assert.match(skipped.reason, /strategyStopped is true/)
-  assert.match(skipped.reason, /sellAdmissionBlocked is true/)
-  assert.match(skipped.reason, /marketPaused is true/)
-  assert.match(skipped.reason, /reconciliationComplete is false/)
-  assert.match(skipped.reason, /recovery inventory quantity is 0/)
+  assert.match(skipped.reason, /8 eligibility gates failed/)
+  const gateFailures = records.filter((record) =>
+    record.message === "LPR_ORDER_TRACE sell_path.gate_failed")
+  assert.equal(gateFailures.length, 8)
+  const gateReason = (reasonCode) =>
+    gateFailures.find((record) => record.reasonCode === reasonCode).reason
+  assert.match(gateReason("BLOCKING_ACTIVE_ORDERS_ABSENT"), /active SELL order/)
+  assert.match(gateReason("AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY"), /2 partially filled recovery BUY orders/)
+  assert.match(gateReason("CYCLE_ACCUMULATING"), /cycle status is CLOSED/)
+  assert.match(gateReason("STRATEGY_RUNNING"), /strategyStopped is true/)
+  assert.match(gateReason("SELL_ADMISSION_OPEN"), /sellAdmissionBlocked is true/)
+  assert.match(gateReason("MARKET_UNPAUSED"), /marketPaused is true/)
+  assert.match(gateReason("RECONCILIATION_COMPLETE"), /reconciliationComplete is false/)
+  assert.match(gateReason("RECOVERY_INVENTORY_PRESENT"), /recovery inventory quantity is 0/)
 })
