@@ -298,8 +298,7 @@ export function createRawTransitionSnapshotDiagnostic({ input, snapshot } = {}) 
 
 function createValidatedStopStateDiagnostic(snapshot) {
   const decision = snapshot.stopState?.decision ?? {}
-  const reason = snapshot.buyAdmissionBlockedReason ??
-    decision.explanation ??
+  const reason = decision.explanation ??
     decision.reason ??
     (snapshot.stopState?.status === "STOPPED"
       ? "The durable LPR STOP state blocks new BUY spending."
