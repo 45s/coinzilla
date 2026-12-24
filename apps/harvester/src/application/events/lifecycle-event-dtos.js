@@ -904,52 +904,62 @@ function mapStrategyDecisionReasonFields({ reason, reasonCode, explanation } = {
   return fields
 }
 
+function assertStrategyDecisionShape({ strategy, actions, recoveryEvidence } = {}) {
+  if (strategy !== "CONSERVATIVE") {
+    throw new TypeError("strategy must be CONSERVATIVE")
+  }
+  if (!Array.isArray(actions) || (actions.length === 0 && recoveryEvidence === undefined)) {
+    throw new TypeError("strategy decision must contain actions or recovery evidence")
+  }
+}
+
+function mapStrategyDecisionPayload({
+  strategy,
+  symbol,
+  referencePrice,
+  reason,
+  reasonCode,
+  explanation,
+  inputs,
+  actions,
+  recoveryEvidence,
+} = {}) {
+  assertStrategyDecisionShape({
+    strategy,
+    actions,
+    recoveryEvidence,
+  })
+  return {
+    strategy,
+    symbol: requireString({
+      value: symbol,
+      field: "symbol",
+    }),
+    referencePrice: requireDecimalString({
+      value: referencePrice,
+      field: "referencePrice",
+    }),
+    ...mapStrategyDecisionReasonFields({
+      reason,
+      reasonCode,
+      explanation,
+    }),
+    ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
+    ...(recoveryEvidence === undefined ? {} : {
+      recoveryEvidence: mapStrategyRecoveryEvidence({ value: recoveryEvidence }),
+    }),
+    actions: mapArrayWithIndex({
+      values: actions,
+      mapper: mapStrategyDecisionAction,
+    }),
+  }
+}
+
 export const mapStrategyDecisionData = (input = {}) =>
   mapData({
     input,
     operation: "Strategy-decision event mapping",
-    mapper: ({
-      strategy,
-      symbol,
-      referencePrice,
-      reason,
-      reasonCode,
-      explanation,
-      inputs,
-      actions,
-      recoveryEvidence,
-    }) => {
-      if (strategy !== "CONSERVATIVE") {
-        throw new TypeError("strategy must be CONSERVATIVE")
-      }
-      if (!Array.isArray(actions) || (actions.length === 0 && recoveryEvidence === undefined)) {
-        throw new TypeError("strategy decision must contain actions or recovery evidence")
-      }
-      return {
-        strategy,
-        symbol: requireString({
-          value: symbol,
-          field: "symbol",
-        }),
-        referencePrice: requireDecimalString({
-          value: referencePrice,
-          field: "referencePrice",
-        }),
-        ...mapStrategyDecisionReasonFields({
-          reason,
-          reasonCode,
-          explanation,
-        }),
-        ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
-        ...(recoveryEvidence === undefined ? {} : {
-          recoveryEvidence: mapStrategyRecoveryEvidence({ value: recoveryEvidence }),
-        }),
-        actions: mapArrayWithIndex({
-          values: actions,
-          mapper: mapStrategyDecisionAction,
-        }),
-      }
-    },
+    mapper: mapStrategyDecisionPayload,
   })
 
 /** Map the local pending order immediately before broker submission. */
