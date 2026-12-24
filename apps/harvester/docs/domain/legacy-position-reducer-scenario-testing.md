@@ -155,7 +155,6 @@ Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a c
 
 These cases remain PARTIAL while the wider family and durable production-state acceptance requirements remain incomplete. A passing case or CI run does not mark the whole RS-005/RS-RUNTIME family VERIFIED.
 
-
 ## 3. Repository map: current files and planned files
 
 ### 3.1 Existing production source tree
