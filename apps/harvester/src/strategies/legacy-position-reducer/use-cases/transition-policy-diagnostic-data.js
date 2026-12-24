@@ -45,6 +45,7 @@ export function createPolicyDecisionDiagnostic({ decision } = {}) {
   return {
     outcome: policyDecision.outcome,
     reasonCode: policyDecision.reasonCode,
+    reason: policyDecision.explanation ?? policyDecision.reason ?? null,
     explanation: policyDecision.explanation,
     ...(orderIntent ? { orderIntent } : {}),
     ...(action ? { action } : {}),
@@ -164,11 +165,20 @@ export function createDiagnosticErrorCodes({ errors } = {}) {
     : []
 }
 
-export function createAuthorizationDiagnostic({ authorization } = {}) {
+export function createAuthorizationDiagnostic({ authorization, lifecycleDecision } = {}) {
+  const allowed = authorization?.data?.allowed === true
+  const errorMessage = authorization?.errors?.[0]?.message
   return {
     ok: authorization?.ok === true,
-    allowed: authorization?.data?.allowed === true,
-    reasonCode: authorization?.data?.reasonCode ?? authorization?.reasonCode,
+    allowed,
+    reasonCode: getAuthorizationReasonCode({ authorization }),
+    reason: authorization?.data?.explanation ??
+      authorization?.data?.reasonText ??
+      errorMessage ??
+      lifecycleDecision?.explanation ??
+      (allowed
+        ? "Authorization approved because the final submission gate allowed this action."
+        : "Authorization denied by the final submission gate."),
     errorCodes: createDiagnosticErrorCodes({ errors: authorization?.errors }),
   }
 }
@@ -195,14 +205,26 @@ export function createSubmittedOrderDiagnostic({ order } = {}) {
   }
 }
 
-export function createSubmissionDiagnostic({ submission } = {}) {
+export function createSubmissionDiagnostic({ submission, lifecycleDecision } = {}) {
   const data = submission?.data ?? {}
+  const error = submission?.errors?.[0]
   const submittedOrders = Array.isArray(data.submittedOrders) ? data.submittedOrders : []
+  const submitted = data.submitted === true
+  const deferred = data.deferred === true
   return {
     ok: submission?.ok === true,
-    submitted: data.submitted === true,
-    deferred: data.deferred === true,
-    reason: data.reason ?? data.reasonCode ?? null,
+    submitted,
+    deferred,
+    reasonCode: getSubmissionReasonCode({ submission }),
+    reason: data.explanation ??
+      data.reasonText ??
+      error?.message ??
+      lifecycleDecision?.explanation ??
+      (submitted
+        ? "The broker acknowledged the order submission."
+        : deferred
+          ? "Order submission was deferred by an execution gate."
+          : "Order submission did not complete."),
     submittedOrderCount: submittedOrders.length,
     order: createSubmittedOrderDiagnostic({ order: data.order }),
     errorCodes: createDiagnosticErrorCodes({ errors: submission?.errors }),
@@ -221,19 +243,33 @@ export function getAuthorizationFailure({ authorization }) {
   })
 }
 
-export function getAuthorizationReasonCode({ authorization } = {}) {
-  return authorization?.data?.reason ??
-    authorization?.data?.reasonCode ??
-    authorization?.reasonCode ??
-    authorization?.errors?.[0]?.code ??
-    null
+function isReasonCode(value) {
+  return typeof value === "string" && /^[A-Z0-9_]{1,80}$/.test(value)
 }
 
-export function createSubmissionTraceDiagnostic({ submission } = {}) {
+export function getAuthorizationReasonCode({ authorization } = {}) {
+  return [
+    authorization?.data?.reasonCode,
+    authorization?.data?.reason,
+    authorization?.reasonCode,
+    authorization?.errors?.[0]?.code,
+  ].find(isReasonCode) ?? null
+}
+
+function getSubmissionReasonCode({ submission } = {}) {
+  return [
+    submission?.data?.reasonCode,
+    submission?.data?.reason,
+    submission?.errors?.[0]?.code,
+  ].find(isReasonCode) ?? null
+}
+
+export function createSubmissionTraceDiagnostic({ submission, lifecycleDecision } = {}) {
   const data = submission?.data ?? {}
   const error = submission?.errors?.[0]
+  const submissionSummary = createSubmissionDiagnostic({ submission, lifecycleDecision })
   return {
-    submissionSummary: createSubmissionDiagnostic({ submission }),
+    submissionSummary,
     errorCodes: createDiagnosticErrorCodes({
       errors: submission?.errors,
     }),
@@ -243,7 +279,8 @@ export function createSubmissionTraceDiagnostic({ submission } = {}) {
     failure: createPolicyFailureDiagnostic({
       failure: error,
     }),
-    reason: data.reason ?? data.reasonCode ?? error?.code ?? null,
+    reasonCode: submissionSummary.reasonCode,
+    reason: submissionSummary.reason,
   }
 }
 
