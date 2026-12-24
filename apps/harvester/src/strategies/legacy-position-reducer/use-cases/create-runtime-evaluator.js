@@ -160,16 +160,16 @@ function createLprReadinessSnapshot({
     accountingFailed,
     reconciliationBlockers,
     readinessBlockers,
-    buyAdmissionBlockedReason: stopState?.decision?.explanation ??
-      buyAdmissionBlockedReason ??
-      (buyAdmissionBlocked
-        ? "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
-        : null),
-    sellAdmissionBlockedReason: stopState?.decision?.explanation ??
-      sellAdmissionBlockedReason ??
-      (sellAdmissionBlocked
-        ? "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
-        : null),
+    buyAdmissionBlockedReason: buyAdmissionBlocked
+      ? stopState?.decision?.explanation ??
+        buyAdmissionBlockedReason ??
+        "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
+      : null,
+    sellAdmissionBlockedReason: sellAdmissionBlocked
+      ? stopState?.decision?.explanation ??
+        sellAdmissionBlockedReason ??
+        "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
+      : null,
   }
 }
 
