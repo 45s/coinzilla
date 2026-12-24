@@ -117,6 +117,8 @@ function createLprReadinessSnapshot({
   sellAdmissionBlocked,
   marketPaused,
   stopState,
+  buyAdmissionBlockedReason,
+  sellAdmissionBlockedReason,
   isMarketPriceFresh,
   hasBlockingOpenOrdersForSymbol,
 } = {}) {
@@ -159,9 +161,15 @@ function createLprReadinessSnapshot({
     reconciliationBlockers,
     readinessBlockers,
     buyAdmissionBlockedReason: stopState?.decision?.explanation ??
-      (buyAdmissionBlocked ? "The LPR STOP workflow blocks additional BUY spending." : null),
+      buyAdmissionBlockedReason ??
+      (buyAdmissionBlocked
+        ? "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
+        : null),
     sellAdmissionBlockedReason: stopState?.decision?.explanation ??
-      (sellAdmissionBlocked ? "The LPR STOP workflow has not verified SELL admission." : null),
+      sellAdmissionBlockedReason ??
+      (sellAdmissionBlocked
+        ? "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
+        : null),
   }
 }
 
@@ -184,6 +192,10 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked() === true
   const sellAdmissionBlocked =
     legacyPositionReducerStopWorkflow.isSellAdmissionBlocked() === true
+  const buyAdmissionBlockedReason =
+    legacyPositionReducerStopWorkflow.getBuyAdmissionBlockReason?.() ?? null
+  const sellAdmissionBlockedReason =
+    legacyPositionReducerStopWorkflow.getSellAdmissionBlockReason?.() ?? null
   const readiness = createLprReadinessSnapshot({
     state,
     symbol,
@@ -192,6 +204,8 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     buyAdmissionBlocked,
     sellAdmissionBlocked,
     stopState,
+    buyAdmissionBlockedReason,
+    sellAdmissionBlockedReason,
     marketPaused: isMarketPaused({
       state,
       symbol,
@@ -265,10 +279,12 @@ function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
 
 function createRuntimeStopStateDiagnostic(snapshot) {
   const decision = snapshot.stopState?.decision ?? {}
-  let reason = decision.explanation ?? decision.reason
-  if (!reason && snapshot.buyAdmissionBlocked) {
-    reason = "The LPR STOP workflow blocks additional BUY spending."
-  }
+  const reason = snapshot.buyAdmissionBlockedReason ??
+    decision.explanation ??
+    decision.reason ??
+    (snapshot.stopState?.status === "STOPPED"
+      ? "The durable LPR STOP state blocks new BUY spending."
+      : null)
   return {
     status: snapshot.stopState?.status ?? null,
     reasonCode: decision.reasonCode ?? null,
@@ -283,8 +299,11 @@ function resolveRuntimeBuyAdmissionBlockedReason(snapshot) {
   if (snapshot.stopState?.decision?.explanation) {
     return snapshot.stopState.decision.explanation
   }
+  if (snapshot.buyAdmissionBlocked && snapshot.stopState?.status === "STOPPED") {
+    return "The durable LPR STOP state blocks new BUY spending."
+  }
   return snapshot.buyAdmissionBlocked
-    ? "The LPR STOP workflow blocks additional BUY spending."
+    ? "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
     : null
 }
 
@@ -295,8 +314,11 @@ function resolveRuntimeSellAdmissionBlockedReason(snapshot) {
   if (snapshot.stopState?.decision?.explanation) {
     return snapshot.stopState.decision.explanation
   }
+  if (snapshot.sellAdmissionBlocked && snapshot.stopState?.status === "STOPPED") {
+    return "The durable LPR STOP state has not verified SELL admission."
+  }
   return snapshot.sellAdmissionBlocked
-    ? "The LPR STOP workflow has not verified SELL admission."
+    ? "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
     : null
 }
 
