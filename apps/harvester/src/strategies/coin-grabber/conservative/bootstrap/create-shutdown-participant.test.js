@@ -1583,6 +1583,124 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
 })
 
 
+
+function createUnsafeMarketDebugEngine() {
+  return createFakeEngine({
+    unsafeSymbols: ["ADAUSDT"],
+    symbols: ["ADAUSDT"],
+    onAudit: ({ markets, symbol }) => {
+      markets.get(symbol).diagnostics = {
+        safetyInputs: {
+          shutdownBuyGateActive: true,
+          reconciliationComplete: true,
+          journalDurable: true,
+        },
+        pause: {
+          reason: "ORDER_SUBMISSION_UNKNOWN",
+          status: "INCOMPLETE",
+        },
+        orders: {
+          unresolvedOwnedBuyOrders: [{
+            clientOrderId: "ada-owned-buy",
+            brokerOrderId: "ada-broker-buy",
+            status: "OPEN",
+            remainingQuantity: "12",
+          }],
+        },
+        recoverySellCoverage: {
+          covered: false,
+          findings: [{ reason: "STALE_MARKET_PRICE" }],
+        },
+      }
+    },
+  })
+}
+
+test("emits actionable DEBUG evidence when a market remains unsafe", async () => {
+  const records = []
+  const participant = createConservativeShutdownParticipant({
+    engine: createUnsafeMarketDebugEngine(),
+    eventPublisher: {
+      flush: async () => ({
+        ok: true,
+        durable: true,
+      }),
+    },
+    drainUserDataEvents: async () => {},
+    getShutdownBlockers: () => [],
+    logger: {
+      debug: (record) => records.push(record),
+      error() {},
+    },
+    shutdownCorrelationId: "ada-shutdown-debug-session",
+  })
+
+  participant.beginShutdown()
+  await assert.rejects(participant.waitUntilSafe())
+  const safetySnapshot = participant.getSafetySnapshot()
+  assert.equal(
+    safetySnapshot.markets[0].marketSafetyDiagnostics.pause.reason,
+    "ORDER_SUBMISSION_UNKNOWN",
+  )
+
+  const diagnostic = records.find(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
+  assert.ok(diagnostic, "An unsafe market must emit a structured DEBUG evidence record.")
+  assert.equal(diagnostic.symbol, "ADAUSDT")
+  assert.equal(diagnostic.shutdownCorrelationId, "ada-shutdown-debug-session")
+  assert.deepEqual(diagnostic.blockers, ["OWNED_SELL_ORDER_UNRESOLVED"])
+  assert.equal(diagnostic.marketSafetyDiagnostics.pause.reason, "ORDER_SUBMISSION_UNKNOWN")
+  assert.equal(
+    diagnostic.marketSafetyDiagnostics.orders.unresolvedOwnedBuyOrders[0].clientOrderId,
+    "ada-owned-buy",
+  )
+  assert.equal(
+    diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].reason,
+    "STALE_MARKET_PRICE",
+  )
+})
+
+test("emits correlated DEBUG failure identity when the safety audit itself fails", async () => {
+  const records = []
+  const engine = createFakeEngine({ symbols: ["ADAUSDT"] })
+  engine.auditShutdownSafety = async () => ({
+    ok: false,
+    errors: [Object.assign(new Error("safety snapshot unavailable"), {
+      code: "SAFETY_SNAPSHOT_UNAVAILABLE",
+      reason: "ORDER_STATE_UNAVAILABLE",
+      retryable: false,
+    })],
+  })
+  const participant = createConservativeShutdownParticipant({
+    engine,
+    eventPublisher: {
+      flush: async () => ({
+        ok: true,
+        durable: true,
+      }),
+    },
+    drainUserDataEvents: async () => {},
+    getShutdownBlockers: () => [],
+    logger: {
+      debug: (record) => records.push(record),
+      error() {},
+    },
+    shutdownCorrelationId: "ada-audit-failure-session",
+  })
+
+  participant.beginShutdown()
+  await assert.rejects(participant.waitUntilSafe())
+
+  const diagnostic = records.find(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED")
+  assert.ok(diagnostic)
+  assert.equal(diagnostic.symbol, "ADAUSDT")
+  assert.equal(diagnostic.shutdownCorrelationId, "ada-audit-failure-session")
+  assert.equal(diagnostic.failureCode, "SAFETY_SNAPSHOT_UNAVAILABLE")
+  assert.equal(diagnostic.failureReason, "ORDER_STATE_UNAVAILABLE")
+  assert.equal(diagnostic.retryable, false)
+})
+
 test("retries a timed-out fresh-price wait on the next bounded safety pass", async () => {
   const calls = []
   let freshPriceAvailable = false
