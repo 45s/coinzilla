@@ -298,28 +298,49 @@ export function createRawTransitionSnapshotDiagnostic({ input, snapshot } = {}) 
   }
 }
 
-export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellEligibility } = {}) {
+function createValidatedStopStateDiagnostic(snapshot) {
+  const decision = snapshot.stopState?.decision ?? {}
+  let reason = decision.explanation ?? decision.reason
+  if (!reason && snapshot.buyAdmissionBlocked === true) {
+    reason = "The LPR STOP workflow blocks additional BUY spending."
+  }
+  return {
+    status: snapshot.stopState?.status ?? null,
+    reasonCode: decision.reasonCode ?? null,
+    reason: reason ?? null,
+  }
+}
+
+function createSellEligibilityDiagnostic(sellEligibility) {
   const eligibility = typeof sellEligibility === "object"
     ? sellEligibility
     : { eligible: sellEligibility === true }
   return {
-    activeOrderCount: snapshot.activeOrders.length,
-    cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
-    recoveryPosition: createRecoveryPositionDiagnostic({ recoveryPosition: snapshot.recoveryPosition }),
-    planInput: createPlanInputDiagnostic({ planInput: snapshot.planInput }),
-    pendingBuyCommitment: snapshot.pendingBuyCommitment ?? null,
-    activeOrders: createActiveOrderDiagnostics({ activeOrders: snapshot.activeOrders }),
-    stopState: {
-      status: snapshot.stopState?.status ?? null,
-      reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
-      reason: snapshot.stopState?.decision?.explanation ??
-        snapshot.stopState?.decision?.reason ??
-        (snapshot.buyAdmissionBlocked === true ? "The LPR STOP workflow blocks additional BUY spending." : null),
-    },
-    readiness: createSnapshotReadinessDiagnostic({ snapshot }),
     sellEligibility: eligibility.eligible,
     sellEligibilityReason: eligibility.reason ?? null,
     sellEligibilityFailedGates: eligibility.failedGates ?? [],
+  }
+}
+
+export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellEligibility } = {}) {
+  return {
+    activeOrderCount: snapshot.activeOrders.length,
+    cycleState: createCycleStateDiagnostic({
+      cycleState: snapshot.cycleState,
+    }),
+    recoveryPosition: createRecoveryPositionDiagnostic({
+      recoveryPosition: snapshot.recoveryPosition,
+    }),
+    planInput: createPlanInputDiagnostic({
+      planInput: snapshot.planInput,
+    }),
+    pendingBuyCommitment: snapshot.pendingBuyCommitment ?? null,
+    activeOrders: createActiveOrderDiagnostics({
+      activeOrders: snapshot.activeOrders,
+    }),
+    stopState: createValidatedStopStateDiagnostic(snapshot),
+    readiness: createSnapshotReadinessDiagnostic({ snapshot }),
+    ...createSellEligibilityDiagnostic(sellEligibility),
     gates: createTransitionSnapshotDiagnostic({ snapshot }),
   }
 }
@@ -357,18 +378,29 @@ export function createSnapshotStopDiagnostic({ snapshot } = {}) {
   }
 }
 
+function readOptionalBoolean(value) {
+  return typeof value === "boolean" ? value : null
+}
+
+function resolveBuyAdmissionBlockedReason(snapshot) {
+  const stopReason = snapshot?.stopState?.decision?.explanation
+  if (stopReason) {
+    return stopReason
+  }
+  if (snapshot?.buyAdmissionReason) {
+    return snapshot.buyAdmissionReason
+  }
+  return snapshot?.buyAdmissionBlocked === true
+    ? "The LPR STOP workflow blocks additional BUY spending."
+    : null
+}
+
 function createSnapshotReadinessFlags({ snapshot } = {}) {
   return {
     strategyStopped: snapshot?.strategyStopped ?? null,
-    buyAdmissionBlocked: typeof snapshot?.buyAdmissionBlocked === "boolean"
-      ? snapshot.buyAdmissionBlocked
-      : null,
-    buyAdmissionBlockedReason: snapshot?.stopState?.decision?.explanation ??
-      snapshot?.buyAdmissionReason ??
-      (snapshot?.buyAdmissionBlocked === true ? "The LPR STOP workflow blocks additional BUY spending." : null),
-    sellAdmissionBlocked: typeof snapshot?.sellAdmissionBlocked === "boolean"
-      ? snapshot.sellAdmissionBlocked
-      : null,
+    buyAdmissionBlocked: readOptionalBoolean(snapshot?.buyAdmissionBlocked),
+    buyAdmissionBlockedReason: resolveBuyAdmissionBlockedReason(snapshot),
+    sellAdmissionBlocked: readOptionalBoolean(snapshot?.sellAdmissionBlocked),
     marketPaused: snapshot?.marketPaused ?? null,
     reconciliationComplete: snapshot?.reconciliationComplete ?? null,
   }
