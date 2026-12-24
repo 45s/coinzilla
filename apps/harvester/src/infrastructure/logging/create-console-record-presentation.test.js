@@ -30,7 +30,6 @@ test("projects LPR SELL price-bound WAIT diagnostics into one concise terminal l
       side: "SELL",
       status: "DEFERRED",
       reasonCode: "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS",
-      reason: "Required profitable SELL price 1.990 is outside exchange bounds.",
       profitabilityFloor: "1.990",
       minPrice: "1.800",
       maxPrice: "1.989",
@@ -42,7 +41,7 @@ test("projects LPR SELL price-bound WAIT diagnostics into one concise terminal l
     "LPR SELL WAIT LINEAUSDT: PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS; REASON=Required profitable SELL price 1.990 is outside exchange bounds 1.800 to 1.989.; floor=1.990; broker=[1.800,1.989]",
   )
   assert.equal(record.summary.details.REASON,
-    "Required profitable SELL price 1.990 is outside exchange bounds.")
+    "Required profitable SELL price 1.990 is outside exchange bounds 1.800 to 1.989.")
 })
 
 test("includes shutdown phase and status in the console deduplication identity", () => {
