@@ -1,6 +1,6 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 
-const MAX_TEXT_LENGTH = 128
+const MAX_TEXT_LENGTH = 320
 const MAX_ITEMS = 10
 
 const DECIMAL_FIELDS = new Set([
@@ -20,11 +20,11 @@ const DECIMAL_FIELDS = new Set([
 ])
 
 const ENUM_FIELDS = new Set([
-  "reason", "reasonCode", "code", "name", "outcome", "status", "side", "purpose",
+  "reasonCode", "code", "name", "outcome", "status", "side", "purpose",
   "type", "stage", "decision", "kind", "branch", "source",
 ])
 
-const TEXT_FIELDS = new Set(["explanation"])
+const TEXT_FIELDS = new Set(["reason", "explanation"])
 
 const SCALAR_FIELDS = new Set([
   "message", "stage", "symbol", "marketId", "marketEventId", "side", "status", "type", "purpose",
@@ -54,7 +54,8 @@ const SCALAR_FIELDS = new Set([
   "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
   "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
   "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice",
-  "recoveryInventoryValidationFailed",
+  "recoveryInventoryValidationFailed", "sellEligibilityReason",
+  "buyAdmissionBlockedReason", "sellAdmissionBlockedReason",
 ])
 
 const OBJECT_FIELDS = {
@@ -70,15 +71,15 @@ const OBJECT_FIELDS = {
     "symbol", "marketId", "orderType", "baseAssetId", "quoteAssetId",
     "tickSize", "stepSize", "minQty", "minNotional",
   ],
-  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
-  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose", "reason", "explanation"],
+  buyDecision: ["outcome", "reasonCode", "code", "side", "purpose", "reason", "explanation"],
   buyDisposition: [
     "status", "reason", "configuredQuantity", "quantityStepSize", "price",
     "quantity", "notional", "minimumQuantity", "minimumNotional", "minimumPrice",
     "maximumPrice", "maximumQuantity", "maximumNotional",
   ],
-  authorizationSummary: ["ok", "allowed", "reasonCode"],
-  submissionSummary: ["ok", "submitted", "deferred", "reason", "submittedOrderCount"],
+  authorizationSummary: ["ok", "allowed", "reasonCode", "reason", "explanation"],
+  submissionSummary: ["ok", "submitted", "deferred", "reasonCode", "reason", "explanation", "submittedOrderCount"],
   orderIntent: ["side", "type", "quantity", "plannedPrice", "price", "clientOrderId"],
   plan: ["price", "quantity", "minProfit", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
   classification: ["kind", "reasonCode", "executedQuantity"],
@@ -111,15 +112,15 @@ const OBJECT_FIELDS = {
     "price", "quantity", "clientOrderId", "outcome", "reason", "code",
   ],
   decision: [
-    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
+    "outcome", "reason", "reasonCode", "explanation", "code", "side", "purpose", "symbol", "price",
     "quantity", "targetPrice", "currentPrice",
   ],
   lifecycleDecision: [
-    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
+    "outcome", "reason", "reasonCode", "explanation", "code", "side", "purpose", "symbol", "price",
     "quantity", "targetPrice", "currentPrice",
   ],
   previousDecision: [
-    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
+    "outcome", "reason", "reasonCode", "explanation", "code", "side", "purpose", "symbol", "price",
     "quantity", "targetPrice", "currentPrice",
   ],
   sellPlan: [
@@ -146,17 +147,18 @@ const OBJECT_FIELDS = {
     "sellOrderBrokerOrderId", "profitabilityEligible",
   ],
   authorization: [
-    "allowed", "authorized", "reason", "code", "strategyId", "side", "purpose",
+    "allowed", "authorized", "reason", "reasonCode", "explanation", "code", "strategyId", "side", "purpose",
   ],
   error: ["name", "code"],
   readiness: [
     "strategyStopped", "buyAdmissionBlocked", "sellAdmissionBlocked", "marketPaused",
     "reconciliationComplete", "openOrdersReconciled", "blockingOpenOrdersPresent",
     "marketPriceFresh", "requiresReconciliation", "safetyHaltRequired", "accountingFailed",
-    "reconciliationBlockers", "readinessBlockers",
+    "reconciliationBlockers", "readinessBlockers", "buyAdmissionBlockedReason",
+    "sellAdmissionBlockedReason",
   ],
-  stopState: ["status", "reasonCode"],
-  stopDecision: ["outcome", "reasonCode", "code"],
+  stopState: ["status", "reasonCode", "reason", "explanation"],
+  stopDecision: ["outcome", "reasonCode", "reason", "explanation", "code"],
   tradingRule: ["invalidEntry", "entryType", "type", "status", "amount"],
   snapshot: [
     "marketId", "cycleState", "recoveryPosition", "activeOrderCount",
@@ -516,7 +518,8 @@ function sanitizeMarketAndOrderEntry({ key, value, allowInvalidDecimal = false }
     })
     return safe ? [[key, safe]] : []
   }
-  if (key === "supportedOrderTypes") {
+  if (key === "supportedOrderTypes" || key === "failedGates" ||
+      key === "sellEligibilityFailedGates") {
     const safe = sanitizeSafeTokenArray({
       value,
     })
