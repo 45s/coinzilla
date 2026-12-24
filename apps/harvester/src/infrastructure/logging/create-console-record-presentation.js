@@ -209,7 +209,7 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
     return { message: String(data ?? "") }
   }
   const message = String(data.message ?? "Harvester event")
-    .replace(/[\\r\\n]+/g, " ")
+    .replace(/[\r\n]+/g, " ")
   if (message === "Order history projection failed") {
     return summarizeOrderHistoryProjectionFailure({
       data,
