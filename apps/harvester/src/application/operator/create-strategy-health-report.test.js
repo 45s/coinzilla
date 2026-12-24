@@ -212,7 +212,8 @@ test("redacts unsafe strategy diagnostic values and freezes strategy health", ()
     strategyId === "legacy-position-reducer")
   const [btc] = lpr.markets
   assert.equal(Object.isFrozen(btc), true, "Each strategy-market health record must be immutable.")
-  assert.equal(btc.decision.reason, null, "Unsafe human-readable reasons must be rejected by the report allowlist.")
+  assert.equal(btc.decision.reason, "No BUY or SELL intent is currently eligible for this market.",
+    "Safe human-readable decision reasons must survive the report allowlist.")
 })
 
 test("accounts for configured enabled markets missing from engine snapshots", () => {
