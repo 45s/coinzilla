@@ -280,7 +280,7 @@ function summarizeStandardConsoleData({ data, message } = {}) {
     message,
     details: addVisibleReason({
       details,
-      reason: data.reason,
+      reason: data.explanation ?? data.decisionReason ?? data.reason,
     }),
   }
 }
