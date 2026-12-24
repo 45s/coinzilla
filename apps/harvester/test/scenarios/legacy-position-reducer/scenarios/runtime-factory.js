@@ -1,7 +1,11 @@
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
 import {
+  DECIMAL_ROUNDING_MODES,
+  DEFAULT_DECIMAL_DIVISION_SCALE,
   addDecimal,
   compareDecimal,
+  divideDecimal,
+  maxDecimal,
   multiplyDecimal,
   percentageToRate,
   roundDecimalToIncrement,
@@ -357,6 +361,94 @@ function calculateExpectedBuyCommission({ input, grossQuantity }) {
   })
 }
 
+function calculateLegacyCostBasis({ input, legacyQuantity }) {
+  const legacyAverageCost = divideDecimal({
+    left: String(input.legacyInvested),
+    right: String(input.legacyQuantity),
+    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
+  })
+  return multiplyDecimal({
+    left: legacyAverageCost,
+    right: legacyQuantity,
+  })
+}
+
+function calculateRequiredQuoteProceeds({
+  input,
+  recoveryQuantity,
+  sellQuantity,
+  recoveryCostBasis,
+  legacyCostBasis,
+}) {
+  const minProfit = String(input.minProfit)
+  const recoveryRequiredProceeds = divideDecimal({
+    left: multiplyDecimal({
+      left: addDecimal({
+        left: recoveryCostBasis,
+        right: minProfit,
+      }),
+      right: sellQuantity,
+    }),
+    right: recoveryQuantity,
+    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
+  })
+  const combinedRequiredProceeds = addDecimal({
+    left: addDecimal({
+      left: recoveryCostBasis,
+      right: legacyCostBasis,
+    }),
+    right: minProfit,
+  })
+  return maxDecimal({
+    left: recoveryRequiredProceeds,
+    right: combinedRequiredProceeds,
+  })
+}
+
+function calculateExpectedSellPrice({
+  input,
+  recoveryQuantity,
+  sellQuantity,
+  recoveryCostBasis,
+  legacyQuantity,
+}) {
+  const legacyCostBasis = calculateLegacyCostBasis({
+    input,
+    legacyQuantity,
+  })
+  const requiredQuoteProceeds = calculateRequiredQuoteProceeds({
+    input,
+    recoveryQuantity,
+    sellQuantity,
+    recoveryCostBasis,
+    legacyCostBasis,
+  })
+  const quoteFeeRate = percentageToRate({
+    percent: String(input.buyCommissionPercent),
+  })
+  const grossQuoteProceeds = divideDecimal({
+    left: requiredQuoteProceeds,
+    right: subtractDecimal({
+      left: "1",
+      right: quoteFeeRate,
+    }),
+    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
+  })
+  return roundDecimalToIncrement({
+    value: divideDecimal({
+      left: grossQuoteProceeds,
+      right: sellQuantity,
+      scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+      rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
+    }),
+    increment: String(input.priceIncrement),
+    direction: "up",
+  })
+}
+
 function calculateExpectedSellQuantity({ input, grossQuantity, commissionAmount }) {
   const recoveryQuantity = input.buyCommissionAsset === "BASE"
     ? subtractDecimal({
@@ -386,21 +478,51 @@ function calculateExpectedSellQuantity({ input, grossQuantity, commissionAmount 
  */
 export function createProductionPairScenarioExpectations({ input }) {
   const grossQuantity = String(input.orderQuantity)
+  const expectedBuyPrice = calculateExpectedBuyPrice({ input })
   const commission = calculateExpectedBuyCommission({
     input,
     grossQuantity,
   })
+  const recoveryQuantity = input.buyCommissionAsset === "BASE"
+    ? subtractDecimal({
+        left: grossQuantity,
+        right: commission.amount,
+      })
+    : grossQuantity
+  const legacyQuantity = compareDecimal({
+    left: String(input.legacyQuantity),
+    right: String(input.sellQuantity),
+  }) < 0
+    ? String(input.legacyQuantity)
+    : String(input.sellQuantity)
+  const sellQuantity = calculateExpectedSellQuantity({
+    input,
+    grossQuantity,
+    commissionAmount: commission.amount,
+  })
+  const recoveryCostBasis = addDecimal({
+    left: multiplyDecimal({
+      left: grossQuantity,
+      right: expectedBuyPrice,
+    }),
+    right: input.buyCommissionAsset === "QUOTE" ? commission.amount : "0",
+  })
+  const minimumSellPrice = calculateExpectedSellPrice({
+    input,
+    recoveryQuantity,
+    sellQuantity,
+    recoveryCostBasis,
+    legacyQuantity,
+  })
   return Object.freeze({
+    buyPrice: expectedBuyPrice,
     buyFill: Object.freeze({
       grossQuantity,
       commissionAmount: commission.amount,
       commissionAsset: commission.asset,
     }),
-    sellQuantity: calculateExpectedSellQuantity({
-      input,
-      grossQuantity,
-      commissionAmount: commission.amount,
-    }),
+    sellQuantity,
+    minimumSellPrice,
   })
 }
 
