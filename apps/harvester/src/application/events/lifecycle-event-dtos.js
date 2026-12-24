@@ -911,10 +911,10 @@ export const mapStrategyDecisionData = (input = {}) =>
         }),
         ...(typeof reason === "string" && reason.trim()
           ? {
-            reason: requireReasonCode({
+            reason: requireDecisionExplanation({
               value: reason,
               field: "reason",
-            }),
+            }).slice(0, 160),
           }
           : {}),
         ...(typeof reasonCode === "string" && reasonCode.trim()
