@@ -268,6 +268,7 @@ export function createTransitionSnapshotDiagnostic({ snapshot } = {}) {
     sellAdmissionOpen: snapshot.sellAdmissionBlocked === false,
     stopStateStatus: snapshot.stopState?.status ?? null,
     buyAdmissionBlockedReason: resolveBuyAdmissionBlockedReason(snapshot),
+    sellAdmissionBlockedReason: resolveSellAdmissionBlockedReason(snapshot),
     marketUnpaused: snapshot.marketPaused === false,
     reconciliationComplete: snapshot.reconciliationComplete === true,
     recoveryInventoryPresent,
@@ -400,12 +401,26 @@ function resolveBuyAdmissionBlockedReason(snapshot) {
     : "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
 }
 
+function resolveSellAdmissionBlockedReason(snapshot) {
+  if (snapshot?.sellAdmissionBlockedReason) {
+    return snapshot.sellAdmissionBlockedReason
+  }
+  if (snapshot?.sellAdmissionBlocked !== true) {
+    return null
+  }
+  if (snapshot?.stopState?.status === "STOPPED") {
+    return "The durable LPR STOP state has not verified SELL admission."
+  }
+  return "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
+}
+
 function createSnapshotReadinessFlags({ snapshot } = {}) {
   return {
     strategyStopped: snapshot?.strategyStopped ?? null,
     buyAdmissionBlocked: readOptionalBoolean(snapshot?.buyAdmissionBlocked),
     buyAdmissionBlockedReason: resolveBuyAdmissionBlockedReason(snapshot),
     sellAdmissionBlocked: readOptionalBoolean(snapshot?.sellAdmissionBlocked),
+    sellAdmissionBlockedReason: resolveSellAdmissionBlockedReason(snapshot),
     marketPaused: snapshot?.marketPaused ?? null,
     reconciliationComplete: snapshot?.reconciliationComplete ?? null,
   }
