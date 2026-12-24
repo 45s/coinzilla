@@ -6028,7 +6028,8 @@
         "LPR diagnostics are observational only and retain bounded allowlisted facts; credentials, raw broker payloads and free-form error messages are excluded.",
         "Missing loggers or diagnostic transport failures never alter strategy evaluation, order submission, accounting or reconciliation outcomes.",
         "Every LPR decision trace exposes a bounded human-readable reason separately from its stable reasonCode; failed eligibility gates identify each failed predicate and actual value.",
-        "Authorization, submission, skip, block and action records carry the originating decision explanation; free-form provider payloads and credential-bearing text remain excluded."
+        "Authorization, submission, skip, block and action records carry the originating decision explanation; free-form provider payloads and credential-bearing text remain excluded.",
+        "A durable LPR STOP explains the BUY admission block only; an independent SELL admission blocker retains its own reason."
       ],
       "tests": [
         {
@@ -6120,6 +6121,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.test.js",
           "name": "preserves human-readable admission reasons in the transition snapshot",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
+          "name": "keeps an independent SELL blocker separate from the durable BUY STOP reason",
+          "kind": "failure"
         }
       ]
     },
