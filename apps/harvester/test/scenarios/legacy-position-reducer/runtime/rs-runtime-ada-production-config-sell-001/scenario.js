@@ -1,10 +1,14 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS, RUNTIME_ADAUSDT_PRODUCTION_CONFIG_INPUT } from "../../scenarios/runtime-factory.js"
+import { createRuntimeFixtureExpectations, RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS, RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT } from "../../scenarios/runtime-factory.js"
+
+const productionExpectations = createRuntimeFixtureExpectations({
+  input: RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT,
+})
 
 export const scenario = defineScenario({
   id: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001",
   family: "RS-RUNTIME",
-  name: "ADAUSDT operator configuration submits a profitable resting SELL after a confirmed BUY fill",
+  name: "ADAUSDT test-owned runtime fixture submits a profitable resting SELL after a confirmed BUY fill",
   priority: "P0",
   authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
@@ -48,8 +52,8 @@ export const scenario = defineScenario({
     ],
   },
   given: {
-    fixture: "operator-maintained production LPR pair configuration with offline exchange-rule fixtures",
-    input: RUNTIME_ADAUSDT_PRODUCTION_CONFIG_INPUT,
+    fixture: "test-owned LPR strategy fixture with offline exchange-rule fixtures",
+    input: RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT,
   },
   when: [
     {
@@ -65,29 +69,25 @@ export const scenario = defineScenario({
   then: {
     action: {
       side: "SELL",
-      price: "0.1213",
-      quantity: "100.1",
+      price: productionExpectations.minimumSellPrice,
+      quantity: productionExpectations.sellQuantity,
     },
     orders: [{
       side: "BUY",
       type: "LIMIT",
-      price: "0.12",
-      quantity: "100",
+      price: productionExpectations.buyPrice,
+      quantity: productionExpectations.buyFill.grossQuantity,
       executedQuantity: "0",
       status: "OPEN",
     }, {
       side: "SELL",
       type: "LIMIT",
-      price: "0.1213",
-      quantity: "100.1",
+      price: productionExpectations.minimumSellPrice,
+      quantity: productionExpectations.sellQuantity,
       executedQuantity: "0",
       status: "OPEN",
     }],
-    buyFill: {
-      grossQuantity: "100",
-      commissionAmount: "0.012",
-      commissionAsset: "USDT",
-    },
+    buyFill: productionExpectations.buyFill,
     buySubmissionCallCount: 1,
     sellSubmissionCallCount: 1,
     brokerSubmissionCallCount: 2,
@@ -120,7 +120,7 @@ export const scenario = defineScenario({
     "apps/harvester/src/use-cases/record-order-submission-outcome.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-production-config-sell-001/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-runtime-fixture-sell-001/execution.test.js",
     title: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL",
   },
   status: "PARTIAL",
@@ -129,6 +129,6 @@ export const scenario = defineScenario({
   executable: true,
   readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
   inputSchema: RUNTIME_FIXTURE.inputSchema,
-  input: RUNTIME_ADAUSDT_PRODUCTION_CONFIG_INPUT,
+  input: RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT,
   execution: { executorId: "recovery-seller.production-harvester-runtime" },
 })

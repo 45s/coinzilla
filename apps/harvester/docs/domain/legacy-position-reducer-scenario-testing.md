@@ -137,20 +137,23 @@ Keep the three test layers separate; do not turn every assertion into a business
 
 Never place LPR scenario definitions in `test/application`, bootstrap tests, or runner infrastructure. Never move ordinary unit tests into the scenario inventory to inflate scenario counts. No LIVE/TESTNET broker mutations or credentials are permitted in any default test layer.
 
-### Production-config SELL scenarios — P0
+### Production-runtime SELL scenarios — P0
 
-The runtime HSR suite includes two scenarios that import the actual operator-maintained `legacyPositionReducerPairs` instead of copying fee, investment, tranche, legacy-basis, or sell-slice settings into a synthetic configuration:
+Behavioral runtime scenarios MUST use deterministic, test-owned strategy fixtures. They must not import `legacyPositionReducerPairs`, derive inputs from the operator market map, or pin the current operator market selection. The existing `PRODUCTION-CONFIG` scenario identifiers are retained as stable test identities; they no longer mean that operator values are loaded. The runtime cases exercise ARBUSDT, ADAUSDT and LINEAUSDT as independent market/precision fixtures:
 
-| Market | Investment | BUY quantity | Legacy invested / quantity | SELL slice | Maker / taker | Precision |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| ARBUSDT | 100 | 100 | 231 / 400 | 1 | 0.1% / 0.1% | price 4, quantity 1 |
-| LINEAUSDT | 100 | 7,000 | 400 / 25,000 | 10 | 0.1% / 0.1% | price 6, quantity 0 |
+- `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001`
+- `RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001`
+- `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`
 
-The canonical cases are `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001` and `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`. Their scenario inputs derive strategy-policy values directly from `apps/harvester/legacy-position-reducer.js`; price and quantity precision are read directly from `token-specification.json`. Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a claim that the fixture is a live exchange-info snapshot.
+Scenario inputs read strategy-policy values from the test-owned fixtures in `scenarios/runtime-factory.js` and token precision from `token-specification.json`. Expected BUY commissions, net recovery quantities, legacy slices, and SELL quantities are derived from those fixture inputs at runtime. Changing an operator's `sellQuantity`, `orderQuantity`, investment, legacy basis, fees, or configured market list must not require changes to these behavioral scenarios.
 
-Both cases bind to the shared production-Harvester execution contract and call `startHarvester()`. The initial BUY is submitted from the production market-data path; its canonical Fill, including the configured 0.1% base-asset commission, is delivered through the production user-data event handler; the event queue drains and account custody is refreshed; then the production LPR runtime must submit the profitable resting SELL before another market tick. HSR independently asserts exact BUY/SELL order types, prices and quantities, net base inventory after commission, one SELL submission, durable intent/outcome identity, registered Position/cycle ownership, no STOP, and no duplicate/repricing after a later market tick. No real exchange broker or account is contacted.
+The production runtime scenarios derive expected BUY limit prices from the fixture price step and market tick, and derive expected SELL profitability floors from recovery cost, historical legacy basis, fixture minimum profit, quote fees, eligible legacy quantity and market tick. They assert those independently calculated prices alongside fixture-derived quantities and canonical BUY commission facts, one SELL submission from the confirmed BUY-fill event, durable intent/outcome identity, registered Position/cycle ownership, no STOP, and no duplicate/repricing after a later market tick. The independent RS-005-016 simple-cycle financial oracle separately verifies the combined recovery/legacy profitability floor and the production planner's rounded resting SELL price.
 
-These two cases remain PARTIAL while the wider family and durable production-state acceptance requirements remain incomplete. A passing case or CI run does not mark the whole RS-005/RS-RUNTIME family VERIFIED.
+A single generic configuration-contract test may import the actual operator map. It iterates every configured pair dynamically and checks only generic value types/invariants and supported market metadata. It must not pin specific market names or current operator values.
+
+Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a claim that the fixture is a live exchange-info snapshot. All cases use the production-Harvester execution contract and `startHarvester()`; no real exchange broker or account is contacted.
+
+These cases remain PARTIAL while the wider family and durable production-state acceptance requirements remain incomplete. A passing case or CI run does not mark the whole RS-005/RS-RUNTIME family VERIFIED.
 
 ## 3. Repository map: current files and planned files
 
@@ -2921,12 +2924,18 @@ Legacy Position Reducer DSR executors must call the same production bootstrap/do
 
 The public Legacy Position Reducer Scenario Runner API acceptance discovers the complete canonical inventory (71 scenarios), validates each published input contract, submits every scenario through the process-backed DSR API, waits for completion, and verifies independent assertions and production-function traces. The acceptance also verifies run history through the public detail/list routes. The full 71-scenario inventory and Windows local Scenario Runner integration passed on source head `e588db2e7dc7db2cec952a18d085f0dd9457993e`. The consolidated PR exact head `2036d222a157c070d2ca646cfdd2230bbce9644b` passed all six required workflow groups and merged to `develop` at `965003654577386f7ad815bfd57704a72ced6285`. This proves DSR launchability only. TEST-MAPPED/PARTIAL domain coverage statuses remain unchanged until their independent business assertions and named evidence satisfy this playbook. The DSR worker uses guarded simulation, not OS-level sandboxing, and run-local persistence; it does not prove production disk durability, process-restart restoration, live broker behavior or exchange acceptance.
 
-## 2026-12-10 — RS-005-016 configured ARBUSDT production-flow correction
+## 2026-12-24 — operator configuration isolation in LPR runtime tests
+
+The LPR behavior suite no longer reads strategy values from the operator-maintained `legacyPositionReducerPairs` map. The simple-cycle scenario uses its own fixture at `buy-sell-buy/production-simple-cycle/fixture.js`; ARB, ADA and LINEA runtime scenarios use the test-owned fixtures in `scenarios/runtime-factory.js`. These fixtures are deliberately independent from the current operator quantities, budgets, legacy basis, fees and market selection.
+
+The only test that imports the operator map is `test/domain/legacy-position-reducer-config.test.js`. It iterates `Object.entries(legacyPositionReducerPairs)` and checks generic structural/numeric invariants plus token market metadata. It contains no expected market list or exact operator values. Adding, removing, or tuning a valid operator pair must not require changing behavioral scenario inputs, financial oracles, or expected assertions.
+
+## 2026-12-10 — RS-005-016 configured ARBUSDT production-flow correction (superseded 2026-12-24)
 
 The current **RS-005-016** definition supersedes the earlier synthetic ZRO fixture and the 2026-11-30 direct-snapshot description above:
 
-- The scenario reads `legacyPositionReducerPairs.ARBUSDT` from the operator-maintained strategy configuration. It does not copy order quantity, legacy quantity/basis, investment or profitability settings into scenario input.
-- The market precision used by its offline market metadata is derived from the configured ARB entry in `token-specification.json`. The scenario input contains only deterministic BUY and SELL price events; the accounting result and SELL quantity are produced by the real strategy and accounting functions.
+- The original implementation read `legacyPositionReducerPairs.ARBUSDT` from operator configuration. That coupling was removed on 2026-12-24; the current scenario uses a dedicated test-owned fixture and does not import the operator map.
+- The market precision used by its offline market metadata is derived from the ARB token specification. The scenario input contains deterministic BUY and SELL price events; accounting results and SELL quantity are produced by the real strategy and accounting functions.
 - The HSR test runs the same discovered definition through the canonical Legacy Position Reducer executor. The production runtime dispatch, action authorizer, submission gate, BUY/SELL policy, durable order submitter, mixed-fill allocation, accounting workflow and production user-data event reconciliation remain in the execution path. Market prices, order-book data, an immutable synchronous account-snapshot baseline (using the production authorization read contract), and broker acknowledgements/fills are deterministic offline boundary inputs. The executor must use the production accounting workflow's `getAdditionalTrackedBaseQuantity` and `getAdditionalTrackedQuoteCashFlow` projections for fill-driven deltas; it must not mutate the baseline snapshot or substitute empty arrays; no strategy policy or safety gate is replaced, no exchange is contacted, and no LIVE/TESTNET order is placed. Offline Fill events contain no commission entries, so positive-commission reconciliation and live exchange fees are not claimed by this case.
 - The configured legacy inventory remainder is asserted after the mixed SELL; the scenario does not assume that the entire legacy position is sold.
 - The scenario remains **TEST-MAPPED**, not VERIFIED. Public HTTP/Dashboard acceptance and broader RS-005 family verification remain separate.
@@ -3020,7 +3029,7 @@ The production-simple-cycle executor must use the production `createLegacyPositi
 
 ### RS-005-016 offline fee boundary
 
-The production simple-cycle scenario reads the configured ARBUSDT pair and overrides only its maker/taker fee percentages to zero because its canonical offline BUY and SELL fills carry no commissions. It explicitly supplies a zero third-asset fee valuation. This keeps the scenario's fee assumptions consistent with its actual simulated fills; it does not alter production fee policy or exchange precision/filter metadata.
+The production simple-cycle scenario uses a test-owned ARBUSDT strategy fixture, independent of the operator market map. Its maker/taker fee percentages are zero because its canonical offline BUY and SELL fills carry no commissions. It explicitly supplies a zero third-asset fee valuation. This keeps fixture fee assumptions consistent with simulated fills; it does not alter production fee policy or exchange precision/filter metadata.
 
 ## 2026-12-15 — production runtime SELL submission must occur on BUY-fill event
 
@@ -3123,18 +3132,18 @@ Registry-contract corrections are committed at `237afcf0952420eb9b7cd11d88d07c07
 
 The production ARBUSDT trace records a confirmed LPR BUY fill followed by Binance `PERCENT_PRICE_BY_SIDE` rejection on the profitable SELL. This case is distinct from the existing generic/unclassified SELL rejection scenario: the broker explicitly confirms the order was not accepted (`DEFINITE_EXCHANGE_FILTER_REJECTED`), so it must not be promoted to UNKNOWN or retain a phantom PENDING order.
 
-The new canonical HSR scenario executes the production LPR runtime twice with a deterministic fake broker. Its input is based on the operator-maintained ARBUSDT production pair configuration, seeded legacy inventory, the incident's 0.1058 BUY fill price, and a deterministic 0.12 market quote that keeps the profitable SELL plan eligible for submission:
+The new canonical HSR scenario executes the production LPR runtime twice with a deterministic fake broker. Its input is based on a test-owned ARBUSDT strategy fixture, seeded legacy inventory, the incident's 0.1058 BUY fill price, and a deterministic 0.12 market quote that keeps the profitable SELL plan eligible for submission. It does not import or depend on the operator's current ARB configuration:
 
 - The first SELL attempt is definitively rejected at the original market price. The durable `REJECTED` outcome is recorded, the exact pending SELL and matching unacknowledged cycle reservation are removed atomically, and the cycle returns to `ACCUMULATING`.
 - The affected symbol's exchange filters are force-refreshed. A refresh failure remains fail-closed and prevents the rejection from being treated as a successful handled outcome.
 - A later market evaluation uses the original SELL plan's profitable floor as its market price. It creates a fresh `clientOrderId` and proves that both the independently calculated SELL price and exact planned quantity remain unchanged; it does not latch STOP.
 - Recovery is SELL-only. A definite LPR BUY filter rejection remains on the existing STOP path. The existing generic/unclassified rejection and UNKNOWN scenarios also remain unchanged: they retain the original reservation/identity and latch STOP. A broker-acknowledged terminal SELL still requires full fill/fee reconciliation before releasing its active slot.
 
-The paired `scenario.js` / `execution.test.js` run through HSR and the production LPR runtime. The fake broker performs no LIVE/TESTNET calls. Binance remains authoritative for dynamic price bands; this scenario proves safe recovery from a definite non-acceptance, not that Harvester can locally predict or override Binance's weighted-average price band.
+The paired `scenario.js` / `execution.test.js` run through HSR and the production LPR runtime. The fake broker performs no LIVE/TESTNET calls. The exchange remains authoritative for dynamic market price bands; this scenario proves safe recovery from a definite non-acceptance, not that Harvester can locally predict or override Binance's weighted-average price band.
 
 ## Definite filter-rejection retry must preserve below-floor market data
 
-The canonical ARBUSDT HSR scenario uses the real operator-maintained LPR pair configuration and a market price of `0.1058` below its independently calculated profitable SELL floor. After the first definite Binance filter rejection, the retry must use the unchanged market price, submit a fresh SELL at the unchanged profitable floor, and preserve the exact planned quantity. Never replace the retry market price with the planned SELL limit; doing so hides the below-floor eligibility defect instead of proving it.
+The canonical ARBUSDT HSR scenario uses a test-owned LPR strategy fixture and a market price of `0.1058` below its independently calculated profitable SELL floor. After the first definite broker-reported market-filter rejection, the retry must use the unchanged market price, submit a fresh SELL at the unchanged profitable floor, and preserve the exact planned quantity. Never replace the retry market price with the planned SELL limit; doing so hides the below-floor eligibility defect instead of proving it.
 
 A STOP response is accepted as latched only when the workflow returns both `ok: true` and `data.durable: true`. An in-memory or otherwise unacknowledged STOP must never be reported as a successful durable latch.
 
@@ -3146,9 +3155,9 @@ The effective external-order policy is selected per strategy and market. An expl
 
 ## RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 — production LPR waiting decision
 
-This HSR scenario uses the operator-maintained ADAUSDT LPR pair values and token precision, plus a deterministic offline external open-order snapshot. The scenario explicitly sets the already-supported LPR externalOrdersPolicy to BLOCK, starts the real startHarvester composition, starts the market-data intake, and injects a fresh ADAUSDT price event. It must observe the LPR domain decision WAIT / RECONCILIATION_INCOMPLETE, the merged #2202 health report's WAITING status with the same reason code and evaluation count 2 across the startup price seed and explicit price event, an account-wide open-orders readiness summary of BLOCKED, one still-present external open order, zero durable submission intents, zero simulated place/cancel operations, and zero submitted orders. Event delivery must be RECEIVED and evaluation COMPLETED, distinguishing an evaluated wait from a disabled or undispatched strategy. The external order must remain untouched.
+This HSR scenario uses a test-owned ADAUSDT LPR strategy fixture and token precision, plus a deterministic offline external open-order snapshot. The scenario explicitly sets the already-supported LPR externalOrdersPolicy to BLOCK, starts the real startHarvester composition, starts the market-data intake, and injects a fresh ADAUSDT price event. It must observe the LPR domain decision WAIT / RECONCILIATION_INCOMPLETE, the merged #2202 health report's WAITING status with the same reason code and evaluation count 2 across the startup price seed and explicit price event, an account-wide open-orders readiness summary of BLOCKED, one still-present external open order, zero durable submission intents, zero simulated place/cancel operations, and zero submitted orders. Event delivery must be RECEIVED and evaluation COMPLETED, distinguishing an evaluated wait from a disabled or undispatched strategy. The external order must remain untouched.
 
-This is a production-composition safety scenario, not evidence of a live trade and not a claim that the operator's current ADA LPR pair explicitly sets BLOCK. Current ADA configuration omits the LPR policy and inherits the shared-market IGNORE policy from Conservative; the separate policy-selection unit test covers that fallback.
+This is a production-composition safety scenario, not evidence of a live trade. Its test-owned fixture explicitly sets BLOCK so the scenario proves the production runtime's behavior under that policy independently of operator configuration.
 
 When a unit test isolates the per-market external-order submission gate, explicitly disable the unrelated shutdown-buy gate and provide a non-stopping runtime. Otherwise the shutdown-only SELL policy correctly defers the request before the external-order callback is reached, and the test does not prove the intended blocker.
 

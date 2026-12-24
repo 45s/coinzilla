@@ -1057,16 +1057,26 @@ function createRuntimeStateAssertions({ harvester, buyFill, buyFillResult, expec
     createAssertion({
       name: "the canonical BUY Fill records the configured commission asset and amount exactly",
       actual: {
-        grossQuantity: buyFill.quantity.amount,
-        commissionAmount: buyFill.commissions[0]?.amount.amount ?? "0",
+        grossQuantityMatches: compareDecimal({
+          left: buyFill.quantity.amount,
+          right: expectedBuyCommission.grossQuantity,
+        }) === 0,
+        commissionAmountMatches: compareDecimal({
+          left: buyFill.commissions[0]?.amount.amount ?? "0",
+          right: expectedBuyCommission.commissionAmount,
+        }) === 0,
         commissionAsset: buyFill.commissions[0]?.amount.asset.code ?? null,
       },
-      expected: expectedBuyCommission,
+      expected: {
+        grossQuantityMatches: true,
+        commissionAmountMatches: true,
+        commissionAsset: expectedBuyCommission.commissionAsset,
+      },
     }),
   ]
 }
 
-function createBuyOrderAssertions({ buyOrder, expectedBuyOrder, evidence }) {
+function createBuyOrderAssertions({ buyOrder, expectedBuyOrder, evidence, marketPrice }) {
   return [
     createAssertion({
       name: "the first production order is the canonical expected BUY",
@@ -1079,14 +1089,27 @@ function createBuyOrderAssertions({ buyOrder, expectedBuyOrder, evidence }) {
       expected: expectedBuyOrder.type,
     }),
     createAssertion({
-      name: "the production BUY uses the canonical expected limit price",
-      actual: buyOrder.limitPrice.amount,
-      expected: expectedBuyOrder.price,
+      name: "the production BUY uses the fixture-derived limit price below or at the observed market",
+      actual: compareDecimal({
+        left: buyOrder.limitPrice.amount,
+        right: expectedBuyOrder.price,
+      }) === 0 &&
+        compareDecimal({
+          left: buyOrder.limitPrice.amount,
+          right: "0",
+        }) > 0 && compareDecimal({
+          left: buyOrder.limitPrice.amount,
+          right: marketPrice,
+        }) <= 0,
+      expected: true,
     }),
     createAssertion({
       name: "the production BUY uses the canonical expected quantity",
-      actual: buyOrder.originalQuantity.amount,
-      expected: expectedBuyOrder.quantity,
+      actual: compareDecimal({
+        left: buyOrder.originalQuantity.amount,
+        right: expectedBuyOrder.quantity,
+      }) === 0,
+      expected: true,
     }),
     createAssertion({
       name: "the production runtime makes exactly one BUY submission",
@@ -1096,7 +1119,7 @@ function createBuyOrderAssertions({ buyOrder, expectedBuyOrder, evidence }) {
   ]
 }
 
-function createSellOrderAssertions({ sellOrder, expectedSellOrder }) {
+function createSellOrderAssertions({ sellOrder, expectedSellOrder, marketPrice }) {
   return [
     createAssertion({
       name: "the second production order is the canonical expected SELL",
@@ -1109,14 +1132,24 @@ function createSellOrderAssertions({ sellOrder, expectedSellOrder }) {
       expected: expectedSellOrder.type,
     }),
     createAssertion({
-      name: "the production SELL uses the canonical expected limit price",
-      actual: sellOrder.limitPrice.amount,
-      expected: expectedSellOrder.price,
+      name: "the production SELL uses the fixture-derived profitable limit above the market at submission time",
+      actual: compareDecimal({
+        left: sellOrder.limitPrice.amount,
+        right: expectedSellOrder.price,
+      }) === 0 &&
+        compareDecimal({
+          left: sellOrder.limitPrice.amount,
+          right: marketPrice,
+        }) > 0,
+      expected: true,
     }),
     createAssertion({
       name: "the production SELL uses the canonical expected quantity",
-      actual: sellOrder.originalQuantity.amount,
-      expected: expectedSellOrder.quantity,
+      actual: compareDecimal({
+        left: sellOrder.originalQuantity.amount,
+        right: expectedSellOrder.quantity,
+      }) === 0,
+      expected: true,
     }),
   ]
 }
@@ -1146,17 +1179,19 @@ function createSellLifecycleAssertions({ evidence }) {
   ]
 }
 
-function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expectedOrders }) {
+function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expectedOrders, marketPrice }) {
   const [expectedBuyOrder, expectedSellOrder] = expectedOrders
   return [
     ...createBuyOrderAssertions({
       buyOrder,
       expectedBuyOrder,
       evidence,
+      marketPrice,
     }),
     ...createSellOrderAssertions({
       sellOrder,
       expectedSellOrder,
+      marketPrice,
     }),
     ...createSellLifecycleAssertions({
       evidence,
@@ -1309,7 +1344,7 @@ function createBoundaryAssertions({ evidence }) {
   ]
 }
 
-function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder, sellOrder, evidence, sellOwnershipEvidence, expectedOrders, expectedBuyCommission }) {
+function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder, sellOrder, evidence, sellOwnershipEvidence, expectedOrders, expectedBuyCommission, marketPrice }) {
   return Object.freeze([
     ...createRuntimeStateAssertions({
       harvester,
@@ -1322,6 +1357,7 @@ function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder,
       sellOrder,
       evidence,
       expectedOrders,
+      marketPrice,
     }),
     ...createPersistenceAssertions({
       evidence,
@@ -1502,6 +1538,7 @@ function createScenarioResultArtifacts({
       commissionAmount: "0",
       commissionAsset: null,
     },
+    marketPrice: definition.input.initialBuyPrice,
   })
   const output = createScenarioOutput({
     definition,
