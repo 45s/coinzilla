@@ -53,8 +53,8 @@ function safeReasonCode(value) {
 function safeReasonText(value) {
   return typeof value === "string" &&
     SAFE_REASON_TEXT.test(value) &&
-    /\\s/.test(value) &&
-    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\\/\\/|mongodb(?:\\+srv)?:\\/\\/)/i.test(value)
+    /\s/.test(value) &&
+    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
     ? value
     : null
 }
