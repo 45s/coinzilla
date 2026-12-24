@@ -516,7 +516,11 @@ async function evaluateLegacyPositionReducerBuyTransition({
   authorizeAction,
   evaluateBuyDecision,
 }) {
-  traceBuyPolicyInput({ logger, input, snapshot })
+  traceBuyPolicyInput({
+    logger,
+    input,
+    snapshot,
+  })
   const buyDecision = evaluateBuy({
     evaluateBuyDecision,
     snapshot,
