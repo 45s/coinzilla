@@ -1292,7 +1292,8 @@ function assertPublishedOrderSubmissionLifecycle({ harness, events, timeline, li
   assert.equal(events[0].data.strategy, "CONSERVATIVE")
   assert.equal(events[0].data.symbol, "DOGEUSDT")
   assert.equal(events[0].data.referencePrice, "100")
-  assert.equal(events[0].data.reason, "INITIAL_BUY")
+  assert.match(events[0].data.reason, /BUY is eligible/i,
+    "The decision event must expose the human-readable eligibility reason.")
   assert.equal(events[0].data.inputs.freeQuoteBalance, "1000")
   assert.equal(events[0].data.inputs.investmentLimit, "1000")
   assert.equal(events[0].data.inputs.priceStepPercent, "0.05")
