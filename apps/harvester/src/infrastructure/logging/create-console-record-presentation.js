@@ -203,7 +203,7 @@ function summarizeRecoverySellCancellation({ data, message } = {}) {
   let reason = "Recovery SELL cancellation requested by the strategy lifecycle."
   if (reasonCode) {
     reason = reasonDescriptions[reasonCode] ??
-      `Recovery SELL cancellation requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+      `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
   }
   if (isSafeConsoleReason(decisionReason)) {
     reason = decisionReason
