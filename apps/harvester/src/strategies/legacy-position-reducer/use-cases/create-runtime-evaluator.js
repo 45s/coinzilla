@@ -164,7 +164,6 @@ function createLprReadinessSnapshot({
   })
   const marketPriceFreshResult = isMarketPriceFresh(marketPrice)
   const openOrdersReconciled = openOrdersReconciliationResult === false
-  const marketPriceFresh = marketPriceFreshResult === true
   const requiresReconciliation = state.requiresReconciliation === true
   const safetyHaltRequired = state.safetyHaltRequired === true
   const accountingFailed = state.accountingFailed === true
@@ -190,7 +189,7 @@ function createLprReadinessSnapshot({
     reconciliationComplete: reconciliationBlockers.length === 0,
     openOrdersReconciled,
     blockingOpenOrdersPresent: openOrdersReconciliationResult === true,
-    marketPriceFresh,
+    marketPriceFresh: marketPriceFreshResult === true,
     requiresReconciliation,
     safetyHaltRequired,
     accountingFailed,
@@ -667,8 +666,14 @@ function createRuntimeTransitionResultDiagnostic({ symbol, result } = {}) {
   return {
     message: "LPR_ORDER_TRACE runtime.transition.result",
     symbol,
-    reasonCode: resolveRuntimeTransitionReasonCode({ decision, result }),
-    reason: resolveRuntimeTransitionReason({ decision, result }),
+    reasonCode: resolveRuntimeTransitionReasonCode({
+      decision,
+      result,
+    }),
+    reason: resolveRuntimeTransitionReason({
+      decision,
+      result,
+    }),
     result,
   }
 }
