@@ -6206,6 +6206,11 @@
           "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
           "name": "explains the actual blocker for every no-action aggressive decision",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "logs strategy reason changes even when status and reasonCode remain stable",
+          "kind": "normal"
         }
       ]
     },
