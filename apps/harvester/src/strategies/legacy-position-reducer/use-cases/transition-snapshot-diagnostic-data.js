@@ -385,23 +385,21 @@ function readOptionalBoolean(value) {
   return typeof value === "boolean" ? value : null
 }
 
-function resolveBuyAdmissionBlockedReason(snapshot) {
-  if (snapshot?.buyAdmissionBlockedReason) {
-    return snapshot.buyAdmissionBlockedReason
-  }
-  if (snapshot?.buyAdmissionReason) {
-    return snapshot.buyAdmissionReason
-  }
-  const stopReason = snapshot?.stopState?.decision?.explanation
-  if (snapshot?.stopState?.status === "STOPPED" && stopReason) {
-    return stopReason
-  }
-  if (snapshot?.buyAdmissionBlocked !== true) {
+function resolveActiveStopBuyReason(snapshot) {
+  if (snapshot?.stopState?.status !== "STOPPED") {
     return null
   }
-  return snapshot?.stopState?.status === "STOPPED"
-    ? "The durable LPR STOP state blocks new BUY spending."
-    : "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
+  return snapshot.stopState.decision?.explanation ??
+    "The durable LPR STOP state blocks new BUY spending."
+}
+
+function resolveBuyAdmissionBlockedReason(snapshot) {
+  return snapshot?.buyAdmissionBlockedReason ??
+    snapshot?.buyAdmissionReason ??
+    resolveActiveStopBuyReason(snapshot) ??
+    (snapshot?.buyAdmissionBlocked === true
+      ? "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
+      : null)
 }
 
 function resolveSellAdmissionBlockedReason(snapshot) {
