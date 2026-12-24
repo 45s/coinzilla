@@ -6250,6 +6250,16 @@
           "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
           "name": "displays the human explanation while retaining the stable strategy reason code",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/publish-strategy-decision.test.js",
+          "name": "keeps residual notional distinct from a zero exchange-rounded candidate notional",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/publish-strategy-decision.test.js",
+          "name": "fails closed when recovery decision publication is still pending",
+          "kind": "failure"
         }
       ]
     },
