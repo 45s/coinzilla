@@ -295,6 +295,22 @@ function createStrategyDecisionInputs({ context, balances, pairs } = {}) {
   })
 }
 
+function resolvePublishedDecisionReason({ decision, executableActions, recoveryEvidence } = {}) {
+  const reasonCode = [
+    decision.reasonCode,
+    executableActions[0]?.reasonCode,
+    executableActions[0]?.reason,
+    recoveryEvidence?.reasonCode,
+  ].find((value) => typeof value === "string" && value.trim()) ??
+    "NO_EXECUTABLE_INTENT"
+  const reason = [
+    decision.reason,
+    recoveryEvidence?.reason,
+  ].find((value) => typeof value === "string" && value.trim()) ??
+    "No executable strategy action was produced by the current evaluation."
+  return { reason, reasonCode }
+}
+
 /**
  * Publish one strategy decision using the balances and allocation used by the
  * current serialized evaluation. A no-action recovery disposition can be
@@ -312,14 +328,11 @@ function publishStrategyDecisionEvent({ dependencies, context, balances, allocat
     balances,
     allocation,
   })
-  const reasonCode = decision.reasonCode ??
-    executableActions[0]?.reasonCode ??
-    executableActions[0]?.reason ??
-    recoveryEvidence?.reasonCode ??
-    "NO_EXECUTABLE_INTENT"
-  const reason = decision.reason ??
-    recoveryEvidence?.reason ??
-    "No executable strategy action was produced by the current evaluation."
+  const { reason, reasonCode } = resolvePublishedDecisionReason({
+    decision,
+    executableActions,
+    recoveryEvidence,
+  })
   const publication = publishLifecycleEvent({
     eventPublisher,
     eventName: HARVESTER_EVENT_NAMES.STRATEGY_DECISION,
