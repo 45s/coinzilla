@@ -156,12 +156,14 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
     PRICE_ABOVE_EXCHANGE_MAX: "The required SELL price exceeds the exchange maximum price.",
     PRICE_FILTER_BLOCKED: "No profitable SELL price is available within the exchange price filters.",
   }
-  const reason = isSafeConsoleReason(data.explanation)
-    ? data.explanation
-    : isSafeConsoleReason(data.reason)
-      ? data.reason
-      : reasonDescriptions[reasonCode] ??
-      `SELL submission is deferred because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+  let reason = reasonDescriptions[reasonCode] ??
+    `SELL submission is deferred because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+  if (isSafeConsoleReason(data.reason)) {
+    reason = data.reason
+  }
+  if (isSafeConsoleReason(data.explanation)) {
+    reason = data.explanation
+  }
   const details = addVisibleReason({
     details: {},
     reason,
@@ -180,18 +182,22 @@ function summarizeRecoverySellCancellation({ data, message } = {}) {
         typeof data.explanation !== "string")) {
     return null
   }
-  const reasonCode = typeof data.reasonCode === "string"
-    ? data.reasonCode
-    : typeof data.reason === "string" && /^[A-Z0-9_]{1,48}$/.test(data.reason)
-      ? data.reason
-      : null
-  const reason = isSafeConsoleReason(data.explanation)
-    ? data.explanation
-    : isSafeConsoleReason(data.reason)
-      ? data.reason
-      : reasonCode
-        ? `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
-        : "Recovery SELL cancellation was requested by the strategy lifecycle."
+  let reasonCode = null
+  if (typeof data.reasonCode === "string") {
+    reasonCode = data.reasonCode
+  } else if (typeof data.reason === "string" && /^[A-Z0-9_]{1,48}$/.test(data.reason)) {
+    reasonCode = data.reason
+  }
+  let reason = "Recovery SELL cancellation was requested by the strategy lifecycle."
+  if (reasonCode) {
+    reason = `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+  }
+  if (isSafeConsoleReason(data.reason)) {
+    reason = data.reason
+  }
+  if (isSafeConsoleReason(data.explanation)) {
+    reason = data.explanation
+  }
   const details = {}
   if (typeof data.reasonCode === "string") {
     details.reasonCode = data.reasonCode
