@@ -300,13 +300,14 @@ function createStrategyDecisionInputs({ context, balances, pairs } = {}) {
 
 function resolvePublishedDecisionReason({ decision, executableActions, recoveryEvidence } = {}) {
   const reasonCode = [
-    executableActions[0]?.reasonCode,
-    executableActions[0]?.reason,
     decision.reasonCode,
+    executableActions[0]?.reasonCode,
     recoveryEvidence?.reasonCode,
+    executableActions[0]?.reason,
   ].find((value) => typeof value === "string" && value.trim()) ??
     "NO_EXECUTABLE_INTENT"
   const reason = [
+    executableActions[0]?.reason,
     decision.reason,
     recoveryEvidence?.reason,
     recoveryEvidence?.explanation,
