@@ -1390,9 +1390,8 @@ test("wraps LPR SELL policy exceptions with a named error and original cause", a
 })
 
 
-test("explains every failed SELL eligibility gate with its actual state", async () => {
-  const records = []
-  const state = {
+function createBlockedSellEligibilityState() {
+  return {
     ...snapshot,
     activeOrders: [
       {
@@ -1414,25 +1413,33 @@ test("explains every failed SELL eligibility gate with its actual state", async 
         },
       },
     ],
-    cycleState: { ...cycleState, status: "CLOSED" },
-    recoveryPosition: { ...recoveryPosition, quantity: "0" },
+    cycleState: {
+      ...cycleState,
+      status: "CLOSED",
+    },
+    recoveryPosition: {
+      ...recoveryPosition,
+      quantity: "0",
+    },
     strategyStopped: true,
     sellAdmissionBlocked: true,
     marketPaused: true,
     reconciliationComplete: false,
   }
+}
+
+test("explains every failed SELL eligibility gate with its actual state", async () => {
+  const records = []
   const evaluate = createEvaluator({
-    state,
+    state: createBlockedSellEligibilityState(),
     logger: { debug: (record) => records.push(record) },
   })
-
   await evaluate({
     symbol: marketPrice.symbol,
     marketPrice,
     marketMetadata,
     pairConfig: { minProfit: "0" },
   })
-
   const skipped = records.find((record) =>
     record.message === "LPR_ORDER_TRACE sell_path.skipped")
   assert.ok(skipped, "A failed SELL eligibility decision must be logged.")
