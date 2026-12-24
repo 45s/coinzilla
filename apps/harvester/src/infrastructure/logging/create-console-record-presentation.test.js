@@ -184,7 +184,8 @@ test("renders human-readable decision explanations under the visible REASON labe
       symbol: "ADAUSDT",
       status: "BLOCKED",
       reasonCode: "STRATEGY_STOPPED",
-      reason: "BUY is blocked because the durable STOP gate remains active.",
+      reason: "STRATEGY_STOPPED",
+      explanation: "BUY is blocked because the durable STOP gate remains active.",
     },
   })
 
