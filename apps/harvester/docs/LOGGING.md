@@ -478,7 +478,9 @@ authoritative STOP-workflow explanation behind BUY admission blocks. A durable
 STOP intentionally blocks new BUY admission while allowing the recovery SELL
 path after the STOP fact is persisted; a SELL fill does not clear that latch.
 Explicit operator resolution and the required controlled restart are needed
-before BUY admission can reopen. Records also retain durable
+before BUY admission can reopen. If a separate SELL safety gate is closed, its
+own blocker reason must be reported; never attribute that SELL block to the
+BUY-only STOP latch. Records also retain durable
 intent/reservation boundaries and safe order lifecycle correlation. Records
 are sanitized and failure-isolated. By default, traces are DEBUG and are written to the session
 diagnostic files. Setting `DEBUG_LPR_SELL_ORDER=enabled` promotes only these
