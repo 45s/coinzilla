@@ -18,7 +18,7 @@ import { isPostOnlyOrderCrossing } from "../../../../src/strategies/coin-grabber
 import { createLegacyPositionReducerSubmissionPolicy } from "../../../../src/strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventAdapters } from "../../../../src/shared/bootstrap/create-harvester-order-event-adapters.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
-import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
+import { simpleCyclePairConfig } from "../buy-sell-buy/production-simple-cycle/fixture.js"
 import tokenSpecification from "../../../../token-specification.json" with { type: "json" }
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
@@ -40,11 +40,7 @@ import { createLegacyPositionReducerStopWorkflow } from "../../../../src/strateg
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
 import { calculateSimpleCycleSellOracle } from "../buy-sell-buy/production-simple-cycle/financial-oracle.js"
 
-const pairConfig = Object.freeze({
-  ...legacyPositionReducerPairs.ARBUSDT,
-  makerPercent: 0,
-  takerPercent: 0,
-})
+const pairConfig = simpleCyclePairConfig
 const marketSpecification = tokenSpecification.ARB.markets.ARBUSDT
 const priceIncrement = `0.${"0".repeat(marketSpecification.pricePrecision - 1)}1`
 const quantityIncrement = `0.${"0".repeat(marketSpecification.quantityPrecision - 1)}1`
@@ -1001,7 +997,7 @@ async function dispatchInitialBuy({ fixture, initialBuyPrice }) {
   })
 }
 
-function assertAppliedBuyFillAccounting({ fixture, order, ownership }) {
+function assertAppliedBuyFillAccounting({ fixture, order, ownership, initialBuyPrice }) {
   assertLegacyPositionReducerOrderOwnership({
     accounting: fixture.accounting,
     order,
@@ -1084,7 +1080,7 @@ function assertRestingSellMatchesPlan({ fixture, sellMarketPrice, recoveryBuyPri
   }
 }
 
-async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice, sellMarketPrice }) {
+async function assertAppliedBuyFill({ fixture, order, ownership, sellMarketPrice }) {
   const fill = createLegacyPositionReducerBuyFill({
     order,
   })
@@ -1125,6 +1121,7 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
     fixture,
     order,
     ownership,
+    initialBuyPrice: order.limitPrice.amount,
   })
   return {
     fill,
@@ -1381,7 +1378,6 @@ async function completeInitialBuy({ fixture, initialBuyPrice, sellMarketPrice })
     fixture,
     order: buyOrder,
     ownership,
-    initialBuyPrice,
     sellMarketPrice,
   })
   assert.equal(fixture.accounting.getActiveOrders().length, 1,
