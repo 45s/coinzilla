@@ -268,7 +268,8 @@ export function createTransitionSnapshotDiagnostic({ snapshot } = {}) {
     sellAdmissionOpen: snapshot.sellAdmissionBlocked === false,
     stopStateStatus: snapshot.stopState?.status ?? null,
     buyAdmissionBlockedReason: snapshot.stopState?.decision?.explanation ??
-      snapshot.buyAdmissionReason ?? null,
+      snapshot.buyAdmissionReason ??
+      (snapshot.buyAdmissionBlocked === true ? "The LPR STOP workflow blocks additional BUY spending." : null),
     marketUnpaused: snapshot.marketPaused === false,
     reconciliationComplete: snapshot.reconciliationComplete === true,
     recoveryInventoryPresent,
@@ -312,7 +313,8 @@ export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellElig
       status: snapshot.stopState?.status ?? null,
       reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
       reason: snapshot.stopState?.decision?.explanation ??
-        snapshot.stopState?.decision?.reason ?? null,
+        snapshot.stopState?.decision?.reason ??
+        (snapshot.buyAdmissionBlocked === true ? "The LPR STOP workflow blocks additional BUY spending." : null),
     },
     readiness: createSnapshotReadinessDiagnostic({ snapshot }),
     sellEligibility: eligibility.eligible,
@@ -350,7 +352,8 @@ export function createSnapshotStopDiagnostic({ snapshot } = {}) {
   return {
     status: stopState.status ?? null,
     reasonCode: stopDecision.reasonCode ?? null,
-    reason: stopDecision.explanation ?? stopDecision.reason ?? null,
+    reason: stopDecision.explanation ?? stopDecision.reason ??
+      (stopState.status === "STOPPED" ? "The durable LPR STOP state blocks new BUY spending." : null),
   }
 }
 
@@ -361,7 +364,8 @@ function createSnapshotReadinessFlags({ snapshot } = {}) {
       ? snapshot.buyAdmissionBlocked
       : null,
     buyAdmissionBlockedReason: snapshot?.stopState?.decision?.explanation ??
-      snapshot?.buyAdmissionReason ?? null,
+      snapshot?.buyAdmissionReason ??
+      (snapshot?.buyAdmissionBlocked === true ? "The LPR STOP workflow blocks additional BUY spending." : null),
     sellAdmissionBlocked: typeof snapshot?.sellAdmissionBlocked === "boolean"
       ? snapshot.sellAdmissionBlocked
       : null,
