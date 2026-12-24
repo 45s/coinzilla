@@ -493,7 +493,11 @@ function calculateExpectedSellQuantity({ input, grossQuantity, commissionAmount 
  * No current market quantity, fee or basis is copied into a scenario assertion.
  */
 export function createProductionPairScenarioExpectations({ input }) {
-  const grossQuantity = String(input.orderQuantity)
+  const grossQuantity = roundDecimalToIncrement({
+    value: String(input.orderQuantity),
+    increment: String(input.quantityIncrement),
+    direction: "down",
+  })
   const expectedBuyPrice = calculateExpectedBuyPrice({ input })
   const commission = calculateExpectedBuyCommission({
     input,
