@@ -266,7 +266,10 @@ const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
     priceStepPercent: 0.3,
     makerPercent: 0.1,
     takerPercent: 0.1,
-    legacyPosition: Object.freeze({ invested: 6, quantity: 10 }),
+    legacyPosition: Object.freeze({
+      invested: 6,
+      quantity: 10,
+    }),
     enableVolatilityProtection: false,
   }),
   ADAUSDT: Object.freeze({
@@ -277,7 +280,10 @@ const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
     priceStepPercent: 0.3,
     makerPercent: 0.1,
     takerPercent: 0.1,
-    legacyPosition: Object.freeze({ invested: 3, quantity: 5 }),
+    legacyPosition: Object.freeze({
+      invested: 3,
+      quantity: 5,
+    }),
     enableVolatilityProtection: false,
   }),
   LINEAUSDT: Object.freeze({
@@ -288,7 +294,10 @@ const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
     priceStepPercent: 0.5,
     makerPercent: 0.1,
     takerPercent: 0.1,
-    legacyPosition: Object.freeze({ invested: 20, quantity: 10000 }),
+    legacyPosition: Object.freeze({
+      invested: 20,
+      quantity: 10000,
+    }),
     enableVolatilityProtection: false,
   }),
 })
@@ -312,7 +321,10 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
     quoteAssetCode: "USDT",
     venue: "binance",
     initialBuyPrice: marketPrice,
-    quoteBalanceFree: multiplyDecimal({ left: String(pair.investment), right: "2" }),
+    quoteBalanceFree: multiplyDecimal({
+      left: String(pair.investment),
+      right: "2",
+    }),
     baseBalanceFree: String(pair.legacyPosition.quantity),
     priceIncrement,
     quantityIncrement,
