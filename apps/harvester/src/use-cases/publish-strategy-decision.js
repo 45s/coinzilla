@@ -53,10 +53,10 @@ function resolveRecoveryEvidenceStatus({ inventoryDisposition } = {}) {
 
 function resolveRecoveryEvidenceReason({ inventoryDisposition, sellAction, decision } = {}) {
   return inventoryDisposition?.reasonCode ??
-    inventoryDisposition?.reason ??
     sellAction?.reasonCode ??
-    sellAction?.reason ??
     decision.reasonCode ??
+    inventoryDisposition?.reason ??
+    sellAction?.reason ??
     "RECOVERY_SELL_THROUGH"
 }
 
@@ -125,8 +125,8 @@ function createRecoveryPlannedSell({ sellAction, decision } = {}) {
       left: sellAction.price,
       right: sellAction.quantity,
     }),
-    reasonCode: sellAction.reasonCode ?? sellAction.reason ??
-      decision.reasonCode ?? "RECOVERY_SELL_THROUGH",
+    reasonCode: sellAction.reasonCode ?? decision.reasonCode ??
+      sellAction.reason ?? "RECOVERY_SELL_THROUGH",
     reason: sellAction.explanation ?? decision.reason ??
       "Recovery SELL plan passed its profitability and exchange constraints.",
   }
