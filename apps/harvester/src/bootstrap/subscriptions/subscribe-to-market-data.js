@@ -473,12 +473,25 @@ symbol })) {
   const { decision } = processed.data ?? {}
   const action = resolveStrategyAction({ decision,
 hasDecision: true })
+  const reasonCode = [
+    decision?.reasonCode,
+    decision?.reason,
+    processed.data?.reasonCode,
+    processed.data?.reason,
+  ].find(isSafeReasonCode) ?? null
+  const reason = [
+    decision?.explanation,
+    decision?.reason,
+    processed.data?.explanation,
+    processed.data?.reason,
+  ].find(isSafeStrategyReason) ?? null
   logger.debug?.({
     message: "Market price evaluated",
     symbol,
     price: priceEvent?.price,
     action,
-    reason: decision?.explanation ?? decision?.reason ?? processed?.data?.reason ?? null,
+    reasonCode,
+    reason,
   })
 }
 
@@ -490,11 +503,11 @@ function createMarketPriceErrorReporter({ logger,
       rejection?.code === "POST_ONLY_WOULD_TAKE"
     if (expectedPostOnlyRejection) {
       logger.warn?.({
-        message: "Binance rejected a post-only LIMIT_MAKER order",
+        message: "Broker rejected a post-only LIMIT_MAKER order",
         symbol: details.symbol,
         orderType: "LIMIT_MAKER",
-        reason: "WOULD_IMMEDIATELY_MATCH",
-        brokerMessage: rejection.message,
+        reasonCode: "POST_ONLY_WOULD_TAKE",
+        reason: "The post-only order would immediately match and take liquidity, so the broker rejected it.",
       })
       return
     }
