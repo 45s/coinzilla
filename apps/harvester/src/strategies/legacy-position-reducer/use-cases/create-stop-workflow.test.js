@@ -574,7 +574,7 @@ test("starts a fresh LPR STOP state without reading previous-session STOP facts 
   assert.equal(created.data.getSellAdmissionBlockReason(), null)
 
   const currentSessionStop = await created.data.latch({
-    explanation: "A safety failure occurred in the current LPR process session",
+    explanation: "A safety failure occurred in the current LPR process session.",
   })
 
   assert.equal(currentSessionStop.ok, true, currentSessionStop.errors?.[0]?.message)
