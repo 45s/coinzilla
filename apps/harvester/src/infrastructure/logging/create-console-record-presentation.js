@@ -230,7 +230,7 @@ function isSafeConsoleReason(value) {
     value.length <= 512 &&
     /\s/.test(value) &&
     /^[A-Za-z0-9 _.,:;'()/%+=-]+$/.test(value) &&
-    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
+    !/(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?:\/\/|mongodb(?:\+srv)?:\/\//i.test(value)
 }
 
 function addVisibleReason({ details, reason } = {}) {
