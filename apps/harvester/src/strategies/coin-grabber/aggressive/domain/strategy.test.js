@@ -780,7 +780,11 @@ test("blocks an active GC grid SELL whose limit price no longer meets the lot's 
 test("explains the actual blocker for every no-action aggressive decision", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+    },
     portfolio: new Portfolio(),
   })
 
