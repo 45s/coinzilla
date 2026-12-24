@@ -317,6 +317,7 @@ function createSellEligibilityDiagnostic(sellEligibility) {
     : { eligible: sellEligibility === true }
   return {
     sellEligibility: eligibility.eligible,
+    sellEligibilityReasonCode: eligibility.reasonCode ?? null,
     sellEligibilityReason: eligibility.reason ?? null,
     sellEligibilityFailedGates: eligibility.failedGates ?? [],
   }
