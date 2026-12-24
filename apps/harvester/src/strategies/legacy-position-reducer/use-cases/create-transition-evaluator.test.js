@@ -1395,16 +1395,23 @@ test("explains every failed SELL eligibility gate with its actual state", async 
   const state = {
     ...snapshot,
     activeOrders: [
-      { side: "SELL", status: "OPEN" },
       {
-        side: "BUY",
-        status: "PARTIALLY_FILLED",
-        ownership: { strategyId: "legacy-position-reducer" },
+        side: "SELL",
+        status: "OPEN",
       },
       {
         side: "BUY",
         status: "PARTIALLY_FILLED",
-        ownership: { strategyId: "legacy-position-reducer" },
+        ownership: {
+          strategyId: "legacy-position-reducer",
+        },
+      },
+      {
+        side: "BUY",
+        status: "PARTIALLY_FILLED",
+        ownership: {
+          strategyId: "legacy-position-reducer",
+        },
       },
     ],
     cycleState: { ...cycleState, status: "CLOSED" },
