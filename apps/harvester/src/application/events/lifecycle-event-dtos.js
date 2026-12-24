@@ -33,9 +33,12 @@ const requireString = ({ value, field }) => {
 }
 
 const requireDecisionExplanation = ({ value, field }) => {
-  const explanation = requireString({ value, field })
+  const explanation = requireString({
+    value,
+    field,
+  })
   return explanation
-    .replace(/[\\r\\n]+/g, " ")
+    .replace(/[\r\n]+/g, " ")
     .replace(DECISION_SECRET_ASSIGNMENT, "$1$2[REDACTED]")
     .replace(DECISION_AUTHORIZATION_ASSIGNMENT, "$1[REDACTED]")
     .replace(BEARER_TOKEN, "Bearer [REDACTED]")
@@ -743,7 +746,7 @@ function mapRecoveryPlannedSell({ value } = {}) {
       value: value.reasonCode,
       field: "recoveryEvidence.plannedSell.reasonCode",
     }),
-    reason: requireString({
+    reason: requireDecisionExplanation({
       value: value.reason,
       field: "recoveryEvidence.plannedSell.reason",
     }),
@@ -810,7 +813,7 @@ function mapStrategyRecoveryEvidence({ value } = {}) {
       value: value.reasonCode,
       field: "recoveryEvidence.reasonCode",
     }),
-    reason: requireString({
+    reason: requireDecisionExplanation({
       value: value.reason,
       field: "recoveryEvidence.reason",
     }),
@@ -829,11 +832,33 @@ function mapStrategyRecoveryEvidence({ value } = {}) {
   }
 }
 
+function resolveStrategyDecisionActionSide({ action, index } = {}) {
+  if (action?.side === "BUY" || action?.side === "SELL") {
+    return action.side
+  }
+  throw new TypeError(`actions[${index}].side must be BUY or SELL`)
+}
+
+function mapStrategyDecisionActionReason({ action, index } = {}) {
+  const reasonFields = {}
+  if (action?.reasonCode !== undefined || action?.reason !== undefined) {
+    reasonFields.reasonCode = requireReasonCode({
+      value: action.reasonCode ?? action.reason,
+      field: `actions[${index}].reasonCode`,
+    })
+  }
+  if (action?.explanation !== undefined) {
+    reasonFields.reason = requireDecisionExplanation({
+      value: action.explanation,
+      field: `actions[${index}].reason`,
+    })
+  }
+  return reasonFields
+}
+
 function mapStrategyDecisionAction({ value: action, index } = {}) {
   return {
-    side: action?.side === "BUY" || action?.side === "SELL"
-      ? action.side
-      : (() => { throw new TypeError(`actions[${index}].side must be BUY or SELL`) })(),
+    side: resolveStrategyDecisionActionSide({ action, index }),
     type: requireString({
       value: action?.type,
       field: `actions[${index}].type`,
@@ -846,17 +871,9 @@ function mapStrategyDecisionAction({ value: action, index } = {}) {
       value: action?.quantity,
       field: `actions[${index}].quantity`,
     }),
-    ...(action?.reasonCode !== undefined || action?.reason !== undefined ? {
-      reasonCode: requireReasonCode({
-        value: action.reasonCode ?? action.reason,
-        field: `actions[${index}].reasonCode`,
-      }),
-    } : {}),
-    ...(action?.explanation === undefined ? {} : {
-      reason: requireString({
-        value: action.explanation,
-        field: `actions[${index}].reason`,
-      }),
+    ...mapStrategyDecisionActionReason({
+      action,
+      index,
     }),
   }
 }
@@ -883,7 +900,12 @@ export const mapStrategyDecisionData = (input = {}) =>
           field: "referencePrice",
         }),
         ...(typeof reason === "string" && reason.trim()
-          ? { reason: reason.trim().slice(0, 160) }
+          ? {
+            reason: requireDecisionExplanation({
+              value: reason,
+              field: "reason",
+            }).slice(0, 160),
+          }
           : {}),
         ...(typeof reasonCode === "string" && reasonCode.trim()
           ? {
