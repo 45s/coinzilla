@@ -6,6 +6,7 @@ import {
   divideDecimal,
   maxDecimal,
   multiplyDecimal,
+  percentageToRate,
   roundDecimalToIncrement,
   subtractDecimal,
 } from "@coinzilla/utils"
@@ -117,14 +118,37 @@ export function calculateSimpleCycleSellOracle({
   })
 }
 
+function calculateInitialBuyLimitPrice({ pairConfig, marketPrice, priceTickSize }) {
+  const priceStepRate = percentageToRate({
+    percent: String(pairConfig.priceStepPercent),
+  })
+  const buyPriceFactor = subtractDecimal({
+    left: "1",
+    right: priceStepRate,
+  })
+  return roundDecimalToIncrement({
+    value: multiplyDecimal({
+      left: marketPrice,
+      right: buyPriceFactor,
+    }),
+    increment: priceTickSize,
+    direction: "down",
+  })
+}
+
 export function createSimpleCycleScenarioInput({
   pairConfig,
   priceTickSize,
 }) {
   const initialBuyPrice = "0.5"
+  const recoveryBuyPrice = calculateInitialBuyLimitPrice({
+    pairConfig,
+    marketPrice: initialBuyPrice,
+    priceTickSize,
+  })
   const oracle = calculateSimpleCycleSellOracle({
     pairConfig,
-    initialBuyPrice,
+    initialBuyPrice: recoveryBuyPrice,
     priceTickSize,
   })
   const sellMarketPrice = subtractDecimal({
