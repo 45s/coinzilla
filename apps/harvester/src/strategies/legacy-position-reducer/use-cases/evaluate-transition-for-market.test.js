@@ -194,6 +194,7 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
     "NO_REDUCIBLE_POSITION",
     "The skipped reason must be available as a stable diagnostic reason code.",
   )
+  assert.equal(loggerCalls[1].reason, "No recovery Position inventory is available for a SELL.")
 })
 
 
@@ -228,6 +229,7 @@ nodeTest("records the exact route-dispatch reason when an LPR evaluation is skip
     marketEventId: "market-event-skip-1",
     outcome: "SKIPPED",
     reasonCode: "TRANSITION_EVALUATOR_UNAVAILABLE",
+    reason: "No LPR transition evaluator is configured for this strategy route.",
   }], "The route-dispatch skip must be visible with a stable reason and correlation ID.")
 })
 
@@ -263,6 +265,8 @@ nodeTest("records explicit preflight and shutdown route exclusions", async () =>
     })
     assert.equal(result, conservativeResult)
     assert.equal(loggerCalls[0].reasonCode, reasonCode)
+    assert.ok(typeof loggerCalls[0].reason === "string" && loggerCalls[0].reason.length > 0,
+      "Preflight and shutdown exclusions must explain why normal LPR evaluation is skipped.")
   }
 })
 
@@ -302,6 +306,8 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
     "The final gate reason must take precedence over the original BUY eligibility reason.")
   assert.equal(completed.submitted, false)
   assert.equal(completed.deferred, true)
+  assert.equal(completed.reason,
+    "Order submission was deferred because an account-wide safety blocker is active.")
 })
 
 nodeTest("classifies broker rejection and authorization denial outcomes in LPR diagnostics", async () => {
@@ -407,6 +413,7 @@ nodeTest("promotes an LPR route skip and its stable reason to WARN when enabled"
     marketEventId: "market-event-skipped-1",
     outcome: "SKIPPED",
     reasonCode: "PAIR_NOT_CONFIGURED",
+    reason: "No LPR pair configuration exists for ADAUSDT.",
   }])
 })
 
