@@ -4,7 +4,7 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { legacyPositionReducerSimpleCycleScenario as scenario } from "./scenario.js"
 
-test("RS-005-016 executes a test-fixture Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation", async () => {
+test("RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation", async () => {
   const result = await executeWithHsr({
     strategyId: "legacy-position-reducer",
     scenario,
