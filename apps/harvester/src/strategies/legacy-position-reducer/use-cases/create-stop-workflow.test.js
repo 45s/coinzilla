@@ -226,7 +226,7 @@ test("restores a persisted LPR STOP and does not append a duplicate blocker", as
   assert.equal(restored.data.getStopState().status, "STOPPED")
   assert.equal(restored.data.isBuyAdmissionBlocked(), true)
   assert.equal(restored.data.getBuyAdmissionBlockReason(),
-    "A persisted Legacy Position Reducer safety blocker requires reconciliation and operator review.")
+    "A persisted Legacy Position Reducer safety blocker LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION requires reconciliation and operator review.")
   assert.equal(restored.data.isSellAdmissionBlocked(), false,
     "A restored durable STOP must leave the first recovery SELL independently eligible.")
   assert.equal(restored.data.getBlockerId(), first.data.blockerId)
