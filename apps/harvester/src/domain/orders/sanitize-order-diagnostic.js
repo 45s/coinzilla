@@ -20,13 +20,13 @@ const DECIMAL_FIELDS = new Set([
 ])
 
 const ENUM_FIELDS = new Set([
-  "reasonCode", "code", "name", "outcome", "status", "side", "purpose",
+  "reasonCode", "sellEligibilityReasonCode", "code", "name", "outcome", "status", "side", "purpose",
   "type", "stage", "decision", "kind", "branch", "source",
 ])
 
 const TEXT_FIELDS = new Set([
   "reason", "explanation", "sellEligibilityReason",
-  "buyAdmissionBlockedReason", "sellAdmissionBlockedReason",
+  "buyAdmissionBlockedReason", "sellAdmissionBlockedReason", "sellEligibilityReasonCode",
   "failedGates", "sellEligibilityFailedGates",
 ])
 
