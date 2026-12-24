@@ -112,7 +112,7 @@ function resolveLprAdmissionBlockReason({ blocked, stopState, suppliedReason, si
   if (!blocked) {
     return null
   }
-  if (stopState?.decision?.explanation) {
+  if (stopState?.status === "STOPPED" && stopState?.decision?.explanation) {
     return stopState.decision.explanation
   }
   if (suppliedReason) {
