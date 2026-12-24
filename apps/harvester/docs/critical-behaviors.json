@@ -6211,6 +6211,11 @@
           "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
           "name": "logs strategy reason changes even when status and reasonCode remain stable",
           "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "renders a human-readable REASON for recovery SELL cancellation decisions",
+          "kind": "normal"
         }
       ]
     },
