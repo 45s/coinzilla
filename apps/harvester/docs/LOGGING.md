@@ -99,13 +99,14 @@ inventory, plus the stable accounting invariant code. Synchronization summaries
 show failed markets and safe provider cause codes. Full nested diagnostic
 context remains in the DEBUG/TRACE session files.
 
-The recovery SELL cancellation summary is rendered as `04:30:15 🟡 CG recovery SELL cancellation requested:
-DOGEUSDT, reason BUY_FILLED_RECALCULATE_RECOVERY_SELL`, with the redundant
-`Harvester` prefix omitted and symbol/reason shown inline. Full structured
-entries—including stack traces and all other normalized fields—remain in the
-DEBUG/TRACE JSONL files. Each entry retains its timestamp, normalized
-severity, logging method, and redacted, JSON-safe structured data. A console
-threshold change does not change either file threshold.
+The recovery SELL cancellation summary keeps the stable `reasonCode` separate
+from a concise human-readable `REASON` (for example, `BUY filled; recalculate
+recovery SELL.`). The bounded console line must retain the complete reason
+rather than truncating it; full structured entries—including stack traces and
+all other normalized fields—remain in the DEBUG/TRACE JSONL files. Each entry
+retains its timestamp, normalized severity, logging method, and redacted,
+JSON-safe structured data. A console threshold change does not change either
+file threshold.
 
 The log directory is relative to the Harvester working directory. Run
 `pnpm --filter @coinzilla/harvester dev` from the repository root, or run
