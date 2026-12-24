@@ -1079,14 +1079,15 @@ function createBuyOrderAssertions({ buyOrder, expectedBuyOrder, evidence, market
       expected: expectedBuyOrder.type,
     }),
     createAssertion({
-      name: "the production BUY limit is positive and does not exceed the observed market price",
-      actual: compareDecimal({
-        left: buyOrder.limitPrice.amount,
-        right: "0",
-      }) > 0 && compareDecimal({
-        left: buyOrder.limitPrice.amount,
-        right: marketPrice,
-      }) <= 0,
+      name: "the production BUY uses the config-derived limit price below or at the observed market",
+      actual: buyOrder.limitPrice.amount === expectedBuyOrder.price &&
+        compareDecimal({
+          left: buyOrder.limitPrice.amount,
+          right: "0",
+        }) > 0 && compareDecimal({
+          left: buyOrder.limitPrice.amount,
+          right: marketPrice,
+        }) <= 0,
       expected: true,
     }),
     createAssertion({
@@ -1115,11 +1116,12 @@ function createSellOrderAssertions({ sellOrder, expectedSellOrder, marketPrice }
       expected: expectedSellOrder.type,
     }),
     createAssertion({
-      name: "the production SELL rests above the observed market price",
-      actual: compareDecimal({
-        left: sellOrder.limitPrice.amount,
-        right: marketPrice,
-      }) > 0,
+      name: "the production SELL uses the independently calculated config-derived profitability floor above market",
+      actual: sellOrder.limitPrice.amount === expectedSellOrder.price &&
+        compareDecimal({
+          left: sellOrder.limitPrice.amount,
+          right: marketPrice,
+        }) > 0,
       expected: true,
     }),
     createAssertion({
