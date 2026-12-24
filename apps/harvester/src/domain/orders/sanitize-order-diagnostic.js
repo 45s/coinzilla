@@ -244,7 +244,8 @@ function safeScalar({ key, value, allowInvalidDecimal = false }) {
     if (Number.isFinite(value)) {
       return value
     }
-    if (allowInvalidDecimal && DECIMAL_FIELDS.has(key) && isSafeDiagnosticText(String(value))) {
+    if (allowInvalidDecimal && DECIMAL_FIELDS.has(key) &&
+        (isSafeToken(String(value)) || isSafeDiagnosticText(String(value)))) {
       return String(value)
     }
     return undefined
