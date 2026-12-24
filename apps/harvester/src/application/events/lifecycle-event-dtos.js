@@ -7,6 +7,8 @@ const OUTCOMES = Object.freeze(["success", "failed"])
 const SECRET_ASSIGNMENT = /\b(api[\s_-]?key|api[\s_-]?secret|client[\s_-]?secret|access[\s_-]?token|secret|token|password|authorization|signature)\b(\s*[:=]\s*|\s+is\s+|\s+)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
 const BEARER_TOKEN = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi
 const URL_CREDENTIALS = /(https?:\/\/)[^/@\s:]+:[^/@\s]+@/gi
+const DECISION_SECRET_ASSIGNMENT = /\b(api[\s_-]?key|api[\s_-]?secret|client[\s_-]?secret|access[\s_-]?token|secret|token|password|signature|cookie|credential|bearer)\b(\s*[:=]\s*|\s+is\s+)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
+const DECISION_AUTHORIZATION_ASSIGNMENT = /\bauthorization\b\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
 
 const isSafeInteger = (value) => Number.isSafeInteger(value) && !Object.is(value, -0)
 const isNonNegativeSafeInteger = (value) => isSafeInteger(value) && value >= 0
@@ -28,6 +30,17 @@ const requireString = ({ value, field }) => {
     throw new TypeError(`${field} must be a non-empty string`)
   }
   return value.trim()
+}
+
+const requireDecisionExplanation = ({ value, field }) => {
+  const explanation = requireString({ value, field })
+  return explanation
+    .replace(/[\\r\\n]+/g, " ")
+    .replace(DECISION_SECRET_ASSIGNMENT, "$1$2[REDACTED]")
+    .replace(DECISION_AUTHORIZATION_ASSIGNMENT, "$1[REDACTED]")
+    .replace(BEARER_TOKEN, "Bearer [REDACTED]")
+    .replace(URL_CREDENTIALS, "$1[REDACTED]@")
+    .slice(0, 512)
 }
 
 const requireReasonCode = ({ value, field }) => {
@@ -798,6 +811,12 @@ function mapStrategyRecoveryEvidence({ value } = {}) {
       value: value.reason,
       field: "recoveryEvidence.reason",
     }),
+    ...(value.explanation === undefined ? {} : {
+      explanation: requireDecisionExplanation({
+        value: value.explanation,
+        field: "recoveryEvidence.explanation",
+      }),
+    }),
     ...mapStrategyRecoveryEvidenceQuantities({ value }),
     filterSnapshot: mapRecoveryFilterSnapshot({
       value: value.filterSnapshot,
@@ -811,7 +830,17 @@ export const mapStrategyDecisionData = (input = {}) =>
   mapData({
     input,
     operation: "Strategy-decision event mapping",
-    mapper: ({ strategy, symbol, referencePrice, reason, reasonCode, inputs, actions, recoveryEvidence }) => {
+    mapper: ({
+      strategy,
+      symbol,
+      referencePrice,
+      reason,
+      reasonCode,
+      explanation,
+      inputs,
+      actions,
+      recoveryEvidence,
+    }) => {
       if (strategy !== "CONSERVATIVE") {
         throw new TypeError("strategy must be CONSERVATIVE")
       }
@@ -832,6 +861,12 @@ export const mapStrategyDecisionData = (input = {}) =>
         ...(typeof reasonCode === "string" && reasonCode.trim()
           ? { reasonCode: requireReasonCode({ value: reasonCode, field: "reasonCode" }) }
           : {}),
+        ...(explanation === undefined ? {} : {
+          explanation: requireDecisionExplanation({
+            value: explanation,
+            field: "explanation",
+          }),
+        }),
         ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
         ...(recoveryEvidence === undefined ? {} : {
           recoveryEvidence: mapStrategyRecoveryEvidence({ value: recoveryEvidence }),
