@@ -165,28 +165,58 @@ export function createDiagnosticErrorCodes({ errors } = {}) {
     : []
 }
 
+function resolveAuthorizationReason({
+  authorization,
+  lifecycleDecision,
+  allowed,
+  reasonCode,
+  errorMessage,
+} = {}) {
+  const explanation = authorization?.data?.explanation
+  if (explanation) {
+    return explanation
+  }
+  const reasonText = authorization?.data?.reasonText
+  if (reasonText) {
+    return reasonText
+  }
+  const dataReason = authorization?.data?.reason
+  if (dataReason) {
+    return isReasonCode(dataReason)
+      ? `Authorization was denied because ${describeDecisionReasonCode(dataReason)}.`
+      : dataReason
+  }
+  if (errorMessage) {
+    return errorMessage
+  }
+  if (!allowed && reasonCode) {
+    return `Authorization was denied because ${describeDecisionReasonCode(reasonCode)}.`
+  }
+  if (lifecycleDecision?.explanation) {
+    return lifecycleDecision.explanation
+  }
+  return allowed
+    ? "Authorization approved because the final submission gate allowed this action."
+    : "Authorization denied by the final submission gate."
+}
+
 export function createAuthorizationDiagnostic({ authorization, lifecycleDecision } = {}) {
   const allowed = authorization?.data?.allowed === true
-  const errorMessage = authorization?.errors?.[0]?.message
   const reasonCode = getAuthorizationReasonCode({ authorization })
   return {
     ok: authorization?.ok === true,
     allowed,
     reasonCode,
-    reason: authorization?.data?.explanation ??
-      authorization?.data?.reasonText ??
-      (isReasonCode(authorization?.data?.reason)
-        ? `Authorization was denied because ${describeDecisionReasonCode(authorization.data.reason)}.`
-        : authorization?.data?.reason) ??
-      errorMessage ??
-      (!allowed && reasonCode
-        ? `Authorization was denied because ${describeDecisionReasonCode(reasonCode)}.`
-        : null) ??
-      lifecycleDecision?.explanation ??
-      (allowed
-        ? "Authorization approved because the final submission gate allowed this action."
-        : "Authorization denied by the final submission gate."),
-    errorCodes: createDiagnosticErrorCodes({ errors: authorization?.errors }),
+    reason: resolveAuthorizationReason({
+      authorization,
+      lifecycleDecision,
+      allowed,
+      reasonCode,
+      errorMessage: authorization?.errors?.[0]?.message,
+    }),
+    errorCodes: createDiagnosticErrorCodes({
+      errors: authorization?.errors,
+    }),
   }
 }
 
@@ -212,6 +242,43 @@ export function createSubmittedOrderDiagnostic({ order } = {}) {
   }
 }
 
+function resolveSubmissionReason({
+  data,
+  error,
+  submitted,
+  deferred,
+  reasonCode,
+  lifecycleDecision,
+} = {}) {
+  if (data.explanation) {
+    return data.explanation
+  }
+  if (data.reasonText) {
+    return data.reasonText
+  }
+  if (data.reason) {
+    return isReasonCode(data.reason)
+      ? `Order submission was deferred because ${describeDecisionReasonCode(data.reason)}.`
+      : data.reason
+  }
+  if (error?.message) {
+    return error.message
+  }
+  if (!submitted && reasonCode) {
+    return `Order submission was deferred because ${describeDecisionReasonCode(reasonCode)}.`
+  }
+  if (lifecycleDecision?.explanation) {
+    return lifecycleDecision.explanation
+  }
+  if (submitted) {
+    return "The broker acknowledged the order submission."
+  }
+  if (deferred) {
+    return "Order submission was deferred by an execution gate."
+  }
+  return "Order submission did not complete."
+}
+
 export function createSubmissionDiagnostic({ submission, lifecycleDecision } = {}) {
   const data = submission?.data ?? {}
   const error = submission?.errors?.[0]
@@ -224,24 +291,19 @@ export function createSubmissionDiagnostic({ submission, lifecycleDecision } = {
     submitted,
     deferred,
     reasonCode,
-    reason: data.explanation ??
-      data.reasonText ??
-      (isReasonCode(data.reason)
-        ? `Order submission was deferred because ${describeDecisionReasonCode(data.reason)}.`
-        : data.reason) ??
-      error?.message ??
-      (!submitted && reasonCode
-        ? `Order submission was deferred because ${describeDecisionReasonCode(reasonCode)}.`
-        : null) ??
-      lifecycleDecision?.explanation ??
-      (submitted
-        ? "The broker acknowledged the order submission."
-        : deferred
-          ? "Order submission was deferred by an execution gate."
-          : "Order submission did not complete."),
+    reason: resolveSubmissionReason({
+      data,
+      error,
+      submitted,
+      deferred,
+      reasonCode,
+      lifecycleDecision,
+    }),
     submittedOrderCount: submittedOrders.length,
     order: createSubmittedOrderDiagnostic({ order: data.order }),
-    errorCodes: createDiagnosticErrorCodes({ errors: submission?.errors }),
+    errorCodes: createDiagnosticErrorCodes({
+      errors: submission?.errors,
+    }),
   }
 }
 
@@ -297,7 +359,10 @@ function getSubmissionReasonCode({ submission } = {}) {
 export function createSubmissionTraceDiagnostic({ submission, lifecycleDecision } = {}) {
   const data = submission?.data ?? {}
   const error = submission?.errors?.[0]
-  const submissionSummary = createSubmissionDiagnostic({ submission, lifecycleDecision })
+  const submissionSummary = createSubmissionDiagnostic({
+    submission,
+    lifecycleDecision,
+  })
   return {
     submissionSummary,
     errorCodes: createDiagnosticErrorCodes({
