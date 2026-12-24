@@ -1,4 +1,12 @@
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
+import {
+  addDecimal,
+  compareDecimal,
+  multiplyDecimal,
+  percentageToRate,
+  roundDecimalToIncrement,
+  subtractDecimal,
+} from "@coinzilla/utils"
 import tokenSpecifications from "../../../../token-specification.json" with { type: "json" }
 
 export const RUNTIME_FIXTURE = Object.freeze({
@@ -286,6 +294,65 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
     legacyInvested: pair.legacyPosition.invested,
     legacyQuantity: pair.legacyPosition.quantity,
     enableVolatilityProtection: pair.enableVolatilityProtection,
+  })
+}
+
+/**
+ * Derive production-config scenario expectations from the operator pair input.
+ * No current market quantity, fee or basis is copied into a scenario assertion.
+ */
+export function createProductionPairScenarioExpectations({ input }) {
+  const grossQuantity = String(input.orderQuantity)
+  const quoteQuantity = multiplyDecimal({
+    left: grossQuantity,
+    right: String(input.initialBuyPrice),
+  })
+  const commissionRate = percentageToRate({
+    percent: String(input.buyCommissionPercent),
+  })
+  const commissionBasis = input.buyCommissionAsset === "QUOTE"
+    ? quoteQuantity
+    : grossQuantity
+  const commissionAmount = multiplyDecimal({
+    left: commissionBasis,
+    right: commissionRate,
+  })
+  const hasCommission = compareDecimal({
+    left: commissionAmount,
+    right: "0",
+  }) > 0
+  const commissionAsset = hasCommission
+    ? input.buyCommissionAsset === "QUOTE"
+      ? input.quoteAssetCode
+      : input.baseAssetCode
+    : null
+  const recoveryQuantity = input.buyCommissionAsset === "BASE"
+    ? subtractDecimal({
+        left: grossQuantity,
+        right: commissionAmount,
+      })
+    : grossQuantity
+  const legacyQuantity = compareDecimal({
+    left: String(input.legacyQuantity),
+    right: String(input.sellQuantity),
+  }) < 0
+    ? String(input.legacyQuantity)
+    : String(input.sellQuantity)
+  const sellQuantity = roundDecimalToIncrement({
+    value: addDecimal({
+      left: recoveryQuantity,
+      right: legacyQuantity,
+    }),
+    increment: String(input.quantityIncrement),
+    direction: "up",
+  })
+  return Object.freeze({
+    buyFill: Object.freeze({
+      grossQuantity,
+      commissionAmount,
+      commissionAsset,
+    }),
+    sellQuantity,
   })
 }
 
