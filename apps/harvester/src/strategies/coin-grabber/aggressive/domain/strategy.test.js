@@ -775,3 +775,17 @@ test("blocks an active GC grid SELL whose limit price no longer meets the lot's 
   assert.equal(decision.sellPlans, undefined,
     "A financially insufficient SELL must block replacement until its cancellation and fills are reconciled.")
 })
+
+    
+test("explains the actual blocker for every no-action aggressive decision", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig,
+    portfolio: new Portfolio(),
+  })
+
+  assert.match(decision.reason, /grid state/i,
+    "A no-action Aggressive decision must explain that its grid state is unavailable.")
+  assert.match(decision.reason, /AGGRESSIVE_GRID_STATE_REQUIRED/,
+    "The human-readable reason must retain the stable blocker identity.")
+})
