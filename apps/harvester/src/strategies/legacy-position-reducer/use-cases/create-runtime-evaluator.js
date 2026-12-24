@@ -307,8 +307,12 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
       accountingFailed: snapshot.accountingFailed,
       reconciliationBlockers: snapshot.reconciliationBlockers,
       readinessBlockers: snapshot.readinessBlockers,
-      buyAdmissionBlockedReason: snapshot.buyAdmissionBlockedReason ?? null,
-      sellAdmissionBlockedReason: snapshot.sellAdmissionBlockedReason ?? null,
+      buyAdmissionBlockedReason: snapshot.buyAdmissionBlockedReason ??
+        snapshot.stopState?.decision?.explanation ??
+        (snapshot.buyAdmissionBlocked ? "The LPR STOP workflow blocks additional BUY spending." : null),
+      sellAdmissionBlockedReason: snapshot.sellAdmissionBlockedReason ??
+        snapshot.stopState?.decision?.explanation ??
+        (snapshot.sellAdmissionBlocked ? "The LPR STOP workflow has not verified SELL admission." : null),
     },
   })
 }
