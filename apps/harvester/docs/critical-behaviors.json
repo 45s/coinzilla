@@ -6093,6 +6093,16 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
           "name": "explains every failed SELL eligibility gate with its actual state",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
+          "name": "traces authorization and submission inputs and results",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
+          "name": "blocks new BUY admission while explaining the active STOP gate",
+          "kind": "failure"
         }
       ]
     },
