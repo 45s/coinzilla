@@ -813,7 +813,7 @@ function mapStrategyRecoveryEvidence({ value } = {}) {
       value: value.reasonCode,
       field: "recoveryEvidence.reasonCode",
     }),
-    reason: requireReasonCode({
+    reason: requireDecisionExplanation({
       value: value.reason,
       field: "recoveryEvidence.reason",
     }),
