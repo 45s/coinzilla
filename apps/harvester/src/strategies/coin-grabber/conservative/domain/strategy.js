@@ -60,10 +60,10 @@ function describeBuyDisposition(disposition) {
 function getDecisionReason({ context, accounting, sellDecision, buyDecision }) {
   const reasons = []
   if (sellDecision.action) {
-    reasons.push(`SELL is eligible because sellable Position quantity ${subtractDecimal({
+    reasons.push(`SELL is eligible: sellable Position quantity ${subtractDecimal({
       left: accounting.activeQuantity,
       right: accounting.keepQuantity,
-    })} exceeds keepQuantity ${accounting.keepQuantity}, no active SELL exists, and planned price ${sellDecision.action.price} with quantity ${sellDecision.action.quantity} passed profitability and exchange filters.`)
+    })} exceeds keepQuantity ${accounting.keepQuantity}; no active SELL exists; planned price ${sellDecision.action.price} and quantity ${sellDecision.action.quantity} pass profitability and exchange filters.`)
   } else if (context.hasActiveSell) {
     reasons.push("SELL is not eligible because an active owned SELL order already exists for this market.")
   } else if (!hasSellableInventory({
@@ -78,7 +78,7 @@ function getDecisionReason({ context, accounting, sellDecision, buyDecision }) {
   }
 
   if (buyDecision.action) {
-    reasons.push("BUY is eligible because no active BUY or SELL order, unacknowledged recovery SELL, or unresolved recovery cycle blocks a new cycle, and the candidate passed exchange and investment limits.")
+    reasons.push("BUY is eligible: no active owned order, pending recovery SELL or unresolved recovery cycle blocks the next cycle; the candidate passes exchange and investment limits.")
   } else if (context.hasActiveBuy) {
     reasons.push("BUY is not eligible because an active owned BUY order already exists for this market.")
   } else if (context.hasActiveSell) {
