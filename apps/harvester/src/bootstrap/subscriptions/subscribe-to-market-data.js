@@ -125,6 +125,7 @@ function getStrategyHealthState({ intakeState, strategyId } = {}) {
       receivedCount: 0,
       lastReceivedAt: null,
       reasonCode: "NO_MARKET_EVENT_RECEIVED",
+      reason: "No market event has been received for this strategy and market.",
     },
     evaluation: {
       status: "WAITING",
@@ -132,11 +133,13 @@ function getStrategyHealthState({ intakeState, strategyId } = {}) {
       lastEvaluatedAt: null,
       durationMs: null,
       reasonCode: "EVALUATION_NOT_STARTED",
+      reason: "Evaluation has not started because no market event has arrived.",
     },
     decision: {
       status: "WAITING",
       action: null,
       reasonCode: "EVALUATION_NOT_STARTED",
+      reason: "No decision is available because this strategy has not been evaluated.",
     },
   }
   return intakeState.strategyHealth[strategyId]
@@ -152,6 +155,7 @@ strategyId })
       receivedCount: state.eventDelivery.receivedCount + 1,
       lastReceivedAt: getObservationTime(now),
       reasonCode: null,
+      reason: null,
     }
   }
 }
@@ -190,6 +194,47 @@ function resolveStrategyReasonCode({ decision, strategyResult, errorCode, skippe
     return reasonCode
   }
   return skipped || !hasDecision ? "STRATEGY_DECISION_NOT_REPORTED" : null
+}
+
+
+function isSafeStrategyReason(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 320 &&
+    /\\s/.test(value) &&
+    /^[A-Za-z0-9 _.,:;'()/%+=-]+$/.test(value) &&
+    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\\/\\/|mongodb(?:\\+srv)?:\\/\\/)/i.test(value)
+}
+
+function resolveStrategyReason({
+  decision,
+  strategyResult,
+  errorCode,
+  errorMessage,
+  failed,
+  skipped,
+  hasDecision,
+} = {}) {
+  const candidates = [
+    decision?.explanation,
+    decision?.reason,
+    strategyResult?.explanation,
+    strategyResult?.reason,
+    errorMessage,
+  ]
+  const reason = candidates.find(isSafeStrategyReason)
+  if (reason) {
+    return reason
+  }
+  if (failed) {
+    return errorCode
+      ? `Strategy evaluation failed with ${errorCode}.`
+      : "Strategy evaluation failed without a classified error code."
+  }
+  if (skipped || !hasDecision) {
+    return "Strategy evaluation was skipped because no strategy decision was returned."
+  }
+  return "The strategy returned a decision without a human-readable explanation."
 }
 
 function resolveStrategyEvaluationStatus({ failed, blocked, waiting, skipped, action } = {}) {
@@ -254,6 +299,7 @@ hasDecision })
   const blocked = isStrategyEvaluationBlocked(decision)
   const waiting = isStrategyEvaluationWaiting(decision)
   const errorCode = processed?.errors?.[0]?.code
+  const errorMessage = processed?.errors?.[0]?.message
   const status = resolveStrategyEvaluationStatus({
     failed,
     blocked,
@@ -271,6 +317,15 @@ hasDecision })
       skipped,
       hasDecision,
     }),
+    reason: resolveStrategyReason({
+      decision,
+      strategyResult,
+      errorCode,
+      errorMessage,
+      failed,
+      skipped,
+      hasDecision,
+    }),
     errorCode: isSafeReasonCode(errorCode) ? errorCode : null,
     evaluationStatus: resolveEvaluationCompletion({ failed,
 skipped }),
@@ -282,6 +337,7 @@ skipped }),
 function updateStrategyMarketHealth({ state, result, priceEvent, intakeState, now, durationMs, priceFresh } = {}) {
   const previousStatus = state.decision.status
   const previousReasonCode = state.decision.reasonCode
+  const previousReason = state.decision.reason
   const evaluatedAt = getObservationTime(now)
   const count = state.evaluation.count + 1
   state.evaluation = {
@@ -290,12 +346,14 @@ function updateStrategyMarketHealth({ state, result, priceEvent, intakeState, no
     lastEvaluatedAt: evaluatedAt,
     durationMs,
     reasonCode: result.reasonCode,
+    reason: result.reason,
     errorCode: result.errorCode,
   }
   state.decision = {
     status: result.status,
     action: result.action,
     reasonCode: result.reasonCode,
+    reason: result.reason,
     evaluationId: result.evaluationId,
     decisionId: result.decisionId,
   }
@@ -306,6 +364,7 @@ function updateStrategyMarketHealth({ state, result, priceEvent, intakeState, no
   }
   return { previousStatus,
 previousReasonCode,
+previousReason,
 count }
 }
 
@@ -316,10 +375,13 @@ function logStrategyMarketStatusTransition({
   result,
   previousStatus,
   previousReasonCode,
+  previousReason,
   count,
   durationMs,
 }) {
-  if (previousStatus === result.status && previousReasonCode === result.reasonCode) {
+  if (previousStatus === result.status &&
+      previousReasonCode === result.reasonCode &&
+      previousReason === result.reason) {
     return
   }
   logger.info?.({
@@ -329,6 +391,7 @@ function logStrategyMarketStatusTransition({
     status: result.status,
     action: result.action,
     reasonCode: result.reasonCode,
+    reason: result.reason,
     evaluationCount: count,
     durationMs,
   })
@@ -373,6 +436,7 @@ processed })
     status: result.status,
     action: result.action,
     reasonCode: result.reasonCode,
+    reason: result.reason,
     evaluationId: result.evaluationId,
     decisionId: result.decisionId,
     evaluationCount: transition.count,
@@ -414,6 +478,7 @@ hasDecision: true })
     symbol,
     price: priceEvent?.price,
     action,
+    reason: decision?.explanation ?? decision?.reason ?? processed?.data?.reason ?? null,
   })
 }
 
