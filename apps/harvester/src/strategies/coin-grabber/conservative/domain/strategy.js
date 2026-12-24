@@ -57,7 +57,7 @@ function describeBuyDisposition(disposition) {
   }
 }
 
-function getDecisionReason({ actions, context, accounting, sellDecision, buyDecision }) {
+function getDecisionReason({ context, accounting, sellDecision, buyDecision }) {
   const reasons = []
   if (sellDecision.action) {
     reasons.push(`SELL is eligible because sellable Position quantity ${subtractDecimal({
