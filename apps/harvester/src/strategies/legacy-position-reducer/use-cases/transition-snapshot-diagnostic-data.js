@@ -267,9 +267,7 @@ export function createTransitionSnapshotDiagnostic({ snapshot } = {}) {
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked === true,
     sellAdmissionOpen: snapshot.sellAdmissionBlocked === false,
     stopStateStatus: snapshot.stopState?.status ?? null,
-    buyAdmissionBlockedReason: snapshot.stopState?.decision?.explanation ??
-      snapshot.buyAdmissionReason ??
-      (snapshot.buyAdmissionBlocked === true ? "The LPR STOP workflow blocks additional BUY spending." : null),
+    buyAdmissionBlockedReason: resolveBuyAdmissionBlockedReason(snapshot),
     marketUnpaused: snapshot.marketPaused === false,
     reconciliationComplete: snapshot.reconciliationComplete === true,
     recoveryInventoryPresent,
@@ -300,10 +298,12 @@ export function createRawTransitionSnapshotDiagnostic({ input, snapshot } = {}) 
 
 function createValidatedStopStateDiagnostic(snapshot) {
   const decision = snapshot.stopState?.decision ?? {}
-  let reason = decision.explanation ?? decision.reason
-  if (!reason && snapshot.buyAdmissionBlocked === true) {
-    reason = "The LPR STOP workflow blocks additional BUY spending."
-  }
+  const reason = snapshot.buyAdmissionBlockedReason ??
+    decision.explanation ??
+    decision.reason ??
+    (snapshot.stopState?.status === "STOPPED"
+      ? "The durable LPR STOP state blocks new BUY spending."
+      : null)
   return {
     status: snapshot.stopState?.status ?? null,
     reasonCode: decision.reasonCode ?? null,
@@ -383,6 +383,9 @@ function readOptionalBoolean(value) {
 }
 
 function resolveBuyAdmissionBlockedReason(snapshot) {
+  if (snapshot?.buyAdmissionBlockedReason) {
+    return snapshot.buyAdmissionBlockedReason
+  }
   const stopReason = snapshot?.stopState?.decision?.explanation
   if (stopReason) {
     return stopReason
@@ -390,9 +393,12 @@ function resolveBuyAdmissionBlockedReason(snapshot) {
   if (snapshot?.buyAdmissionReason) {
     return snapshot.buyAdmissionReason
   }
-  return snapshot?.buyAdmissionBlocked === true
-    ? "The LPR STOP workflow blocks additional BUY spending."
-    : null
+  if (snapshot?.buyAdmissionBlocked !== true) {
+    return null
+  }
+  return snapshot?.stopState?.status === "STOPPED"
+    ? "The durable LPR STOP state blocks new BUY spending."
+    : "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
 }
 
 function createSnapshotReadinessFlags({ snapshot } = {}) {
