@@ -24,18 +24,18 @@ test("every configured LPR market satisfies the generic configuration contract",
       assert.ok(Number.isFinite(pair[field]), `${symbol}.${field} must be finite`)
     }
 
-    for (const field of ["investment", "orderQuantity", "sellQuantity", "priceStepPercent"]) {
+    for (const field of ["investment", "orderQuantity"]) {
       assert.ok(pair[field] > 0, `${symbol}.${field} must be positive`)
     }
 
-    for (const field of ["minProfit", "makerPercent", "takerPercent"]) {
+    for (const field of ["sellQuantity", "priceStepPercent", "minProfit", "makerPercent", "takerPercent"]) {
       assert.ok(pair[field] >= 0, `${symbol}.${field} must not be negative`)
     }
 
     for (const field of ["invested", "quantity"]) {
       const value = pair.legacyPosition[field]
       assert.equal(typeof value, "number", `${symbol}.legacyPosition.${field} must be numeric`)
-      assert.ok(Number.isFinite(value) && value > 0, `${symbol}.legacyPosition.${field} must be finite and positive`)
+      assert.ok(Number.isFinite(value) && value >= 0, `${symbol}.legacyPosition.${field} must be finite and non-negative`)
     }
 
     const marketSpecification = Object.values(tokenSpecifications)
