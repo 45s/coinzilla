@@ -263,9 +263,70 @@ function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
   })
 }
 
+function createRuntimeStopStateDiagnostic(snapshot) {
+  const decision = snapshot.stopState?.decision ?? {}
+  let reason = decision.explanation ?? decision.reason
+  if (!reason && snapshot.buyAdmissionBlocked) {
+    reason = "The LPR STOP workflow blocks additional BUY spending."
+  }
+  return {
+    status: snapshot.stopState?.status ?? null,
+    reasonCode: decision.reasonCode ?? null,
+    reason: reason ?? null,
+  }
+}
+
+function resolveRuntimeBuyAdmissionBlockedReason(snapshot) {
+  if (snapshot.buyAdmissionBlockedReason) {
+    return snapshot.buyAdmissionBlockedReason
+  }
+  if (snapshot.stopState?.decision?.explanation) {
+    return snapshot.stopState.decision.explanation
+  }
+  return snapshot.buyAdmissionBlocked
+    ? "The LPR STOP workflow blocks additional BUY spending."
+    : null
+}
+
+function resolveRuntimeSellAdmissionBlockedReason(snapshot) {
+  if (snapshot.sellAdmissionBlockedReason) {
+    return snapshot.sellAdmissionBlockedReason
+  }
+  if (snapshot.stopState?.decision?.explanation) {
+    return snapshot.stopState.decision.explanation
+  }
+  return snapshot.sellAdmissionBlocked
+    ? "The LPR STOP workflow has not verified SELL admission."
+    : null
+}
+
+function createRuntimeReadinessDiagnostic(snapshot) {
+  return {
+    openOrdersReconciled: snapshot.openOrdersReconciled,
+    blockingOpenOrdersPresent: snapshot.blockingOpenOrdersPresent,
+    marketPriceFresh: snapshot.marketPriceFresh,
+    requiresReconciliation: snapshot.requiresReconciliation,
+    safetyHaltRequired: snapshot.safetyHaltRequired,
+    accountingFailed: snapshot.accountingFailed,
+    reconciliationBlockers: snapshot.reconciliationBlockers,
+    readinessBlockers: snapshot.readinessBlockers,
+    buyAdmissionBlockedReason: resolveRuntimeBuyAdmissionBlockedReason(snapshot),
+    sellAdmissionBlockedReason: resolveRuntimeSellAdmissionBlockedReason(snapshot),
+  }
+}
+
+function createRuntimeActiveOrdersDiagnostic(snapshot) {
+  const valid = Array.isArray(snapshot.activeOrders)
+  const activeOrders = valid ? snapshot.activeOrders : []
+  return {
+    activeOrders: Object.freeze(activeOrders.map((order) =>
+      createLegacyPositionReducerActiveOrderDiagnostic({ order }))),
+    activeOrdersValid: valid,
+    activeOrderCount: valid ? activeOrders.length : null,
+  }
+}
+
 function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot }) {
-  const activeOrdersValid = Array.isArray(snapshot.activeOrders)
-  const activeOrders = activeOrdersValid ? snapshot.activeOrders : []
   return Object.freeze({
     message: "Harvester Legacy Position Reducer runtime snapshot",
     symbol: input.symbol,
@@ -282,38 +343,14 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
     planInput: snapshot.planInput ?? null,
     portfolioPositionCount: snapshot.portfolioPositionCount ?? 0,
     canonicalPortfolioPositionCount: snapshot.canonicalPortfolioPositionCount ?? 0,
-    activeOrders: Object.freeze(activeOrders.map((order) =>
-      createLegacyPositionReducerActiveOrderDiagnostic({ order }))),
-    activeOrdersValid,
-    activeOrderCount: activeOrdersValid ? activeOrders.length : null,
+    ...createRuntimeActiveOrdersDiagnostic(snapshot),
     marketPaused: snapshot.marketPaused,
     reconciliationComplete: snapshot.reconciliationComplete,
     strategyStopped: snapshot.strategyStopped,
     buyAdmissionBlocked: snapshot.buyAdmissionBlocked,
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
-    stopState: {
-      status: snapshot.stopState?.status ?? null,
-      reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
-      reason: snapshot.stopState?.decision?.explanation ??
-        snapshot.stopState?.decision?.reason ??
-        (snapshot.buyAdmissionBlocked ? "The LPR STOP workflow blocks additional BUY spending." : null),
-    },
-    readiness: {
-      openOrdersReconciled: snapshot.openOrdersReconciled,
-      blockingOpenOrdersPresent: snapshot.blockingOpenOrdersPresent,
-      marketPriceFresh: snapshot.marketPriceFresh,
-      requiresReconciliation: snapshot.requiresReconciliation,
-      safetyHaltRequired: snapshot.safetyHaltRequired,
-      accountingFailed: snapshot.accountingFailed,
-      reconciliationBlockers: snapshot.reconciliationBlockers,
-      readinessBlockers: snapshot.readinessBlockers,
-      buyAdmissionBlockedReason: snapshot.buyAdmissionBlockedReason ??
-        snapshot.stopState?.decision?.explanation ??
-        (snapshot.buyAdmissionBlocked ? "The LPR STOP workflow blocks additional BUY spending." : null),
-      sellAdmissionBlockedReason: snapshot.sellAdmissionBlockedReason ??
-        snapshot.stopState?.decision?.explanation ??
-        (snapshot.sellAdmissionBlocked ? "The LPR STOP workflow has not verified SELL admission." : null),
-    },
+    stopState: createRuntimeStopStateDiagnostic(snapshot),
+    readiness: createRuntimeReadinessDiagnostic(snapshot),
   })
 }
 
@@ -503,6 +540,23 @@ function normalizeRuntimeTransitionResult({ result }) {
   return toResult({ data: result })
 }
 
+function createRuntimeTransitionResultDiagnostic({ symbol, result } = {}) {
+  const decision = result?.data?.decision
+  const reasonCode = decision?.reasonCode ?? result?.data?.reasonCode ?? null
+  const reason = decision?.explanation ??
+    decision?.reason ??
+    result?.data?.reason ??
+    result?.errors?.[0]?.message ??
+    "The LPR transition returned without a human-readable decision reason."
+  return {
+    message: "LPR_ORDER_TRACE runtime.transition.result",
+    symbol,
+    reasonCode,
+    reason,
+    result,
+  }
+}
+
 async function evaluateResolvedRuntimeTransition({ input, context, evaluateTransition, logger }) {
   const { symbol, marketPrice, pairConfig, marketMetadata } = context
   traceLprOrder({
@@ -524,17 +578,10 @@ async function evaluateResolvedRuntimeTransition({ input, context, evaluateTrans
   })
   traceLprOrder({
     logger,
-    event: {
-      message: "LPR_ORDER_TRACE runtime.transition.result",
+    event: createRuntimeTransitionResultDiagnostic({
       symbol,
-      reasonCode: result?.data?.decision?.reasonCode ?? result?.data?.reasonCode ?? null,
-      reason: result?.data?.decision?.explanation ??
-        result?.data?.decision?.reason ??
-        result?.data?.reason ??
-        result?.errors?.[0]?.message ??
-        "The LPR transition returned without a human-readable decision reason.",
       result,
-    },
+    }),
   })
   return normalizeRuntimeTransitionResult({ result })
 }
