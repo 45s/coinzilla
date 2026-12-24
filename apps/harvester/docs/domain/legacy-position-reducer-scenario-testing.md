@@ -137,17 +137,19 @@ Keep the three test layers separate; do not turn every assertion into a business
 
 Never place LPR scenario definitions in `test/application`, bootstrap tests, or runner infrastructure. Never move ordinary unit tests into the scenario inventory to inflate scenario counts. No LIVE/TESTNET broker mutations or credentials are permitted in any default test layer.
 
-### Production-config SELL scenarios — P0
+### Production-runtime SELL scenarios — P0
 
-The runtime HSR suite imports the actual operator-maintained `legacyPositionReducerPairs`; it must not copy current operator values into scenario expectations. The canonical production-config cases cover ARBUSDT, ADAUSDT and LINEAUSDT:
+Behavioral runtime scenarios MUST use deterministic, test-owned strategy fixtures. They must not import `legacyPositionReducerPairs`, derive inputs from the operator market map, or pin the current operator market selection. The runtime cases exercise ARBUSDT, ADAUSDT and LINEAUSDT as independent market/precision fixtures:
 
 - `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001`
 - `RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001`
 - `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`
 
-Scenario inputs read strategy-policy values from `apps/harvester/legacy-position-reducer.js` and token precision from `token-specification.json`. Expected BUY commissions and SELL quantities are derived from those inputs at runtime, including the net recovery quantity after a base-asset BUY commission and the currently eligible legacy slice. The expected SELL quantity is therefore never a literal tied to today's `sellQuantity`, `orderQuantity`, legacy basis, or fee settings.
+Scenario inputs read strategy-policy values from the test-owned fixtures in `scenarios/runtime-factory.js` and token precision from `token-specification.json`. Expected BUY commissions, net recovery quantities, legacy slices, and SELL quantities are derived from those fixture inputs at runtime. Changing an operator's `sellQuantity`, `orderQuantity`, investment, legacy basis, fees, or configured market list must not require changes to these behavioral scenarios.
 
-The production runtime scenarios derive expected BUY limit prices from the configured price step and market tick, and derive expected SELL profitability floors from recovery cost, historical legacy basis, configured minimum profit, quote fees, eligible legacy quantity and market tick. They assert those independently calculated prices alongside configuration-derived quantities and canonical BUY commission facts, one SELL submission from the confirmed BUY-fill event, durable intent/outcome identity, registered Position/cycle ownership, no STOP, and no duplicate/repricing after a later market tick. No exact operator value is copied into a test expectation. The independent RS-005-016 simple-cycle financial oracle separately verifies the combined recovery/legacy profitability floor and the production planner's rounded resting SELL price.
+The production runtime scenarios derive expected BUY limit prices from the fixture price step and market tick, and derive expected SELL profitability floors from recovery cost, historical legacy basis, fixture minimum profit, quote fees, eligible legacy quantity and market tick. They assert those independently calculated prices alongside fixture-derived quantities and canonical BUY commission facts, one SELL submission from the confirmed BUY-fill event, durable intent/outcome identity, registered Position/cycle ownership, no STOP, and no duplicate/repricing after a later market tick. The independent RS-005-016 simple-cycle financial oracle separately verifies the combined recovery/legacy profitability floor and the production planner's rounded resting SELL price.
+
+A single generic configuration-contract test may import the actual operator map. It iterates every configured pair dynamically and checks only generic value types/invariants and supported market metadata. It must not pin specific market names or current operator values.
 
 Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a claim that the fixture is a live exchange-info snapshot. All cases use the production-Harvester execution contract and `startHarvester()`; no real exchange broker or account is contacted.
 
@@ -2923,12 +2925,18 @@ Legacy Position Reducer DSR executors must call the same production bootstrap/do
 
 The public Legacy Position Reducer Scenario Runner API acceptance discovers the complete canonical inventory (71 scenarios), validates each published input contract, submits every scenario through the process-backed DSR API, waits for completion, and verifies independent assertions and production-function traces. The acceptance also verifies run history through the public detail/list routes. The full 71-scenario inventory and Windows local Scenario Runner integration passed on source head `e588db2e7dc7db2cec952a18d085f0dd9457993e`. The consolidated PR exact head `2036d222a157c070d2ca646cfdd2230bbce9644b` passed all six required workflow groups and merged to `develop` at `965003654577386f7ad815bfd57704a72ced6285`. This proves DSR launchability only. TEST-MAPPED/PARTIAL domain coverage statuses remain unchanged until their independent business assertions and named evidence satisfy this playbook. The DSR worker uses guarded simulation, not OS-level sandboxing, and run-local persistence; it does not prove production disk durability, process-restart restoration, live broker behavior or exchange acceptance.
 
-## 2026-12-10 — RS-005-016 configured ARBUSDT production-flow correction
+## 2026-12-24 — operator configuration isolation in LPR runtime tests
+
+The LPR behavior suite no longer reads strategy values from the operator-maintained `legacyPositionReducerPairs` map. The simple-cycle scenario uses its own fixture at `buy-sell-buy/production-simple-cycle/fixture.js`; ARB, ADA and LINEA runtime scenarios use the test-owned fixtures in `scenarios/runtime-factory.js`. These fixtures are deliberately independent from the current operator quantities, budgets, legacy basis, fees and market selection.
+
+The only test that imports the operator map is `test/domain/legacy-position-reducer-config.test.js`. It iterates `Object.entries(legacyPositionReducerPairs)` and checks generic structural/numeric invariants plus token market metadata. It contains no expected market list or exact operator values. Adding, removing, or tuning a valid operator pair must not require changing behavioral scenario inputs, financial oracles, or expected assertions.
+
+## 2026-12-10 — RS-005-016 configured ARBUSDT production-flow correction (superseded 2026-12-24)
 
 The current **RS-005-016** definition supersedes the earlier synthetic ZRO fixture and the 2026-11-30 direct-snapshot description above:
 
-- The scenario reads `legacyPositionReducerPairs.ARBUSDT` from the operator-maintained strategy configuration. It does not copy order quantity, legacy quantity/basis, investment or profitability settings into scenario input.
-- The market precision used by its offline market metadata is derived from the configured ARB entry in `token-specification.json`. The scenario input contains only deterministic BUY and SELL price events; the accounting result and SELL quantity are produced by the real strategy and accounting functions.
+- The original implementation read `legacyPositionReducerPairs.ARBUSDT` from operator configuration. That coupling was removed on 2026-12-24; the current scenario uses a dedicated test-owned fixture and does not import the operator map.
+- The market precision used by its offline market metadata is derived from the ARB token specification. The scenario input contains deterministic BUY and SELL price events; accounting results and SELL quantity are produced by the real strategy and accounting functions.
 - The HSR test runs the same discovered definition through the canonical Legacy Position Reducer executor. The production runtime dispatch, action authorizer, submission gate, BUY/SELL policy, durable order submitter, mixed-fill allocation, accounting workflow and production user-data event reconciliation remain in the execution path. Market prices, order-book data, an immutable synchronous account-snapshot baseline (using the production authorization read contract), and broker acknowledgements/fills are deterministic offline boundary inputs. The executor must use the production accounting workflow's `getAdditionalTrackedBaseQuantity` and `getAdditionalTrackedQuoteCashFlow` projections for fill-driven deltas; it must not mutate the baseline snapshot or substitute empty arrays; no strategy policy or safety gate is replaced, no exchange is contacted, and no LIVE/TESTNET order is placed. Offline Fill events contain no commission entries, so positive-commission reconciliation and live exchange fees are not claimed by this case.
 - The configured legacy inventory remainder is asserted after the mixed SELL; the scenario does not assume that the entire legacy position is sold.
 - The scenario remains **TEST-MAPPED**, not VERIFIED. Public HTTP/Dashboard acceptance and broader RS-005 family verification remain separate.
@@ -3022,7 +3030,7 @@ The production-simple-cycle executor must use the production `createLegacyPositi
 
 ### RS-005-016 offline fee boundary
 
-The production simple-cycle scenario reads the configured ARBUSDT pair and overrides only its maker/taker fee percentages to zero because its canonical offline BUY and SELL fills carry no commissions. It explicitly supplies a zero third-asset fee valuation. This keeps the scenario's fee assumptions consistent with its actual simulated fills; it does not alter production fee policy or exchange precision/filter metadata.
+The production simple-cycle scenario uses a test-owned ARBUSDT strategy fixture, independent of the operator market map. Its maker/taker fee percentages are zero because its canonical offline BUY and SELL fills carry no commissions. It explicitly supplies a zero third-asset fee valuation. This keeps fixture fee assumptions consistent with simulated fills; it does not alter production fee policy or exchange precision/filter metadata.
 
 ## 2026-12-15 — production runtime SELL submission must occur on BUY-fill event
 
