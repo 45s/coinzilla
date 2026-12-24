@@ -582,6 +582,6 @@ test("starts a fresh LPR STOP state without reading previous-session STOP facts 
   assert.equal(created.data.isBuyAdmissionBlocked(), true,
     "Ignoring prior-session state must not disable STOP protection raised during this process session.")
   assert.equal(created.data.getBuyAdmissionBlockReason(),
-    "A safety failure occurred in the current LPR process session")
+    "A safety failure occurred in the current LPR process session.")
   assert.equal(created.data.isSellAdmissionBlocked(), false)
 })
