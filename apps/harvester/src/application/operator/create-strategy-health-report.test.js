@@ -210,10 +210,16 @@ test("redacts unsafe strategy diagnostic values and freezes strategy health", ()
   assert.equal(Object.isFrozen(report.strategies), true, "The strategy collection must be immutable.")
   const lpr = report.strategies.find(({ strategyId }) =>
     strategyId === "legacy-position-reducer")
+  const coinGrabber = report.strategies.find(({ strategyId }) =>
+    strategyId === "coin-grabber")
   const [btc] = lpr.markets
+  const [coinGrabberBtc] = coinGrabber.markets
   assert.equal(Object.isFrozen(btc), true, "Each strategy-market health record must be immutable.")
-  assert.equal(btc.decision.reason, "No BUY or SELL intent is currently eligible for this market.",
+  assert.equal(coinGrabberBtc.decision.reason,
+    "No BUY or SELL intent is currently eligible for this market.",
     "Safe human-readable decision reasons must survive the report allowlist.")
+  assert.equal(btc.decision.reason, null,
+    "Unsafe human-readable decision reasons must be redacted from strategy health.")
 })
 
 test("accounts for configured enabled markets missing from engine snapshots", () => {

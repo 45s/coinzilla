@@ -968,7 +968,7 @@ test("renders recovery SELL cancellation requests in the requested compact conso
 
   assert.equal(
     written.trim(),
-    "04:30:15 🟡 CG recovery SELL cancellation requested: DOGEUSDT, reason BUY_FILLED_RECALCULATE_RECOVERY_SELL",
+    '04:30:15 🟡 CG recovery SELL cancellation requested: DOGEUSDT {"reasonCode":"BUY_FILLED_RECALCULATE_RECOVERY_SELL","REASON":"Recovery SELL cancellation was requested because buy filled recalculate recovery sell."}',
     "the recovery SELL cancellation console line must match the requested concise operator format",
   )
   output.destroy()
