@@ -1538,7 +1538,7 @@ function createScenarioResultArtifacts({
       commissionAmount: "0",
       commissionAsset: null,
     },
-    marketPrice: definition.input.marketPrice,
+    marketPrice: definition.input.initialBuyPrice,
   })
   const output = createScenarioOutput({
     definition,
