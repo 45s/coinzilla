@@ -505,7 +505,10 @@ nodeTest("explains deferred submission gates with and without a stable reason co
         }),
       },
       options: { symbol: "ADAUSDT" },
-      conservativeResult: { ok: true, data: {} },
+      conservativeResult: {
+        ok: true,
+        data: {},
+      },
     })
 
     const completed = loggerCalls.find((event) =>
