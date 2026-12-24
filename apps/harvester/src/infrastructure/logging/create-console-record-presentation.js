@@ -173,11 +173,11 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
 function summarizeRecoverySellCancellation({ data, message } = {}) {
   if (message !== "Harvester recovery SELL cancellation requested" ||
       typeof data.symbol !== "string" ||
-      typeof data.reason !== "string") {
+      (typeof data.reason !== "string" && typeof data.reasonCode !== "string")) {
     return null
   }
   const reasonCode = typeof data.reasonCode === "string" ? data.reasonCode : data.reason
-  let reason = data.reason
+  let reason = typeof data.reason === "string" ? data.reason : ""
   if (!isSafeConsoleReason(reason)) {
     if (typeof reasonCode === "string") {
       reason = `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
