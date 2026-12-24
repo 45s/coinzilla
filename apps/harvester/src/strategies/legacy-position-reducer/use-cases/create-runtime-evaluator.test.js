@@ -553,6 +553,34 @@ test("blocks new BUY admission while explaining the active STOP gate", async () 
     "The runtime snapshot must explain why BUY admission is blocked.")
 })
 
+test("keeps an independent SELL blocker separate from the durable BUY STOP reason", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    buyAdmissionBlocked: true,
+    buyAdmissionBlockedReason: "The durable STOP blocks new BUY admission.",
+    sellAdmissionBlocked: true,
+    sellAdmissionBlockedReason: "SELL admission is blocked by unresolved owned-order reconciliation.",
+    stopStateOverride: Object.freeze({
+      status: "STOPPED",
+      decision: Object.freeze({
+        reasonCode: "OPERATOR_STOP",
+        explanation: "The operator STOP blocks new BUY spending.",
+      }),
+    }),
+  })
+
+  await runtime.evaluate(runtime.input)
+  const snapshotTrace = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+
+  assert.equal(snapshotTrace.readiness.buyAdmissionBlockedReason,
+    "The operator STOP blocks new BUY spending.")
+  assert.equal(snapshotTrace.readiness.sellAdmissionBlockedReason,
+    "SELL admission is blocked by unresolved owned-order reconciliation.",
+    "A durable BUY STOP must not hide the independent reason that SELL admission is blocked.")
+})
+
 test("skips evaluation when market price is missing or stale", async () => {
   const staleRuntime = createRuntime({
     isMarketPriceFresh: () => false,
