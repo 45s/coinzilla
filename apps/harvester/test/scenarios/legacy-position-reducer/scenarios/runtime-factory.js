@@ -301,15 +301,14 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
  * Derive production-config scenario expectations from the operator pair input.
  * No current market quantity, fee or basis is copied into a scenario assertion.
  */
-export function createProductionPairScenarioExpectations({ input }) {
-  const grossQuantity = String(input.orderQuantity)
+function calculateExpectedBuyPrice({ input }) {
   const buyPriceFactor = subtractDecimal({
     left: "1",
     right: percentageToRate({
       percent: String(input.priceStepPercent),
     }),
   })
-  const expectedBuyPrice = roundDecimalToIncrement({
+  return roundDecimalToIncrement({
     value: multiplyDecimal({
       left: String(input.initialBuyPrice),
       right: buyPriceFactor,
@@ -317,6 +316,20 @@ export function createProductionPairScenarioExpectations({ input }) {
     increment: String(input.priceIncrement),
     direction: "down",
   })
+}
+
+function resolveExpectedCommissionAsset({ input, hasCommission }) {
+  if (!hasCommission) {
+    return null
+  }
+  if (input.buyCommissionAsset === "QUOTE") {
+    return input.quoteAssetCode
+  }
+  return input.baseAssetCode
+}
+
+function calculateExpectedBuyCommission({ input, grossQuantity }) {
+  const expectedBuyPrice = calculateExpectedBuyPrice({ input })
   const quoteQuantity = multiplyDecimal({
     left: grossQuantity,
     right: expectedBuyPrice,
@@ -335,12 +348,16 @@ export function createProductionPairScenarioExpectations({ input }) {
     left: commissionAmount,
     right: "0",
   }) > 0
-  let commissionAsset = null
-  if (hasCommission) {
-    commissionAsset = input.buyCommissionAsset === "QUOTE"
-      ? input.quoteAssetCode
-      : input.baseAssetCode
-  }
+  return Object.freeze({
+    amount: commissionAmount,
+    asset: resolveExpectedCommissionAsset({
+      input,
+      hasCommission,
+    }),
+  })
+}
+
+function calculateExpectedSellQuantity({ input, grossQuantity, commissionAmount }) {
   const recoveryQuantity = input.buyCommissionAsset === "BASE"
     ? subtractDecimal({
         left: grossQuantity,
@@ -353,7 +370,7 @@ export function createProductionPairScenarioExpectations({ input }) {
   }) < 0
     ? String(input.legacyQuantity)
     : String(input.sellQuantity)
-  const sellQuantity = roundDecimalToIncrement({
+  return roundDecimalToIncrement({
     value: addDecimal({
       left: recoveryQuantity,
       right: legacyQuantity,
@@ -361,13 +378,29 @@ export function createProductionPairScenarioExpectations({ input }) {
     increment: String(input.quantityIncrement),
     direction: "up",
   })
+}
+
+/**
+ * Derive production-config scenario expectations from the operator pair input.
+ * No current market quantity, fee or basis is copied into a scenario assertion.
+ */
+export function createProductionPairScenarioExpectations({ input }) {
+  const grossQuantity = String(input.orderQuantity)
+  const commission = calculateExpectedBuyCommission({
+    input,
+    grossQuantity,
+  })
   return Object.freeze({
     buyFill: Object.freeze({
       grossQuantity,
-      commissionAmount,
-      commissionAsset,
+      commissionAmount: commission.amount,
+      commissionAsset: commission.asset,
     }),
-    sellQuantity,
+    sellQuantity: calculateExpectedSellQuantity({
+      input,
+      grossQuantity,
+      commissionAmount: commission.amount,
+    }),
   })
 }
 
