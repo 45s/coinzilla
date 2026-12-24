@@ -24,7 +24,11 @@ const ENUM_FIELDS = new Set([
   "type", "stage", "decision", "kind", "branch", "source",
 ])
 
-const TEXT_FIELDS = new Set(["reason", "explanation"])
+const TEXT_FIELDS = new Set([
+  "reason", "explanation", "sellEligibilityReason",
+  "buyAdmissionBlockedReason", "sellAdmissionBlockedReason",
+  "failedGates", "sellEligibilityFailedGates",
+])
 
 const SCALAR_FIELDS = new Set([
   "message", "stage", "symbol", "marketId", "marketEventId", "side", "status", "type", "purpose",
