@@ -265,7 +265,10 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     marketPrice,
     ...admissionState,
     stopState,
-    marketPaused: isMarketPaused({ state, symbol }),
+    marketPaused: isMarketPaused({
+      state,
+      symbol,
+    }),
     isMarketPriceFresh,
     hasBlockingOpenOrdersForSymbol,
   })
