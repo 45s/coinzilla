@@ -135,6 +135,7 @@ function createPreviousDecisionDiagnostic({ previousDecision } = {}) {
   return {
     outcome: decision.outcome,
     reasonCode: decision.reasonCode,
+    reason: decision.explanation ?? decision.reason ?? null,
     explanation: decision.explanation,
   }
 }
@@ -266,6 +267,8 @@ export function createTransitionSnapshotDiagnostic({ snapshot } = {}) {
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked === true,
     sellAdmissionOpen: snapshot.sellAdmissionBlocked === false,
     stopStateStatus: snapshot.stopState?.status ?? null,
+    buyAdmissionBlockedReason: resolveBuyAdmissionBlockedReason(snapshot),
+    sellAdmissionBlockedReason: resolveSellAdmissionBlockedReason(snapshot),
     marketUnpaused: snapshot.marketPaused === false,
     reconciliationComplete: snapshot.reconciliationComplete === true,
     recoveryInventoryPresent,
@@ -294,20 +297,51 @@ export function createRawTransitionSnapshotDiagnostic({ input, snapshot } = {}) 
   }
 }
 
+function createValidatedStopStateDiagnostic(snapshot) {
+  const decision = snapshot.stopState?.decision ?? {}
+  const reason = snapshot.stopState?.status === "STOPPED"
+    ? decision.explanation ??
+      decision.reason ??
+      "The durable LPR STOP state blocks new BUY spending."
+    : null
+  return {
+    status: snapshot.stopState?.status ?? null,
+    reasonCode: decision.reasonCode ?? null,
+    reason: reason ?? null,
+  }
+}
+
+function createSellEligibilityDiagnostic(sellEligibility) {
+  const eligibility = typeof sellEligibility === "object"
+    ? sellEligibility
+    : { eligible: sellEligibility === true }
+  return {
+    sellEligibility: eligibility.eligible,
+    sellEligibilityReasonCode: eligibility.reasonCode ?? null,
+    sellEligibilityReason: eligibility.reason ?? null,
+    sellEligibilityFailedGates: eligibility.failedGates ?? [],
+  }
+}
+
 export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellEligibility } = {}) {
   return {
     activeOrderCount: snapshot.activeOrders.length,
-    cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
-    recoveryPosition: createRecoveryPositionDiagnostic({ recoveryPosition: snapshot.recoveryPosition }),
-    planInput: createPlanInputDiagnostic({ planInput: snapshot.planInput }),
+    cycleState: createCycleStateDiagnostic({
+      cycleState: snapshot.cycleState,
+    }),
+    recoveryPosition: createRecoveryPositionDiagnostic({
+      recoveryPosition: snapshot.recoveryPosition,
+    }),
+    planInput: createPlanInputDiagnostic({
+      planInput: snapshot.planInput,
+    }),
     pendingBuyCommitment: snapshot.pendingBuyCommitment ?? null,
-    activeOrders: createActiveOrderDiagnostics({ activeOrders: snapshot.activeOrders }),
-    stopState: {
-      status: snapshot.stopState?.status ?? null,
-      reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
-    },
+    activeOrders: createActiveOrderDiagnostics({
+      activeOrders: snapshot.activeOrders,
+    }),
+    stopState: createValidatedStopStateDiagnostic(snapshot),
     readiness: createSnapshotReadinessDiagnostic({ snapshot }),
-    sellEligibility,
+    ...createSellEligibilityDiagnostic(sellEligibility),
     gates: createTransitionSnapshotDiagnostic({ snapshot }),
   }
 }
@@ -340,18 +374,55 @@ export function createSnapshotStopDiagnostic({ snapshot } = {}) {
   return {
     status: stopState.status ?? null,
     reasonCode: stopDecision.reasonCode ?? null,
+    reason: stopState.status === "STOPPED"
+      ? stopDecision.explanation ??
+        stopDecision.reason ??
+        "The durable LPR STOP state blocks new BUY spending."
+      : null,
   }
+}
+
+function readOptionalBoolean(value) {
+  return typeof value === "boolean" ? value : null
+}
+
+function resolveActiveStopBuyReason(snapshot) {
+  if (snapshot?.stopState?.status !== "STOPPED") {
+    return null
+  }
+  return snapshot.stopState.decision?.explanation ??
+    "The durable LPR STOP state blocks new BUY spending."
+}
+
+function resolveBuyAdmissionBlockedReason(snapshot) {
+  return snapshot?.buyAdmissionBlockedReason ??
+    snapshot?.buyAdmissionReason ??
+    resolveActiveStopBuyReason(snapshot) ??
+    (snapshot?.buyAdmissionBlocked === true
+      ? "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
+      : null)
+}
+
+function resolveSellAdmissionBlockedReason(snapshot) {
+  if (snapshot?.sellAdmissionBlockedReason) {
+    return snapshot.sellAdmissionBlockedReason
+  }
+  if (snapshot?.sellAdmissionBlocked !== true) {
+    return null
+  }
+  if (snapshot?.stopState?.status === "STOPPED") {
+    return "The durable LPR STOP state has not verified SELL admission."
+  }
+  return "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
 }
 
 function createSnapshotReadinessFlags({ snapshot } = {}) {
   return {
     strategyStopped: snapshot?.strategyStopped ?? null,
-    buyAdmissionBlocked: typeof snapshot?.buyAdmissionBlocked === "boolean"
-      ? snapshot.buyAdmissionBlocked
-      : null,
-    sellAdmissionBlocked: typeof snapshot?.sellAdmissionBlocked === "boolean"
-      ? snapshot.sellAdmissionBlocked
-      : null,
+    buyAdmissionBlocked: readOptionalBoolean(snapshot?.buyAdmissionBlocked),
+    buyAdmissionBlockedReason: resolveBuyAdmissionBlockedReason(snapshot),
+    sellAdmissionBlocked: readOptionalBoolean(snapshot?.sellAdmissionBlocked),
+    sellAdmissionBlockedReason: resolveSellAdmissionBlockedReason(snapshot),
     marketPaused: snapshot?.marketPaused ?? null,
     reconciliationComplete: snapshot?.reconciliationComplete ?? null,
   }

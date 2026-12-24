@@ -26,7 +26,7 @@ const CONSOLE_DETAIL_KEYS = Object.freeze([
   "applicationOperationCompleted",
   "stateChanged",
   "durationMs",
-  "reason",
+  "reasonCode",
   "errorMessage",
   "inventory",
   "accounting",
@@ -123,6 +123,10 @@ function readLprSellWaitPrice(value) {
 }
 
 function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
+  const {
+    reason: decisionReason,
+    explanation,
+  } = data
   if (
     message !== "LPR_ORDER_TRACE reservation.sell_submission.deferred"
     || data.side !== "SELL"
@@ -149,9 +153,74 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
   const brokerBounds = minPrice && maxPrice
     ? `broker=[${minPrice},${maxPrice}]`
     : "broker bounds unavailable"
-  return {
-    message: `LPR SELL WAIT ${symbol}: ${reasonCode}; floor=${floor}; ${brokerBounds}`,
+  const reasonDescriptions = {
+    PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS: `Required profitable SELL price ${floor} is outside exchange bounds ${minPrice ?? "unknown"} to ${maxPrice ?? "unknown"}.`,
+    PROFITABILITY_FLOOR_ABOVE_MAX_PRICE: "The minimum profitable SELL price is above the exchange maximum price.",
+    PRICE_BELOW_PROFITABILITY_FLOOR: "The SELL limit price is below the required profitability floor.",
+    PRICE_ABOVE_EXCHANGE_MAX: "The required SELL price exceeds the exchange maximum price.",
+    PRICE_FILTER_BLOCKED: "No profitable SELL price is available within the exchange price filters.",
+  }
+  let reason = reasonDescriptions[reasonCode] ??
+    `SELL submission is deferred because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+  if (isSafeConsoleReason(decisionReason)) {
+    reason = decisionReason
+  }
+  if (isSafeConsoleReason(explanation)) {
+    reason = explanation
+  }
+  const details = addVisibleReason({
     details: {},
+    reason,
+  })
+  return {
+    message: `LPR SELL WAIT ${symbol}: ${reasonCode}; REASON=${details.REASON}; floor=${floor}; ${brokerBounds}`,
+    details,
+  }
+}
+
+function summarizeRecoverySellCancellation({ data, message } = {}) {
+  const {
+    reason: decisionReason,
+    reasonCode: stableReasonCode,
+    explanation,
+  } = data
+  if (message !== "Harvester recovery SELL cancellation requested" ||
+      typeof data.symbol !== "string" ||
+      (typeof decisionReason !== "string" &&
+        typeof stableReasonCode !== "string" &&
+        typeof explanation !== "string")) {
+    return null
+  }
+  let reasonCode = null
+  if (typeof stableReasonCode === "string") {
+    reasonCode = stableReasonCode
+  } else if (typeof decisionReason === "string" && /^[A-Z0-9_]{1,48}$/.test(decisionReason)) {
+    reasonCode = decisionReason
+  }
+  const reasonDescriptions = {
+    BUY_FILLED_RECALCULATE_RECOVERY_SELL: "BUY filled; recalculate recovery SELL.",
+  }
+  let reason = "Recovery SELL cancellation requested by the strategy lifecycle."
+  if (reasonCode) {
+    reason = reasonDescriptions[reasonCode] ??
+      `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+  }
+  if (isSafeConsoleReason(decisionReason)) {
+    reason = decisionReason
+  }
+  if (isSafeConsoleReason(explanation)) {
+    reason = explanation
+  }
+  const details = {}
+  if (reasonCode) {
+    details.reasonCode = reasonCode
+  }
+  return {
+    message: `recovery SELL cancellation requested: ${data.symbol}`,
+    details: addVisibleReason({
+      details,
+      reason,
+    }),
   }
 }
 
@@ -165,7 +234,6 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return { message: String(data ?? "") }
   }
-
   const message = String(data.message ?? "Harvester event")
     .replace(/[\r\n]+/g, " ")
   if (message === "Order history projection failed") {
@@ -174,15 +242,12 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
       message,
     })
   }
-  if (
-    message === "Harvester recovery SELL cancellation requested"
-    && typeof data.symbol === "string"
-    && typeof data.reason === "string"
-  ) {
-    return {
-      message: `recovery SELL cancellation requested: ${data.symbol}, reason ${data.reason}`,
-      details: {},
-    }
+  const recoverySellCancellation = summarizeRecoverySellCancellation({
+    data,
+    message,
+  })
+  if (recoverySellCancellation) {
+    return recoverySellCancellation
   }
   const lprSellPriceBoundsWait = summarizeLprSellPriceBoundsWait({
     data,
@@ -201,6 +266,34 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
   })
 }
 
+function isSafeConsoleReason(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 512 &&
+    /\s/.test(value) &&
+    /^[A-Za-z0-9 _.,:;'()/%+=-]+$/.test(value) &&
+    !/(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?:\/\/|mongodb(?:\+srv)?:\/\//i.test(value)
+}
+
+function addVisibleReason({ details, reason } = {}) {
+  if (isSafeConsoleReason(reason)) {
+    details.REASON = reason.length > 100
+      ? `${reason.slice(0, 97)}...`
+      : reason
+  }
+  return details
+}
+
+function resolveConsoleDetailMaxLength(key) {
+  if (key === "errorMessage") {
+    return 72
+  }
+  if (key === "REASON") {
+    return 160
+  }
+  return 100
+}
+
 function summarizeStandardConsoleData({ data, message } = {}) {
   const details = Object.fromEntries(
     CONSOLE_DETAIL_KEYS
@@ -208,7 +301,7 @@ function summarizeStandardConsoleData({ data, message } = {}) {
       .map((key) => {
         const value = data[key]
         if (typeof value === "string") {
-          const maxLength = key === "errorMessage" ? 72 : 100
+          const maxLength = resolveConsoleDetailMaxLength(key)
           if (value.length > maxLength) {
             return [key, `${value.slice(0, maxLength - 3)}...`]
           }
@@ -219,9 +312,17 @@ function summarizeStandardConsoleData({ data, message } = {}) {
         return [key, value]
       }),
   )
+  if (typeof data.reason === "string" &&
+      data.reason !== data.reasonCode &&
+      /^[A-Z0-9_]{1,80}$/.test(data.reason)) {
+    details.reason = data.reason
+  }
   return {
     message,
-    details,
+    details: addVisibleReason({
+      details,
+      reason: data.explanation ?? data.decisionReason ?? data.reason,
+    }),
   }
 }
 
@@ -234,7 +335,13 @@ export function createConsoleRecordPresentation({ timestamp, level, method, data
   const summary = isOrderLifecycle
     ? {
       message: "Order lifecycle",
-      details: data,
+      details: addVisibleReason({
+        details: {
+          ...data,
+          reason: undefined,
+        },
+        reason: data.explanation ?? data.reason,
+      }),
     }
     : summarizeConsoleData({
       data,

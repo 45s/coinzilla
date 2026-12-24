@@ -437,11 +437,11 @@ stream: "price" } }
   await fixture.result
 
   assert.deepEqual(warnings, [{
-    message: "Binance rejected a post-only LIMIT_MAKER order",
+    message: "Broker rejected a post-only LIMIT_MAKER order",
     symbol: "BTCUSDT",
     orderType: "LIMIT_MAKER",
-    reason: "WOULD_IMMEDIATELY_MATCH",
-    brokerMessage: "Order would immediately match and take.",
+    reasonCode: "POST_ONLY_WOULD_TAKE",
+    reason: "The post-only order would immediately match and take liquidity, so the broker rejected it.",
   }])
   assert.equal(errors.length, 0, "Expected post-only rejection must not reach the generic ERROR handler.")
 })
@@ -602,4 +602,131 @@ test("records domain BLOCK decisions as BLOCKED in strategy health", async () =>
   assert.equal(health.decision.reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
   assert.equal(infoLogs[0].status, "BLOCKED")
   assert.equal(infoLogs[0].reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+})
+
+
+async function assertStrategyDecisionReason({ scenario }) {
+  const infoLogs = []
+  const fixture = createFixture({
+    executionRoutes: [{
+      symbol: "BTCUSDT",
+      strategyId: scenario.strategyId,
+    }],
+    logger: {
+      info: (event) => infoLogs.push(event),
+    },
+    subscribeForPrices: async ({ onPrice }) => {
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65000",
+        timestamp: 10_000,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+    processMarketPrice: async () => ({
+      ok: true,
+      data: scenario.result(scenario.decision),
+    }),
+  })
+  await fixture.result
+  const health = fixture.marketPriceIntake.get("BTCUSDT").strategyHealth[scenario.strategyId]
+  const expectedReason = scenario.decision.explanation ?? scenario.decision.reason
+  assert.equal(health.decision.reason, expectedReason)
+  assert.equal(infoLogs[0].reason, expectedReason)
+  assert.equal(health.decision.reasonCode, scenario.decision.reasonCode)
+}
+
+test("publishes a human-readable REASON for every executable strategy decision", async () => {
+  const cases = [
+    {
+      strategyId: "coin-grabber",
+      decision: {
+        action: "NO_ACTION",
+        reasonCode: "NO_EXECUTABLE_INTENT",
+        reason: "No BUY or SELL intent is eligible at the current market state.",
+      },
+      result: (decision) => ({ decision }),
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      decision: {
+        outcome: "NO_ACTION",
+        reasonCode: "NO_REDUCIBLE_POSITION",
+        explanation: "No recovery inventory is eligible for a SELL.",
+      },
+      result: (decision) => ({ legacyPositionReducer: { decision } }),
+    },
+    {
+      strategyId: "coin-grabber-aggressive",
+      decision: {
+        action: "NO_ACTION",
+        reasonCode: "AGGRESSIVE_GRID_STATE_REQUIRED",
+        reason: "No order is eligible because the grid anchor and reservation state are unavailable.",
+      },
+      result: (decision) => ({ decision }),
+    },
+  ]
+  for (const scenario of cases) {
+    await assertStrategyDecisionReason({ scenario })
+  }
+})
+
+
+test("logs strategy reason changes even when status and reasonCode remain stable", async () => {
+  const infoLogs = []
+  let evaluationCount = 0
+  const fixture = createFixture({
+    executionRoutes: [{
+      symbol: "BTCUSDT",
+      strategyId: "coin-grabber",
+    }],
+    logger: {
+      info: (event) => infoLogs.push(event),
+    },
+    subscribeForPrices: async ({ onPrice }) => {
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65000",
+        timestamp: 10_000,
+      })
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65001",
+        timestamp: 10_001,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+    processMarketPrice: async () => {
+      evaluationCount += 1
+      return {
+        ok: true,
+        data: {
+          decision: {
+            action: "NO_ACTION",
+            reasonCode: "NO_EXECUTABLE_INTENT",
+            reason: evaluationCount === 1
+              ? "No eligible BUY level exists."
+              : "No eligible SELL inventory exists.",
+          },
+        },
+      }
+    },
+  })
+  await fixture.result
+  const transitions = infoLogs.filter((record) =>
+    record.message === "Harvester strategy market status changed")
+  assert.equal(transitions.length, 2)
+  assert.equal(transitions[1].reason, "No eligible SELL inventory exists.")
 })

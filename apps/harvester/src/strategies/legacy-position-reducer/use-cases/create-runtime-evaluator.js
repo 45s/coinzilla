@@ -108,6 +108,45 @@ function createLprReadinessBlockers({
   return blockers
 }
 
+function resolveLprAdmissionBlockReason({ blocked, stopState, suppliedReason, side }) {
+  if (!blocked) {
+    return null
+  }
+  if (side === "BUY" && stopState?.status === "STOPPED" && stopState?.decision?.explanation) {
+    return stopState.decision.explanation
+  }
+  if (suppliedReason) {
+    return suppliedReason
+  }
+  if (side === "SELL" && stopState?.status === "STOPPED") {
+    return "SELL admission is blocked by an independent SELL safety gate; the durable STOP only blocks new BUY spending."
+  }
+  return `${side} admission is blocked, but the LPR STOP workflow did not provide a reason.`
+}
+
+function createLprAdmissionBlockReasons({
+  buyAdmissionBlocked,
+  sellAdmissionBlocked,
+  stopState,
+  buyAdmissionBlockedReason,
+  sellAdmissionBlockedReason,
+} = {}) {
+  return {
+    buyAdmissionBlockedReason: resolveLprAdmissionBlockReason({
+      blocked: buyAdmissionBlocked,
+      stopState,
+      suppliedReason: buyAdmissionBlockedReason,
+      side: "BUY",
+    }),
+    sellAdmissionBlockedReason: resolveLprAdmissionBlockReason({
+      blocked: sellAdmissionBlocked,
+      stopState,
+      suppliedReason: sellAdmissionBlockedReason,
+      side: "SELL",
+    }),
+  }
+}
+
 function createLprReadinessSnapshot({
   state,
   symbol,
@@ -116,6 +155,9 @@ function createLprReadinessSnapshot({
   buyAdmissionBlocked,
   sellAdmissionBlocked,
   marketPaused,
+  stopState,
+  buyAdmissionBlockedReason,
+  sellAdmissionBlockedReason,
   isMarketPriceFresh,
   hasBlockingOpenOrdersForSymbol,
 } = {}) {
@@ -125,7 +167,6 @@ function createLprReadinessSnapshot({
   })
   const marketPriceFreshResult = isMarketPriceFresh(marketPrice)
   const openOrdersReconciled = openOrdersReconciliationResult === false
-  const marketPriceFresh = marketPriceFreshResult === true
   const requiresReconciliation = state.requiresReconciliation === true
   const safetyHaltRequired = state.safetyHaltRequired === true
   const accountingFailed = state.accountingFailed === true
@@ -151,12 +192,53 @@ function createLprReadinessSnapshot({
     reconciliationComplete: reconciliationBlockers.length === 0,
     openOrdersReconciled,
     blockingOpenOrdersPresent: openOrdersReconciliationResult === true,
-    marketPriceFresh,
+    marketPriceFresh: marketPriceFreshResult === true,
     requiresReconciliation,
     safetyHaltRequired,
     accountingFailed,
     reconciliationBlockers,
     readinessBlockers,
+    ...createLprAdmissionBlockReasons({
+      buyAdmissionBlocked,
+      sellAdmissionBlocked,
+      stopState,
+      buyAdmissionBlockedReason,
+      sellAdmissionBlockedReason,
+    }),
+  }
+}
+
+function createRuntimeAdmissionState({
+  stopState,
+  legacyPositionReducerStopWorkflow,
+  isStopping,
+} = {}) {
+  return {
+    strategyStopped: isStopping() === true,
+    buyAdmissionBlocked: stopState?.status === "STOPPED" ||
+      legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked() === true,
+    sellAdmissionBlocked:
+      legacyPositionReducerStopWorkflow.isSellAdmissionBlocked() === true,
+    buyAdmissionBlockedReason:
+      legacyPositionReducerStopWorkflow.getBuyAdmissionBlockReason?.() ?? null,
+    sellAdmissionBlockedReason:
+      legacyPositionReducerStopWorkflow.getSellAdmissionBlockReason?.() ?? null,
+  }
+}
+
+function createRuntimePortfolioDiagnostic({ workflow, getPortfolio } = {}) {
+  const portfolioReaderAvailable = typeof workflow.getPortfolio === "function"
+  const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"
+  const portfolio = portfolioReaderAvailable ? workflow.getPortfolio() : undefined
+  const canonicalPortfolio = canonicalPortfolioReaderAvailable ? getPortfolio() : undefined
+  return {
+    portfolioReaderAvailable,
+    canonicalPortfolioReaderAvailable,
+    portfolioStateShared: canonicalPortfolioReaderAvailable && canonicalPortfolio === portfolio,
+    portfolioPositionCount: Array.isArray(portfolio?.positions) ? portfolio.positions.length : 0,
+    canonicalPortfolioPositionCount: Array.isArray(canonicalPortfolio?.positions)
+      ? canonicalPortfolio.positions.length
+      : 0,
   }
 }
 
@@ -175,17 +257,17 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     getAccountSnapshot({ symbol }),
     legacyPositionReducerStopWorkflow.getState(),
   ])
-  const buyAdmissionBlocked = stopState?.status === "STOPPED" ||
-    legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked() === true
-  const sellAdmissionBlocked =
-    legacyPositionReducerStopWorkflow.isSellAdmissionBlocked() === true
+  const admissionState = createRuntimeAdmissionState({
+    stopState,
+    legacyPositionReducerStopWorkflow,
+    isStopping,
+  })
   const readiness = createLprReadinessSnapshot({
     state,
     symbol,
     marketPrice,
-    strategyStopped: isStopping() === true,
-    buyAdmissionBlocked,
-    sellAdmissionBlocked,
+    ...admissionState,
+    stopState,
     marketPaused: isMarketPaused({
       state,
       symbol,
@@ -200,22 +282,13 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     stopState,
     ...readiness,
   })
-  const portfolioReaderAvailable = typeof legacyPositionReducerWorkflow.getPortfolio === "function"
-  const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"
-  const portfolio = portfolioReaderAvailable
-    ? legacyPositionReducerWorkflow.getPortfolio()
-    : undefined
-  const canonicalPortfolio = canonicalPortfolioReaderAvailable ? getPortfolio() : undefined
   return {
     ...snapshot,
     marketId: marketMetadata.market.id,
-    portfolioReaderAvailable,
-    canonicalPortfolioReaderAvailable,
-    portfolioStateShared: canonicalPortfolioReaderAvailable && canonicalPortfolio === portfolio,
-    portfolioPositionCount: Array.isArray(portfolio?.positions) ? portfolio.positions.length : 0,
-    canonicalPortfolioPositionCount: Array.isArray(canonicalPortfolio?.positions)
-      ? canonicalPortfolio.positions.length
-      : 0,
+    ...createRuntimePortfolioDiagnostic({
+      workflow: legacyPositionReducerWorkflow,
+      getPortfolio,
+    }),
   }
 }
 
@@ -257,9 +330,106 @@ function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
   })
 }
 
+function createRuntimeStopStateDiagnostic(snapshot) {
+  const decision = snapshot.stopState?.decision ?? {}
+  const reason = snapshot.stopState?.status === "STOPPED"
+    ? decision.explanation ??
+      decision.reason ??
+      "The durable LPR STOP state blocks new BUY spending."
+    : null
+  return {
+    status: snapshot.stopState?.status ?? null,
+    reasonCode: decision.reasonCode ?? null,
+    reason: reason ?? null,
+  }
+}
+
+function resolveRuntimeBuyAdmissionBlockedReason(snapshot) {
+  if (snapshot.buyAdmissionBlockedReason) {
+    return snapshot.buyAdmissionBlockedReason
+  }
+  if (snapshot.stopState?.decision?.explanation) {
+    return snapshot.stopState.decision.explanation
+  }
+  if (snapshot.buyAdmissionBlocked && snapshot.stopState?.status === "STOPPED") {
+    return "The durable LPR STOP state blocks new BUY spending."
+  }
+  return snapshot.buyAdmissionBlocked
+    ? "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
+    : null
+}
+
+function resolveRuntimeSellAdmissionBlockedReason(snapshot) {
+  if (snapshot.sellAdmissionBlockedReason) {
+    return snapshot.sellAdmissionBlockedReason
+  }
+  if (snapshot.stopState?.decision?.explanation) {
+    return snapshot.stopState.decision.explanation
+  }
+  if (snapshot.sellAdmissionBlocked && snapshot.stopState?.status === "STOPPED") {
+    return "The durable LPR STOP state has not verified SELL admission."
+  }
+  return snapshot.sellAdmissionBlocked
+    ? "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
+    : null
+}
+
+function createRuntimeReadinessDiagnostic(snapshot) {
+  return {
+    openOrdersReconciled: snapshot.openOrdersReconciled,
+    blockingOpenOrdersPresent: snapshot.blockingOpenOrdersPresent,
+    marketPriceFresh: snapshot.marketPriceFresh,
+    requiresReconciliation: snapshot.requiresReconciliation,
+    safetyHaltRequired: snapshot.safetyHaltRequired,
+    accountingFailed: snapshot.accountingFailed,
+    reconciliationBlockers: snapshot.reconciliationBlockers,
+    readinessBlockers: snapshot.readinessBlockers,
+    buyAdmissionBlockedReason: resolveRuntimeBuyAdmissionBlockedReason(snapshot),
+    sellAdmissionBlockedReason: resolveRuntimeSellAdmissionBlockedReason(snapshot),
+  }
+}
+
+function createRuntimeActiveOrdersDiagnostic(snapshot) {
+  const valid = Array.isArray(snapshot.activeOrders)
+  const activeOrders = valid ? snapshot.activeOrders : []
+  return {
+    activeOrders: Object.freeze(activeOrders.map((order) =>
+      createLegacyPositionReducerActiveOrderDiagnostic({ order }))),
+    activeOrdersValid: valid,
+    activeOrderCount: valid ? activeOrders.length : null,
+  }
+}
+
+function createRuntimeSnapshotAdmissionReason(snapshot) {
+  const buyBlocked = snapshot.buyAdmissionBlocked === true
+  const sellBlocked = snapshot.sellAdmissionBlocked === true
+  const buyReason = resolveRuntimeBuyAdmissionBlockedReason(snapshot)
+  const sellReason = resolveRuntimeSellAdmissionBlockedReason(snapshot)
+  if (buyBlocked && sellBlocked) {
+    return {
+      reasonCode: "BUY_AND_SELL_ADMISSION_BLOCKED",
+      reason: `BUY admission is blocked: ${buyReason} SELL admission is blocked: ${sellReason}`,
+    }
+  }
+  if (buyBlocked) {
+    return {
+      reasonCode: "BUY_ADMISSION_BLOCKED",
+      reason: buyReason,
+    }
+  }
+  if (sellBlocked) {
+    return {
+      reasonCode: "SELL_ADMISSION_BLOCKED",
+      reason: sellReason,
+    }
+  }
+  return {
+    reasonCode: "NO_ADMISSION_BLOCKER",
+    reason: "No LPR admission gate is blocking this evaluation.",
+  }
+}
+
 function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot }) {
-  const activeOrdersValid = Array.isArray(snapshot.activeOrders)
-  const activeOrders = activeOrdersValid ? snapshot.activeOrders : []
   return Object.freeze({
     message: "Harvester Legacy Position Reducer runtime snapshot",
     symbol: input.symbol,
@@ -276,25 +446,15 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
     planInput: snapshot.planInput ?? null,
     portfolioPositionCount: snapshot.portfolioPositionCount ?? 0,
     canonicalPortfolioPositionCount: snapshot.canonicalPortfolioPositionCount ?? 0,
-    activeOrders: Object.freeze(activeOrders.map((order) =>
-      createLegacyPositionReducerActiveOrderDiagnostic({ order }))),
-    activeOrdersValid,
-    activeOrderCount: activeOrdersValid ? activeOrders.length : null,
+    ...createRuntimeActiveOrdersDiagnostic(snapshot),
     marketPaused: snapshot.marketPaused,
     reconciliationComplete: snapshot.reconciliationComplete,
     strategyStopped: snapshot.strategyStopped,
     buyAdmissionBlocked: snapshot.buyAdmissionBlocked,
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
-    readiness: {
-      openOrdersReconciled: snapshot.openOrdersReconciled,
-      blockingOpenOrdersPresent: snapshot.blockingOpenOrdersPresent,
-      marketPriceFresh: snapshot.marketPriceFresh,
-      requiresReconciliation: snapshot.requiresReconciliation,
-      safetyHaltRequired: snapshot.safetyHaltRequired,
-      accountingFailed: snapshot.accountingFailed,
-      reconciliationBlockers: snapshot.reconciliationBlockers,
-      readinessBlockers: snapshot.readinessBlockers,
-    },
+    ...createRuntimeSnapshotAdmissionReason(snapshot),
+    stopState: createRuntimeStopStateDiagnostic(snapshot),
+    readiness: createRuntimeReadinessDiagnostic(snapshot),
   })
 }
 
@@ -365,12 +525,13 @@ function createRuntimeTransitionEvaluator({
   })
 }
 
-function createRuntimeSkipResult({ logger, symbol, reason, marketPrice }) {
+function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPrice }) {
   traceLprOrder({
     logger,
     event: {
       message: "LPR_ORDER_TRACE runtime.skipped",
       symbol,
+      reasonCode,
       reason,
       marketPrice: marketPrice?.price ?? null,
     },
@@ -378,6 +539,7 @@ function createRuntimeSkipResult({ logger, symbol, reason, marketPrice }) {
   return toResult({
     data: {
       skipped: true,
+      reasonCode,
       reason,
     },
   })
@@ -397,6 +559,8 @@ async function getRuntimeMarketMetadataResult({
       event: {
         message: "LPR_ORDER_TRACE runtime.market_metadata.error",
         symbol,
+        reasonCode: error?.code ?? error?.name ?? "MARKET_METADATA_READ_FAILED",
+        reason: error?.message ?? "Market metadata could not be loaded.",
         error: {
           name: error?.name,
           code: error?.code,
@@ -411,7 +575,8 @@ async function getRuntimeMarketMetadataResult({
       event: {
         message: "LPR_ORDER_TRACE runtime.failed",
         symbol,
-        reason: "MARKET_METADATA_UNAVAILABLE",
+        reasonCode: "MARKET_METADATA_UNAVAILABLE",
+        reason: `Market metadata is unavailable for ${symbol}; LPR cannot validate exchange trading rules.`,
       },
     })
     return toResult({
@@ -434,7 +599,8 @@ async function resolveLegacyPositionReducerRuntimeContext({
     return createRuntimeSkipResult({
       logger,
       symbol,
-      reason: "MARKET_PRICE_NOT_FRESH",
+      reasonCode: "MARKET_PRICE_NOT_FRESH",
+      reason: "No LPR decision was made because the current market price is missing or stale.",
       marketPrice,
     })
   }
@@ -443,7 +609,8 @@ async function resolveLegacyPositionReducerRuntimeContext({
     return createRuntimeSkipResult({
       logger,
       symbol,
-      reason: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED",
+      reasonCode: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED",
+      reason: `No LPR pair configuration exists for ${symbol}.`,
       marketPrice,
     })
   }
@@ -477,6 +644,46 @@ function normalizeRuntimeTransitionResult({ result }) {
   return toResult({ data: result })
 }
 
+function resolveRuntimeTransitionReasonCode({ decision, result } = {}) {
+  if (decision?.reasonCode) {
+    return decision.reasonCode
+  }
+  return result?.data?.reasonCode ?? null
+}
+
+function resolveRuntimeTransitionReason({ decision, result } = {}) {
+  if (decision?.explanation) {
+    return decision.explanation
+  }
+  if (decision?.reason) {
+    return decision.reason
+  }
+  if (result?.data?.reason) {
+    return result.data.reason
+  }
+  if (result?.errors?.[0]?.message) {
+    return result.errors[0].message
+  }
+  return "The LPR transition returned without a human-readable decision reason."
+}
+
+function createRuntimeTransitionResultDiagnostic({ symbol, result } = {}) {
+  const decision = result?.data?.decision
+  return {
+    message: "LPR_ORDER_TRACE runtime.transition.result",
+    symbol,
+    reasonCode: resolveRuntimeTransitionReasonCode({
+      decision,
+      result,
+    }),
+    reason: resolveRuntimeTransitionReason({
+      decision,
+      result,
+    }),
+    result,
+  }
+}
+
 async function evaluateResolvedRuntimeTransition({ input, context, evaluateTransition, logger }) {
   const { symbol, marketPrice, pairConfig, marketMetadata } = context
   traceLprOrder({
@@ -484,6 +691,7 @@ async function evaluateResolvedRuntimeTransition({ input, context, evaluateTrans
     event: {
       message: "LPR_ORDER_TRACE runtime.transition.invoke",
       symbol,
+      reason: "A fresh market-price event triggered LPR evaluation for this market.",
       marketPrice: marketPrice.price,
       marketId: marketMetadata.market?.id,
     },
@@ -497,11 +705,10 @@ async function evaluateResolvedRuntimeTransition({ input, context, evaluateTrans
   })
   traceLprOrder({
     logger,
-    event: {
-      message: "LPR_ORDER_TRACE runtime.transition.result",
+    event: createRuntimeTransitionResultDiagnostic({
       symbol,
       result,
-    },
+    }),
   })
   return normalizeRuntimeTransitionResult({ result })
 }

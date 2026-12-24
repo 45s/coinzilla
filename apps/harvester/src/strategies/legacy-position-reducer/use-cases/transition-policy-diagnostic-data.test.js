@@ -138,8 +138,10 @@ test("retains broker rejection reason, order identity and module-specific error 
     },
   })
 
-  assert.equal(diagnostic.reason, "BROKER_REJECTED",
-    "The submission trace must preserve the exact broker outcome reason.")
+  assert.equal(diagnostic.reasonCode, "BROKER_REJECTED",
+    "The submission trace must preserve the stable broker outcome code.")
+  assert.equal(diagnostic.reason, "Broker rejected the order",
+    "The submission trace must preserve the human-readable broker outcome reason.")
   assert.equal(diagnostic.order.brokerOrderId, "exchange-1",
     "The submission trace must preserve the canonical broker order identity.")
   assert.equal(diagnostic.failure.code, "HARVESTER_LPR_ORDER_SUBMISSION_FAILED",
@@ -329,7 +331,7 @@ test("resolves authorization success, denial and exact failure reason precedence
         reasonCode: "SECOND",
       },
     },
-  }), "FIRST")
+  }), "SECOND")
   assert.equal(getAuthorizationReasonCode({
     authorization: { errors: [{ code: "FALLBACK" }] },
   }), "FALLBACK")

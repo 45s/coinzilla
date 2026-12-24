@@ -70,11 +70,16 @@ authorization/submission outcomes, and stable reason codes and safe error/cause/
 the sanitizer. This remains diagnostic
 only: no safety gate, authorization, strategy policy or exchange behavior is
 relaxed. Exact-head HSR, unit, coverage and required CI are the acceptance gates;
-no exchange mutations are authorized.
+no exchange mutations are authorized. The follow-up [PR #2262](https://github.com/45s/coinzilla/pull/2262)
+makes human-readable `REASON` mandatory across every strategy decision and
+decision-stage outcome, keeps `reasonCode` separate, and adds exact failed-gate
+explanations for LPR SELL and STOP/BUY admission diagnostics.
 
 ### P1 — strategy/market health and startup history diagnostics (issue #2202)
 
 [PR #2208](https://github.com/45s/coinzilla/pull/2208) adds a strategy-agnostic readiness projection for every configured executable strategy/market route, explicit account-versus-market scope, missing required Conservative market-snapshot records, event/evaluation counters and durations, no-action/skip reasons, and compact INFO status-transition logs. It also preserves skipped LPR evaluation evidence with market-event correlation. The startup history TypeError was traced to a production cursor adapter that exposed only three of the five methods required by the synchronizer; migration 6 and the complete cursor reconciliation contract are included. Existing best-effort progress writes and final durability boundaries from #2166/#2174 are preserved. Trading decisions, authorization, sizing, prices, accounting, recovery, safety and exchange operations are unchanged. The implementation branch is synchronized with `develop` at `150b2f8d5cb79173bcb004303af648ef086f59c9`; the merge commit preserves the PR changes and current `develop` changes. The exact final head must pass all required CI before this delivery is considered complete.
+
+The owner clarified on 2026-12-24 that a stable reason code alone is insufficient: every decision, including successful actions and NO_ACTION/WAIT/BLOCK/SKIP outcomes, must display a human-readable `REASON` derived from its actual predicates. [PR #2262](https://github.com/45s/coinzilla/pull/2262) extends the shared strategy-health projection and terminal presentation across Conservative CG, Aggressive CG and LPR, preserves bounded reasons through the diagnostic sanitizer, and reports every failed LPR SELL eligibility gate with actual state. It also exposes the durable STOP workflow's admission reason: a persisted STOP intentionally blocks new BUYs while permitting the recovery SELL path; a SELL fill does not clear the latch, which requires explicit operator resolution and a controlled restart. The PR is the active verification vehicle; no trading behavior or configuration is changed.
 
 ### P0 — LPR BUY-fill to recovery SELL evaluation (active 2026-12-14)
 

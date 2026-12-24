@@ -930,8 +930,11 @@ test("records the exact BUY submission deferral reason and market-event correlat
     "A safely deferred BUY must remain a handled result, not an evaluator failure.")
   assert.equal(submitCalls, 1,
     "The eligible BUY decision must reach the shared submission boundary.")
-  assert.equal(submissionTrace.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
-    "The exact final submission-gate reason must be present in the diagnostic.")
+  assert.equal(submissionTrace.reasonCode, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+    "The stable final submission-gate code must be present in the diagnostic.")
+  assert.equal(submissionTrace.reason,
+    "Order submission was deferred because an account-wide safety blocker is active.",
+    "The submission result must expose a human-readable REASON separately from its code.")
   assert.equal(submissionTrace.marketEventId, "market-event-42",
     "The submission decision must retain its originating market-event correlation.")
   assert.equal(submissionTrace.strategyId, "legacy-position-reducer",
@@ -1384,4 +1387,85 @@ test("wraps LPR SELL policy exceptions with a named error and original cause", a
   assert.equal(transitionError.failure.cause.message, cause.message)
   assert.ok(transitionError.failure.cause.stack,
     "The original SELL policy stack must remain available in the production trace.")
+})
+
+
+function createBlockedSellEligibilityState() {
+  return {
+    ...snapshot,
+    activeOrders: [
+      {
+        side: "SELL",
+        status: "OPEN",
+      },
+      {
+        side: "BUY",
+        status: "PARTIALLY_FILLED",
+        ownership: {
+          strategyId: "legacy-position-reducer",
+        },
+      },
+      {
+        side: "BUY",
+        status: "PARTIALLY_FILLED",
+        ownership: {
+          strategyId: "legacy-position-reducer",
+        },
+      },
+    ],
+    cycleState: {
+      ...cycleState,
+      status: "CLOSED",
+    },
+    recoveryPosition: {
+      ...recoveryPosition,
+      quantity: "0",
+    },
+    strategyStopped: true,
+    sellAdmissionBlocked: true,
+    marketPaused: true,
+    reconciliationComplete: false,
+  }
+}
+
+test("explains every failed SELL eligibility gate with its actual state", async () => {
+  const records = []
+  const evaluate = createEvaluator({
+    state: createBlockedSellEligibilityState(),
+    logger: { debug: (record) => records.push(record) },
+  })
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  const skipped = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_path.skipped")
+  assert.ok(skipped, "A failed SELL eligibility decision must be logged.")
+  assert.equal(skipped.reasonCode, "SELL_ELIGIBILITY_GATES_NOT_MET")
+  assert.deepEqual(skipped.failedGates, [
+    "BLOCKING_ACTIVE_ORDERS_ABSENT",
+    "AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY",
+    "CYCLE_ACCUMULATING",
+    "STRATEGY_RUNNING",
+    "SELL_ADMISSION_OPEN",
+    "MARKET_UNPAUSED",
+    "RECONCILIATION_COMPLETE",
+    "RECOVERY_INVENTORY_PRESENT",
+  ])
+  assert.match(skipped.reason, /8 eligibility gates failed/)
+  const gateFailures = records.filter((record) =>
+    record.message === "LPR_ORDER_TRACE sell_path.gate_failed")
+  assert.equal(gateFailures.length, 8)
+  const gateReason = (reasonCode) =>
+    gateFailures.find((record) => record.reasonCode === reasonCode).reason
+  assert.match(gateReason("BLOCKING_ACTIVE_ORDERS_ABSENT"), /active SELL order/)
+  assert.match(gateReason("AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY"), /2 partially filled recovery BUY orders/)
+  assert.match(gateReason("CYCLE_ACCUMULATING"), /cycle status is CLOSED/)
+  assert.match(gateReason("STRATEGY_RUNNING"), /strategyStopped is true/)
+  assert.match(gateReason("SELL_ADMISSION_OPEN"), /sellAdmissionBlocked is true/)
+  assert.match(gateReason("MARKET_UNPAUSED"), /marketPaused is true/)
+  assert.match(gateReason("RECONCILIATION_COMPLETE"), /reconciliationComplete is false/)
+  assert.match(gateReason("RECOVERY_INVENTORY_PRESENT"), /recovery inventory quantity is 0/)
 })

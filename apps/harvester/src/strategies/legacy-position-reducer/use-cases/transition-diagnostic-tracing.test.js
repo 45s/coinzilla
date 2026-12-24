@@ -63,6 +63,25 @@ const tracingSnapshot = {
   reconciliationComplete: true,
 }
 
+const eligibleBuyLifecycleDecision = Object.freeze({
+  outcome: "SUBMIT",
+  reasonCode: "ELIGIBLE",
+  explanation: "BUY is eligible because all LPR admission and inventory checks passed.",
+})
+
+function assertSubmissionReasonRecords(records) {
+  const authorizationOutput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE authorization.output")
+  const submissionInvoke = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE submission.invoke")
+  const submissionResult = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE submission.result")
+  assert.equal(authorizationOutput.reason, "Authorization denied")
+  assert.equal(submissionInvoke.reason, eligibleBuyLifecycleDecision.explanation)
+  assert.equal(submissionResult.reasonCode, "BROKER_REJECTED")
+  assert.equal(submissionResult.reason, "Broker rejected order")
+}
+
 test("logs the complete LPR BUY input and branch output", () => {
   const { logger, records } = createTraceLogger()
   traceBuyPolicyInput({
@@ -191,10 +210,7 @@ test("traces authorization and submission inputs and results", () => {
     logger,
     input: tracingBuyInput,
     action,
-    lifecycleDecision: {
-      outcome: "SUBMIT",
-      reasonCode: "ELIGIBLE",
-    },
+    lifecycleDecision: eligibleBuyLifecycleDecision,
   })
   traceAuthorizationOutput({
     logger,
@@ -204,11 +220,13 @@ test("traces authorization and submission inputs and results", () => {
       errors: [new Error("Authorization denied")],
       reasonCode: "DENIED",
     },
+    lifecycleDecision: eligibleBuyLifecycleDecision,
   })
   traceSubmissionInvoke({
     logger,
     input: tracingBuyInput,
     action,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
   })
   traceSubmissionResult({
     logger,
@@ -219,6 +237,7 @@ test("traces authorization and submission inputs and results", () => {
       errors: [new Error("Broker rejected order")],
       data: { reasonCode: "BROKER_REJECTED" },
     },
+    lifecycleDecision: eligibleBuyLifecycleDecision,
   })
 
   const messages = records.map((record) => record.message)
@@ -226,6 +245,7 @@ test("traces authorization and submission inputs and results", () => {
   assert.ok(messages.includes("LPR_ORDER_TRACE authorization.output"))
   assert.ok(messages.includes("LPR_ORDER_TRACE submission.invoke"))
   assert.ok(messages.includes("LPR_ORDER_TRACE submission.result"))
+  assertSubmissionReasonRecords(records)
 })
 
 test("traces the SELL policy output and selected SELL branch", () => {
@@ -268,6 +288,7 @@ test("traces the SELL policy output and selected SELL branch", () => {
   assert.equal(output.failure.cause.name, "TypeError")
   assert.equal(branch.branch, "ELIGIBLE_SELL")
   assert.equal(branch.reasonCode, "RECOVERY_SELL_ELIGIBLE")
+  assert.equal(branch.reason, "Profitable recovery SELL is eligible.")
 })
 
 test("traces full transition input and transition start facts", () => {
@@ -288,4 +309,121 @@ test("traces full transition input and transition start facts", () => {
   assert.equal(input.marketMetadata.marketId, "binance:ZROUSDT")
   assert.equal(input.marketPrice.price, "12.3")
   assert.equal(start.marketPrice.price, "12.3")
+})
+
+
+function traceAuthorizationAndSubmissionWithoutLogger(logger) {
+  const action = {
+    strategyId: "legacy-position-reducer",
+    side: "BUY",
+    purpose: "RECOVERY_BUY",
+    quantity: "5",
+    price: "12.2",
+    positionId: "position-1",
+    cycleId: "cycle-1",
+  }
+  const authorization = {
+    ok: false,
+    errors: [new Error("Authorization denied")],
+    reasonCode: "DENIED",
+  }
+  const submission = {
+    ok: false,
+    errors: [new Error("Broker rejected order")],
+    data: { reasonCode: "BROKER_REJECTED" },
+  }
+  traceAuthorizationInput({
+    logger,
+    input: tracingBuyInput,
+    action,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
+  })
+  traceAuthorizationOutput({
+    logger,
+    input: tracingBuyInput,
+    authorization,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
+  })
+  traceSubmissionInvoke({
+    logger,
+    input: tracingBuyInput,
+    action,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
+  })
+  traceSubmissionResult({
+    logger,
+    input: tracingBuyInput,
+    action,
+    submission,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
+  })
+}
+
+function tracePolicyRecordsWithoutLogger(logger) {
+  traceSellPolicyInput({
+    logger,
+    input: tracingBuyInput,
+    snapshot: tracingSnapshot,
+  })
+  traceSellPolicyOutput({
+    logger,
+    input: tracingBuyInput,
+    sellDecision: {
+      decision: {
+        outcome: "WAIT",
+        reasonCode: "RECOVERY_SELL_WAIT",
+        explanation: "Recovery SELL is waiting for a safe market state.",
+      },
+      action: {
+        side: "SELL",
+        purpose: "RECOVERY_SELL",
+        quantity: "2",
+        price: "13",
+      },
+    },
+  })
+  traceBuyPolicyInput({
+    logger,
+    input: tracingBuyInput,
+    snapshot: tracingSnapshot,
+  })
+  traceBuyPolicyOutput({
+    logger,
+    input: tracingBuyInput,
+    buyDecision: {
+      decision: eligibleBuyLifecycleDecision,
+      action: {
+        side: "BUY",
+        purpose: "RECOVERY_BUY",
+        quantity: "5",
+        price: "12.2",
+      },
+    },
+  })
+}
+
+function traceTransitionRecordsWithoutLogger(logger) {
+  traceTransitionInput({
+    logger,
+    input: tracingBuyInput,
+  })
+  traceTransitionStart({
+    logger,
+    input: tracingBuyInput,
+  })
+  traceTransitionError({
+    logger,
+    input: tracingBuyInput,
+    error: new Error("LPR transition failed."),
+  })
+}
+
+test("keeps optional LPR trace transport inert when logger or debug method is absent", () => {
+  for (const logger of [undefined, {}]) {
+    assert.doesNotThrow(() => {
+      traceAuthorizationAndSubmissionWithoutLogger(logger)
+      tracePolicyRecordsWithoutLogger(logger)
+      traceTransitionRecordsWithoutLogger(logger)
+    })
+  }
 })

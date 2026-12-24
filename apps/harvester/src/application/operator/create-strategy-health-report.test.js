@@ -11,6 +11,9 @@ function createMarketRecord({
   receivedCount,
   evaluationCount,
   reasonCode,
+  reason,
+  eventDeliveryReason,
+  evaluationReason,
   includeUnsafeDiagnostic = false,
 } = {}) {
   const record = {
@@ -20,17 +23,24 @@ function createMarketRecord({
       receivedCount,
       lastReceivedAt: receivedCount > 0 ? 49_999 : null,
       ...(receivedCount === 0 ? { reasonCode: "NO_MARKET_EVENT_RECEIVED" } : {}),
+      reason: eventDeliveryReason ?? (receivedCount === 0
+        ? "No market event has been received for this strategy and market."
+        : null),
     },
     evaluation: {
       status,
       count: evaluationCount,
       lastEvaluatedAt: evaluationCount > 0 ? 49_998 : null,
       ...(evaluationCount > 0 ? { durationMs: 2 } : {}),
+      reason: evaluationReason ?? (evaluationCount > 0
+        ? "The strategy evaluated its current market inputs."
+        : "Evaluation has not started because no market event has arrived."),
     },
     decision: {
       status,
       action: status === "IDLE" ? "NO_ACTION" : null,
       reasonCode,
+      reason,
     },
   }
   if (includeUnsafeDiagnostic) {
@@ -49,6 +59,7 @@ function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
     receivedCount: 12,
     evaluationCount: 4,
     reasonCode: "NO_EXECUTABLE_INTENT",
+    reason: "No BUY or SELL intent is currently eligible for this market.",
   })
   const waitingEth = createMarketRecord({
     symbol: "ETHUSDT",
@@ -56,6 +67,7 @@ function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
     receivedCount: 0,
     evaluationCount: 0,
     reasonCode: "EVALUATION_NOT_STARTED",
+    reason: "No decision is available because this strategy has not received a market event.",
   })
   const lprBtc = createMarketRecord({
     symbol: "BTCUSDT",
@@ -63,6 +75,9 @@ function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
     receivedCount: 8,
     evaluationCount: 2,
     reasonCode: "NO_REDUCIBLE_POSITION",
+    reason: includeUnsafeDiagnostic
+      ? "apiKey=must-not-appear"
+      : "No recovery inventory is eligible for a SELL.",
     includeUnsafeDiagnostic,
   })
   const aggressiveBtc = createMarketRecord({
@@ -71,6 +86,7 @@ function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
     receivedCount: 5,
     evaluationCount: 3,
     reasonCode: "GRID_NO_EXECUTABLE_BUY",
+    reason: "No grid BUY is eligible because the current grid state has no executable level.",
   })
   return {
     coinGrabber: [coinGrabberBtc, waitingEth],
@@ -172,8 +188,12 @@ test("includes every configured strategy and enabled market with explicit health
   }
   const [coinGrabberBtc, coinGrabberEth] = coinGrabber.markets
   assert.equal(coinGrabberBtc.status, "IDLE", "A successful no-action evaluation must be IDLE.")
-  assert.equal(coinGrabberBtc.decision.reasonCode, "NO_EXECUTABLE_INTENT", "The no-action reason must be visible.")
+  assert.equal(coinGrabberBtc.decision.reasonCode, "NO_EXECUTABLE_INTENT", "The no-action reason code must be visible.")
+  assert.equal(coinGrabberBtc.decision.reason, "No BUY or SELL intent is currently eligible for this market.")
+  assert.equal(lpr.markets[0].decision.reason, "No recovery inventory is eligible for a SELL.")
+  assert.equal(aggressive.markets[0].decision.reason, "No grid BUY is eligible because the current grid state has no executable level.")
   const [, lprEth] = lpr.markets
+  assert.equal(lprEth.eventDelivery.reason, "No market event has been received for this strategy and market.")
   assert.equal(lprEth.status, "WAITING", "A strategy-market route awaiting events must be WAITING.")
   assert.equal(aggressive.markets[0].status, "IDLE", "Aggressive no-action evaluations must use the same common health contract.")
   assert.equal(lprEth.eventDelivery.reasonCode, "NO_MARKET_EVENT_RECEIVED", "Waiting must explain the missing event.")
@@ -188,9 +208,18 @@ test("redacts unsafe strategy diagnostic values and freezes strategy health", ()
     "Strategy health must not copy arbitrary diagnostics or secret-bearing payloads.",
   )
   assert.equal(Object.isFrozen(report.strategies), true, "The strategy collection must be immutable.")
-  const [coinGrabber] = report.strategies
-  const [btc] = coinGrabber.markets
+  const lpr = report.strategies.find(({ strategyId }) =>
+    strategyId === "legacy-position-reducer")
+  const coinGrabber = report.strategies.find(({ strategyId }) =>
+    strategyId === "coin-grabber")
+  const [btc] = lpr.markets
+  const [coinGrabberBtc] = coinGrabber.markets
   assert.equal(Object.isFrozen(btc), true, "Each strategy-market health record must be immutable.")
+  assert.equal(coinGrabberBtc.decision.reason,
+    "No BUY or SELL intent is currently eligible for this market.",
+    "Safe human-readable decision reasons must survive the report allowlist.")
+  assert.equal(btc.decision.reason, null,
+    "Unsafe human-readable decision reasons must be redacted from strategy health.")
 })
 
 test("accounts for configured enabled markets missing from engine snapshots", () => {
@@ -243,6 +272,7 @@ test("preserves explicit READY, DEGRADED, DISABLED, FAILED and SKIPPED strategy 
             decision: {
               status: "READY",
               action: "BUY",
+              reason: "BUY is eligible because all strategy and exchange filters passed.",
             },
           },
         ],

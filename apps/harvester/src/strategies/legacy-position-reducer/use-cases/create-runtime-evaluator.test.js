@@ -81,7 +81,9 @@ function createRuntimeWorkflow({
         stopState: input.stopState,
         strategyStopped: input.strategyStopped,
         buyAdmissionBlocked: input.buyAdmissionBlocked,
+        buyAdmissionBlockedReason: input.buyAdmissionBlockedReason,
         sellAdmissionBlocked: input.sellAdmissionBlocked,
+        sellAdmissionBlockedReason: input.sellAdmissionBlockedReason,
         marketPaused: input.marketPaused,
         reconciliationComplete: input.reconciliationComplete,
         openOrdersReconciled: input.openOrdersReconciled,
@@ -115,7 +117,9 @@ function createRuntimeEvaluator({
   capture,
   stopStateOverride,
   buyAdmissionBlocked,
+  buyAdmissionBlockedReason,
   sellAdmissionBlocked,
+  sellAdmissionBlockedReason,
   isMarketPriceFresh,
   isStopping,
   hasBlockingOpenOrdersForSymbol,
@@ -144,7 +148,9 @@ function createRuntimeEvaluator({
     legacyPositionReducerStopWorkflow: {
       getState: () => stopStateOverride,
       isBuyAdmissionBlocked: () => buyAdmissionBlocked,
+      getBuyAdmissionBlockReason: () => buyAdmissionBlockedReason,
       isSellAdmissionBlocked: () => sellAdmissionBlocked,
+      getSellAdmissionBlockReason: () => sellAdmissionBlockedReason,
     },
     legacyPositionReducerPairs,
     getLegacyPositionReducerMarketMetadata,
@@ -179,7 +185,9 @@ function createRuntime({
   stateOverrides = {},
   stopStateOverride = stopState,
   buyAdmissionBlocked = false,
+  buyAdmissionBlockedReason = null,
   sellAdmissionBlocked = false,
+  sellAdmissionBlockedReason = null,
   isMarketPriceFresh = () => true,
   isStopping = () => false,
   hasBlockingOpenOrdersForSymbol = () => false,
@@ -202,7 +210,9 @@ function createRuntime({
     capture,
     stopStateOverride,
     buyAdmissionBlocked,
+    buyAdmissionBlockedReason,
     sellAdmissionBlocked,
+    sellAdmissionBlockedReason,
     isMarketPriceFresh,
     isStopping,
     hasBlockingOpenOrdersForSymbol,
@@ -509,9 +519,12 @@ test("does not submit when an owned active order is awaiting reconciliation", as
   assert.equal(snapshotInput.reconciliationComplete, false)
 })
 
-test("blocks new BUY admission while allowing the runtime to remain active for eligible SELLs", async () => {
+test("blocks new BUY admission while explaining the active STOP gate", async () => {
+  const records = []
   const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
     buyAdmissionBlocked: true,
+    buyAdmissionBlockedReason: "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.",
     stopStateOverride: Object.freeze({
       status: "CLEAR",
       decision: null,
@@ -530,6 +543,42 @@ test("blocks new BUY admission while allowing the runtime to remain active for e
     "A durable LPR STOP must leave the first recovery SELL independently eligible.")
   assert.equal(runtime.getBuyDecisionInput().strategyStopped, true,
     "The BUY policy must receive the admission gate without globally stopping the runtime.")
+  const snapshotTrace = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+  assert.equal(snapshotTrace.reasonCode, "BUY_ADMISSION_BLOCKED")
+  assert.equal(snapshotTrace.reason,
+    "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.")
+  assert.equal(snapshotTrace.readiness.buyAdmissionBlockedReason,
+    "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.",
+    "The runtime snapshot must explain why BUY admission is blocked.")
+})
+
+test("keeps an independent SELL blocker separate from the durable BUY STOP reason", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    buyAdmissionBlocked: true,
+    buyAdmissionBlockedReason: "The durable STOP blocks new BUY admission.",
+    sellAdmissionBlocked: true,
+    sellAdmissionBlockedReason: "SELL admission is blocked by unresolved owned-order reconciliation.",
+    stopStateOverride: Object.freeze({
+      status: "STOPPED",
+      decision: Object.freeze({
+        reasonCode: "OPERATOR_STOP",
+        explanation: "The operator STOP blocks new BUY spending.",
+      }),
+    }),
+  })
+
+  await runtime.evaluate(runtime.input)
+  const snapshotTrace = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+
+  assert.equal(snapshotTrace.readiness.buyAdmissionBlockedReason,
+    "The operator STOP blocks new BUY spending.")
+  assert.equal(snapshotTrace.readiness.sellAdmissionBlockedReason,
+    "SELL admission is blocked by unresolved owned-order reconciliation.",
+    "A durable BUY STOP must not hide the independent reason that SELL admission is blocked.")
 })
 
 test("skips evaluation when market price is missing or stale", async () => {
@@ -539,6 +588,9 @@ test("skips evaluation when market price is missing or stale", async () => {
   const staleResult = await staleRuntime.evaluate(staleRuntime.input)
   assert.equal(staleResult.ok, true)
   assert.equal(staleResult.data.skipped, true)
+  assert.equal(staleResult.data.reasonCode, "MARKET_PRICE_NOT_FRESH")
+  assert.equal(staleResult.data.reason,
+    "No LPR decision was made because the current market price is missing or stale.")
   assert.equal(staleRuntime.getSnapshotInput(), undefined)
 
   const missingPriceRuntime = createRuntime({
@@ -558,6 +610,8 @@ test("skips symbols without an enabled Legacy Position Reducer pair", async () =
 
   assert.equal(result.ok, true)
   assert.equal(result.data.skipped, true)
+  assert.equal(result.data.reasonCode, "RECOVERY_SELLER_PAIR_NOT_CONFIGURED")
+  assert.equal(result.data.reason, `No LPR pair configuration exists for ${symbol}.`)
   assert.equal(runtime.getSnapshotInput(), undefined)
 })
 

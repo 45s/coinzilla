@@ -3296,6 +3296,21 @@
           "path": "src/shared/bootstrap/create-harvester-order-event-context.test.js",
           "name": "wires terminal Legacy Position Reducer SELL reconciliation to the mixed ownership accounting workflow",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "fails closed when startup finds multiple unresolved LPR STOP blockers",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "rejects LPR STOP resolution when no durable blocker exists",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "returns an Operational State Store read exception when restoring LPR STOP",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -3520,6 +3535,36 @@
           "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
           "name": "uses the current market price for remaining lot quantity after confirmed proceeds meet its target",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "blocks malformed active grid SELL quantity facts instead of treating the lot as covered",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "blocks duplicate active grid SELL coverage for one originating BUY lot",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "blocks active grid SELL orders whose originating BUY lot is absent",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "explains ready Aggressive SELL plans separately from skipped occupied BUY levels",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "explains an Aggressive no-plan decision when all grid levels are occupied",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "explains an Aggressive no-plan decision when no grid budget remains",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -4956,7 +5001,7 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
-          "name": "blocks new BUY admission while allowing the runtime to remain active for eligible SELLs",
+          "name": "blocks new BUY admission while explaining the active STOP gate",
           "kind": "failure"
         },
         {
@@ -6012,13 +6057,24 @@
         "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
         "src/bootstrap/config/resolve-harvester-options.js",
-        "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js"
+        "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.js",
+        "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
         "DEBUG_LPR_SELL_ORDER is resolved at the Harvester bootstrap boundary; diagnostics remain disabled unless the value is exactly enabled.",
         "LPR diagnostics are observational only and retain bounded allowlisted facts; credentials, raw broker payloads and free-form error messages are excluded.",
-        "Missing loggers or diagnostic transport failures never alter strategy evaluation, order submission, accounting or reconciliation outcomes."
+        "Missing loggers or diagnostic transport failures never alter strategy evaluation, order submission, accounting or reconciliation outcomes.",
+        "Every LPR decision trace exposes a bounded human-readable reason separately from its stable reasonCode; failed eligibility gates identify each failed predicate and actual value.",
+        "Authorization, submission, skip, block and action records carry the originating decision explanation; free-form provider payloads and credential-bearing text remain excluded.",
+        "A durable LPR STOP explains the BUY admission block only; an independent SELL admission blocker retains its own reason."
       ],
       "tests": [
         {
@@ -6028,7 +6084,7 @@
         },
         {
           "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
-          "name": "bounds diagnostic arrays and rejects free-form reason text",
+          "name": "bounds diagnostic arrays and rejects unsafe reason text",
           "kind": "failure"
         },
         {
@@ -6075,6 +6131,66 @@
           "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.test.js",
           "name": "isolates trace logger transport failures",
           "kind": "failure"
+        },
+        {
+          "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
+          "name": "retains human-readable reasons for both BUY and SELL decisions without exposing unsafe text",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
+          "name": "explains every failed SELL eligibility gate with its actual state",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
+          "name": "traces authorization and submission inputs and results",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
+          "name": "blocks new BUY admission while explaining the active STOP gate",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "persists an LPR investment STOP before exposing the stopped state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "keeps LPR BUY and SELL admission blocked after durable STOP resolution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.test.js",
+          "name": "preserves human-readable admission reasons in the transition snapshot",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
+          "name": "keeps an independent SELL blocker separate from the durable BUY STOP reason",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
+          "name": "uses the fallback explanation for an unknown LPR route skip reason",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
+          "name": "explains deferred submission gates with and without a stable reason code",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
+          "name": "preserves a thrown LPR evaluation error and its nested cause in failure diagnostics",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
+          "name": "keeps optional LPR trace transport inert when logger or debug method is absent",
+          "kind": "failure"
         }
       ]
     },
@@ -6088,7 +6204,11 @@
         "src/bootstrap/readiness/startup-readiness-audit.js",
         "src/bootstrap/subscriptions/subscribe-to-market-data.js",
         "src/bootstrap/user-data/subscribe-to-user-data.js",
-        "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js"
+        "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy.js",
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js",
+        "src/application/events/lifecycle-event-dtos.js",
+        "src/use-cases/publish-strategy-decision.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -6097,7 +6217,9 @@
         "Account-wide open-order and safety readiness retain ACCOUNT scope and are reflected in effective market/strategy readiness without being mislabeled as market-local blockers.",
         "A completed no-action decision is IDLE with its stable reason code; waiting, skipped, blocked and failed evaluations remain distinguishable.",
         "Event and evaluation counters, durations and status-transition logs are observational only and cannot change trading decisions, authorization, submission, accounting, recovery or safety behavior.",
-        "Strategy health projections use allowlisted fields and never copy credentials, raw broker payloads or arbitrary diagnostic objects."
+        "Strategy health projections use allowlisted fields and never copy credentials, raw broker payloads or arbitrary diagnostic objects.",
+        "Every configured strategy decision, including successful actions and NO_ACTION, WAIT, BLOCK and SKIP outcomes, exposes a bounded human-readable reason separately from its stable reasonCode.",
+        "Strategy health reports and terminal summaries preserve the decision reason; terminal output labels it REASON and the explanation is derived from the evaluated strategy predicates."
       ],
       "tests": [
         {
@@ -6153,6 +6275,61 @@
         {
           "path": "src/bootstrap/start-harvester/readiness.test.js",
           "name": "includes LPR-only markets in startup readiness and applies their external-order policy",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "publishes a human-readable REASON for every executable strategy decision",
+          "kind": "integration"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "renders human-readable decision explanations under the visible REASON label",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
+          "name": "explains successful actions and no-action decisions with their actual eligibility reason",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "explains the actual blocker for every no-action aggressive decision",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "logs strategy reason changes even when status and reasonCode remain stable",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "renders a human-readable REASON for recovery SELL cancellation decisions",
+          "kind": "normal"
+        },
+        {
+          "path": "src/application/events/lifecycle-event-dtos.test.js",
+          "name": "strategy decision event retains reason and exact decision inputs",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js",
+          "name": "publishes actionable decisions and order submission facts around broker I/O",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "displays the human explanation while retaining the stable strategy reason code",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/publish-strategy-decision.test.js",
+          "name": "keeps residual notional distinct from a zero exchange-rounded candidate notional",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/publish-strategy-decision.test.js",
+          "name": "fails closed when recovery decision publication is still pending",
           "kind": "failure"
         }
       ]
@@ -6286,15 +6463,6 @@
         "lines": 95.49,
         "branches": 85.61,
         "functions": 97.06
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
       }
     },
     {
@@ -9011,6 +9179,15 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10145,6 +10322,15 @@
         "lines": 93.74,
         "branches": 88.54,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/publish-strategy-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {

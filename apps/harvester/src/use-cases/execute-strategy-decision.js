@@ -742,6 +742,9 @@ async function preparePendingSubmission({ context, candidate } = {}) {
       order: candidate.pendingOrder,
       ownership: candidate.ownership,
       reason: initialDeferral.reason,
+      reasonCode: /^[A-Z0-9_]{1,80}$/.test(initialDeferral.reason)
+        ? initialDeferral.reason
+        : null,
       details: initialDeferral.details,
     })
     return deferUnregisteredSubmission({
@@ -1114,6 +1117,9 @@ async function submitBrokerOrder({ context, candidate } = {}) {
       purpose: candidate.purpose,
       ownership: candidate.ownership,
       reason: gate.deferral.reason,
+      reasonCode: /^[A-Z0-9_]{1,80}$/.test(gate.deferral.reason)
+        ? gate.deferral.reason
+        : null,
       details: gate.deferral.details,
     })
     return deferAfterDurableSubmissionIntent({

@@ -1746,3 +1746,44 @@ test("classifies the incident 0.015 ZRO residual as quantity-step dust with expl
   assert.equal(completion.dust.quantity, "0.005")
   assert.equal(completion.freeQuantity, "0.015")
 })
+
+    
+test("explains successful actions and no-action decisions with their actual eligibility reason", () => {
+  const buyDecision = evaluateConservativeStrategy({
+    marketPrice,
+    pairConfig,
+    settings,
+    portfolio: new Portfolio(),
+    marketMetadata,
+  })
+  assert.match(buyDecision.reason, /BUY.*eligible/i,
+    "A successful standing BUY must explain why its strategy gates passed.")
+
+  const { portfolio, recoveryLedger } = makeBoughtState()
+  const sellDecision = evaluateConservativeStrategy({
+    marketPrice,
+    pairConfig,
+    settings,
+    portfolio,
+    recoveryLedger,
+    marketMetadata,
+    lastBuyPrice: "0.1",
+  })
+  assert.match(sellDecision.reason, /SELL.*eligible/i,
+    "A successful recovery SELL must explain why its strategy gates passed.")
+
+  const waitingDecision = evaluateConservativeStrategy({
+    marketPrice,
+    pairConfig,
+    settings,
+    portfolio: new Portfolio(),
+    marketMetadata,
+    activeOrders: [{
+      market,
+      side: "BUY",
+      status: "OPEN",
+    }],
+  })
+  assert.match(waitingDecision.reason, /active owned BUY order/i,
+    "A no-action decision must identify the active BUY that prevents duplication.")
+})

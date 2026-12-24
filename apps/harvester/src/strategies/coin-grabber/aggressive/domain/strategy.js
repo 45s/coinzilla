@@ -534,6 +534,68 @@ function createAggressiveModeDetails(modeState) {
   }
 }
 
+const AGGRESSIVE_BLOCKER_REASONS = Object.freeze({
+  AGGRESSIVE_MARKET_ID_REQUIRED: "the market identity is missing, so inventory basis cannot be scoped",
+  AGGRESSIVE_INVENTORY_BASIS_REQUIRED: "active Position inventory has no verified per-fill cost basis",
+  AGGRESSIVE_INVENTORY_BASIS_RECONCILIATION_REQUIRED: "the inventory-ledger quantity does not match the active Position quantity",
+  AGGRESSIVE_INVENTORY_EMPTY: "recovery planning has no positive active inventory",
+  AGGRESSIVE_RECOVERY_INVENTORY_EMPTY: "recovery planning has no positive active inventory",
+  AGGRESSIVE_SELL_PLAN_INPUTS_REQUIRED: "the SELL planner is missing market rules, fee inputs, or inventory-basis data",
+  AGGRESSIVE_GRID_SELL_ORDER_ALLOCATION_REQUIRED: "an active grid SELL has no originating inventory-lot identity",
+  AGGRESSIVE_GRID_SELL_COVERAGE_CONFLICT: "multiple active SELL orders claim the same inventory lot",
+  AGGRESSIVE_GRID_SELL_ORDER_ORIGINATING_LOT_MISSING: "an active grid SELL references a lot absent from the inventory-basis ledger",
+  AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED: "an active grid SELL does not cover its lot's required quantity and price",
+  AGGRESSIVE_GRID_STATE_REQUIRED: "the grid state is unavailable because gridAnchorPrice, reservedQuote, or occupiedLevels is missing",
+  AGGRESSIVE_GRID_CONFIGURATION_REQUIRED: "priceStepPercent, orderQuantity, or investment is missing from the grid configuration",
+  AGGRESSIVE_GRID_MARKET_RULES_REQUIRED: "the fee rate or normalized exchange market rules are unavailable",
+  AGGRESSIVE_GRID_RESERVATION_STATE_UNCERTAIN: "the grid reservation state is not authoritatively reconciled",
+  AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED: "active cost basis plus reserved quote exceeds the configured investment budget",
+  AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM: "configured BUY quantity rounds below the exchange minimum quantity",
+  AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED: "a recovery SELL plan exists but no recovery SELL execution route is implemented",
+  AGGRESSIVE_RECOVERY_PLAN_UNAVAILABLE: "the recovery SELL planner could not produce a valid plan",
+  AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED: "grid BUY plans exist but no grid BUY execution route is implemented",
+  AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION: "one or more per-lot grid SELL plans round to zero executable quantity",
+  AGGRESSIVE_RECOVERY_SELL_DUST_REQUIRES_COMPLETION: "the recovery SELL plan rounds to zero executable quantity",
+})
+
+function getAggressiveDecisionReason({ blockers, buyPlanState, sellPlanState } = {}) {
+  if (blockers.length > 0) {
+    return `No order was submitted because ${blockers.map((blocker) =>
+      `${blocker}: ${AGGRESSIVE_BLOCKER_REASONS[blocker] ?? "the strategy reported an unresolved blocker"}`).join("; ")}.`
+  }
+  const buyPlanCount = buyPlanState?.orders?.length ?? 0
+  const sellPlanCount = sellPlanState?.plans?.length ?? 0
+  const recoveryPlanReady = Boolean(sellPlanState?.recoveryPlan)
+  if (buyPlanCount + sellPlanCount > 0 || recoveryPlanReady) {
+    return "Order plans are ready because the applicable inventory, grid, budget, profitability and exchange-filter checks passed; this policy returns plans for controlled execution."
+  }
+  const skippedReasons = [...new Set((buyPlanState?.skippedLevels ?? []).map(({ reason }) => reason))]
+  const skippedDescriptions = skippedReasons.map((reason) => {
+    const descriptions = {
+      OCCUPIED: "all candidate grid levels already have owned BUY orders",
+      MIN_NOTIONAL: "the next grid level is below exchange minimum notional",
+      BUDGET_LIMIT: "remaining investment budget cannot cover the next grid level",
+    }
+    return descriptions[reason] ?? `grid planning skipped a level for ${reason}`
+  })
+  if (skippedDescriptions.length > 0) {
+    return `No BUY or SELL plan is eligible because ${skippedDescriptions.join("; ")} and no uncovered sellable inventory remains.`
+  }
+  return "No BUY or SELL plan is eligible because no uncovered grid level or sellable inventory is available at the current market state."
+}
+
+function getAggressiveDecisionReasonCode({ blockers, buyPlanState, sellPlanState } = {}) {
+  if (blockers.length > 0) {
+    return blockers[0]
+  }
+  if ((buyPlanState?.orders?.length ?? 0) > 0 ||
+      (sellPlanState?.plans?.length ?? 0) > 0 ||
+      Boolean(sellPlanState?.recoveryPlan)) {
+    return "ORDER_PLANS_READY"
+  }
+  return "NO_EXECUTABLE_INTENT"
+}
+
 function createAggressiveDecision({
   marketPrice,
   position,
@@ -547,7 +609,16 @@ function createAggressiveDecision({
     action: "NO_ACTION",
     strategy: "AGGRESSIVE",
     symbol: marketPrice.symbol,
-    reason: "Aggressive grid BUY and per-lot SELL plans are ready for controlled execution.",
+    reasonCode: getAggressiveDecisionReasonCode({
+      blockers,
+      buyPlanState,
+      sellPlanState,
+    }),
+    reason: getAggressiveDecisionReason({
+      blockers,
+      buyPlanState,
+      sellPlanState,
+    }),
     blockers,
     ...modeDetails,
     ...(buyPlanState

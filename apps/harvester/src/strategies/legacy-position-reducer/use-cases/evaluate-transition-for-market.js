@@ -19,6 +19,21 @@ function getLegacyPositionReducerEvaluationSkipReason({
   return null
 }
 
+export function getLegacyPositionReducerEvaluationSkipExplanation({ reasonCode, symbol } = {}) {
+  switch (reasonCode) {
+    case "TRANSITION_EVALUATOR_UNAVAILABLE":
+      return "No LPR transition evaluator is configured for this strategy route."
+    case "PAIR_NOT_CONFIGURED":
+      return `No LPR pair configuration exists for ${symbol}.`
+    case "PREFLIGHT_ONLY":
+      return "The process is in preflight-only mode; normal LPR evaluation is intentionally skipped."
+    case "SHUTDOWN_RECOVERY_ONLY":
+      return "The process is restricted to shutdown recovery; normal LPR evaluation is intentionally skipped."
+    default:
+      return `LPR evaluation was skipped because route prerequisite ${reasonCode} was not satisfied.`
+  }
+}
+
 function logLegacyPositionReducerEvaluationStarted({ logger, symbol, marketEventId } = {}) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE evaluation.started",
@@ -50,8 +65,91 @@ function getLegacyPositionReducerSubmittedOrderCount({ result } = {}) {
   return Array.isArray(submittedOrders) ? submittedOrders.length : 0
 }
 
+function isReasonCode(value) {
+  return typeof value === "string" && /^[A-Z0-9_]{1,80}$/.test(value)
+}
+
 function getLegacyPositionReducerEvaluationReasonCode({ result, decision } = {}) {
-  return result.data?.reason ?? result.data?.reasonCode ?? decision?.reasonCode
+  return [
+    result.data?.reasonCode,
+    result.data?.reason,
+    decision?.reasonCode,
+  ].find(isReasonCode)
+}
+
+const LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS = Object.freeze({
+  NO_REDUCIBLE_POSITION: "No recovery Position inventory is available for a SELL.",
+  ACCOUNT_SAFETY_BLOCKER_ACTIVE: "Order submission was deferred because an account-wide safety blocker is active.",
+  RECONCILIATION_INCOMPLETE: "LPR action was deferred because order reconciliation is incomplete.",
+  STRATEGY_STOPPED: "LPR BUY admission is blocked because the durable STOP state is active.",
+  MARKET_PAUSED: "LPR action was deferred because the market is paused.",
+  BUY_EXCHANGE_FILTER_REJECTED: "The configured BUY does not satisfy the exchange trading filters.",
+  INVESTMENT_LIMIT_REACHED: "The configured BUY would exceed the configured investment limit.",
+  WAIT_FOR_EXISTING_RS_BUY: "An owned recovery BUY is already active; duplicate BUY creation is blocked.",
+  WAIT_FOR_EXISTING_RS_SELL: "An owned recovery SELL is still active; the next BUY must wait for terminal reconciliation.",
+  CYCLE_UNRESOLVED: "The recovery cycle is unresolved; a new BUY is blocked until the current cycle completes.",
+  CYCLE_CLOSED: "The recovery cycle is closed; a new SELL is not eligible until a BUY fill opens a cycle.",
+  BROKER_REJECTED: "The broker rejected the order submission.",
+  AUTHORIZATION_DENIED: "The final submission authorization gate denied the action.",
+})
+
+function isHumanReasonText(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 512 &&
+    /\s/.test(value) &&
+    !isReasonCode(value)
+}
+
+function getExplicitLegacyPositionReducerReason({ result, decision } = {}) {
+  const candidates = [
+    decision?.explanation,
+    decision?.reason,
+    result.data?.explanation,
+    result.data?.reasonText,
+    isReasonCode(result.data?.reason) ? null : result.data?.reason,
+  ]
+  return candidates.find(isHumanReasonText) ?? null
+}
+
+function resolveLegacyPositionReducerFallbackReason({ result, reasonCode, outcome } = {}) {
+  if (LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS[reasonCode]) {
+    return LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS[reasonCode]
+  }
+  if (outcome === "BROKER_REJECTED" || result.data?.rejected === true) {
+    return "The broker rejected the order submission."
+  }
+  if (outcome === "AUTHORIZATION_DENIED" || result.data?.allowed === false) {
+    return "The final submission authorization gate denied the action."
+  }
+  if (result.data?.deferred === true) {
+    return reasonCode
+      ? `Order submission was deferred because gate ${reasonCode} rejected the action.`
+      : "Order submission was deferred by a final execution gate."
+  }
+  if (reasonCode) {
+    return `LPR decision was not executed because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+  }
+  return "LPR transition completed without a human-readable policy explanation."
+}
+
+function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } = {}) {
+  const explicitReason = getExplicitLegacyPositionReducerReason({
+    result,
+    decision,
+  })
+  if (explicitReason) {
+    return explicitReason
+  }
+  const reasonCode = getLegacyPositionReducerEvaluationReasonCode({
+    result,
+    decision,
+  })
+  return resolveLegacyPositionReducerFallbackReason({
+    result,
+    reasonCode,
+    outcome,
+  })
 }
 
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {
@@ -70,6 +168,11 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
     reasonCode: getLegacyPositionReducerEvaluationReasonCode({
       result,
       decision,
+    }),
+    reason: getLegacyPositionReducerEvaluationReason({
+      result,
+      decision,
+      outcome,
     }),
     side: decision?.side,
     purpose: decision?.purpose,
@@ -105,6 +208,7 @@ function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error, marke
     symbol,
     marketEventId,
     reasonCode: error?.code ?? error?.name ?? "EVALUATION_FAILED",
+    reason: error?.message ?? "LPR evaluation failed without an error message.",
     error: {
       name: error?.name,
       code: error?.code,
@@ -209,6 +313,10 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
       marketEventId,
       outcome: "SKIPPED",
       reasonCode: skipReason,
+      reason: getLegacyPositionReducerEvaluationSkipExplanation({
+        reasonCode: skipReason,
+        symbol,
+      }),
     })
     return conservativeResult
   }

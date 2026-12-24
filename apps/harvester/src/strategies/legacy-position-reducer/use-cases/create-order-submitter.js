@@ -889,7 +889,7 @@ async function resolveSubmissionAction({
     status: "DEFERRED",
     reasonCode: priceResolution.reasonCode,
     decision: "WAIT",
-    reason: priceResolution.reasonCode,
+    reason: priceResolution.explanation,
     profitabilityFloor,
     price: profitabilityFloor,
     minPrice: priceResolution.bounds?.minPrice ?? null,

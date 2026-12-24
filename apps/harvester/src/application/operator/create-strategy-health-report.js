@@ -40,6 +40,7 @@ const LIFECYCLE_STATUSES = new Set([
 
 const SAFE_IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/
 const SAFE_REASON_CODE = /^[A-Z0-9_]{1,80}$/
+const SAFE_REASON_TEXT = /^[A-Za-z0-9][A-Za-z0-9 _.,:;'()/%+=-]{0,511}$/
 
 function safeIdentifier(value) {
   return typeof value === "string" && SAFE_IDENTIFIER.test(value) ? value : null
@@ -47,6 +48,15 @@ function safeIdentifier(value) {
 
 function safeReasonCode(value) {
   return typeof value === "string" && SAFE_REASON_CODE.test(value) ? value : null
+}
+
+function safeReasonText(value) {
+  return typeof value === "string" &&
+    SAFE_REASON_TEXT.test(value) &&
+    /\s/.test(value) &&
+    !/(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?:\/\/|mongodb(?:\+srv)?:\/\//i.test(value)
+    ? value
+    : null
 }
 
 function safeCount(value) {
@@ -75,6 +85,7 @@ function createAccountReadiness(accountReadiness) {
 allowed: STRATEGY_HEALTH_STATUSES,
 fallback: "WAITING" }),
     blocksTrading: accountReadiness.blocksTrading === true,
+    reason: safeReasonText(accountReadiness.reason),
     blockers: Array.isArray(accountReadiness.blockers)
       ? accountReadiness.blockers.map(safeReasonCode).filter(Boolean)
       : [],
@@ -95,6 +106,7 @@ function createEventDelivery(eventDelivery = {}) {
     receivedCount,
     lastReceivedAt: safeTimestamp(eventDelivery.lastReceivedAt),
     reasonCode: safeReasonCode(eventDelivery.reasonCode),
+    reason: safeReasonText(eventDelivery.reason),
   }
 }
 
@@ -107,6 +119,7 @@ fallback: "WAITING" }),
     lastEvaluatedAt: safeTimestamp(evaluation.lastEvaluatedAt),
     durationMs: safeDuration(evaluation.durationMs),
     reasonCode: safeReasonCode(evaluation.reasonCode),
+    reason: safeReasonText(evaluation.reason),
     errorCode: safeReasonCode(evaluation.errorCode),
   }
 }
@@ -118,6 +131,7 @@ allowed: STRATEGY_HEALTH_STATUSES,
 fallback: "WAITING" }),
     action: safeIdentifier(decision.action),
     reasonCode: safeReasonCode(decision.reasonCode),
+    reason: safeReasonText(decision.reason),
     evaluationId: safeIdentifier(decision.evaluationId),
     marketEventId: safeIdentifier(decision.marketEventId),
     decisionId: safeIdentifier(decision.decisionId),
@@ -130,6 +144,7 @@ function createLifecycleStage({ stage = {}, fallbackStatus = "NOT_REPORTED" } = 
 allowed: LIFECYCLE_STATUSES,
 fallback: fallbackStatus }),
     reasonCode: safeReasonCode(stage.reasonCode),
+    reason: safeReasonText(stage.reason),
     id: safeIdentifier(stage.id),
     clientOrderId: safeIdentifier(stage.clientOrderId),
     brokerOrderId: safeIdentifier(stage.brokerOrderId),
@@ -175,6 +190,7 @@ fallback: "NOT_REPORTED" }),
     lastPersistedAt: safeTimestamp(accounting.lastPersistedAt),
     executionId: safeIdentifier(accounting.executionId),
     reasonCode: safeReasonCode(accounting.reasonCode),
+    reason: safeReasonText(accounting.reason),
   }
 }
 
