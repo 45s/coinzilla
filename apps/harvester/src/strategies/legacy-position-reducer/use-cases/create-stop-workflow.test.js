@@ -165,6 +165,8 @@ test("persists an LPR investment STOP before exposing the stopped state", async 
   assert.equal(result.data.durable, true)
   assert.equal(workflow.getStopState().status, "STOPPED")
   assert.equal(workflow.isBuyAdmissionBlocked(), true)
+  assert.equal(workflow.getBuyAdmissionBlockReason(), "The LPR BUY acknowledgement timed out")
+  assert.equal(workflow.getSellAdmissionBlockReason(), null)
   assert.equal(workflow.isSellAdmissionBlocked(), false,
     "A durably persisted LPR STOP blocks BUY admission but leaves the first SELL gate available.")
   assert.equal(workflow.getBlockerId(), result.data.blockerId)
@@ -223,6 +225,8 @@ test("restores a persisted LPR STOP and does not append a duplicate blocker", as
   assert.equal(restored.ok, true)
   assert.equal(restored.data.getStopState().status, "STOPPED")
   assert.equal(restored.data.isBuyAdmissionBlocked(), true)
+  assert.equal(restored.data.getBuyAdmissionBlockReason(),
+    "A persisted Legacy Position Reducer safety blocker requires reconciliation and operator review.")
   assert.equal(restored.data.isSellAdmissionBlocked(), false,
     "A restored durable STOP must leave the first recovery SELL independently eligible.")
   assert.equal(restored.data.getBlockerId(), first.data.blockerId)
@@ -247,6 +251,10 @@ test("clears LPR STOP only after explicit operator evidence is durably recorded"
   assert.equal(workflow.getStopState().status, "CLEAR")
   assert.equal(workflow.isBuyAdmissionBlocked(), true)
   assert.equal(workflow.isSellAdmissionBlocked(), true)
+  assert.equal(workflow.getBuyAdmissionBlockReason(),
+    "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.")
+  assert.equal(workflow.getSellAdmissionBlockReason(),
+    "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.")
   assert.equal(workflow.requiresControlledRestart(), true)
   assert.equal(workflow.getBlockerId(), null)
   assert.equal(
@@ -558,7 +566,9 @@ test("starts a fresh LPR STOP state without reading previous-session STOP facts 
     "A fresh process with process-restart recovery disabled must not inspect prior-session LPR STOP facts.")
   assert.equal(created.data.getStopState().status, "CLEAR")
   assert.equal(created.data.isBuyAdmissionBlocked(), false)
+  assert.equal(created.data.getBuyAdmissionBlockReason(), null)
   assert.equal(created.data.isSellAdmissionBlocked(), false)
+  assert.equal(created.data.getSellAdmissionBlockReason(), null)
 
   const currentSessionStop = await created.data.latch({
     explanation: "A safety failure occurred in the current LPR process session",
@@ -568,5 +578,7 @@ test("starts a fresh LPR STOP state without reading previous-session STOP facts 
   assert.equal(created.data.getStopState().status, "STOPPED")
   assert.equal(created.data.isBuyAdmissionBlocked(), true,
     "Ignoring prior-session state must not disable STOP protection raised during this process session.")
+  assert.equal(created.data.getBuyAdmissionBlockReason(),
+    "A safety failure occurred in the current LPR process session.")
   assert.equal(created.data.isSellAdmissionBlocked(), false)
 })
