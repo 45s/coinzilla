@@ -6385,15 +6385,6 @@
       }
     },
     {
-      "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
       "path": "src/application/operator/create-harvester-readiness-report.js",
       "baseline": {
         "lines": 96.82,
@@ -9107,6 +9098,15 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10241,6 +10241,15 @@
         "lines": 93.74,
         "branches": 88.54,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/publish-strategy-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
