@@ -170,3 +170,27 @@ test("keeps the shared console presentation domain-neutral for Ledger accounting
     errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
   }, "Shared infrastructure may preserve generic structured fields but must not interpret Ledger execution or accounting facts.")
 })
+
+
+test("renders human-readable decision explanations under the visible REASON label", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "info",
+    method: "info",
+    data: {
+      message: "Harvester strategy market status changed",
+      strategyId: "legacy-position-reducer",
+      symbol: "ADAUSDT",
+      status: "BLOCKED",
+      reasonCode: "STRATEGY_STOPPED",
+      reason: "BUY is blocked because the durable STOP gate remains active.",
+    },
+  })
+
+  assert.equal(
+    record.summary.details.REASON,
+    "BUY is blocked because the durable STOP gate remains active.",
+  )
+  assert.equal(Object.hasOwn(record.summary.details, "reason"), false,
+    "Terminal output must use the explicit REASON label.")
+})
