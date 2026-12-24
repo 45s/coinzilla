@@ -15,6 +15,83 @@ import {
 } from "./transition-policy-diagnostic-data.js"
 import { createTransitionInputDiagnostic } from "./transition-snapshot-diagnostic-data.js"
 
+function createPolicyTraceContext({ input, stage }) {
+  return {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    stage,
+    symbol: input.symbol,
+    marketEventId: input.marketEventId ?? null,
+  }
+}
+
+function createSellPolicyOutputRecord({ input, sellDecision, branch }) {
+  return {
+    message: "LPR_ORDER_TRACE sell_decision.output",
+    ...createPolicyTraceContext({ input, stage: "SELL_POLICY_OUTPUT" }),
+    sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
+    failure: createPolicyFailureDiagnostic({ failure: sellDecision.failure }),
+    stopState: sellDecision.stopState,
+    stopDecision: createPolicyDecisionDiagnostic({
+      decision: sellDecision.stopDecision,
+    }),
+    orderIntent: createOrderIntentDiagnostic({
+      orderIntent: sellDecision.orderIntent,
+    }),
+    action: createOrderActionDiagnostic({
+      action: sellDecision.action,
+    }),
+    plan: sellDecision.orderIntent?.plan,
+    branch,
+  }
+}
+
+function createSellPolicyBranchRecord({ input, sellDecision, branch }) {
+  const decision = sellDecision.decision ?? {}
+  return {
+    message: "LPR_ORDER_TRACE sell_decision.branch",
+    ...createPolicyTraceContext({ input, stage: "SELL_POLICY_BRANCH" }),
+    branch,
+    outcome: decision.outcome ?? null,
+    reasonCode: decision.reasonCode ?? null,
+    reason: decision.explanation ?? decision.reason ?? null,
+    explanation: decision.explanation ?? null,
+  }
+}
+
+function createBuyPolicyOutputRecord({ input, buyDecision, branch }) {
+  return {
+    message: "LPR_ORDER_TRACE buy_decision.output",
+    ...createPolicyTraceContext({ input, stage: "BUY_POLICY_OUTPUT" }),
+    buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
+    stopState: buyDecision.stopState,
+    stopDecision: createPolicyDecisionDiagnostic({
+      decision: buyDecision.stopDecision,
+    }),
+    orderIntent: createOrderIntentDiagnostic({
+      orderIntent: buyDecision.orderIntent,
+    }),
+    action: createOrderActionDiagnostic({
+      action: buyDecision.action,
+    }),
+    buyDisposition: buyDecision.buyDisposition,
+    failure: createPolicyFailureDiagnostic({ failure: buyDecision.failure }),
+    branch,
+  }
+}
+
+function createBuyPolicyBranchRecord({ input, buyDecision, branch }) {
+  const decision = buyDecision.decision ?? {}
+  return {
+    message: "LPR_ORDER_TRACE buy_decision.branch",
+    ...createPolicyTraceContext({ input, stage: "BUY_POLICY_BRANCH" }),
+    branch,
+    outcome: decision.outcome ?? null,
+    reasonCode: decision.reasonCode ?? null,
+    reason: decision.explanation ?? decision.reason ?? null,
+    explanation: decision.explanation ?? null,
+  }
+}
+
 export function traceAuthorizationInput({
     logger,
     input,
@@ -25,7 +102,9 @@ export function traceAuthorizationInput({
     message: "LPR_ORDER_TRACE authorization.input",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
-    lifecycleDecision: createPolicyDecisionDiagnostic({ decision: { decision: lifecycleDecision } }),
+    lifecycleDecision: createPolicyDecisionDiagnostic({
+      decision: { decision: lifecycleDecision },
+    }),
   })
 }
 
@@ -35,11 +114,15 @@ export function traceAuthorizationOutput({
     authorization,
     lifecycleDecision,
   }) {
+  const diagnostic = createAuthorizationDiagnostic({
+    authorization,
+    lifecycleDecision,
+  })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE authorization.output",
     symbol: input.symbol,
-    authorizationSummary: createAuthorizationDiagnostic({ authorization, lifecycleDecision }),
-    reason: createAuthorizationDiagnostic({ authorization, lifecycleDecision }).reason,
+    authorizationSummary: diagnostic,
+    reason: diagnostic.reason,
     errorCodes: createDiagnosticErrorCodes({
       errors: authorization?.errors,
     }),
@@ -100,44 +183,17 @@ export function traceSellPolicyInput({ logger, input, snapshot }) {
 }
 
 export function traceSellPolicyOutput({ logger, input, sellDecision }) {
-  const branch = getSellDecisionBranch({
+  const branch = getSellDecisionBranch({ sellDecision })
+  logger?.debug?.(createSellPolicyOutputRecord({
+    input,
     sellDecision,
-  })
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE sell_decision.output",
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    stage: "SELL_POLICY_OUTPUT",
-    symbol: input.symbol,
-    marketEventId: input.marketEventId ?? null,
-    sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
-    failure: createPolicyFailureDiagnostic({
-      failure: sellDecision.failure,
-    }),
-    stopState: sellDecision.stopState,
-    stopDecision: createPolicyDecisionDiagnostic({
-      decision: sellDecision.stopDecision,
-    }),
-    orderIntent: createOrderIntentDiagnostic({
-      orderIntent: sellDecision.orderIntent,
-    }),
-    action: createOrderActionDiagnostic({
-      action: sellDecision.action,
-    }),
-    plan: sellDecision.orderIntent?.plan,
     branch,
-  })
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE sell_decision.branch",
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    stage: "SELL_POLICY_BRANCH",
-    symbol: input.symbol,
-    marketEventId: input.marketEventId ?? null,
+  }))
+  logger?.debug?.(createSellPolicyBranchRecord({
+    input,
+    sellDecision,
     branch,
-    outcome: sellDecision.decision?.outcome ?? null,
-    reasonCode: sellDecision.decision?.reasonCode ?? null,
-    reason: sellDecision.decision?.explanation ?? sellDecision.decision?.reason ?? null,
-    explanation: sellDecision.decision?.explanation ?? null,
-  })
+  }))
   return branch
 }
 
@@ -157,44 +213,17 @@ export function traceBuyPolicyInput({ logger, input, snapshot }) {
 }
 
 export function traceBuyPolicyOutput({ logger, input, buyDecision }) {
-  const branch = getBuyDecisionBranch({
+  const branch = getBuyDecisionBranch({ buyDecision })
+  logger?.debug?.(createBuyPolicyOutputRecord({
+    input,
     buyDecision,
-  })
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_decision.output",
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    stage: "BUY_POLICY_OUTPUT",
-    symbol: input.symbol,
-    marketEventId: input.marketEventId ?? null,
-    buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
-    stopState: buyDecision.stopState,
-    stopDecision: createPolicyDecisionDiagnostic({
-      decision: buyDecision.stopDecision,
-    }),
-    orderIntent: createOrderIntentDiagnostic({
-      orderIntent: buyDecision.orderIntent,
-    }),
-    action: createOrderActionDiagnostic({
-      action: buyDecision.action,
-    }),
-    buyDisposition: buyDecision.buyDisposition,
-    failure: createPolicyFailureDiagnostic({
-      failure: buyDecision.failure,
-    }),
     branch,
-  })
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_decision.branch",
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    stage: "BUY_POLICY_BRANCH",
-    symbol: input.symbol,
-    marketEventId: input.marketEventId ?? null,
+  }))
+  logger?.debug?.(createBuyPolicyBranchRecord({
+    input,
+    buyDecision,
     branch,
-    outcome: buyDecision.decision?.outcome ?? null,
-    reasonCode: buyDecision.decision?.reasonCode ?? null,
-    reason: buyDecision.decision?.explanation ?? buyDecision.decision?.reason ?? null,
-    explanation: buyDecision.decision?.explanation ?? null,
-  })
+  }))
   return branch
 }
 
