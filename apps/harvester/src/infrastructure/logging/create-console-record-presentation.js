@@ -208,8 +208,8 @@ function summarizeRecoverySellCancellation({ data, message } = {}) {
     reason = explanation
   }
   const details = {}
-  if (typeof stableReasonCode === "string") {
-    details.reasonCode = stableReasonCode
+  if (reasonCode) {
+    details.reasonCode = reasonCode
   }
   return {
     message: `recovery SELL cancellation requested: ${data.symbol}`,
@@ -298,6 +298,9 @@ function summarizeStandardConsoleData({ data, message } = {}) {
         return [key, value]
       }),
   )
+  if (typeof data.reason === "string" && /^[A-Z0-9_]{1,80}$/.test(data.reason)) {
+    details.reason = data.reason
+  }
   return {
     message,
     details: addVisibleReason({

@@ -457,7 +457,7 @@ REASON=No recovery Position inventory is eligible for a SELL.
 reasonCode=NO_REDUCIBLE_POSITION accountScope=BLOCKED
 ```
 
-These projections and counters are observational only. They must not authorize, suppress, retry, resize, price or otherwise change a trading action. Raw broker payloads, credentials and arbitrary diagnostic objects are not copied into strategy-health records. Reasons are length-bounded and allowlisted; credentials, signatures, raw provider payloads and unrestricted error bodies are rejected rather than copied.
+These projections and counters are observational only. They must not authorize, suppress, retry, resize, price or otherwise change a trading action. Raw broker payloads, credentials and arbitrary diagnostic objects are not copied into strategy-health records. Reasons are length-bounded and allowlisted; stable reason-code tokens remain separate from human-readable `REASON` text. Bounded malformed numeric tokens are retained only in sanitized diagnostic records so fail-closed input validation remains diagnosable. Credentials, signatures, raw provider payloads and unrestricted error bodies are rejected rather than copied.
 
 ## Startup account-history synchronization
 

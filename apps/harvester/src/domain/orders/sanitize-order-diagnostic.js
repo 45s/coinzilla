@@ -220,14 +220,16 @@ function safeStringValue({ key, value, allowInvalidDecimal = false }) {
 }
 
 function isSafeDiagnosticText(value) {
-  return typeof value === "string" &&
+  const boundedSafeText = typeof value === "string" &&
     value.length > 0 &&
     value.length <= MAX_TEXT_LENGTH &&
-    /\s/.test(value) &&
-    /^[A-Za-z0-9 _.,:;'"()/-]+$/.test(value) &&
-    !/(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?:\/\/|mongodb(?:\+srv)?:\/\//i.test(value)
+    (isSafeToken(value) || (
+      /\\s/.test(value) &&
+      /^[A-Za-z0-9 _.,:;'"()/-]+$/.test(value)
+    ))
+  return boundedSafeText &&
+    !/(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\\s*[:=]\\s*\\S+|https?:\\/\\/|mongodb(?:\\+srv)?:\\/\\//i.test(value)
 }
-
 function isSafeDiagnosticStack(value) {
   return typeof value === "string" &&
     value.length > 0 &&
