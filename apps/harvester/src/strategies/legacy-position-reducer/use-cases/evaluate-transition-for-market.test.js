@@ -535,7 +535,10 @@ nodeTest("preserves a thrown LPR evaluation error and its nested cause in failur
       },
     },
     options: { symbol: "ADAUSDT" },
-    conservativeResult: { ok: true, data: {} },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
   })
 
   assert.equal(result.ok, false)
