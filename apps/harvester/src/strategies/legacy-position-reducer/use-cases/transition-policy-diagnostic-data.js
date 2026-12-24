@@ -174,7 +174,9 @@ export function createAuthorizationDiagnostic({ authorization, lifecycleDecision
     reasonCode: getAuthorizationReasonCode({ authorization }),
     reason: authorization?.data?.explanation ??
       authorization?.data?.reasonText ??
-      (isReasonCode(authorization?.data?.reason) ? null : authorization?.data?.reason) ??
+      (isReasonCode(authorization?.data?.reason)
+        ? `Authorization was denied because ${describeDecisionReasonCode(authorization.data.reason)}.`
+        : authorization?.data?.reason) ??
       errorMessage ??
       lifecycleDecision?.explanation ??
       (allowed
@@ -219,7 +221,9 @@ export function createSubmissionDiagnostic({ submission, lifecycleDecision } = {
     reasonCode: getSubmissionReasonCode({ submission }),
     reason: data.explanation ??
       data.reasonText ??
-      (isReasonCode(data.reason) ? null : data.reason) ??
+      (isReasonCode(data.reason)
+        ? `Order submission was deferred because ${describeDecisionReasonCode(data.reason)}.`
+        : data.reason) ??
       error?.message ??
       lifecycleDecision?.explanation ??
       (submitted
@@ -247,6 +251,22 @@ export function getAuthorizationFailure({ authorization }) {
 
 function isReasonCode(value) {
   return typeof value === "string" && /^[A-Z0-9_]{1,80}$/.test(value)
+}
+
+function describeDecisionReasonCode(reasonCode) {
+  const descriptions = {
+    ACCOUNT_SAFETY_BLOCKER_ACTIVE: "an account-wide safety blocker is active",
+    BUY_ADMISSION_BLOCKED: "the strategy BUY admission gate is closed",
+    SELL_ADMISSION_BLOCKED: "the strategy SELL admission gate is closed",
+    STOP_STATE_ACTIVE: "the durable STOP state blocks this action",
+    RECONCILIATION_INCOMPLETE: "order reconciliation is incomplete",
+    MARKET_PAUSED: "the market is paused",
+    STRATEGY_STOPPED: "the strategy STOP state is active",
+    BROKER_REJECTED: "the broker rejected the order submission",
+    AUTHORIZATION_DENIED: "the final submission authorization gate denied the action",
+    ORDER_SUBMISSION_DURABILITY_FAILED: "the durable submission intent could not be committed",
+  }
+  return descriptions[reasonCode] ?? `the final execution gate ${reasonCode} rejected the action`
 }
 
 export function getAuthorizationReasonCode({ authorization } = {}) {
