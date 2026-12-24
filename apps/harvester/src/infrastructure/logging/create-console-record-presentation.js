@@ -205,7 +205,7 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
 function isSafeConsoleReason(value) {
   return typeof value === "string" &&
     value.length > 0 &&
-    value.length <= 320 &&
+    value.length <= 512 &&
     /\\s/.test(value) &&
     /^[A-Za-z0-9 _.,:;'()/%+=-]+$/.test(value) &&
     !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\\/\\/|mongodb(?:\\+srv)?:\\/\\/)/i.test(value)
