@@ -1385,3 +1385,64 @@ test("wraps LPR SELL policy exceptions with a named error and original cause", a
   assert.ok(transitionError.failure.cause.stack,
     "The original SELL policy stack must remain available in the production trace.")
 })
+
+
+test("explains every failed SELL eligibility gate with its actual state", async () => {
+  const records = []
+  const state = {
+    ...snapshot,
+    activeOrders: [
+      { side: "SELL", status: "OPEN" },
+      {
+        side: "BUY",
+        status: "PARTIALLY_FILLED",
+        ownership: { strategyId: "legacy-position-reducer" },
+      },
+      {
+        side: "BUY",
+        status: "PARTIALLY_FILLED",
+        ownership: { strategyId: "legacy-position-reducer" },
+      },
+    ],
+    cycleState: { ...cycleState, status: "CLOSED" },
+    recoveryPosition: { ...recoveryPosition, quantity: "0" },
+    strategyStopped: true,
+    sellAdmissionBlocked: true,
+    marketPaused: true,
+    reconciliationComplete: false,
+  }
+  const evaluate = createEvaluator({
+    state,
+    logger: { debug: (record) => records.push(record) },
+  })
+
+  await evaluate({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+
+  const skipped = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE sell_path.skipped")
+  assert.ok(skipped, "A failed SELL eligibility decision must be logged.")
+  assert.equal(skipped.reasonCode, "SELL_ELIGIBILITY_GATES_NOT_MET")
+  assert.deepEqual(skipped.failedGates, [
+    "BLOCKING_ACTIVE_ORDERS_ABSENT",
+    "AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY",
+    "CYCLE_ACCUMULATING",
+    "STRATEGY_RUNNING",
+    "SELL_ADMISSION_OPEN",
+    "MARKET_UNPAUSED",
+    "RECONCILIATION_COMPLETE",
+    "RECOVERY_INVENTORY_PRESENT",
+  ])
+  assert.match(skipped.reason, /active SELL order/)
+  assert.match(skipped.reason, /2 partially filled recovery BUY orders/)
+  assert.match(skipped.reason, /cycle status is CLOSED/)
+  assert.match(skipped.reason, /strategyStopped is true/)
+  assert.match(skipped.reason, /sellAdmissionBlocked is true/)
+  assert.match(skipped.reason, /marketPaused is true/)
+  assert.match(skipped.reason, /reconciliationComplete is false/)
+  assert.match(skipped.reason, /recovery inventory quantity is 0/)
+})
