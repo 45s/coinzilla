@@ -882,7 +882,17 @@ export const mapStrategyDecisionData = (input = {}) =>
   mapData({
     input,
     operation: "Strategy-decision event mapping",
-    mapper: ({ strategy, symbol, referencePrice, reason, reasonCode, inputs, actions, recoveryEvidence }) => {
+    mapper: ({
+      strategy,
+      symbol,
+      referencePrice,
+      reason,
+      reasonCode,
+      explanation,
+      inputs,
+      actions,
+      recoveryEvidence,
+    }) => {
       if (strategy !== "CONSERVATIVE") {
         throw new TypeError("strategy must be CONSERVATIVE")
       }
@@ -901,10 +911,10 @@ export const mapStrategyDecisionData = (input = {}) =>
         }),
         ...(typeof reason === "string" && reason.trim()
           ? {
-            reason: requireDecisionExplanation({
+            reason: requireReasonCode({
               value: reason,
               field: "reason",
-            }).slice(0, 160),
+            }),
           }
           : {}),
         ...(typeof reasonCode === "string" && reasonCode.trim()
@@ -915,6 +925,12 @@ export const mapStrategyDecisionData = (input = {}) =>
             }),
           }
           : {}),
+        ...(explanation === undefined ? {} : {
+          explanation: requireDecisionExplanation({
+            value: explanation,
+            field: "explanation",
+          }),
+        }),
         ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
         ...(recoveryEvidence === undefined ? {} : {
           recoveryEvidence: mapStrategyRecoveryEvidence({ value: recoveryEvidence }),
