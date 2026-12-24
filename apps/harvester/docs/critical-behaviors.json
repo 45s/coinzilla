@@ -4956,7 +4956,7 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
-          "name": "blocks new BUY admission while allowing the runtime to remain active for eligible SELLs",
+          "name": "blocks new BUY admission while explaining the active STOP gate",
           "kind": "failure"
         },
         {
@@ -6117,7 +6117,6 @@
         "src/bootstrap/subscriptions/subscribe-to-market-data.js",
         "src/bootstrap/user-data/subscribe-to-user-data.js",
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
-        "src/infrastructure/logging/create-console-record-presentation.js",
         "src/strategies/coin-grabber/conservative/domain/strategy.js",
         "src/strategies/coin-grabber/aggressive/domain/strategy.js"
       ],
