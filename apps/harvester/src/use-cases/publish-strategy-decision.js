@@ -125,7 +125,10 @@ function createRecoveryPlannedSell({ sellAction, decision } = {}) {
       left: sellAction.price,
       right: sellAction.quantity,
     }),
-    reason: sellAction.reason ?? decision.reason ?? "RECOVERY_SELL_THROUGH",
+    reasonCode: sellAction.reasonCode ?? sellAction.reason ??
+      decision.reasonCode ?? "RECOVERY_SELL_THROUGH",
+    reason: sellAction.explanation ?? decision.reason ??
+      "Recovery SELL plan passed its profitability and exchange constraints.",
   }
 }
 
@@ -203,12 +206,12 @@ function createRecoveryDecisionEvidence({ dependencies, context, balances, alloc
   })
   return {
     status: resolveRecoveryEvidenceStatus({ inventoryDisposition }),
-    reason: resolveRecoveryEvidenceReason({
+    reasonCode: resolveRecoveryEvidenceReason({
       inventoryDisposition,
       sellAction,
       decision,
     }),
-    explanation: resolveRecoveryEvidenceExplanation({
+    reason: resolveRecoveryEvidenceExplanation({
       inventoryDisposition,
       sellAction,
       decision,
@@ -309,12 +312,13 @@ function publishStrategyDecisionEvent({ dependencies, context, balances, allocat
     balances,
     allocation,
   })
-  const reasonCode = executableActions[0]?.reason ??
-    decision.reasonCode ??
-    recoveryEvidence?.reason ??
+  const reasonCode = decision.reasonCode ??
+    executableActions[0]?.reasonCode ??
+    executableActions[0]?.reason ??
+    recoveryEvidence?.reasonCode ??
     "NO_EXECUTABLE_INTENT"
-  const explanation = decision.reason ??
-    recoveryEvidence?.explanation ??
+  const reason = decision.reason ??
+    recoveryEvidence?.reason ??
     "No executable strategy action was produced by the current evaluation."
   const publication = publishLifecycleEvent({
     eventPublisher,
@@ -323,9 +327,8 @@ function publishStrategyDecisionEvent({ dependencies, context, balances, allocat
       strategy: decision.strategy ?? "CONSERVATIVE",
       symbol,
       referencePrice: marketPrice.price,
-      reason: reasonCode,
+      reason,
       reasonCode,
-      explanation,
       inputs: createStrategyDecisionInputs({
         context,
         balances,
