@@ -156,9 +156,11 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
     PRICE_ABOVE_EXCHANGE_MAX: "The required SELL price exceeds the exchange maximum price.",
     PRICE_FILTER_BLOCKED: "No profitable SELL price is available within the exchange price filters.",
   }
-  const reason = isSafeConsoleReason(data.reason)
-    ? data.reason
-    : reasonDescriptions[reasonCode] ??
+  const reason = isSafeConsoleReason(data.explanation)
+    ? data.explanation
+    : isSafeConsoleReason(data.reason)
+      ? data.reason
+      : reasonDescriptions[reasonCode] ??
       `SELL submission is deferred because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
   const details = addVisibleReason({
     details: {},
@@ -173,18 +175,23 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
 function summarizeRecoverySellCancellation({ data, message } = {}) {
   if (message !== "Harvester recovery SELL cancellation requested" ||
       typeof data.symbol !== "string" ||
-      (typeof data.reason !== "string" && typeof data.reasonCode !== "string")) {
+      (typeof data.reason !== "string" &&
+        typeof data.reasonCode !== "string" &&
+        typeof data.explanation !== "string")) {
     return null
   }
-  const reasonCode = typeof data.reasonCode === "string" ? data.reasonCode : data.reason
-  let reason = typeof data.reason === "string" ? data.reason : ""
-  if (!isSafeConsoleReason(reason)) {
-    if (typeof reasonCode === "string") {
-      reason = `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
-    } else {
-      reason = "Recovery SELL cancellation was requested by the strategy lifecycle."
-    }
-  }
+  const reasonCode = typeof data.reasonCode === "string"
+    ? data.reasonCode
+    : typeof data.reason === "string" && /^[A-Z0-9_]{1,48}$/.test(data.reason)
+      ? data.reason
+      : null
+  const reason = isSafeConsoleReason(data.explanation)
+    ? data.explanation
+    : isSafeConsoleReason(data.reason)
+      ? data.reason
+      : reasonCode
+        ? `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+        : "Recovery SELL cancellation was requested by the strategy lifecycle."
   const details = {}
   if (typeof data.reasonCode === "string") {
     details.reasonCode = data.reasonCode
@@ -299,7 +306,7 @@ export function createConsoleRecordPresentation({ timestamp, level, method, data
           ...data,
           reason: undefined,
         },
-        reason: data.reason,
+        reason: data.explanation ?? data.reason,
       }),
     }
     : summarizeConsoleData({
