@@ -303,9 +303,23 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
  */
 export function createProductionPairScenarioExpectations({ input }) {
   const grossQuantity = String(input.orderQuantity)
+  const buyPriceFactor = subtractDecimal({
+    left: "1",
+    right: percentageToRate({
+      percent: String(input.priceStepPercent),
+    }),
+  })
+  const expectedBuyPrice = roundDecimalToIncrement({
+    value: multiplyDecimal({
+      left: String(input.initialBuyPrice),
+      right: buyPriceFactor,
+    }),
+    increment: String(input.priceIncrement),
+    direction: "down",
+  })
   const quoteQuantity = multiplyDecimal({
     left: grossQuantity,
-    right: String(input.initialBuyPrice),
+    right: expectedBuyPrice,
   })
   const commissionRate = percentageToRate({
     percent: String(input.buyCommissionPercent),
