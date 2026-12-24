@@ -165,10 +165,42 @@ function createSellInventoryEligibilityGate({ recoveryInventoryPresent, recovery
 
 function createSellEligibilityReason(failedGates) {
   if (failedGates.length === 0) {
-    return "SELL is eligible because all eight order, cycle, admission, reconciliation and inventory gates passed."
+    return "SELL is eligible: all order, cycle, admission, reconciliation and inventory gates passed."
   }
-  const reasons = failedGates.map(({ reason }) => reason).join("; ")
-  return `SELL is not eligible because ${reasons}.`
+  const reasons = failedGates.map(({ code, reason }) => {
+    if (code === "BLOCKING_ACTIVE_ORDERS_ABSENT") {
+      return reason.replace("blocking active order(s) are present", "blocking active order(s):")
+        .replace("; SELL requires no blocking active orders", "")
+    }
+    if (code === "AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY") {
+      return reason.replace("are active; SELL permits at most 1", "active; maximum is 1")
+    }
+    if (code === "CYCLE_ACCUMULATING") {
+      return reason.replace("Recovery cycle status is", "cycle status is")
+    }
+    if (code === "STRATEGY_RUNNING") {
+      return reason.replace("strategyStopped is", "strategyStopped=")
+        .replace("; SELL requires false", "")
+    }
+    if (code === "SELL_ADMISSION_OPEN") {
+      return reason.replace("sellAdmissionBlocked is", "sellAdmissionBlocked=")
+        .replace("; SELL requires false", "")
+    }
+    if (code === "MARKET_UNPAUSED") {
+      return reason.replace("marketPaused is", "marketPaused=")
+        .replace("; SELL requires false", "")
+    }
+    if (code === "RECONCILIATION_COMPLETE") {
+      return reason.replace("reconciliationComplete is", "reconciliationComplete=")
+        .replace("; SELL requires true", "")
+    }
+    if (code === "RECOVERY_INVENTORY_PRESENT") {
+      return reason.replace("recovery inventory quantity is", "recovery quantity=")
+        .replace("; SELL requires a positive quantity", " (must be positive)")
+    }
+    return reason
+  }).join("; ")
+  return `SELL blocked: ${reasons}.`
 }
 
 function resolveSellEligibility({ snapshot }) {
