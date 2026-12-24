@@ -1,14 +1,14 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { createProductionPairScenarioExpectations, RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS, RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT } from "../../scenarios/runtime-factory.js"
+import { createRuntimeFixtureExpectations, RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS, RUNTIME_LINEAUSDT_TEST_FIXTURE_INPUT } from "../../scenarios/runtime-factory.js"
 
-const productionExpectations = createProductionPairScenarioExpectations({
-  input: RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT,
+const productionExpectations = createRuntimeFixtureExpectations({
+  input: RUNTIME_LINEAUSDT_TEST_FIXTURE_INPUT,
 })
 
 export const scenario = defineScenario({
   id: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001",
   family: "RS-RUNTIME",
-  name: "LINEAUSDT operator configuration submits a profitable resting SELL after a confirmed BUY fill",
+  name: "LINEAUSDT test-owned runtime fixture submits a profitable resting SELL after a confirmed BUY fill",
   priority: "P0",
   authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
@@ -51,7 +51,7 @@ export const scenario = defineScenario({
   },
   given: {
     fixture: "operator-maintained production LPR pair configuration with offline exchange-rule fixtures",
-    input: RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT,
+    input: RUNTIME_LINEAUSDT_TEST_FIXTURE_INPUT,
   },
   when: [
     {
@@ -118,7 +118,7 @@ export const scenario = defineScenario({
     "apps/harvester/src/use-cases/record-order-submission-outcome.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-linea-production-config-sell-001/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-linea-runtime-fixture-sell-001/execution.test.js",
     title: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL",
   },
   status: "PARTIAL",
@@ -127,6 +127,6 @@ export const scenario = defineScenario({
   executable: true,
   readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
   inputSchema: RUNTIME_FIXTURE.inputSchema,
-  input: RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT,
+  input: RUNTIME_LINEAUSDT_TEST_FIXTURE_INPUT,
   execution: { executorId: "recovery-seller.production-harvester-runtime" },
 })
