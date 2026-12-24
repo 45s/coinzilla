@@ -27,7 +27,10 @@ function createPolicyTraceContext({ input, stage }) {
 function createSellPolicyOutputRecord({ input, sellDecision, branch }) {
   return {
     message: "LPR_ORDER_TRACE sell_decision.output",
-    ...createPolicyTraceContext({ input, stage: "SELL_POLICY_OUTPUT" }),
+    ...createPolicyTraceContext({
+      input,
+      stage: "SELL_POLICY_OUTPUT",
+    }),
     sellDecision: createPolicyDecisionDiagnostic({ decision: sellDecision }),
     failure: createPolicyFailureDiagnostic({ failure: sellDecision.failure }),
     stopState: sellDecision.stopState,
