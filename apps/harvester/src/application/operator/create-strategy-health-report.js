@@ -40,7 +40,7 @@ const LIFECYCLE_STATUSES = new Set([
 
 const SAFE_IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/
 const SAFE_REASON_CODE = /^[A-Z0-9_]{1,80}$/
-const SAFE_REASON_TEXT = /^[A-Za-z0-9][A-Za-z0-9 _.,:;'()/%+=-]{0,319}$/
+const SAFE_REASON_TEXT = /^[A-Za-z0-9][A-Za-z0-9 _.,:;'()/%+=-]{0,511}$/
 
 function safeIdentifier(value) {
   return typeof value === "string" && SAFE_IDENTIFIER.test(value) ? value : null
