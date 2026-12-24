@@ -52,16 +52,22 @@ function resolveRecoveryEvidenceStatus({ inventoryDisposition } = {}) {
 }
 
 function resolveRecoveryEvidenceReason({ inventoryDisposition, sellAction, decision } = {}) {
-  if (inventoryDisposition?.reason !== undefined) {
-    return inventoryDisposition.reason
-  }
-  if (sellAction?.reason !== undefined) {
-    return sellAction.reason
-  }
-  if (typeof decision.reason === "string" && decision.reason.trim()) {
-    return decision.reason
-  }
-  return "RECOVERY_SELL_THROUGH"
+  return inventoryDisposition?.reasonCode ??
+    inventoryDisposition?.reason ??
+    sellAction?.reasonCode ??
+    sellAction?.reason ??
+    decision.reasonCode ??
+    "RECOVERY_SELL_THROUGH"
+}
+
+function resolveRecoveryEvidenceExplanation({ inventoryDisposition, sellAction, decision } = {}) {
+  const candidates = [
+    inventoryDisposition?.explanation,
+    sellAction?.explanation,
+    decision.reason,
+  ]
+  return candidates.find((value) => typeof value === "string" && value.trim()) ??
+    "Recovery inventory was evaluated but no executable SELL plan was produced."
 }
 
 function resolveRecoveryEvaluatedPrice({ inventoryDisposition, sellAction, marketPrice } = {}) {
@@ -202,6 +208,11 @@ function createRecoveryDecisionEvidence({ dependencies, context, balances, alloc
       sellAction,
       decision,
     }),
+    explanation: resolveRecoveryEvidenceExplanation({
+      inventoryDisposition,
+      sellAction,
+      decision,
+    }),
     ...measurements,
     inventoryDisposition: inventoryDisposition ?? null,
     plannedSell: createRecoveryPlannedSell({
@@ -298,6 +309,13 @@ function publishStrategyDecisionEvent({ dependencies, context, balances, allocat
     balances,
     allocation,
   })
+  const reasonCode = executableActions[0]?.reason ??
+    decision.reasonCode ??
+    recoveryEvidence?.reason ??
+    "NO_EXECUTABLE_INTENT"
+  const explanation = decision.reason ??
+    recoveryEvidence?.explanation ??
+    "No executable strategy action was produced by the current evaluation."
   const publication = publishLifecycleEvent({
     eventPublisher,
     eventName: HARVESTER_EVENT_NAMES.STRATEGY_DECISION,
@@ -305,7 +323,9 @@ function publishStrategyDecisionEvent({ dependencies, context, balances, allocat
       strategy: decision.strategy ?? "CONSERVATIVE",
       symbol,
       referencePrice: marketPrice.price,
-      reason: decision.reason ?? executableActions[0]?.reason ?? recoveryEvidence?.reason,
+      reason: reasonCode,
+      reasonCode,
+      explanation,
       inputs: createStrategyDecisionInputs({
         context,
         balances,
