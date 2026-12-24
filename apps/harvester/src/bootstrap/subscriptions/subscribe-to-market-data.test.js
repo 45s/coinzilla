@@ -676,3 +676,49 @@ test("publishes a human-readable REASON for every executable strategy decision",
     await assertStrategyDecisionReason({ scenario })
   }
 })
+
+
+test("logs strategy reason changes even when status and reasonCode remain stable", async () => {
+  const infoLogs = []
+  let evaluationCount = 0
+  const fixture = createFixture({
+    executionRoutes: [{
+      symbol: "BTCUSDT",
+      strategyId: "coin-grabber",
+    }],
+    logger: {
+      info: (event) => infoLogs.push(event),
+    },
+    subscribeForPrices: async ({ onPrice }) => {
+      await onPrice({ symbol: "BTCUSDT", price: "65000", timestamp: 10_000 })
+      await onPrice({ symbol: "BTCUSDT", price: "65001", timestamp: 10_001 })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+    processMarketPrice: async () => {
+      evaluationCount += 1
+      return {
+        ok: true,
+        data: {
+          decision: {
+            action: "NO_ACTION",
+            reasonCode: "NO_EXECUTABLE_INTENT",
+            reason: evaluationCount === 1
+              ? "No eligible BUY level exists."
+              : "No eligible SELL inventory exists.",
+          },
+        },
+      }
+    },
+  })
+  await fixture.result
+  const transitions = infoLogs.filter((record) =>
+    record.message === "Harvester strategy market status changed")
+  assert.equal(transitions.length, 2)
+  assert.equal(transitions[1].reason, "No eligible SELL inventory exists.")
+})
