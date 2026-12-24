@@ -509,8 +509,10 @@ test("does not submit when an owned active order is awaiting reconciliation", as
   assert.equal(snapshotInput.reconciliationComplete, false)
 })
 
-test("blocks new BUY admission while allowing the runtime to remain active for eligible SELLs", async () => {
+test("blocks new BUY admission while explaining the active STOP gate", async () => {
+  const records = []
   const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
     buyAdmissionBlocked: true,
     stopStateOverride: Object.freeze({
       status: "CLEAR",
@@ -530,6 +532,11 @@ test("blocks new BUY admission while allowing the runtime to remain active for e
     "A durable LPR STOP must leave the first recovery SELL independently eligible.")
   assert.equal(runtime.getBuyDecisionInput().strategyStopped, true,
     "The BUY policy must receive the admission gate without globally stopping the runtime.")
+  const snapshotTrace = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
+  assert.equal(snapshotTrace.readiness.buyAdmissionBlockedReason,
+    "The LPR STOP workflow blocks additional BUY spending.",
+    "The runtime snapshot must explain why BUY admission is blocked.")
 })
 
 test("skips evaluation when market price is missing or stale", async () => {
@@ -539,6 +546,9 @@ test("skips evaluation when market price is missing or stale", async () => {
   const staleResult = await staleRuntime.evaluate(staleRuntime.input)
   assert.equal(staleResult.ok, true)
   assert.equal(staleResult.data.skipped, true)
+  assert.equal(staleResult.data.reasonCode, "MARKET_PRICE_NOT_FRESH")
+  assert.equal(staleResult.data.reason,
+    "No LPR decision was made because the current market price is missing or stale.")
   assert.equal(staleRuntime.getSnapshotInput(), undefined)
 
   const missingPriceRuntime = createRuntime({
@@ -558,6 +568,8 @@ test("skips symbols without an enabled Legacy Position Reducer pair", async () =
 
   assert.equal(result.ok, true)
   assert.equal(result.data.skipped, true)
+  assert.equal(result.data.reasonCode, "RECOVERY_SELLER_PAIR_NOT_CONFIGURED")
+  assert.equal(result.data.reason, `No LPR pair configuration exists for ${symbol}.`)
   assert.equal(runtime.getSnapshotInput(), undefined)
 })
 
