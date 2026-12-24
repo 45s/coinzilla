@@ -457,7 +457,7 @@ test("maps actionable strategy decisions using exact decimal strings and allowli
         type: "LIMIT_MAKER",
         price: "99.9500",
         quantity: "1.00",
-        reason: "INITIAL_BUY",
+        reasonCode: "INITIAL_BUY",
       }],
     },
   })
@@ -1550,7 +1550,8 @@ test("strategy decision event retains reason and exact decision inputs", () => {
     strategy: "CONSERVATIVE",
     symbol: "DOGEUSDT",
     referencePrice: "100",
-    reason: "INITIAL_BUY",
+    reason: "BUY is eligible: no active owned order blocks the next cycle.",
+    reasonCode: "BUY_ORDER_ELIGIBLE",
     inputs: {
       lastBuyPrice: null,
       activeOrderCount: 0,
@@ -1580,7 +1581,8 @@ test("strategy decision event retains reason and exact decision inputs", () => {
       quantity: "1" }],
   })
   assert.equal(result.ok, true)
-  assert.equal(result.data.reason, "INITIAL_BUY")
+  assert.equal(result.data.reason, "BUY is eligible: no active owned order blocks the next cycle.")
+  assert.equal(result.data.reasonCode, "BUY_ORDER_ELIGIBLE")
   assert.equal(result.data.inputs.freeQuoteBalance, "1000")
 })
 
@@ -1967,7 +1969,8 @@ test("omits negative-zero optional strategy decision inputs", () => {
     strategy: "CONSERVATIVE",
     symbol: "DOGEUSDT",
     referencePrice: "100",
-    reason: "INITIAL_BUY",
+    reason: "BUY is eligible: no active owned order blocks the next cycle.",
+    reasonCode: "BUY_ORDER_ELIGIBLE",
     inputs: {
       activeOrderCount: -0,
       activeBaseQuantity: -0,
@@ -2137,7 +2140,8 @@ function createNoActionRecoveryDecisionFixture() {
     strategy: "CONSERVATIVE",
     symbol: "DOGEUSDT",
     referencePrice: "0.05719",
-    reason: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
+    reason: "Residual inventory is below the exchange minimum notional and cannot be sold yet.",
+    reasonCode: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
     inputs: {
       activeBaseQuantity: "2.8",
       keepQuantity: "1",
@@ -2148,7 +2152,8 @@ function createNoActionRecoveryDecisionFixture() {
     actions: [],
     recoveryEvidence: {
       status: "EXCHANGE_CONSTRAINED_DUST",
-      reason: "MIN_NOTIONAL",
+      reasonCode: "MIN_NOTIONAL",
+      reason: "Residual 1.8 DOGE is below the minimum notional of 5 USDT.",
       activeQuantity: "2.8",
       keepQuantity: "1",
       residualQuantity: "1.8",
