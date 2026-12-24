@@ -191,16 +191,25 @@ function isSafeSymbol(value) {
   return /^[A-Z0-9]{1,32}$/.test(value)
 }
 
+const REASON_TOKEN_FIELDS = new Set([
+  "reason",
+  "sellEligibilityReason",
+  "sellEligibilityReasonCode",
+  "buyAdmissionBlockedReason",
+  "sellAdmissionBlockedReason",
+])
+
 function isSafeDiagnosticString({ key, value, allowInvalidDecimal }) {
   if (key === "message") {
     return isSafeTraceMessage(value)
   }
   if (TEXT_FIELDS.has(key)) {
-    return isSafeDiagnosticText(value)
+    return isSafeDiagnosticText(value) ||
+      (REASON_TOKEN_FIELDS.has(key) && isSafeToken(value))
   }
   if (DECIMAL_FIELDS.has(key)) {
     return isSafeDecimal(value) ||
-      (allowInvalidDecimal && isSafeDiagnosticText(value))
+      (allowInvalidDecimal && (isSafeToken(value) || isSafeDiagnosticText(value)))
   }
   if (ENUM_FIELDS.has(key)) {
     return isSafeToken(value)
@@ -220,14 +229,11 @@ function safeStringValue({ key, value, allowInvalidDecimal = false }) {
 }
 
 function isSafeDiagnosticText(value) {
-  const boundedSafeText = typeof value === "string" &&
+  return typeof value === "string" &&
     value.length > 0 &&
     value.length <= MAX_TEXT_LENGTH &&
-    (isSafeToken(value) || (
-      /\\s/.test(value) &&
-      /^[A-Za-z0-9 _.,:;'"()/-]+$/.test(value)
-    ))
-  return boundedSafeText &&
+    /\\s/.test(value) &&
+    /^[A-Za-z0-9 _.,:;'"()/-]+$/.test(value) &&
     !/(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\\s*[:=]\\s*\\S+|https?:\\/\\/|mongodb(?:\\+srv)?:\\/\\//i.test(value)
 }
 function isSafeDiagnosticStack(value) {
