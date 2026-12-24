@@ -112,6 +112,20 @@ function createTransitionSnapshotAccounting({ state, activeOrders, cycleState } 
   }
 }
 
+function createTransitionSnapshotAdmissionReasons({
+  buyAdmissionBlockedReason,
+  sellAdmissionBlockedReason,
+} = {}) {
+  const reasons = {}
+  if (typeof buyAdmissionBlockedReason === "string") {
+    reasons.buyAdmissionBlockedReason = buyAdmissionBlockedReason
+  }
+  if (typeof sellAdmissionBlockedReason === "string") {
+    reasons.sellAdmissionBlockedReason = sellAdmissionBlockedReason
+  }
+  return reasons
+}
+
 function createTransitionSnapshotReadiness({
   stopState,
   strategyStopped,
@@ -127,6 +141,8 @@ function createTransitionSnapshotReadiness({
   accountingFailed,
   reconciliationBlockers,
   readinessBlockers,
+  buyAdmissionBlockedReason,
+  sellAdmissionBlockedReason,
 } = {}) {
   return {
     stopState,
@@ -143,6 +159,10 @@ function createTransitionSnapshotReadiness({
     accountingFailed,
     reconciliationBlockers: Object.freeze([...(reconciliationBlockers ?? [])]),
     readinessBlockers: Object.freeze([...(readinessBlockers ?? [])]),
+    ...createTransitionSnapshotAdmissionReasons({
+      buyAdmissionBlockedReason,
+      sellAdmissionBlockedReason,
+    }),
   }
 }
 
