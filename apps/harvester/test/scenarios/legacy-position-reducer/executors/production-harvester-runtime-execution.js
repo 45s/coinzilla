@@ -1132,7 +1132,7 @@ function createSellOrderAssertions({ sellOrder, expectedSellOrder, marketPrice }
       expected: expectedSellOrder.type,
     }),
     createAssertion({
-      name: "the production SELL uses the fixture-derived profitable limit adjusted by dynamic bounds above market",
+      name: "the production SELL uses the fixture-derived profitable limit above the market at submission time",
       actual: compareDecimal({
         left: sellOrder.limitPrice.amount,
         right: expectedSellOrder.price,
@@ -1538,7 +1538,7 @@ function createScenarioResultArtifacts({
       commissionAmount: "0",
       commissionAsset: null,
     },
-    marketPrice: scenarioContext.input.marketPrice,
+    marketPrice: definition.input.marketPrice,
   })
   const output = createScenarioOutput({
     definition,
