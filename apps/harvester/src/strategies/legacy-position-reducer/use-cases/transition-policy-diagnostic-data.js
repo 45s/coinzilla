@@ -178,10 +178,10 @@ export function createAuthorizationDiagnostic({ authorization, lifecycleDecision
       (isReasonCode(authorization?.data?.reason)
         ? `Authorization was denied because ${describeDecisionReasonCode(authorization.data.reason)}.`
         : authorization?.data?.reason) ??
+      errorMessage ??
       (!allowed && reasonCode
         ? `Authorization was denied because ${describeDecisionReasonCode(reasonCode)}.`
         : null) ??
-      errorMessage ??
       lifecycleDecision?.explanation ??
       (allowed
         ? "Authorization approved because the final submission gate allowed this action."
@@ -229,10 +229,10 @@ export function createSubmissionDiagnostic({ submission, lifecycleDecision } = {
       (isReasonCode(data.reason)
         ? `Order submission was deferred because ${describeDecisionReasonCode(data.reason)}.`
         : data.reason) ??
+      error?.message ??
       (!submitted && reasonCode
         ? `Order submission was deferred because ${describeDecisionReasonCode(reasonCode)}.`
         : null) ??
-      error?.message ??
       lifecycleDecision?.explanation ??
       (submitted
         ? "The broker acknowledged the order submission."
