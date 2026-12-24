@@ -90,8 +90,14 @@ function getDecisionReason({ context, accounting, sellDecision, buyDecision }) {
     reasons.push("BUY is not eligible because the recovery SELL is still blocked by the exchange maximum-price filter.")
   } else if (
     hasActivePosition({ activeQuantity: accounting.activeQuantity }) ||
-    compareDecimal({ left: accounting.positionSpent, right: "0" }) > 0 ||
-    compareDecimal({ left: accounting.ledger.netSellProceeds, right: "0" }) > 0
+    compareDecimal({
+      left: accounting.positionSpent,
+      right: "0",
+    }) > 0 ||
+    compareDecimal({
+      left: accounting.ledger.netSellProceeds,
+      right: "0",
+    }) > 0
   ) {
     reasons.push(`BUY is not eligible because the recovery cycle is unresolved: Position quantity ${accounting.activeQuantity}, Position spent ${accounting.positionSpent}, and net SELL proceeds ${accounting.ledger.netSellProceeds}; cycle completion is required before the next BUY.`)
   } else if (buyDecision.buyDisposition) {
@@ -128,8 +134,14 @@ function getDecisionReasonCode({ actions, context, accounting, sellDecision, buy
   }
   if (
     hasActivePosition({ activeQuantity: accounting.activeQuantity }) ||
-    compareDecimal({ left: accounting.positionSpent, right: "0" }) > 0 ||
-    compareDecimal({ left: accounting.ledger.netSellProceeds, right: "0" }) > 0
+    compareDecimal({
+      left: accounting.positionSpent,
+      right: "0",
+    }) > 0 ||
+    compareDecimal({
+      left: accounting.ledger.netSellProceeds,
+      right: "0",
+    }) > 0
   ) {
     return "RECOVERY_CYCLE_UNRESOLVED"
   }
