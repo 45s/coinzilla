@@ -86,25 +86,86 @@ function hasRecoveryInventory({ recoveryPosition }) {
   }) > 0
 }
 
-function canEvaluateSell({ snapshot }) {
+function resolveSellEligibility({ snapshot }) {
   const partiallyFilledRecoveryBuyOrders = snapshot.activeOrders.filter((order) =>
     order.side === "BUY" &&
     order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     order.status === "PARTIALLY_FILLED")
-  const hasBlockingActiveOrders = snapshot.activeOrders.some((order) =>
+  const blockingActiveOrders = snapshot.activeOrders.filter((order) =>
     order.side !== "BUY" ||
     order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
     order.status !== "PARTIALLY_FILLED")
-  return hasBlockingActiveOrders === false &&
-    partiallyFilledRecoveryBuyOrders.length <= 1 &&
-    snapshot.cycleState?.status === "ACCUMULATING" &&
-    snapshot.strategyStopped === false &&
-    snapshot.sellAdmissionBlocked === false &&
-    snapshot.marketPaused === false &&
-    snapshot.reconciliationComplete === true &&
-    hasRecoveryInventory({
-      recoveryPosition: snapshot.recoveryPosition,
-    })
+  const recoveryInventoryPresent = hasRecoveryInventory({
+    recoveryPosition: snapshot.recoveryPosition,
+  })
+  const recoveryQuantity = snapshot.recoveryPosition?.quantity ?? "missing"
+  const cycleStatus = snapshot.cycleState?.status ?? "MISSING"
+  const gates = [
+    {
+      code: "BLOCKING_ACTIVE_ORDERS_ABSENT",
+      passed: blockingActiveOrders.length === 0,
+      reason: blockingActiveOrders.length === 0
+        ? null
+        : `${blockingActiveOrders.length} blocking active order(s) are present; SELL requires no blocking active orders.`,
+    },
+    {
+      code: "AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY",
+      passed: partiallyFilledRecoveryBuyOrders.length <= 1,
+      reason: partiallyFilledRecoveryBuyOrders.length <= 1
+        ? null
+        : `${partiallyFilledRecoveryBuyOrders.length} partially filled recovery BUY orders are active; SELL permits at most 1.`,
+    },
+    {
+      code: "CYCLE_ACCUMULATING",
+      passed: cycleStatus === "ACCUMULATING",
+      reason: cycleStatus === "ACCUMULATING"
+        ? null
+        : `Recovery cycle status is ${cycleStatus}; SELL requires ACCUMULATING.`,
+    },
+    {
+      code: "STRATEGY_RUNNING",
+      passed: snapshot.strategyStopped === false,
+      reason: snapshot.strategyStopped === false
+        ? null
+        : `strategyStopped is ${snapshot.strategyStopped}; SELL requires false.`,
+    },
+    {
+      code: "SELL_ADMISSION_OPEN",
+      passed: snapshot.sellAdmissionBlocked === false,
+      reason: snapshot.sellAdmissionBlocked === false
+        ? null
+        : `sellAdmissionBlocked is ${snapshot.sellAdmissionBlocked}; SELL requires false.`,
+    },
+    {
+      code: "MARKET_UNPAUSED",
+      passed: snapshot.marketPaused === false,
+      reason: snapshot.marketPaused === false
+        ? null
+        : `marketPaused is ${snapshot.marketPaused}; SELL requires false.`,
+    },
+    {
+      code: "RECONCILIATION_COMPLETE",
+      passed: snapshot.reconciliationComplete === true,
+      reason: snapshot.reconciliationComplete === true
+        ? null
+        : `reconciliationComplete is ${snapshot.reconciliationComplete}; SELL requires true.`,
+    },
+    {
+      code: "RECOVERY_INVENTORY_PRESENT",
+      passed: recoveryInventoryPresent,
+      reason: recoveryInventoryPresent
+        ? null
+        : `recovery inventory quantity is ${recoveryQuantity}; SELL requires a positive quantity.`,
+    },
+  ]
+  const failedGates = gates.filter((gate) => !gate.passed)
+  return {
+    eligible: failedGates.length === 0,
+    failedGates: failedGates.map(({ code }) => code),
+    reason: failedGates.length === 0
+      ? "SELL is eligible because all eight order, cycle, admission, reconciliation and inventory gates passed."
+      : `SELL is not eligible because ${failedGates.map(({ reason }) => reason).join("; ")}.`,
+  }
 }
 
 function getPriceTickSize({ marketMetadata }) {
@@ -446,7 +507,7 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
     }),
   })
   const snapshot = validateSnapshot(rawSnapshot)
-  const sellEligibility = canEvaluateSell({ snapshot })
+  const sellEligibility = resolveSellEligibility({ snapshot })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE snapshot.output",
     symbol: input.symbol,
@@ -463,7 +524,7 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
 
 async function evaluateTransitionSnapshot(options) {
   const { logger, input, snapshot, sellEligibility } = options
-  if (sellEligibility) {
+  if (sellEligibility.eligible) {
     const sellResult = await evaluateLegacyPositionReducerSellTransition({
       logger,
       input,
@@ -479,7 +540,9 @@ async function evaluateTransitionSnapshot(options) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_path.skipped",
     symbol: input.symbol,
-    reason: "SELL_ELIGIBILITY_GATES_NOT_MET",
+    reasonCode: "SELL_ELIGIBILITY_GATES_NOT_MET",
+    reason: sellEligibility.reason,
+    failedGates: sellEligibility.failedGates,
   })
   return evaluateLegacyPositionReducerBuyTransition({
     logger,
