@@ -1784,6 +1784,6 @@ test("explains successful actions and no-action decisions with their actual elig
       status: "OPEN",
     }],
   })
-  assert.match(waitingDecision.reason, /active BUY order/i,
+  assert.match(waitingDecision.reason, /active owned BUY order/i,
     "A no-action decision must identify the active BUY that prevents duplication.")
 })
