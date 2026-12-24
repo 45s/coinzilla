@@ -609,19 +609,36 @@ function normalizeRuntimeTransitionResult({ result }) {
   return toResult({ data: result })
 }
 
+function resolveRuntimeTransitionReasonCode({ decision, result } = {}) {
+  if (decision?.reasonCode) {
+    return decision.reasonCode
+  }
+  return result?.data?.reasonCode ?? null
+}
+
+function resolveRuntimeTransitionReason({ decision, result } = {}) {
+  if (decision?.explanation) {
+    return decision.explanation
+  }
+  if (decision?.reason) {
+    return decision.reason
+  }
+  if (result?.data?.reason) {
+    return result.data.reason
+  }
+  if (result?.errors?.[0]?.message) {
+    return result.errors[0].message
+  }
+  return "The LPR transition returned without a human-readable decision reason."
+}
+
 function createRuntimeTransitionResultDiagnostic({ symbol, result } = {}) {
   const decision = result?.data?.decision
-  const reasonCode = decision?.reasonCode ?? result?.data?.reasonCode ?? null
-  const reason = decision?.explanation ??
-    decision?.reason ??
-    result?.data?.reason ??
-    result?.errors?.[0]?.message ??
-    "The LPR transition returned without a human-readable decision reason."
   return {
     message: "LPR_ORDER_TRACE runtime.transition.result",
     symbol,
-    reasonCode,
-    reason,
+    reasonCode: resolveRuntimeTransitionReasonCode({ decision, result }),
+    reason: resolveRuntimeTransitionReason({ decision, result }),
     result,
   }
 }
