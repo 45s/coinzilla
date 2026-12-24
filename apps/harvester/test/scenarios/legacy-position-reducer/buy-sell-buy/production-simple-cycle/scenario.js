@@ -1,12 +1,19 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
+import { simpleCyclePairConfig } from "./fixture.js"
+import tokenSpecifications from "../../../../../token-specification.json" with { type: "json" }
+import { createSimpleCycleScenarioInput } from "./financial-oracle.js"
 
 const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js"
 const testTitle = "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation"
 
-const simpleCycleInput = Object.freeze({
-  initialBuyPrice: "0.5",
-  sellMarketPrice: "0.5",
-  sellExecutionPrice: "0.6",
+const pairConfig = simpleCyclePairConfig
+const marketSpecification = tokenSpecifications.ARB.markets.ARBUSDT
+const priceTickSize = `0.${"0".repeat(marketSpecification.pricePrecision - 1)}1`
+const quantityStepSize = `0.${"0".repeat(marketSpecification.quantityPrecision - 1)}1`
+const simpleCycleInput = createSimpleCycleScenarioInput({
+  pairConfig,
+  priceTickSize,
+  quantityStepSize,
 })
 
 const simpleCycleInputSchema = Object.freeze({
@@ -23,7 +30,7 @@ const simpleCycleInputSchema = Object.freeze({
 export const legacyPositionReducerSimpleCycleScenario = defineScenario({
   id: "RS-005-016",
   family: "RS-005",
-  name: "the production Legacy Position Reducer runtime completes one configured BUY-to-SELL-to-next-BUY cycle",
+  name: "the production Legacy Position Reducer runtime completes one test-fixture BUY-to-SELL-to-next-BUY cycle",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-005--one-sell-lifecycle-per-recovery-cycle-p0",
@@ -106,12 +113,12 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     "release the SELL reservation before durable mixed accounting commits",
     "start the next BUY cycle before the prior SELL is terminally reconciled and closed",
     "connect to an exchange or place a LIVE/TESTNET order",
-    "copy strategy quantities or legacy basis into the scenario instead of reading the configured ARBUSDT pair",
+    "import operator-maintained market quantities or legacy basis into this behavior fixture",
     "manually dispatch a follow-up transition after a Fill to manufacture a recovery SELL or next BUY",
   ],
   subcases: [{
     id: "RS-005-016-A",
-    description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle using configured ARBUSDT strategy data",
+    description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle using a deterministic test-owned strategy fixture",
     status: "TEST-MAPPED",
     test: {
       file: testFile,
@@ -120,7 +127,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     evidence: null,
   }, {
     id: "RS-005-016-B",
-    description: "a confirmed BUY-fill event submits the profitable resting SELL at its combined-cycle 0.5009 USDT plan floor while current market is 0.50 USDT, without waiting for a later market tick or weakening profitability",
+    description: "a confirmed BUY-fill event submits the profitable resting SELL at the independently calculated combined-cycle floor while market remains one price tick below it, without waiting for a later market tick or weakening profitability",
     status: "TEST-MAPPED",
     test: {
       file: testFile,

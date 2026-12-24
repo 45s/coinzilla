@@ -25,7 +25,7 @@ function assertCanonicalOrders({ output }) {
   assert.deepEqual(
     output.orders,
     scenario.then.orders,
-    "The production runtime must submit the exact independently specified BUY and SELL orders.",
+    "The production runtime must submit the configuration-derived BUY and independently priced SELL orders.",
   )
   assert.deepEqual(
     output.buyFill,
@@ -35,7 +35,7 @@ function assertCanonicalOrders({ output }) {
   assert.deepEqual(
     output.action,
     scenario.then.action,
-    "The production action must be the exact independently specified profitable SELL.",
+    "The production action must match the independently calculated configuration-derived profitable SELL.",
   )
 }
 
