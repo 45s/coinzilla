@@ -407,6 +407,24 @@ function calculateRequiredQuoteProceeds({
   })
 }
 
+function calculateExpectedSellFeeRate({ input }) {
+  const makerPercent = String(input.makerPercent)
+  const takerPercent = String(input.takerPercent)
+  let reservedPercent = makerPercent
+  if (compareDecimal({
+    left: makerPercent,
+    right: "0",
+  }) !== 0) {
+    reservedPercent = maxDecimal({
+      left: makerPercent,
+      right: takerPercent,
+    })
+  }
+  return percentageToRate({
+    percent: reservedPercent,
+  })
+}
+
 function calculateExpectedSellPrice({
   input,
   recoveryQuantity,
@@ -425,9 +443,7 @@ function calculateExpectedSellPrice({
     recoveryCostBasis,
     legacyCostBasis,
   })
-  const quoteFeeRate = percentageToRate({
-    percent: String(input.buyCommissionPercent),
-  })
+  const quoteFeeRate = calculateExpectedSellFeeRate({ input })
   const grossQuoteProceeds = divideDecimal({
     left: requiredQuoteProceeds,
     right: subtractDecimal({
