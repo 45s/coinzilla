@@ -172,18 +172,19 @@ function createSellEligibilityReason(failedGates) {
 }
 
 function resolveSellEligibility({ snapshot }) {
-  const partiallyFilledRecoveryBuyOrders = snapshot.activeOrders.filter((order) =>
+  const { activeOrders, recoveryPosition } = snapshot
+  const partiallyFilledRecoveryBuyOrders = activeOrders.filter((order) =>
     order.side === "BUY" &&
     order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     order.status === "PARTIALLY_FILLED")
-  const blockingActiveOrders = snapshot.activeOrders.filter((order) =>
+  const blockingActiveOrders = activeOrders.filter((order) =>
     order.side !== "BUY" ||
     order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
     order.status !== "PARTIALLY_FILLED")
   const recoveryInventoryPresent = hasRecoveryInventory({
-    recoveryPosition: snapshot.recoveryPosition,
+    recoveryPosition,
   })
-  const recoveryQuantity = snapshot.recoveryPosition?.quantity ?? "missing"
+  const recoveryQuantity = recoveryPosition?.quantity ?? "missing"
   const gates = [
     ...createSellOrderEligibilityGates({
       partiallyFilledRecoveryBuyCount: partiallyFilledRecoveryBuyOrders.length,
