@@ -52,7 +52,7 @@ export const scenario = defineScenario({
     ],
   },
   given: {
-    fixture: "operator-maintained production LPR pair configuration with offline exchange-rule fixtures",
+    fixture: "test-owned LPR strategy fixture with offline exchange-rule fixtures",
     input: RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT,
   },
   when: [
@@ -121,7 +121,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-runtime-fixture-sell-001/execution.test.js",
-    title: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL",
+    title: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL using a test-owned strategy fixture",
   },
   status: "PARTIAL",
   evidence: null,
