@@ -86,43 +86,42 @@ function hasRecoveryInventory({ recoveryPosition }) {
   }) > 0
 }
 
-function resolveSellEligibility({ snapshot }) {
-  const partiallyFilledRecoveryBuyOrders = snapshot.activeOrders.filter((order) =>
-    order.side === "BUY" &&
-    order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
-    order.status === "PARTIALLY_FILLED")
-  const blockingActiveOrders = snapshot.activeOrders.filter((order) =>
-    order.side !== "BUY" ||
-    order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
-    order.status !== "PARTIALLY_FILLED")
-  const blockingOrderSides = [...new Set(blockingActiveOrders.map((order) => order.side))]
-  const recoveryInventoryPresent = hasRecoveryInventory({
-    recoveryPosition: snapshot.recoveryPosition,
-  })
-  const recoveryQuantity = snapshot.recoveryPosition?.quantity ?? "missing"
-  const cycleStatus = snapshot.cycleState?.status ?? "MISSING"
-  const gates = [
+function createSellOrderEligibilityGates({
+  partiallyFilledRecoveryBuyCount,
+  blockingActiveOrderCount,
+  blockingOrderSides,
+} = {}) {
+  return [
     {
       code: "BLOCKING_ACTIVE_ORDERS_ABSENT",
-      passed: blockingActiveOrders.length === 0,
-      reason: blockingActiveOrders.length === 0
+      passed: blockingActiveOrderCount === 0,
+      reason: blockingActiveOrderCount === 0
         ? null
-        : `${blockingActiveOrders.length} blocking active order(s) are present (${blockingOrderSides.map((side) => `active ${side} order`).join(", ")}); SELL requires no blocking active orders.`,
+        : `${blockingActiveOrderCount} blocking active order(s) are present (${blockingOrderSides.map((side) => `active ${side} order`).join(", ")}); SELL requires no blocking active orders.`,
     },
     {
       code: "AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY",
-      passed: partiallyFilledRecoveryBuyOrders.length <= 1,
-      reason: partiallyFilledRecoveryBuyOrders.length <= 1
+      passed: partiallyFilledRecoveryBuyCount <= 1,
+      reason: partiallyFilledRecoveryBuyCount <= 1
         ? null
-        : `${partiallyFilledRecoveryBuyOrders.length} partially filled recovery BUY orders are active; SELL permits at most 1.`,
+        : `${partiallyFilledRecoveryBuyCount} partially filled recovery BUY orders are active; SELL permits at most 1.`,
     },
-    {
-      code: "CYCLE_ACCUMULATING",
-      passed: cycleStatus === "ACCUMULATING",
-      reason: cycleStatus === "ACCUMULATING"
-        ? null
-        : `Recovery cycle status is ${cycleStatus}; SELL requires ACCUMULATING.`,
-    },
+  ]
+}
+
+function createSellCycleEligibilityGates({ snapshot } = {}) {
+  const cycleStatus = snapshot.cycleState?.status ?? "MISSING"
+  return [{
+    code: "CYCLE_ACCUMULATING",
+    passed: cycleStatus === "ACCUMULATING",
+    reason: cycleStatus === "ACCUMULATING"
+      ? null
+      : `Recovery cycle status is ${cycleStatus}; SELL requires ACCUMULATING.`,
+  }]
+}
+
+function createSellRuntimeEligibilityGates({ snapshot } = {}) {
+  return [
     {
       code: "STRATEGY_RUNNING",
       passed: snapshot.strategyStopped === false,
@@ -151,21 +150,58 @@ function resolveSellEligibility({ snapshot }) {
         ? null
         : `reconciliationComplete is ${snapshot.reconciliationComplete}; SELL requires true.`,
     },
-    {
-      code: "RECOVERY_INVENTORY_PRESENT",
-      passed: recoveryInventoryPresent,
-      reason: recoveryInventoryPresent
-        ? null
-        : `recovery inventory quantity is ${recoveryQuantity}; SELL requires a positive quantity.`,
-    },
+  ]
+}
+
+function createSellInventoryEligibilityGate({ recoveryInventoryPresent, recoveryQuantity }) {
+  return {
+    code: "RECOVERY_INVENTORY_PRESENT",
+    passed: recoveryInventoryPresent,
+    reason: recoveryInventoryPresent
+      ? null
+      : `recovery inventory quantity is ${recoveryQuantity}; SELL requires a positive quantity.`,
+  }
+}
+
+function createSellEligibilityReason(failedGates) {
+  if (failedGates.length === 0) {
+    return "SELL is eligible because all eight order, cycle, admission, reconciliation and inventory gates passed."
+  }
+  const reasons = failedGates.map(({ reason }) => reason).join("; ")
+  return `SELL is not eligible because ${reasons}.`
+}
+
+function resolveSellEligibility({ snapshot }) {
+  const partiallyFilledRecoveryBuyOrders = snapshot.activeOrders.filter((order) =>
+    order.side === "BUY" &&
+    order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
+    order.status === "PARTIALLY_FILLED")
+  const blockingActiveOrders = snapshot.activeOrders.filter((order) =>
+    order.side !== "BUY" ||
+    order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
+    order.status !== "PARTIALLY_FILLED")
+  const recoveryInventoryPresent = hasRecoveryInventory({
+    recoveryPosition: snapshot.recoveryPosition,
+  })
+  const recoveryQuantity = snapshot.recoveryPosition?.quantity ?? "missing"
+  const gates = [
+    ...createSellOrderEligibilityGates({
+      partiallyFilledRecoveryBuyCount: partiallyFilledRecoveryBuyOrders.length,
+      blockingActiveOrderCount: blockingActiveOrders.length,
+      blockingOrderSides: [...new Set(blockingActiveOrders.map((order) => order.side))],
+    }),
+    ...createSellCycleEligibilityGates({ snapshot }),
+    ...createSellRuntimeEligibilityGates({ snapshot }),
+    createSellInventoryEligibilityGate({
+      recoveryInventoryPresent,
+      recoveryQuantity,
+    }),
   ]
   const failedGates = gates.filter((gate) => !gate.passed)
   return {
     eligible: failedGates.length === 0,
     failedGates: failedGates.map(({ code }) => code),
-    reason: failedGates.length === 0
-      ? "SELL is eligible because all eight order, cycle, admission, reconciliation and inventory gates passed."
-      : `SELL is not eligible because ${failedGates.map(({ reason }) => reason).join("; ")}.`,
+    reason: createSellEligibilityReason(failedGates),
   }
 }
 
@@ -447,6 +483,31 @@ async function evaluateLegacyPositionReducerSellTransition({
   })
 }
 
+function traceBlockedBuyDecision({ logger, input, buyDecision, branch }) {
+  const decision = buyDecision.decision ?? {}
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE buy_decision.blocked",
+    symbol: input.symbol,
+    outcome: decision.outcome ?? "NO_DECISION",
+    reasonCode: decision.reasonCode ?? "NO_BUY_ACTION",
+    reason: decision.explanation ?? decision.reason ??
+      "The BUY policy returned no executable BUY action.",
+    explanation: decision.explanation ?? null,
+    branch,
+  })
+}
+
+function traceCreatedBuyAction({ logger, input, buyDecision, action }) {
+  const decision = buyDecision.decision ?? {}
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE buy_action.created",
+    symbol: input.symbol,
+    action: createOrderActionDiagnostic({ action }),
+    reasonCode: decision.reasonCode ?? null,
+    reason: decision.explanation ?? decision.reason ?? null,
+  })
+}
+
 async function evaluateLegacyPositionReducerBuyTransition({
   logger,
   input,
@@ -455,11 +516,7 @@ async function evaluateLegacyPositionReducerBuyTransition({
   authorizeAction,
   evaluateBuyDecision,
 }) {
-  traceBuyPolicyInput({
-    logger,
-    input,
-    snapshot,
-  })
+  traceBuyPolicyInput({ logger, input, snapshot })
   const buyDecision = evaluateBuy({
     evaluateBuyDecision,
     snapshot,
@@ -470,28 +527,21 @@ async function evaluateLegacyPositionReducerBuyTransition({
     input,
     buyDecision,
   })
-  const action = createBuyAction({
-    buyDecision,
-  })
+  const action = createBuyAction({ buyDecision })
   if (!action) {
-    logger?.debug?.({
-      message: "LPR_ORDER_TRACE buy_decision.blocked",
-      symbol: input.symbol,
-      outcome: buyDecision.decision?.outcome ?? "NO_DECISION",
-      reasonCode: buyDecision.decision?.reasonCode ?? "NO_BUY_ACTION",
-      reason: buyDecision.decision?.explanation ?? buyDecision.decision?.reason ??
-        "The BUY policy returned no executable BUY action.",
-      explanation: buyDecision.decision?.explanation ?? null,
+    traceBlockedBuyDecision({
+      logger,
+      input,
+      buyDecision,
       branch,
     })
     return buyDecision
   }
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_action.created",
-    symbol: input.symbol,
-    action: createOrderActionDiagnostic({ action }),
-    reasonCode: buyDecision.decision?.reasonCode ?? null,
-    reason: buyDecision.decision?.explanation ?? buyDecision.decision?.reason ?? null,
+  traceCreatedBuyAction({
+    logger,
+    input,
+    buyDecision,
+    action,
   })
   return submitAuthorizedAction({
     logger,
@@ -503,6 +553,7 @@ async function evaluateLegacyPositionReducerBuyTransition({
     input,
   })
 }
+
 async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE snapshot.request",
