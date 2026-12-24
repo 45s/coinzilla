@@ -199,7 +199,10 @@ function resolveAuthorizationReason({
     lifecycleDecision?.explanation,
   ]
   return candidates.find(Boolean) ??
-    resolveAuthorizationGateFallback({ allowed, reasonCode })
+    resolveAuthorizationGateFallback({
+      allowed,
+      reasonCode,
+    })
 }
 
 export function createAuthorizationDiagnostic({ authorization, lifecycleDecision } = {}) {
