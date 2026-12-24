@@ -116,6 +116,7 @@ function createLprReadinessSnapshot({
   buyAdmissionBlocked,
   sellAdmissionBlocked,
   marketPaused,
+  stopState,
   isMarketPriceFresh,
   hasBlockingOpenOrdersForSymbol,
 } = {}) {
@@ -157,6 +158,10 @@ function createLprReadinessSnapshot({
     accountingFailed,
     reconciliationBlockers,
     readinessBlockers,
+    buyAdmissionBlockedReason: stopState?.decision?.explanation ??
+      (buyAdmissionBlocked ? "The LPR STOP workflow blocks additional BUY spending." : null),
+    sellAdmissionBlockedReason: stopState?.decision?.explanation ??
+      (sellAdmissionBlocked ? "The LPR STOP workflow has not verified SELL admission." : null),
   }
 }
 
@@ -186,6 +191,7 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     strategyStopped: isStopping() === true,
     buyAdmissionBlocked,
     sellAdmissionBlocked,
+    stopState,
     marketPaused: isMarketPaused({
       state,
       symbol,
@@ -285,6 +291,13 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
     strategyStopped: snapshot.strategyStopped,
     buyAdmissionBlocked: snapshot.buyAdmissionBlocked,
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+    stopState: {
+      status: snapshot.stopState?.status ?? null,
+      reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
+      reason: snapshot.stopState?.decision?.explanation ??
+        snapshot.stopState?.decision?.reason ??
+        (snapshot.buyAdmissionBlocked ? "The LPR STOP workflow blocks additional BUY spending." : null),
+    },
     readiness: {
       openOrdersReconciled: snapshot.openOrdersReconciled,
       blockingOpenOrdersPresent: snapshot.blockingOpenOrdersPresent,
@@ -294,6 +307,8 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
       accountingFailed: snapshot.accountingFailed,
       reconciliationBlockers: snapshot.reconciliationBlockers,
       readinessBlockers: snapshot.readinessBlockers,
+      buyAdmissionBlockedReason: snapshot.buyAdmissionBlockedReason ?? null,
+      sellAdmissionBlockedReason: snapshot.sellAdmissionBlockedReason ?? null,
     },
   })
 }
@@ -365,12 +380,13 @@ function createRuntimeTransitionEvaluator({
   })
 }
 
-function createRuntimeSkipResult({ logger, symbol, reason, marketPrice }) {
+function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPrice }) {
   traceLprOrder({
     logger,
     event: {
       message: "LPR_ORDER_TRACE runtime.skipped",
       symbol,
+      reasonCode,
       reason,
       marketPrice: marketPrice?.price ?? null,
     },
@@ -378,6 +394,7 @@ function createRuntimeSkipResult({ logger, symbol, reason, marketPrice }) {
   return toResult({
     data: {
       skipped: true,
+      reasonCode,
       reason,
     },
   })
@@ -397,6 +414,8 @@ async function getRuntimeMarketMetadataResult({
       event: {
         message: "LPR_ORDER_TRACE runtime.market_metadata.error",
         symbol,
+        reasonCode: error?.code ?? error?.name ?? "MARKET_METADATA_READ_FAILED",
+        reason: error?.message ?? "Market metadata could not be loaded.",
         error: {
           name: error?.name,
           code: error?.code,
@@ -411,7 +430,8 @@ async function getRuntimeMarketMetadataResult({
       event: {
         message: "LPR_ORDER_TRACE runtime.failed",
         symbol,
-        reason: "MARKET_METADATA_UNAVAILABLE",
+        reasonCode: "MARKET_METADATA_UNAVAILABLE",
+        reason: `Market metadata is unavailable for ${symbol}; LPR cannot validate exchange trading rules.`,
       },
     })
     return toResult({
@@ -434,7 +454,8 @@ async function resolveLegacyPositionReducerRuntimeContext({
     return createRuntimeSkipResult({
       logger,
       symbol,
-      reason: "MARKET_PRICE_NOT_FRESH",
+      reasonCode: "MARKET_PRICE_NOT_FRESH",
+      reason: "No LPR decision was made because the current market price is missing or stale.",
       marketPrice,
     })
   }
@@ -443,7 +464,8 @@ async function resolveLegacyPositionReducerRuntimeContext({
     return createRuntimeSkipResult({
       logger,
       symbol,
-      reason: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED",
+      reasonCode: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED",
+      reason: `No LPR pair configuration exists for ${symbol}.`,
       marketPrice,
     })
   }
@@ -484,6 +506,7 @@ async function evaluateResolvedRuntimeTransition({ input, context, evaluateTrans
     event: {
       message: "LPR_ORDER_TRACE runtime.transition.invoke",
       symbol,
+      reason: "A fresh market-price event triggered LPR evaluation for this market.",
       marketPrice: marketPrice.price,
       marketId: marketMetadata.market?.id,
     },
@@ -500,6 +523,12 @@ async function evaluateResolvedRuntimeTransition({ input, context, evaluateTrans
     event: {
       message: "LPR_ORDER_TRACE runtime.transition.result",
       symbol,
+      reasonCode: result?.data?.decision?.reasonCode ?? result?.data?.reasonCode ?? null,
+      reason: result?.data?.decision?.explanation ??
+        result?.data?.decision?.reason ??
+        result?.data?.reason ??
+        result?.errors?.[0]?.message ??
+        "The LPR transition returned without a human-readable decision reason.",
       result,
     },
   })
