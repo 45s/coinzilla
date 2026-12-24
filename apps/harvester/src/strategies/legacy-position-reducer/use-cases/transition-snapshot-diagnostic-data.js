@@ -373,8 +373,11 @@ export function createSnapshotStopDiagnostic({ snapshot } = {}) {
   return {
     status: stopState.status ?? null,
     reasonCode: stopDecision.reasonCode ?? null,
-    reason: stopDecision.explanation ?? stopDecision.reason ??
-      (stopState.status === "STOPPED" ? "The durable LPR STOP state blocks new BUY spending." : null),
+    reason: stopState.status === "STOPPED"
+      ? stopDecision.explanation ??
+        stopDecision.reason ??
+        "The durable LPR STOP state blocks new BUY spending."
+      : null,
   }
 }
 
