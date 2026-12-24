@@ -444,6 +444,24 @@ processed })
   })
 }
 
+function resolveMarketPriceDecisionReason({ decision, data } = {}) {
+  return [
+    decision?.explanation,
+    decision?.reason,
+    data?.explanation,
+    data?.reason,
+  ].find(isSafeStrategyReason) ?? null
+}
+
+function resolveMarketPriceDecisionReasonCode({ decision, data } = {}) {
+  return [
+    decision?.reasonCode,
+    decision?.reason,
+    data?.reasonCode,
+    data?.reason,
+  ].find(isSafeReasonCode) ?? null
+}
+
 function logMarketPriceEvaluation({
   logger,
   symbol,
@@ -473,18 +491,14 @@ symbol })) {
   const { decision } = processed.data ?? {}
   const action = resolveStrategyAction({ decision,
 hasDecision: true })
-  const reasonCode = [
-    decision?.reasonCode,
-    decision?.reason,
-    processed.data?.reasonCode,
-    processed.data?.reason,
-  ].find(isSafeReasonCode) ?? null
-  const reason = [
-    decision?.explanation,
-    decision?.reason,
-    processed.data?.explanation,
-    processed.data?.reason,
-  ].find(isSafeStrategyReason) ?? null
+  const reasonCode = resolveMarketPriceDecisionReasonCode({
+    decision,
+    data: processed.data,
+  })
+  const reason = resolveMarketPriceDecisionReason({
+    decision,
+    data: processed.data,
+  })
   logger.debug?.({
     message: "Market price evaluated",
     symbol,
