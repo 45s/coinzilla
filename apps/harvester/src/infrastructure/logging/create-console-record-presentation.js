@@ -298,7 +298,9 @@ function summarizeStandardConsoleData({ data, message } = {}) {
         return [key, value]
       }),
   )
-  if (typeof data.reason === "string" && /^[A-Z0-9_]{1,80}$/.test(data.reason)) {
+  if (typeof data.reason === "string" &&
+      data.reason !== data.reasonCode &&
+      /^[A-Z0-9_]{1,80}$/.test(data.reason)) {
     details.reason = data.reason
   }
   return {
