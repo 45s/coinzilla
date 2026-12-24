@@ -97,7 +97,7 @@ function isHumanReasonText(value) {
   return typeof value === "string" &&
     value.length > 0 &&
     value.length <= 512 &&
-    /\\s/.test(value) &&
+    /\s/.test(value) &&
     !isReasonCode(value)
 }
 
