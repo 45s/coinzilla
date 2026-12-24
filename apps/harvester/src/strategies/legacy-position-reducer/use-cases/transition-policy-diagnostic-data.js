@@ -168,15 +168,19 @@ export function createDiagnosticErrorCodes({ errors } = {}) {
 export function createAuthorizationDiagnostic({ authorization, lifecycleDecision } = {}) {
   const allowed = authorization?.data?.allowed === true
   const errorMessage = authorization?.errors?.[0]?.message
+  const reasonCode = getAuthorizationReasonCode({ authorization })
   return {
     ok: authorization?.ok === true,
     allowed,
-    reasonCode: getAuthorizationReasonCode({ authorization }),
+    reasonCode,
     reason: authorization?.data?.explanation ??
       authorization?.data?.reasonText ??
       (isReasonCode(authorization?.data?.reason)
         ? `Authorization was denied because ${describeDecisionReasonCode(authorization.data.reason)}.`
         : authorization?.data?.reason) ??
+      (!allowed && reasonCode
+        ? `Authorization was denied because ${describeDecisionReasonCode(reasonCode)}.`
+        : null) ??
       errorMessage ??
       lifecycleDecision?.explanation ??
       (allowed
@@ -214,16 +218,20 @@ export function createSubmissionDiagnostic({ submission, lifecycleDecision } = {
   const submittedOrders = Array.isArray(data.submittedOrders) ? data.submittedOrders : []
   const submitted = data.submitted === true
   const deferred = data.deferred === true
+  const reasonCode = getSubmissionReasonCode({ submission })
   return {
     ok: submission?.ok === true,
     submitted,
     deferred,
-    reasonCode: getSubmissionReasonCode({ submission }),
+    reasonCode,
     reason: data.explanation ??
       data.reasonText ??
       (isReasonCode(data.reason)
         ? `Order submission was deferred because ${describeDecisionReasonCode(data.reason)}.`
         : data.reason) ??
+      (!submitted && reasonCode
+        ? `Order submission was deferred because ${describeDecisionReasonCode(reasonCode)}.`
+        : null) ??
       error?.message ??
       lifecycleDecision?.explanation ??
       (submitted
