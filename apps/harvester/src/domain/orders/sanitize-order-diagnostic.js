@@ -1,6 +1,6 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 
-const MAX_TEXT_LENGTH = 320
+const MAX_TEXT_LENGTH = 512
 const MAX_ITEMS = 10
 
 const DECIMAL_FIELDS = new Set([
