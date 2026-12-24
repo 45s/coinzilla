@@ -167,40 +167,8 @@ function createSellEligibilityReason(failedGates) {
   if (failedGates.length === 0) {
     return "SELL is eligible: all order, cycle, admission, reconciliation and inventory gates passed."
   }
-  const reasons = failedGates.map(({ code, reason }) => {
-    if (code === "BLOCKING_ACTIVE_ORDERS_ABSENT") {
-      return reason.replace("blocking active order(s) are present", "blocking active order(s):")
-        .replace("; SELL requires no blocking active orders", "")
-    }
-    if (code === "AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY") {
-      return reason.replace("are active; SELL permits at most 1", "active; maximum is 1")
-    }
-    if (code === "CYCLE_ACCUMULATING") {
-      return reason.replace("Recovery cycle status is", "cycle status is")
-    }
-    if (code === "STRATEGY_RUNNING") {
-      return reason.replace("strategyStopped is", "strategyStopped=")
-        .replace("; SELL requires false", "")
-    }
-    if (code === "SELL_ADMISSION_OPEN") {
-      return reason.replace("sellAdmissionBlocked is", "sellAdmissionBlocked=")
-        .replace("; SELL requires false", "")
-    }
-    if (code === "MARKET_UNPAUSED") {
-      return reason.replace("marketPaused is", "marketPaused=")
-        .replace("; SELL requires false", "")
-    }
-    if (code === "RECONCILIATION_COMPLETE") {
-      return reason.replace("reconciliationComplete is", "reconciliationComplete=")
-        .replace("; SELL requires true", "")
-    }
-    if (code === "RECOVERY_INVENTORY_PRESENT") {
-      return reason.replace("recovery inventory quantity is", "recovery quantity=")
-        .replace("; SELL requires a positive quantity", " (must be positive)")
-    }
-    return reason
-  }).join("; ")
-  return `SELL blocked: ${reasons}.`
+  const failedGateCodes = failedGates.map(({ code }) => code).join(", ")
+  return `SELL is not eligible because ${failedGates.length} eligibility gates failed: ${failedGateCodes}.`
 }
 
 function resolveSellEligibility({ snapshot }) {
@@ -236,6 +204,7 @@ function resolveSellEligibility({ snapshot }) {
       ? "SELL_ELIGIBLE"
       : "SELL_ELIGIBILITY_GATES_NOT_MET",
     failedGates: failedGates.map(({ code }) => code),
+    failedGateDetails: failedGates,
     reason: createSellEligibilityReason(failedGates),
   }
 }
@@ -624,6 +593,17 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
   }
 }
 
+function traceSellEligibilityGateFailures({ logger, input, sellEligibility } = {}) {
+  for (const gate of sellEligibility.failedGateDetails) {
+    logger?.debug?.({
+      message: "LPR_ORDER_TRACE sell_path.gate_failed",
+      symbol: input.symbol,
+      reasonCode: gate.code,
+      reason: gate.reason,
+    })
+  }
+}
+
 async function evaluateTransitionSnapshot(options) {
   const { logger, input, snapshot, sellEligibility } = options
   if (sellEligibility.eligible) {
@@ -639,6 +619,11 @@ async function evaluateTransitionSnapshot(options) {
       return sellResult
     }
   }
+  traceSellEligibilityGateFailures({
+    logger,
+    input,
+    sellEligibility,
+  })
   logger?.debug?.({
     message: "LPR_ORDER_TRACE sell_path.skipped",
     symbol: input.symbol,
