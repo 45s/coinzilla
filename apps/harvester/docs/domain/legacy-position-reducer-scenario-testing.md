@@ -139,18 +139,20 @@ Never place LPR scenario definitions in `test/application`, bootstrap tests, or 
 
 ### Production-config SELL scenarios — P0
 
-The runtime HSR suite includes two scenarios that import the actual operator-maintained `legacyPositionReducerPairs` instead of copying fee, investment, tranche, legacy-basis, or sell-slice settings into a synthetic configuration:
+The runtime HSR suite imports the actual operator-maintained `legacyPositionReducerPairs`; it must not copy current operator values into scenario expectations. The canonical production-config cases cover ARBUSDT, ADAUSDT and LINEAUSDT:
 
-| Market | Investment | BUY quantity | Legacy invested / quantity | SELL slice | Maker / taker | Precision |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| ARBUSDT | 100 | 100 | 231 / 400 | 1 | 0.1% / 0.1% | price 4, quantity 1 |
-| LINEAUSDT | 100 | 7,000 | 400 / 25,000 | 10 | 0.1% / 0.1% | price 6, quantity 0 |
+- `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001`
+- `RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001`
+- `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`
 
-The canonical cases are `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001` and `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`. Their scenario inputs derive strategy-policy values directly from `apps/harvester/legacy-position-reducer.js`; price and quantity precision are read directly from `token-specification.json`. Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a claim that the fixture is a live exchange-info snapshot.
+Scenario inputs read strategy-policy values from `apps/harvester/legacy-position-reducer.js` and token precision from `token-specification.json`. Expected BUY commissions and SELL quantities are derived from those inputs at runtime, including the net recovery quantity after a base-asset BUY commission and the currently eligible legacy slice. The expected SELL quantity is therefore never a literal tied to today's `sellQuantity`, `orderQuantity`, legacy basis, or fee settings.
 
-Both cases bind to the shared production-Harvester execution contract and call `startHarvester()`. The initial BUY is submitted from the production market-data path; its canonical Fill, including the configured 0.1% base-asset commission, is delivered through the production user-data event handler; the event queue drains and account custody is refreshed; then the production LPR runtime must submit the profitable resting SELL before another market tick. HSR independently asserts exact BUY/SELL order types, prices and quantities, net base inventory after commission, one SELL submission, durable intent/outcome identity, registered Position/cycle ownership, no STOP, and no duplicate/repricing after a later market tick. No real exchange broker or account is contacted.
+The production runtime scenarios assert order side/type, configuration-derived BUY and SELL quantities, canonical BUY commission facts, one SELL submission from the confirmed BUY-fill event, durable intent/outcome identity, registered Position/cycle ownership, no STOP, and no duplicate/repricing after a later market tick. They assert that the BUY limit is valid relative to the observed market and that the profitable resting SELL remains above it; they do not pin exact limit prices to the current operator configuration. The independent RS-005-016 simple-cycle financial oracle separately calculates the combined recovery/legacy profitability floor from the live operator configuration and verifies that the production planner selects that floor, rounded to the configured price tick.
 
-These two cases remain PARTIAL while the wider family and durable production-state acceptance requirements remain incomplete. A passing case or CI run does not mark the whole RS-005/RS-RUNTIME family VERIFIED.
+Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a claim that the fixture is a live exchange-info snapshot. All cases use the production-Harvester execution contract and `startHarvester()`; no real exchange broker or account is contacted.
+
+These cases remain PARTIAL while the wider family and durable production-state acceptance requirements remain incomplete. A passing case or CI run does not mark the whole RS-005/RS-RUNTIME family VERIFIED.
+
 
 ## 3. Repository map: current files and planned files
 
