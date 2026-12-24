@@ -57,8 +57,9 @@ function createRestoredStopState({ blocker } = {}) {
   if (!blocker) {
     return createLegacyPositionReducerStopState()
   }
+  const reasonCode = blocker.data?.reason ?? "UNKNOWN_PERSISTED_STOP_REASON"
   const decision = createLegacyPositionReducerStopDecision({
-    explanation: "A persisted Legacy Position Reducer safety blocker requires reconciliation and operator review",
+    explanation: `A persisted Legacy Position Reducer safety blocker ${reasonCode} requires reconciliation and operator review.`,
   })
   return latchLegacyPositionReducerStop({
     state: createLegacyPositionReducerStopState(),
@@ -306,14 +307,13 @@ function createLegacyPositionReducerStopWorkflowApi({
 }
 
 function createLegacyPositionReducerStopWorkflowState({ blocker }) {
+  const initialStopState = createRestoredStopState({ blocker })
   let snapshot = {
-    stopState: createRestoredStopState({ blocker }),
+    stopState: initialStopState,
     blockerId: blocker?.data?.blockerId ?? null,
   }
   let buyAdmissionBlocked = Boolean(blocker)
-  let buyAdmissionBlockReason = blocker
-    ? "A persisted Legacy Position Reducer safety blocker requires reconciliation and operator review."
-    : null
+  let buyAdmissionBlockReason = initialStopState.decision?.explanation ?? null
   let sellAdmissionBlocked = false
   let sellAdmissionBlockReason = null
   let requiresControlledRestart = false
