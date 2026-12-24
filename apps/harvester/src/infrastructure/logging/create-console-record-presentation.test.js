@@ -195,3 +195,17 @@ test("renders human-readable decision explanations under the visible REASON labe
   assert.equal(Object.hasOwn(record.summary.details, "reason"), false,
     "Terminal output must use the explicit REASON label.")
 })
+
+
+test("renders a human-readable REASON for recovery SELL cancellation decisions", () => {
+  const record = createConsoleRecordPresentation({
+    data: {
+      message: "Harvester recovery SELL cancellation requested",
+      symbol: "BTCUSDT",
+      reasonCode: "STOP_STATE_ACTIVE",
+    },
+  })
+  assert.equal(record.summary.details.reasonCode, "STOP_STATE_ACTIVE")
+  assert.equal(record.summary.details.REASON,
+    "Recovery SELL cancellation was requested because stop state active.")
+})
