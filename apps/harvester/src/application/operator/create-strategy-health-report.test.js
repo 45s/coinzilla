@@ -192,8 +192,8 @@ test("includes every configured strategy and enabled market with explicit health
   assert.equal(coinGrabberBtc.decision.reason, "No BUY or SELL intent is currently eligible for this market.")
   assert.equal(lpr.markets[0].decision.reason, "No recovery inventory is eligible for a SELL.")
   assert.equal(aggressive.markets[0].decision.reason, "No grid BUY is eligible because the current grid state has no executable level.")
-  assert.equal(lprEth.eventDelivery.reason, "No market event has been received for this strategy and market.")
   const [, lprEth] = lpr.markets
+  assert.equal(lprEth.eventDelivery.reason, "No market event has been received for this strategy and market.")
   assert.equal(lprEth.status, "WAITING", "A strategy-market route awaiting events must be WAITING.")
   assert.equal(aggressive.markets[0].status, "IDLE", "Aggressive no-action evaluations must use the same common health contract.")
   assert.equal(lprEth.eventDelivery.reasonCode, "NO_MARKET_EVENT_RECEIVED", "Waiting must explain the missing event.")
