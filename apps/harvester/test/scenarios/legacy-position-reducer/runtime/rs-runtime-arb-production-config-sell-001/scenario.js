@@ -67,17 +67,20 @@ export const scenario = defineScenario({
   then: {
     action: {
       side: "SELL",
+      price: productionExpectations.minimumSellPrice,
       quantity: productionExpectations.sellQuantity,
     },
     orders: [{
       side: "BUY",
       type: "LIMIT",
+      price: productionExpectations.buyPrice,
       quantity: String(RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT.orderQuantity),
       executedQuantity: "0",
       status: "OPEN",
     }, {
       side: "SELL",
       type: "LIMIT",
+      price: productionExpectations.minimumSellPrice,
       quantity: productionExpectations.sellQuantity,
       executedQuantity: "0",
       status: "OPEN",
