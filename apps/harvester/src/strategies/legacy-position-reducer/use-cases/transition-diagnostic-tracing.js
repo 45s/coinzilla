@@ -69,7 +69,10 @@ function createSellPolicyBranchRecord({ input, sellDecision, branch }) {
 function createBuyPolicyOutputRecord({ input, buyDecision, branch }) {
   return {
     message: "LPR_ORDER_TRACE buy_decision.output",
-    ...createPolicyTraceContext({ input, stage: "BUY_POLICY_OUTPUT" }),
+    ...createPolicyTraceContext({
+      input,
+      stage: "BUY_POLICY_OUTPUT",
+    }),
     buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
     stopState: buyDecision.stopState,
     stopDecision: createPolicyDecisionDiagnostic({
