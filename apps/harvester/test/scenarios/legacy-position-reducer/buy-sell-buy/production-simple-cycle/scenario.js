@@ -4,7 +4,7 @@ import tokenSpecifications from "../../../../../token-specification.json" with {
 import { createSimpleCycleScenarioInput } from "./financial-oracle.js"
 
 const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js"
-const testTitle = "RS-005-016 executes a test-fixture Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation"
+const testTitle = "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation"
 
 const pairConfig = simpleCyclePairConfig
 const marketSpecification = tokenSpecifications.ARB.markets.ARBUSDT
