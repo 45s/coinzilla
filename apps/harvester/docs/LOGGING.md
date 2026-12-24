@@ -437,13 +437,15 @@ The status fields have distinct meanings:
 - `status` describes the strategy/market evaluation itself: `READY`, `IDLE`, `WAITING`, `BLOCKED`, `FAILED`, `SKIPPED`, or `DISABLED`.
 - `effectiveStatus` also accounts for account-wide readiness.
 - `eventDelivery` records received market events and the last receive time.
-- `evaluation` records evaluation count, last evaluation time, duration, result and safe reason/error code.
-- `decision` records the action and stable reason code. A completed no-action decision is `IDLE`, not an error.
-- `intent`, `authorization`, `submission`, `orders` and `accounting` distinguish observed lifecycle facts from stages that were not attempted or not reported.
+- `evaluation` records evaluation count, last evaluation time, duration, result, human-readable `REASON` and stable `reasonCode`.
+- `decision` records the action, mandatory human-readable `REASON` and stable `reasonCode`. A completed no-action decision is `IDLE`, not an error.
+- `intent`, `authorization`, `submission`, `orders` and `accounting` distinguish observed lifecycle facts from stages that were not attempted or not reported; every attempted, deferred, rejected or completed decision carries its own `REASON` where that stage made a decision.
 
 Account-wide open-order and safety checks retain `scope: "ACCOUNT"`. A market can therefore report market-local `READY` while its `effectiveStatus` is `BLOCKED` or `DEGRADED` due to an account-wide blocker or warning. Do not relabel an account blocker as a market-local failure.
 
-Market-price evaluation emits a DEBUG record for each routed strategy/market evaluation. A change in status or reason emits a compact INFO record, so the first `IDLE`/no-action decision and subsequent meaningful state transitions are visible in the terminal without promoting every market tick to INFO. Records include strategy ID, symbol, action, safe reason code, evaluation/decision identity when available, count and duration.
+Market-price evaluation emits a DEBUG record for each routed strategy/market evaluation. A change in status, reason code or human-readable reason emits a compact INFO record, so the first `IDLE`/no-action decision and subsequent meaningful state transitions are visible in the terminal without promoting every market tick to INFO. Records include strategy ID, symbol, action, visible `REASON`, stable `reasonCode`, evaluation/decision identity when available, count and duration.
+
+**Decision-reason contract:** every decision across Conservative CG, Aggressive CG, LPR and future executable strategies must emit a bounded, human-readable `REASON`, including successful BUY/SELL actions and `NO_ACTION`, `WAIT`, `BLOCK`, `SKIP`, authorization and submission outcomes. Keep the stable `reasonCode` separate. A blocked decision must identify every failed predicate and its actual versus required value; a generic `*_GATES_NOT_MET` code is not an explanation. The reason must come from the same inputs and predicates that selected the outcome, not from a later guess or generic status formatter. Terminal presentation uses the explicit `REASON` label.
 
 Example:
 
@@ -451,10 +453,11 @@ Example:
 [HEALTH] Strategy legacy-position-reducer: IDLE
 [HEALTH] [BLOCKED] legacy-position-reducer/BTCUSDT
 strategyId=legacy-position-reducer symbol=BTCUSDT action=NO_ACTION
+REASON=No recovery Position inventory is eligible for a SELL.
 reasonCode=NO_REDUCIBLE_POSITION accountScope=BLOCKED
 ```
 
-These projections and counters are observational only. They must not authorize, suppress, retry, resize, price or otherwise change a trading action. Raw broker payloads, credentials and arbitrary diagnostic objects are not copied into strategy-health records.
+These projections and counters are observational only. They must not authorize, suppress, retry, resize, price or otherwise change a trading action. Raw broker payloads, credentials and arbitrary diagnostic objects are not copied into strategy-health records. Reasons are length-bounded and allowlisted; credentials, signatures, raw provider payloads and unrestricted error bodies are rejected rather than copied.
 
 ## Startup account-history synchronization
 
@@ -465,11 +468,14 @@ A cursor version must never advance after incomplete pages, provider errors, map
 ## Legacy Position Reducer decision trace
 
 LPR emits bounded `LPR_ORDER_TRACE` records for every market
-evaluation and the order-decision/submission lifecycle. These include policy
-NO_ACTION/WAIT/BLOCK reasons, account-wide authorization outcomes, shared
-submission-gate deferrals, durable intent/reservation boundaries, broker
-outcomes and safe order lifecycle correlation. Records are sanitized and
-failure-isolated. By default, traces are DEBUG and are written to the session
+evaluation and the order-decision/submission lifecycle. Every decision record
+includes a human-readable `REASON` and a separate stable `reasonCode`,
+including BUY/SELL eligibility, NO_ACTION/WAIT/BLOCK, authorization,
+submission, broker outcomes and runtime/route skips. SELL eligibility skips
+list every failed predicate and actual value; runtime snapshots expose the
+STOP explanation behind BUY admission blocks. Records also retain durable
+intent/reservation boundaries and safe order lifecycle correlation. Records
+are sanitized and failure-isolated. By default, traces are DEBUG and are written to the session
 diagnostic files. Setting `DEBUG_LPR_SELL_ORDER=enabled` promotes only these
 LPR trace records to WARN for terminal visibility; it does not enable or
 suppress trace emission, and it never changes trading behavior. Unrelated
