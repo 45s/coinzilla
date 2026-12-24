@@ -14,6 +14,55 @@ import {
  * Independent scenario oracle for the configured recovery + legacy SELL.
  * This intentionally does not call the production LPR planner.
  */
+function calculateLegacyCostBasis({ pairConfig, legacyQuantity }) {
+  const legacyAverageCost = divideDecimal({
+    left: String(pairConfig.legacyPosition.invested),
+    right: String(pairConfig.legacyPosition.quantity),
+    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
+  })
+  return multiplyDecimal({
+    left: legacyAverageCost,
+    right: legacyQuantity,
+  })
+}
+
+function calculateRequiredProceeds({
+  recoveryQuantity,
+  totalSellQuantity,
+  recoveryCostBasis,
+  legacyCostBasis,
+  minProfit,
+}) {
+  const recoveryRequiredProceeds = divideDecimal({
+    left: multiplyDecimal({
+      left: addDecimal({
+        left: recoveryCostBasis,
+        right: minProfit,
+      }),
+      right: totalSellQuantity,
+    }),
+    right: recoveryQuantity,
+    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
+  })
+  const combinedRequiredProceeds = addDecimal({
+    left: addDecimal({
+      left: recoveryCostBasis,
+      right: legacyCostBasis,
+    }),
+    right: minProfit,
+  })
+  return maxDecimal({
+    left: recoveryRequiredProceeds,
+    right: combinedRequiredProceeds,
+  })
+}
+
+/**
+ * Independent scenario oracle for the configured recovery + legacy SELL.
+ * This intentionally does not call the production LPR planner.
+ */
 export function calculateSimpleCycleSellOracle({
   pairConfig,
   initialBuyPrice,
@@ -36,39 +85,16 @@ export function calculateSimpleCycleSellOracle({
     left: recoveryQuantity,
     right: initialBuyPrice,
   })
-  const legacyAverageCost = divideDecimal({
-    left: String(pairConfig.legacyPosition.invested),
-    right: legacyRemainingQuantity,
-    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
-    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
+  const legacyCostBasis = calculateLegacyCostBasis({
+    pairConfig,
+    legacyQuantity,
   })
-  const legacyCostBasis = multiplyDecimal({
-    left: legacyAverageCost,
-    right: legacyQuantity,
-  })
-  const minProfit = String(pairConfig.minProfit)
-  const recoveryRequiredProceeds = divideDecimal({
-    left: multiplyDecimal({
-      left: addDecimal({
-        left: recoveryCostBasis,
-        right: minProfit,
-      }),
-      right: totalSellQuantity,
-    }),
-    right: recoveryQuantity,
-    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
-    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
-  })
-  const combinedRequiredProceeds = addDecimal({
-    left: addDecimal({
-      left: recoveryCostBasis,
-      right: legacyCostBasis,
-    }),
-    right: minProfit,
-  })
-  const requiredProceeds = maxDecimal({
-    left: recoveryRequiredProceeds,
-    right: combinedRequiredProceeds,
+  const requiredProceeds = calculateRequiredProceeds({
+    recoveryQuantity,
+    totalSellQuantity,
+    recoveryCostBasis,
+    legacyCostBasis,
+    minProfit: String(pairConfig.minProfit),
   })
   const minimumPrice = roundDecimalToIncrement({
     value: divideDecimal({
@@ -85,10 +111,7 @@ export function calculateSimpleCycleSellOracle({
     legacyQuantity,
     totalSellQuantity,
     recoveryCostBasis,
-    legacyAverageCost,
     legacyCostBasis,
-    recoveryRequiredProceeds,
-    combinedRequiredProceeds,
     requiredProceeds,
     minimumPrice,
   })
