@@ -204,18 +204,21 @@ function createRecoveryDecisionEvidence({ dependencies, context, balances, alloc
     inventoryDisposition,
     sellAction,
   })
+  const reasonCode = resolveRecoveryEvidenceReason({
+    inventoryDisposition,
+    sellAction,
+    decision,
+  })
+  const explanation = resolveRecoveryEvidenceExplanation({
+    inventoryDisposition,
+    sellAction,
+    decision,
+  })
   return {
     status: resolveRecoveryEvidenceStatus({ inventoryDisposition }),
-    reasonCode: resolveRecoveryEvidenceReason({
-      inventoryDisposition,
-      sellAction,
-      decision,
-    }),
-    reason: resolveRecoveryEvidenceExplanation({
-      inventoryDisposition,
-      sellAction,
-      decision,
-    }),
+    reason: reasonCode,
+    reasonCode,
+    explanation,
     ...measurements,
     inventoryDisposition: inventoryDisposition ?? null,
     plannedSell: createRecoveryPlannedSell({
@@ -299,19 +302,17 @@ function resolvePublishedDecisionReason({ decision, executableActions, recoveryE
   const reasonCode = [
     decision.reasonCode,
     executableActions[0]?.reasonCode,
-    executableActions[0]?.reason,
     recoveryEvidence?.reasonCode,
+    executableActions[0]?.reason,
   ].find((value) => typeof value === "string" && value.trim()) ??
     "NO_EXECUTABLE_INTENT"
-  const reason = [
+  const reason = executableActions[0]?.reason ?? reasonCode
+  const explanation = [
     decision.reason,
-    recoveryEvidence?.reason,
+    recoveryEvidence?.explanation,
   ].find((value) => typeof value === "string" && value.trim()) ??
     "No executable strategy action was produced by the current evaluation."
-  return {
-    reason,
-    reasonCode,
-  }
+  return { reason, reasonCode, explanation }
 }
 
 /**
@@ -331,7 +332,7 @@ function publishStrategyDecisionEvent({ dependencies, context, balances, allocat
     balances,
     allocation,
   })
-  const { reason, reasonCode } = resolvePublishedDecisionReason({
+  const { reason, reasonCode, explanation } = resolvePublishedDecisionReason({
     decision,
     executableActions,
     recoveryEvidence,
@@ -345,6 +346,7 @@ function publishStrategyDecisionEvent({ dependencies, context, balances, allocat
       referencePrice: marketPrice.price,
       reason,
       reasonCode,
+      explanation,
       inputs: createStrategyDecisionInputs({
         context,
         balances,
