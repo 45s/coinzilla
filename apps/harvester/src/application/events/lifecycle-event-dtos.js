@@ -858,7 +858,10 @@ function mapStrategyDecisionActionReason({ action, index } = {}) {
 
 function mapStrategyDecisionAction({ value: action, index } = {}) {
   return {
-    side: resolveStrategyDecisionActionSide({ action, index }),
+    side: resolveStrategyDecisionActionSide({
+      action,
+      index,
+    }),
     type: requireString({
       value: action?.type,
       field: `actions[${index}].type`,
@@ -876,6 +879,29 @@ function mapStrategyDecisionAction({ value: action, index } = {}) {
       index,
     }),
   }
+}
+
+function mapStrategyDecisionReasonFields({ reason, reasonCode, explanation } = {}) {
+  const fields = {}
+  if (typeof reason === "string" && reason.trim()) {
+    fields.reason = requireDecisionExplanation({
+      value: reason,
+      field: "reason",
+    }).slice(0, 160)
+  }
+  if (typeof reasonCode === "string" && reasonCode.trim()) {
+    fields.reasonCode = requireReasonCode({
+      value: reasonCode,
+      field: "reasonCode",
+    })
+  }
+  if (explanation !== undefined) {
+    fields.explanation = requireDecisionExplanation({
+      value: explanation,
+      field: "explanation",
+    })
+  }
+  return fields
 }
 
 export const mapStrategyDecisionData = (input = {}) =>
@@ -909,27 +935,10 @@ export const mapStrategyDecisionData = (input = {}) =>
           value: referencePrice,
           field: "referencePrice",
         }),
-        ...(typeof reason === "string" && reason.trim()
-          ? {
-            reason: requireDecisionExplanation({
-              value: reason,
-              field: "reason",
-            }).slice(0, 160),
-          }
-          : {}),
-        ...(typeof reasonCode === "string" && reasonCode.trim()
-          ? {
-            reasonCode: requireReasonCode({
-              value: reasonCode,
-              field: "reasonCode",
-            }),
-          }
-          : {}),
-        ...(explanation === undefined ? {} : {
-          explanation: requireDecisionExplanation({
-            value: explanation,
-            field: "explanation",
-          }),
+        ...mapStrategyDecisionReasonFields({
+          reason,
+          reasonCode,
+          explanation,
         }),
         ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
         ...(recoveryEvidence === undefined ? {} : {
