@@ -191,7 +191,16 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
     && typeof data.symbol === "string"
     && typeof data.reason === "string"
   ) {
-    const details = addVisibleReason({ details: {}, reason: data.reason })
+    const reasonCode = typeof data.reasonCode === "string" ? data.reasonCode : data.reason
+    const reason = isSafeConsoleReason(data.reason)
+      ? data.reason
+      : typeof reasonCode === "string"
+        ? `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+        : "Recovery SELL cancellation was requested by the strategy lifecycle."
+    const details = addVisibleReason({
+      details: typeof data.reasonCode === "string" ? { reasonCode: data.reasonCode } : {},
+      reason,
+    })
     return {
       message: `recovery SELL cancellation requested: ${data.symbol}`,
       details,
