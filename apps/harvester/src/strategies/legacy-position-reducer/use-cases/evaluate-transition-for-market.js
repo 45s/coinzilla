@@ -19,7 +19,7 @@ function getLegacyPositionReducerEvaluationSkipReason({
   return null
 }
 
-function getLegacyPositionReducerEvaluationSkipExplanation({ reasonCode, symbol } = {}) {
+export function getLegacyPositionReducerEvaluationSkipExplanation({ reasonCode, symbol } = {}) {
   switch (reasonCode) {
     case "TRANSITION_EVALUATOR_UNAVAILABLE":
       return "No LPR transition evaluator is configured for this strategy route."
