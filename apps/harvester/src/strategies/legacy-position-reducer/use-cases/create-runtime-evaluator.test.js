@@ -524,6 +524,7 @@ test("blocks new BUY admission while explaining the active STOP gate", async () 
   const runtime = createRuntime({
     logger: { debug: (record) => records.push(record) },
     buyAdmissionBlocked: true,
+    buyAdmissionBlockedReason: "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.",
     stopStateOverride: Object.freeze({
       status: "CLEAR",
       decision: null,
