@@ -1550,7 +1550,7 @@ function assertDeferredSellTrace({ trace, symbol }) {
   assert.equal(trace.status, "DEFERRED")
   assert.equal(trace.reasonCode, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
   assert.equal(trace.decision, "WAIT")
-  assert.equal(trace.reason, "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS")
+  assert.equal(trace.reason, "The profitable SELL floor is above the broker's current maximum permitted price")
   assert.equal(trace.profitabilityFloor, "1.990")
   assert.equal(trace.price, "1.990")
   assert.equal(trace.minPrice, "1.800")
