@@ -429,8 +429,11 @@ test("closes LPR BUY and SELL admission before awaiting durable STOP persistence
   })
 
   assert.equal(workflow.isBuyAdmissionBlocked(), true)
+  assert.equal(workflow.getBuyAdmissionBlockReason(), "The LPR submission outcome is not yet durable")
   assert.equal(workflow.isSellAdmissionBlocked(), true,
     "SELL admission must remain closed while STOP persistence is pending.")
+  assert.equal(workflow.getSellAdmissionBlockReason(),
+    "A durable STOP latch is pending; SELL admission remains closed until the safety decision is persisted.")
   assert.equal(workflow.getStopState().status, "CLEAR")
   await appendStarted
   await new Promise((resolve) => setImmediate(resolve))
