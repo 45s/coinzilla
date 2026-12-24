@@ -182,7 +182,7 @@ properties: Object.freeze({
     quoteAssetCode: "USDT",
     venue: "binance",
     initialBuyPrice: "2",
-    quoteBalanceFree: multiplyDecimal({ left: String(pair.investment), right: "2" }),
+    quoteBalanceFree: "1000",
     baseBalanceFree: "50",
     priceIncrement: "0.001",
     quantityIncrement: "0.01",
@@ -526,8 +526,8 @@ function calculateExpectedSellQuantity({ input, grossQuantity, commissionAmount 
 }
 
 /**
- * Derive production-config scenario expectations from the operator pair input.
- * No current market quantity, fee or basis is copied into a scenario assertion.
+ * Derive runtime scenario expectations from test-owned fixture input.
+ * No operator market selection, quantity, fee or basis enters this oracle.
  */
 export function createRuntimeFixtureExpectations({ input }) {
   const grossQuantity = roundDecimalToIncrement({
