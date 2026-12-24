@@ -95,6 +95,7 @@ function resolveSellEligibility({ snapshot }) {
     order.side !== "BUY" ||
     order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
     order.status !== "PARTIALLY_FILLED")
+  const blockingOrderSides = [...new Set(blockingActiveOrders.map((order) => order.side))]
   const recoveryInventoryPresent = hasRecoveryInventory({
     recoveryPosition: snapshot.recoveryPosition,
   })
@@ -106,7 +107,7 @@ function resolveSellEligibility({ snapshot }) {
       passed: blockingActiveOrders.length === 0,
       reason: blockingActiveOrders.length === 0
         ? null
-        : `${blockingActiveOrders.length} blocking active order(s) are present; SELL requires no blocking active orders.`,
+        : `${blockingActiveOrders.length} blocking active order(s) are present (${blockingOrderSides.map((side) => `active ${side} order`).join(", ")}); SELL requires no blocking active orders.`,
     },
     {
       code: "AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY",
