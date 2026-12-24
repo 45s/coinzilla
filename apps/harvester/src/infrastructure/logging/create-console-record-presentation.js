@@ -197,9 +197,13 @@ function summarizeRecoverySellCancellation({ data, message } = {}) {
   } else if (typeof decisionReason === "string" && /^[A-Z0-9_]{1,48}$/.test(decisionReason)) {
     reasonCode = decisionReason
   }
-  let reason = "Recovery SELL cancellation was requested by the strategy lifecycle."
+  const reasonDescriptions = {
+    BUY_FILLED_RECALCULATE_RECOVERY_SELL: "BUY filled; recalculate recovery SELL.",
+  }
+  let reason = "Recovery SELL cancellation requested by the strategy lifecycle."
   if (reasonCode) {
-    reason = `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+    reason = reasonDescriptions[reasonCode] ??
+      `Recovery SELL cancellation requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
   }
   if (isSafeConsoleReason(decisionReason)) {
     reason = decisionReason
@@ -280,6 +284,16 @@ function addVisibleReason({ details, reason } = {}) {
   return details
 }
 
+function resolveConsoleDetailMaxLength(key) {
+  if (key === "errorMessage") {
+    return 72
+  }
+  if (key === "REASON") {
+    return 160
+  }
+  return 100
+}
+
 function summarizeStandardConsoleData({ data, message } = {}) {
   const details = Object.fromEntries(
     CONSOLE_DETAIL_KEYS
@@ -287,7 +301,7 @@ function summarizeStandardConsoleData({ data, message } = {}) {
       .map((key) => {
         const value = data[key]
         if (typeof value === "string") {
-          const maxLength = key === "errorMessage" ? 72 : key === "REASON" ? 160 : 100
+          const maxLength = resolveConsoleDetailMaxLength(key)
           if (value.length > maxLength) {
             return [key, `${value.slice(0, maxLength - 3)}...`]
           }
