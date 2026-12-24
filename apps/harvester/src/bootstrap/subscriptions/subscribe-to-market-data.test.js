@@ -437,11 +437,11 @@ stream: "price" } }
   await fixture.result
 
   assert.deepEqual(warnings, [{
-    message: "Binance rejected a post-only LIMIT_MAKER order",
+    message: "Broker rejected a post-only LIMIT_MAKER order",
     symbol: "BTCUSDT",
     orderType: "LIMIT_MAKER",
-    reason: "WOULD_IMMEDIATELY_MATCH",
-    brokerMessage: "Order would immediately match and take.",
+    reasonCode: "POST_ONLY_WOULD_TAKE",
+    reason: "The post-only order would immediately match and take liquidity, so the broker rejected it.",
   }])
   assert.equal(errors.length, 0, "Expected post-only rejection must not reach the generic ERROR handler.")
 })
