@@ -1,12 +1,17 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
+import { legacyPositionReducerPairs } from "../../../../../legacy-position-reducer.js"
+import tokenSpecifications from "../../../../../token-specification.json" with { type: "json" }
+import { createSimpleCycleScenarioInput } from "./financial-oracle.js"
 
 const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js"
 const testTitle = "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation"
 
-const simpleCycleInput = Object.freeze({
-  initialBuyPrice: "0.5",
-  sellMarketPrice: "0.5",
-  sellExecutionPrice: "0.6",
+const pairConfig = legacyPositionReducerPairs.ARBUSDT
+const marketSpecification = tokenSpecifications.ARB.markets.ARBUSDT
+const priceTickSize = `0.${"0".repeat(marketSpecification.pricePrecision - 1)}1`
+const simpleCycleInput = createSimpleCycleScenarioInput({
+  pairConfig,
+  priceTickSize,
 })
 
 const simpleCycleInputSchema = Object.freeze({
@@ -120,7 +125,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     evidence: null,
   }, {
     id: "RS-005-016-B",
-    description: "a confirmed BUY-fill event submits the profitable resting SELL at its combined-cycle 0.5009 USDT plan floor while current market is 0.50 USDT, without waiting for a later market tick or weakening profitability",
+    description: "a confirmed BUY-fill event submits the profitable resting SELL at the independently calculated combined-cycle floor for the current operator configuration while market remains one price tick below it, without waiting for a later market tick or weakening profitability",
     status: "TEST-MAPPED",
     test: {
       file: testFile,
