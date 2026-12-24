@@ -306,9 +306,15 @@ function resolvePublishedDecisionReason({ decision, executableActions, recoveryE
     executableActions[0]?.reason,
   ].find((value) => typeof value === "string" && value.trim()) ??
     "NO_EXECUTABLE_INTENT"
-  const reason = executableActions[0]?.reason ?? reasonCode
+  const reason = [
+    executableActions[0]?.reason,
+    decision.reason,
+    recoveryEvidence?.reason,
+  ].find((value) => typeof value === "string" && value.trim()) ??
+    "No executable strategy action was produced by the current evaluation."
   const explanation = [
     decision.reason,
+    recoveryEvidence?.explanation,
     recoveryEvidence?.reason,
   ].find((value) => typeof value === "string" && value.trim()) ??
     "No executable strategy action was produced by the current evaluation."
