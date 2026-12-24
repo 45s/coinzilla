@@ -395,6 +395,35 @@ function createRuntimeActiveOrdersDiagnostic(snapshot) {
   }
 }
 
+function createRuntimeSnapshotAdmissionReason(snapshot) {
+  const buyBlocked = snapshot.buyAdmissionBlocked === true
+  const sellBlocked = snapshot.sellAdmissionBlocked === true
+  const buyReason = resolveRuntimeBuyAdmissionBlockedReason(snapshot)
+  const sellReason = resolveRuntimeSellAdmissionBlockedReason(snapshot)
+  if (buyBlocked && sellBlocked) {
+    return {
+      reasonCode: "BUY_AND_SELL_ADMISSION_BLOCKED",
+      reason: `BUY admission is blocked: ${buyReason} SELL admission is blocked: ${sellReason}`,
+    }
+  }
+  if (buyBlocked) {
+    return {
+      reasonCode: "BUY_ADMISSION_BLOCKED",
+      reason: buyReason,
+    }
+  }
+  if (sellBlocked) {
+    return {
+      reasonCode: "SELL_ADMISSION_BLOCKED",
+      reason: sellReason,
+    }
+  }
+  return {
+    reasonCode: "NO_ADMISSION_BLOCKER",
+    reason: "No LPR admission gate is blocking this evaluation.",
+  }
+}
+
 function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot }) {
   return Object.freeze({
     message: "Harvester Legacy Position Reducer runtime snapshot",
@@ -418,6 +447,7 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
     strategyStopped: snapshot.strategyStopped,
     buyAdmissionBlocked: snapshot.buyAdmissionBlocked,
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+    ...createRuntimeSnapshotAdmissionReason(snapshot),
     stopState: createRuntimeStopStateDiagnostic(snapshot),
     readiness: createRuntimeReadinessDiagnostic(snapshot),
   })
