@@ -68,8 +68,9 @@ export function calculateSimpleCycleSellOracle({
   pairConfig,
   initialBuyPrice,
   priceTickSize,
+  recoveryQuantity = String(pairConfig.orderQuantity),
 }) {
-  const recoveryQuantity = String(pairConfig.orderQuantity)
+  recoveryQuantity = String(recoveryQuantity)
   const legacyRemainingQuantity = String(pairConfig.legacyPosition.quantity)
   const configuredLegacyQuantity = String(pairConfig.sellQuantity)
   const legacyQuantity = compareDecimal({
@@ -139,6 +140,7 @@ function calculateInitialBuyLimitPrice({ pairConfig, marketPrice, priceTickSize 
 export function createSimpleCycleScenarioInput({
   pairConfig,
   priceTickSize,
+  quantityStepSize,
 }) {
   const initialBuyPrice = "0.5"
   const recoveryBuyPrice = calculateInitialBuyLimitPrice({
@@ -146,10 +148,16 @@ export function createSimpleCycleScenarioInput({
     marketPrice: initialBuyPrice,
     priceTickSize,
   })
+  const recoveryQuantity = roundDecimalToIncrement({
+    value: String(pairConfig.orderQuantity),
+    increment: quantityStepSize,
+    direction: "down",
+  })
   const oracle = calculateSimpleCycleSellOracle({
     pairConfig,
     initialBuyPrice: recoveryBuyPrice,
     priceTickSize,
+    recoveryQuantity,
   })
   const sellMarketPrice = subtractDecimal({
     left: oracle.minimumPrice,
