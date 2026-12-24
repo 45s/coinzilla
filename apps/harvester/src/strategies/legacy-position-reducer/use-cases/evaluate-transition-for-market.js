@@ -19,6 +19,21 @@ function getLegacyPositionReducerEvaluationSkipReason({
   return null
 }
 
+function getLegacyPositionReducerEvaluationSkipExplanation({ reasonCode, symbol } = {}) {
+  switch (reasonCode) {
+    case "TRANSITION_EVALUATOR_UNAVAILABLE":
+      return "No LPR transition evaluator is configured for this strategy route."
+    case "PAIR_NOT_CONFIGURED":
+      return `No LPR pair configuration exists for ${symbol}.`
+    case "PREFLIGHT_ONLY":
+      return "The process is in preflight-only mode; normal LPR evaluation is intentionally skipped."
+    case "SHUTDOWN_RECOVERY_ONLY":
+      return "The process is restricted to shutdown recovery; normal LPR evaluation is intentionally skipped."
+    default:
+      return `LPR evaluation was skipped because route prerequisite ${reasonCode} was not satisfied.`
+  }
+}
+
 function logLegacyPositionReducerEvaluationStarted({ logger, symbol, marketEventId } = {}) {
   logger?.debug?.({
     message: "LPR_ORDER_TRACE evaluation.started",
@@ -51,7 +66,7 @@ function getLegacyPositionReducerSubmittedOrderCount({ result } = {}) {
 }
 
 function getLegacyPositionReducerEvaluationReasonCode({ result, decision } = {}) {
-  return result.data?.reason ?? result.data?.reasonCode ?? decision?.reasonCode
+  return result.data?.reasonCode ?? decision?.reasonCode
 }
 
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {
@@ -71,6 +86,8 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
       result,
       decision,
     }),
+    reason: decision?.explanation ?? decision?.reason ?? result.data?.reason ??
+      "LPR transition completed without a human-readable policy explanation.",
     side: decision?.side,
     purpose: decision?.purpose,
     submitted: result.data?.submitted === true,
@@ -105,6 +122,7 @@ function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error, marke
     symbol,
     marketEventId,
     reasonCode: error?.code ?? error?.name ?? "EVALUATION_FAILED",
+    reason: error?.message ?? "LPR evaluation failed without an error message.",
     error: {
       name: error?.name,
       code: error?.code,
@@ -209,6 +227,10 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
       marketEventId,
       outcome: "SKIPPED",
       reasonCode: skipReason,
+      reason: getLegacyPositionReducerEvaluationSkipExplanation({
+        reasonCode: skipReason,
+        symbol,
+      }),
     })
     return conservativeResult
   }
