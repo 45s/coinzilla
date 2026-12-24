@@ -321,11 +321,12 @@ export function createProductionPairScenarioExpectations({ input }) {
     left: commissionAmount,
     right: "0",
   }) > 0
-  const commissionAsset = hasCommission
-    ? input.buyCommissionAsset === "QUOTE"
+  let commissionAsset = null
+  if (hasCommission) {
+    commissionAsset = input.buyCommissionAsset === "QUOTE"
       ? input.quoteAssetCode
       : input.baseAssetCode
-    : null
+  }
   const recoveryQuantity = input.buyCommissionAsset === "BASE"
     ? subtractDecimal({
         left: grossQuantity,
