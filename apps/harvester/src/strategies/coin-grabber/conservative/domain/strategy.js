@@ -60,10 +60,11 @@ function describeBuyDisposition(disposition) {
 function getDecisionReason({ context, accounting, sellDecision, buyDecision }) {
   const reasons = []
   if (sellDecision.action) {
-    reasons.push(`SELL is eligible: sellable Position quantity ${subtractDecimal({
+    const sellableQuantity = subtractDecimal({
       left: accounting.activeQuantity,
       right: accounting.keepQuantity,
-    })} exceeds keepQuantity ${accounting.keepQuantity}; no active SELL exists; planned price ${sellDecision.action.price} and quantity ${sellDecision.action.quantity} pass profitability and exchange filters.`)
+    })
+    reasons.push(`SELL is eligible: sellable Position quantity ${sellableQuantity} exceeds keepQuantity ${accounting.keepQuantity}; no active SELL exists; planned price ${sellDecision.action.price} and quantity ${sellDecision.action.quantity} pass profitability and exchange filters.`)
   } else if (context.hasActiveSell) {
     reasons.push("SELL is not eligible because an active owned SELL order already exists for this market.")
   } else if (!hasSellableInventory({
