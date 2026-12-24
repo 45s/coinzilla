@@ -841,16 +841,22 @@ function resolveStrategyDecisionActionSide({ action, index } = {}) {
 
 function mapStrategyDecisionActionReason({ action, index } = {}) {
   const reasonFields = {}
-  if (action?.reasonCode !== undefined || action?.reason !== undefined) {
+  if (action?.reason !== undefined) {
+    reasonFields.reason = requireReasonCode({
+      value: action.reason,
+      field: `actions[${index}].reason`,
+    })
+  }
+  if (action?.reasonCode !== undefined) {
     reasonFields.reasonCode = requireReasonCode({
-      value: action.reasonCode ?? action.reason,
+      value: action.reasonCode,
       field: `actions[${index}].reasonCode`,
     })
   }
   if (action?.explanation !== undefined) {
-    reasonFields.reason = requireDecisionExplanation({
+    reasonFields.explanation = requireDecisionExplanation({
       value: action.explanation,
-      field: `actions[${index}].reason`,
+      field: `actions[${index}].explanation`,
     })
   }
   return reasonFields
