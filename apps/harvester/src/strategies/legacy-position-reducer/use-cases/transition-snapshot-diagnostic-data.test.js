@@ -358,7 +358,8 @@ test("captures validated snapshots and transition input context", () => {
     },
   })
 
-  assert.equal(validated.sellEligibility.reasonCode, "NO_RECOVERY_POSITION")
+  assert.equal(validated.sellEligibility, false)
+  assert.equal(validated.sellEligibilityReasonCode, "NO_RECOVERY_POSITION")
   assert.equal(validated.activeOrderCount, 0)
   assert.equal(input.marketPrice.price, "12.3")
   assert.equal(input.legacyPosition.invested, "100")
