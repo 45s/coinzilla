@@ -1,4 +1,3 @@
-import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
 import {
   DECIMAL_ROUNDING_MODES,
   DEFAULT_DECIMAL_DIVISION_SCALE,
@@ -183,7 +182,7 @@ properties: Object.freeze({
     quoteAssetCode: "USDT",
     venue: "binance",
     initialBuyPrice: "2",
-    quoteBalanceFree: "1000",
+    quoteBalanceFree: multiplyDecimal({ left: String(pair.investment), right: "2" }),
     baseBalanceFree: "50",
     priceIncrement: "0.001",
     quantityIncrement: "0.01",
@@ -255,13 +254,51 @@ export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
 
 
 
-// These inputs take every strategy-policy value from the real operator-maintained
-// pair configuration. TradingRules values below are deterministic offline market
-// metadata fixtures; they are not asserted to be a live exchange snapshot.
-function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quantityIncrement, minQuantity, marketPrice, buyCommissionAsset = "BASE" }) {
-  const pair = legacyPositionReducerPairs[symbol]
+// These small strategy values belong to the runtime scenarios, not to the
+// operator-maintained market map. Editing or adding an operator pair must not
+// require changing a behavioral scenario or its financial oracle.
+const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
+  ARBUSDT: Object.freeze({
+    investment: 12,
+    orderQuantity: 100,
+    sellQuantity: 2,
+    minProfit: 0.01,
+    priceStepPercent: 0.3,
+    makerPercent: 0.1,
+    takerPercent: 0.1,
+    legacyPosition: Object.freeze({ invested: 6, quantity: 10 }),
+    enableVolatilityProtection: false,
+  }),
+  ADAUSDT: Object.freeze({
+    investment: 12,
+    orderQuantity: 80,
+    sellQuantity: 1.5,
+    minProfit: 0.01,
+    priceStepPercent: 0.3,
+    makerPercent: 0.1,
+    takerPercent: 0.1,
+    legacyPosition: Object.freeze({ invested: 3, quantity: 5 }),
+    enableVolatilityProtection: false,
+  }),
+  LINEAUSDT: Object.freeze({
+    investment: 12,
+    orderQuantity: 7000,
+    sellQuantity: 100,
+    minProfit: 0.01,
+    priceStepPercent: 0.5,
+    makerPercent: 0.1,
+    takerPercent: 0.1,
+    legacyPosition: Object.freeze({ invested: 20, quantity: 10000 }),
+    enableVolatilityProtection: false,
+  }),
+})
+
+// TradingRules values below are deterministic offline market metadata fixtures;
+// they are not asserted to be a live exchange snapshot.
+function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quantityIncrement, minQuantity, marketPrice, buyCommissionAsset = "BASE" }) {
+  const pair = RUNTIME_MARKET_STRATEGY_FIXTURES[symbol]
   if (!pair) {
-    throw new Error(`Missing operator-maintained LPR pair configuration for ${symbol}`)
+    throw new Error(`Missing test-owned LPR runtime fixture for ${symbol}`)
   }
   const marketSpecification = tokenSpecifications[baseAssetCode]?.markets?.[symbol]
   if (!marketSpecification || marketSpecification.quoteAsset !== "USDT") {
@@ -492,7 +529,7 @@ function calculateExpectedSellQuantity({ input, grossQuantity, commissionAmount 
  * Derive production-config scenario expectations from the operator pair input.
  * No current market quantity, fee or basis is copied into a scenario assertion.
  */
-export function createProductionPairScenarioExpectations({ input }) {
+export function createRuntimeFixtureExpectations({ input }) {
   const grossQuantity = roundDecimalToIncrement({
     value: String(input.orderQuantity),
     increment: String(input.quantityIncrement),
@@ -546,7 +583,7 @@ export function createProductionPairScenarioExpectations({ input }) {
   })
 }
 
-export const RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+export const RUNTIME_ARBUSDT_TEST_FIXTURE_INPUT = createRuntimeFixtureInput({
   symbol: "ARBUSDT",
   baseAssetCode: "ARB",
   marketPrice: "0.0986",
@@ -558,12 +595,12 @@ export const RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput
 // Keep the current market at 0.1058 while the profitable SELL floor is higher;
 // the retry must not mutate market data to the planned limit price.
 export const RUNTIME_ARBUSDT_FILTER_REJECTION_INPUT = Object.freeze({
-  ...RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
+  ...RUNTIME_ARBUSDT_TEST_FIXTURE_INPUT,
   marketPrice: "0.1058",
   initialBuyPrice: "0.1058",
 })
 
-export const RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+export const RUNTIME_LINEAUSDT_TEST_FIXTURE_INPUT = createProductionPairInput({
   symbol: "LINEAUSDT",
   baseAssetCode: "LINEA",
   marketPrice: "0.001611",
@@ -572,7 +609,7 @@ export const RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInp
   minQuantity: "1",
 })
 
-export const RUNTIME_ADAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+export const RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT = createProductionPairInput({
   symbol: "ADAUSDT",
   baseAssetCode: "ADA",
   marketPrice: "0.1204",
@@ -584,7 +621,7 @@ export const RUNTIME_ADAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput
 
 
 
-// ADAUSDT uses operator-maintained LPR pair values and token precision.
+// ADAUSDT uses a test-owned LPR strategy fixture and token precision.
 // The scenario explicitly selects the supported BLOCK policy to prove the
 // production runtime honors LPR-owned external-order safety.
 export const RUNTIME_ADAUSDT_EXTERNAL_ORDER_BLOCK_INPUT = Object.freeze({
