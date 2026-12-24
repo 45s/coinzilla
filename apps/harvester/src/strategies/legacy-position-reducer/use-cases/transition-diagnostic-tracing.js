@@ -73,7 +73,9 @@ function createBuyPolicyOutputRecord({ input, buyDecision, branch }) {
       input,
       stage: "BUY_POLICY_OUTPUT",
     }),
-    buyDecision: createPolicyDecisionDiagnostic({ decision: buyDecision }),
+    buyDecision: createPolicyDecisionDiagnostic({
+      decision: buyDecision,
+    }),
     stopState: buyDecision.stopState,
     stopDecision: createPolicyDecisionDiagnostic({
       decision: buyDecision.stopDecision,
