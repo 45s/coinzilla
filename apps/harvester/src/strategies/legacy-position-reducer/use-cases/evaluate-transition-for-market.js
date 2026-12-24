@@ -77,7 +77,31 @@ function getLegacyPositionReducerEvaluationReasonCode({ result, decision } = {})
   ].find(isReasonCode)
 }
 
-function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } = {}) {
+const LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS = Object.freeze({
+  NO_REDUCIBLE_POSITION: "No recovery Position inventory is available for a SELL.",
+  ACCOUNT_SAFETY_BLOCKER_ACTIVE: "Order submission was deferred because an account-wide safety blocker is active.",
+  RECONCILIATION_INCOMPLETE: "LPR action was deferred because order reconciliation is incomplete.",
+  STRATEGY_STOPPED: "LPR BUY admission is blocked because the durable STOP state is active.",
+  MARKET_PAUSED: "LPR action was deferred because the market is paused.",
+  BUY_EXCHANGE_FILTER_REJECTED: "The configured BUY does not satisfy the exchange trading filters.",
+  INVESTMENT_LIMIT_REACHED: "The configured BUY would exceed the configured investment limit.",
+  WAIT_FOR_EXISTING_RS_BUY: "An owned recovery BUY is already active; duplicate BUY creation is blocked.",
+  WAIT_FOR_EXISTING_RS_SELL: "An owned recovery SELL is still active; the next BUY must wait for terminal reconciliation.",
+  CYCLE_UNRESOLVED: "The recovery cycle is unresolved; a new BUY is blocked until the current cycle completes.",
+  CYCLE_CLOSED: "The recovery cycle is closed; a new SELL is not eligible until a BUY fill opens a cycle.",
+  BROKER_REJECTED: "The broker rejected the order submission.",
+  AUTHORIZATION_DENIED: "The final submission authorization gate denied the action.",
+})
+
+function isHumanReasonText(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 512 &&
+    /\\s/.test(value) &&
+    !isReasonCode(value)
+}
+
+function getExplicitLegacyPositionReducerReason({ result, decision } = {}) {
   const candidates = [
     decision?.explanation,
     decision?.reason,
@@ -85,30 +109,12 @@ function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } 
     result.data?.reasonText,
     isReasonCode(result.data?.reason) ? null : result.data?.reason,
   ]
-  const explanation = candidates.find((value) =>
-    typeof value === "string" && value.length > 0 && /\s/.test(value) &&
-    value.length <= 512)
-  if (explanation) {
-    return explanation
-  }
-  const reasonCode = getLegacyPositionReducerEvaluationReasonCode({ result, decision })
-  const knownReasons = {
-    NO_REDUCIBLE_POSITION: "No recovery Position inventory is available for a SELL.",
-    ACCOUNT_SAFETY_BLOCKER_ACTIVE: "Order submission was deferred because an account-wide safety blocker is active.",
-    RECONCILIATION_INCOMPLETE: "LPR action was deferred because order reconciliation is incomplete.",
-    STRATEGY_STOPPED: "LPR BUY admission is blocked because the durable STOP state is active.",
-    MARKET_PAUSED: "LPR action was deferred because the market is paused.",
-    BUY_EXCHANGE_FILTER_REJECTED: "The configured BUY does not satisfy the exchange trading filters.",
-    INVESTMENT_LIMIT_REACHED: "The configured BUY would exceed the configured investment limit.",
-    WAIT_FOR_EXISTING_RS_BUY: "An owned recovery BUY is already active; duplicate BUY creation is blocked.",
-    WAIT_FOR_EXISTING_RS_SELL: "An owned recovery SELL is still active; the next BUY must wait for terminal reconciliation.",
-    CYCLE_UNRESOLVED: "The recovery cycle is unresolved; a new BUY is blocked until the current cycle completes.",
-    CYCLE_CLOSED: "The recovery cycle is closed; a new SELL is not eligible until a BUY fill opens a cycle.",
-    BROKER_REJECTED: "The broker rejected the order submission.",
-    AUTHORIZATION_DENIED: "The final submission authorization gate denied the action.",
-  }
-  if (knownReasons[reasonCode]) {
-    return knownReasons[reasonCode]
+  return candidates.find(isHumanReasonText) ?? null
+}
+
+function resolveLegacyPositionReducerFallbackReason({ result, reasonCode, outcome } = {}) {
+  if (LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS[reasonCode]) {
+    return LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS[reasonCode]
   }
   if (outcome === "BROKER_REJECTED" || result.data?.rejected === true) {
     return "The broker rejected the order submission."
@@ -121,9 +127,29 @@ function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } 
       ? `Order submission was deferred because gate ${reasonCode} rejected the action.`
       : "Order submission was deferred by a final execution gate."
   }
-  return reasonCode
-    ? `LPR decision was not executed because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
-    : "LPR transition completed without a human-readable policy explanation."
+  if (reasonCode) {
+    return `LPR decision was not executed because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
+  }
+  return "LPR transition completed without a human-readable policy explanation."
+}
+
+function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } = {}) {
+  const explicitReason = getExplicitLegacyPositionReducerReason({
+    result,
+    decision,
+  })
+  if (explicitReason) {
+    return explicitReason
+  }
+  const reasonCode = getLegacyPositionReducerEvaluationReasonCode({
+    result,
+    decision,
+  })
+  return resolveLegacyPositionReducerFallbackReason({
+    result,
+    reasonCode,
+    outcome,
+  })
 }
 
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {
@@ -143,7 +169,11 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, m
       result,
       decision,
     }),
-    reason: getLegacyPositionReducerEvaluationReason({ result, decision, outcome }),
+    reason: getLegacyPositionReducerEvaluationReason({
+      result,
+      decision,
+      outcome,
+    }),
     side: decision?.side,
     purpose: decision?.purpose,
     submitted: result.data?.submitted === true,
