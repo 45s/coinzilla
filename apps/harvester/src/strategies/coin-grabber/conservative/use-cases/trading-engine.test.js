@@ -1292,10 +1292,12 @@ function assertPublishedOrderSubmissionLifecycle({ harness, events, timeline, li
   assert.equal(events[0].data.strategy, "CONSERVATIVE")
   assert.equal(events[0].data.symbol, "DOGEUSDT")
   assert.equal(events[0].data.referencePrice, "100")
-  assert.match(events[0].data.reason, /BUY is eligible/i,
-    "The decision event must expose the human-readable eligibility reason.")
+  assert.equal(events[0].data.reason, "INITIAL_BUY",
+    "The decision event must preserve the legacy executable-action reason code.")
   assert.equal(events[0].data.reasonCode, "BUY_ORDER_ELIGIBLE",
-    "The decision event must preserve the stable reason code separately.")
+    "The decision event must preserve the stable strategy reason code separately.")
+  assert.match(events[0].data.explanation, /BUY is eligible/i,
+    "The decision event must expose the human-readable eligibility explanation.")
   assert.equal(events[0].data.inputs.freeQuoteBalance, "1000")
   assert.equal(events[0].data.inputs.investmentLimit, "1000")
   assert.equal(events[0].data.inputs.priceStepPercent, "0.05")
