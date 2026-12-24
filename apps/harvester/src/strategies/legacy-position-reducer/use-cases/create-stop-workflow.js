@@ -325,9 +325,6 @@ function createLegacyPositionReducerStopWorkflowState({ blocker }) {
   }
   const setBuyAdmissionBlocked = (blocked) => {
     buyAdmissionBlocked = blocked === true
-    if (!buyAdmissionBlocked) {
-      buyAdmissionBlockReason = null
-    }
   }
   const setBuyAdmissionBlockReason = (reason) => {
     buyAdmissionBlockReason = typeof reason === "string" ? reason : null
