@@ -50,6 +50,18 @@ Generic worker-process fixtures used only to test scenario-runner infrastructure
 
 There are no temporary allowlists or legacy exceptions. The ownership guard must fail if any scenario-specific source remains under `src/application/scenarios` or any strategy-specific adapter, catalogue, dispatch, or business logic is placed under `src/infrastructure/scenario-runner`. Remove legacy files rather than preserving an exception.
 
+## Operator configuration isolation in scenarios
+
+Behavior scenarios MUST use deterministic, test-owned strategy configuration fixtures. They must not import operator-maintained market maps or derive their default inputs from the current operator values. A valid operator configuration change must not require rewriting unrelated scenario fixtures, business assertions, or financial oracles.
+
+Configuration-acceptance scenarios are the deliberate exception: they may load the actual operator configuration to prove that the current entries satisfy the configuration contract and market constraints. Their expected values must be derived from the loaded configuration and market metadata; they must not assert specific operator quantities, investments, legacy balances, or market selections.
+
+Keep the two purposes separate:
+- **Behavior proof:** test-owned values exercise production strategy behavior and remain stable when operator settings change.
+- **Configuration proof:** current operator settings are loaded dynamically and checked against generic invariants, without hard-coded expected values for a particular operator setup.
+
+Exchange-derived market precision/filter metadata is separate from operator-owned strategy settings. Use the appropriate metadata for rounding and filter assertions; do not copy it into strategy configuration.
+
 ## Shared definition and execution contract — mandatory for every strategy
 
 The scenario architecture is strategy-neutral. Legacy Position Reducer and Conservative are consumers of the same shared contract; future strategies must use it rather than create parallel abstractions.
