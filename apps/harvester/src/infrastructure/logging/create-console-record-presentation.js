@@ -295,7 +295,10 @@ export function createConsoleRecordPresentation({ timestamp, level, method, data
     ? {
       message: "Order lifecycle",
       details: addVisibleReason({
-        details: { ...data, reason: undefined },
+        details: {
+          ...data,
+          reason: undefined,
+        },
         reason: data.reason,
       }),
     }
