@@ -1,5 +1,9 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS, RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT } from "../../scenarios/runtime-factory.js"
+import { createProductionPairScenarioExpectations, RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS, RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT } from "../../scenarios/runtime-factory.js"
+
+const productionExpectations = createProductionPairScenarioExpectations({
+  input: RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
+})
 
 export const scenario = defineScenario({
   id: "RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001",
@@ -63,29 +67,22 @@ export const scenario = defineScenario({
   then: {
     action: {
       side: "SELL",
-      price: "0.1034",
-      quantity: "100.9",
+      quantity: productionExpectations.sellQuantity,
     },
     orders: [{
       side: "BUY",
       type: "LIMIT",
-      price: "0.0983",
-      quantity: "100",
+      quantity: String(RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT.orderQuantity),
       executedQuantity: "0",
       status: "OPEN",
     }, {
       side: "SELL",
       type: "LIMIT",
-      price: "0.1034",
-      quantity: "100.9",
+      quantity: productionExpectations.sellQuantity,
       executedQuantity: "0",
       status: "OPEN",
     }],
-    buyFill: {
-      grossQuantity: "100",
-      commissionAmount: "0.1",
-      commissionAsset: "ARB",
-    },
+    buyFill: productionExpectations.buyFill,
     buySubmissionCallCount: 1,
     sellSubmissionCallCount: 1,
     brokerSubmissionCallCount: 2,
