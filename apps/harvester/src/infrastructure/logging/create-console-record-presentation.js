@@ -150,6 +150,7 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
     ? `broker=[${minPrice},${maxPrice}]`
     : "broker bounds unavailable"
   const reasonDescriptions = {
+    PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS: `Required profitable SELL price ${floor} is outside exchange bounds ${minPrice ?? "unknown"} to ${maxPrice ?? "unknown"}.`,
     PROFITABILITY_FLOOR_ABOVE_MAX_PRICE: "The minimum profitable SELL price is above the exchange maximum price.",
     PRICE_BELOW_PROFITABILITY_FLOOR: "The SELL limit price is below the required profitability floor.",
     PRICE_ABOVE_EXCHANGE_MAX: "The required SELL price exceeds the exchange maximum price.",
