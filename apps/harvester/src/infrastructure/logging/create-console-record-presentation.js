@@ -26,7 +26,7 @@ const CONSOLE_DETAIL_KEYS = Object.freeze([
   "applicationOperationCompleted",
   "stateChanged",
   "durationMs",
-  "reason",
+  "reasonCode",
   "errorMessage",
   "inventory",
   "accounting",
@@ -201,6 +201,25 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
   })
 }
 
+
+function isSafeConsoleReason(value) {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 320 &&
+    /\\s/.test(value) &&
+    /^[A-Za-z0-9 _.,:;'()/%+=-]+$/.test(value) &&
+    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\\/\\/|mongodb(?:\\+srv)?:\\/\\/)/i.test(value)
+}
+
+function addVisibleReason({ details, reason } = {}) {
+  if (isSafeConsoleReason(reason)) {
+    details.REASON = reason.length > 100
+      ? `${reason.slice(0, 97)}...`
+      : reason
+  }
+  return details
+}
+
 function summarizeStandardConsoleData({ data, message } = {}) {
   const details = Object.fromEntries(
     CONSOLE_DETAIL_KEYS
@@ -221,7 +240,7 @@ function summarizeStandardConsoleData({ data, message } = {}) {
   )
   return {
     message,
-    details,
+    details: addVisibleReason({ details, reason: data.reason }),
   }
 }
 
@@ -234,7 +253,7 @@ export function createConsoleRecordPresentation({ timestamp, level, method, data
   const summary = isOrderLifecycle
     ? {
       message: "Order lifecycle",
-      details: data,
+      details: addVisibleReason({ details: { ...data, reason: undefined }, reason: data.reason }),
     }
     : summarizeConsoleData({
       data,
