@@ -715,6 +715,10 @@ function mapRecoveryPlannedSell({ value } = {}) {
       value: value.notional,
       field: "recoveryEvidence.plannedSell.notional",
     }),
+    reasonCode: requireString({
+      value: value.reasonCode,
+      field: "recoveryEvidence.plannedSell.reasonCode",
+    }),
     reason: requireString({
       value: value.reason,
       field: "recoveryEvidence.plannedSell.reason",
@@ -778,6 +782,10 @@ function mapStrategyRecoveryEvidence({ value } = {}) {
       value: value.status,
       field: "recoveryEvidence.status",
     }),
+    reasonCode: requireString({
+      value: value.reasonCode,
+      field: "recoveryEvidence.reasonCode",
+    }),
     reason: requireString({
       value: value.reason,
       field: "recoveryEvidence.reason",
@@ -795,7 +803,7 @@ export const mapStrategyDecisionData = (input = {}) =>
   mapData({
     input,
     operation: "Strategy-decision event mapping",
-    mapper: ({ strategy, symbol, referencePrice, reason, inputs, actions, recoveryEvidence }) => {
+    mapper: ({ strategy, symbol, referencePrice, reason, reasonCode, inputs, actions, recoveryEvidence }) => {
       if (strategy !== "CONSERVATIVE") {
         throw new TypeError("strategy must be CONSERVATIVE")
       }
@@ -813,6 +821,9 @@ export const mapStrategyDecisionData = (input = {}) =>
           field: "referencePrice",
         }),
         ...(typeof reason === "string" && reason.trim() ? { reason: reason.trim().slice(0, 160) } : {}),
+        ...(typeof reasonCode === "string" && reasonCode.trim()
+          ? { reasonCode: reasonCode.trim().slice(0, 80) }
+          : {}),
         ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
         ...(recoveryEvidence === undefined ? {} : {
           recoveryEvidence: mapStrategyRecoveryEvidence({ value: recoveryEvidence }),
@@ -835,9 +846,15 @@ export const mapStrategyDecisionData = (input = {}) =>
               value: action?.quantity,
               field: `actions[${index}].quantity`,
             }),
-            ...(action?.reason === undefined ? {} : {
+            ...(action?.reasonCode !== undefined || action?.reason !== undefined ? {
+              reasonCode: requireString({
+                value: action.reasonCode ?? action.reason,
+                field: `actions[${index}].reasonCode`,
+              }),
+            } : {}),
+            ...(action?.explanation === undefined ? {} : {
               reason: requireString({
-                value: action.reason,
+                value: action.explanation,
                 field: `actions[${index}].reason`,
               }),
             }),
