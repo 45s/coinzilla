@@ -318,7 +318,11 @@ function resolvePublishedDecisionReason({ decision, executableActions, recoveryE
     recoveryEvidence?.reason,
   ].find((value) => typeof value === "string" && value.trim()) ??
     "No executable strategy action was produced by the current evaluation."
-  return { reason, reasonCode, explanation }
+  return {
+    reason,
+    reasonCode,
+    explanation,
+  }
 }
 
 /**
