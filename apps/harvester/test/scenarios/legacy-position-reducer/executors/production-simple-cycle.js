@@ -38,6 +38,7 @@ import { createLegacyPositionReducerAccountingWorkflow } from "../../../../src/s
 import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
+import { calculateSimpleCycleSellOracle } from "../buy-sell-buy/production-simple-cycle/financial-oracle.js"
 
 const pairConfig = Object.freeze({
   ...legacyPositionReducerPairs.ARBUSDT,
@@ -1050,7 +1051,7 @@ function createLegacyPositionReducerBuyFill({ order, initialBuyPrice }) {
   })
 }
 
-function assertRestingSellMatchesPlan({ fixture, sellMarketPrice }) {
+function assertRestingSellMatchesPlan({ fixture, sellMarketPrice, initialBuyPrice }) {
   const sellOrder = fixture.offlineBroker.getAcknowledgedOrder()
   const sellAction = fixture.submitter.submittedActions.at(-1)
   assert.equal(sellOrder.side, "SELL",
@@ -1062,8 +1063,15 @@ function assertRestingSellMatchesPlan({ fixture, sellMarketPrice }) {
     right: sellAction.plan.price,
   }) < 0, true,
   "The deterministic market price must be strictly below the real profitable SELL plan target.")
-  assert.equal(sellAction.plan.price, "0.5009",
-    "The combined-cycle ARBUSDT oracle includes the 50 USDT recovery cost, the 0.5775 USDT historical cost of the 1 ARB legacy slice, and 0.01 USDT minProfit across the 100.9 ARB mixed SELL.")
+  const expected = calculateSimpleCycleSellOracle({
+    pairConfig,
+    initialBuyPrice,
+    priceTickSize: priceIncrement,
+  })
+  assert.equal(sellOrder.originalQuantity.amount, expected.totalSellQuantity,
+    "The SELL quantity must equal the configured recovery quantity plus the currently eligible legacy slice.")
+  assert.equal(sellAction.plan.price, expected.minimumPrice,
+    `The production SELL floor must independently cover recovery cost ${expected.recoveryCostBasis}, legacy cost ${expected.legacyCostBasis}, and configured minProfit ${pairConfig.minProfit} across ${expected.totalSellQuantity} units.`)
   assert.equal(sellAction.price, sellAction.plan.price,
     "Below the profitable target, the submitted resting SELL limit must remain exactly at the planned minimum.")
   assert.equal(sellOrder.limitPrice.amount, sellAction.plan.price,
@@ -1110,6 +1118,7 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
   const { sellOrder, sellAction } = assertRestingSellMatchesPlan({
     fixture,
     sellMarketPrice,
+    initialBuyPrice,
   })
   assertAppliedBuyFillAccounting({
     fixture,
