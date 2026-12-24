@@ -232,6 +232,9 @@ function resolveSellEligibility({ snapshot }) {
   const failedGates = gates.filter((gate) => !gate.passed)
   return {
     eligible: failedGates.length === 0,
+    reasonCode: failedGates.length === 0
+      ? "SELL_ELIGIBLE"
+      : "SELL_ELIGIBILITY_GATES_NOT_MET",
     failedGates: failedGates.map(({ code }) => code),
     reason: createSellEligibilityReason(failedGates),
   }
