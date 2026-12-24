@@ -63,6 +63,25 @@ const tracingSnapshot = {
   reconciliationComplete: true,
 }
 
+const eligibleBuyLifecycleDecision = Object.freeze({
+  outcome: "SUBMIT",
+  reasonCode: "ELIGIBLE",
+  explanation: "BUY is eligible because all LPR admission and inventory checks passed.",
+})
+
+function assertSubmissionReasonRecords(records) {
+  const authorizationOutput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE authorization.output")
+  const submissionInvoke = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE submission.invoke")
+  const submissionResult = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE submission.result")
+  assert.equal(authorizationOutput.reason, "Authorization denied")
+  assert.equal(submissionInvoke.reason, eligibleBuyLifecycleDecision.explanation)
+  assert.equal(submissionResult.reasonCode, "BROKER_REJECTED")
+  assert.equal(submissionResult.reason, "Broker rejected order")
+}
+
 test("logs the complete LPR BUY input and branch output", () => {
   const { logger, records } = createTraceLogger()
   traceBuyPolicyInput({
@@ -191,11 +210,7 @@ test("traces authorization and submission inputs and results", () => {
     logger,
     input: tracingBuyInput,
     action,
-    lifecycleDecision: {
-      outcome: "SUBMIT",
-      reasonCode: "ELIGIBLE",
-      explanation: "BUY is eligible because all LPR admission and inventory checks passed.",
-    },
+    lifecycleDecision: eligibleBuyLifecycleDecision,
   })
   traceAuthorizationOutput({
     logger,
@@ -205,21 +220,13 @@ test("traces authorization and submission inputs and results", () => {
       errors: [new Error("Authorization denied")],
       reasonCode: "DENIED",
     },
-    lifecycleDecision: {
-      outcome: "SUBMIT",
-      reasonCode: "ELIGIBLE",
-      explanation: "BUY is eligible because all LPR admission and inventory checks passed.",
-    },
+    lifecycleDecision: eligibleBuyLifecycleDecision,
   })
   traceSubmissionInvoke({
     logger,
     input: tracingBuyInput,
     action,
-    lifecycleDecision: {
-      outcome: "SUBMIT",
-      reasonCode: "ELIGIBLE",
-      explanation: "BUY is eligible because all LPR admission and inventory checks passed.",
-    },
+    lifecycleDecision: eligibleBuyLifecycleDecision,
   })
   traceSubmissionResult({
     logger,
@@ -230,11 +237,7 @@ test("traces authorization and submission inputs and results", () => {
       errors: [new Error("Broker rejected order")],
       data: { reasonCode: "BROKER_REJECTED" },
     },
-    lifecycleDecision: {
-      outcome: "SUBMIT",
-      reasonCode: "ELIGIBLE",
-      explanation: "BUY is eligible because all LPR admission and inventory checks passed.",
-    },
+    lifecycleDecision: eligibleBuyLifecycleDecision,
   })
 
   const messages = records.map((record) => record.message)
@@ -242,16 +245,7 @@ test("traces authorization and submission inputs and results", () => {
   assert.ok(messages.includes("LPR_ORDER_TRACE authorization.output"))
   assert.ok(messages.includes("LPR_ORDER_TRACE submission.invoke"))
   assert.ok(messages.includes("LPR_ORDER_TRACE submission.result"))
-  const authorizationOutput = records.find((record) =>
-    record.message === "LPR_ORDER_TRACE authorization.output")
-  const submissionInvoke = records.find((record) =>
-    record.message === "LPR_ORDER_TRACE submission.invoke")
-  const submissionResult = records.find((record) =>
-    record.message === "LPR_ORDER_TRACE submission.result")
-  assert.equal(authorizationOutput.reason, "Authorization denied")
-  assert.equal(submissionInvoke.reason, "BUY is eligible because all LPR admission and inventory checks passed.")
-  assert.equal(submissionResult.reasonCode, "BROKER_REJECTED")
-  assert.equal(submissionResult.reason, "Broker rejected order")
+  assertSubmissionReasonRecords(records)
 })
 
 test("traces the SELL policy output and selected SELL branch", () => {
