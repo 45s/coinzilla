@@ -585,3 +585,58 @@ test("starts a fresh LPR STOP state without reading previous-session STOP facts 
     "A safety failure occurred in the current LPR process session.")
   assert.equal(created.data.isSellAdmissionBlocked(), false)
 })
+
+
+test("fails closed when startup finds multiple unresolved LPR STOP blockers", async () => {
+  const { operationalStateStore } = createHistoricalStopStore()
+  const read = await operationalStateStore.readAll()
+  const [firstBlocker] = read.data.records
+  const secondBlockerId = "b".repeat(64)
+  operationalStateStore.readAll = async () => ({
+    ok: true,
+    data: {
+      records: [
+        firstBlocker,
+        {
+          ...firstBlocker,
+          factId: `safety-blocker-raised:${secondBlockerId}`,
+          data: {
+            ...firstBlocker.data,
+            blockerId: secondBlockerId,
+            evidenceDigest: "b".repeat(64),
+          },
+        },
+      ],
+    },
+  })
+
+  const created = await createLegacyPositionReducerStopWorkflow({
+    operationalStateStore,
+  })
+
+  assert.equal(created.ok, false)
+  assert.match(created.errors[0].message, /Multiple unresolved Legacy Position Reducer STOP blockers/)
+})
+
+test("rejects LPR STOP resolution when no durable blocker exists", async (t) => {
+  const { workflow } = await createWorkflow(t)
+
+  const result = await workflow.resolve(validResolutionEvidence())
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /has no persisted STOP blocker to resolve/)
+})
+
+test("returns an Operational State Store read exception when restoring LPR STOP", async () => {
+  const created = await createLegacyPositionReducerStopWorkflow({
+    operationalStateStore: {
+      append: async () => ({ ok: true }),
+      readAll: async () => {
+        throw new Error("Operational State Store read failed.")
+      },
+    },
+  })
+
+  assert.equal(created.ok, false)
+  assert.match(created.errors[0].message, /Operational State Store read failed/)
+})
