@@ -6,7 +6,7 @@ const productionExpectations = createRuntimeFixtureExpectations({
 })
 
 export const scenario = defineScenario({
-  id: "RS-RUNTIME-ADA-PRODUCTION-SELL-001",
+  id: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001",
   family: "RS-RUNTIME",
   name: "ADAUSDT test-owned runtime fixture submits a profitable resting SELL after a confirmed BUY fill",
   priority: "P0",
@@ -121,7 +121,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-runtime-fixture-sell-001/execution.test.js",
-    title: "RS-RUNTIME-ADA-PRODUCTION-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL using a test-owned strategy fixture",
+    title: "RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL",
   },
   status: "PARTIAL",
   evidence: null,
