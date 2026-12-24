@@ -201,9 +201,9 @@ function isSafeStrategyReason(value) {
   return typeof value === "string" &&
     value.length > 0 &&
     value.length <= 512 &&
-    /\\s/.test(value) &&
+    /\s/.test(value) &&
     /^[A-Za-z0-9 _.,:;'()/%+=-]+$/.test(value) &&
-    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\\/\\/|mongodb(?:\\+srv)?:\\/\\/)/i.test(value)
+    !/(api.?key|secret|token|password|signature|authorization|cookie|credential|bearer|https?:\/\/|mongodb(?:\+srv)?:\/\/)/i.test(value)
 }
 
 function resolveStrategyReason({
