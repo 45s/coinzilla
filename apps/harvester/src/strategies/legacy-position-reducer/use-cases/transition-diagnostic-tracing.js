@@ -54,7 +54,10 @@ function createSellPolicyBranchRecord({ input, sellDecision, branch }) {
   const decision = sellDecision.decision ?? {}
   return {
     message: "LPR_ORDER_TRACE sell_decision.branch",
-    ...createPolicyTraceContext({ input, stage: "SELL_POLICY_BRANCH" }),
+    ...createPolicyTraceContext({
+      input,
+      stage: "SELL_POLICY_BRANCH",
+    }),
     branch,
     outcome: decision.outcome ?? null,
     reasonCode: decision.reasonCode ?? null,
