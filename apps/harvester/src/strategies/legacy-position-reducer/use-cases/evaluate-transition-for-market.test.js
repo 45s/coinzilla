@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import {
   evaluateLegacyPositionReducerTransitionForMarket,
+  getLegacyPositionReducerEvaluationSkipExplanation,
 } from "./evaluate-transition-for-market.js"
 import { createLprOrderTraceLogger } from "../application/logging/create-lpr-order-trace-logger.js"
 
@@ -467,4 +468,77 @@ nodeTest("promotes correlated LPR route and no-action decision traces to WARN wh
   assert.equal(completed.reasonCode, "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED")
   assert.equal(completed.side, "BUY")
   assert.equal(completed.purpose, "RECOVERY")
+})
+
+
+nodeTest("uses the fallback explanation for an unknown LPR route skip reason", () => {
+  assert.equal(
+    getLegacyPositionReducerEvaluationSkipExplanation({
+      reasonCode: "FUTURE_ROUTE_PREREQUISITE",
+      symbol: "ADAUSDT",
+    }),
+    "LPR evaluation was skipped because route prerequisite FUTURE_ROUTE_PREREQUISITE was not satisfied.",
+  )
+})
+
+nodeTest("explains deferred submission gates with and without a stable reason code", async () => {
+  for (const [data, expectedReasonCode, expectedReason] of [
+    [{
+      deferred: true,
+      reason: "CUSTOM_FINAL_GATE_REJECTED",
+    }, "CUSTOM_FINAL_GATE_REJECTED",
+    "Order submission was deferred because gate CUSTOM_FINAL_GATE_REJECTED rejected the action."],
+    [{
+      deferred: true,
+    }, undefined, "Order submission was deferred by a final execution gate."],
+  ]) {
+    const loggerCalls = []
+    await evaluateLegacyPositionReducerTransitionForMarket({
+      dependencies: {
+        legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+        legacyPositionReducerLogger: {
+          debug: (event) => loggerCalls.push(event),
+        },
+        evaluateLegacyPositionReducerTransition: async () => ({
+          ok: true,
+          data,
+        }),
+      },
+      options: { symbol: "ADAUSDT" },
+      conservativeResult: { ok: true, data: {} },
+    })
+
+    const completed = loggerCalls.find((event) =>
+      event.message === "LPR_ORDER_TRACE evaluation.completed")
+    assert.equal(completed.outcome, "DEFERRED")
+    assert.equal(completed.reasonCode, expectedReasonCode)
+    assert.equal(completed.reason, expectedReason)
+  }
+})
+
+nodeTest("preserves a thrown LPR evaluation error and its nested cause in failure diagnostics", async () => {
+  const loggerCalls = []
+  const cause = new TypeError("The LPR policy snapshot was invalid.")
+  const error = new Error("The LPR evaluator failed.", { cause })
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+        error: (event) => loggerCalls.push(event),
+      },
+      evaluateLegacyPositionReducerTransition: async () => {
+        throw error
+      },
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: { ok: true, data: {} },
+  })
+
+  assert.equal(result.ok, false)
+  const failed = loggerCalls.find((event) =>
+    event.message === "LPR_ORDER_TRACE evaluation.failed")
+  assert.equal(failed.failure.name, "Error")
+  assert.equal(failed.failure.cause.name, "TypeError")
+  assert.equal(failed.failure.cause.message, cause.message)
 })
