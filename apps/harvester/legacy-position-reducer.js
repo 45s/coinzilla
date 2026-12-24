@@ -35,7 +35,7 @@ export const legacyPositionReducerPairs = {
       invested: 231,
       quantity: 400,
     },
-    sellQuantity: 1,
+    sellQuantity: 0.1,
     investment: 100,
     orderQuantity: 100,
     priceStepPercent: 0.3,
