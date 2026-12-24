@@ -609,8 +609,16 @@ function createAggressiveDecision({
     action: "NO_ACTION",
     strategy: "AGGRESSIVE",
     symbol: marketPrice.symbol,
-    reasonCode: getAggressiveDecisionReasonCode({ blockers, buyPlanState, sellPlanState }),
-    reason: getAggressiveDecisionReason({ blockers, buyPlanState, sellPlanState }),
+    reasonCode: getAggressiveDecisionReasonCode({
+      blockers,
+      buyPlanState,
+      sellPlanState,
+    }),
+    reason: getAggressiveDecisionReason({
+      blockers,
+      buyPlanState,
+      sellPlanState,
+    }),
     blockers,
     ...modeDetails,
     ...(buyPlanState
