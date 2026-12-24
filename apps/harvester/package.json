@@ -389,7 +389,10 @@
       "src/shared/application/create-owned-buy-shutdown-workflow.test.js",
       "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.test.js",
       "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.test.js",
-      "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.test.js"
+      "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.test.js",
+      "src/infrastructure/logging/create-console-record-presentation.test.js",
+      "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+      "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js"
     ]
   },
   "scripts": {
