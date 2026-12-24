@@ -18,7 +18,7 @@ export const simpleCyclePairConfig = Object.freeze({
     quantity: 20,
   }),
   sellQuantity: 2.5,
-  investment: 6,
+  investment: 7,
   orderQuantity: 12,
   priceStepPercent: 0.3,
 })
