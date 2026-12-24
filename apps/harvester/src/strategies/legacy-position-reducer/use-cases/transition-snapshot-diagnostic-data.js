@@ -386,12 +386,12 @@ function resolveBuyAdmissionBlockedReason(snapshot) {
   if (snapshot?.buyAdmissionBlockedReason) {
     return snapshot.buyAdmissionBlockedReason
   }
-  const stopReason = snapshot?.stopState?.decision?.explanation
-  if (stopReason) {
-    return stopReason
-  }
   if (snapshot?.buyAdmissionReason) {
     return snapshot.buyAdmissionReason
+  }
+  const stopReason = snapshot?.stopState?.decision?.explanation
+  if (snapshot?.stopState?.status === "STOPPED" && stopReason) {
+    return stopReason
   }
   if (snapshot?.buyAdmissionBlocked !== true) {
     return null
