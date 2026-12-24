@@ -57,6 +57,7 @@ Behavior scenarios MUST use deterministic, test-owned strategy configuration fix
 Only a generic configuration-contract test may import the operator-maintained market map. It must iterate the current entries dynamically and validate generic field types/invariants plus the availability of market metadata. It must not create one production behavior scenario per currently configured symbol, pin the configured market list, or assert exact operator quantities, investments, legacy balances, or fee values.
 
 Keep the two purposes separate:
+
 - **Behavior proof:** test-owned values exercise production strategy behavior and remain stable when operator settings or market selections change.
 - **Configuration proof:** one generic test iterates the current operator entries and checks their contract without hard-coded market names or expected amounts.
 
