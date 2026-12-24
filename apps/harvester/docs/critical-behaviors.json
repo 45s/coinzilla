@@ -3296,6 +3296,21 @@
           "path": "src/shared/bootstrap/create-harvester-order-event-context.test.js",
           "name": "wires terminal Legacy Position Reducer SELL reconciliation to the mixed ownership accounting workflow",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "fails closed when startup finds multiple unresolved LPR STOP blockers",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "rejects LPR STOP resolution when no durable blocker exists",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "returns an Operational State Store read exception when restoring LPR STOP",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -3520,6 +3535,36 @@
           "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
           "name": "uses the current market price for remaining lot quantity after confirmed proceeds meet its target",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "blocks malformed active grid SELL quantity facts instead of treating the lot as covered",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "blocks duplicate active grid SELL coverage for one originating BUY lot",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "blocks active grid SELL orders whose originating BUY lot is absent",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "explains ready Aggressive SELL plans separately from skipped occupied BUY levels",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "explains an Aggressive no-plan decision when all grid levels are occupied",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "name": "explains an Aggressive no-plan decision when no grid budget remains",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -6125,6 +6170,26 @@
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
           "name": "keeps an independent SELL blocker separate from the durable BUY STOP reason",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
+          "name": "uses the fallback explanation for an unknown LPR route skip reason",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
+          "name": "explains deferred submission gates with and without a stable reason code",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
+          "name": "preserves a thrown LPR evaluation error and its nested cause in failure diagnostics",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
+          "name": "keeps optional LPR trace transport inert when logger or debug method is absent",
           "kind": "failure"
         }
       ]
