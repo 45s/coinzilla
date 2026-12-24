@@ -312,7 +312,7 @@ test("traces full transition input and transition start facts", () => {
 })
 
 
-test("keeps optional LPR trace transport inert when logger or debug method is absent", () => {
+function traceAuthorizationAndSubmissionWithoutLogger(logger) {
   const action = {
     strategyId: "legacy-position-reducer",
     side: "BUY",
@@ -321,23 +321,6 @@ test("keeps optional LPR trace transport inert when logger or debug method is ab
     price: "12.2",
     positionId: "position-1",
     cycleId: "cycle-1",
-  }
-  const sellDecision = {
-    decision: {
-      outcome: "WAIT",
-      reasonCode: "RECOVERY_SELL_WAIT",
-      explanation: "Recovery SELL is waiting for a safe market state.",
-    },
-    action: {
-      side: "SELL",
-      purpose: "RECOVERY_SELL",
-      quantity: "2",
-      price: "13",
-    },
-  }
-  const buyDecision = {
-    decision: eligibleBuyLifecycleDecision,
-    action,
   }
   const authorization = {
     ok: false,
@@ -349,67 +332,98 @@ test("keeps optional LPR trace transport inert when logger or debug method is ab
     errors: [new Error("Broker rejected order")],
     data: { reasonCode: "BROKER_REJECTED" },
   }
+  traceAuthorizationInput({
+    logger,
+    input: tracingBuyInput,
+    action,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
+  })
+  traceAuthorizationOutput({
+    logger,
+    input: tracingBuyInput,
+    authorization,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
+  })
+  traceSubmissionInvoke({
+    logger,
+    input: tracingBuyInput,
+    action,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
+  })
+  traceSubmissionResult({
+    logger,
+    input: tracingBuyInput,
+    action,
+    submission,
+    lifecycleDecision: eligibleBuyLifecycleDecision,
+  })
+}
 
+function tracePolicyRecordsWithoutLogger(logger) {
+  traceSellPolicyInput({
+    logger,
+    input: tracingBuyInput,
+    snapshot: tracingSnapshot,
+  })
+  traceSellPolicyOutput({
+    logger,
+    input: tracingBuyInput,
+    sellDecision: {
+      decision: {
+        outcome: "WAIT",
+        reasonCode: "RECOVERY_SELL_WAIT",
+        explanation: "Recovery SELL is waiting for a safe market state.",
+      },
+      action: {
+        side: "SELL",
+        purpose: "RECOVERY_SELL",
+        quantity: "2",
+        price: "13",
+      },
+    },
+  })
+  traceBuyPolicyInput({
+    logger,
+    input: tracingBuyInput,
+    snapshot: tracingSnapshot,
+  })
+  traceBuyPolicyOutput({
+    logger,
+    input: tracingBuyInput,
+    buyDecision: {
+      decision: eligibleBuyLifecycleDecision,
+      action: {
+        side: "BUY",
+        purpose: "RECOVERY_BUY",
+        quantity: "5",
+        price: "12.2",
+      },
+    },
+  })
+}
+
+function traceTransitionRecordsWithoutLogger(logger) {
+  traceTransitionInput({
+    logger,
+    input: tracingBuyInput,
+  })
+  traceTransitionStart({
+    logger,
+    input: tracingBuyInput,
+  })
+  traceTransitionError({
+    logger,
+    input: tracingBuyInput,
+    error: new Error("LPR transition failed."),
+  })
+}
+
+test("keeps optional LPR trace transport inert when logger or debug method is absent", () => {
   for (const logger of [undefined, {}]) {
     assert.doesNotThrow(() => {
-      traceAuthorizationInput({
-        logger,
-        input: tracingBuyInput,
-        action,
-        lifecycleDecision: eligibleBuyLifecycleDecision,
-      })
-      traceAuthorizationOutput({
-        logger,
-        input: tracingBuyInput,
-        authorization,
-        lifecycleDecision: eligibleBuyLifecycleDecision,
-      })
-      traceSubmissionInvoke({
-        logger,
-        input: tracingBuyInput,
-        action,
-        lifecycleDecision: eligibleBuyLifecycleDecision,
-      })
-      traceSubmissionResult({
-        logger,
-        input: tracingBuyInput,
-        action,
-        submission,
-        lifecycleDecision: eligibleBuyLifecycleDecision,
-      })
-      traceSellPolicyInput({
-        logger,
-        input: tracingBuyInput,
-        snapshot: tracingSnapshot,
-      })
-      traceSellPolicyOutput({
-        logger,
-        input: tracingBuyInput,
-        sellDecision,
-      })
-      traceBuyPolicyInput({
-        logger,
-        input: tracingBuyInput,
-        snapshot: tracingSnapshot,
-      })
-      traceBuyPolicyOutput({
-        logger,
-        input: tracingBuyInput,
-        buyDecision,
-      })
-      traceTransitionInput({
-        logger,
-        input: tracingBuyInput,
-      })
-      traceTransitionStart({
-        logger,
-        input: tracingBuyInput,
-      })
-      traceTransitionError({
-        logger,
-        input: tracingBuyInput,
-        error: new Error("LPR transition failed."),
-      })
+      traceAuthorizationAndSubmissionWithoutLogger(logger)
+      tracePolicyRecordsWithoutLogger(logger)
+      traceTransitionRecordsWithoutLogger(logger)
     })
   }
 })
