@@ -7,8 +7,14 @@ import { createMarketContext } from "./recovered-account-balance-audit.js"
 const market = new Market({
   venue: "binance",
   symbol: "BTCUSDT",
-  baseAsset: new Asset({ id: "binance:BTC", code: "BTC" }),
-  quoteAsset: new Asset({ id: "binance:USDT", code: "USDT" }),
+  baseAsset: new Asset({
+    id: "binance:BTC",
+    code: "BTC",
+  }),
+  quoteAsset: new Asset({
+    id: "binance:USDT",
+    code: "USDT",
+  }),
 })
 
 function createPosition({ strategyId, quantity, quoteCashFlow }) {

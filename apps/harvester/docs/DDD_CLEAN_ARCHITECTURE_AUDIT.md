@@ -6,11 +6,13 @@ balance audit imports `StrategyId` and enumerates only Coin Grabber and the
 historical Recovery Seller/LPR identities. Its Portfolio aggregation therefore
 omits any other strategy-owned Position, including the declared Aggressive
 strategy identity. A focused regression test now exercises all three Position
-owners; the test-first RED result and exact-head CI are pending. The remediation
-must make aggregation strategy-neutral while preserving exact decimal deltas,
-account-wide reconciliation and the existing fail-closed checks. This is a
-current-source finding, separate from the completed #2243 remediation. No
-exchange operations are authorized or performed.
+owners. The first exact-head CI attempt caught only strict ESLint formatting
+errors in the new test; those are corrected in this follow-up. The behavioral
+RED result is still pending. The remediation must make aggregation
+strategy-neutral while preserving exact decimal deltas, account-wide
+reconciliation and existing fail-closed checks. This is a current-source
+finding, separate from the completed #2243 remediation. No exchange operations
+are authorized or performed.
 
 ---
 
