@@ -78,7 +78,7 @@ function getDecisionReason({ context, accounting, sellDecision, buyDecision }) {
   }
 
   if (buyDecision.action) {
-    reasons.push("BUY is eligible because no active BUY or SELL order or unacknowledged recovery SELL blocks a new cycle, and the candidate passed exchange and investment limits.")
+    reasons.push("BUY is eligible because no active BUY or SELL order, unacknowledged recovery SELL, or unresolved recovery cycle blocks a new cycle, and the candidate passed exchange and investment limits.")
   } else if (context.hasActiveBuy) {
     reasons.push("BUY is not eligible because an active owned BUY order already exists for this market.")
   } else if (context.hasActiveSell) {
