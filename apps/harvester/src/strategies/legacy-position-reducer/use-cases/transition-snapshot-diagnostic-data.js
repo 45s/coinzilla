@@ -135,6 +135,7 @@ function createPreviousDecisionDiagnostic({ previousDecision } = {}) {
   return {
     outcome: decision.outcome,
     reasonCode: decision.reasonCode,
+    reason: decision.explanation ?? decision.reason ?? null,
     explanation: decision.explanation,
   }
 }
@@ -266,6 +267,8 @@ export function createTransitionSnapshotDiagnostic({ snapshot } = {}) {
     sellAdmissionBlocked: snapshot.sellAdmissionBlocked === true,
     sellAdmissionOpen: snapshot.sellAdmissionBlocked === false,
     stopStateStatus: snapshot.stopState?.status ?? null,
+    buyAdmissionBlockedReason: snapshot.stopState?.decision?.explanation ??
+      snapshot.buyAdmissionReason ?? null,
     marketUnpaused: snapshot.marketPaused === false,
     reconciliationComplete: snapshot.reconciliationComplete === true,
     recoveryInventoryPresent,
@@ -295,6 +298,9 @@ export function createRawTransitionSnapshotDiagnostic({ input, snapshot } = {}) 
 }
 
 export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellEligibility } = {}) {
+  const eligibility = typeof sellEligibility === "object"
+    ? sellEligibility
+    : { eligible: sellEligibility === true }
   return {
     activeOrderCount: snapshot.activeOrders.length,
     cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
@@ -305,9 +311,13 @@ export function createValidatedTransitionSnapshotDiagnostic({ snapshot, sellElig
     stopState: {
       status: snapshot.stopState?.status ?? null,
       reasonCode: snapshot.stopState?.decision?.reasonCode ?? null,
+      reason: snapshot.stopState?.decision?.explanation ??
+        snapshot.stopState?.decision?.reason ?? null,
     },
     readiness: createSnapshotReadinessDiagnostic({ snapshot }),
-    sellEligibility,
+    sellEligibility: eligibility.eligible,
+    sellEligibilityReason: eligibility.reason ?? null,
+    sellEligibilityFailedGates: eligibility.failedGates ?? [],
     gates: createTransitionSnapshotDiagnostic({ snapshot }),
   }
 }
@@ -340,6 +350,7 @@ export function createSnapshotStopDiagnostic({ snapshot } = {}) {
   return {
     status: stopState.status ?? null,
     reasonCode: stopDecision.reasonCode ?? null,
+    reason: stopDecision.explanation ?? stopDecision.reason ?? null,
   }
 }
 
@@ -349,6 +360,8 @@ function createSnapshotReadinessFlags({ snapshot } = {}) {
     buyAdmissionBlocked: typeof snapshot?.buyAdmissionBlocked === "boolean"
       ? snapshot.buyAdmissionBlocked
       : null,
+    buyAdmissionBlockedReason: snapshot?.stopState?.decision?.explanation ??
+      snapshot?.buyAdmissionReason ?? null,
     sellAdmissionBlocked: typeof snapshot?.sellAdmissionBlocked === "boolean"
       ? snapshot.sellAdmissionBlocked
       : null,
