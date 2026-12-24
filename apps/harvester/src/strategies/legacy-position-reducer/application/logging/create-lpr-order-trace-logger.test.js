@@ -30,7 +30,7 @@ function emitEnabledTraceSamples({ traceLogger }) {
     buyDecision: {
       outcome: "WAIT",
       reasonCode: "ACCOUNT_QUOTE_COMMITMENT_EXCEEDED",
-      explanation: "must-not-appear",
+      explanation: "apiKey=must-not-appear",
     },
     accountSnapshot: { apiKey: "must-not-appear" },
   })
