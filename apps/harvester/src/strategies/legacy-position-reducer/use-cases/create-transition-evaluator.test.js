@@ -930,8 +930,11 @@ test("records the exact BUY submission deferral reason and market-event correlat
     "A safely deferred BUY must remain a handled result, not an evaluator failure.")
   assert.equal(submitCalls, 1,
     "The eligible BUY decision must reach the shared submission boundary.")
-  assert.equal(submissionTrace.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
-    "The exact final submission-gate reason must be present in the diagnostic.")
+  assert.equal(submissionTrace.reasonCode, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+    "The stable final submission-gate code must be present in the diagnostic.")
+  assert.equal(submissionTrace.reason,
+    "Order submission was deferred because an account-wide safety blocker is active.",
+    "The submission result must expose a human-readable REASON separately from its code.")
   assert.equal(submissionTrace.marketEventId, "market-event-42",
     "The submission decision must retain its originating market-event correlation.")
   assert.equal(submissionTrace.strategyId, "legacy-position-reducer",
