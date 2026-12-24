@@ -108,6 +108,42 @@ function createLprReadinessBlockers({
   return blockers
 }
 
+function resolveLprAdmissionBlockReason({ blocked, stopState, suppliedReason, side }) {
+  if (!blocked) {
+    return null
+  }
+  if (stopState?.decision?.explanation) {
+    return stopState.decision.explanation
+  }
+  if (suppliedReason) {
+    return suppliedReason
+  }
+  return `${side} admission is blocked, but the LPR STOP workflow did not provide a reason.`
+}
+
+function createLprAdmissionBlockReasons({
+  buyAdmissionBlocked,
+  sellAdmissionBlocked,
+  stopState,
+  buyAdmissionBlockedReason,
+  sellAdmissionBlockedReason,
+} = {}) {
+  return {
+    buyAdmissionBlockedReason: resolveLprAdmissionBlockReason({
+      blocked: buyAdmissionBlocked,
+      stopState,
+      suppliedReason: buyAdmissionBlockedReason,
+      side: "BUY",
+    }),
+    sellAdmissionBlockedReason: resolveLprAdmissionBlockReason({
+      blocked: sellAdmissionBlocked,
+      stopState,
+      suppliedReason: sellAdmissionBlockedReason,
+      side: "SELL",
+    }),
+  }
+}
+
 function createLprReadinessSnapshot({
   state,
   symbol,
@@ -160,16 +196,47 @@ function createLprReadinessSnapshot({
     accountingFailed,
     reconciliationBlockers,
     readinessBlockers,
-    buyAdmissionBlockedReason: buyAdmissionBlocked
-      ? stopState?.decision?.explanation ??
-        buyAdmissionBlockedReason ??
-        "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
-      : null,
-    sellAdmissionBlockedReason: sellAdmissionBlocked
-      ? stopState?.decision?.explanation ??
-        sellAdmissionBlockedReason ??
-        "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
-      : null,
+    ...createLprAdmissionBlockReasons({
+      buyAdmissionBlocked,
+      sellAdmissionBlocked,
+      stopState,
+      buyAdmissionBlockedReason,
+      sellAdmissionBlockedReason,
+    }),
+  }
+}
+
+function createRuntimeAdmissionState({
+  stopState,
+  legacyPositionReducerStopWorkflow,
+  isStopping,
+} = {}) {
+  return {
+    strategyStopped: isStopping() === true,
+    buyAdmissionBlocked: stopState?.status === "STOPPED" ||
+      legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked() === true,
+    sellAdmissionBlocked:
+      legacyPositionReducerStopWorkflow.isSellAdmissionBlocked() === true,
+    buyAdmissionBlockedReason:
+      legacyPositionReducerStopWorkflow.getBuyAdmissionBlockReason?.() ?? null,
+    sellAdmissionBlockedReason:
+      legacyPositionReducerStopWorkflow.getSellAdmissionBlockReason?.() ?? null,
+  }
+}
+
+function createRuntimePortfolioDiagnostic({ workflow, getPortfolio } = {}) {
+  const portfolioReaderAvailable = typeof workflow.getPortfolio === "function"
+  const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"
+  const portfolio = portfolioReaderAvailable ? workflow.getPortfolio() : undefined
+  const canonicalPortfolio = canonicalPortfolioReaderAvailable ? getPortfolio() : undefined
+  return {
+    portfolioReaderAvailable,
+    canonicalPortfolioReaderAvailable,
+    portfolioStateShared: canonicalPortfolioReaderAvailable && canonicalPortfolio === portfolio,
+    portfolioPositionCount: Array.isArray(portfolio?.positions) ? portfolio.positions.length : 0,
+    canonicalPortfolioPositionCount: Array.isArray(canonicalPortfolio?.positions)
+      ? canonicalPortfolio.positions.length
+      : 0,
   }
 }
 
@@ -188,28 +255,18 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     getAccountSnapshot({ symbol }),
     legacyPositionReducerStopWorkflow.getState(),
   ])
-  const buyAdmissionBlocked = stopState?.status === "STOPPED" ||
-    legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked() === true
-  const sellAdmissionBlocked =
-    legacyPositionReducerStopWorkflow.isSellAdmissionBlocked() === true
-  const buyAdmissionBlockedReason =
-    legacyPositionReducerStopWorkflow.getBuyAdmissionBlockReason?.() ?? null
-  const sellAdmissionBlockedReason =
-    legacyPositionReducerStopWorkflow.getSellAdmissionBlockReason?.() ?? null
+  const admissionState = createRuntimeAdmissionState({
+    stopState,
+    legacyPositionReducerStopWorkflow,
+    isStopping,
+  })
   const readiness = createLprReadinessSnapshot({
     state,
     symbol,
     marketPrice,
-    strategyStopped: isStopping() === true,
-    buyAdmissionBlocked,
-    sellAdmissionBlocked,
+    ...admissionState,
     stopState,
-    buyAdmissionBlockedReason,
-    sellAdmissionBlockedReason,
-    marketPaused: isMarketPaused({
-      state,
-      symbol,
-    }),
+    marketPaused: isMarketPaused({ state, symbol }),
     isMarketPriceFresh,
     hasBlockingOpenOrdersForSymbol,
   })
@@ -220,22 +277,13 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     stopState,
     ...readiness,
   })
-  const portfolioReaderAvailable = typeof legacyPositionReducerWorkflow.getPortfolio === "function"
-  const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"
-  const portfolio = portfolioReaderAvailable
-    ? legacyPositionReducerWorkflow.getPortfolio()
-    : undefined
-  const canonicalPortfolio = canonicalPortfolioReaderAvailable ? getPortfolio() : undefined
   return {
     ...snapshot,
     marketId: marketMetadata.market.id,
-    portfolioReaderAvailable,
-    canonicalPortfolioReaderAvailable,
-    portfolioStateShared: canonicalPortfolioReaderAvailable && canonicalPortfolio === portfolio,
-    portfolioPositionCount: Array.isArray(portfolio?.positions) ? portfolio.positions.length : 0,
-    canonicalPortfolioPositionCount: Array.isArray(canonicalPortfolio?.positions)
-      ? canonicalPortfolio.positions.length
-      : 0,
+    ...createRuntimePortfolioDiagnostic({
+      workflow: legacyPositionReducerWorkflow,
+      getPortfolio,
+    }),
   }
 }
 
