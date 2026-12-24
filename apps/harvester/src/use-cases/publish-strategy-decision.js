@@ -216,7 +216,7 @@ function createRecoveryDecisionEvidence({ dependencies, context, balances, alloc
   })
   return {
     status: resolveRecoveryEvidenceStatus({ inventoryDisposition }),
-    reason: reasonCode,
+    reason: explanation,
     reasonCode,
     explanation,
     ...measurements,
@@ -307,9 +307,9 @@ function resolvePublishedDecisionReason({ decision, executableActions, recoveryE
   ].find((value) => typeof value === "string" && value.trim()) ??
     "NO_EXECUTABLE_INTENT"
   const reason = [
-    executableActions[0]?.reason,
     decision.reason,
     recoveryEvidence?.reason,
+    recoveryEvidence?.explanation,
   ].find((value) => typeof value === "string" && value.trim()) ??
     "No executable strategy action was produced by the current evaluation."
   const explanation = [
