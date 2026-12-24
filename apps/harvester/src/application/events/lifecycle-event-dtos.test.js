@@ -457,7 +457,7 @@ test("maps actionable strategy decisions using exact decimal strings and allowli
         type: "LIMIT_MAKER",
         price: "99.9500",
         quantity: "1.00",
-        reasonCode: "INITIAL_BUY",
+        reason: "INITIAL_BUY",
       }],
     },
   })
