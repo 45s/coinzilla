@@ -123,6 +123,10 @@ function readLprSellWaitPrice(value) {
 }
 
 function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
+  const {
+    reason: decisionReason,
+    explanation,
+  } = data
   if (
     message !== "LPR_ORDER_TRACE reservation.sell_submission.deferred"
     || data.side !== "SELL"
@@ -158,11 +162,11 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
   }
   let reason = reasonDescriptions[reasonCode] ??
     `SELL submission is deferred because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
-  if (isSafeConsoleReason(data.reason)) {
-    reason = data.reason
+  if (isSafeConsoleReason(decisionReason)) {
+    reason = decisionReason
   }
-  if (isSafeConsoleReason(data.explanation)) {
-    reason = data.explanation
+  if (isSafeConsoleReason(explanation)) {
+    reason = explanation
   }
   const details = addVisibleReason({
     details: {},
@@ -175,32 +179,37 @@ function summarizeLprSellPriceBoundsWait({ data, message } = {}) {
 }
 
 function summarizeRecoverySellCancellation({ data, message } = {}) {
+  const {
+    reason: decisionReason,
+    reasonCode: stableReasonCode,
+    explanation,
+  } = data
   if (message !== "Harvester recovery SELL cancellation requested" ||
       typeof data.symbol !== "string" ||
-      (typeof data.reason !== "string" &&
-        typeof data.reasonCode !== "string" &&
-        typeof data.explanation !== "string")) {
+      (typeof decisionReason !== "string" &&
+        typeof stableReasonCode !== "string" &&
+        typeof explanation !== "string")) {
     return null
   }
   let reasonCode = null
-  if (typeof data.reasonCode === "string") {
-    reasonCode = data.reasonCode
-  } else if (typeof data.reason === "string" && /^[A-Z0-9_]{1,48}$/.test(data.reason)) {
-    reasonCode = data.reason
+  if (typeof stableReasonCode === "string") {
+    reasonCode = stableReasonCode
+  } else if (typeof decisionReason === "string" && /^[A-Z0-9_]{1,48}$/.test(decisionReason)) {
+    reasonCode = decisionReason
   }
   let reason = "Recovery SELL cancellation was requested by the strategy lifecycle."
   if (reasonCode) {
     reason = `Recovery SELL cancellation was requested because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
   }
-  if (isSafeConsoleReason(data.reason)) {
-    reason = data.reason
+  if (isSafeConsoleReason(decisionReason)) {
+    reason = decisionReason
   }
-  if (isSafeConsoleReason(data.explanation)) {
-    reason = data.explanation
+  if (isSafeConsoleReason(explanation)) {
+    reason = explanation
   }
   const details = {}
-  if (typeof data.reasonCode === "string") {
-    details.reasonCode = data.reasonCode
+  if (typeof stableReasonCode === "string") {
+    details.reasonCode = stableReasonCode
   }
   return {
     message: `recovery SELL cancellation requested: ${data.symbol}`,
