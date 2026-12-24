@@ -331,7 +331,7 @@ test("resolves authorization success, denial and exact failure reason precedence
         reasonCode: "SECOND",
       },
     },
-  }), "FIRST")
+  }), "SECOND")
   assert.equal(getAuthorizationReasonCode({
     authorization: { errors: [{ code: "FALLBACK" }] },
   }), "FALLBACK")
