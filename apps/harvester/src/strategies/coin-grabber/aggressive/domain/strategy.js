@@ -561,7 +561,7 @@ const AGGRESSIVE_BLOCKER_REASONS = Object.freeze({
 function getAggressiveDecisionReason({ blockers, buyPlanState, sellPlanState } = {}) {
   if (blockers.length > 0) {
     return `No order was submitted because ${blockers.map((blocker) =>
-      AGGRESSIVE_BLOCKER_REASONS[blocker] ?? `the strategy reported unresolved blocker ${blocker}`).join("; ")}.`
+      `${blocker}: ${AGGRESSIVE_BLOCKER_REASONS[blocker] ?? "the strategy reported an unresolved blocker"}`).join("; ")}.`
   }
   const buyPlanCount = buyPlanState?.orders?.length ?? 0
   const sellPlanCount = sellPlanState?.plans?.length ?? 0
