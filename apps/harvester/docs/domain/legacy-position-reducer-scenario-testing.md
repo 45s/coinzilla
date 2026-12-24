@@ -139,11 +139,11 @@ Never place LPR scenario definitions in `test/application`, bootstrap tests, or 
 
 ### Production-runtime SELL scenarios — P0
 
-Behavioral runtime scenarios MUST use deterministic, test-owned strategy fixtures. They must not import `legacyPositionReducerPairs`, derive inputs from the operator market map, or pin the current operator market selection. The runtime cases exercise ARBUSDT, ADAUSDT and LINEAUSDT as independent market/precision fixtures:
+Behavioral runtime scenarios MUST use deterministic, test-owned strategy fixtures. They must not import `legacyPositionReducerPairs`, derive inputs from the operator market map, or pin the current operator market selection. The existing `PRODUCTION-CONFIG` scenario identifiers are retained as stable test identities; they no longer mean that operator values are loaded. The runtime cases exercise ARBUSDT, ADAUSDT and LINEAUSDT as independent market/precision fixtures:
 
-- `RS-RUNTIME-ARB-PRODUCTION-SELL-001`
-- `RS-RUNTIME-ADA-PRODUCTION-SELL-001`
-- `RS-RUNTIME-LINEA-PRODUCTION-SELL-001`
+- `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001`
+- `RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001`
+- `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`
 
 Scenario inputs read strategy-policy values from the test-owned fixtures in `scenarios/runtime-factory.js` and token precision from `token-specification.json`. Expected BUY commissions, net recovery quantities, legacy slices, and SELL quantities are derived from those fixture inputs at runtime. Changing an operator's `sellQuantity`, `orderQuantity`, investment, legacy basis, fees, or configured market list must not require changes to these behavioral scenarios.
 
