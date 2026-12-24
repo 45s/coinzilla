@@ -83,6 +83,7 @@ function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } 
     decision?.reason,
     result.data?.explanation,
     result.data?.reasonText,
+    isReasonCode(result.data?.reason) ? null : result.data?.reason,
   ]
   const explanation = candidates.find((value) =>
     typeof value === "string" && value.length > 0 && /\\s/.test(value) &&
