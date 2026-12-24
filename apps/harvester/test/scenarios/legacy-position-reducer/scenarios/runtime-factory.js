@@ -312,7 +312,7 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
     quoteAssetCode: "USDT",
     venue: "binance",
     initialBuyPrice: marketPrice,
-    quoteBalanceFree: "1000",
+    quoteBalanceFree: multiplyDecimal({ left: String(pair.investment), right: "2" }),
     baseBalanceFree: String(pair.legacyPosition.quantity),
     priceIncrement,
     quantityIncrement,
@@ -339,8 +339,8 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
 }
 
 /**
- * Derive production-config scenario expectations from the operator pair input.
- * No current market quantity, fee or basis is copied into a scenario assertion.
+ * Derive runtime scenario expectations from the test-owned fixture input.
+ * No operator market selection, quantity, fee or basis enters this oracle.
  */
 function calculateExpectedBuyPrice({ input }) {
   const buyPriceFactor = subtractDecimal({
@@ -600,7 +600,7 @@ export const RUNTIME_ARBUSDT_FILTER_REJECTION_INPUT = Object.freeze({
   initialBuyPrice: "0.1058",
 })
 
-export const RUNTIME_LINEAUSDT_TEST_FIXTURE_INPUT = createProductionPairInput({
+export const RUNTIME_LINEAUSDT_TEST_FIXTURE_INPUT = createRuntimeFixtureInput({
   symbol: "LINEAUSDT",
   baseAssetCode: "LINEA",
   marketPrice: "0.001611",
@@ -609,7 +609,7 @@ export const RUNTIME_LINEAUSDT_TEST_FIXTURE_INPUT = createProductionPairInput({
   minQuantity: "1",
 })
 
-export const RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT = createProductionPairInput({
+export const RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT = createRuntimeFixtureInput({
   symbol: "ADAUSDT",
   baseAssetCode: "ADA",
   marketPrice: "0.1204",
@@ -625,7 +625,7 @@ export const RUNTIME_ADAUSDT_TEST_FIXTURE_INPUT = createProductionPairInput({
 // The scenario explicitly selects the supported BLOCK policy to prove the
 // production runtime honors LPR-owned external-order safety.
 export const RUNTIME_ADAUSDT_EXTERNAL_ORDER_BLOCK_INPUT = Object.freeze({
-  ...createProductionPairInput({
+  ...createRuntimeFixtureInput({
     symbol: "ADAUSDT",
     baseAssetCode: "ADA",
     marketPrice: "0.131",
