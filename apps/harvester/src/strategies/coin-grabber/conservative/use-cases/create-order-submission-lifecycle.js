@@ -393,7 +393,7 @@ function createOrderValidationFailureHandler({ state, pause, eventPublisher, log
       })
     }
     const reason = resolveConservativeValidationReason({ reasonCode, validationError, stage })
-    return pauseConservativeValidationFailure({
+    await pauseConservativeValidationFailure({
       pause, symbol, reason: reason.reason, reasonCode: reason.reasonCode,
       explanation: explanation ?? reason.explanation, validationError,
     })
