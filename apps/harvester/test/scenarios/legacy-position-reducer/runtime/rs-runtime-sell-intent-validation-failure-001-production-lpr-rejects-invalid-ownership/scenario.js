@@ -43,6 +43,7 @@ export const scenario = defineScenario({
     submissionIntentCallbackCount: 1,
     submissionIntentValidationFailureCount: 1,
     submissionIntentFailureClass: "VALIDATION",
+    submissionIntentRetrySafe: false,
     submissionIntentAppendAttemptCount: 0,
     submissionIntentRetryCount: 0,
     submissionFailureReasonHasHumanReadablePrefix: true,
