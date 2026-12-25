@@ -47,7 +47,7 @@ test("rejects ownership metadata from a strategy outside the supported CG and LP
         strategyId: "UNREGISTERED_STRATEGY",
       },
     }),
-    /no registered policy/,
+    /no registered policy/i,
     "A submission owned by an unsupported strategy must not be persisted as CG or LPR activity.",
   )
 })
