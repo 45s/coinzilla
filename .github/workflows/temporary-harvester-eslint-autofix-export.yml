@@ -1,4 +1,5 @@
 name: Temporary Harvester ESLint Autofix
+# Temporary source-formatting helper; removed after its output is committed.
 
 on:
   push:
