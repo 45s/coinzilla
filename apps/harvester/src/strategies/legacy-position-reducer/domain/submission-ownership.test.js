@@ -25,7 +25,7 @@ test("accepts LPR BUY and SELL purposes with Position and cycle identity", () =>
   }
 })
 
-test("rejects LPR ownership without a cycle or with a mismatched side", () => {
+test("rejects cross-strategy LPR ownership, missing cycle identity, or mismatched side", () => {
   assert.throws(() => validateLegacyPositionReducerSubmissionOwnership({
     order: { side: "SELL" },
     purpose: "RECOVERY_SELL",
