@@ -1,4 +1,3 @@
-import { strategyMetadataById } from "./strategy-metadata.js"
 import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 const STRATEGY_LOG_METHODS = Object.freeze([
@@ -20,7 +19,7 @@ function getCanonicalStrategyId(strategyId) {
   }
 }
 
-function createStrategyLogData({ data, strategyId } = {}) {
+function createStrategyLogData({ data, strategyId, strategyMetadataById } = {}) {
   if (data instanceof Error) {
     return {
       message: data.message,
@@ -44,12 +43,12 @@ function createStrategyLogData({ data, strategyId } = {}) {
 }
 
 /** Add immutable strategy ownership to every structured log emitted by a strategy workflow. */
-export function createStrategyLogger({ logger, strategyId } = {}) {
+export function createStrategyLogger({ logger, strategyId, strategyMetadataById } = {}) {
   if (!logger || typeof logger !== "object") {
     throw new TypeError("Strategy logger requires a shared logger")
   }
   const canonicalStrategyId = getCanonicalStrategyId(strategyId)
-  if (canonicalStrategyId === undefined ||
+  if (canonicalStrategyId === undefined || !strategyMetadataById ||
       !Object.hasOwn(strategyMetadataById, canonicalStrategyId)) {
     throw new TypeError("Strategy logger requires a supported strategy ID")
   }
@@ -64,6 +63,7 @@ export function createStrategyLogger({ logger, strategyId } = {}) {
         return logger[method](createStrategyLogData({
           data,
           strategyId: canonicalStrategyId,
+          strategyMetadataById,
         }))
       },
     ]),

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
-import { createStrategyLogger } from "./create-strategy-logger.js"
+import { createStrategyLogger as createStrategyLoggerUseCase } from "./create-strategy-logger.js"
+import { strategyMetadataById } from "../../bootstrap/strategy-metadata.js"
+
+const createStrategyLogger = (options = {}) => createStrategyLoggerUseCase({
+  ...options,
+  strategyMetadataById,
+})
 
 const LOG_METHODS = Object.freeze([
   "trace",

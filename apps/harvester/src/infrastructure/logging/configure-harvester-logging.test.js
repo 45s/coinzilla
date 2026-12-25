@@ -4,7 +4,17 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { PassThrough } from "node:stream"
-import { configureHarvesterLogging, createHarvesterConsoleTransport } from "./configure-harvester-logging.js"
+import { configureHarvesterLogging as configureHarvesterLoggingUseCase, createHarvesterConsoleTransport as createHarvesterConsoleTransportUseCase } from "./configure-harvester-logging.js"
+import { strategyLogMarkers } from "../../bootstrap/strategy-metadata.js"
+
+const configureHarvesterLogging = (options = {}) => configureHarvesterLoggingUseCase({
+  ...options,
+  strategyLogMarkers,
+})
+const createHarvesterConsoleTransport = (options = {}) => createHarvesterConsoleTransportUseCase({
+  ...options,
+  strategyLogMarkers,
+})
 import { createHarvesterLogSessionPaths } from "./create-harvester-log-session-paths.js"
 import { HARVESTER_ERROR_CATALOG } from "./harvester-error-catalog.js"
 

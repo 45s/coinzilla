@@ -28,3 +28,12 @@ export function getStrategyDisplayName({ strategyId } = {}) {
     return null
   }
 }
+
+export const strategyLogMarkers = Object.freeze(
+  Object.fromEntries(
+    Object.entries(strategyMetadataById).map(([strategyId, strategyMetadata]) => [
+      strategyId,
+      strategyMetadata.logMarker,
+    ]),
+  ),
+)
