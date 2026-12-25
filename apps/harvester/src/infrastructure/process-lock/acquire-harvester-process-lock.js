@@ -6,6 +6,12 @@ import os from "node:os"
 import path from "node:path"
 import { toResult } from "@coinzilla/utils"
 
+/**
+ * Read the operating-system creation time for a process ID.
+ *
+ * @param {number} pid - Positive operating-system process ID.
+ * @returns {string|null} ISO timestamp, or null when the host cannot establish identity.
+ */
 export function readHarvesterProcessStartedAt(pid) {
   if (!Number.isSafeInteger(pid) || pid < 1) {
     return null
@@ -43,6 +49,16 @@ export function readHarvesterProcessStartedAt(pid) {
   return null
 }
 
+/**
+ * Determine whether a PID can still represent the recorded lock owner.
+ *
+ * @param {object} options
+ * @param {number} options.pid - Process ID recorded in the lock.
+ * @param {string} options.expectedStartedAt - Lock-owner start timestamp.
+ * @param {(pid: number) => string|null} [options.getProcessStartedAt] - Read-only OS process identity lookup.
+ * @param {(pid: number) => unknown} [options.checkProcessExists] - PID existence probe; EPERM falls back to identity lookup.
+ * @returns {boolean} False only when the process is absent or its PID belongs to a later process.
+ */
 export function isHarvesterProcessAlive({
   pid,
   expectedStartedAt,
