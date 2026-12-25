@@ -47,7 +47,7 @@ function createEvaluatorFixture() {
   }
   const dependencies = {
     logger: {},
-    recoverySellerLogger: {},
+    legacyPositionReducerLogger: {},
     canTrade: () => true,
     isStopping: () => false,
     isMarketPriceFresh: () => true,
@@ -231,14 +231,14 @@ nodeTest("creates the canonical LPR authorizer and maps historical dependencies 
     context: { state: {} },
     dependencies: {
       ...sharedDependencies,
-      recoverySellerPairs: { ADAUSDT: { enabled: true } },
-      recoverySellerStopWorkflow: stopWorkflow,
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      legacyPositionReducerStopWorkflow: stopWorkflow,
       createLegacyPositionReducerActionAuthorizer,
     },
   })
 
   assert.equal(typeof canonical, "function", "Canonical LPR routes must create the account-wide authorizer.")
-  assert.equal(typeof historical, "function", "Historical Recovery Seller dependencies must map at the explicit compatibility boundary.")
+  assert.equal(typeof historical, "function", "LPR dependencies must use canonical names at the runtime composition boundary.")
   assert.equal(received[0].legacyPositionReducerPairs.ADAUSDT.enabled, true)
   assert.equal(received[1].legacyPositionReducerPairs.ADAUSDT.enabled, true)
   assert.equal(received[1].legacyPositionReducerStopWorkflow, stopWorkflow)
