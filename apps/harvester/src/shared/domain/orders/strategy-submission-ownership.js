@@ -15,13 +15,13 @@ function ownershipError(code, message, context = {}, cause) {
 
 function requireOrderIdentity({ order, ownership } = {}) {
   if (ownership.clientOrderId !== undefined && ownership.clientOrderId !== order?.clientOrderId) {
-    throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_CLIENT_ORDER_ID_MISMATCH", "Submission ownership clientOrderId does not match the canonical order", {
+    throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_CLIENT_ORDER_ID_MISMATCH", "Submission ownership clientOrderId must match the canonical order", {
       expectedClientOrderId: order?.clientOrderId ?? null,
       receivedClientOrderId: ownership.clientOrderId,
     })
   }
   if (ownership.brokerOrderId !== undefined && ownership.brokerOrderId !== order?.brokerOrderId) {
-    throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_BROKER_ORDER_ID_MISMATCH", "Submission ownership brokerOrderId does not match the canonical order", {
+    throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_BROKER_ORDER_ID_MISMATCH", "Submission ownership brokerOrderId must match the canonical order", {
       expectedBrokerOrderId: order?.brokerOrderId ?? null,
       receivedBrokerOrderId: ownership.brokerOrderId,
     })
@@ -33,7 +33,7 @@ function requireOwnership({ purpose, ownership }) {
     throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_REQUIRED", "Strategy submission requires explicit strategy and Position ownership", { purpose })
   }
   if (ownership.purpose !== purpose) {
-    throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_PURPOSE_MISMATCH", "Submission ownership purpose does not match the requested purpose", {
+    throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_PURPOSE_MISMATCH", "Submission strategy and purpose must match the requested order purpose", {
       expectedPurpose: purpose,
       receivedPurpose: ownership.purpose ?? null,
     })
@@ -80,7 +80,7 @@ export function createStrategySubmissionOwnershipValidator({ validatorsByStrateg
     }
     const validator = validators[strategyId]
     if (typeof validator !== "function") {
-      throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_POLICY_NOT_REGISTERED", `No submission ownership policy is registered for strategy ${strategyId}`, { strategyId })
+      throw ownershipError("HARVESTER_SUBMISSION_OWNERSHIP_POLICY_NOT_REGISTERED", `No registered policy exists for submission strategy ${strategyId}`, { strategyId })
     }
     return validator({
       order,
