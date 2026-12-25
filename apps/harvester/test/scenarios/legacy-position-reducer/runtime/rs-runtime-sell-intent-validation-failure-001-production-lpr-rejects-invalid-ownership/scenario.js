@@ -74,5 +74,5 @@ export const scenario = defineScenario({
   readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
   inputSchema: RUNTIME_FIXTURE.inputSchema,
   input: RUNTIME_FIXTURE.input,
-  execution: { executorId: "recovery-seller.production-runtime" },
+  execution: { executorId: "legacy-position-reducer.production-runtime" },
 })
