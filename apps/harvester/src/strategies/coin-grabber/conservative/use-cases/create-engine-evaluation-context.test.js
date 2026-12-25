@@ -496,7 +496,7 @@ nodeTest("completes a Conservative FILLED recovery SELL through the Conservative
     })
   const completedEvents = []
   let completionInput
-  context.dependencies.completeRecoveryCycle = async (input) => {
+  context.completeRecoveryCycle = async (input) => {
     completionInput = input
     return {
       ok: true,
@@ -507,12 +507,12 @@ nodeTest("completes a Conservative FILLED recovery SELL through the Conservative
       },
     }
   }
-  context.dependencies.eventPublisher = {
+  context.eventPublisher = {
     publish: (event) => completedEvents.push(event),
   }
   context.assertReconciledSellExecution = () => ({ ok: true })
   context.pairs.ADAUSDT.keepQuantity = "0"
-  context.pairs.ADAUSDT.minProfit = "0"
+  context.pairs.ADAUSDT.minProfit = "0.1"
 
   const result = await context.cancelAndReconcileRecoverySells({
     symbol: "ADAUSDT",
