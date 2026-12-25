@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { Asset, Balance, Market, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { createLegacyPosition } from "./legacy-position.js"
+import { LegacyPositionReducerAccountingError, LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES } from "./accounting-error.js"
 import {
   createAdditionalTrackedBaseQuantity,
   createAdditionalTrackedQuoteCashFlow,
@@ -314,3 +315,19 @@ test("derives missing historical Fill IDs from persisted Fill fingerprints", () 
     "Historical fingerprint records must deterministically restore their canonical Fill IDs.",
   )
 })
+
+
+test("reports LPR accounting invariants with stable owner-specific errors", () => {
+  assert.throws(() => createLegacyPositionMap([createRecord(), createRecord()]), (error) =>
+    error instanceof LegacyPositionReducerAccountingError &&
+    !(error instanceof TypeError) &&
+    error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DUPLICATE_MARKET_POSITION &&
+    error.context.marketId === btcUsdtMarket.id);
+
+  const state = { legacyPositions: createLegacyPositionMap([createRecord()]) };
+  assert.throws(() => getLegacyPositionRecord({ state, marketId: "market:missing" }), (error) =>
+    error instanceof LegacyPositionReducerAccountingError &&
+    !(error instanceof TypeError) &&
+    error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.POSITION_NOT_CONFIGURED &&
+    error.context.marketId === "market:missing");
+});
