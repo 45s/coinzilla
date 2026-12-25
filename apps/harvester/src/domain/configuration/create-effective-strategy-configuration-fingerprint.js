@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { ConfigValidationError } from "../app-config.js"
+import { ConfigValidationError } from "./config-validation-error.js"
 
 const SECRET_KEY = /(?:api.?key|secret|password|token|authorization|credential)/i
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)

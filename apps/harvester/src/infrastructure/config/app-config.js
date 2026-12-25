@@ -1,19 +1,14 @@
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
+import { ConfigValidationError } from "../../domain/configuration/config-validation-error.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
+
+export { ConfigValidationError }
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const TRADING_ENVIRONMENT_VALUES = Object.values(TRADING_ENVIRONMENTS)
 const TRADING_ENVIRONMENT_SET = new Set(TRADING_ENVIRONMENT_VALUES)
-export class ConfigValidationError extends TypeError {
-  constructor(...args) {
-    const [path, expected] = args
-    super(`Invalid app config at "${path}": expected ${expected}`)
-    this.name = "ConfigValidationError"
-    this.path = path
-    this.expected = expected
-  }
-}
+
 
 const fail = ({ path,
   expectation }) => { throw new ConfigValidationError(path, expectation) }

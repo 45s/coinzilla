@@ -1,5 +1,5 @@
 import { NOTIFICATIONS_TG_PROFILES } from "../../../config/notifications-tg-profiles.js"
-import { ConfigValidationError } from "../../domain/app-config.js"
+import { ConfigValidationError } from "../../domain/configuration/config-validation-error.js"
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const fail = ({
