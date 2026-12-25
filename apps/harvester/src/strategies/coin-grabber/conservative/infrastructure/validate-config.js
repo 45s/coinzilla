@@ -42,8 +42,7 @@ function validateStrategySettings(strategy) {
   }
 }
 
-function validateStrategyPair({ symbol, pair, path }) {
-  const pairPath = `${path}.${symbol}`
+function validateStrategyPairIdentity({ symbol, pair, path, pairPath }) {
   if (!symbol.trim()) {
     fail({
       path,
@@ -77,6 +76,9 @@ function validateStrategyPair({ symbol, pair, path }) {
       expectation: Object.values(EXTERNAL_ORDERS_POLICIES).join(" or "),
     })
   }
+}
+
+function validateStrategyPairAmounts({ pair, pairPath }) {
   requireNumber({
     value: pair.investment,
     path: `${pairPath}.investment`,
@@ -131,6 +133,12 @@ function validateStrategyPair({ symbol, pair, path }) {
   })
 }
 
+function validateStrategyPair({ symbol, pair, path }) {
+  const pairPath = `${path}.${symbol}`
+  validateStrategyPairIdentity({ symbol, pair, path, pairPath })
+  validateStrategyPairAmounts({ pair, pairPath })
+}
+
 function validateStrategyPairs(strategy) {
   const path = "strategies.CG_coinGrabber.pairs"
   requireRecord({
@@ -151,13 +159,19 @@ function validateStrategyPairs(strategy) {
 
 export function validateConservativeConfiguration(config) {
   const strategy = config.strategies.CG_coinGrabber
-  requireRecord({ value: strategy,
-    path: "strategies.CG_coinGrabber" })
-  requireBoolean({ value: strategy.enabled,
-    path: "strategies.CG_coinGrabber.enabled" })
+  requireRecord({
+    value: strategy,
+    path: "strategies.CG_coinGrabber",
+  })
+  requireBoolean({
+    value: strategy.enabled,
+    path: "strategies.CG_coinGrabber.enabled",
+  })
   if (!strategy.enabled) {
-    fail({ path: "strategies.CG_coinGrabber.enabled",
-      expectation: "CG_coinGrabber must remain enabled" })
+    fail({
+      path: "strategies.CG_coinGrabber.enabled",
+      expectation: "CG_coinGrabber must remain enabled",
+    })
   }
   validateStrategySettings(strategy)
   validateStrategyPairs(strategy)

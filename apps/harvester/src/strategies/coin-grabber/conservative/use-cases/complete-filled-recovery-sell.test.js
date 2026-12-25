@@ -75,7 +75,7 @@ test("completes a reconciled Conservative recovery SELL cycle and publishes its 
   assert.equal(result.ok, true, "A fully reconciled and profitable recovery SELL must complete successfully.")
   assert.equal(result.data.completed, true, "The completion result must identify an eligible recovery cycle.")
   assert.equal(fixture.publishedEvents.length, 1, "An eligible recovery cycle must publish exactly one completion event.")
-  assert.equal(fixture.publishedEvents[0].name, "recovery.cycle.completed", "The event must use the canonical recovery-cycle completion name.")
+  assert.equal(fixture.publishedEvents[0].name, "recovery.cycle_completed", "The event must use the canonical recovery-cycle completion name.")
   assert.equal(fixture.state.completedRecoverySellSymbols.has(fixture.symbol), false, "Completed-cycle markers must be cleared after publication.")
   assert.equal(fixture.state.completedRecoverySellOrdersBySymbol.has(fixture.symbol), false, "The completed SELL order marker must be cleared.")
   assert.equal(fixture.state.trailingBuy.get(fixture.symbol), true, "A completed recovery cycle must restore trailing BUY eligibility.")

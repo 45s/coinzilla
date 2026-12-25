@@ -14,7 +14,10 @@ import { loadAppConfig } from "./load-app-config.js"
 import { createHarvesterStrategyConfigValidators } from "../../shared/bootstrap/create-harvester-strategy-config-validators.js"
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
-const validateConfig = (config) => validateAppConfig({ config, strategyConfigValidators })
+const validateConfig = (config) => validateAppConfig({
+  config,
+  strategyConfigValidators,
+})
 const loadConfig = (options = {}) => loadAppConfig({
   ...options,
   strategyConfigValidators,

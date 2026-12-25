@@ -1108,7 +1108,10 @@ async function processRecoverySellReconciliation({ context,
       context,
       order: currentOrder,
       symbol,
-      error: createUnknownRecoverySellStatusError({ currentOrder, symbol }),
+      error: createUnknownRecoverySellStatusError({
+        currentOrder,
+        symbol,
+      }),
     })
   }
   return reconcileActiveRecoverySellFills({
