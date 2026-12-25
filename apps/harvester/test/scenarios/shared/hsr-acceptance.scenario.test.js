@@ -12,7 +12,8 @@ function isHsrProductionScenario({ registration, scenario }) {
       scenario.id === "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001"
   ) || scenario.family === "LPR-RUNTIME" ||
     scenario.family === "RS-001" ||
-    scenario.id === "RS-005-016"
+    scenario.id === "RS-005-016" ||
+    scenario.id === "RS-007-001"
 }
 
 function getExecutableScenarios({ strategyRegistrations }) {
