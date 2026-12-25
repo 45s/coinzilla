@@ -45,6 +45,11 @@ export const scenario = defineScenario({
     then: {
       submissionIntentPersistenceFailed: true,
       submissionRejected: true,
+      submissionIntentAppendAttemptCount: 1,
+      submissionIntentRetryCount: 0,
+      submissionFailureReasonHasHumanReadablePrefix: true,
+      submissionFailureReasonIncludesFailureDetail: true,
+      submissionFailureReasonValid: true,
       submittedOrderCount: 0,
       stopFactAppended: true,
       reservationRetained: false,
