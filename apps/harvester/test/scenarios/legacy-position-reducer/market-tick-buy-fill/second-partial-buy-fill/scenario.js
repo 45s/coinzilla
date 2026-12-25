@@ -3,9 +3,9 @@ import { defineScenario } from "../../../shared/define-scenario.js"
 export const legacyPositionReducerGraphBuyPartiallyFilledAgainScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-009",
   family: "LPR-RUNTIME",
-  name: "RS BUY second partial fill recalculates the single recovery SELL",
+  name: "LPR BUY second partial fill recalculates the single recovery SELL",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -186,7 +186,7 @@ export const legacyPositionReducerGraphBuyPartiallyFilledAgainScenario = defineS
       {
         id: "buy-order-submitted",
         kind: "CHECKPOINT",
-        label: "Production RS BUY submitted",
+        label: "Production LPR BUY submitted",
       },
       {
         id: "first-partial-fill",
