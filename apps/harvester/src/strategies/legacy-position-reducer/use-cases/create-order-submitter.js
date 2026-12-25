@@ -315,7 +315,9 @@ function traceLprReservationFailure({
     durableIntentCommitted,
     registrationAttempted,
     reason: durableIntentAttempted && !durableIntentCommitted
-      ? "SELL_INTENT_PERSISTENCE_FAILED"
+      ? error?.failureClass === "VALIDATION"
+        ? "SELL_INTENT_VALIDATION_FAILED"
+        : "SELL_INTENT_PERSISTENCE_FAILED"
       : "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
     error: {
       name: error?.name,
@@ -367,7 +369,9 @@ function createPendingOrderCallback({
           ...input,
           outcome: "UNKNOWN",
           reason: durableIntentAttempted && !durableIntentCommitted
-            ? "SELL_INTENT_PERSISTENCE_FAILED"
+            ? error?.failureClass === "VALIDATION"
+              ? "SELL_INTENT_VALIDATION_FAILED"
+              : "SELL_INTENT_PERSISTENCE_FAILED"
             : "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
           error,
         })
