@@ -84,7 +84,7 @@ export const scenario = defineScenario({
       },
       {
         side: "SELL",
-        purpose: "CONSERVATIVE_SELL",
+        purpose: "RECOVERY_SELL",
         lifecycle: "production recovery submission, acknowledgement, terminal fill",
       },
     ],
@@ -93,6 +93,19 @@ export const scenario = defineScenario({
       minimumProfit: "independently calculated net profit must be at least 0.05 USDT",
       fillIdentity: "completion fact references both canonical BUY and SELL fill IDs",
       residualDust: "0.1 ADA is retained as free inventory with EXCHANGE_CONSTRAINED_DUST / MIN_NOTIONAL disposition",
+    },
+    then: {
+      buySubmissionCount: 1,
+      sellSubmissionCount: 1,
+      recoverySellStrategyId: "CG_coinGrabber",
+      recoverySellPurpose: "RECOVERY_SELL",
+      recoverySellHasPositionOwnership: true,
+      recoverySellHasLprCycleId: false,
+      simulatedCommittedFillFactCount: 2,
+      simulatedCommittedCompletionFactCount: 1,
+      projectedCompletedCycleCountFromFreshProjection: 1,
+      activeQuantityAfterCompletion: "0",
+      freeQuantityAfterCompletion: "0.1",
     },
     expectedSideEffects: {
       liveExchangeAccess: false,
