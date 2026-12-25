@@ -62,6 +62,7 @@ export function readHarvesterProcessStartedAt(pid) {
 export function isHarvesterProcessAlive({
   pid,
   expectedStartedAt,
+  allowClockSkew = false,
   getProcessStartedAt = readHarvesterProcessStartedAt,
   checkProcessExists = (processId) => process.kill(processId, 0),
 }) {
@@ -83,8 +84,15 @@ export function isHarvesterProcessAlive({
   if (typeof processStartedAt !== "string" || !Number.isFinite(Date.parse(processStartedAt))) {
     return true
   }
-  // A PID created after the lock timestamp has been reused by another process.
-  return Date.parse(processStartedAt) <= Date.parse(expectedStartedAt)
+  const actualStartTime = Date.parse(processStartedAt)
+  const expectedStartTime = Date.parse(expectedStartedAt)
+  if (allowClockSkew) {
+    // Legacy lock records only contain wall-clock acquisition time. Allow OS tick rounding,
+    // but retain any process that started within one second of that timestamp.
+    return actualStartTime <= expectedStartTime + 1000
+  }
+  // New lock records persist the OS process creation timestamp and compare it exactly.
+  return actualStartTime === expectedStartTime
 }
 
 function validateLockDirectory({ directory }) {
@@ -147,7 +155,8 @@ function isSameLockOwner({ currentOwner, existingOwner }) {
     currentOwner?.token === existingOwner.token &&
     currentOwner?.pid === existingOwner.pid &&
     currentOwner?.hostname?.toLowerCase() === existingOwner.hostname.toLowerCase() &&
-    currentOwner?.startedAt === existingOwner.startedAt
+    currentOwner?.startedAt === existingOwner.startedAt &&
+    currentOwner?.processStartedAt === existingOwner.processStartedAt
 }
 
 function createLockRelease({ lockPath, token }) {
@@ -301,10 +310,13 @@ export async function acquireHarvesterProcessLock({
     })
     const resolvedDirectory = path.resolve(directory)
     const lockPath = path.join(resolvedDirectory, lockFileName)
-    const owner = Object.freeze({ pid,
-hostname,
-startedAt,
-token })
+    const owner = Object.freeze({
+      pid,
+      hostname,
+      startedAt,
+      processStartedAt: readHarvesterProcessStartedAt(pid),
+      token,
+    })
     await mkdir(resolvedDirectory, { recursive: true })
     return await acquireLockFile({ lockPath,
 owner,
