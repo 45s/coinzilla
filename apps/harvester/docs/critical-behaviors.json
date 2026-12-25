@@ -1924,6 +1924,11 @@
           "path": "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.test.js",
           "name": "projects Aggressive grid execution fills under the Aggressive bounded context",
           "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
+          "name": "projects generic execution fills without requiring a strategy-specific projector",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",

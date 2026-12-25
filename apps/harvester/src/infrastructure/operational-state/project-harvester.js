@@ -687,9 +687,10 @@ function handleTradingOperationalFact({ record,
     state,
     context: `Durable trading fact ${record.factType}`,
   })
-  const strategyFactSupported = strategyProjectors.some((projector) =>
-    projector.supportsFactType?.(record.factType) === true
-  )
+  const strategyFactSupported = !TRADING_FACT_TYPES.has(record.factType) &&
+    strategyProjectors.some((projector) =>
+      projector.supportsFactType?.(record.factType) === true
+    )
   if (!TRADING_FACT_TYPES.has(record.factType) && !strategyFactSupported) {
     throw new Error(`Unsupported Operational State Store projection type: ${record.factType}`)
   }
@@ -708,9 +709,6 @@ function handleTradingOperationalFact({ record,
   })
   if (record.factType === "ORDER_SUBMISSION_INTENT" && !handledByStrategy) {
     state.orderIntents.set(record.data.clientOrderId, record.data)
-  }
-  if (record.factType === "EXECUTION_FILL_APPLIED" && !handledByStrategy) {
-    throw new Error(`Execution fill has no registered strategy projection owner: ${record.data.clientOrderId ?? record.data.fillId}`)
   }
   if (strategyFactSupported && !handledByStrategy) {
     throw new Error(`Strategy-owned Operational State fact was not projected by its owner: ${record.factType}`)

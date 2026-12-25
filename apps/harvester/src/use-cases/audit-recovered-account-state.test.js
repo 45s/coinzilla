@@ -1014,7 +1014,7 @@ bnbLocked: "0.25" }),
   })
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  assert.equal(result.data.strategyPositionsChecked, 0)
+  assert.equal(result.data.strategyPositionsChecked, 1, "The account-wide audit must count the existing strategy-owned Position even when other balances are unchanged.")
   assert.equal(result.data.balancesChecked, 3)
 })
 
