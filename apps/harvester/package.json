@@ -435,6 +435,8 @@
     "check:reliability": "node scripts/check-critical-behavior-contract.js",
     "check:critical-coverage": "node scripts/check-critical-module-coverage.js",
     "operational-state:diagnose": "node scripts/diagnose-operational-state.js",
+    "process-locks": "node scripts/manage-process-locks.js",
+    "process-locks:clean": "node scripts/manage-process-locks.js --remove-stale",
     "operational-state:reset:dev": "node --env-file=.env.development scripts/reset-operational-state.js",
     "archive:push": "node --env-file=.env.development scripts/archive-testnet-session.js",
     "archive:debug": "node --env-file=.env.development scripts/archive-debug-session.js",
