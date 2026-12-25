@@ -73,7 +73,7 @@ test("RS helper input schema rejects malformed decimal strings and unknown field
 })
 
 
-test("RS DSR adapter executes the canonical runtime definition through the shared executor contract", async () => {
+test("LPR DSR adapter executes the canonical runtime definition through the shared executor contract", async () => {
   const result = await executeLegacyPositionReducerRunnerScenario({
     runId: "run-rs-dsr-runtime-1",
     scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
