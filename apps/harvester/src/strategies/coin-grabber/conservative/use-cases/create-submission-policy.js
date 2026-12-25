@@ -1,10 +1,14 @@
 import { compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
-function defer({ symbol, reason, details = {} } = {}) {
+function defer({ symbol, reason, explanation, details = {} } = {}) {
+  if (typeof explanation !== "string" || !explanation.startsWith("REASON: ")) {
+    throw new TypeError("A Conservative submission blocker requires a human-readable REASON explanation.")
+  }
   return {
     allowed: false,
     reason,
+    explanation,
     details: {
       symbol,
       ...details,
@@ -45,6 +49,7 @@ function getConservativeRecoverySellReservationBlocker({
   return defer({
     symbol,
     reason: "RECOVERY_SELL_ALREADY_ACTIVE",
+    explanation: `REASON: Conservative recovery SELL skipped because another Conservative-owned recovery SELL is already active for this market (clientOrderId=${activeOrder.clientOrderId}, status=${activeOrder.status}).`,
     details: {
       existingClientOrderId: activeOrder.clientOrderId,
       existingStatus: activeOrder.status,
@@ -136,6 +141,7 @@ function getConservativeRecoveryActiveSellBlocker({ state, order, symbol } = {})
   return defer({
     symbol,
     reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    explanation: `REASON: Conservative BUY skipped because a recovery SELL is still active for this market (clientOrderId=${activeRecoverySell.clientOrderId}, status=${activeRecoverySell.status}); the previous recovery cycle is not complete.`,
     details: {
       activeRecoverySellClientOrderId: activeRecoverySell.clientOrderId,
       activeRecoverySellStatus: activeRecoverySell.status,
@@ -153,6 +159,7 @@ function getConservativeRecoveryAccountingBlocker({ dependencies, order, symbol 
     return defer({
       symbol,
       reason: "CONSERVATIVE_RECOVERY_STATE_UNAVAILABLE",
+      explanation: "REASON: Conservative BUY skipped because recovery position or ledger state could not be read; the strategy cannot prove that the previous recovery cycle is complete.",
     })
   }
   let unresolved
@@ -173,6 +180,7 @@ function getConservativeRecoveryAccountingBlocker({ dependencies, order, symbol 
   return defer({
     symbol,
     reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    explanation: `REASON: Conservative BUY skipped because recovery accounting still contains unresolved inventory or basis (activeQuantity=${activeQuantity}, positionSpent=${positionSpent}, ledgerBuyCost=${snapshot.recoveryLedger?.buyCost ?? "0"}, netSellProceeds=${netSellProceeds}); the previous recovery cycle is not complete.`,
     details: {
       ...(snapshot.position?.positionId
         ? { positionId: snapshot.position.positionId }
@@ -225,12 +233,14 @@ function getConservativeShutdownSubmissionBlocker({
     return defer({
       symbol,
       reason: "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE",
+      explanation: "REASON: Conservative BUY blocked because the shutdown BUY-admission gate is active; only authorized recovery SELL submissions are permitted during shutdown.",
     })
   }
   if (!shutdownRecoverySubmission) {
     return defer({
       symbol,
       reason: "CONSERVATIVE_SHUTDOWN_RECOVERY_SELL_ONLY",
+      explanation: "REASON: Conservative SELL blocked during shutdown because this order is not an authorized recovery SELL for the Conservative strategy.",
     })
   }
   return null
