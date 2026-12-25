@@ -566,7 +566,7 @@ test("an account safety blocker overrides every order path, including shutdown r
   const dependencies = createDependencies({ recoverySubmissionAllowed: true })
   dependencies.getAccountSafetyBlocker = () => ({
     scope: "ACCOUNT",
-    reason: "LPR_STOP_UNEXPECTED_CONDITION",
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
     blockerId: "account-blocker-1",
   })
   const gate = createSubmissionGate(dependencies)
@@ -599,7 +599,7 @@ test("an account safety blocker overrides every order path, including shutdown r
     assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
     assert.deepEqual(result.details, {
       symbol: "DOGEUSDT",
-      blockerReason: "LPR_STOP_UNEXPECTED_CONDITION",
+      blockerReason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
       blockerId: "account-blocker-1",
     })
   }
@@ -612,7 +612,7 @@ test("blocks a BUY when a durable account-scoped safety blocker is active", () =
   dependencies.isStopping = () => false
   dependencies.getAccountSafetyBlocker = () => ({
     scope: "ACCOUNT",
-    reason: "LPR_STOP_UNEXPECTED_CONDITION",
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
     blockerId: "incident-sequence-13",
   })
   const gate = createSubmissionGate(dependencies)
@@ -625,7 +625,7 @@ test("blocks a BUY when a durable account-scoped safety blocker is active", () =
   assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
   assert.deepEqual(result.details, {
     symbol: "DOGEUSDT",
-    blockerReason: "LPR_STOP_UNEXPECTED_CONDITION",
+    blockerReason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
     blockerId: "incident-sequence-13",
   })
 })
