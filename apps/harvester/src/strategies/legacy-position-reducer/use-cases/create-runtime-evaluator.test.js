@@ -610,7 +610,7 @@ test("skips symbols without an enabled Legacy Position Reducer pair", async () =
 
   assert.equal(result.ok, true)
   assert.equal(result.data.skipped, true)
-  assert.equal(result.data.reasonCode, "RECOVERY_SELLER_PAIR_NOT_CONFIGURED")
+  assert.equal(result.data.reasonCode, "LPR_PAIR_NOT_CONFIGURED")
   assert.equal(result.data.reason, `No LPR pair configuration exists for ${symbol}.`)
   assert.equal(runtime.getSnapshotInput(), undefined)
 })
