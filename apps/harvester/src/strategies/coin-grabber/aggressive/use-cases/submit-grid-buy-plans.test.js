@@ -263,7 +263,7 @@ test("does not reserve when the GC BUY submission dependencies are unavailable",
   })
 
   assert.equal(result.ok, false)
-  assert.equal(result.errors[0].message, "GC grid BUY execution dependencies are unavailable.")
+  assert.equal(result.errors[0].message, "REASON: Aggressive grid BUY execution dependencies are unavailable; no order was submitted.")
 })
 
 test("retains the reservation and pauses the market if acknowledgement state cannot be reconciled", async () => {
