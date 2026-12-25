@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { OperationalStateIntegrityError } from "../operational-state-integrity-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   validateOrderCancellationIntentFact,
