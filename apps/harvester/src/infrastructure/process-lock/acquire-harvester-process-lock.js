@@ -43,12 +43,22 @@ export function readHarvesterProcessStartedAt(pid) {
   return null
 }
 
-export function isHarvesterProcessAlive({ pid, expectedStartedAt, getProcessStartedAt = readHarvesterProcessStartedAt }) {
+export function isHarvesterProcessAlive({
+  pid,
+  expectedStartedAt,
+  getProcessStartedAt = readHarvesterProcessStartedAt,
+  checkProcessExists = (processId) => process.kill(processId, 0),
+}) {
   try {
-    process.kill(pid, 0)
+    checkProcessExists(pid)
   } catch (error) {
-    // EPERM means the process exists but cannot be inspected; fail closed.
-    return error?.code !== "ESRCH"
+    if (error?.code === "ESRCH") {
+      return false
+    }
+    if (error?.code !== "EPERM") {
+      return true
+    }
+    // EPERM blocks signal access, but read-only OS process metadata may still prove PID reuse.
   }
   if (typeof expectedStartedAt !== "string" || !Number.isFinite(Date.parse(expectedStartedAt))) {
     return true
