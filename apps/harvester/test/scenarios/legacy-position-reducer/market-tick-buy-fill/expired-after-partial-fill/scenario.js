@@ -1,12 +1,12 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { recoverySellerGraphBuyPartiallyFilledScenario as firstPartialScenario } from "../initial-buy-partially-filled/scenario.js"
+import { legacyPositionReducerGraphBuyPartiallyFilledScenario as firstPartialScenario } from "../initial-buy-partially-filled/scenario.js"
 
-export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
+export const legacyPositionReducerGraphBuyLifecycle008Scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-008",
-  family: "RS-RUNTIME",
-  name: "RS BUY expires after a partial fill",
+  family: "LPR-RUNTIME",
+  name: "LPR BUY expires after a partial fill",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -128,8 +128,8 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/expired-after-partial-fill/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-008 proves rs buy expires after a partial fill through the production Harvester runtime",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/expired-after-partial-fill/execution.test.js",
+    title: "LPR-RUNTIME-GRAPH-008 proves LPR BUY expires after a partial fill through the production Harvester runtime",
   },
   status: "PARTIAL",
   evidence: null,
@@ -151,7 +151,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
         {
           "id": "buy-order-submitted",
           "kind": "CHECKPOINT",
-          "label": "Production RS BUY submitted"
+          "label": "Production LPR BUY submitted"
         },
         {
           "id": "buy-partially-filled",
@@ -161,7 +161,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
         {
           "id": "buy-expired-after-partial-fill",
           "kind": "TERMINAL",
-          "label": "RS BUY expires after a partial fill"
+          "label": "LPR BUY expires after a partial fill"
         }
       ],
     transitions:
@@ -187,3 +187,6 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
       ],
   },
 })
+
+// Compatibility export for historical scenario references; the canonical strategy is LPR.
+export const recoverySellerGraphBuyLifecycle008Scenario = legacyPositionReducerGraphBuyLifecycle008Scenario

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { isLegacyPositionReducerOrder } from "../index.js"
 import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutPolicy } from "../../../infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
@@ -8,6 +9,7 @@ const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwn
 const projectHarvesterJournalRecovery = (options = {}) =>
   projectHarvesterJournalRecoveryWithoutPolicy({
     validateStrategySubmissionOwnership,
+    isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
     ...options,
   })
 
@@ -27,15 +29,15 @@ function journalRecord({ name, data, lineNumber }) {
   }
 }
 
-function recoverySellerJournalRecords() {
+function legacyPositionReducerJournalRecords() {
   const ownership = {
     purpose: "RECOVERY_BUY",
-    strategyId: StrategyId.RECOVERY_SELLER,
-    positionId: "rs-position-1",
-    cycleId: "rs-cycle-1",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
   }
-  const clientOrderId = "rs-client-1"
-  const brokerOrderId = "rs-broker-1"
+  const clientOrderId = "lpr-client-1"
+  const brokerOrderId = "lpr-broker-1"
   const intent = {
     clientOrderId,
     symbol: "BTCUSDT",
@@ -85,18 +87,18 @@ function recoverySellerJournalRecords() {
   ]
 }
 
-test("retains Recovery Seller ownership in projected Journal orders and fills", () => {
+test("retains LPR ownership in projected Journal orders and fills", () => {
   const result = projectHarvesterJournalRecovery({
-    records: recoverySellerJournalRecords(),
+    records: legacyPositionReducerJournalRecords(),
   })
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  assert.equal(result.data.orders[0].strategyId, StrategyId.RECOVERY_SELLER)
-  assert.equal(result.data.orders[0].positionId, "rs-position-1")
-  assert.equal(result.data.orders[0].cycleId, "rs-cycle-1")
+  assert.equal(result.data.orders[0].strategyId, StrategyId.LEGACY_POSITION_REDUCER)
+  assert.equal(result.data.orders[0].positionId, "lpr-position-1")
+  assert.equal(result.data.orders[0].cycleId, "lpr-cycle-1")
   assert.equal(result.data.orders[0].purpose, "RECOVERY_BUY")
-  assert.equal(result.data.fills[0].strategyId, StrategyId.RECOVERY_SELLER)
-  assert.equal(result.data.fills[0].positionId, "rs-position-1")
-  assert.equal(result.data.fills[0].cycleId, "rs-cycle-1")
+  assert.equal(result.data.fills[0].strategyId, StrategyId.LEGACY_POSITION_REDUCER)
+  assert.equal(result.data.fills[0].positionId, "lpr-position-1")
+  assert.equal(result.data.fills[0].cycleId, "lpr-cycle-1")
   assert.equal(result.data.fills[0].purpose, "RECOVERY_BUY")
 })

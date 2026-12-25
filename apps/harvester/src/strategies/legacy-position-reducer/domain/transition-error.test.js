@@ -37,7 +37,7 @@ test("Legacy Position Reducer STOP acknowledgement errors expose their stable fa
 
   assert.equal(error.code, LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.STOP_ACKNOWLEDGEMENT_NOT_DURABLE, "A non-durable STOP must have a stable failure code.")
   assert.equal(error.context.marketSymbol, "ADAUSDT", "The STOP failure must identify the affected public market symbol.")
-  assert.equal(error.context.stage, "RS_SELL_TARGET_STOP", "STOP acknowledgement failures must identify the STOP stage.")
+  assert.equal(error.context.stage, "LPR_SELL_TARGET_STOP", "STOP acknowledgement failures must identify the STOP stage.")
   assert.equal(error.context.operation, "latchLegacyPositionReducerStop", "STOP acknowledgement failures must identify the durable latch operation.")
   assert.equal(error.retryable, false, "A missing durable STOP acknowledgement is not a safe automatic retry.")
   assert.equal(error.cause.message, "durable STOP write failed", "The original durable-write failure must not be discarded.")

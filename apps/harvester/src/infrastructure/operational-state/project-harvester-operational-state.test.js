@@ -1,15 +1,16 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
-import { createLegacyPositionReducerAccountingError } from "../../strategies/legacy-position-reducer/index.js"
+import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 function projectHarvesterOperationalStateWithCapabilities(options = {}) {
   return projectHarvesterOperationalState({
     ...options,
-    createLegacyPositionReducerAccountingError,
+    strategyProjectors: createHarvesterOperationalStateProjectors(),
     validateStrategySubmissionOwnership,
   })
 }
@@ -113,6 +114,50 @@ test("projects verified durable order facts into a candidate recovery projection
   assert.equal(result.data.sessions[0].tradingEnabled, true, "Process boundary must preserve the effective trading-enabled decision.")
   assert.equal(result.data.sessions[0].strategyMode, undefined, "The generic process name must not be misrepresented as a strategy mode.");
   assert.equal(result.data.sessions[0].uncleanTradingShutdown, true, "An unclosed trading-capable session must remain classified as unclean.")
+})
+
+test("projects generic execution fills without requiring a strategy-specific projector", () => {
+  const fill = record(7, "EXECUTION_FILL_APPLIED", {
+    fillId: "binance:BTCUSDT:trade-generic-1",
+    tradeId: "trade-generic-1",
+    brokerOrderId: "broker-order-1",
+    clientOrderId: "harvester-client-1",
+    symbol: "BTCUSDT",
+    side: "BUY",
+    price: "100",
+    quantity: "0.1",
+    quoteQuantity: "10",
+    liquidityRole: "MAKER",
+    commissionStatus: "COMPLETE",
+    commissions: [],
+  }, "execution-fill:generic-1")
+  const result = projectHarvesterOperationalState({
+    records: [
+      record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
+      baseline(),
+      started(),
+      ...preflightFacts(),
+      ...orderFacts(),
+      fill,
+    ],
+    validateStrategySubmissionOwnership,
+  })
+
+  assert.equal(
+    result.ok,
+    true,
+    "Generic durable execution fills must remain projectable even when no strategy-specific projector claims the fill.",
+  )
+  assert.equal(
+    result.data.fills.length,
+    1,
+    "The generic Operational State projection must preserve the execution fill for canonical recovery replay.",
+  )
+  assert.equal(
+    result.data.fills[0].fillId,
+    "binance:BTCUSDT:trade-generic-1",
+    "The generic projection must retain the exact durable fill identity.",
+  )
 })
 
 test("does not replay process-lifetime operator pauses into a Operational State Store records restart candidate", () => {
@@ -541,6 +586,8 @@ function createCompletedRecoveryCycleOrderFacts() {
     price: "100",
     quantity: "0.4",
     purpose: "RECOVERY_SELL",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
   }, "order-submission-intent:harvester-recovery-sell-1")
   const sellOutcome = record(6, "ORDER_SUBMISSION_OUTCOME", {
     clientOrderId: "harvester-recovery-sell-1",
@@ -555,6 +602,8 @@ function createCompletedRecoveryCycleOrderFacts() {
     quantity: "0.4",
     executedQuantity: "0.4",
     purpose: "RECOVERY_SELL",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
     outcome: "ACKNOWLEDGED",
     brokerOrderId: "broker-recovery-sell-1",
     status: "FILLED",
@@ -570,6 +619,9 @@ function createCompletedRecoveryCycleOrderFacts() {
     baseAssetId: "asset:BTC",
     quoteAssetId: "asset:USDT",
     side: "SELL",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
+    purpose: "RECOVERY_SELL",
     price: "100",
     quantity: "0.4",
     quoteQuantity: "40",

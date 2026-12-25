@@ -96,6 +96,7 @@
         "src/shared/bootstrap/create-harvester-trading-engine.js",
         "src/shared/domain/orders/strategy-submission-ownership.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
+        "src/strategies/coin-grabber/aggressive/domain/submission-ownership.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js",
         "src/strategies/coin-grabber/conservative/use-cases/submit-transition.js",
@@ -116,7 +117,11 @@
         "src/domain/orders/sanitize-order-diagnostic.js",
         "src/application/providers/provider-registry.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
-        "src/use-cases/recovery-failure.js"
+        "src/use-cases/recovery-failure.js",
+        "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.js",
+        "src/use-cases/errors/strategy-decision-execution-error.js",
+        "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
+        "src/use-cases/order-event-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -132,7 +137,7 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/submission-durability.integration.test.js",
-          "name": "fails closed before Conservative broker placement when the operational-state intent cannot commit",
+          "name": "defers a Conservative recovery SELL and does not retry while durable intent persistence is unavailable",
           "kind": "failure"
         },
         {
@@ -209,6 +214,26 @@
           "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/execute-strategy-decision.test.js",
+          "name": "routes a TypeError from the durable store to persistence deferral, not validation rejection",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+          "name": "HSR executes every eligible canonical production-runtime scenario and verifies its expected outcome",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+          "name": "HSR explicitly selects every required LPR, Conservative and Aggressive production scenario",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/unknown-sell-outcomes/rs-007-001-unknown-sell-submission-preserves-identity-and-blocks-blind-retry/execution.test.js",
+          "name": "RS-007-001 executes unknown SELL outcome and no-blind-retry behavior through HSR",
+          "kind": "integration"
         },
         {
           "path": "src/use-cases/execute-strategy-decision.test.js",
@@ -469,6 +494,56 @@
           "path": "src/bootstrap/start-harvester.test.js",
           "name": "production LPR runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "returns the original lifecycle publication failure without attempting a durable flush",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "returns skipped when no lifecycle publisher is configured",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "propagates an explicitly failed durable Journal flush result",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "fails closed when the durable Journal flush completes without a durability acknowledgement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "preserves thrown durable Journal flush failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.test.js",
+          "name": "preserves Conservative submission lifecycle error identity, context, and cause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/errors/strategy-decision-execution-error.test.js",
+          "name": "preserves strategy decision execution error identity, context, and cause",
+          "kind": "normal"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
+          "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.test.js",
+          "name": "creates cause-free Conservative lifecycle errors and rejects invalid diagnostic data",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/errors/strategy-decision-execution-error.test.js",
+          "name": "supports cause-free strategy decision errors and rejects invalid diagnostic data",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1004,7 +1079,8 @@
         "src/strategies/coin-grabber/conservative/domain/strategy-policy.js",
         "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
         "src/use-cases/create-market-price-transition-handler.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1372,6 +1448,46 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.test.js",
           "name": "Conservative strategy owns partial BUY waiting lifecycle",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "marks a pending Conservative recovery SELL through its explicit ownership adapter",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "does not complete an LPR recovery SELL when the default Conservative ownership scope is requested",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "completes a Conservative FILLED recovery SELL through the Conservative-owned completion adapter",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "defaults missing Legacy Position Reducer market configuration to an empty set",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "defaults missing Aggressive market configuration to an empty set",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "ignores active recovery SELL orders that have no strategy ownership",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.test.js",
+          "name": "preserves Conservative strategy error identity, context, and cause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.test.js",
+          "name": "creates cause-free Conservative errors and rejects invalid diagnostic data",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1515,7 +1631,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-cancellation-event-handlers.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
+        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js"
       ],
       "tests": [
         {
@@ -1761,7 +1878,12 @@
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
         "src/use-cases/reconcile-harvester-operational-state-candidate.js",
-        "src/use-cases/initialize-operational-state-store.js"
+        "src/use-cases/initialize-operational-state-store.js",
+        "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
+        "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
+        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
+        "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
+        "src/infrastructure/operational-state/operational-state-integrity-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1913,6 +2035,36 @@
         {
           "path": "src/use-cases/initialize-operational-state-store.test.js",
           "name": "does not claim successful initialization when the store refuses to overwrite an existing ledger",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.test.js",
+          "name": "projects Aggressive grid execution fills under the Aggressive bounded context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
+          "name": "projects generic execution fills without requiring a strategy-specific projector",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.test.js",
+          "name": "claims execution fills only when the durable order intent identifies Conservative ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.test.js",
+          "name": "does not claim generic or other-strategy fills as Conservative recovery inventory",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/operational-state/operational-state-integrity-error.test.js",
+          "name": "preserves typed Operational State integrity details and original cause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/operational-state/operational-state-integrity-error.test.js",
+          "name": "creates cause-free integrity errors and validates their diagnostic contract",
           "kind": "failure"
         }
       ],
@@ -2415,7 +2567,8 @@
         "src/use-cases/record-safety-control-facts.js",
         "src/use-cases/resolve-offline-user-data-account-blockers.js",
         "src/use-cases/resolve-user-data-account-blockers.helpers.js",
-        "src/use-cases/resolve-user-data-account-blockers.js"
+        "src/use-cases/resolve-user-data-account-blockers.js",
+        "src/use-cases/errors/account-blocker-resolution-error.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2672,6 +2825,16 @@
         {
           "path": "src/use-cases/reconcile-terminal-order-fills.test.js",
           "name": "propagates a failed terminal-order reconciliation acknowledgement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/errors/account-blocker-resolution-error.test.js",
+          "name": "preserves account blocker resolution error identity, context, and cause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/errors/account-blocker-resolution-error.test.js",
+          "name": "supports cause-free account blocker errors and rejects invalid diagnostic data",
           "kind": "failure"
         }
       ],
@@ -3113,7 +3276,9 @@
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
         "src/strategies/legacy-position-reducer/domain/transition-error.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
-        "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
+        "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
+        "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
+        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -3124,12 +3289,12 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
-          "name": "restores historical Recovery Seller STOP facts only through the compatibility boundary",
+          "name": "restores historical LPR STOP identifiers only through the compatibility boundary",
           "kind": "integration"
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
-          "name": "restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary",
+          "name": "restores explicitly untagged historical LPR STOP identifiers only at the compatibility boundary",
           "kind": "integration"
         },
         {
@@ -3274,7 +3439,7 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.test.js",
-          "name": "LPR STOP fails closed when SELL persistence is unverified",
+          "name": "LPR STOP fails closed while durable SELL admission is unverified",
           "kind": "failure"
         },
         {
@@ -3311,6 +3476,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
           "name": "returns an Operational State Store read exception when restoring LPR STOP",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.test.js",
+          "name": "recognizes canonical and historical STOP facts only at the LPR compatibility boundary",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -3763,6 +3933,7 @@
         "src/domain/orders/order-ownership.js",
         "src/strategies/coin-grabber/aggressive/domain/inventory-basis.js",
         "src/strategies/coin-grabber/aggressive/domain/resolve-sell-fill-allocations.js",
+        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/strategies/coin-grabber/aggressive/domain/submission-ownership.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
@@ -3890,6 +4061,11 @@
           "kind": "failure"
         },
         {
+          "path": "test/scenarios/aggressive/submission-ownership/execution.test.js",
+          "name": "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001 executes the production shared ownership validator through HSR",
+          "kind": "integration"
+        },
+        {
           "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
           "name": "applies Aggressive BUY accounting and records the accepted execution once",
           "kind": "normal"
@@ -3897,6 +4073,11 @@
         {
           "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
           "name": "fails closed when Aggressive SELL allocation capability is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.test.js",
+          "name": "fails closed when Aggressive terminal SELL reconciliation lacks grid or inventory-basis state",
           "kind": "failure"
         }
       ],
@@ -3930,7 +4111,8 @@
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.js",
-        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js"
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js",
+        "src/strategies/coin-grabber/aggressive/domain/strategy-error.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4383,6 +4565,21 @@
           "path": "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.test.js",
           "name": "rejects missing shared Portfolio application ports",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy-error.test.js",
+          "name": "preserves Aggressive strategy error identity, context, and cause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy-error.test.js",
+          "name": "creates cause-free Aggressive errors and rejects invalid diagnostic data",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.test.js",
+          "name": "fails closed when Aggressive terminal SELL reconciliation lacks grid or inventory-basis state",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -4636,7 +4833,11 @@
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/index.js",
         "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
+        "src/use-cases/record-order-submission-intent.js",
+        "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
+        "src/use-cases/order-event-workflow.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4677,17 +4878,17 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
-          "name": "rejects LPR ownership without a cycle or with a mismatched side",
+          "name": "rejects cross-strategy LPR ownership, missing cycle identity, or mismatched side",
           "kind": "failure"
         },
         {
           "path": "src/strategies/legacy-position-reducer/domain/position-identity.test.js",
-          "name": "normalizes historical Recovery Seller Position ownership without rewriting its stable key",
+          "name": "normalizes a historical LPR owner alias without rewriting its stable Position key",
           "kind": "normal"
         },
         {
           "path": "src/strategies/legacy-position-reducer/infrastructure/project-journal-recovery-ownership.test.js",
-          "name": "retains Recovery Seller ownership in projected Journal orders and fills",
+          "name": "retains LPR ownership in projected Journal orders and fills",
           "kind": "normal"
         },
         {
@@ -4701,6 +4902,26 @@
           "kind": "normal"
         },
         {
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "explains LPR intent persistence failure before reservation and broker placement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/record-order-submission-intent.test.js",
+          "name": "classifies a TypeError returned by the durable store as persistence failure, never validation",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-persistence-failure-001-production-recovery-seller-fails-closed-when-s/execution.test.js",
+          "name": "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-validation-failure-001-production-lpr-rejects-invalid-ownership/execution.test.js",
+          "name": "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
+        },
+        {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
           "name": "routes LPR BUY fills through the LPR accounting workflow",
           "kind": "normal"
@@ -4709,6 +4930,21 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
           "name": "stages LPR SELL fills for terminal mixed-allocation reconciliation",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
+          "name": "reports LPR submission ownership violations as structured domain errors",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
+          "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+          "name": "HSR executes every eligible canonical production-runtime scenario and verifies its expected outcome",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -4739,7 +4975,8 @@
         "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js",
         "src/strategies/legacy-position-reducer/domain/legacy-position.js",
         "src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js",
-        "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js"
+        "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js",
+        "src/use-cases/order-event-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -4952,6 +5189,71 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.test.js",
           "name": "rejects incomplete account evidence before building a transition snapshot",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects duplicate markets and malformed legacy accounting identity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects duplicate initialization without replacing the existing state map",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "looks up only configured legacy markets",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "reports LPR accounting invariants with stable owner-specific errors",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.test.js",
+          "name": "rejects malformed restored legacy Fill identity records",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.test.js",
+          "name": "initializes operator-authorized legacy positions once in the shared account workflow",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/accounting-error.test.js",
+          "name": "preserves the original cause through the registered accounting error factory",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects non-positive legacy Position amounts",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects remaining Position quantity outside the original authorized quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects negative accounting totals and mismatched realized profit",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects initial legacy records whose market is not a canonical Market",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
+          "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+          "name": "HSR executes every eligible canonical production-runtime scenario and verifies its expected outcome",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -5679,7 +5981,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/http/start-trading-history-api.test.js",
+          "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
           "name": "automatically synchronizes MongoDB Ledger history during API startup and shares the account guard with manual sync",
           "kind": "integration"
         },
@@ -5859,7 +6161,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
         "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
-        "src/use-cases/create-market-price-transition-handler.js"
+        "src/use-cases/create-market-price-transition-handler.js",
+        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6002,6 +6305,11 @@
           "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
           "name": "retries when a late BUY fill invalidates coverage immediately before the safety marker",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.test.js",
+          "name": "completes a reconciled Conservative recovery SELL cycle and publishes its lifecycle event",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -6428,6 +6736,36 @@
           "name": "keeps the composite cursor at the minimum after a peer cursor write fails",
           "kind": "failure"
         }
+      ]
+    },
+    {
+      "id": "STRATEGY_CONFIGURATION_VALIDATION",
+      "title": "Strategy-owned configuration validation is composed at the application boundary",
+      "sourceModules": [
+        "src/shared/bootstrap/create-harvester-strategy-config-validators.js",
+        "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
+        "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
+        "src/strategies/legacy-position-reducer/infrastructure/validate-config.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/infrastructure/config/app-config.test.js",
+          "name": "validates strategy-owned pairs without requiring exchange-mode configuration in JSON",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/config/app-config.test.js",
+          "name": "rejects non-boolean per-pair volatility protection values",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "limitation": "Configuration validation is deterministic and offline; this inventory does not authorize exchange operations.",
+      "invariants": [
+        "The generic application configuration boundary validates only application-wide structure and delegates each strategy schema to its owning strategy validator.",
+        "Each strategy validator owns its settings, pair constraints, and strategy-specific configuration errors.",
+        "Missing strategy validators, malformed strategy configuration, and unsupported values fail before runtime composition."
       ]
     }
   ],
@@ -10574,6 +10912,156 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/sync-orders.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "45b6eff752bc5bfcbb0fe09237c8c913b20400bf",
+      "baselineSource": "Initial explicit coverage floor for the new strategy-owned STOP policy boundary; regression cases cover canonical, historical, ambiguous and unsupported producer facts."
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-strategy-config-validators.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/operational-state-integrity-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/strategy-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/errors/account-blocker-resolution-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/errors/strategy-decision-execution-error.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

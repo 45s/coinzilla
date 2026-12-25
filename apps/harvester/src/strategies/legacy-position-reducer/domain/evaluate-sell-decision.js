@@ -9,7 +9,11 @@ import {
 import { calculateLegacyPositionReducerSellPlan } from "./calculate-sell-plan.js"
 import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
 import { createLegacyPositionReducerLifecycleDecision } from "./lifecycle-decision.js"
-import { LegacyPositionReducerSellPolicyEvaluationError } from "./transition-error.js"
+import {
+  LegacyPositionReducerSellPolicyEvaluationError,
+  LegacyPositionReducerTransitionError,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
+} from "./transition-error.js"
 import {
   assertLegacyPositionReducerStopState,
   createLegacyPositionReducerStopDecision,
@@ -45,12 +49,15 @@ function readFilterAmount({ constraints, type, required = false }) {
   return amount
 }
 
-class LegacyPositionReducerSellPolicyTradingRulesUnavailableError extends TypeError {
+class LegacyPositionReducerSellPolicyTradingRulesUnavailableError extends LegacyPositionReducerTransitionError {
   constructor() {
-    super("Legacy Position Reducer SELL policy requires normalized tradingRules.constraints")
+    super({
+      message: "Legacy Position Reducer SELL policy requires normalized tradingRules.constraints",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_POLICY_TRADING_RULES_UNAVAILABLE,
+      stage: "LPR_SELL_POLICY_EVALUATION",
+      operation: "resolveExchangeFilters",
+    })
     this.name = "LegacyPositionReducerSellPolicyTradingRulesUnavailableError"
-    this.code = "HARVESTER_LPR_SELL_POLICY_TRADING_RULES_UNAVAILABLE"
-    this.operation = "evaluate-sell-decision.resolveExchangeFilters"
   }
 }
 
@@ -192,13 +199,24 @@ function findFilterViolation({ plan, filters }) {
 
 function getFailureExplanation({ error, operation }) {
   return error instanceof Error && error.message
-    ? `Legacy Position Reducer ${operation} failed: ${error.message}`
-    : `Legacy Position Reducer ${operation} failed with an unsupported condition`
+    ? `REASON: Legacy Position Reducer ${operation} failed: ${error.message}`
+    : `REASON: Legacy Position Reducer ${operation} failed with an unsupported condition`
+}
+
+function createHumanReadableReason(explanation) {
+  const value = typeof explanation === "string" ? explanation.trim() : ""
+  if (!value) {
+    throw new LegacyPositionReducerTransitionError({ message: "LPR decision requires a human-readable REASON explanation",
+code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_DECISION_EXPLANATION_MISSING,
+stage: "LPR_SELL_POLICY_EVALUATION",
+operation: "createHumanReadableReason" })
+  }
+  return value.startsWith("REASON: ") ? value : `REASON: ${value}`
 }
 
 function createStoppedResult({ stopState, explanation }) {
   const stopDecision = createLegacyPositionReducerStopDecision({
-    explanation,
+    explanation: createHumanReadableReason(explanation),
   })
   const nextStopState = latchLegacyPositionReducerStop({
     state: stopState,
@@ -432,7 +450,7 @@ export function evaluateLegacyPositionReducerSellDecision({
   const decision = createLegacyPositionReducerLifecycleDecision({
     outcome: "SUBMIT",
     reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
-    explanation: "The single mixed SELL passes all profitability and supported exchange-filter requirements",
+    explanation: createHumanReadableReason("The single mixed SELL passes all profitability and supported exchange-filter requirements"),
   })
   return Object.freeze({
     stopState,

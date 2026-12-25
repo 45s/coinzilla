@@ -558,16 +558,65 @@ const AGGRESSIVE_BLOCKER_REASONS = Object.freeze({
   AGGRESSIVE_RECOVERY_SELL_DUST_REQUIRES_COMPLETION: "the recovery SELL plan rounds to zero executable quantity",
 })
 
-function getAggressiveDecisionReason({ blockers, buyPlanState, sellPlanState } = {}) {
+function appendAggressiveDecisionValue({ values, name, value } = {}) {
+  if (value !== undefined && value !== null) {
+    values.push(`${name}=${value}`)
+  }
+}
+
+function getAggressiveDecisionContext({ marketPrice, modeState, buyPlanState, sellPlanState } = {}) {
+  const values = []
+  appendAggressiveDecisionValue({
+    values,
+    name: "marketPrice",
+    value: marketPrice?.price,
+  })
+  appendAggressiveDecisionValue({
+    values,
+    name: "mode",
+    value: modeState?.mode,
+  })
+  appendAggressiveDecisionValue({
+    values,
+    name: "reservedQuote",
+    value: buyPlanState?.totalReservedQuote,
+  })
+  appendAggressiveDecisionValue({
+    values,
+    name: "remainingQuoteBudget",
+    value: buyPlanState?.remainingBudget,
+  })
+  appendAggressiveDecisionValue({
+    values,
+    name: "sellableQuantity",
+    value: sellPlanState?.coverage?.sellableQuantity,
+  })
+  return values.length > 0 ? ` Current decision inputs: ${values.join(", ")}.` : ""
+}
+
+function getAggressiveDecisionReason({
+  blockers,
+  buyPlanState,
+  sellPlanState,
+  marketPrice,
+  modeState,
+} = {}) {
+  const context = getAggressiveDecisionContext({
+    marketPrice,
+    modeState,
+    buyPlanState,
+    sellPlanState,
+  })
   if (blockers.length > 0) {
-    return `No order was submitted because ${blockers.map((blocker) =>
-      `${blocker}: ${AGGRESSIVE_BLOCKER_REASONS[blocker] ?? "the strategy reported an unresolved blocker"}`).join("; ")}.`
+    const blockerReason = blockers.map((blocker) =>
+      `${blocker}: ${AGGRESSIVE_BLOCKER_REASONS[blocker] ?? "the strategy reported an unresolved blocker"}`).join("; ")
+    return `No order was submitted because ${blockerReason}.${context}`
   }
   const buyPlanCount = buyPlanState?.orders?.length ?? 0
   const sellPlanCount = sellPlanState?.plans?.length ?? 0
   const recoveryPlanReady = Boolean(sellPlanState?.recoveryPlan)
   if (buyPlanCount + sellPlanCount > 0 || recoveryPlanReady) {
-    return "Order plans are ready because the applicable inventory, grid, budget, profitability and exchange-filter checks passed; this policy returns plans for controlled execution."
+    return `Order plans are ready because the applicable inventory, grid, budget, profitability and exchange-filter checks passed (BUY plans=${buyPlanCount}, SELL plans=${sellPlanCount}, recovery SELL plan ready=${recoveryPlanReady}). This policy returns plans for controlled execution.${context}`
   }
   const skippedReasons = [...new Set((buyPlanState?.skippedLevels ?? []).map(({ reason }) => reason))]
   const skippedDescriptions = skippedReasons.map((reason) => {
@@ -579,9 +628,9 @@ function getAggressiveDecisionReason({ blockers, buyPlanState, sellPlanState } =
     return descriptions[reason] ?? `grid planning skipped a level for ${reason}`
   })
   if (skippedDescriptions.length > 0) {
-    return `No BUY or SELL plan is eligible because ${skippedDescriptions.join("; ")} and no uncovered sellable inventory remains.`
+    return `No BUY or SELL plan is eligible because ${skippedDescriptions.join("; ")} and no uncovered sellable inventory remains.${context}`
   }
-  return "No BUY or SELL plan is eligible because no uncovered grid level or sellable inventory is available at the current market state."
+  return `No BUY or SELL plan is eligible because no uncovered grid level or sellable inventory is available at the current market state.${context}`
 }
 
 function getAggressiveDecisionReasonCode({ blockers, buyPlanState, sellPlanState } = {}) {
@@ -614,11 +663,13 @@ function createAggressiveDecision({
       buyPlanState,
       sellPlanState,
     }),
-    reason: getAggressiveDecisionReason({
+    reason: `REASON: ${getAggressiveDecisionReason({
       blockers,
       buyPlanState,
       sellPlanState,
-    }),
+      marketPrice,
+      modeState,
+    })}`,
     blockers,
     ...modeDetails,
     ...(buyPlanState

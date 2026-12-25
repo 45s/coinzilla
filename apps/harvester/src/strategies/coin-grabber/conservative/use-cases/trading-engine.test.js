@@ -42,7 +42,7 @@ const market = new Market({
 })
 
 function getOwnedTestOrderPurpose({ strategyId, side }) {
-  if (strategyId === StrategyId.RECOVERY_SELLER) {
+  if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
     return side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   }
   return side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"
@@ -53,7 +53,7 @@ function createOwnedOrderRegistry({ orders } = {}) {
     orders,
     ownerships: orders.map((order) => {
       const strategyId = order.side === "SELL"
-        ? StrategyId.RECOVERY_SELLER
+        ? StrategyId.LEGACY_POSITION_REDUCER
         : StrategyId.COIN_GRABBER
       return {
         clientOrderId: order.clientOrderId,
@@ -66,7 +66,7 @@ function createOwnedOrderRegistry({ orders } = {}) {
           strategyId,
           side: order.side,
         }),
-        ...(strategyId === StrategyId.RECOVERY_SELLER
+        ...(strategyId === StrategyId.LEGACY_POSITION_REDUCER
           ? { cycleId: `test-cycle:${order.clientOrderId}` }
           : {}),
       }
@@ -972,7 +972,7 @@ test("does not submit an order when its durable intent flush fails", async () =>
   assert.equal(result.ok, false)
   assert.equal(harness.orders.length, 0)
   assert.equal(harness.engine.getOrders().length, 0)
-  assert.ok(harness.pauses.includes("ORDER_INTENT_NOT_DURABLE"))
+  assert.ok(harness.pauses.includes("DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"))
 })
 
 
@@ -1381,7 +1381,7 @@ test("order intent publication failure prevents a broker order", async () => {
 
   assert.equal(result.ok, false)
   assert.equal(orders.length, 0)
-  assert.ok(pauses.includes("ORDER_INTENT_NOT_DURABLE"))
+  assert.ok(pauses.includes("DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"))
 })
 
 
@@ -2049,7 +2049,7 @@ test("order intent publication failure pauses the pair without calling the broke
   })
   assert.equal(result.ok, false)
   assert.equal(orders.length, 0)
-  assert.ok(pauses.includes("ORDER_INTENT_NOT_DURABLE"))
+  assert.ok(pauses.includes("DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"))
 })
 
 
@@ -6462,6 +6462,7 @@ test("defers submission when the market price becomes stale during pending-order
         isFresh = false
         staleAfterFirstPending = false
       }
+      return { ok: true }
     },
   }
   const {
@@ -6626,6 +6627,7 @@ test("rechecks book freshness after PENDING registration before broker I/O", asy
         fresh = false
         staleOnce = false
       }
+      return { ok: true }
     } },
   })
   const result = await engine.processMarketPrice({
@@ -12492,7 +12494,7 @@ test("pauses a market after durable submission-intent failure so repeated ticks 
   })
 
   assert.equal(first.ok, false, "A rejected durable intent must fail the strategy decision.")
-  assert.ok(harness.pauses.includes("ORDER_INTENT_NOT_DURABLE"), "The affected market must be safety-paused after durable intent failure.")
+  assert.ok(harness.pauses.includes("DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"), "The affected market must be safety-paused after durable intent failure.")
   assert.equal(harness.engine.getOrders().length, 0, "The local unsubmitted PENDING order must be removed.")
   assert.equal(brokerCalls, 0, "The broker must not receive an order whose durable intent was rejected.")
 
@@ -12531,7 +12533,7 @@ test("maps the historical Recovery Seller evaluator only at the engine compatibi
       evaluateLegacyPositionReducerTransition: async () => ({ ok: true }),
       evaluateRecoverySellerTransition: async () => ({ ok: true }),
     }),
-    /Conflicting evaluateLegacyPositionReducerTransition/,
+    /Conflicting canonical LPR evaluator/,
     "Conflicting canonical and historical evaluator callbacks must fail instead of hiding broken integration.",
   )
 })

@@ -10,6 +10,7 @@ import {
 } from "../domain/grid-runtime-state.js"
 import { getEvaluationGateResult } from "../../../../shared/application/get-strategy-evaluation-gate.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function getAggressiveMarketRuleAmount({ tradingRules, type } = {}) {
   return tradingRules?.constraints?.find((constraint) =>
     constraint.type === type && constraint.status === "SUPPORTED")?.value?.amount
@@ -223,7 +224,8 @@ function getAggressiveMarketMetadata({ dependencies, symbol } = {}) {
     symbol,
   })
   if (!metadata?.market?.id) {
-    throw new Error("GC-aggressive evaluation requires authoritative market metadata")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE,
+message: "REASON: Aggressive evaluation requires authoritative market metadata" })
   }
   return metadata
 }
@@ -242,6 +244,7 @@ function logAggressiveStrategyEvaluation({
     symbol,
     marketId,
     action: decision?.action ?? null,
+    reason: decision?.reason ?? "REASON: Aggressive evaluation returned no decision explanation.",
     blockers: decision?.blockers ?? [],
     gridMode: evaluationInput.gridState?.mode ?? null,
     gridStateComplete: evaluationInput.gridState?.reservationStateComplete === true,
@@ -362,7 +365,8 @@ async function persistAggressiveRecoveryMode({
     return gridState
   }
   if (!gridState || typeof dependencies.transitionAggressiveGridState !== "function") {
-    throw new Error("GC recovery threshold crossed without an available account-scoped grid-state transition")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.GRID_TRANSITION_UNAVAILABLE,
+message: "REASON: Aggressive threshold crossed without an available account-scoped grid-state transition" })
   }
   return dependencies.transitionAggressiveGridState({
     marketId,
@@ -531,6 +535,7 @@ function validateAggressiveTransitionRoute({
       data: {
         skipped: true,
         reason: "NO_AGGRESSIVE_EXECUTION_ROUTE",
+        explanation: "REASON: No Aggressive execution route is available for this market; no broker order can be submitted.",
       },
     })
   }
@@ -544,6 +549,7 @@ function validateAggressiveTransitionRoute({
       data: {
         skipped: true,
         reason: "PREFLIGHT_ONLY",
+        explanation: "REASON: Aggressive preflight is read-only and cannot submit an order.",
       },
     })
   }

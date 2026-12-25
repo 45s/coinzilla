@@ -7,27 +7,29 @@ import {
   getAggressiveInventorySnapshot,
 } from "../domain/inventory-basis.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function validateAggressiveAccountingInputs({
   portfolio,
   inventoryBasisLedger,
   fill,
 } = {}) {
   if (!(portfolio instanceof Portfolio)) {
-    throw new TypeError("updateAggressiveTradingAccounting requires a Portfolio")
+    throw new TypeError("REASON: updateAggressiveTradingAccounting requires a Portfolio")
   }
   if (!inventoryBasisLedger || typeof inventoryBasisLedger !== "object" ||
       Array.isArray(inventoryBasisLedger)) {
-    throw new TypeError("updateAggressiveTradingAccounting requires an Aggressive inventory basis ledger")
+    throw new TypeError("REASON: updateAggressiveTradingAccounting requires an Aggressive inventory basis ledger")
   }
   if (!(fill instanceof Fill)) {
-    throw new TypeError("updateAggressiveTradingAccounting requires a canonical Fill")
+    throw new TypeError("REASON: updateAggressiveTradingAccounting requires a canonical Fill")
   }
 }
 
 function assertAccountingReplayParity({ portfolioResult, inventoryResult } = {}) {
   if (portfolioResult.applied !== inventoryResult.applied ||
       portfolioResult.duplicate !== inventoryResult.duplicate) {
-    throw new Error("Aggressive Portfolio and inventory basis execution identities are inconsistent")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.PORTFOLIO_INVENTORY_IDENTITY_MISMATCH,
+message: "REASON: Aggressive Portfolio and inventory basis execution identities are inconsistent" })
   }
 }
 
@@ -49,7 +51,8 @@ function assertAggressivePositionMatchesInventoryBasis({
     left: positionQuantity,
     right: inventory.activeBaseQuantity,
   }) !== 0) {
-    throw new Error("Aggressive Portfolio quantity and per-BUY inventory basis are inconsistent")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.PORTFOLIO_INVENTORY_QUANTITY_MISMATCH,
+message: "REASON: Aggressive Portfolio quantity and per-BUY inventory basis are inconsistent" })
   }
 }
 

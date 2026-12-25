@@ -1,6 +1,6 @@
 # Recovery Seller runtime audit — 2026-11-25 17:15 UTC
 
-> **2026-12-10 reference-maintenance addendum:** this report preserves the 2026-11-25 findings, source commit, historical Recovery Seller terminology and original source paths. The current canonical strategy identity is Legacy Position Reducer (`legacy-position-reducer`); see the [current runtime flow map](../../domain/legacy-position-reducer-runtime-flows.md) and [current domain specification](../../domain/legacy-position-reducer-domain-specification.md). No historical status, test result, configuration state or audit conclusion is changed by the identity migration.
+> **2026-12-10 reference-maintenance addendum:** this report preserves the 2026-11-25 findings, source commit, historical terminology and original source paths. Recovery Seller is a deprecated historical name for LPR, not a separate strategy; recovery SELL describes an order purpose. The current canonical strategy identity is Legacy Position Reducer (`legacy-position-reducer`); see the [current runtime flow map](../../domain/legacy-position-reducer-runtime-flows.md), [current domain specification](../../domain/legacy-position-reducer-domain-specification.md), and [LPR STOP resolution runbook](../../LPR_STOP_RESOLUTION.md). No historical status, test result, configuration state or audit conclusion is changed by the identity migration.
 
 - Status: Active
 - Type: Investigation

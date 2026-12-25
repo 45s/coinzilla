@@ -1013,11 +1013,11 @@ export const mapOrderSubmissionFailedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-submission-failed event mapping",
-    mapper: ({ order, ownership, outcome, error }) => {
+    mapper: ({ order, ownership, outcome, error, reasonCode, explanation }) => {
       if (!["REJECTED", "REJECTED_OR_UNKNOWN", "UNKNOWN"].includes(outcome)) {
         throw new TypeError("outcome must be REJECTED, REJECTED_OR_UNKNOWN, or UNKNOWN")
       }
-      return {
+      const mapped = {
         clientOrderId: requireString({ value: order?.clientOrderId,
           field: "clientOrderId" }),
         ...mapProviderProvenance({
@@ -1035,6 +1035,27 @@ export const mapOrderSubmissionFailedData = (input = {}) =>
         outcome,
         ...(error === undefined ? {} : { error: safeError({ error }) }),
       }
+      if (reasonCode !== undefined) {
+        const boundedReasonCode = requireString({
+          value: reasonCode,
+          field: "reasonCode",
+        })
+        if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(boundedReasonCode)) {
+          throw new TypeError("reasonCode must be a bounded uppercase failure code")
+        }
+        mapped.reasonCode = boundedReasonCode
+      }
+      if (explanation !== undefined) {
+        const humanReason = requireString({
+          value: explanation,
+          field: "explanation",
+        })
+        if (!humanReason.startsWith("REASON: ")) {
+          throw new TypeError("explanation must start with REASON:")
+        }
+        mapped.explanation = humanReason
+      }
+      return mapped
     },
   })
 
@@ -2489,7 +2510,7 @@ export const mapOrderSubmissionDeferredData = (input = {}) =>
   mapData({
     input,
     operation: "Order-submission-deferred event mapping",
-    mapper: ({ order, reason, purpose, registered }) => {
+    mapper: ({ order, reason, purpose, registered, explanation }) => {
       const boundedReason = requireString({
         value: reason,
         field: "reason",
@@ -2500,6 +2521,16 @@ export const mapOrderSubmissionDeferredData = (input = {}) =>
       const mapped = {
         ...requireOrderFacts({ order }),
         reason: boundedReason,
+      }
+      if (explanation !== undefined) {
+        const humanReason = requireString({
+          value: explanation,
+          field: "explanation",
+        })
+        if (!humanReason.startsWith("REASON: ")) {
+          throw new TypeError("explanation must start with REASON:")
+        }
+        mapped.explanation = humanReason
       }
       if (purpose !== undefined) {
         const boundedPurpose = requireString({

@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { makeExecuteStrategyDecision } from "./execute-strategy-decision.js"
+import { recordOrderSubmissionIntent } from "./record-order-submission-intent.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
 import {
@@ -289,6 +290,7 @@ test("returns a structured submission deferral reason and details without regist
     canSubmit: () => ({
       allowed: false,
       reason: "POST_ONLY_WOULD_CROSS",
+      explanation: "REASON: BUY submission blocked because the limit price would cross the best ask; the post-only predicate is true.",
       details: deferralDetails,
     }),
     onPendingOrder: async () => {
@@ -337,6 +339,7 @@ bookTimestamp: 456 }
       return {
         allowed: false,
         reason: "MARKET_BOOK_STALE",
+        explanation: "REASON: SELL submission blocked because the market book timestamp failed the configured freshness predicate.",
         details: deferralDetails,
       }
     },
@@ -398,6 +401,7 @@ price: "0.101" }),
       return {
         allowed: false,
         reason: "VOLATILITY_PROTECTION_ACTIVE",
+        explanation: "REASON: Recovery SELL preflight was blocked because volatility protection is active for this market.",
         details: deferralDetails,
       }
     },
@@ -434,7 +438,10 @@ test("cleans up PENDING when the final submission gate returns an invalid struct
     canSubmit: () => {
       readinessChecks += 1
       if (readinessChecks === 1) {return { allowed: true }}
-      return { allowed: false }
+      return {
+        allowed: false,
+        reason: "MARKET_PRICE_STALE",
+      }
     },
     onPendingOrder: async ({ order }) => pendingClientOrderIds.add(order.clientOrderId),
     onSubmissionDeferred: async ({ order, registered }) => {
@@ -450,7 +457,7 @@ test("cleans up PENDING when the final submission gate returns an invalid struct
     })
 
   assert.equal(result.ok, false, "A malformed structured gate response must remain an explicit execution error.")
-  assert.match(result.errors[0].message, /non-empty reason/, "The error must identify the invalid structured gate contract.")
+  assert.match(result.errors[0].message, /human-readable REASON explanation/, "The error must identify the missing human-readable gate explanation.")
   assert.equal(pendingClientOrderIds.size, 0, "The executor must remove PENDING when the final gate response is invalid.")
   assert.equal(brokerCalls, 0, "An invalid final gate response must never call broker.placeOrder.")
 })
@@ -487,6 +494,7 @@ data: makeAcknowledgement(order) }
       return {
         allowed: false,
         reason: "MARKET_BOOK_STALE",
+        explanation: "REASON: The second order action was deferred because the market book timestamp failed the configured freshness predicate.",
         details: deferredDetails,
       }
     },
@@ -509,33 +517,76 @@ marketMetadata })
 
 
 const SUBMISSION_GATE_DEFERRALS = [
-    { reason: "MARKET_PAUSED",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "OPERATOR_MARKET_PAUSED",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "UNOWNED_OPEN_ORDERS_PRESENT",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "TRADING_DISABLED",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_PRICE_UNAVAILABLE",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_PRICE_STALE",
-details: { symbol: "DOGEUSDT",
-priceTimestamp: 10 } },
-    { reason: "VOLATILITY_DATA_UNAVAILABLE",
-details: { symbol: "DOGEUSDT",
-protectionMode: "PROTECTED" } },
-    { reason: "VOLATILITY_PROTECTION_ACTIVE",
-details: { symbol: "DOGEUSDT",
-volatilityRatio: "2" } },
-    { reason: "MARKET_BOOK_UNAVAILABLE",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_BOOK_STALE",
-details: { symbol: "DOGEUSDT",
-bookTimestamp: 20 } },
-    { reason: "POST_ONLY_WOULD_CROSS",
-details: { symbol: "DOGEUSDT",
-bestAskPrice: "0.101" } },
+  {
+    reason: "MARKET_PAUSED",
+    explanation: "REASON: BUY submission blocked because the market safety pause is active.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "OPERATOR_MARKET_PAUSED",
+    explanation: "REASON: BUY submission blocked because the operator paused this market.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "UNOWNED_OPEN_ORDERS_PRESENT",
+    explanation: "REASON: Submission blocked because open orders cannot be safely attributed to this strategy.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "TRADING_DISABLED",
+    explanation: "REASON: BUY submission blocked because trading is disabled for this market.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "MARKET_PRICE_UNAVAILABLE",
+    explanation: "REASON: BUY submission blocked because no current market price is available.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "MARKET_PRICE_STALE",
+    explanation: "REASON: BUY submission blocked because the market price timestamp failed the freshness predicate.",
+    details: {
+      symbol: "DOGEUSDT",
+      priceTimestamp: 10,
+    },
+  },
+  {
+    reason: "VOLATILITY_DATA_UNAVAILABLE",
+    explanation: "REASON: BUY submission blocked because volatility protection data is not ready.",
+    details: {
+      symbol: "DOGEUSDT",
+      protectionMode: "PROTECTED",
+    },
+  },
+  {
+    reason: "VOLATILITY_PROTECTION_ACTIVE",
+    explanation: "REASON: BUY submission blocked because volatility protection is active and the configured protection threshold is met.",
+    details: {
+      symbol: "DOGEUSDT",
+      volatilityRatio: "2",
+    },
+  },
+  {
+    reason: "MARKET_BOOK_UNAVAILABLE",
+    explanation: "REASON: Post-only BUY submission blocked because no market book is available to verify price safety.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "MARKET_BOOK_STALE",
+    explanation: "REASON: Post-only BUY submission blocked because the market book timestamp failed the freshness predicate.",
+    details: {
+      symbol: "DOGEUSDT",
+      bookTimestamp: 20,
+    },
+  },
+  {
+    reason: "POST_ONLY_WOULD_CROSS",
+    explanation: "REASON: Post-only BUY submission blocked because its limit price would cross the best ask.",
+    details: {
+      symbol: "DOGEUSDT",
+      bestAskPrice: "0.101",
+    },
+  },
 ]
 
 test("preserves every stable submission-gate reason and its details without broker I/O", async () => {
@@ -555,6 +606,7 @@ test("preserves every stable submission-gate reason and its details without brok
       },
       canSubmit: () => ({ allowed: false,
 reason: deferral.reason,
+explanation: deferral.explanation,
 details: deferral.details }),
       onPendingOrder: async () => {
         pendingRegistrations += 1
@@ -574,8 +626,10 @@ details: deferral.details }),
     assert.equal(result.ok, true, `${deferral.reason  } must be a successful, explicitly classified deferral.`)
     assert.equal(result.data.deferred, true, `${deferral.reason  } must mark the strategy intent as deferred.`)
     assert.equal(result.data.reason, deferral.reason, `${deferral.reason  } must survive unchanged in the result.`)
+    assert.equal(result.data.explanation, deferral.explanation, `${deferral.reason  } must preserve its human-readable REASON.`)
     assert.deepEqual(result.data.details, deferral.details, `${deferral.reason  } must preserve its safe diagnostic details.`)
     assert.equal(deferredContext.reason, deferral.reason, `${deferral.reason  } must reach the lifecycle callback.`)
+    assert.equal(deferredContext.explanation, deferral.explanation, `${deferral.reason  } must reach the lifecycle callback with its human-readable REASON.`)
     assert.deepEqual(deferredContext.details, deferral.details, `${deferral.reason  } must reach the lifecycle callback with its details.`)
     assert.equal(deferredContext.registered, false, `${deferral.reason  } must not claim PENDING registration before the first gate passes.`)
     assert.equal(pendingRegistrations, 0, `${deferral.reason  } must not register a local PENDING order.`)
@@ -669,6 +723,7 @@ test("rechecks the shutdown gate after durable intent and before broker placemen
         : {
           allowed: false,
           reason: "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE",
+          explanation: "REASON: Conservative BUY submission blocked because the shutdown BUY-admission gate is active.",
         }
     },
     onPendingOrder: async () => calls.push("pending"),
@@ -704,6 +759,106 @@ test("rechecks the shutdown gate after durable intent and before broker placemen
   assert.equal(calls.includes("broker"), false, "The broker must never receive a BUY after the shutdown gate activates.")
   assert.ok(calls.indexOf("durable-intent") < calls.indexOf("durable-outcome:REJECTED"), "Expected condition (calls.indexOf(\"durable-intent\") < calls.indexOf(\"durable-outcome:) to be true in \"rechecks the shutdown gate after durable intent and before broker placement\".")
   assert.ok(calls.indexOf("durable-outcome:REJECTED") < calls.indexOf("deferred:CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE"), "Expected condition (calls.indexOf(\"durable-outcome:REJECTED\") < calls.indexOf(\"deferr) to be true in \"rechecks the shutdown gate after durable intent and before broker placement\".")
+})
+
+test("routes deterministic submission-intent validation failures to the validation handler without deferring or placing", async () => {
+  let brokerCalls = 0
+  const validationFailures = []
+  const deferred = []
+  let pendingOrder
+  const validationError = Object.assign(
+    new TypeError("Submission ownership does not match the producing strategy"),
+    {
+      code: "SUBMISSION_INTENT_VALIDATION_FAILED",
+      failureClass: "VALIDATION",
+    },
+  )
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async ({ order }) => {
+        brokerCalls += 1
+        return {
+          ok: true,
+          data: makeAcknowledgement(order),
+        }
+      },
+    },
+    onDurableSubmissionIntent: async () => ({
+      ok: false,
+      errors: [validationError],
+    }),
+    onDurableSubmissionOutcome: async () => assert.fail("a validation failure must not write a submission outcome"),
+    onPendingOrder: async ({ order }) => { pendingOrder = order },
+    onOrderValidationFailure: async (input) => validationFailures.push(input),
+    onSubmissionDeferred: async (input) => deferred.push(input),
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async () => assert.fail("a validation failure must not be classified as a broker outcome"),
+  })
+
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(brokerCalls, 0)
+  assert.equal(validationFailures.length, 1)
+  assert.equal(validationFailures[0].errors[0].code, "SUBMISSION_INTENT_VALIDATION_FAILED")
+  assert.equal(validationFailures[0].order.clientOrderId, pendingOrder.clientOrderId)
+  assert.equal(deferred.length, 0, "Deterministic validation failures must not enter the transient deferral path.")
+})
+
+test("routes a TypeError from the durable store to persistence deferral, not validation rejection", async () => {
+  const storageError = new TypeError("operational state store adapter failed")
+  const validationFailures = []
+  const deferred = []
+  let brokerCalls = 0
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async ({ order }) => {
+        brokerCalls += 1
+        return {
+          ok: true,
+          data: makeAcknowledgement(order),
+        }
+      },
+    },
+    onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
+      ...input,
+      operationalStateStore: {
+        append: async () => ({
+          ok: false,
+          errors: [storageError],
+        }),
+      },
+    }),
+    onDurableSubmissionOutcome: async () => assert.fail("a failed intent append must not write a durable outcome"),
+    onPendingOrder: async () => {},
+    onOrderValidationFailure: async (input) => validationFailures.push(input),
+    onSubmissionDeferred: async (input) => deferred.push(input),
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async () => assert.fail("a pre-broker persistence failure is not a broker outcome"),
+  })
+
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(brokerCalls, 0, "A persistence failure must never reach broker placement.")
+  assert.equal(validationFailures.length, 0, "A TypeError from storage must not be mistaken for deterministic intent validation.")
+  assert.equal(deferred.length, 1, "A storage failure must use the durable-intent persistence deferral path.")
+  assert.equal(deferred[0].reason, "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED")
+  assert.equal(deferred[0].failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].cause, storageError, "The storage adapter error must remain the original cause.")
 })
 
 test("does not call the broker and removes PENDING registration when durable order-intent acknowledgement fails", async () => {

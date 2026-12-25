@@ -125,10 +125,11 @@ function createBrokerState({
   })
 }
 
-function createSubmissionCallbacks({ calls, intentResult, outcomeResult }) {
+function createSubmissionCallbacks({ calls, intentResult, outcomeResult, intentInputs }) {
   return {
-    onOperationalStateSubmissionIntent: async () => {
+    onOperationalStateSubmissionIntent: async (input) => {
       calls.push("intent")
+      intentInputs?.push(input)
       return intentResult
     },
     onOperationalStateSubmissionOutcome: async () => {
@@ -156,6 +157,7 @@ function createEngineDependencies({
   calls,
   intentResult,
   outcomeResult,
+  intentInputs,
   includeCallbacks,
   strategyPolicy = conservativeStrategyPolicy,
   portfolio = new Portfolio(),
@@ -203,6 +205,7 @@ function createEngineDependencies({
       calls,
       intentResult,
       outcomeResult,
+      intentInputs,
     }),
   }
 }
@@ -211,6 +214,7 @@ function createEngine({
   calls,
   intentResult,
   outcomeResult,
+  intentInputs,
   includeCallbacks = true,
   strategyPolicy,
   portfolio,
@@ -247,6 +251,7 @@ function createEngine({
       ok: true,
       data: { durable: true },
     },
+    intentInputs,
     includeCallbacks,
     strategyPolicy,
     portfolio,
@@ -530,10 +535,41 @@ test("commits the operational-state submission intent and outcome around Conserv
   assert.deepEqual(calls, ["intent", "broker", "outcome"], "The durable intent must precede broker I/O and the durable outcome must follow the broker response.")
 })
 
-test("fails closed before Conservative broker placement when the operational-state intent cannot commit", async () => {
+test("submits a Conservative-owned recovery SELL after durable intent and persists its outcome", async () => {
   const calls = []
+  const intentInputs = []
+  const seeded = createSeededRecoveryState()
   const { engine, brokerState } = createEngine({
     calls,
+    intentInputs,
+    strategyPolicy: createRepeatedRecoverySellPolicy(),
+    portfolio: seeded.portfolio,
+    recoveryLedger: seeded.recoveryLedger,
+    baseFreeBalance: "1",
+    portfolioBaseQuantityBaseline: "1",
+  })
+  const result = await submitFirstMarketDecision({ engine })
+
+  assert.equal(result.ok, true, result.errors?.[0]?.message ?? "A valid Conservative recovery SELL must complete its submission lifecycle.")
+  assert.equal(brokerState.orders.length, 1)
+  assert.equal(brokerState.orders[0].side, "SELL")
+  assert.equal(intentInputs.length, 1)
+  assert.equal(intentInputs[0].purpose, "RECOVERY_SELL")
+  assert.equal(intentInputs[0].ownership.strategyId, StrategyId.COIN_GRABBER)
+  assert.ok(intentInputs[0].ownership.positionId)
+  assert.deepEqual(calls, ["intent", "broker", "outcome"], "The Conservative recovery SELL intent must be durably committed before broker I/O and its outcome persisted afterward.")
+})
+
+test("defers a Conservative recovery SELL and does not retry while durable intent persistence is unavailable", async () => {
+  const calls = []
+  const seeded = createSeededRecoveryState()
+  const { engine, brokerState } = createEngine({
+    calls,
+    strategyPolicy: createRepeatedRecoverySellPolicy(),
+    portfolio: seeded.portfolio,
+    recoveryLedger: seeded.recoveryLedger,
+    baseFreeBalance: "1",
+    portfolioBaseQuantityBaseline: "1",
     intentResult: {
       ok: false,
       errors: [new Error("operational-state store unavailable")],
@@ -542,8 +578,54 @@ test("fails closed before Conservative broker placement when the operational-sta
   const result = await submitFirstMarketDecision({ engine })
 
   assert.equal(result.ok, false, "An uncommitted operational-state intent must fail the Conservative submission.")
+  assert.equal(result.data.deferred, true, "Persistence failure must be classified as a deferral, not an ordinary rejection.")
   assert.equal(brokerState.orders.length, 0, "The broker must not receive an order without a durable submission intent.")
-  assert.deepEqual(calls, ["intent"], "A failed intent barrier must stop before broker placement and must not write a submission outcome.")
+  await publishRecoveryMarketBook({ engine })
+  await processRecoveryPriceEvent({
+    engine,
+    price: "100.01",
+    timestamp: 2,
+  })
+  assert.equal(calls.filter((call) => call === "intent").length, 1, "A paused market must not generate new client-order identities for the same recovery SELL.")
+  assert.equal(brokerState.orders.length, 0)
+})
+
+test("rejects a Conservative recovery SELL after deterministic intent validation failure without retrying", async () => {
+  const calls = []
+  const seeded = createSeededRecoveryState()
+  const validationError = Object.assign(
+    new TypeError("Recovery SELL owner does not match the producing Conservative strategy."),
+    {
+      code: "SUBMISSION_INTENT_VALIDATION_FAILED",
+      failureClass: "VALIDATION",
+    },
+  )
+  const { engine, brokerState } = createEngine({
+    calls,
+    strategyPolicy: createRepeatedRecoverySellPolicy(),
+    portfolio: seeded.portfolio,
+    recoveryLedger: seeded.recoveryLedger,
+    baseFreeBalance: "1",
+    portfolioBaseQuantityBaseline: "1",
+    intentResult: {
+      ok: false,
+      errors: [validationError],
+    },
+  })
+  const result = await submitFirstMarketDecision({ engine })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.data.rejected, true, "A deterministic validation failure must be terminal, not a transient deferral.")
+  assert.equal(result.data.deferred, undefined)
+  assert.equal(brokerState.orders.length, 0, "Invalid ownership must be rejected before broker placement.")
+  await publishRecoveryMarketBook({ engine })
+  await processRecoveryPriceEvent({
+    engine,
+    price: "100.01",
+    timestamp: 2,
+  })
+  assert.equal(calls.filter((call) => call === "intent").length, 1, "A deterministic ownership failure must not be reevaluated into a new client-order ID.")
+  assert.equal(brokerState.orders.length, 0)
 })
 
 test("does not report success when Conservative outcome persistence fails after broker placement", async () => {

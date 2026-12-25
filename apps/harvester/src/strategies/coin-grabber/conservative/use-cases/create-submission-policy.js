@@ -1,10 +1,16 @@
 import { compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
-function defer({ symbol, reason, details = {} } = {}) {
+import { createConservativeStrategyError, CONSERVATIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
+function defer({ symbol, reason, explanation, details = {} } = {}) {
+  if (typeof explanation !== "string" || !explanation.startsWith("REASON: ")) {
+    throw createConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.SUBMISSION_BLOCKER_EXPLANATION_MISSING,
+message: "A Conservative submission blocker requires a human-readable REASON explanation." })
+  }
   return {
     allowed: false,
     reason,
+    explanation,
     details: {
       symbol,
       ...details,
@@ -45,6 +51,7 @@ function getConservativeRecoverySellReservationBlocker({
   return defer({
     symbol,
     reason: "RECOVERY_SELL_ALREADY_ACTIVE",
+    explanation: `REASON: Conservative recovery SELL skipped because another Conservative-owned recovery SELL is already active for this market (clientOrderId=${activeOrder.clientOrderId}, status=${activeOrder.status}).`,
     details: {
       existingClientOrderId: activeOrder.clientOrderId,
       existingStatus: activeOrder.status,
@@ -136,9 +143,50 @@ function getConservativeRecoveryActiveSellBlocker({ state, order, symbol } = {})
   return defer({
     symbol,
     reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    explanation: `REASON: Conservative BUY skipped because a recovery SELL is still active for this market (clientOrderId=${activeRecoverySell.clientOrderId}, status=${activeRecoverySell.status}); the previous recovery cycle is not complete.`,
     details: {
       activeRecoverySellClientOrderId: activeRecoverySell.clientOrderId,
       activeRecoverySellStatus: activeRecoverySell.status,
+    },
+  })
+}
+
+function createConservativeRecoveryStateUnavailableBlocker({ symbol, invalidAccounting = false } = {}) {
+  const explanation = invalidAccounting
+    ? "REASON: Conservative BUY skipped because recovery position or ledger accounting contains invalid values; the strategy cannot prove that the previous recovery cycle is complete."
+    : "REASON: Conservative BUY skipped because recovery position or ledger state could not be read; the strategy cannot prove that the previous recovery cycle is complete."
+  return defer({
+    symbol,
+    reason: "CONSERVATIVE_RECOVERY_STATE_UNAVAILABLE",
+    explanation,
+  })
+}
+
+function resolveConservativeRecoveryCycleState(snapshot) {
+  try {
+    return {
+      ok: true,
+      unresolved: hasUnresolvedConservativeRecoveryCycle(snapshot),
+    }
+  } catch {
+    return { ok: false }
+  }
+}
+
+function createConservativeRecoveryCycleActiveBlocker({ snapshot, symbol } = {}) {
+  const activeQuantity = snapshot.position?.quantity?.amount ?? "0"
+  const positionSpent = snapshot.position?.spent?.amount ?? "0"
+  const ledgerBuyCost = snapshot.recoveryLedger?.buyCost ?? "0"
+  const netSellProceeds = snapshot.recoveryLedger?.netSellProceeds ?? "0"
+  return defer({
+    symbol,
+    reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    explanation: `REASON: Conservative BUY skipped because recovery accounting still contains unresolved inventory or basis (activeQuantity=${activeQuantity}, positionSpent=${positionSpent}, ledgerBuyCost=${ledgerBuyCost}, netSellProceeds=${netSellProceeds}); the previous recovery cycle is not complete.`,
+    details: {
+      ...(snapshot.position?.positionId ? { positionId: snapshot.position.positionId } : {}),
+      activeQuantity,
+      positionSpent,
+      netSellProceeds,
     },
   })
 }
@@ -150,37 +198,21 @@ function getConservativeRecoveryAccountingBlocker({ dependencies, order, symbol 
     symbol,
   })
   if (!snapshot.ok) {
-    return defer({
+    return createConservativeRecoveryStateUnavailableBlocker({ symbol })
+  }
+  const cycleState = resolveConservativeRecoveryCycleState(snapshot)
+  if (!cycleState.ok) {
+    return createConservativeRecoveryStateUnavailableBlocker({
       symbol,
-      reason: "CONSERVATIVE_RECOVERY_STATE_UNAVAILABLE",
+      invalidAccounting: true,
     })
   }
-  let unresolved
-  try {
-    unresolved = hasUnresolvedConservativeRecoveryCycle(snapshot)
-  } catch {
-    return defer({
-      symbol,
-      reason: "CONSERVATIVE_RECOVERY_STATE_UNAVAILABLE",
-    })
-  }
-  if (!unresolved) {
+  if (!cycleState.unresolved) {
     return null
   }
-  const activeQuantity = snapshot.position?.quantity?.amount ?? "0"
-  const positionSpent = snapshot.position?.spent?.amount ?? "0"
-  const netSellProceeds = snapshot.recoveryLedger?.netSellProceeds ?? "0"
-  return defer({
+  return createConservativeRecoveryCycleActiveBlocker({
+    snapshot,
     symbol,
-    reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
-    details: {
-      ...(snapshot.position?.positionId
-        ? { positionId: snapshot.position.positionId }
-        : {}),
-      activeQuantity,
-      positionSpent,
-      netSellProceeds,
-    },
   })
 }
 
@@ -225,12 +257,14 @@ function getConservativeShutdownSubmissionBlocker({
     return defer({
       symbol,
       reason: "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE",
+      explanation: "REASON: Conservative BUY blocked because the shutdown BUY-admission gate is active; only authorized recovery SELL submissions are permitted during shutdown.",
     })
   }
   if (!shutdownRecoverySubmission) {
     return defer({
       symbol,
       reason: "CONSERVATIVE_SHUTDOWN_RECOVERY_SELL_ONLY",
+      explanation: "REASON: Conservative SELL blocked during shutdown because this order is not an authorized recovery SELL for the Conservative strategy.",
     })
   }
   return null

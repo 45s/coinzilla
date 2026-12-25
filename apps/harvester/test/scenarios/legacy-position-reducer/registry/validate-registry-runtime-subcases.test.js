@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { validateRecoverySellerScenarioRegistry } from "./validate-registry.js"
+import { validateLegacyPositionReducerScenarioRegistry } from "./validate-registry.js"
 
 function createRuntimeScenario({ subcaseId }) {
   return {
     id: "RS-RUNTIME-GRAPH-002",
-    family: "RS-RUNTIME",
+    family: "LPR-RUNTIME",
     name: "Concurrent strategy graph",
     priority: "P1",
     authority: ["owner-approved graph contract"],
@@ -37,7 +37,7 @@ function createRuntimeScenario({ subcaseId }) {
 }
 
 test("runtime scenario subcases use the parent runtime ID plus one letter", () => {
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [createRuntimeScenario({ subcaseId: "RS-RUNTIME-GRAPH-002-A" })],
   })
   assert.equal(
@@ -49,7 +49,7 @@ test("runtime scenario subcases use the parent runtime ID plus one letter", () =
 
 test("runtime scenario subcases reject missing or multi-character suffixes", () => {
   for (const subcaseId of ["RS-RUNTIME-GRAPH-002", "RS-RUNTIME-GRAPH-002-AB"]) {
-    const result = validateRecoverySellerScenarioRegistry({
+    const result = validateLegacyPositionReducerScenarioRegistry({
       scenarios: [createRuntimeScenario({ subcaseId })],
     })
     assert.equal(

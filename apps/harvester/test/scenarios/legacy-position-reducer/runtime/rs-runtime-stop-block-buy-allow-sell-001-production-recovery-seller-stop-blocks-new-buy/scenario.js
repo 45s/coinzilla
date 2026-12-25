@@ -3,33 +3,33 @@ import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS } from "../../scena
 
 export const scenario = defineScenario({
     id: "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001",
-    family: "RS-RUNTIME",
+    family: "LPR-RUNTIME",
     name: "Production Legacy Position Reducer STOP blocks new BUY spending while allowing an eligible first SELL",
     priority: "P0",
-    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+    authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
     layer: "APPLICATION",
     configFields: [],
     covers: {
       rules: [
-        "RS_STOP_BLOCKS_NEW_BUY_SPENDING",
-        "RS_RECONCILIATION_CONTINUES",
-        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
+        "LPR_STOP_BLOCKS_NEW_BUY_SPENDING",
+        "LPR_RECONCILIATION_CONTINUES",
+        "LPR_SELL_ONE_LIFECYCLE_PER_CYCLE",
       ],
       decisions: [
-        "RS_STOP_GATE",
-        "RS_SELL_ELIGIBILITY",
+        "LPR_STOP_GATE",
+        "LPR_SELL_ELIGIBILITY",
       ],
       states: [
         "ACCUMULATING",
         "SELL_SUBMITTED",
       ],
       transitions: [
-        "RS_ACCUMULATING_TO_SELL_SUBMITTED",
+        "LPR_ACCUMULATING_TO_SELL_SUBMITTED",
       ],
       invariants: [
-        "RS_STOP_INVESTMENT_ONLY",
-        "RS_ONE_SELL_PER_CYCLE",
-        "RS_RECONCILIATION_CONTINUES",
+        "LPR_STOP_INVESTMENT_ONLY",
+        "LPR_ONE_SELL_PER_CYCLE",
+        "LPR_RECONCILIATION_CONTINUES",
       ],
     },
     given: {

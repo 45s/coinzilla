@@ -1,5 +1,9 @@
 # Harvester documentation
 
+## Strategy identity and recovery SELL terminology
+
+LPR / Legacy Position Reducer is the sole canonical identity for the legacy position-reduction strategy. Recovery Seller is a deprecated historical name for LPR, not a separate strategy. A recovery SELL (`RECOVERY_SELL`) is an order purpose that may be produced by Conservative, Aggressive or LPR; ownership always remains with the strategy that produced the order. Current runtime decisions, logs, telemetry and new persisted facts use canonical strategy IDs.
+
 This is the entry point for Harvester-specific documentation. Repository-wide rules remain authoritative where applicable; see [Coinzilla Documentation Governance](../../../docs/DOCUMENTATION_GOVERNANCE.md).
 
 ## Current Harvester priority — P0 trading reliability
@@ -96,6 +100,7 @@ Shared deterministic broker/runtime fixtures live in `test/bootstrap/start-harve
 - [Trading strategies overview](trading-strategies.md) — Conservative rules remain in the canonical specification; Aggressive material is exploratory discussion, not an approved executable contract
 - [Legacy Position Reducer Domain Specification](domain/legacy-position-reducer-domain-specification.md) — draft LPR accounting, legacy authorization, independent profitability gates, and concurrent CG/LPR invariants
 - [Legacy Position Reducer Implementation Roadmap](domain/legacy-position-reducer-implementation-roadmap.md) — LPR-1–LPR-5 implementation and offline acceptance are complete; the roadmap tracks remaining scenario-coverage, terminal-SELL/STOP and operator-resolution gates. It does not authorize exchange sessions.
+- [Legacy Position Reducer Runtime Flows](domain/legacy-position-reducer-runtime-flows.md) — current-source strategy-owned submission validation, recovery SELL purpose, durable intent/reservation ordering, STOP admission and unknown-outcome reconciliation; historical audit findings remain explicitly dated.
 
 ## Operations and safety
 

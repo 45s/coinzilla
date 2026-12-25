@@ -9,15 +9,18 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
-import { selectPairsForTradingMode,
+import {
   resolveRuntimeConfig,
-  validateAppConfig } from "../../../../src/domain/app-config.js"
+  validateAppConfig,
+} from "../../../../src/infrastructure/config/app-config.js"
+import { createHarvesterStrategyConfigValidators } from "../../../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/create-market-price-transition-handler.js"
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import { createHarvesterOperationalStateProjectors } from "../../../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { restoreHarvesterOperationalState } from "../../../../src/shared/application/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
@@ -31,14 +34,18 @@ import {
   createConservativeSubmissionPolicy,
   evaluateConservativeStrategy,
   RecoveryLedger,
+  selectConservativePairsForTradingMode as selectPairsForTradingMode,
 } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { createHarvesterJournalReplayAdapters } from "../../../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyConfigValidators = createHarvesterStrategyConfigValidators()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
   records,
   validateStrategySubmissionOwnership,
+  strategyProjectors,
 })
 const recordIntent = (options = {}) => recordOrderSubmissionIntent({
   ...options,
@@ -262,61 +269,84 @@ function createValidScenarioAppConfig() {
   }
 }
 
-export async function executeConservativeConfigurationScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
+function createConservativeConfigurationFacts() {
   const pairs = {
-    BASEQUOTE: { enabled: true,
-  tradingEnvironment: "testnet" },
-  BASEUSDT: { enabled: true,
-  tradingEnvironment: "live" },
-  BASEFDUSD: { enabled: true,
-  tradingEnvironment: "both" },
+    BASEQUOTE: {
+      enabled: true,
+      tradingEnvironment: "testnet",
+    },
+    BASEUSDT: {
+      enabled: true,
+      tradingEnvironment: "live",
+    },
+    BASEFDUSD: {
+      enabled: true,
+      tradingEnvironment: "both",
+    },
   }
-  const testnet = selectPairsForTradingMode({ pairs,
-  tradingMode: "testnet" })
-  const live = selectPairsForTradingMode({ pairs,
-  tradingMode: "live" })
-  const runtime = resolveRuntimeConfig({ tradingMode: "testnet",
-  environment: "scenario" })
+  const testnet = selectPairsForTradingMode({
+    pairs,
+    tradingMode: "testnet",
+  })
+  const live = selectPairsForTradingMode({
+    pairs,
+    tradingMode: "live",
+  })
+  const runtime = resolveRuntimeConfig({
+    tradingMode: "testnet",
+    environment: "scenario",
+  })
   const validConfig = createValidScenarioAppConfig()
-  const validConfigAccepted = validateAppConfig(validConfig) === validConfig
+  const validConfigAccepted = validateAppConfig({
+    config: validConfig,
+    strategyConfigValidators,
+  }) === validConfig
   const invalidConfig = createValidScenarioAppConfig()
   invalidConfig.strategies.CG_coinGrabber.pairs.BASEQUOTE.minProfit = 0
   let invalidConfigRejected = false
   try {
-    validateAppConfig(invalidConfig)
+    validateAppConfig({
+      config: invalidConfig,
+      strategyConfigValidators,
+    })
   } catch {
     invalidConfigRejected = true
   }
-  const actual = {
+  return {
     testnetSymbols: Object.keys(testnet).sort(),
-  liveSymbols: Object.keys(live).sort(),
-  runtimeMode: runtime.tradingMode,
+    liveSymbols: Object.keys(live).sort(),
+    runtimeMode: runtime.tradingMode,
     validConfigAccepted,
     invalidConfigRejected,
   }
+}
+
+export async function executeConservativeConfigurationScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const actual = createConservativeConfigurationFacts()
   const expected = {
-    testnetSymbols: ["BASEFDUSD",
-      "BASEQUOTE"],
-  liveSymbols: ["BASEFDUSD",
-    "BASEUSDT"],
-  runtimeMode: "testnet",
-  validConfigAccepted: true,
-  invalidConfigRejected: true,
+    testnetSymbols: ["BASEFDUSD", "BASEQUOTE"],
+    liveSymbols: ["BASEFDUSD", "BASEUSDT"],
+    runtimeMode: "testnet",
+    validConfigAccepted: true,
+    invalidConfigRejected: true,
   }
   return result({
     runId,
-  output: { configuration: actual },
-  assertions: [assertion({
-      name: "production configuration validation rejects invalid pair economics and filters pairs by trading environment",
-      actual,
-      expected,
-    })],
-  trace: [
-      { source: "validateAppConfig",
-        validConfigAccepted,
-        invalidConfigRejected },
+    output: { configuration: actual },
+    assertions: [
+      assertion({
+        name: "production configuration validation rejects invalid pair economics and filters pairs by trading environment",
+        actual,
+        expected,
+      }),
+    ],
+    trace: [
+      {
+        source: "validateAppConfig",
+        validConfigAccepted: actual.validConfigAccepted,
+        invalidConfigRejected: actual.invalidConfigRejected,
+      },
       { source: "selectPairsForTradingMode" },
       { source: "resolveRuntimeConfig" },
     ],

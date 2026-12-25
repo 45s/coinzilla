@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { validateAppConfig } from "../../domain/app-config.js"
+import { validateAppConfig } from "./app-config.js"
 import { resolvePairSpecifications } from "./token-specifications.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
 
@@ -30,9 +30,13 @@ function resolveLoadOptions(sourceOrOptions) {
   if (typeof tokenSpecificationsPath !== "string" || !tokenSpecificationsPath.trim()) {
     throw new TypeError("tokenSpecificationsPath must be a non-empty file path")
   }
+  if (typeof options.strategyConfigValidators?.validate !== "function") {
+    throw new TypeError("strategyConfigValidators.validate must be supplied by the application composition root")
+  }
   return {
     source: options.source ?? DEFAULT_CONFIG_URL,
     tokenSpecificationsPath,
+    strategyConfigValidators: options.strategyConfigValidators,
   }
 }
 
@@ -78,8 +82,7 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     return strategies
   }
   const resolvedStrategies = { ...strategies }
-  for (const strategyId of ["CG_coinGrabber", "GC-aggressive", "legacy-position-reducer"]) {
-    const strategy = strategies[strategyId]
+  for (const [strategyId, strategy] of Object.entries(strategies)) {
     const pairs = strategy?.pairs
     if (!pairs || typeof pairs !== "object" || Array.isArray(pairs) || Object.keys(pairs).length === 0) {
       continue
@@ -129,5 +132,8 @@ export async function loadAppConfig(sourceOrOptions = {}) {
     }),
   }
   validateTelegramApplicationConfig(effectiveConfig)
-  return validateAppConfig(effectiveConfig)
+  return validateAppConfig({
+    config: effectiveConfig,
+    strategyConfigValidators: options.strategyConfigValidators,
+  })
 }

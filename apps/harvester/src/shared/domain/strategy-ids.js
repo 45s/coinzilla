@@ -8,15 +8,13 @@ export const StrategyId = Object.freeze({
   COIN_GRABBER: "CG_coinGrabber",
   COIN_GRABBER_AGGRESSIVE: "GC-aggressive",
   LEGACY_POSITION_REDUCER: "legacy-position-reducer",
-  // Source-level compatibility only; normalization and all persisted writes use LPR.
-  RECOVERY_SELLER: "legacy-position-reducer",
 })
 
 /**
  * Normalize a strategy identifier while preserving support for future strategies.
  *
- * Historical Recovery Seller identifiers are accepted only at identity
- * boundaries; callers receive the canonical Legacy Position Reducer ID.
+ * Historical strategy aliases are accepted only at compatibility boundaries;
+ * callers receive the canonical Legacy Position Reducer (LPR) ID.
  *
  * @param {object} options
  * @param {unknown} options.strategyId Strategy identifier to normalize.
@@ -42,4 +40,14 @@ export function isLegacyPositionReducerStrategyId(strategyId) {
     return false
   }
   return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
+}
+
+/** Return whether an identity resolves to a currently registered strategy. */
+export function isKnownStrategyId({ strategyId } = {}) {
+  try {
+    const canonicalStrategyId = normalizeStrategyId({ strategyId })
+    return Object.values(StrategyId).includes(canonicalStrategyId)
+  } catch {
+    return false
+  }
 }

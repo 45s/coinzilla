@@ -1,13 +1,13 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
-export const recoverySellerGraphMarketTickScenario = defineScenario({
+export const legacyPositionReducerGraphMarketTickScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-001",
-  family: "RS-RUNTIME",
+  family: "LPR-RUNTIME",
   name: "LPR initial BUY",
   nextScenarioId: "RS-RUNTIME-GRAPH-003",
   nextScenarioIds: ["RS-RUNTIME-GRAPH-004"],
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -33,7 +33,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     },
 
   given: {
-    businessSituation: "The configured ARBUSDT Recovery Seller market is loaded; no market event or order exists yet.",
+    businessSituation: "The configured ARBUSDT LPR market is loaded; no market event or order exists yet.",
     configuration: {
       strategy: "legacy-position-reducer",
       enabled: true,
@@ -113,8 +113,8 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-submission/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick/buy-submission/execution.test.js",
+    title: "LPR-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick",
   },
   status: "PARTIAL",
   evidence: null,
@@ -136,7 +136,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
       {
         id: "buy-order-submitted",
         kind: "CHECKPOINT",
-        label: "Production RS BUY submitted",
+        label: "Production LPR BUY submitted",
       },
       {
         id: "no-duplicate-buy",
@@ -160,3 +160,6 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     ],
   },
 })
+
+// Compatibility export for historical scenario references; the canonical strategy is LPR.
+export const recoverySellerGraphMarketTickScenario = legacyPositionReducerGraphMarketTickScenario

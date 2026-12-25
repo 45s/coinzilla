@@ -80,7 +80,7 @@ test("preserves Error instances as structured error diagnostics", () => {
   )
 })
 
-test("normalizes historical strategy owners before writing structured logs", () => {
+test("normalizes historical LPR strategy-owner aliases before writing structured logs", () => {
   const calls = []
   const logger = {
     info(data) {
@@ -93,7 +93,7 @@ test("normalizes historical strategy owners before writing structured logs", () 
   })
 
   strategyLogger.info({
-    message: "Historical Recovery Seller order accepted",
+    message: "LPR order accepted from a historical strategy-owner record",
     strategyId: "RS_recoverySeller",
   })
 

@@ -485,7 +485,7 @@ test("fails closed after the fact stream is synced but before its manifest check
   )
 })
 
-test("classifies ledger integrity failures separately from uncertain append acknowledgements", async (t) => {
+test("classifies an incomplete manifest record separately from uncertain append acknowledgements", async (t) => {
   const directory = await createDirectory()
   t.after(() => rm(directory, {
     recursive: true,
@@ -506,15 +506,15 @@ test("classifies ledger integrity failures separately from uncertain append ackn
   assert.equal(verification.ok, false, "Verification must reject a fact stream that is ahead of its manifest.")
   assert.equal(
     verification.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "A fresh verifier must report ledger inconsistency, not misclassify it as this process's uncertain append.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "A fresh verifier must report the missing manifest record terminator as an integrity failure.",
   )
   const fencedAppend = await verificationStore.append(operatorPause())
   assert.equal(fencedAppend.ok, false, "A store that failed integrity verification must remain write-fenced.")
   assert.equal(
     fencedAppend.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "The write fence must preserve the integrity failure instead of reporting an uncertain append.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "The write fence must preserve the missing-terminator integrity failure instead of reporting an uncertain append.",
   )
 
   const historyStore = createStore(directory)
@@ -522,15 +522,15 @@ test("classifies ledger integrity failures separately from uncertain append ackn
   assert.equal(history.ok, false, "History reads must reject the same uncommitted fact.")
   assert.equal(
     history.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "A fresh history reader must preserve the integrity-failure classification.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "A fresh history reader must preserve the missing-terminator integrity classification.",
   )
   const fencedRead = await historyStore.readAll()
   assert.equal(fencedRead.ok, false, "The same history reader must remain fenced after failed verification.")
   assert.equal(
     fencedRead.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "The read fence must preserve the integrity failure on subsequent operations.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "The read fence must preserve the missing-terminator integrity failure on subsequent operations.",
   )
 
   const appendStore = createStore(directory)
@@ -538,8 +538,8 @@ test("classifies ledger integrity failures separately from uncertain append ackn
   assert.equal(blockedAppend.ok, false, "Append preflight must reject an inconsistent ledger before writing.")
   assert.equal(
     blockedAppend.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "Append preflight must not misclassify a detected integrity failure as an uncertain new commit.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "Append preflight must preserve the missing-terminator integrity failure instead of an uncertain new commit.",
   )
 })
 
@@ -567,13 +567,13 @@ force: true }))
   await store.initialize()
   failManifestAppend = true
   const result = await store.append(operatorPause())
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, "DURABLE_FACTS_COMMIT_UNCERTAIN")
-  assert.notEqual(result.data?.durable, true)
+  assert.equal(result.ok, false, "A manifest checkpoint append failure must not be acknowledged as a successful fact commit.")
+  assert.equal(result.errors[0].code, "DURABLE_FACTS_COMMIT_UNCERTAIN", "A fact written without its manifest checkpoint must be classified as an uncertain commit.")
+  assert.notEqual(result.data?.durable, true, "An uncertain manifest checkpoint must never report durable success.")
   const freshStore = createStore(directory)
   const verification = await freshStore.verify()
-  assert.equal(verification.ok, false)
-  assert.match(verification.errors[0].message, /manifest.*log|manifest.*fact|committed/i)
+  assert.equal(verification.ok, false, "A fresh store instance must reject a fact stream whose manifest checkpoint was not appended.")
+  assert.match(verification.errors[0].message, /manifest.*log|manifest.*fact|committed/i, "The integrity failure must explain that the fact and manifest checkpoint are inconsistent.")
 })
 
 test("poisons the current store after an uncertain manifest fsync, then verifies from a fresh instance", async (t) => {

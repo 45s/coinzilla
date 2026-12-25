@@ -1,14 +1,20 @@
 import { createHash } from "node:crypto"
-import { ConfigValidationError } from "../app-config.js"
+import { SystemCustomError } from "@coinzilla/utils"
 
 const SECRET_KEY = /(?:api.?key|secret|password|token|authorization|credential)/i
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 
-export class EffectiveConfigurationError extends ConfigValidationError {
+export class EffectiveConfigurationError extends SystemCustomError {
   constructor({ path, expected } = {}) {
-    super(path, expected)
-    this.name = "EffectiveConfigurationError"
-    this.code = "HARVESTER_EFFECTIVE_CONFIGURATION_INVALID"
+    super(`Invalid effective configuration at "${path}": expected ${expected}`, {
+      code: "HARVESTER_EFFECTIVE_CONFIGURATION_INVALID",
+      context: {
+        configPath: path,
+        expected,
+      },
+    })
+    this.path = path
+    this.expected = expected
   }
 }
 

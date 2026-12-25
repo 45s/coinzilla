@@ -1,5 +1,5 @@
-export const testFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
-export const mixedSellFillTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js"
+export const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js"
+export const mixedSellFillTestFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-allocation.scenario.test.js"
 export const mixedSellFillTestTitle = "RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation"
 const mixedSellFillInput = {
   baseAssetId: "doge-asset",
@@ -75,7 +75,7 @@ export function createMixedSellFillAllocationScenario() {
     name: "one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation",
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
       "issue-1780: RS-003 exact recovery/legacy allocation split and quantity conservation",
     ],
     layer: "DOMAIN",
@@ -129,7 +129,7 @@ export function createSellPlanScenario({ id, name, input, expected, rules }) {
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md#4-recovery-and-legacy-inventory",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#4-recovery-and-legacy-inventory",
       "issue-1780: RS-003 additive mixed SELL planning and allocation",
     ],
     layer: "DOMAIN",
@@ -208,7 +208,7 @@ export function createSpotAllocationScenario({
     family: "RS-003",
     name,
     priority: "P0",
-    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md#4-recovery-and-legacy-inventory", "issue-1780: RS-003 verified Spot custody and shared Portfolio allocation"],
+    authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#4-recovery-and-legacy-inventory", "issue-1780: RS-003 verified Spot custody and shared Portfolio allocation"],
     layer: "DOMAIN",
     configFields: ["RS_PAIR.sellQuantity", "RS_PAIR.legacyPosition.quantity"],
     covers: {
@@ -312,7 +312,7 @@ export function createReservationScenario({ id, name, input, expected, subcases 
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md#4-recovery-and-legacy-inventory",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#4-recovery-and-legacy-inventory",
       "issue-1780: RS-003 account-wide SELL reservations and shared base commitments",
     ],
     layer: "DOMAIN",
@@ -395,7 +395,7 @@ export const reservationCases = [
   },
 ]
 
-export const reservationTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
+export const reservationTestFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js"
 export const reservationTestTitles = {
   "same-market-rs": "RS-003-007-A: a same-market RS reservation reduces owned active SELL inventory exactly once",
   "same-market-cg": "RS-003-007-B: a same-market CG reservation reduces shared account base availability",
@@ -448,7 +448,7 @@ export function createAccountWideReservationScenario() {
     name: "account-wide active SELL reservations and shared base commitments are respected",
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md#4-recovery-and-legacy-inventory",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#4-recovery-and-legacy-inventory",
       "issue-1780: RS-003 account-wide active SELL commitments",
     ],
     layer: "DOMAIN",
@@ -502,7 +502,7 @@ const concurrentReservationScenarioRecord = {
   name: "account commitments after the snapshot and exact TradingRules quantity boundaries remain fail-closed",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md#11-concurrent-strategies-and-external-orders",
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#11-concurrent-strategies-and-external-orders",
     "issue-1780: RS-003 concurrent account commitment change between snapshot and allocation",
   ],
   layer: "DOMAIN",
@@ -583,7 +583,7 @@ const exchangeFilterScenario = {
   name: "a SELL violating a supported exchange filter is blocked without quantity or price adjustment",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
     "issue-1780: RS-003 exchange-filter fail-closed behavior",
   ],
   layer: "DOMAIN",
@@ -631,7 +631,7 @@ const exchangeFilterScenario = {
     description: "the candidate order notional below the supported minimum blocks and latches STOP",
     status: "TEST-MAPPED",
     test: {
-      file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
+      file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js",
       title: "RS-003-010-A: a supported MIN_NOTIONAL violation blocks SELL without adjustment",
     },
     evidence: null,
@@ -640,7 +640,7 @@ const exchangeFilterScenario = {
     "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js",
     title: "RS-003-010-A: a supported MIN_NOTIONAL violation blocks SELL without adjustment",
   },
   status: "TEST-MAPPED",
@@ -654,7 +654,7 @@ const missingFilterScenario = {
   name: "missing required TradingRules metadata fails closed and latches STOP",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
     "issue-1780: RS-003 missing exchange-filter metadata",
   ],
   layer: "DOMAIN",
@@ -702,7 +702,7 @@ const missingFilterScenario = {
     description: "missing required MIN_NOTIONAL metadata blocks SELL and latches STOP",
     status: "TEST-MAPPED",
     test: {
-      file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
+      file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js",
       title: "RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL",
     },
     evidence: null,
@@ -711,7 +711,7 @@ const missingFilterScenario = {
     "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js",
     title: "RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL",
   },
   status: "TEST-MAPPED",
@@ -739,7 +739,7 @@ export function withHsrExecution(definition) {
     ...definition,
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({}),
-    execution: { executorId: "recovery-seller.mixed-sell-planning" },
+    execution: { executorId: "legacy-position-reducer.mixed-sell-planning" },
     executable: definition.status !== "BLOCKED" && definition.status !== "UNSUPPORTED",
     executionStatus: definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
       ? "BLOCKED"

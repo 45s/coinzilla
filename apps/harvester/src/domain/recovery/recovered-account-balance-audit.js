@@ -1,6 +1,5 @@
 import { Market } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, subtractDecimal } from "@coinzilla/utils"
-import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { addAmount, requireAmount } from "./recovered-audit-decimals.js"
 
 function getInitialTradingSnapshot({ projection }) {
@@ -139,7 +138,7 @@ export function createMarketContext({
   const expectedDeltas = new Map()
   const marketsById = new Map()
   const marketsBySymbol = new Map()
-  let recoverySellerPositionsChecked = 0
+  let strategyPositionsChecked = 0
   for (const position of recoveredState.portfolio.value.positions) {
     if (!markets.some((market) => market.id === position.market.id)) {
       throw new Error(`Canonical Market metadata is missing for restored Position ${position.market.symbol}`)
@@ -162,12 +161,8 @@ export function createMarketContext({
     }
     marketsById.set(market.id, market)
     marketsBySymbol.set(market.symbol, market)
-    for (const strategyId of [StrategyId.COIN_GRABBER, StrategyId.RECOVERY_SELLER]) {
-      const position = recoveredState.portfolio.getPosition({
-        marketId: market.id,
-        strategyId,
-      })
-      if (!position) {
+    for (const position of recoveredState.portfolio.value.positions) {
+      if (position.market.id !== market.id) {
         continue
       }
       addPositionAccountDeltas({
@@ -175,9 +170,7 @@ export function createMarketContext({
         market,
         expectedDeltas,
       })
-      if (strategyId === StrategyId.RECOVERY_SELLER) {
-        recoverySellerPositionsChecked += 1
-      }
+      strategyPositionsChecked += 1
     }
   }
   if (targetMarket && marketsBySymbol.get(targetMarket.symbol)?.id !== targetMarket.id) {
@@ -187,7 +180,7 @@ export function createMarketContext({
     expectedDeltas,
     marketsById,
     marketsBySymbol,
-    recoverySellerPositionsChecked,
+    strategyPositionsChecked,
   }
 }
 

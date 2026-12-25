@@ -2384,7 +2384,7 @@ test("fails closed when the ineligible-target STOP is not durably acknowledged",
   assert.match(result.errors[0].message, /not durably acknowledged/)
   assert.equal(result.errors[0].name, "LegacyPositionReducerStopAcknowledgementError",
     "A non-durable RS STOP acknowledgement must expose its owning typed failure.")
-  assert.equal(result.errors[0].code, "HARVESTER_RECOVERY_SELLER_STOP_NOT_DURABLE",
+  assert.equal(result.errors[0].code, "HARVESTER_LPR_STOP_NOT_DURABLE",
     "A non-durable RS STOP acknowledgement must expose a stable diagnostic code.")
   assert.match(result.errors[0].cause?.message ?? "", /no eligible replacement SELL plan/,
     "The typed acknowledgement failure must preserve the original ineligible-target cause.")
@@ -2502,8 +2502,8 @@ test("refreshes account custody again when the stale SELL cancellation path is a
 
   assert.equal(result.ok, true)
   assert.deepEqual(refreshes, [
-    "RECOVERY_SELLER_BUY_FILL",
-    "RECOVERY_SELLER_SELL_RECONCILED",
+    "LPR_BUY_FILL",
+    "LPR_SELL_RECONCILED",
   ])
   assert.equal(result.data.accountSnapshotRefreshed, true)
   assert.equal(result.data.reevaluate, true)

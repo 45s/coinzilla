@@ -1,5 +1,4 @@
-import { strategyMetadataById } from "./strategy-metadata.js"
-import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
+import { isKnownStrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 const STRATEGY_LOG_METHODS = Object.freeze([
   "trace",
@@ -30,8 +29,7 @@ function createStrategyLogData({ data, strategyId } = {}) {
   }
   if (data && typeof data === "object" && !Array.isArray(data)) {
     const dataStrategyId = getCanonicalStrategyId(data.strategyId)
-    const hasSupportedOwner = dataStrategyId !== undefined &&
-      Object.hasOwn(strategyMetadataById, dataStrategyId)
+    const hasSupportedOwner = isKnownStrategyId({ strategyId: dataStrategyId })
     return {
       ...data,
       strategyId: hasSupportedOwner ? dataStrategyId : strategyId,
@@ -49,8 +47,7 @@ export function createStrategyLogger({ logger, strategyId } = {}) {
     throw new TypeError("Strategy logger requires a shared logger")
   }
   const canonicalStrategyId = getCanonicalStrategyId(strategyId)
-  if (canonicalStrategyId === undefined ||
-      !Object.hasOwn(strategyMetadataById, canonicalStrategyId)) {
+  if (canonicalStrategyId === undefined || !isKnownStrategyId({ strategyId: canonicalStrategyId })) {
     throw new TypeError("Strategy logger requires a supported strategy ID")
   }
 

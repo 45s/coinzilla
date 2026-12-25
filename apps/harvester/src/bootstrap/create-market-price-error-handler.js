@@ -2,7 +2,7 @@ import { StrategyId } from "../shared/domain/strategy-ids.js"
 
 function resolveStrategyId({ symbol, strategyIdsBySymbol } = {}) {
   const strategyId = strategyIdsBySymbol?.[symbol]
-  if (strategyId === StrategyId.COIN_GRABBER || strategyId === StrategyId.RECOVERY_SELLER) {
+  if (strategyId === StrategyId.COIN_GRABBER || strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
     return strategyId
   }
   return undefined

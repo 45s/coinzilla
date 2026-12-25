@@ -72,9 +72,9 @@ test("records the canonical immutable order intent and requires a durable append
     purpose: "RECOVERY_BUY",
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-1",
+      positionId: "lpr-position-1",
       purpose: "RECOVERY_BUY",
-      cycleId: "rs-cycle-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
@@ -98,9 +98,52 @@ test("records the canonical immutable order intent and requires a durable append
     quantity: "100",
     purpose: "RECOVERY_BUY",
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    positionId: "rs-position-1",
-    cycleId: "rs-cycle-1",
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
   }, "The fact must preserve canonical market/order identities, exact decimal strings, and strategy purpose.")
+})
+
+test("persists Aggressive originating inventory-lot ownership in the durable intent", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const aggressiveSellOrder = new CanonicalOrder({
+    clientOrderId: "h-0123456789abcdef012345-2",
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
+    market,
+    side: "SELL",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({
+      amount: "0.101",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "10",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "PENDING",
+  })
+  const result = await recordOrderSubmissionIntent({
+    operationalStateStore,
+    order: aggressiveSellOrder,
+    purpose: "GRID_SELL",
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      positionId: "aggressive-position-1",
+      purpose: "GRID_SELL",
+      inventoryLotId: "aggressive-lot-1",
+    },
+    validateStrategySubmissionOwnership,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.data.record.data.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
+  assert.equal(result.data.record.data.positionId, "aggressive-position-1")
+  assert.equal(result.data.record.data.inventoryLotId, "aggressive-lot-1")
 })
 
 test("fails closed for strategy-owned intents when the composed ownership validator is absent", async (t) => {
@@ -131,6 +174,8 @@ data: { durable: false } }) },
   })
 
   assert.equal(result.ok, false, "A non-durable append response must never authorize broker submission.")
+  assert.equal(result.errors[0].code, "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED")
+  assert.equal(result.errors[0].failureClass, "PERSISTENCE")
   assert.match(result.errors[0].message, /durable|commit/i)
 })
 
@@ -152,6 +197,10 @@ data: { durable: true } } } }
 
   assert.equal(invalidOrder.ok, false, "Only a canonical pending order may become a durable submission intent.")
   assert.equal(invalidPurpose.ok, false, "Only a declared strategy purpose or null may be persisted.")
+  assert.equal(invalidOrder.errors[0].code, "SUBMISSION_INTENT_VALIDATION_FAILED")
+  assert.equal(invalidOrder.errors[0].failureClass, "VALIDATION")
+  assert.equal(invalidPurpose.errors[0].code, "SUBMISSION_INTENT_VALIDATION_FAILED")
+  assert.equal(invalidPurpose.errors[0].failureClass, "VALIDATION")
   assert.equal(appendCalls, 0, "Invalid order intent data must be rejected before durable storage is touched.")
 })
 
@@ -254,7 +303,7 @@ test("rejects partial provider identity in durable order facts", async (t) => {
 })
 
 
-test("rejects Recovery Seller BUY intents without exact cycle ownership", async (t) => {
+test("rejects LPR BUY intents without exact cycle ownership", async (t) => {
   const operationalStateStore = await createStore(t)
   const result = await recordIntent({
     operationalStateStore,
@@ -262,7 +311,7 @@ test("rejects Recovery Seller BUY intents without exact cycle ownership", async 
     purpose: "RECOVERY_BUY",
   })
 
-  assert.equal(result.ok, false, "A Recovery Seller BUY must persist its strategy, position, and cycle ownership.")
+  assert.equal(result.ok, false, "An LPR BUY must persist its canonical strategy, Position, and cycle ownership.")
 })
 
 
@@ -335,7 +384,7 @@ test("persists a Conservative BUY with CG Position ownership and its explicit du
 })
 
 
-test("persists a Recovery Seller recovery SELL intent with its independent Position and cycle ownership", async (t) => {
+test("persists an LPR-owned recovery SELL intent with its Position and cycle identity and cycle ownership", async (t) => {
   const operationalStateStore = await createStore(t)
   const recoverySellOrder = new CanonicalOrder({
     clientOrderId: "h-0123456789abcdef012345-rs-sell-intent",
@@ -361,9 +410,9 @@ test("persists a Recovery Seller recovery SELL intent with its independent Posit
   })
   const ownership = {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    positionId: "rs-position-1",
+    positionId: "lpr-position-1",
     purpose: "RECOVERY_SELL",
-    cycleId: "rs-cycle-1",
+    cycleId: "lpr-cycle-1",
   }
 
   const result = await recordIntent({
@@ -378,4 +427,47 @@ test("persists a Recovery Seller recovery SELL intent with its independent Posit
   assert.equal(result.data.record.data.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(result.data.record.data.positionId, ownership.positionId)
   assert.equal(result.data.record.data.cycleId, ownership.cycleId)
+})
+
+
+test("classifies a thrown append error as a durable persistence failure", async () => {
+  const result = await recordIntent({
+    operationalStateStore: {
+      append: async () => {
+        throw new Error("journal write failed")
+      },
+    },
+    order,
+    purpose: null,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED")
+  assert.equal(result.errors[0].failureClass, "PERSISTENCE")
+  assert.match(result.errors[0].message, /journal write failed/)
+})
+
+
+test("classifies a TypeError returned by the durable store as persistence failure, never validation", async () => {
+  const storageError = new TypeError("storage adapter contract failed")
+  const result = await recordIntent({
+    operationalStateStore: {
+      append: async () => ({
+        ok: false,
+        errors: [storageError],
+      }),
+    },
+    order,
+    purpose: null,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED")
+  assert.equal(result.errors[0].failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].name, "OrderSubmissionIntentFailureError")
+  assert.equal(result.errors[0].retrySafe, false)
+  assert.equal(result.errors[0].cause, storageError,
+    "The persistence failure must preserve the original adapter error as its cause.")
+  assert.equal(result.errors[0].context.failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].outcomeUnknown, false)
 })

@@ -8,7 +8,7 @@ import {
 export const scenario = defineScenario({
   id: "RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001",
   configFields: [],
-  family: "RS-RUNTIME",
+  family: "LPR-RUNTIME",
   name: "Production ADAUSDT LPR runtime reports WAITING for its pair-specific external-order BLOCK policy",
   priority: "P0",
   authority: [
@@ -18,13 +18,13 @@ export const scenario = defineScenario({
   layer: "APPLICATION",
   covers: {
     rules: [
-      "RS_RECONCILIATION_CONTINUES",
-      "RS_STRATEGY_OWNERSHIP_ISOLATION",
+      "LPR_RECONCILIATION_CONTINUES",
+      "LPR_STRATEGY_OWNERSHIP_ISOLATION",
     ],
-    decisions: ["RS_BUY_ELIGIBILITY"],
+    decisions: ["LPR_BUY_ELIGIBILITY"],
     states: ["ACCUMULATING"],
     transitions: [],
-    invariants: ["RS_STABLE_OWNERSHIP"],
+    invariants: ["LPR_STABLE_OWNERSHIP"],
   },
   given: {
     fixture: RUNTIME_FIXTURE.name,

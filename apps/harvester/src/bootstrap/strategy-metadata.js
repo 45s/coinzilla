@@ -1,5 +1,6 @@
-import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../shared/domain/strategy-ids.js"
 
+// Read-only presentation metadata. This registry must never participate in strategy policy or execution decisions.
 export const strategyMetadataById = Object.freeze({
   [StrategyId.COIN_GRABBER]: Object.freeze({
     displayName: "Coin Grabber",
@@ -27,3 +28,12 @@ export function getStrategyDisplayName({ strategyId } = {}) {
     return null
   }
 }
+
+export const strategyLogMarkers = Object.freeze(
+  Object.fromEntries(
+    Object.entries(strategyMetadataById).map(([strategyId, strategyMetadata]) => [
+      strategyId,
+      strategyMetadata.logMarker,
+    ]),
+  ),
+)

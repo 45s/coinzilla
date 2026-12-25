@@ -17,12 +17,14 @@ import {
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterOperationalStateProjectors } from "../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { createLedgerHistoryRepositories } from "../ledger/infrastructure/ledger-history-repositories.js"
 import { createLedgerExecutionRepository } from "../ledger/infrastructure/ledger-execution-repository.js"
 import { createLedgerStoreCoordinator } from "../ledger/infrastructure/ledger-store-coordinator.js"
 import { createLedgerSynchronization } from "../ledger/use-cases/synchronize-ledger.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
 
 const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createLegacyPositionReducerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
@@ -3279,7 +3281,10 @@ function assertExactRsExecutionFillFact({
 }
 
 function assertProjectedLegacyPositionReducerFill({ records, fixture }) {
-  const projected = projectHarvesterOperationalState({ records })
+  const projected = projectHarvesterOperationalState({
+    records,
+    strategyProjectors,
+  })
   assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Legacy Position Reducer candidate projection.")
   const projectedCycle = projected.data.legacyPositionReducerLifecycle.appliedFillsByCycle.find(({ cycleId }) =>
     cycleId === fixture.ownership.cycleId

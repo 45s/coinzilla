@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { getLegacyPositionReducerRunnerCatalog } from "../../runner-adapter.js"
-import { recoverySellerGraphMarketTickScenario as scenario } from "./scenario.js"
+import { legacyPositionReducerGraphMarketTickScenario as scenario } from "./scenario.js"
 
 test("RS-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick", async () => {
   const [catalogEntry] = getLegacyPositionReducerRunnerCatalog({

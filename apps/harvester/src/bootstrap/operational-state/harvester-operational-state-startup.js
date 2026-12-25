@@ -6,19 +6,18 @@ import { recordOrderCancellationIntent } from "../../use-cases/record-order-canc
 import { recordOrderCancellationOutcome } from "../../use-cases/record-order-cancellation-outcome.js"
 import { recordRecoveryCycleCompleted, recordRecoveryCycleNotCompleted } from "../../strategies/coin-grabber/conservative/index.js"
 import {
-  createLegacyPositionReducerAccountingError,
+  isLegacyPositionReducerStopBlocker,
   recordLegacyPositionReducerMixedSellReconciled,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { recordConfigurationBaseline } from "../../use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../use-cases/record-process-started.js"
 import {
-  isLegacyPositionReducerStopBlocker as isLegacyPositionReducerStopBlockerFact,
-  LEGACY_POSITION_REDUCER_STOP_REASON,
   recordSafetyBlockerRaised,
   recordStrategyMarketControl,
 } from "../../use-cases/record-safety-control-facts.js"
 import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
@@ -28,7 +27,7 @@ const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwn
 
 function isLegacyPositionReducerStopRestartBlocker(blocker) {
   return blocker?.scope === "ACCOUNT" &&
-    isLegacyPositionReducerStopBlockerFact({ data: blocker })
+    isLegacyPositionReducerStopBlocker({ data: blocker })
 }
 
 
@@ -106,7 +105,7 @@ export function selectOperationalStateFactsWhenRecoveryDisabled(records) {
   const previousSessionLegacyPositionReducerStopBlockerIds = new Set(records
     .filter((record) =>
       record.factType === "SAFETY_BLOCKER_RAISED" &&
-      isLegacyPositionReducerStopBlockerFact(record)
+      isLegacyPositionReducerStopBlocker(record)
     )
     .map((record) => record.data?.blockerId)
     .filter((blockerId) => typeof blockerId === "string" && blockerId.length > 0))
@@ -117,7 +116,7 @@ export function selectOperationalStateFactsWhenRecoveryDisabled(records) {
     }
     if (
       record.factType === "SAFETY_BLOCKER_RAISED" &&
-      isLegacyPositionReducerStopBlockerFact(record)
+      isLegacyPositionReducerStopBlocker(record)
     ) {
       return false
     }
@@ -139,7 +138,7 @@ async function readVerifiedOperationalStateHistory({ operationalStateStore, reco
     : selectOperationalStateFactsWhenRecoveryDisabled(existingFacts.data.records)
   const existingProjection = projectHarvesterOperationalState({
     records,
-    createLegacyPositionReducerAccountingError,
+    strategyProjectors: createHarvesterOperationalStateProjectors(),
     validateStrategySubmissionOwnership,
   })
   assertOperationalStateProjection({ existingProjection })
@@ -155,7 +154,7 @@ function getUserDataAccountBlockerIds(records) {
       record.factType === "SAFETY_BLOCKER_RAISED" &&
       record.data?.scope === "ACCOUNT" &&
       record.data?.producer === "USER_DATA_EVENT_HANDLER" &&
-      ![LEGACY_POSITION_REDUCER_STOP_REASON, "RECOVERY_SELLER_UNEXPECTED_CONDITION"].includes(record.data?.reason)
+      !isLegacyPositionReducerStopBlocker(record)
     )
     .map((record) => record.data.blockerId))
 }

@@ -13,6 +13,10 @@ export {
 } from "./domain/legacy-position.js"
 export { createLegacyPositionReducerRuntimeDispatch } from "./bootstrap/runtime-dispatch.js"
 export { createLprOrderTraceLogger } from "./application/logging/create-lpr-order-trace-logger.js"
+export {
+  isLegacyPositionReducerStopBlocker,
+  validateLegacyPositionReducerStopRaised,
+} from "./domain/stop-safety-blocker.js"
 export { createLegacyPositionReducerStopWorkflow } from "./use-cases/create-stop-workflow.js"
 export { createLegacyPositionReducerAccountingWorkflow } from "./use-cases/create-accounting-workflow.js"
 export { evaluateLegacyPositionReducerTransitionForMarket } from "./use-cases/evaluate-transition-for-market.js"
@@ -41,3 +45,14 @@ export { createLegacyPositionReducerOrderEventAdapter } from "./use-cases/create
 
 export { createLegacyPositionReducerShutdownSellCoverageWorkflow } from "./use-cases/create-shutdown-sell-coverage-workflow.js"
 export { createLegacyPositionReducerShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
+
+export {
+  LegacyPositionReducerTransitionError,
+  LegacyPositionReducerStopAcknowledgementError,
+  LegacyPositionReducerBuyPolicyEvaluationError,
+  LegacyPositionReducerSellPolicyEvaluationError,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
+} from "./domain/transition-error.js"
+export { createLegacyPositionReducerOperationalStateProjector } from "./infrastructure/project-operational-state.js"
+export { validateLegacyPositionReducerConfiguration } from "./infrastructure/validate-config.js"
+export { isLegacyPositionReducerOrder } from "./infrastructure/project-operational-state.js"

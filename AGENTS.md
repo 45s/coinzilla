@@ -32,7 +32,8 @@ Use this file as a short repository map, not a reading checklist.
 - Task branches start from the latest `develop`; all task PRs target `develop`. Only a release PR from `develop` targets `main`.
 - The user reviews and merges PRs. Never merge, enable auto-merge, or bypass branch protection.
 - Follow test-first RED → GREEN → REFACTOR for behavior changes. Add regression tests for defects; never weaken meaningful checks to obtain a pass.
-- Preserve domain ownership, public contracts, financial precision, trading invariants, and fail-closed safety behavior. Automated order-mutation tests use TESTNET only; agents never perform LIVE mutations.
+- Preserve domain ownership, public contracts, financial precision, trading invariants, and fail-closed safety behavior.
+- AI agents MUST follow [Structured Error Handling](docs/engineering/structured-error-handling.md): native `TypeError`/`RangeError` only for generic caller preconditions; use owner-specific `SystemCustomError` subclasses and stable codes for application/domain failures. Automated order-mutation tests use TESTNET only; agents never perform LIVE mutations.
 - Treat trading-reliability testing, audits, scenario matrices and proof gaps as first-class work; do not defer them behind implementation priorities. Follow [Engineering Standards](ENGINEERING_STANDARDS.md#trading-reliability-testing-is-first-class-work).
 - Keep scenario definitions with their owning domain. Scenario-runner infrastructure stays generic; DSR executes production domain/application flows with deterministic external-boundary simulations.
 - Use the public `ensure` API for generic validation. Do not add new `Validator`/`VR` callers or duplicate generic validation helpers.

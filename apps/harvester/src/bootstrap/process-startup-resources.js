@@ -1,6 +1,6 @@
 import os from "node:os"
 import path from "node:path"
-import { resolveRuntimeConfig } from "../domain/app-config.js"
+import { resolveRuntimeConfig } from "../infrastructure/config/app-config.js"
 import { createProviderProcessLockGroup } from "../infrastructure/process/create-provider-process-lock-group.js"
 import { resolveProviderInstances } from "./providers/resolve-provider-instances.js"
 import { prepareProcessOperationalStateStore, requiresOperationalStateStore } from "./operational-state/prepare-process-operational-state-store.js"

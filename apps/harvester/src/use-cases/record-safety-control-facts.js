@@ -119,41 +119,20 @@ function validateSafetyBlockerScopeAndSymbol({ scope, symbol }) {
   }
 }
 
-export const LEGACY_POSITION_REDUCER_STOP_PRODUCER = "LEGACY_POSITION_REDUCER_STOP_WORKFLOW"
-export const LEGACY_POSITION_REDUCER_STOP_REASON = "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION"
-const HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER = "RECOVERY_SELLER_STOP_WORKFLOW"
-const HISTORICAL_RECOVERY_SELLER_STOP_REASON = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
-
-export function isLegacyPositionReducerStopBlocker(raisedFact) {
-  const data = raisedFact?.data
-  const isCanonical = data?.producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&
-    data.reason === LEGACY_POSITION_REDUCER_STOP_REASON
-  const isHistorical = (
-    data?.producer === HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER ||
-    data?.producer === undefined
-  ) && data?.reason === HISTORICAL_RECOVERY_SELLER_STOP_REASON
-  return isCanonical || isHistorical
-}
-
-function validateSafetyBlockerProducer({ producer, reason }) {
-  if (producer === HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER) {
-    throw new TypeError("Historical Recovery Seller STOP producer is read-only; new writes must use the canonical Legacy Position Reducer producer")
+function validateSafetyBlockerProducer({
+  producer,
+  reason,
+  validateProducerReason,
+}) {
+  if (typeof validateProducerReason === "function") {
+    validateProducerReason({
+      producer,
+      reason,
+    })
+    return
   }
-  const validProducer = producer === undefined ||
-    [
-      "USER_DATA_EVENT_HANDLER",
-      LEGACY_POSITION_REDUCER_STOP_PRODUCER,
-    ].includes(producer)
-  if (!validProducer) {
-    throw new TypeError(`Safety blocker producer ${String(producer)} must identify a supported producer`)
-  }
-  if (producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&
-      reason !== LEGACY_POSITION_REDUCER_STOP_REASON) {
-    throw new TypeError("Legacy Position Reducer STOP producer may emit only its canonical blocker reason")
-  }
-  if (producer === "USER_DATA_EVENT_HANDLER" &&
-      [LEGACY_POSITION_REDUCER_STOP_REASON, HISTORICAL_RECOVERY_SELLER_STOP_REASON].includes(reason)) {
-    throw new TypeError("Legacy Position Reducer STOP reason has ambiguous producer provenance")
+  if (producer !== undefined && producer !== "USER_DATA_EVENT_HANDLER") {
+    throw new TypeError("Safety blocker producer requires an owning producer validation capability")
   }
 }
 
@@ -178,12 +157,14 @@ export async function recordSafetyBlockerRaised({
   symbol = null,
   reason,
   evidenceDigest,
+  validateProducerReason,
 } = {}) {
   try {
     requireStore({ operationalStateStore,
 operation: "recordSafetyBlockerRaised" })
     validateSafetyBlockerRaisedData({
       producer,
+      validateProducerReason,
       scope,
       symbol,
       reason,
@@ -217,16 +198,6 @@ operation: "recordSafetyBlockerRaised" })
  * Resolve an existing sticky blocker only with explicit actor/action and
  * independent reconciliation evidence. Restart alone is never a resolution.
  */
-function validateLegacyPositionReducerStopAction(options) {
-  validateOperatorActionMetadata(options)
-  const exactBlockerSet = Array.isArray(options.actionBlockerIds) &&
-    options.actionBlockerIds.length === 1 &&
-    options.actionBlockerIds[0] === options.blockerId
-  if (!exactBlockerSet) {
-    throw new TypeError("Legacy Position Reducer STOP resolution requires the exact durable blocker set")
-  }
-}
-
 function validateOperatorActionIdentity({
   operatorIdentity,
   operatorId,
@@ -295,16 +266,17 @@ function validateSafetyBlockerResolutionBase({ blockerId, resolvedBy, resolution
 
 function validateSafetyBlockerResolution(options) {
   validateSafetyBlockerResolutionBase(options)
-  if (options.raisedFact?.data?.reason === HISTORICAL_RECOVERY_SELLER_STOP_REASON &&
-      options.raisedFact.data.producer !== HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER &&
-      options.raisedFact.data.producer !== undefined) {
-    throw new TypeError("Historical Recovery Seller STOP reason has ambiguous producer provenance and cannot be resolved")
-  }
-  if (isLegacyPositionReducerStopBlocker(options.raisedFact)) {
+  if (options.validateOwnedBlockerResolution?.(options) === true) {
     if (options.resolution !== "OPERATOR_ACTION") {
-      throw new TypeError("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
+      throw new TypeError("Strategy-owned account blockers require their owning operator-action resolver")
     }
-    validateLegacyPositionReducerStopAction(options)
+    validateOperatorActionMetadata(options)
+    const exactBlockerSet = Array.isArray(options.actionBlockerIds) &&
+      options.actionBlockerIds.length === 1 &&
+      options.actionBlockerIds[0] === options.blockerId
+    if (!exactBlockerSet) {
+      throw new TypeError("Strategy-owned account blocker resolution requires the exact durable blocker set")
+    }
     return
   }
   if (options.raisedFact?.data?.scope === "ACCOUNT") {
@@ -328,7 +300,7 @@ function validateSafetyBlockerResolution(options) {
     }
     return
   }
-  throw new TypeError("Operator-action resolution is restricted to account-wide user-data blockers and Legacy Position Reducer STOP")
+  throw new TypeError("Operator-action resolution requires an account-scoped blocker with an owning resolution policy")
 }
 
 function sameActionBlockerIds({ left, right }) {

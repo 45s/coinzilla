@@ -19,7 +19,7 @@ const market = new Market({
   quoteAsset,
 })
 
-test("normalizes historical Recovery Seller Position ownership without rewriting its stable key", () => {
+test("normalizes a historical LPR owner alias without rewriting its stable Position key", () => {
   const historicalPositionId = '["market:binance:BTCUSDT","RS_recoverySeller"]'
   const historicalPosition = new Position({
     positionId: historicalPositionId,

@@ -4,6 +4,7 @@ import test from "node:test"
 import { Asset, Market } from "@coinzilla/entities"
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterOperationalStateProjectors } from "../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { reconcileHarvesterOperationalStateCandidate } from "./reconcile-harvester-operational-state-candidate.js"
 
@@ -18,6 +19,16 @@ code: "USDT" }),
 const sessionId = "candidate-reconcile-session"
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
+
+function projectCandidateOperationalState({ records: factRecords } = {}) {
+  return projectHarvesterOperationalState({
+    records: factRecords,
+    validateStrategySubmissionOwnership,
+    strategyProjectors,
+  })
+}
+
 const fingerprint = "f".repeat(64)
 
 const record = (...[sequence, factType, data, factId = `${factType  }:${  sequence}`]) => ({
@@ -124,10 +135,7 @@ const makeDependencies = ({ auditTargetMarketBlocked = false } = {}) => {
   let candidateState
   return {
     calls,
-    projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
-      records: factRecords,
-      validateStrategySubmissionOwnership,
-    }),
+    projectOperationalState: projectCandidateOperationalState,
     strategyReplayAdapters,
     reconcileOwnedOrders: async ({ candidateState: received, recoveryMode }) => {
       calls.push("owned-orders")
@@ -317,6 +325,7 @@ test("rejects each missing candidate-reconciliation capability before reading du
     projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
       records: factRecords,
       validateStrategySubmissionOwnership,
+      strategyProjectors,
     }),
     reconcileOwnedOrders: async () => ({
       ok: true,

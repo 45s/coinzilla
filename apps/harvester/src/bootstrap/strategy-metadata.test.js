@@ -1,9 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { StrategyId } from "../../shared/domain/strategy-ids.js"
-import { getStrategyDisplayName, strategyMetadataById } from "./strategy-metadata.js"
-import { strategyLogMarkers } from "./strategy-log-markers.js"
-import { appConfig } from "../../../config/index.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { getStrategyDisplayName, strategyMetadataById, strategyLogMarkers } from "./strategy-metadata.js"
+import { appConfig } from "../../config/index.js"
 
 const expectedStrategyMetadata = Object.freeze({
   [StrategyId.COIN_GRABBER]: Object.freeze({

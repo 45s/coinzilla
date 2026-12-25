@@ -1,12 +1,12 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { recoverySellerGraphBuyPartiallyFilledScenario as firstPartialScenario } from "../initial-buy-partially-filled/scenario.js"
+import { legacyPositionReducerGraphBuyPartiallyFilledScenario as firstPartialScenario } from "../initial-buy-partially-filled/scenario.js"
 
-export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
+export const legacyPositionReducerGraphBuyLifecycle005Scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-005",
-  family: "RS-RUNTIME",
-  name: "RS BUY receives a second partial fill and reprices its single recovery SELL",
+  family: "LPR-RUNTIME",
+  name: "LPR BUY receives a second partial fill and reprices its single recovery SELL",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -141,8 +141,8 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
     "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-fill/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-005 proves a second partial BUY fill recalculates one active recovery SELL through the production Harvester runtime",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/second-partial-fill/execution.test.js",
+    title: "LPR-RUNTIME-GRAPH-005 proves a second partial BUY fill recalculates one active recovery SELL through the production Harvester runtime",
   },
   status: "PARTIAL",
   evidence: null,
@@ -165,7 +165,7 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
         {
           "id": "buy-order-submitted",
           "kind": "CHECKPOINT",
-          "label": "Production RS BUY submitted"
+          "label": "Production LPR BUY submitted"
         },
         {
           "id": "buy-partially-filled",
@@ -175,7 +175,7 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
         {
           "id": "buy-partially-filled-again",
           "kind": "TERMINAL",
-          "label": "RS BUY receives a second partial fill"
+          "label": "LPR BUY receives a second partial fill"
         }
       ],
     transitions:
@@ -201,3 +201,6 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
       ],
   },
 })
+
+// Compatibility export for historical scenario references; the canonical strategy is LPR.
+export const recoverySellerGraphBuyLifecycle005Scenario = legacyPositionReducerGraphBuyLifecycle005Scenario

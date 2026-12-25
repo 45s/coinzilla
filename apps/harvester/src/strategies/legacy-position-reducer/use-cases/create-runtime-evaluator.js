@@ -4,12 +4,24 @@ import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
+function ensureLprReasonPrefix(reason) {
+  if (typeof reason !== "string" || !reason.trim()) {
+    return reason
+  }
+  return reason.startsWith("REASON: ") ? reason : `REASON: ${reason}`
+}
+
 function traceLprOrder({ logger, event } = {}) {
+  const reason = ensureLprReasonPrefix(event?.reason)
   emitSafeOrderDiagnostic({
     logger,
     record: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       ...event,
+      ...(reason ? {
+        reason,
+        explanation: reason,
+      } : {}),
     },
     level: "debug",
   })
@@ -333,9 +345,9 @@ function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
 function createRuntimeStopStateDiagnostic(snapshot) {
   const decision = snapshot.stopState?.decision ?? {}
   const reason = snapshot.stopState?.status === "STOPPED"
-    ? decision.explanation ??
+    ? ensureLprReasonPrefix(decision.explanation ??
       decision.reason ??
-      "The durable LPR STOP state blocks new BUY spending."
+      "The durable LPR STOP state blocks new BUY spending.")
     : null
   return {
     status: snapshot.stopState?.status ?? null,
@@ -346,31 +358,31 @@ function createRuntimeStopStateDiagnostic(snapshot) {
 
 function resolveRuntimeBuyAdmissionBlockedReason(snapshot) {
   if (snapshot.buyAdmissionBlockedReason) {
-    return snapshot.buyAdmissionBlockedReason
+    return ensureLprReasonPrefix(snapshot.buyAdmissionBlockedReason)
   }
   if (snapshot.stopState?.decision?.explanation) {
-    return snapshot.stopState.decision.explanation
+    return ensureLprReasonPrefix(snapshot.stopState.decision.explanation)
   }
   if (snapshot.buyAdmissionBlocked && snapshot.stopState?.status === "STOPPED") {
-    return "The durable LPR STOP state blocks new BUY spending."
+    return "REASON: The durable LPR STOP state blocks new BUY spending."
   }
   return snapshot.buyAdmissionBlocked
-    ? "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
+    ? "REASON: BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
     : null
 }
 
 function resolveRuntimeSellAdmissionBlockedReason(snapshot) {
   if (snapshot.sellAdmissionBlockedReason) {
-    return snapshot.sellAdmissionBlockedReason
+    return ensureLprReasonPrefix(snapshot.sellAdmissionBlockedReason)
   }
   if (snapshot.stopState?.decision?.explanation) {
-    return snapshot.stopState.decision.explanation
+    return ensureLprReasonPrefix(snapshot.stopState.decision.explanation)
   }
   if (snapshot.sellAdmissionBlocked && snapshot.stopState?.status === "STOPPED") {
-    return "The durable LPR STOP state has not verified SELL admission."
+    return "REASON: The durable LPR STOP state has not verified SELL admission."
   }
   return snapshot.sellAdmissionBlocked
-    ? "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
+    ? "REASON: SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
     : null
 }
 
@@ -408,7 +420,7 @@ function createRuntimeSnapshotAdmissionReason(snapshot) {
   if (buyBlocked && sellBlocked) {
     return {
       reasonCode: "BUY_AND_SELL_ADMISSION_BLOCKED",
-      reason: `BUY admission is blocked: ${buyReason} SELL admission is blocked: ${sellReason}`,
+      reason: `REASON: BUY admission is blocked: ${buyReason} SELL admission is blocked: ${sellReason}`,
     }
   }
   if (buyBlocked) {
@@ -526,13 +538,14 @@ function createRuntimeTransitionEvaluator({
 }
 
 function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPrice }) {
+  const explanation = ensureLprReasonPrefix(reason)
   traceLprOrder({
     logger,
     event: {
       message: "LPR_ORDER_TRACE runtime.skipped",
       symbol,
       reasonCode,
-      reason,
+      reason: explanation,
       marketPrice: marketPrice?.price ?? null,
     },
   })
@@ -540,7 +553,7 @@ function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPri
     data: {
       skipped: true,
       reasonCode,
-      reason,
+      reason: explanation,
     },
   })
 }
@@ -609,7 +622,7 @@ async function resolveLegacyPositionReducerRuntimeContext({
     return createRuntimeSkipResult({
       logger,
       symbol,
-      reasonCode: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED",
+      reasonCode: "LPR_PAIR_NOT_CONFIGURED",
       reason: `No LPR pair configuration exists for ${symbol}.`,
       marketPrice,
     })
@@ -653,18 +666,18 @@ function resolveRuntimeTransitionReasonCode({ decision, result } = {}) {
 
 function resolveRuntimeTransitionReason({ decision, result } = {}) {
   if (decision?.explanation) {
-    return decision.explanation
+    return ensureLprReasonPrefix(decision.explanation)
   }
   if (decision?.reason) {
-    return decision.reason
+    return ensureLprReasonPrefix(decision.reason)
   }
   if (result?.data?.reason) {
-    return result.data.reason
+    return ensureLprReasonPrefix(result.data.reason)
   }
   if (result?.errors?.[0]?.message) {
-    return result.errors[0].message
+    return ensureLprReasonPrefix(result.errors[0].message)
   }
-  return "The LPR transition returned without a human-readable decision reason."
+  return "REASON: The LPR transition returned without a human-readable decision reason."
 }
 
 function createRuntimeTransitionResultDiagnostic({ symbol, result } = {}) {

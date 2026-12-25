@@ -1,6 +1,6 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting.scenario.test.js"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting.scenario.test.js"
 const workflowSource = "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
 const portfolioSource = "apps/harvester/src/domain/portfolio/portfolio.js"
 const buyPolicySource = "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js"
@@ -76,7 +76,7 @@ function createBuyDsrExecutionContract({ status }) {
   return {
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({}),
-    execution: { executorId: "recovery-seller.buy-accounting" },
+    execution: { executorId: "legacy-position-reducer.buy-accounting" },
     executable,
     executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
     readinessReasons: Object.freeze(
@@ -113,7 +113,7 @@ function createBuyCaseDefinition({
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md#6-buy-tranche-accumulation-and-eligibility",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#6-buy-tranche-accumulation-and-eligibility",
       "issue-1780: RS-002 BUY accounting",
     ],
     layer,

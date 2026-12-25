@@ -336,6 +336,7 @@ test("shared volatility gate defers an LPR BUY before broker submission", async 
     canSubmit: () => ({
       allowed: false,
       reason: "VOLATILITY_PROTECTION_ACTIVE",
+      explanation: "REASON: LPR BUY submission blocked because the shared volatility-protection gate returned allowed=false; no broker request was attempted.",
     }),
   })
 
@@ -906,6 +907,7 @@ function createRegisteredSellDeferralSubmitter({ workflow, deferredError, unreso
         : {
             allowed: false,
             reason: "POST_REGISTRATION_GATE",
+            explanation: "REASON: LPR recovery SELL submission deferred because the post-registration submission gate returned allowed=false; the sole SELL reservation remains latched.",
           }
     },
     onSellReserved: async () => ({

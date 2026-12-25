@@ -1,6 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting.scenario.test.js"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting.scenario.test.js"
 
 export const scenario = makeBuyCase({
     id: "RS-002-015",
@@ -62,6 +62,6 @@ export const scenario = makeBuyCase({
     ],
     rules: ["RS_BUY_NET_BASE_AFTER_FEES", "RS_BUY_ACTUAL_QUOTE_COST"],
     invariants: ["RS_QUANTITY_CONSERVATION", "RS_FINANCIAL_CONSERVATION"],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-015-invalid-buy-quantities-and-commission-bounds-fai/execution.test.js",
+      caseTestFile: "apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting/rs-002-015-invalid-buy-quantities-and-commission-bounds-fai/execution.test.js",
     caseTestTitle: "RS-002-015 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })

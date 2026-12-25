@@ -144,6 +144,7 @@ test("does not submit BUY orders after the shared executor defers a grid SELL", 
   assert.equal(result.data.deferred, true)
   assert.equal(result.data.decision.action, "NO_ACTION")
   assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_GRID_SELL_SUBMISSION_DEFERRED"))
+  assert.match(result.data.decision.reason, /^REASON: /)
 })
 
 test("fails closed and pauses when a submitted grid SELL has no canonical broker order ID", async () => {
@@ -164,10 +165,12 @@ test("fails closed and pauses when a submitted grid SELL has no canonical broker
   })
 
   assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /^REASON: /)
   assert.match(result.errors[0].message, /canonical brokerOrderId/)
   assert.equal(fixture.pauses.length, 1)
   assert.equal(fixture.pauses[0].symbol, "DOGEUSDT")
   assert.equal(fixture.pauses[0].reason, "AGGRESSIVE_GRID_SELL_ACKNOWLEDGEMENT_RECONCILIATION_FAILED")
+  assert.match(fixture.pauses[0].explanation, /^REASON: /)
 })
 
 test("does not submit a grid SELL with zero quantity or missing price", async () => {
@@ -209,6 +212,6 @@ test("requires the shared strategy order executor", async () => {
   })
 
   assert.equal(result.ok, false)
-  assert.equal(result.errors[0].message, "GC grid SELL execution dependencies are unavailable.")
+  assert.equal(result.errors[0].message, "REASON: Aggressive grid SELL execution dependencies are unavailable; no order was submitted.")
 })
 

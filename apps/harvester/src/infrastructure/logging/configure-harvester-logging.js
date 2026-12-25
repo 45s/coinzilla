@@ -5,7 +5,6 @@ import { finished } from "node:stream/promises"
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { defaultLogger } from "@coinzilla/utils"
-import { strategyLogMarkers } from "../../application/logging/strategy-log-markers.js"
 import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { createHarvesterRuntimeErrorBuffer } from "./create-harvester-runtime-error-buffer.js"
 import { createHarvesterLogSessionPaths } from "./create-harvester-log-session-paths.js"
@@ -88,7 +87,7 @@ function formatRejectedOrderLifecycleConsoleLine({
   ].filter(Boolean).join(" ")
 }
 
-function resolveStrategyLogMarker(strategyId) {
+function resolveStrategyLogMarker({ strategyId, strategyLogMarkers = {} } = {}) {
   try {
     return strategyLogMarkers[normalizeStrategyId({ strategyId })]
   } catch {
@@ -96,14 +95,17 @@ function resolveStrategyLogMarker(strategyId) {
   }
 }
 
-function formatOrderLifecycleConsoleLine({ timestamp, data } = {}) {
+function formatOrderLifecycleConsoleLine({ timestamp, data, strategyLogMarkers } = {}) {
   const time = new Date(timestamp).toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
   })
-  const strategy = resolveStrategyLogMarker(data.strategyId)
+  const strategy = resolveStrategyLogMarker({
+    strategyId: data.strategyId,
+    strategyLogMarkers,
+  })
   const status = String(
     ORDER_STATUS_PRESENTATION[data.lifecycleStatus] ?? data.lifecycleStatus ?? "INFO",
   )
@@ -506,6 +508,7 @@ async function attachHarvesterLogTransports({
   sessionPaths,
   errorBuffer,
   createConsoleRecordPresentation,
+  strategyLogMarkers,
 } = {}) {
   logger.addTransport(errorBuffer.transport)
   try {
@@ -514,6 +517,7 @@ async function attachHarvesterLogTransports({
       consoleTransport: createHarvesterConsoleTransport({
         output,
         createConsoleRecordPresentation,
+        strategyLogMarkers,
       }),
       cumulativeDirectory,
       sessionPaths,
@@ -533,6 +537,7 @@ export async function configureHarvesterLogging({
     runtimeSessionId: randomUUID(),
   },
   createConsoleRecordPresentation = createDefaultConsoleRecordPresentation,
+  strategyLogMarkers = {},
 } = {}) {
   assertHarvesterLoggerSupportsTransports(logger)
   const sessionPaths = createHarvesterLogSessionPaths({
@@ -561,6 +566,7 @@ export async function configureHarvesterLogging({
     sessionPaths,
     errorBuffer,
     createConsoleRecordPresentation,
+    strategyLogMarkers,
   })
   return Object.freeze({
     directory,
@@ -575,10 +581,11 @@ export async function configureHarvesterLogging({
   })
 }
 
-function writeOrderLifecycleRecord({ output, color, timestamp, level, method, data } = {}) {
+function writeOrderLifecycleRecord({ output, color, timestamp, level, method, data, strategyLogMarkers } = {}) {
   const line = formatOrderLifecycleConsoleLine({
     timestamp,
     data,
+    strategyLogMarkers,
   })
   output.write(`${formatConsoleLine({
     line,
@@ -686,7 +693,7 @@ function writeCataloguedDiagnosticRecord({
   }
 }
 
-function writeStandardConsoleRecord({ output, color, timestamp, level, method, summary, strategyId } = {}) {
+function writeStandardConsoleRecord({ output, color, timestamp, level, method, summary, strategyId, strategyLogMarkers } = {}) {
   const time = new Date(timestamp).toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
@@ -697,7 +704,10 @@ function writeStandardConsoleRecord({ output, color, timestamp, level, method, s
   const levelLabel = normalizedMethod === "info" || normalizedMethod === "system"
     ? ""
     : `${normalizedMethod.toUpperCase()} `
-  const strategyMarker = resolveStrategyLogMarker(strategyId)
+  const strategyMarker = resolveStrategyLogMarker({
+    strategyId,
+    strategyLogMarkers,
+  })
   const strategyPrefix = strategyMarker ? `${strategyMarker} ` : ""
   const summaryMessage = formatStartupConsoleMessage(summary.message)
 
@@ -775,6 +785,7 @@ function writeSpecialConsoleRecord({
   level,
   method,
   data,
+  strategyLogMarkers,
 } = {}) {
   if (presentation.shutdownPresentation) {
     output.write(`${formatConsoleLine({
@@ -793,6 +804,7 @@ function writeSpecialConsoleRecord({
       level,
       method,
       data,
+      strategyLogMarkers,
     })
     return true
   }
@@ -810,7 +822,14 @@ function writeSpecialConsoleRecord({
   return false
 }
 
-function writeConsoleTransportEntry({ entry, output, color, state, createConsoleRecordPresentation = createDefaultConsoleRecordPresentation } = {}) {
+function writeConsoleTransportEntry({
+  entry,
+  output,
+  color,
+  state,
+  createConsoleRecordPresentation = createDefaultConsoleRecordPresentation,
+  strategyLogMarkers,
+} = {}) {
   const {
     timestamp,
     level,
@@ -843,6 +862,7 @@ function writeConsoleTransportEntry({ entry, output, color, state, createConsole
     level,
     method,
     data,
+    strategyLogMarkers,
   })) {
     return
   }
@@ -854,12 +874,14 @@ function writeConsoleTransportEntry({ entry, output, color, state, createConsole
     method,
     summary: presentation.summary,
     strategyId: data?.strategyId,
+    strategyLogMarkers,
   })
 }
 
 export function createHarvesterConsoleTransport({
   output = process.stdout,
   createConsoleRecordPresentation = createDefaultConsoleRecordPresentation,
+  strategyLogMarkers = {},
   color = process.env.NO_COLOR === undefined && (
     process.env.COINZILLA_LOG_COLOR === "1" || Boolean(output.isTTY)
   ),
@@ -878,6 +900,7 @@ export function createHarvesterConsoleTransport({
       color,
       state,
       createConsoleRecordPresentation,
+      strategyLogMarkers,
     }),
     close: () => flushSuppressedConsoleRecords({
       output,

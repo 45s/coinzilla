@@ -7,6 +7,13 @@ export const scenario = makeUnknownSellOutcomeScenario({
   testTitle: "RS-007-002 executes its SELL submission failure contract through HSR",
   expected: {
     "submissionIntentPersistenceFailed": true,
+    "submissionIntentFailureClass": "PERSISTENCE",
+    "submissionIntentRetrySafe": true,
+    "submissionIntentAppendAttemptCount": 1,
+    "submissionIntentRetryCount": 0,
+    "submissionFailureReasonHasHumanReadablePrefix": true,
+    "submissionFailureReasonIncludesFailureDetail": true,
+    "submissionFailureReasonValid": true,
     "submissionRejected": true,
     "submittedOrderCount": 0,
     "stopFactAppended": true,

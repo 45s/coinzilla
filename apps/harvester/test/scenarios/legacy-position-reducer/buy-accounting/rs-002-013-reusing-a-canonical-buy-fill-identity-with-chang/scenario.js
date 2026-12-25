@@ -1,6 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting.scenario.test.js"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting.scenario.test.js"
 
 export const scenario = makeBuyCase({
     id: "RS-002-013",
@@ -92,6 +92,6 @@ export const scenario = makeBuyCase({
     ],
     rules: ["RS_CANONICAL_FILL_EXACT_ONCE"],
     invariants: ["RS_EXACT_ONCE", "RS_CONFLICT_REJECTION"],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-013-reusing-a-canonical-buy-fill-identity-with-chang/execution.test.js",
+      caseTestFile: "apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting/rs-002-013-reusing-a-canonical-buy-fill-identity-with-chang/execution.test.js",
     caseTestTitle: "RS-002-013 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })

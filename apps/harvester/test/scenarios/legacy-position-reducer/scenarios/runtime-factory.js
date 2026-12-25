@@ -13,7 +13,7 @@ import {
 import tokenSpecifications from "../../../../token-specification.json" with { type: "json" }
 
 export const RUNTIME_FIXTURE = Object.freeze({
-  name: "Validated Recovery Seller runtime scenario fixture",
+  name: "Validated LPR runtime scenario fixture",
   inputSchema: Object.freeze({
     type: "object",
     required: [
@@ -158,7 +158,7 @@ properties: Object.freeze({
       }),
       rejectStrategyId: Object.freeze({
         type: "string",
-        enum: ["NONE", "CG_coinGrabber", "RS_recoverySeller"],
+        enum: ["NONE", "CG_coinGrabber", "legacy-position-reducer"],
       }),
       dynamicPriceBoundsEnabled: Object.freeze({
         type: "boolean",
@@ -247,8 +247,8 @@ export const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
 })
 
 export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
-  "Scenario infrastructure uses a run-local simulated broker and in-memory operational store; it does not prove durable production account or STOP state.",
-  "SELL intent/reservation/outcome failures, ambiguous broker placement, terminal-reconciliation persistence failure, STOP persistence failures and BUY-only STOP admission are covered; remaining infrastructure acceptance includes runner-specific retry/idempotency.",
+  "The remaining infrastructure limitations: the scenario uses a run-local simulated broker and in-memory operational store; it does not prove durable production account or STOP state.",
+  "SELL intent/reservation/outcome failures, ambiguous broker placement, terminal-reconciliation persistence failure, STOP persistence failures, deterministic ownership validation, one-attempt/no-retry intent failure and BUY-only STOP admission are covered; real filesystem-backed durability and cross-process replay remain outside this isolated HSR fixture.",
 ])
 
 

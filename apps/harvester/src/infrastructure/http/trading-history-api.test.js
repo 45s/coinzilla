@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { EventBus } from "@coinzilla/event-bus"
-import { startTradingHistoryApi } from "./start-trading-history-api.js"
+import { startTradingHistoryApi } from "../../bootstrap/trading-history/start-trading-history-api.js"
 
 async function loadApi() {
   return import("./trading-history-api.js").catch(() => null)

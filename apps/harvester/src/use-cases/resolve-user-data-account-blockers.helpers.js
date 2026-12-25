@@ -4,6 +4,7 @@ import {
   LOCAL_OPERATOR_ID_PATTERN,
 } from "../application/operator/local-operator-identity-policy.js"
 
+import { createAccountBlockerResolutionError, ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES } from "./errors/account-blocker-resolution-error.js"
 const isText = (value) => typeof value === "string" && value.trim() === value && value.length > 0
 
 export function canonicalizeAccountResolutionEvidence(value) {
@@ -82,7 +83,8 @@ function validateAuditSource(audit) {
       audit?.scope !== "ACCOUNT" ||
       audit?.source !== "AUTHORITATIVE_ACCOUNT_RECONCILIATION" ||
       audit?.allConfiguredMarketsAudited !== true) {
-    throw new Error("Account-wide reconciliation source or scope is invalid")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.RECONCILIATION_SCOPE_INVALID,
+message: "Account-wide reconciliation source or scope is invalid" })
   }
 }
 
@@ -96,7 +98,8 @@ function validateAuditCompleteness(audit) {
       audit?.fillsReconciled !== true ||
       audit?.balancesReconciled !== true ||
       audit?.accountingConsistent !== true) {
-    throw new Error("Account-wide reconciliation is incomplete")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.RECONCILIATION_INCOMPLETE,
+message: "Account-wide reconciliation is incomplete" })
   }
 }
 
@@ -105,7 +108,8 @@ function validateAuditZeroDiscrepancies(audit) {
       audit?.unresolvedOwnedFills !== 0 ||
       audit?.unresolvedExternalOrders !== 0 ||
       audit?.balanceDiscrepancies !== 0) {
-    throw new Error("Account-wide reconciliation did not prove zero discrepancies")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.RECONCILIATION_DISCREPANCIES,
+message: "Account-wide reconciliation did not prove zero discrepancies" })
   }
 }
 
@@ -120,7 +124,8 @@ function validateAuditMarkets({ audit, configuredMarkets }) {
       audit.auditedMarkets.some((symbol) => !validMarket(symbol)) ||
       new Set(audit.auditedMarkets).size !== audit.auditedMarkets.length ||
       [...audit.auditedMarkets].sort().join("|") !== [...configuredMarkets].sort().join("|")) {
-    throw new Error("Account-wide audit did not cover the exact configured market universe")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.AUDIT_MARKET_COVERAGE_MISMATCH,
+message: "Account-wide audit did not cover the exact configured market universe" })
   }
 }
 
@@ -133,7 +138,8 @@ function validateAuditBlockers({ audit, blockerIds }) {
       new Set(origins.map(({ blockerId }) => blockerId)).size !== blockerIds.length ||
       [...origins.map(({ blockerId }) => blockerId)].sort().join("|") !== [...blockerIds].sort().join("|") ||
       origins.some(({ producer }) => producer !== "USER_DATA_EVENT_HANDLER")) {
-    throw new Error("Account-wide audit must cover exactly the original user-data ACCOUNT blocker action set")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.AUDIT_BLOCKER_SET_MISMATCH,
+message: "Account-wide audit must cover exactly the original user-data ACCOUNT blocker action set" })
   }
 }
 
@@ -163,7 +169,8 @@ export function validateAccountResolutionAudit({
       !isText(audit.reconciliationId) ||
       !isText(audit.capturedAt) ||
       !Number.isFinite(Date.parse(audit.capturedAt))) {
-    throw new Error("Account-wide audit is missing authenticated operator, action, reason, blocker-set, or capture identity")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.AUDIT_OPERATOR_EVIDENCE_MISSING,
+message: "Account-wide audit is missing authenticated operator, action, reason, blocker-set, or capture identity" })
   }
 }
 
@@ -194,11 +201,9 @@ export function getActiveAccountResolutionBlockers(projection) {
   const blockers = (projection.stickySafetyBlockers ?? [])
     .filter(({ scope }) => scope === "ACCOUNT")
     .map((blocker) => ({ ...blocker }))
-  if (blockers.some(({ producer, reason }) =>
-    producer !== "USER_DATA_EVENT_HANDLER" ||
-    reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"
-  )) {
-    throw new Error("An active ACCOUNT blocker has no verified user-data producer provenance or belongs to Recovery Seller STOP")
+  if (blockers.some(({ producer }) => producer !== "USER_DATA_EVENT_HANDLER")) {
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.ACTIVE_BLOCKER_PROVENANCE_MISSING,
+message: "An active ACCOUNT blocker has no verified user-data producer provenance" })
   }
   return blockers
 }
@@ -213,7 +218,8 @@ function validateActionBlockerSet(first) {
     new Set(blockerIds).size === blockerIds.length &&
     [...blockerIds].sort().join("|") === blockerIds.join("|")
   if (!canonicalBlockers) {
-    throw new Error("Operator action ID was already used with a different blocker set")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.ACTION_ID_REUSED_BLOCKER_SET,
+message: "Operator action ID was already used with a different blocker set" })
   }
 }
 
@@ -224,7 +230,8 @@ function validateActionIdentity({ first, operatorId, actionId }) {
     first.actionId === actionId &&
     first.resolvedBy === expectedResolvedBy
   if (!validIdentity) {
-    throw new Error("Operator action ID was already used with a different operator identity")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.ACTION_ID_REUSED_OPERATOR,
+message: "Operator action ID was already used with a different operator identity" })
   }
 }
 
@@ -233,7 +240,8 @@ function validateActionReasonAndEvidence({ first, resolutionReason }) {
     first.resolutionReason === resolutionReason &&
     /^[a-f0-9]{64}$/.test(first.evidenceDigest ?? "")
   if (!validAction) {
-    throw new Error("Operator action ID was already used with a different reason or evidence")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.ACTION_ID_REUSED_REASON_EVIDENCE,
+message: "Operator action ID was already used with a different reason or evidence" })
   }
 }
 
@@ -263,7 +271,8 @@ function validateActionFactConsistency({ actionFacts, first }) {
     const sameBlockers = Array.isArray(data.actionBlockerIds) &&
       data.actionBlockerIds.join("|") === first.actionBlockerIds.join("|")
     if (!sameIdentity || !sameAction || !sameBlockers) {
-      throw new Error("Durable facts for one operator action contain contradictory action metadata")
+      throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.CONTRADICTORY_ACTION_METADATA,
+message: "Durable facts for one operator action contain contradictory action metadata" })
     }
   }
 }
@@ -291,7 +300,8 @@ function getRaisedAccountBlockersByIds({ records, blockerIds }) {
     if (!raised ||
         raised.scope !== "ACCOUNT" ||
         raised.producer !== "USER_DATA_EVENT_HANDLER") {
-      throw new Error("Operator action target contains a missing or non-user-data ACCOUNT blocker")
+      throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.ACTION_TARGET_INVALID_BLOCKER,
+message: "Operator action target contains a missing or non-user-data ACCOUNT blocker" })
     }
     return {
       blockerId,
@@ -315,13 +325,15 @@ function rejectLegacyActionIdReuse({ resolvedFacts, actionId }) {
     record.data.actionId === undefined
   )
   if (legacyActionFact) {
-    throw new Error("Operator action ID exists in legacy resolution history without replay-safe metadata; use a new action ID")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.LEGACY_ACTION_METADATA_UNSAFE,
+message: "Operator action ID exists in legacy resolution history without replay-safe metadata; use a new action ID" })
   }
 }
 
 function createNewActionTargets(activeBlockers) {
   if (activeBlockers.length === 0) {
-    throw new Error("No active ACCOUNT safety blockers exist")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS,
+message: "No active ACCOUNT safety blockers exist" })
   }
   const blockers = sortBlockersById(activeBlockers)
   return {
@@ -335,7 +347,8 @@ function createNewActionTargets(activeBlockers) {
 
 function validateActiveBlockersWithinAction({ activeBlockers, blockerIdSet }) {
   if (activeBlockers.some(({ blockerId }) => !blockerIdSet.has(blockerId))) {
-    throw new Error("New active ACCOUNT blockers are outside the original operator action target set")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NEW_BLOCKERS_OUTSIDE_TARGET,
+message: "New active ACCOUNT blockers are outside the original operator action target set" })
   }
 }
 
@@ -353,7 +366,8 @@ function getBlockersToResolve({
     const existingResolution = resolvedByBlocker.get(blocker.blockerId)
     const activeBlocker = activeByBlocker.get(blocker.blockerId)
     if (activeBlocker && existingResolution) {
-      throw new Error("An ACCOUNT blocker is active despite an existing durable resolution fact")
+      throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.BLOCKER_ACTIVE_AFTER_RESOLUTION,
+message: "An ACCOUNT blocker is active despite an existing durable resolution fact" })
     }
     if (activeBlocker) {
       blockersToResolve.push(activeBlocker)
@@ -362,7 +376,8 @@ function getBlockersToResolve({
     if (!existingResolution ||
         existingResolution.data.actionId !== actionId ||
         existingResolution.data.evidenceDigest !== evidenceDigest) {
-      throw new Error("An original action target is neither active nor durably resolved by that same action")
+      throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.TARGET_NOT_RESOLVED,
+message: "An original action target is neither active nor durably resolved by that same action" })
     }
   }
   return blockersToResolve
@@ -386,7 +401,8 @@ function validateNoConcurrentOtherAccountResolution({
     !blockerIdSet.has(fact.data.blockerId)
   )
   if (laterOtherAction) {
-    throw new Error("Another ACCOUNT blocker changed after the original operator action; a new action is required")
+    throw createAccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.BLOCKER_SET_CHANGED,
+message: "Another ACCOUNT blocker changed after the original operator action; a new action is required" })
   }
 }
 

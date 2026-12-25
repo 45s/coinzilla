@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   createConservativeEngineEvaluationContext,
   createConservativeEngineMarketEventContext,
@@ -47,7 +48,7 @@ function createEvaluatorFixture() {
   }
   const dependencies = {
     logger: {},
-    recoverySellerLogger: {},
+    legacyPositionReducerLogger: {},
     canTrade: () => true,
     isStopping: () => false,
     isMarketPriceFresh: () => true,
@@ -238,7 +239,7 @@ nodeTest("creates the canonical LPR authorizer and maps historical dependencies 
   })
 
   assert.equal(typeof canonical, "function", "Canonical LPR routes must create the account-wide authorizer.")
-  assert.equal(typeof historical, "function", "Historical Recovery Seller dependencies must map at the explicit compatibility boundary.")
+  assert.equal(typeof historical, "function", "LPR dependencies must use canonical names at the runtime composition boundary.")
   assert.equal(received[0].legacyPositionReducerPairs.ADAUSDT.enabled, true)
   assert.equal(received[1].legacyPositionReducerPairs.ADAUSDT.enabled, true)
   assert.equal(received[1].legacyPositionReducerStopWorkflow, stopWorkflow)
@@ -252,6 +253,7 @@ nodeTest("fails closed when configured LPR markets lack the public action-author
       dependencies: { legacyPositionReducerPairs: { ADAUSDT: { enabled: true } } },
     }),
     /Shared bootstrap must inject the public Legacy Position Reducer action-authorizer factory/,
+    "LPR action authorization must fail closed when shared bootstrap omits its public factory.",
   )
 })
 
@@ -262,5 +264,327 @@ nodeTest("fails closed when shared bootstrap does not inject the public strategy
   assert.throws(
     () => createConservativeEngineEvaluationContext({ context }),
     /Shared bootstrap must inject the public strategy transition evaluator/,
+    "Conservative evaluation must fail closed when shared bootstrap omits the public transition evaluator.",
   )
 })
+
+function createLegacyPositionReducerRecoveryOwnership({
+  strategyId = StrategyId.LEGACY_POSITION_REDUCER,
+} = {}) {
+  return {
+    strategyId,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+  }
+}
+
+function createLegacyPositionReducerRecoveryOrder({ status } = {}) {
+  return {
+    clientOrderId: "lpr-recovery-sell-1",
+    market: {
+      id: "ada-market",
+      symbol: "ADAUSDT",
+    },
+    side: "SELL",
+    status,
+  }
+}
+
+function createLegacyPositionReducerRecoveryRegistry({ order, ownership } = {}) {
+  const registry = {
+    getActiveOrders: () => [order],
+    getOwnership: () => ownership,
+    applyUpdate: () => ({
+      registry,
+      unknown: false,
+      stale: false,
+    }),
+  }
+  return registry
+}
+
+function createLegacyPositionReducerRecoveryContext({ state, calls } = {}) {
+  return {
+    state,
+    dependencies: {
+      broker: {},
+      logger: {},
+      completeRecoveryCycle: async () => {
+        throw new Error("Conservative cycle completion must not run for LPR orders")
+      },
+      eventPublisher: {},
+    },
+    publishOrderCancelFailed: (input) => calls.cancellationFailures.push(input),
+    reconcileTerminalOrderFills: async (input) => {
+      calls.terminalReconciliations.push(input)
+      return { ok: true }
+    },
+    pause: async (input) => calls.pauses.push(input),
+    pairs: {
+      ADAUSDT: { enabled: true },
+    },
+  }
+}
+
+function createLegacyPositionReducerRecoveryCancellationFixture({
+  status,
+  strategyId,
+  includeOwnership = true,
+} = {}) {
+  const ownership = includeOwnership
+    ? createLegacyPositionReducerRecoveryOwnership({ strategyId })
+    : undefined
+  const order = createLegacyPositionReducerRecoveryOrder({ status })
+  const state = {
+    registry: createLegacyPositionReducerRecoveryRegistry({
+      order,
+      ownership,
+    }),
+  }
+  const calls = {
+    terminalReconciliations: [],
+    cancellationFailures: [],
+    pauses: [],
+  }
+  const context = createLegacyPositionReducerRecoveryContext({
+    state,
+    calls,
+  })
+
+  createConservativeEngineRecoverySubmissionContext({ context })
+  return {
+    context,
+    order,
+    state,
+    calls,
+  }
+}
+
+nodeTest("does not complete a Conservative recovery cycle for an LPR FILLED recovery SELL", async () => {
+  const { context, order, state, calls } =
+    createLegacyPositionReducerRecoveryCancellationFixture({ status: "FILLED" })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.canceled, 1)
+  assert.equal(calls.terminalReconciliations.length, 1)
+  assert.equal(state.completedOrderTransitions.has(order.clientOrderId), true)
+  assert.equal(calls.cancellationFailures[0].outcome, "ALREADY_FILLED")
+})
+
+nodeTest("does not mark an LPR PENDING recovery SELL in the Conservative replacement workflow", async () => {
+  const { context, order, state } =
+    createLegacyPositionReducerRecoveryCancellationFixture({ status: "PENDING" })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.equal(result.data.reason, "RECOVERY_SELL_PENDING_ACKNOWLEDGEMENT")
+  assert.equal(state.completedOrderTransitions, undefined)
+  assert.equal(order.status, "PENDING")
+})
+
+function createConservativeRecoverySellCancellationFixture({ status } = {}) {
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
+    cycleId: "conservative-cycle-1",
+  }
+  const order = createLegacyPositionReducerRecoveryOrder({ status })
+  const state = {
+    registry: createLegacyPositionReducerRecoveryRegistry({
+      order,
+      ownership,
+    }),
+  }
+  const calls = {
+    terminalReconciliations: [],
+    cancellationFailures: [],
+    pauses: [],
+  }
+  const context = createLegacyPositionReducerRecoveryContext({
+    state,
+    calls,
+  })
+
+  createConservativeEngineRecoverySubmissionContext({ context })
+  return {
+    context,
+    order,
+    state,
+    calls,
+  }
+}
+
+nodeTest("marks a Conservative PENDING recovery SELL for replacement", async () => {
+  const { context, state } =
+    createConservativeRecoverySellCancellationFixture({ status: "PENDING" })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
+    cycleId: "conservative-cycle-1",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.equal(state.replacementIntents.has("ADAUSDT"), true)
+})
+
+
+nodeTest("marks a pending Conservative recovery SELL through its explicit ownership adapter", async () => {
+  const { context, state } =
+    createLegacyPositionReducerRecoveryCancellationFixture({
+      status: "PENDING",
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+  })
+
+  assert.equal(result.ok, true, "A pending Conservative-owned recovery SELL must remain a successful deferred reconciliation.")
+  assert.equal(result.data.deferred, true, "A pending acknowledgement must defer cancellation rather than mutate the order.")
+  assert.equal(
+    state.replacementIntents.has("ADAUSDT"),
+    true,
+    "The Conservative adapter must retain its replacement intent while the broker acknowledgement is pending.",
+  )
+})
+
+nodeTest("does not complete an LPR recovery SELL when the default Conservative ownership scope is requested", async () => {
+  const { context, state } =
+    createLegacyPositionReducerRecoveryCancellationFixture({
+      status: "PENDING",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+  })
+
+  assert.equal(result.ok, true, "A Recovery SELL outside the default Conservative scope must be ignored safely.")
+  assert.equal(result.data.canceled, 0, "The default Conservative cancellation adapter must not select an LPR-owned order.")
+  assert.equal(
+    state.replacementIntents,
+    undefined,
+    "An LPR-owned pending SELL must not create a Conservative replacement intent.",
+  )
+})
+
+nodeTest("completes a Conservative FILLED recovery SELL through the Conservative-owned completion adapter", async () => {
+  const { context, order, state } =
+    createLegacyPositionReducerRecoveryCancellationFixture({
+      status: "FILLED",
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+  const completedEvents = []
+  let completionInput
+  context.dependencies.completeRecoveryCycle = async (input) => {
+    completionInput = input
+    return {
+      ok: true,
+      data: {
+        eligible: true,
+        freeQuantity: "0",
+        realizedNetProfit: "1",
+      },
+    }
+  }
+  context.dependencies.eventPublisher = {
+    publish: (event) => completedEvents.push(event),
+  }
+  context.assertReconciledSellExecution = () => ({ ok: true })
+  context.pairs.ADAUSDT.keepQuantity = "0"
+  context.pairs.ADAUSDT.minProfit = "0.1"
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+  })
+
+  assert.equal(result.ok, true, "A fully reconciled Conservative recovery SELL must complete through its owning adapter.")
+  assert.equal(completionInput.sellOrder, order, "The Conservative completion use case must receive the exact FILLED order.")
+  assert.equal(completedEvents.length, 1, "A completed Conservative recovery cycle must publish one completion event.")
+  assert.equal(
+    state.trailingBuy.get("ADAUSDT"),
+    true,
+    "A completed Conservative recovery cycle must restore the trailing-BUY lifecycle state.",
+  )
+})
+
+
+nodeTest("defaults missing Legacy Position Reducer market configuration to an empty set", () => {
+  const { context } = createEvaluatorFixture()
+  const dependencies = {
+    createLegacyPositionReducerActionAuthorizer: () => () => ({ ok: true }),
+    legacyPositionReducerPairs: undefined,
+  }
+
+  const result = createEngineLegacyPositionReducerActionAuthorizer({
+    context,
+    dependencies,
+  })
+
+  assert.equal(
+    result,
+    undefined,
+    "Missing LPR market configuration must resolve to an empty set and omit the optional authorizer.",
+  )
+})
+
+nodeTest("defaults missing Aggressive market configuration to an empty set", () => {
+  const { context, dependencies } = createEvaluatorFixture()
+  dependencies.aggressivePairs = undefined
+
+  const evaluatorDependencies = createLatestTransitionEvaluatorDependencies({
+    context,
+    dependencies,
+  })
+
+  assert.deepEqual(
+    evaluatorDependencies.aggressivePairs,
+    {},
+    "The shared evaluator must receive an empty Aggressive market map when none is configured.",
+  )
+})
+
+nodeTest("ignores active recovery SELL orders that have no strategy ownership", async () => {
+  const { context } = createLegacyPositionReducerRecoveryCancellationFixture({
+    status: "PENDING",
+    includeOwnership: false,
+  })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+  })
+
+  assert.equal(result.ok, true, "Unowned active recovery SELLs must not make the Conservative cancellation workflow fail.")
+  assert.equal(result.data.canceled, 0, "The strategy-scoped cancellation query must exclude orders without explicit ownership.")
+  assert.equal(result.data.deferred, undefined, "An unowned PENDING order must not create a Conservative deferral.")
+})
+
+
+

@@ -8,7 +8,7 @@ created: 2026-11-24
 
 # Legacy Position Reducer (LPR) domain scenario testing playbook
 
-**Identity compatibility:** DSR and all user-facing strategy metadata use `Legacy Position Reducer` / `LPR` with strategy ID `legacy-position-reducer`. The canonical scenario source directory is `test/scenarios/legacy-position-reducer/`, and existing `RS-...` scenario IDs and previously published `recovery-seller.*` executor IDs remain stable as historical references; new executors use the canonical `legacy-position-reducer.*` prefix.
+**Identity compatibility:** LPR / Legacy Position Reducer is the only strategy identity. **Recovery Seller** is a deprecated historical name for LPR, never a separate strategy; **recovery SELL** is the `RECOVERY_SELL` order purpose and ownership must still identify the actual producing strategy. DSR and all user-facing strategy metadata use `Legacy Position Reducer` / `LPR` with strategy ID `legacy-position-reducer`. HSR executions must pass the canonical strategy ID even when loading a historical scenario. The canonical scenario source directory is `test/scenarios/legacy-position-reducer/`; current runtime family metadata is `LPR-RUNTIME`. Existing `RS-...` / `RS-RUNTIME-...` scenario IDs, legacy `rs-runtime-*` folder names, historical `RS` / `RS_recoverySeller` HSR strategy-input aliases and `RS_*` coverage/configuration identifiers, previously published `recovery-seller.*` executor IDs, and old `recoverySeller*` module exports remain bounded compatibility references only. HSR normalizes the historical strategy inputs to canonical LPR before dispatch; new scenarios pass `legacy-position-reducer` directly. The old registry and application-runner exports resolve directly to the canonical LPR registry/runner; new code must use `legacyPositionReducer*` exports. They never identify a separate strategy. Their HSR execution metadata and order ownership must still use canonical LPR identity. New scenarios and executors use the canonical `LPR-...` / `legacy-position-reducer.*` identifiers.
 
 **Scenario-suite PR provenance:** [PR #1823](https://github.com/45s/coinzilla/pull/1823) was closed unmerged after its scenario-suite content was transferred into [merged PR #1852](https://github.com/45s/coinzilla/pull/1852), merge commit `ef5f5e25b0994f244eb6b29b62f5d48235df4544`. Any later references below to the #1823 working tree or its open-review state are historical checkpoints, not current PR status. The merged suite remains PARTIAL by family; no scenario is promoted to VERIFIED by PR merge or CI alone.
 
@@ -19,6 +19,10 @@ created: 2026-11-24
 ## Scenario ownership and runner boundary
 
 Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../test/scenarios/README.md). LPR definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineLegacyPositionReducerScenario`, a second factory, or a second LPR catalogue. The canonical LPR registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The LPR executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
+
+## HSR versus DSR execution eligibility
+
+The shared HSR acceptance suite runs production-runtime contracts only: the canonical `LPR-RUNTIME` family, the historical `RS-001` authorization/custody family that has an approved HSR executor, the `RS-005-016` full BUY-to-recovery-SELL-to-next-BUY production cycle, and registered Conservative production scenarios. DSR-only application/domain families (including policy/accounting scenarios whose executor returns a domain result rather than a production-runtime result) remain DSR coverage and must not be forced through HSR. Every new HSR scenario must have an executor that starts or exercises the actual production runtime and returns independent business assertions; a DSR executor is not an HSR substitute.
 
 ## Runtime diagnostic visibility
 
@@ -145,7 +149,11 @@ Behavioral runtime scenarios MUST use deterministic, test-owned strategy fixture
 - `RS-RUNTIME-ADA-PRODUCTION-CONFIG-SELL-001`
 - `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`
 
-Scenario inputs read strategy-policy values from the test-owned fixtures in `scenarios/runtime-factory.js` and token precision from `token-specification.json`. Expected BUY commissions, net recovery quantities, legacy slices, and SELL quantities are derived from those fixture inputs at runtime. Changing an operator's `sellQuantity`, `orderQuantity`, investment, legacy basis, fees, or configured market list must not require changes to these behavioral scenarios.
+- `RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001`
+- `RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001`
+
+The P0 intent-persistence HSR case injects a transient `DURABLE_FACTS_APPEND_FAILED` explicitly marked `retrySafe: true`. The LPR submitter must still stop before SELL-cycle reservation and broker placement, latch the run-local account STOP, and expose a `REASON: ` explanation containing the actual persistence failure. Its oracle proves exactly one intent append attempt, zero automatic retries, zero broker calls, no SELL reservation, durable STOP evidence, BUY admission blocked, and the independent recovery SELL gate available after STOP acknowledgement. A separate unit/integration regression injects a native `TypeError` from the append boundary and proves it remains **PERSISTENCE**, preserves the original error as `cause`, and is never classified by `instanceof TypeError`. This is production-application behavior evidence using a run-local simulated store; it does not claim filesystem durability or cross-process replay acceptance.
+The paired P0 ownership-validation case injects a valid-but-wrong Conservative strategy identity into an LPR recovery SELL. It proves that the canonical Conservative validator rejects the foreign LPR cycle identity before any durable intent append, reservation or broker call; the rejection is classified as deterministic validation, is attempted once without retry, and latches STOP with a human-readable `REASON: ` containing the ownership defect.Scenario inputs read strategy-policy values from the test-owned fixtures in `scenarios/runtime-factory.js` and token precision from `token-specification.json`. Expected BUY commissions, net recovery quantities, legacy slices, and SELL quantities are derived from those fixture inputs at runtime. Changing an operator's `sellQuantity`, `orderQuantity`, investment, legacy basis, fees, or configured market list must not require changes to these behavioral scenarios.
 
 The production runtime scenarios derive expected BUY limit prices from the fixture price step and market tick, and derive expected SELL profitability floors from recovery cost, historical legacy basis, fixture minimum profit, quote fees, eligible legacy quantity and market tick. They assert those independently calculated prices alongside fixture-derived quantities and canonical BUY commission facts, one SELL submission from the confirmed BUY-fill event, durable intent/outcome identity, registered Position/cycle ownership, no STOP, and no duplicate/repricing after a later market tick. The independent RS-005-016 simple-cycle financial oracle separately verifies the combined recovery/legacy profitability floor and the production planner's rounded resting SELL price.
 
@@ -153,7 +161,7 @@ A single generic configuration-contract test may import the actual operator map.
 
 Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a claim that the fixture is a live exchange-info snapshot. All cases use the production-Harvester execution contract and `startHarvester()`; no real exchange broker or account is contacted.
 
-These cases remain PARTIAL while the wider family and durable production-state acceptance requirements remain incomplete. A passing case or CI run does not mark the whole RS-005/RS-RUNTIME family VERIFIED.
+These cases remain PARTIAL while the wider family and durable production-state acceptance requirements remain incomplete. A passing case or CI run does not mark the whole RS-005/LPR-RUNTIME family VERIFIED.
 
 ## 3. Repository map: current files and planned files
 
@@ -3177,3 +3185,5 @@ The canonical [LPR domain specification](./legacy-position-reducer-domain-specif
 - Recovery loss remains a veto even when legacy proceeds make the combined cycle profitable.
 
 Older cross-subsidy examples in this playbook are historical evidence of the superseded policy, not current acceptance criteria. Current scenario oracles must use the updated contract above.
+
+The shared HSR acceptance suite explicitly executes the production LPR runtime family, the complete LPR BUY-to-SELL lifecycle (`RS-005-016`), the unknown broker outcome/no-blind-retry case (`RS-007-001`), the Conservative recovery SELL full cycle (`CON-SELL-002`), and the Aggressive shared submission-ownership case (`GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001`). The Conservative and Aggressive registrations are selected by their strategy keys, not by conflating their strategy IDs with the historical shared Coin Grabber ID.

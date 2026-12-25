@@ -1,3 +1,5 @@
+export { ConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./use-cases/order-submission-lifecycle-error.js"
+export { ConservativeStrategyError, CONSERVATIVE_STRATEGY_ERROR_CODES } from "./domain/strategy-error.js"
 // Public API for the Conservative Coin Grabber bounded context.
 export { RecoveryLedger } from "./domain/recovery-ledger.js"
 export { conservativeStrategyPolicy } from "./domain/strategy-policy.js"
@@ -33,3 +35,7 @@ export {
   validateConservativeRecoveryCycleCompletedFact,
   validateConservativeRecoveryCycleNotCompletedFact,
 } from "./infrastructure/validate-recovery-cycle-facts.js"
+
+export { createConservativeOperationalStateProjector } from "./infrastructure/project-operational-state.js"
+export { validateConservativeConfiguration, selectConservativePairsForTradingMode } from "./infrastructure/validate-config.js"
+export { completeConservativeFilledRecoverySell, markConservativeRecoverySellPending } from "./use-cases/complete-filled-recovery-sell.js"

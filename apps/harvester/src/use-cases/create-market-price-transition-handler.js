@@ -1,5 +1,4 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createMarketPrice } from "../domain/market-price.js"
 
 function createMarketPriceRefreshTimeoutError({ symbol, timeoutMs } = {}) {
@@ -292,12 +291,37 @@ function invalidateSafeShutdownMarkerForAcceptedPrice({ state, symbol } = {}) {
   })
 }
 
+function shouldReplaceTrailingBuy({
+  state,
+  symbol,
+  market,
+  activeBuy,
+  isTrailingBuyOrder,
+} = {}) {
+  if (!activeBuy) {
+    return false
+  }
+  const ownership = state.registry.getOwnership?.({
+    clientOrderId: activeBuy.clientOrderId,
+    brokerOrderId: activeBuy.brokerOrderId,
+    marketId: market.id,
+  })
+  return isTrailingBuyOrder?.({
+    order: activeBuy,
+    ownership,
+    market,
+  }) === true &&
+    state.trailingBuy.get(symbol) === true &&
+    !state.operatorPausedMarkets.has(symbol)
+}
+
 /** Dispatch an accepted price through the existing trailing or evaluation workflow. */
 function dispatchAcceptedMarketPriceTransition({
   state,
   logger,
   canTrade,
   maybeReplaceTrailingBuy,
+  isTrailingBuyOrder,
   evaluateLatestTransition,
   transition,
 } = {}) {
@@ -331,19 +355,13 @@ function dispatchAcceptedMarketPriceTransition({
   const activeBuy = state.registry.getActiveOrders({
     marketId: metadata.market.id,
   }).find((order) => order.side === "BUY")
-  // Trailing-BUY repricing is a Coin Grabber workflow; RS owns a separate BUY evaluator.
-  const activeBuyOwnership = activeBuy
-    ? state.registry.getOwnership?.({
-      clientOrderId: activeBuy.clientOrderId,
-      brokerOrderId: activeBuy.brokerOrderId,
-      marketId: metadata.market.id,
-    })
-    : undefined
-  if (
-    activeBuyOwnership?.strategyId === StrategyId.COIN_GRABBER &&
-    state.trailingBuy.get(symbol) === true &&
-    !state.operatorPausedMarkets.has(symbol)
-  ) {
+  if (shouldReplaceTrailingBuy({
+    state,
+    symbol,
+    market: metadata.market,
+    activeBuy,
+    isTrailingBuyOrder,
+  })) {
     return maybeReplaceTrailingBuy({
       symbol,
       marketPrice: price,
@@ -363,6 +381,7 @@ export function createMarketPriceTransitionHandler({
   getRecoveryLedger,
   canTrade,
   maybeReplaceTrailingBuy,
+  isTrailingBuyOrder,
   evaluateLatestTransition,
   nextMarketPriceEventId,
   notifyFreshMarketPrice,
@@ -401,6 +420,7 @@ export function createMarketPriceTransitionHandler({
         logger,
         canTrade,
         maybeReplaceTrailingBuy,
+        isTrailingBuyOrder,
         evaluateLatestTransition,
         transition,
       })

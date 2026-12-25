@@ -1,3 +1,41 @@
+## Current-source DDD follow-up — [#2263](https://github.com/45s/coinzilla/issues/2263)
+
+**Status: IN PROGRESS — exact-head verification.** The current-source audit
+confirmed and fixed a strategy-ownership leak in
+`src/domain/recovery/recovered-account-balance-audit.js`: account-wide Portfolio
+aggregation now iterates all Position owners instead of enumerating selected
+strategy IDs. The regression covers Conservative, Aggressive and LPR Positions
+and asserts exact base/quote deltas. The same audit also moved application
+configuration validation, LPR STOP fact interpretation, and Conservative
+Recovery SELL cycle completion behind strategy-owned validators/capabilities;
+generic Operational State projection now delegates to strategy projectors
+composed at bootstrap. Architecture fitness tests cover strategy-neutral
+generic infrastructure and shared cancellation orchestration. Exact-head CI is
+still running; the audit remains open until all package, coverage, architecture,
+and repository-quality checks pass. No exchange operations are authorized or
+performed.
+
+### Confirmed findings and disposition
+
+| Finding | Evidence in the former boundary | Resolution and regression evidence |
+| --- | --- | --- |
+| Account-wide recovery audit enumerated a fixed set of strategy IDs | `src/domain/recovery/recovered-account-balance-audit.js` selected only known strategy IDs, so a newly declared strategy Position could be omitted from account-wide base/quote reconciliation. | The audit now aggregates every Position in the canonical Portfolio and resolves its canonical Market metadata. `recovered-account-balance-audit.strategy-neutrality.test.js` covers Conservative, Aggressive and LPR Positions and checks exact base/quote deltas. |
+| Generic configuration validation owned strategy-specific rules | The application config boundary contained validation decisions for concrete strategies. | Generic configuration loading/validation is in `src/infrastructure/config/`; each strategy exports its own validator from `src/strategies/<strategy>/infrastructure/validate-config.js`, composed by `src/shared/bootstrap/create-harvester-strategy-config-validators.js`. Configuration boundary and strategy config tests exercise the composed contract. |
+| Generic Operational State projection owned strategy fact/lifecycle interpretation | Generic projection and journal recovery contained concrete strategy-specific validation and ownership branches. | Generic Operational State projection continues to handle generic facts, including execution fills; public strategy projectors claim only facts with explicit durable ownership and add strategy-specific lifecycle state. Generic Journal recovery receives the LPR-owned SELL-order predicate through an injected public capability rather than importing strategy policy. Regression coverage includes generic fill projection, strategy-owned fact dispatch, journal replay ownership, legacy-ID compatibility and crash/restart composition. |
+| Generic STOP handling interpreted LPR-specific safety facts | Generic use-case/infrastructure code recognized LPR STOP producer/reason identifiers and interpreted their semantics. | STOP blocker interpretation is owned by `src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js` and its LPR use cases. The direct domain and workflow tests cover durable, ambiguous, absent and failed-read blocker cases. |
+| Shared Recovery SELL cancellation orchestration mutated Conservative lifecycle state | Shared cancellation code reached into Conservative pair/cycle state and performed strategy-specific completion/pending behavior. | `src/shared/application/create-recovery-sell-cancellation-workflow.js` now coordinates generic cancellation and read-only reconciliation through injected owner capabilities. Conservative completion/pending transitions live under `src/strategies/coin-grabber/conservative/use-cases/`; the architecture fitness test rejects Conservative state access from the shared coordinator. |
+| Generic roots could silently regain strategy-specific imports or policy | Layer-direction checks alone did not prohibit all concrete strategy identities and policies in otherwise legal generic layers. | `test/architecture/layer-dependency-direction.test.js` checks generic Domain, Application, use-case, shared Application and Infrastructure neutrality; `findStrategyBoundaryViolations` checks cross-strategy imports and public-entrypoint composition. No exception allowlist was added. |
+
+### Preserved architectural invariants
+
+- One account-wide Portfolio transaction/serialization owner remains authoritative; the remediation does not create per-strategy engines or parallel accounting queues.
+- Strategy-specific state and policy are supplied through public strategy entrypoints and explicit capabilities at bootstrap/composition boundaries.
+- Strategy IDs remain data at neutral boundaries; generic execution fills stay generic unless a registered projector can prove their durable strategy ownership. Historical persisted identifiers and compatibility behavior remain explicit and tested.
+- Exact-decimal accounting, order/Position/cycle ownership, journal durability ordering, idempotency, UNKNOWN handling, STOP behavior, shutdown/reconciliation and fail-closed checks remain protected by the existing and added regression suites.
+- Changes are confined to Harvester. No exchange calls or LIVE/TESTNET mutations were performed.
+
+---
+
 ## Focused DDD remediation — 2026-12-22 (issue #2243)
 
 The six-finding repository audit is being closed through owner-scoped changes rather than a cross-domain mega-PR:
@@ -1228,3 +1266,14 @@ The strategy safety-pause and submission-durability integration harnesses now in
 ## 2026-12-13 — strategy-local filename context
 
 Merged PR #2120 completed the strategy-isolated DDD source migration. A follow-up review found that several domain/bootstrap modules still repeated the owning strategy name in their basenames even though the parent strategy directory already supplies that context. Issue #2121 removes those redundant prefixes across Aggressive, Conservative and Legacy Position Reducer, updates direct tests/imports/critical-behavior paths, and extends the architecture regression from use-case folders to every strategy layer. This is a path-only cleanup: public identifiers, strategy IDs, persisted facts, scenario IDs and trading behavior remain unchanged.
+
+
+## 2026-12-25 — issue #2263 strategy ownership and recovery-cycle closeout
+
+The current strategy boundary is canonical: `StrategyId.LEGACY_POSITION_REDUCER` owns the LPR lifecycle, while `RECOVERY_SELL` is an order purpose rather than a strategy identity. Recovery SELL submission, durable intent, reservation, broker outcome, fill accounting, and terminal reconciliation remain within the LPR ownership boundary. Conservative and Aggressive submissions retain their own strategy identity and order ownership; they are not routed through LPR or relabeled as LPR orders.
+
+Failure contracts are represented by owner-specific structured errors with stable codes and preserved `cause` values. Operational State envelope/ownership corruption uses `OperationalStateIntegrityError`; Aggressive and Conservative strategy decisions use their respective strategy errors; submission lifecycle, account blocker, and strategy decision boundaries use their own application errors. Deterministic validation failures remain distinct from persistence failures, and an unknown broker outcome preserves the original client-order identity and reservation until reconciliation. Startup `TRADING_MODE` validation is asserted through `HarvesterAppConfigValidationError` with stable code `HARVESTER_APP_CONFIG_VALIDATION_FAILED` and path `TRADING_MODE`, rather than a brittle message regex. The STOP latch continues to block new BUY spending while permitting an independently eligible SELL after durable acknowledgement.
+
+The HSR acceptance matrix now requires the complete LPR production cycle and its failure paths, in addition to the Conservative recovery SELL cycle and Aggressive ownership scenario. `RS-RUNTIME-FULL-CYCLE-001` drives the production graph through initial BUY submission, BUY fill/accounting, recovery SELL submission, terminal SELL fill, and the durable `LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED` fact. Its terminal evidence checks canonical LPR strategy/purpose ownership, position/cycle identity, exact-once Portfolio fill accounting, and eligible terminal reconciliation. It is a deterministic HSR proof and does not claim a real-exchange or deployment-persistence smoke test.
+
+The six newly introduced critical error modules have direct constructor/factory tests and explicit critical-module coverage floors. Aggressive terminal SELL reconciliation also has direct failure-path coverage for both missing grid runtime state and missing inventory-basis ledger, with a stable strategy-owned error. The source/test inventory is updated in `critical-behaviors.json`; strategy ownership, source boundaries, scenario discovery, and strict changed-file ESLint remain enforced. Exact-head CI is the completion gate; no workflow is skipped or weakened.

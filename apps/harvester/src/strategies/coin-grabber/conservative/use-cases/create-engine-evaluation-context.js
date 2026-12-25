@@ -1,50 +1,108 @@
 import { normalizeStrategyId, StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { toResult } from "@coinzilla/utils"
 import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "../../../../shared/application/create-recovery-sell-cancellation-workflow.js"
+import {
+  completeConservativeFilledRecoverySell,
+  markConservativeRecoverySellPending,
+} from "./complete-filled-recovery-sell.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
 import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-workflow.js"
 
+function getOwnedActiveRecoverySellOrders({ state, marketId, strategyId } = {}) {
+  const expectedStrategyId = strategyId ?? StrategyId.COIN_GRABBER
+  return state.registry.getActiveOrders({ marketId }).filter((order) => {
+    const ownership = state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    return typeof ownership?.strategyId === "string" &&
+      normalizeStrategyId({ strategyId: ownership.strategyId }) ===
+        normalizeStrategyId({ strategyId: expectedStrategyId })
+  })
+}
+
+function completeFilledRecoverySellForStrategy({
+  context: cancellationContext,
+  order,
+  symbol,
+  strategyId,
+} = {}) {
+  if (
+    strategyId !== undefined &&
+    normalizeStrategyId({ strategyId }) !== StrategyId.COIN_GRABBER
+  ) {
+    return toResult({
+      data: {
+        filled: true,
+        canceled: false,
+        terminalReconciled: true,
+      },
+    })
+  }
+  return completeConservativeFilledRecoverySell({
+    context: cancellationContext,
+    order,
+    symbol,
+  })
+}
+
+function markPendingRecoverySellForStrategy({
+  context: cancellationContext,
+  symbol,
+  strategyId,
+} = {}) {
+  if (
+    strategyId !== undefined &&
+    normalizeStrategyId({ strategyId }) !== StrategyId.COIN_GRABBER
+  ) {
+    return undefined
+  }
+  return markConservativeRecoverySellPending({
+    context: cancellationContext,
+    symbol,
+  })
+}
+
+function createRecoverySellCancellationContext({ context, dependencies } = {}) {
+  return {
+    state: context.state,
+    broker: dependencies.broker,
+    logger: dependencies.logger,
+    ensureCancellationEligible: context.ensureCancellationEligible,
+    publishDurableIntent: context.publishDurableIntent,
+    cancelOrderWithOperationalState: context.cancelOrderWithOperationalState,
+    markCancellationUnknown: context.markCancellationUnknown,
+    markCancellationFailure: context.markCancellationFailure,
+    publishOrderCancelFailed: context.publishOrderCancelFailed,
+    publishOrderCancelled: context.publishOrderCancelled,
+    reconcileTerminalOrderFills: context.reconcileTerminalOrderFills,
+    reconcileOwnedOrderFills: (reconcileOptions = {}) => context.reconcileOwnedOrderFills?.(reconcileOptions),
+    assertReconciledSellExecution: context.assertReconciledSellExecution,
+    completeRecoveryCycle: dependencies.completeRecoveryCycle,
+    publishRecoveryCycleNotCompleted: context.publishRecoveryCycleNotCompleted,
+    pause: context.pause,
+    pairs: context.pairs,
+    eventPublisher: dependencies.eventPublisher,
+  }
+}
+
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   const workflow = createRecoverySellCancellationWorkflow({
-    getOwnedActiveOrders: ({ state, marketId, strategyId }) => {
-      const expectedStrategyId = strategyId ?? StrategyId.COIN_GRABBER
-      return state.registry.getActiveOrders({ marketId }).filter((order) => {
-        const ownership = state.registry.getOwnership({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: order.brokerOrderId,
-        })
-        return typeof ownership?.strategyId === "string" &&
-          normalizeStrategyId({ strategyId: ownership.strategyId }) ===
-            normalizeStrategyId({ strategyId: expectedStrategyId })
-      })
-    },
+    getOwnedActiveOrders: getOwnedActiveRecoverySellOrders,
     allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation,
     validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
+    completeFilledRecoverySell: completeFilledRecoverySellForStrategy,
+    markPendingRecoverySell: markPendingRecoverySellForStrategy,
   })
   return (options = {}) => workflow({
-    context: {
-      state: context.state,
-      broker: dependencies.broker,
-      logger: dependencies.logger,
-      ensureCancellationEligible: context.ensureCancellationEligible,
-      publishDurableIntent: context.publishDurableIntent,
-      cancelOrderWithOperationalState: context.cancelOrderWithOperationalState,
-      markCancellationUnknown: context.markCancellationUnknown,
-      markCancellationFailure: context.markCancellationFailure,
-      publishOrderCancelFailed: context.publishOrderCancelFailed,
-      publishOrderCancelled: context.publishOrderCancelled,
-      reconcileTerminalOrderFills: context.reconcileTerminalOrderFills,
-      reconcileOwnedOrderFills: (reconcileOptions = {}) => context.reconcileOwnedOrderFills?.(reconcileOptions),
-      assertReconciledSellExecution: context.assertReconciledSellExecution,
-      completeRecoveryCycle: dependencies.completeRecoveryCycle,
-      publishRecoveryCycleNotCompleted: context.publishRecoveryCycleNotCompleted,
-      pause: context.pause,
-      pairs: context.pairs,
-      eventPublisher: dependencies.eventPublisher,
-    },
+    context: createRecoverySellCancellationContext({
+      context,
+      dependencies,
+    }),
     ...options,
   })
 }
@@ -81,7 +139,7 @@ function createConservativeEngineRecoverySubmissionContext({ context } = {}) {
 }
 
 function createEngineLegacyPositionReducerActionAuthorizer({ context, dependencies } = {}) {
-  const legacyPositionReducerPairs = dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs
+  const legacyPositionReducerPairs = dependencies.legacyPositionReducerPairs ?? {}
   if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) {
     return undefined
   }
@@ -92,7 +150,7 @@ function createEngineLegacyPositionReducerActionAuthorizer({ context, dependenci
   return createAuthorizer({
     state: context.state,
     legacyPositionReducerPairs,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
     getPortfolio: dependencies.getPortfolio,
     getAccountSnapshot: dependencies.getAccountSnapshot,
     getAdditionalTrackedBaseQuantity: dependencies.getAdditionalTrackedBaseQuantity,
@@ -212,6 +270,8 @@ function createConservativeEngineMarketEventContext({ context, createMarketBookT
     getRecoveryLedger: dependencies.getRecoveryLedger,
     canTrade: dependencies.canTrade,
     maybeReplaceTrailingBuy: context.maybeReplaceTrailingBuy,
+    isTrailingBuyOrder: ({ ownership }) =>
+      ownership?.strategyId === StrategyId.COIN_GRABBER,
     evaluateLatestTransition: context.evaluateLatestTransition,
     nextMarketPriceEventId: context.nextMarketPriceEventId,
     notifyFreshMarketPrice: freshMarketPriceWaiter.notifyFreshMarketPrice,

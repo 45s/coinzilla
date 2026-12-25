@@ -19,6 +19,7 @@ export const scenario = makeSharedMarketVolatilityScenario({
   "pausedDecision": {
     "allowed": false,
     "reason": "MARKET_PAUSED",
+    "explanation": "REASON: BUY submission blocked because market BTCUSDT is paused; the strategy cannot place another order until the safety pause is cleared.",
     "details": {
       "symbol": "BTCUSDT"
     }

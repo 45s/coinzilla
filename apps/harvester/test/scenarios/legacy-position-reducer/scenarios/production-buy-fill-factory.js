@@ -1,6 +1,6 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/production-buy-fill.scenario.test.js"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/production-buy-fill.scenario.test.js"
 
 const DSR_INPUT_SCHEMA = Object.freeze({
   type: "object",
@@ -32,7 +32,7 @@ function createProductionBuyFillDsrExecutionContract({ input }) {
   return {
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({ ...input }),
-    execution: { executorId: "recovery-seller.production-buy-fill" },
+    execution: { executorId: "legacy-position-reducer.production-buy-fill" },
     executable: true,
     executionStatus: "EXECUTABLE",
     readinessReasons: Object.freeze([]),
@@ -54,7 +54,7 @@ export function makeScenario({ id, name, input, expected, mustNot, caseTestFile 
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md#6-buy-tranche-accumulation-and-eligibility",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#6-buy-tranche-accumulation-and-eligibility",
       "issue-1780: RS-002 BUY accounting and canonical Fill commission rules",
     ],
     layer: "APPLICATION",

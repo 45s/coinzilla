@@ -1,4 +1,5 @@
-export const RS_CONFIG_FIELD_IDS = Object.freeze([
+// Historical RS_* values are stable HSR identifiers, not strategy identities.
+const historicalConfigFieldIds = [
   "RS_STRATEGY.enabled",
   "RS_STRATEGY.pairs",
   "RS_PAIR.enabled",
@@ -16,4 +17,9 @@ export const RS_CONFIG_FIELD_IDS = Object.freeze([
   "RS_PAIR.takerPercent",
   "RS_MARKET.pricePrecision",
   "RS_MARKET.quantityPrecision",
+]
+
+export const LPR_CONFIG_FIELD_IDS = Object.freeze([
+  ...historicalConfigFieldIds,
+  ...historicalConfigFieldIds.map((id) => id.replace(/^RS_/, "LPR_")),
 ])

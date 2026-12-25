@@ -9,8 +9,9 @@ import {
   isLegacyPositionReducerStopBlocker,
   LEGACY_POSITION_REDUCER_STOP_PRODUCER,
   LEGACY_POSITION_REDUCER_STOP_REASON,
-  recordSafetyBlockerRaised,
-} from "../../../use-cases/record-safety-control-facts.js"
+  validateLegacyPositionReducerStopRaised,
+} from "../domain/stop-safety-blocker.js"
+import { recordSafetyBlockerRaised } from "../../../use-cases/record-safety-control-facts.js"
 import { resolveLegacyPositionReducerStop } from "./resolve-stop.js"
 
 
@@ -121,6 +122,7 @@ async function persistLegacyPositionReducerBlocker({
     scope: "ACCOUNT",
     reason: LEGACY_POSITION_REDUCER_STOP_REASON,
     evidenceDigest,
+    validateProducerReason: validateLegacyPositionReducerStopRaised,
   })
 }
 

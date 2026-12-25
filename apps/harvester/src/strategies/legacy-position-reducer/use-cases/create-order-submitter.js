@@ -11,8 +11,16 @@ import { createLegacyPositionReducerBrokerExecutionDiagnostic } from "./create-b
 import { createLegacyPositionReducerSubmissionRejectionHandler } from "./create-submission-rejection-handler.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
+  const explanation = details.explanation ??
+    (typeof details.reason === "string" && details.reason.startsWith("REASON: ")
+      ? details.reason
+      : undefined)
   logger?.warn?.({
     ...details,
+    ...(explanation ? {
+      reason: explanation,
+      explanation,
+    } : {}),
     message: `LPR_ORDER_TRACE reservation.${stage}`,
   })
 }
@@ -57,7 +65,9 @@ function traceUnresolvedSubmissionRequest({
     symbol: input.symbol ?? input.order?.market?.symbol,
     order: input.order,
     outcome: input.outcome ?? "UNKNOWN",
-    reason: input.reason ?? null,
+    reason: input.explanation ?? input.reason ?? null,
+    explanation: input.explanation ??
+      `REASON: LPR submission outcome is unresolved because ${input.reason ?? input.outcome ?? "the broker outcome could not be confirmed"}; the original order identity remains reserved.`,
   })
 }
 
@@ -288,6 +298,19 @@ async function reserveLegacyPositionReducerPendingOrder({
   })
 }
 
+function resolveReservationFailureReason({
+  durableIntentAttempted,
+  durableIntentCommitted,
+  error,
+} = {}) {
+  if (!durableIntentAttempted || durableIntentCommitted) {
+    return "SELL_SUBMISSION_REQUIRES_RECONCILIATION"
+  }
+  return error?.failureClass === "VALIDATION"
+    ? "SELL_INTENT_VALIDATION_FAILED"
+    : "SELL_INTENT_PERSISTENCE_FAILED"
+}
+
 function traceLprReservationFailure({
   logger,
   input,
@@ -304,9 +327,11 @@ function traceLprReservationFailure({
     durableIntentAttempted,
     durableIntentCommitted,
     registrationAttempted,
-    reason: durableIntentAttempted && !durableIntentCommitted
-      ? "SELL_INTENT_PERSISTENCE_FAILED"
-      : "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
+    reason: resolveReservationFailureReason({
+      durableIntentAttempted,
+      durableIntentCommitted,
+      error,
+    }),
     error: {
       name: error?.name,
       code: error?.code,
@@ -356,9 +381,11 @@ function createPendingOrderCallback({
         await latchUnresolvedSubmission({
           ...input,
           outcome: "UNKNOWN",
-          reason: durableIntentAttempted && !durableIntentCommitted
-            ? "SELL_INTENT_PERSISTENCE_FAILED"
-            : "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
+          reason: resolveReservationFailureReason({
+            durableIntentAttempted,
+            durableIntentCommitted,
+            error,
+          }),
           error,
         })
       }
@@ -733,7 +760,8 @@ function createSubmissionHandlerResult({
 function getSubmissionExecutionReason({ result } = {}) {
   const data = result?.data
   const error = result?.errors?.[0]
-  return data?.reason ?? data?.reasonCode ?? error?.code ?? result?.error?.code ?? null
+  return data?.explanation ?? data?.decision?.reason ??
+    (error?.message ? `REASON: LPR submission failed: ${error.message}` : null)
 }
 
 function createSubmissionExecutionErrorDiagnostic({ result } = {}) {
@@ -754,6 +782,8 @@ function createSubmissionExecutionDiagnostic({ result } = {}) {
     submittedOrders: Array.isArray(data?.submittedOrders) ? data.submittedOrders.length : 0,
     deferred: data?.deferred === true,
     reason: getSubmissionExecutionReason({ result }),
+    explanation: getSubmissionExecutionReason({ result }),
+    reasonCode: data?.reasonCode ?? result?.errors?.[0]?.code ?? null,
     error: createSubmissionExecutionErrorDiagnostic({ result }),
   }
 }
@@ -778,6 +808,7 @@ function traceSubmissionExecutionError({ logger, marketMetadata, action, error }
       name: error?.name,
       code: error?.code,
     },
+    explanation: `REASON: LPR submission execution failed because ${error?.message ?? "the execution error did not provide a message"}.`,
   })
 }
 

@@ -18,7 +18,7 @@ function createDsrExecutionContract({ status }) {
   return {
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({}),
-    execution: { executorId: "recovery-seller.authorization-custody" },
+    execution: { executorId: "legacy-position-reducer.authorization-custody" },
     executable,
     executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
     readinessReasons: Object.freeze(
@@ -103,7 +103,7 @@ export function makeCase({
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
       "issue-1780: RS-001 authorization and custody",
     ],
     layer,

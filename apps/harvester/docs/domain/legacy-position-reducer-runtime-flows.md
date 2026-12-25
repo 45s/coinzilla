@@ -554,6 +554,8 @@ Persisted STOP identity is canonical: new blocker facts use producer `LEGACY_POS
 
 ## 10. STOP: approved contract versus current implementation
 
+> Historical audit snapshot: the divergence described in this section records the earlier source baseline. Current STOP admission is documented in Section 13; the earlier incident evidence is retained intentionally.
+
 The owner-approved decision is recorded in the 2026-11-24 discussion on [LPR issue #1780](https://github.com/45s/coinzilla/issues/1780). The contract is an **investment-spend gate**, not a blanket ban on recovering already-owned inventory. The owner-approved issue decision governs this exception; the canonical domain specification must remain synchronized with it:
 
 - STOP blocks additional LPR BUY spending.
@@ -621,6 +623,8 @@ Sources: [create-runtime-evaluator.js](../../src/strategies/legacy-position-redu
 
 ## 12. Current implementation gaps and deferred boundaries
 
+> Historical audit snapshot: the findings below preserve the earlier review state and its tracked follow-ups. Use Section 13 for current-source ownership, STOP and submission behavior.
+
 ### Implementation gaps
 
 - [#1842](https://github.com/45s/coinzilla/issues/1842) — require terminal `FILLED` status and a canonical terminal-cycle projection before closure; latch STOP for a FILLED under-target SELL.
@@ -645,3 +649,62 @@ The safety-blocker write use case rejects both the canonical and historical LPR 
 Historical `RECOVERY_SELLER_STOP_WORKFLOW` facts are replay-only: the STOP write use case rejects the historical producer even when paired with its historical reason. Compatibility tests seed such facts directly into the store to exercise the read/projector boundary; all new workflow writes use the canonical LPR producer and reason.
 
 The append-only Operational State Store rejects both producer-tagged and untagged historical Recovery Seller STOP facts on new appends, while record verification and projection continue to read those historical facts for restart compatibility. Historical fixtures are seeded as pre-existing ledger records, never through the current write use case.
+
+## 13. Current-source ownership, STOP and submission outcomes (2026-12-25)
+
+This section records the current source contract verified for issue #2263 / PR #2264. Sections 10–12 remain as dated historical audit evidence; where their earlier implementation-gap statements conflict with this section, this current-source addendum is authoritative.
+
+### 13.1 Recovery SELL purpose is not strategy identity
+
+`RECOVERY_SELL` is an order purpose, not a standalone strategy. New runtime decisions, telemetry and durable ownership use the producing strategy's canonical identity. The shared composition-root validator in `src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js` dispatches to the owner-specific validators:
+
+| Producer | Canonical strategy identity | Required ownership | Explicitly not interchangeable with |
+| --- | --- | --- | --- |
+| Conservative | `StrategyId.COIN_GRABBER` | Position identity and `RECOVERY_SELL` purpose; no LPR cycle ID | LPR Position/cycle ownership |
+| Aggressive | `StrategyId.AGGRESSIVE_GRID` | Position identity and originating inventory-lot identity for `GRID_SELL`; no LPR cycle ID | LPR Position/cycle ownership |
+| Legacy Position Reducer | `StrategyId.LEGACY_POSITION_REDUCER` | Position identity, cycle identity, matching `RECOVERY_BUY` / `RECOVERY_SELL` purpose and canonical order side | Conservative Position-only or Aggressive inventory-lot ownership |
+
+The strategy-neutral dispatcher normalizes historical identifiers only at the compatibility boundary, then invokes the public validator owned by the canonical strategy. The old Recovery Seller name is not a new strategy ID, folder, or new persisted ownership value.
+
+### 13.2 Validation and durable submission ordering
+
+LPR action validation checks the action object, side, purpose, Position and cycle identity, and rejects a foreign strategy owner before execution. The LPR SELL lifecycle then requires durable submission-intent acknowledgement before cycle reservation; a reservation is not accepted unless its durable acknowledgement is explicit. The Conservative lifecycle validates its owner-specific Position identity before registering the local PENDING order. The shared operational-state validator applies the same strategy-specific ownership contract to durable order facts.
+
+Consequently, invalid or cross-strategy ownership must not reach a broker submission. A local PENDING record, durable submission-intent fact, cycle reservation or broker call is not a substitute for owner validation.
+
+### 13.3 Current STOP admission semantics
+
+The current durable LPR STOP latch is investment-only: it blocks new BUY spending while allowing an otherwise eligible first SELL and existing-order reconciliation/accounting to continue. The STOP workflow explicitly clears the SELL admission block when the durable STOP is latched.
+
+There are two deliberately stricter intermediate states:
+
+- While STOP evidence is pending durable acknowledgement, both BUY and SELL admission remain closed. The system must not treat an unacknowledged safety decision as an active, durable STOP.
+- After an operator resolves the persisted blocker, both sides remain closed until a controlled restart re-establishes the startup safety boundary.
+
+The production HSR scenario `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001` verifies the latched STOP contract: BUY admission is blocked and an eligible SELL remains allowed. This supersedes the earlier Section 10.1 snapshot for current runtime behavior without deleting its historical evidence.
+
+### 13.4 Submission failure classes are not interchangeable
+
+| Outcome | Current classification | Required lifecycle response |
+| --- | --- | --- |
+| Deterministic ownership/action validation failure | `SELL_INTENT_VALIDATION_FAILED` / `SELL_SUBMISSION_OWNERSHIP_INVALID` | Reject before durable intent and broker I/O. Correct the action or ownership; do not retry the same invalid submission. |
+| Durable intent or cycle-reservation persistence failure | `SELL_INTENT_PERSISTENCE_FAILED` / a specific durable-acknowledgement error | Fail closed. Do not call the broker without durable intent and reservation proof; retain/resolve any uncertain local state through the STOP and reconciliation path. |
+| Confirmed exchange filter rejection | `DEFINITE_EXCHANGE_FILTER_REJECTED` | Persist cleanup and release the exact pending order and cycle reservation only after the rejection is authoritative. A later eligible market evaluation may create a fresh SELL. |
+| Unknown broker submission outcome | `SELL_SUBMISSION_REQUIRES_RECONCILIATION` | Preserve the original client-order identity and reservation, durably latch STOP, and reconcile broker state before any retry. Never create a replacement order merely because the response was lost. |
+
+The machine-readable `reasonCode` identifies the branch; the human-readable explanation remains mandatory. Blocked or deferred submissions carry a `REASON: ` explanation with the side, market, failed predicate and relevant observed/configured values. A generic code or an empty message is not sufficient operator evidence.
+
+### 13.5 Production-runtime regression evidence
+
+The HSR acceptance suite exercises the production runtime for the requested boundaries:
+
+- `RS-005-016`: LPR BUY fill → accounting and Position inventory → recovery SELL calculation → canonical LPR-owned submission → order lifecycle → SELL fill → cycle completion.
+- `RS-RUNTIME-FULL-CYCLE-001`: a graph-based production HSR proof that drives the live Harvester event path through BUY market tick/fill, recovery SELL market tick/fill, and terminal accounting. It asserts the SELL is owned by canonical LPR with `RECOVERY_SELL` purpose and durable position/cycle identity, and that the terminal `LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED` fact references the applied SELL fill and an eligible completed outcome. The production graph evidence reads the terminal fact from the same Operational State store exposed by the HSR runtime; test fixtures provide an explicit empty store when no terminal fact is expected.
+
+- `RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001`: deterministic validation failure is rejected without a blind retry.
+- `RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001`: durable persistence failure remains fail-closed and follows the safe deferral/STOP path.
+- `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001`: durable STOP blocks BUY spending but allows an eligible SELL.
+- `RS-007-001`: an unknown broker outcome retains the original order identity and blocks blind duplicate submission.
+- `CON-SELL-002` and the Aggressive submission-ownership scenario verify that Conservative and Aggressive recovery/GRID SELLs retain their own canonical ownership rather than being relabeled as LPR.
+
+These are selected executable production-runtime acceptance cases, not a claim that every LPR scenario-catalog entry is complete. Remaining scenario-catalog gaps retain their existing PARTIAL status and separate evidence requirements.

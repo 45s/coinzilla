@@ -272,6 +272,7 @@ test("blocks a Conservative BUY while the Position still has active recovery inv
   assert.deepEqual(result, {
     allowed: false,
     reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    explanation: "REASON: Conservative BUY skipped because recovery accounting still contains unresolved inventory or basis (activeQuantity=99, positionSpent=10, ledgerBuyCost=10, netSellProceeds=0); the previous recovery cycle is not complete.",
     details: {
       symbol: "DOGEUSDT",
       positionId: "doge-conservative-position",
@@ -368,6 +369,7 @@ test("blocks a Conservative BUY while an owned recovery SELL remains active afte
     assert.deepEqual(result, {
       allowed: false,
       reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+      explanation: `REASON: Conservative BUY skipped because a recovery SELL is still active for this market (clientOrderId=${activeOrder.clientOrderId}, status=${status}); the previous recovery cycle is not complete.`,
       details: {
         symbol: "DOGEUSDT",
         activeRecoverySellClientOrderId: activeOrder.clientOrderId,
@@ -396,7 +398,7 @@ test("does not apply the Conservative recovery BUY gate to Legacy Position Reduc
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "BUY" }),
     purpose: "RECOVERY_BUY",
-    ownership: { strategyId: StrategyId.RECOVERY_SELLER },
+    ownership: { strategyId: StrategyId.LEGACY_POSITION_REDUCER },
   })
 
   assert.deepEqual(result, { allowed: true }, "The Conservative Position gate must not block the independent Legacy Position Reducer strategy.")
@@ -474,6 +476,7 @@ test("blocks a second Conservative recovery SELL while its Position has an activ
     assert.deepEqual(result, {
       allowed: false,
       reason: "RECOVERY_SELL_ALREADY_ACTIVE",
+      explanation: `REASON: Conservative recovery SELL skipped because another Conservative-owned recovery SELL is already active for this market (clientOrderId=${activeOrder.clientOrderId}, status=${status}).`,
       details: {
         symbol: "DOGEUSDT",
         existingClientOrderId: activeOrder.clientOrderId,
@@ -502,7 +505,7 @@ test("allows the current PENDING recovery SELL through its post-registration gat
 test("does not treat a Legacy Position Reducer order as a Conservative Position reservation", () => {
   const { dependencies } = createActiveRecoverySellDependencies({
     status: "OPEN",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
   const gate = createSubmissionGate(dependencies)
   const result = gate({
@@ -549,6 +552,7 @@ test("blocks a Conservative-owned active SELL when its persisted Position identi
     assert.deepEqual(result, {
       allowed: false,
       reason: "RECOVERY_SELL_ALREADY_ACTIVE",
+      explanation: `REASON: Conservative recovery SELL skipped because another Conservative-owned recovery SELL is already active for this market (clientOrderId=${activeOrder.clientOrderId}, status=OPEN).`,
       details: {
         symbol: "DOGEUSDT",
         existingClientOrderId: activeOrder.clientOrderId,
@@ -563,7 +567,7 @@ test("an account safety blocker overrides every order path, including shutdown r
   const dependencies = createDependencies({ recoverySubmissionAllowed: true })
   dependencies.getAccountSafetyBlocker = () => ({
     scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
     blockerId: "account-blocker-1",
   })
   const gate = createSubmissionGate(dependencies)
@@ -596,7 +600,7 @@ test("an account safety blocker overrides every order path, including shutdown r
     assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
     assert.deepEqual(result.details, {
       symbol: "DOGEUSDT",
-      blockerReason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+      blockerReason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
       blockerId: "account-blocker-1",
     })
   }
@@ -609,7 +613,7 @@ test("blocks a BUY when a durable account-scoped safety blocker is active", () =
   dependencies.isStopping = () => false
   dependencies.getAccountSafetyBlocker = () => ({
     scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
     blockerId: "incident-sequence-13",
   })
   const gate = createSubmissionGate(dependencies)
@@ -622,7 +626,7 @@ test("blocks a BUY when a durable account-scoped safety blocker is active", () =
   assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
   assert.deepEqual(result.details, {
     symbol: "DOGEUSDT",
-    blockerReason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    blockerReason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
     blockerId: "incident-sequence-13",
   })
 })
@@ -733,15 +737,15 @@ test("blocks Legacy Position Reducer BUY spending while its STOP is durably acti
     order: createOrder({ side: "BUY" }),
     purpose: "RECOVERY_BUY",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.equal(result.allowed, false,
     "A durable Legacy Position Reducer STOP must block new RS BUY spending.")
-  assert.equal(result.reason, "RECOVERY_SELLER_STOP_BUY_GATE_ACTIVE",
+  assert.equal(result.reason, "LPR_STOP_BUY_GATE_ACTIVE",
     "The final submission gate must identify the RS investment-only STOP.")
 })
 
@@ -753,14 +757,14 @@ test("allows the first owned Legacy Position Reducer SELL while durable STOP blo
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.deepEqual(result, { allowed: true },
-    "A persisted RS STOP must not block an independently eligible first recovery SELL.")
+    "A persisted LPR STOP must not block an independently eligible first recovery SELL.")
 })
 
 test("blocks Legacy Position Reducer SELL while STOP persistence is unverified", () => {
@@ -771,15 +775,15 @@ test("blocks Legacy Position Reducer SELL while STOP persistence is unverified",
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.equal(result.allowed, false,
     "No RS order may pass while STOP persistence is pending or unverified.")
-  assert.equal(result.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED",
+  assert.equal(result.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED",
     "The gate must distinguish unverified STOP persistence from a durable investment STOP.")
 })
 
@@ -791,15 +795,15 @@ test("blocks Legacy Position Reducer submission while SELL persistence gate is a
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.equal(result.allowed, false,
     "An explicitly pending or unverified SELL persistence gate must block even with BUY admission clear.")
-  assert.equal(result.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED")
+  assert.equal(result.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED")
 })
 
 test("fails closed when Legacy Position Reducer STOP BUY gate is active but SELL persistence gate is unavailable", () => {
@@ -809,15 +813,15 @@ test("fails closed when Legacy Position Reducer STOP BUY gate is active but SELL
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.equal(result.allowed, false,
-    "An active RS STOP cannot authorize recovery SELL when persistence verification is unavailable.")
-  assert.equal(result.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED")
+    "An active LPR STOP cannot authorize recovery SELL when persistence verification is unavailable.")
+  assert.equal(result.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED")
 })
 
 test("generic ACCOUNT blockers still block a Legacy Position Reducer recovery SELL", () => {
@@ -833,14 +837,14 @@ test("generic ACCOUNT blockers still block a Legacy Position Reducer recovery SE
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.equal(result.allowed, false,
-    "The RS-specific SELL exception must never bypass an independent generic ACCOUNT blocker.")
+    "The LPR-specific SELL exception must never bypass an independent generic ACCOUNT blocker.")
   assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
 })
 
@@ -859,7 +863,7 @@ test("Legacy Position Reducer STOP does not block Conservative orders", () => {
   })
 
   assert.deepEqual(result, { allowed: true },
-    "An RS investment STOP must remain strategy-scoped and must not stop Conservative orders.")
+    "An LPR investment STOP must remain strategy-scoped and must not stop Conservative orders.")
 })
 
 test("blocks a BUY in a market-scoped operator buy pause", () => {
@@ -874,4 +878,166 @@ test("blocks a BUY in a market-scoped operator buy pause", () => {
   })
   assert.equal(result.allowed, false, "A market-scoped operator BUY pause must block the final BUY submission gate.")
   assert.equal(result.reason, "OPERATOR_MARKET_BUYS_PAUSED", "The blocker must identify the market-scoped operator BUY pause.")
+})
+
+test("blocks every BUY while the operator has paused BUY placement globally", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.operatorAllBuysPaused = true
+  dependencies.canTrade = () => true
+  dependencies.isStopping = () => false
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "STANDING_BUY",
+  })
+
+  assert.equal(result.reason, "OPERATOR_ALL_BUYS_PAUSED")
+})
+
+test("fails closed when the current market price is unavailable", () => {
+  const dependencies = createVolatilityProtectedDependencies()
+  dependencies.state.prices.delete("DOGEUSDT")
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
+    },
+  })
+
+  assert.equal(result.reason, "MARKET_PRICE_UNAVAILABLE")
+})
+
+test("fails closed when volatility data retrieval throws", () => {
+  const dependencies = createVolatilityProtectedDependencies()
+  dependencies.getVolatilityData = () => {
+    throw new Error("volatility provider unavailable")
+  }
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "RECOVERY_BUY",
+  })
+
+  assert.equal(result.reason, "VOLATILITY_DATA_UNAVAILABLE")
+})
+
+test("uses the default PROTECTED volatility state when no state is stored", () => {
+  const dependencies = createVolatilityProtectedDependencies()
+  dependencies.state.volatilityProtection.clear()
+  dependencies.getVolatilityData = () => ({
+    ok: true,
+    data: {
+      status: { isReady: true },
+      metrics: { volatilityRatio: "0.5" },
+    },
+  })
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "RECOVERY_BUY",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "VOLATILITY_PROTECTION_ACTIVE")
+  assert.equal(result.details.protectionMode, "PROTECTED")
+})
+
+test("fails closed when submission ownership contains an unsupported strategy identity", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.canTrade = () => true
+  dependencies.isStopping = () => false
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: "UNSUPPORTED_STRATEGY",
+      positionId: "foreign-position",
+    },
+  })
+
+  assert.equal(result.reason, "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE")
+})
+
+test("blocks BUY submissions when the operator pauses all markets", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.operatorAllBuysPaused = true
+  dependencies.canTrade = () => true
+  dependencies.isStopping = () => false
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "STANDING_BUY",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "OPERATOR_ALL_BUYS_PAUSED")
+})
+
+test("blocks submissions when trading is disabled outside shutdown recovery", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.canTrade = () => false
+  dependencies.isStopping = () => false
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "SELL" }),
+    purpose: "STANDING_SELL",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "TRADING_DISABLED")
+})
+
+test("blocks submissions when the current market price is unavailable", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.prices.delete("DOGEUSDT")
+  dependencies.canTrade = () => true
+  dependencies.isStopping = () => false
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "SELL" }),
+    purpose: "STANDING_SELL",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "MARKET_PRICE_UNAVAILABLE")
+})
+
+test("fails closed when volatility data retrieval throws", () => {
+  const dependencies = createVolatilityProtectedDependencies()
+  dependencies.getVolatilityData = () => {
+    throw new Error("volatility store unavailable")
+  }
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "STANDING_BUY",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "VOLATILITY_DATA_UNAVAILABLE")
+})
+
+
+
+test("fails closed when the configured strategy identity is unsupported", () => {
+  const dependencies = createDependencies()
+  dependencies.strategyId = "UNSUPPORTED_STRATEGY"
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "STANDING_BUY",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE")
 })

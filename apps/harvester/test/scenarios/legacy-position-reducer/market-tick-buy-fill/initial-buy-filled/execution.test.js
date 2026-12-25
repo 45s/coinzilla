@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario-runner-strategy-registrations.js"
-import { recoverySellerGraphBuyFilledScenario as scenario } from "./scenario.js"
+import { legacyPositionReducerGraphBuyFilledScenario as scenario } from "./scenario.js"
 
 function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const recoverySellerRegistration = getScenarioRunnerStrategyRegistrations().find(

@@ -5,6 +5,7 @@ import { createPendingCanonicalOrder } from "../domain/orders/create-pending-can
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
 
+import { StrategyDecisionExecutionError, STRATEGY_DECISION_EXECUTION_ERROR_CODES } from "./errors/strategy-decision-execution-error.js"
 function traceExecutionDiagnostic({ context, stage, ...details } = {}) {
   try {
     context.onExecutionDiagnostic?.({
@@ -28,16 +29,22 @@ function createSubmissionDeferralResolver({ canSubmit } = {}) {
       ...getOwnershipMetadata({ ownership }),
     })
     if (gate === true) {return null}
-    if (gate === false) {return { reason: "SUBMISSION_NOT_ALLOWED" }}
+    if (gate === false) {
+      throw new TypeError("canSubmit returned false without a diagnostic REASON; blocked submissions must return { allowed: false, reason, explanation, details }")
+    }
     if (!gate || typeof gate !== "object" || Array.isArray(gate) || typeof gate.allowed !== "boolean") {
-      throw new TypeError("canSubmit must return a boolean or a structured { allowed, reason, details } result")
+      throw new TypeError("canSubmit must return a boolean or a structured { allowed, reason, explanation, details } result")
     }
     if (gate.allowed) {return null}
     if (typeof gate.reason !== "string" || !gate.reason.trim()) {
       throw new TypeError("A deferred submission gate must provide a non-empty reason")
     }
+    if (typeof gate.explanation !== "string" || !gate.explanation.startsWith("REASON: ")) {
+      throw new TypeError("A deferred submission gate must provide a human-readable REASON explanation")
+    }
     return {
       reason: gate.reason.trim(),
+      explanation: gate.explanation,
       details: gate.details,
     }
   }
@@ -375,7 +382,8 @@ function resolveDurableSubmissionOutcomeResult({ result }) {
   return toResult({
     errors: result?.errors?.length
       ? result.errors
-      : [new Error("Durable order-submission outcome was not acknowledged")],
+      : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_OUTCOME_NOT_ACKNOWLEDGED,
+message: "Durable order-submission outcome was not acknowledged" })],
   })
 }
 
@@ -445,7 +453,8 @@ async function persistDurableSubmissionIntent({ context, candidate } = {}) {
       return toResult({
         errors: result?.errors?.length
           ? result.errors
-          : [new Error("Durable order-submission intent was not acknowledged")],
+          : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_INTENT_NOT_ACKNOWLEDGED,
+message: "Durable order-submission intent was not acknowledged" })],
       })
     }
     return result
@@ -465,6 +474,21 @@ async function persistDurableSubmissionIntent({ context, candidate } = {}) {
   }
 }
 
+function resolveSubmissionDeferralExplanation({ order, deferral } = {}) {
+  const suppliedExplanation = deferral?.explanation
+  if (typeof suppliedExplanation === "string" && suppliedExplanation.startsWith("REASON: ")) {
+    return suppliedExplanation
+  }
+  if (typeof suppliedExplanation === "string" && suppliedExplanation.trim()) {
+    return `REASON: ${suppliedExplanation}`
+  }
+  return createSubmissionDeferralExplanation({
+    order,
+    reason: deferral?.reason,
+    error: deferral?.error,
+  })
+}
+
 async function deferAfterDurableSubmissionIntent({
   context,
   candidate,
@@ -472,6 +496,13 @@ async function deferAfterDurableSubmissionIntent({
   error,
 } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
+  const resolvedDeferral = {
+    ...deferral,
+    explanation: resolveSubmissionDeferralExplanation({
+      order: pendingOrder,
+      deferral,
+    }),
+  }
   const durableOutcome = await persistDurableSubmissionOutcome({
     context,
     order: pendingOrder,
@@ -493,53 +524,147 @@ async function deferAfterDurableSubmissionIntent({
     purpose,
     ...getOwnershipMetadata({ ownership }),
     registered: true,
-    ...deferral,
+    ...resolvedDeferral,
   })
   return error ? toResult({ error }) : toResult({
     data: {
       deferred: true,
-      ...deferral,
+      ...resolvedDeferral,
     },
   })
 }
 
-async function deferRegisteredSubmission({ context, candidate, errors, reason } = {}) {
-  const { pendingOrder: order, purpose, ownership } = candidate
-  try {
-    await context.onSubmissionDeferred({
+function resolveSubmissionFailureMetadata({ errors } = {}) {
+  const failure = errors?.[0]
+  return {
+    failureClass: failure?.failureClass ?? "PERSISTENCE",
+    retrySafe: failure?.retrySafe === true,
+    outcomeUnknown: failure?.outcomeUnknown === true,
+  }
+}
+
+function createSubmissionDeferralExplanation({ order, reason, error } = {}) {
+  if (reason === "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN") {
+    return "REASON: Submission deferred because the durable intent commit outcome is uncertain; no broker request was attempted and the order must not be retried until storage state is reconciled."
+  }
+  if (reason === "SUBMISSION_OWNERSHIP_CONFLICT") {
+    return `REASON: ${order.side} submission was deferred because pending-order registration returned conflicting strategy ownership; broker placement was not attempted. Detail: ${error?.message ?? "ownership mismatch"}`
+  }
+  if (reason === "SUBMISSION_GATE_ERROR") {
+    return `REASON: ${order.side} submission was deferred because the configured submission gate failed; broker placement was not attempted. Detail: ${error?.message ?? "unknown gate error"}`
+  }
+  if (error?.failureClass === "VALIDATION") {
+    return `REASON: ${order.side} submission rejected because durable intent validation failed: ${error.message}. No broker request was attempted.`
+  }
+  if (reason === "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED") {
+    return "REASON: Submission deferred because the durable submission intent could not be committed; no broker submission was attempted."
+  }
+  return `REASON: ${order.side} submission was deferred because ${reason ?? "the submission gate did not authorize placement"}; broker placement was not attempted.`
+}
+
+function createRegisteredSubmissionDeferralResult({ reason, explanation, metadata, errors } = {}) {
+  return toResult({
+    data: {
+      deferred: true,
+      reason,
+      explanation,
+      ...metadata,
+    },
+    errors: errors?.length
+      ? errors
+      : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_INTENT_NOT_ACKNOWLEDGED,
+message: "REASON: Durable order-submission intent was not acknowledged; broker placement was not attempted." })],
+  })
+}
+
+function createSubmissionDeferralEvidenceFailureResult({ errors, error } = {}) {
+  return toResult({
+    data: {
+      deferred: false,
+      reason: "SUBMISSION_DEFERRAL_EVIDENCE_FAILED",
+      explanation: `REASON: Submission deferral could not be durably recorded because lifecycle evidence publication failed (${error.name}: ${error.message}); broker placement was not attempted.`,
+    },
+    errors: [...(errors ?? []), error],
+  })
+}
+
+async function notifyRegisteredSubmissionDeferred({ context, candidate, reason, explanation, errors, metadata } = {}) {
+  await context.onSubmissionDeferred({
+    order: candidate.pendingOrder,
+    purpose: candidate.purpose,
+    ...getOwnershipMetadata({ ownership: candidate.ownership }),
+    registered: true,
+    reason,
+    explanation,
+    errors,
+    error: errors?.[0],
+    ...metadata,
+  })
+}
+
+async function deferRegisteredSubmission({ context, candidate, errors, reason, explanation } = {}) {
+  const order = candidate.pendingOrder
+  const resolvedReason = reason ?? "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"
+  const metadata = resolveSubmissionFailureMetadata({ errors })
+  const resolvedExplanation = explanation ??
+    createSubmissionDeferralExplanation({
       order,
-      purpose,
-      ...getOwnershipMetadata({ ownership }),
-      registered: true,
-      reason: reason ?? "ORDER_INTENT_NOT_DURABLE",
-      errors,
+      reason: resolvedReason,
       error: errors?.[0],
     })
-    return toResult({
-      errors: errors?.length
-        ? errors
-        : [new Error("Durable order-submission intent was not acknowledged")],
+  traceExecutionDiagnostic({
+    context,
+    stage: "submission.deferred_before_broker",
+    order,
+    purpose: candidate.purpose,
+    ownership: candidate.ownership,
+    reasonCode: resolvedReason,
+    explanation: resolvedExplanation,
+    ...metadata,
+  })
+  try {
+    await notifyRegisteredSubmissionDeferred({
+      context,
+      candidate,
+      reason: resolvedReason,
+      explanation: resolvedExplanation,
+      errors,
+      metadata,
+    })
+    return createRegisteredSubmissionDeferralResult({
+      reason: resolvedReason,
+      explanation: resolvedExplanation,
+      metadata,
+      errors,
     })
   } catch (error) {
-    return toResult({
-      errors: [...(errors ?? []), error],
+    return createSubmissionDeferralEvidenceFailureResult({
+      errors,
+      error,
     })
   }
 }
 
 async function deferUnregisteredSubmission({ context, candidate, deferral } = {}) {
   const { pendingOrder: order, purpose, ownership } = candidate
+  const resolvedDeferral = {
+    ...deferral,
+    explanation: resolveSubmissionDeferralExplanation({
+      order,
+      deferral,
+    }),
+  }
   await context.onSubmissionDeferred({
     order,
     purpose,
     ...getOwnershipMetadata({ ownership }),
     registered: false,
-    ...deferral,
+    ...resolvedDeferral,
   })
   return toResult({
     data: {
       deferred: true,
-      ...deferral,
+      ...resolvedDeferral,
     },
   })
 }
@@ -561,6 +686,7 @@ async function getPostRegistrationSubmissionDeferral({ context, candidate } = {}
       ...getOwnershipMetadata({ ownership }),
       registered: true,
       reason: "SUBMISSION_GATE_ERROR",
+      explanation: `REASON: Submission deferred because the configured submission gate threw ${error.name}: ${error.message}; broker placement was not attempted.`,
       details: { errorName: error.name },
     })
     return { error }
@@ -599,6 +725,13 @@ async function handlePostRegistrationDeferral({ context, candidate } = {}) {
   if (!postRegistration.deferral) {
     return null
   }
+  const resolvedDeferral = {
+    ...postRegistration.deferral,
+    explanation: resolveSubmissionDeferralExplanation({
+      order: candidate.pendingOrder,
+      deferral: postRegistration.deferral,
+    }),
+  }
   await context.onSubmissionDeferred({
     order: candidate.pendingOrder,
     purpose: candidate.purpose,
@@ -606,13 +739,72 @@ async function handlePostRegistrationDeferral({ context, candidate } = {}) {
       ownership: candidate.ownership,
     }),
     registered: true,
-    ...postRegistration.deferral,
+    ...resolvedDeferral,
   })
   return toResult({
     data: {
       deferred: true,
-      ...postRegistration.deferral,
+      ...resolvedDeferral,
     },
+  })
+}
+
+async function handleSubmissionIntentValidationFailure({ context, candidate, durableIntent, validationFailure } = {}) {
+  const explanation = `REASON: ${candidate.pendingOrder.side} submission rejected because durable submission-intent validation failed: ${validationFailure.message}. No broker request was attempted.`
+  traceExecutionDiagnostic({
+    context,
+    stage: "durable_intent.validation_rejected",
+    order: candidate.pendingOrder,
+    purpose: candidate.purpose,
+    ownership: candidate.ownership,
+    reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+    explanation,
+    failureClass: "VALIDATION",
+  })
+  await context.onOrderValidationFailure({
+    order: candidate.pendingOrder,
+    errors: durableIntent.errors,
+    error: validationFailure,
+    stage: "SUBMISSION_INTENT",
+    reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+    explanation,
+    ...getOwnershipMetadata({ ownership: candidate.ownership }),
+  })
+  return toResult({
+    data: {
+      rejected: true,
+      reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+      explanation,
+      failureClass: "VALIDATION",
+      retrySafe: false,
+    },
+    errors: durableIntent.errors,
+  })
+}
+
+async function handleDurableSubmissionIntentFailure({ context, candidate, durableIntent } = {}) {
+  const validationFailure = durableIntent.errors?.find(
+    (error) => error?.failureClass === "VALIDATION",
+  )
+  if (validationFailure) {
+    return handleSubmissionIntentValidationFailure({
+      context,
+      candidate,
+      durableIntent,
+      validationFailure,
+    })
+  }
+  const persistenceFailure = durableIntent.errors?.[0]
+  return deferRegisteredSubmission({
+    context,
+    candidate,
+    errors: durableIntent.errors,
+    reason: persistenceFailure?.outcomeUnknown
+      ? "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN"
+      : "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
+    explanation: persistenceFailure?.outcomeUnknown
+      ? "REASON: Submission deferred because the durable intent commit outcome is uncertain; no broker request was attempted and the order must not be retried until storage state is reconciled."
+      : "REASON: Submission deferred because the durable submission intent could not be committed; no broker submission was attempted.",
   })
 }
 
@@ -623,10 +815,10 @@ async function persistPreparedSubmission({ context, candidate } = {}) {
       candidate,
     })
     if (!durableIntent.ok) {
-      return deferRegisteredSubmission({
+      return handleDurableSubmissionIntentFailure({
         context,
         candidate,
-        errors: durableIntent.errors,
+        durableIntent,
       })
     }
   }
@@ -693,7 +885,8 @@ async function prepareRegisteredSubmission({ context, candidate }) {
     candidate: candidate.ownership,
     registeredOwnership,
   })) {
-    const error = new TypeError("Pending order registration returned conflicting strategy ownership")
+    const error = new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT,
+message: "REASON: Pending order registration returned conflicting strategy ownership; broker placement was not attempted." })
     return deferRegisteredSubmission({
       context,
       candidate: submissionCandidate,
@@ -899,7 +1092,8 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
 
 async function handleMismatchedAcknowledgement({ context, candidate } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
-  const error = new Error("Broker acknowledgement clientOrderId does not match submitted order")
+  const error = new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.BROKER_ACKNOWLEDGEMENT_CLIENT_ORDER_ID_MISMATCH,
+message: "Broker acknowledgement clientOrderId does not match submitted order" })
   const durableOutcome = await persistDurableSubmissionOutcome({
     context,
     order: pendingOrder,

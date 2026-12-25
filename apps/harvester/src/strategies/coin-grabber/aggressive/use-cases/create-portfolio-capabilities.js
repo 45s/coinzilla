@@ -27,16 +27,16 @@ export function createPortfolioCapabilities({
   onCommissionAsset,
 } = {}) {
   if (!state || typeof state !== "object") {
-    throw new TypeError("Aggressive Portfolio capabilities require shared account state")
+    throw new TypeError("REASON: Aggressive Portfolio capabilities require shared account state")
   }
   if (typeof enqueueTransition !== "function") {
-    throw new TypeError("Aggressive Portfolio capabilities require the account transition queue")
+    throw new TypeError("REASON: Aggressive Portfolio capabilities require the account transition queue")
   }
   if (typeof collectThirdAssetCommissions !== "function") {
-    throw new TypeError("Aggressive Portfolio capabilities require the shared commission collector")
+    throw new TypeError("REASON: Aggressive Portfolio capabilities require the shared commission collector")
   }
   if (typeof captureThirdAssetCommissionBaselines !== "function") {
-    throw new TypeError("Aggressive Portfolio capabilities require the shared commission-baseline effect")
+    throw new TypeError("REASON: Aggressive Portfolio capabilities require the shared commission-baseline effect")
   }
   return {
     ...createAggressiveGridStateWorkflow({

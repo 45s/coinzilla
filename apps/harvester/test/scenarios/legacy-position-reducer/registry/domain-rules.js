@@ -1,4 +1,5 @@
-export const RS_DOMAIN_RULE_IDS = Object.freeze([
+// Historical RS_* values are stable HSR identifiers, not strategy identities.
+const historicalDomainRuleIds = [
   "RS_LEGACY_BASIS_REQUIRED",
   "RS_NO_SYNTHETIC_INVENTORY",
   "RS_CUSTODY_CONSERVATION",
@@ -37,4 +38,9 @@ export const RS_DOMAIN_RULE_IDS = Object.freeze([
   "RS_ACCOUNT_QUOTE_RESERVATION",
   "RS_STRATEGY_OWNERSHIP_ISOLATION",
   "RS_LEGACY_EXHAUSTION",
+]
+
+export const LPR_DOMAIN_RULE_IDS = Object.freeze([
+  ...historicalDomainRuleIds,
+  ...historicalDomainRuleIds.map((id) => id.replace(/^RS_/, "LPR_")),
 ])

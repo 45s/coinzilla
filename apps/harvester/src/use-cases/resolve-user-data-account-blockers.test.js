@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import test from "node:test"
 import { resolveUserDataAccountBlockers } from "./resolve-user-data-account-blockers.js"
+import { AccountBlockerResolutionError, ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES } from "./errors/account-blocker-resolution-error.js"
 import { recordProcessStopped } from "./record-process-stopped.js"
 import {
   authenticateLocalOperator,
@@ -289,6 +290,8 @@ test("fails closed for cause-not-fixed and incomplete account audit", async () =
     actionId: "action-unique-003",
   }))
   assert.equal(incomplete.ok, false)
+  assert.equal(incomplete.errors[0] instanceof AccountBlockerResolutionError, true)
+  assert.equal(incomplete.errors[0].code, ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.RECONCILIATION_DISCREPANCIES)
   assert.equal(store.records.length, 6)
 })
 

@@ -26,7 +26,7 @@ const BUY_REJECTED_INPUT = Object.freeze({
 const SELL_REJECTED_INPUT = Object.freeze({
   ...BASE_INPUT,
   rejectSide: "SELL",
-  rejectStrategyId: StrategyId.RECOVERY_SELLER,
+  rejectStrategyId: StrategyId.LEGACY_POSITION_REDUCER,
 })
 
 const INITIAL_MARKET_TICK = Object.freeze({
@@ -35,7 +35,7 @@ const INITIAL_MARKET_TICK = Object.freeze({
 })
 const RECOVERY_BUY_FILL = Object.freeze({
   type: "BUY_FILL",
-  strategyId: StrategyId.RECOVERY_SELLER,
+  strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   price: "2",
 })
 const CONCURRENT_MARKET_TICK = Object.freeze({
@@ -285,7 +285,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "BUY",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         status: "OPEN",
       },
     },
@@ -342,7 +342,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         status: "OPEN",
       },
     },
@@ -354,7 +354,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         status: "OPEN",
       },
     },
@@ -378,7 +378,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         status: "PARTIALLY_FILLED",
       },
     },
@@ -390,7 +390,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         status: "OPEN",
       },
     },
@@ -426,7 +426,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         status: "PARTIALLY_FILLED",
       },
     },
@@ -468,7 +468,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         status: "OPEN",
       },
     },
@@ -504,7 +504,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         status: "OPEN",
       },
     },
@@ -547,7 +547,7 @@ const SELL_PARTIAL_TERMINAL_STEP = {
   transitionId: "sell-partial-terminal",
   event: {
     type: "SELL_PARTIAL_FILL",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     quantity: "2",
   },
 }
@@ -555,7 +555,7 @@ const SELL_PARTIAL_CONTINUE_STEP = {
   transitionId: "sell-partial-continue",
   event: {
     type: "SELL_PARTIAL_FILL",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     quantity: "2",
   },
 }
@@ -563,7 +563,7 @@ const SELL_PARTIAL_FIRST_STEP = {
   transitionId: "sell-partial-first",
   event: {
     type: "SELL_PARTIAL_FILL",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     quantity: "2",
   },
 }
@@ -585,42 +585,42 @@ const BUY_PARTIAL_CONTINUE_STEP = {
 }
 export const scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-002",
-  family: "RS-RUNTIME",
+  family: "LPR-RUNTIME",
   name: "Conservative BUY and Legacy Position Reducer SELL execute concurrently through both fill orderings and lifecycle paths",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md",
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
   ],
   layer: "APPLICATION",
   configFields: [],
   covers: {
       rules: [
-        "RS_STRATEGY_OWNERSHIP_ISOLATION",
-        "RS_ACCOUNT_BASE_RESERVATION",
-        "RS_ACCOUNT_QUOTE_RESERVATION",
-        "RS_BUY_BUDGET_LIMIT",
-        "RS_NO_CROSS_SUBSIDY",
-        "RS_CUSTODY_CONSERVATION",
+        "LPR_STRATEGY_OWNERSHIP_ISOLATION",
+        "LPR_ACCOUNT_BASE_RESERVATION",
+        "LPR_ACCOUNT_QUOTE_RESERVATION",
+        "LPR_BUY_BUDGET_LIMIT",
+        "LPR_NO_CROSS_SUBSIDY",
+        "LPR_CUSTODY_CONSERVATION",
       ],
       decisions: [
-        "RS_BUY_ELIGIBILITY",
-        "RS_SELL_ELIGIBILITY",
-        "RS_ACCOUNT_ALLOCATION",
+        "LPR_BUY_ELIGIBILITY",
+        "LPR_SELL_ELIGIBILITY",
+        "LPR_ACCOUNT_ALLOCATION",
       ],
       states: [
         "ACCUMULATING",
         "SELL_SUBMITTED",
       ],
       transitions: [
-        "RS_ACCUMULATING_TO_SELL_SUBMITTED",
+        "LPR_ACCUMULATING_TO_SELL_SUBMITTED",
       ],
       invariants: [
-        "RS_STABLE_OWNERSHIP",
-        "RS_CUSTODY_CONSERVATION",
-        "RS_NO_CROSS_SUBSIDY",
-        "RS_ONE_SELL_PER_CYCLE",
-        "RS_RESERVATION_CONSERVATION",
+        "LPR_STABLE_OWNERSHIP",
+        "LPR_CUSTODY_CONSERVATION",
+        "LPR_NO_CROSS_SUBSIDY",
+        "LPR_ONE_SELL_PER_CYCLE",
+        "LPR_RESERVATION_CONSERVATION",
       ],
     },
   given: {
@@ -628,7 +628,7 @@ export const scenario = defineScenario({
     input: BASE_INPUT,
     concurrentStrategies: [
       StrategyId.COIN_GRABBER,
-      StrategyId.RECOVERY_SELLER,
+      StrategyId.LEGACY_POSITION_REDUCER,
     ],
     sharedMarket: BASE_INPUT.symbol,
   },
@@ -711,7 +711,7 @@ export const scenario = defineScenario({
           transitionId: "sell-fill-after-buy-fill",
           event: {
             type: "SELL_FILL",
-            strategyId: StrategyId.RECOVERY_SELLER,
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
             price: "13.0",
           },
         },
@@ -739,7 +739,7 @@ export const scenario = defineScenario({
           transitionId: "sell-fill-after-buy-partial",
           event: {
             type: "SELL_FILL",
-            strategyId: StrategyId.RECOVERY_SELLER,
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
             price: "13.0",
           },
         },
@@ -844,7 +844,7 @@ export const scenario = defineScenario({
           transitionId: "sell-cancel",
           event: {
             type: "SELL_CANCELED",
-            strategyId: StrategyId.RECOVERY_SELLER,
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
           },
         },
         {
@@ -902,7 +902,7 @@ export const scenario = defineScenario({
           transitionId: "sell-expire",
           event: {
             type: "SELL_EXPIRED",
-            strategyId: StrategyId.RECOVERY_SELLER,
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
           },
         },
         {
@@ -942,6 +942,6 @@ export const scenario = defineScenario({
   inputSchema: RUNTIME_FIXTURE.inputSchema,
   input: BASE_INPUT,
   execution: {
-    executorId: "recovery-seller.production-harvester-runtime",
+    executorId: "legacy-position-reducer.production-harvester-runtime",
   },
 })

@@ -75,9 +75,9 @@ export async function discoverScenarioDefinitions({ rootUrl }) {
 
   for (const scenarioFile of scenarioFiles) {
     const scenarioModule = await import(pathToFileURL(scenarioFile).href)
-    const definitions = Object.values(scenarioModule).filter(
+    const definitions = [...new Set(Object.values(scenarioModule).filter(
       isCanonicalScenarioDefinition,
-    )
+    ))]
 
     if (definitions.length !== 1) {
       throw new Error(

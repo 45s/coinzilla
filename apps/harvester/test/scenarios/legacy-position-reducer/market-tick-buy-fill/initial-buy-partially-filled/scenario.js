@@ -1,11 +1,11 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
-export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
+export const legacyPositionReducerGraphBuyPartiallyFilledScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-004",
-  family: "RS-RUNTIME",
-  name: "RS BUY partially filled",
+  family: "LPR-RUNTIME",
+  name: "LPR BUY partially filled",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -128,8 +128,8 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/initial-buy-partially-filled/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/initial-buy-partially-filled/execution.test.js",
+    title: "LPR-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open",
   },
   status: "PARTIAL",
   evidence: null,
@@ -158,7 +158,7 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
       {
         id: "buy-order-submitted",
         kind: "CHECKPOINT",
-        label: "Production RS BUY submitted",
+        label: "Production LPR BUY submitted",
       },
       {
         id: "buy-partially-filled",
@@ -182,3 +182,6 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
     ],
   },
 })
+
+// Compatibility export for historical scenario references; the canonical strategy is LPR.
+export const recoverySellerGraphBuyPartiallyFilledScenario = legacyPositionReducerGraphBuyPartiallyFilledScenario

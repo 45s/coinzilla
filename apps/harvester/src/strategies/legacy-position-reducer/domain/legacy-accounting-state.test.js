@@ -4,6 +4,10 @@ import { Asset, Balance, Market, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { createLegacyPosition } from "./legacy-position.js"
 import {
+  LegacyPositionReducerAccountingError,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
+} from "./accounting-error.js"
+import {
   createAdditionalTrackedBaseQuantity,
   createAdditionalTrackedQuoteCashFlow,
   createLegacyPositionMap,
@@ -105,7 +109,7 @@ test("rejects duplicate markets and malformed legacy accounting identity", () =>
       createRecord(),
       createRecord(),
     ]),
-    /already exists/,
+    /already has a Position/,
     "Two legacy declarations for the same market must not overwrite each other.",
   )
 
@@ -156,7 +160,7 @@ test("rejects duplicate initialization without replacing the existing state map"
       state,
       records: [createRecord()],
     }),
-    /already exists/,
+    /already has a Position/,
     "A second initialization for the same market must fail instead of replacing its authorization or accounting.",
   )
   assert.equal(state.legacyPositions, existingMap, "A rejected transition must preserve the exact original map reference.")
@@ -183,7 +187,7 @@ test("looks up only configured legacy markets", () => {
       state,
       marketId: "market:missing",
     }),
-    /not configured/,
+    /no configured Position/,
     "A missing market must not silently receive a fabricated legacy position.",
   )
   assert.throws(
@@ -312,5 +316,117 @@ test("derives missing historical Fill IDs from persisted Fill fingerprints", () 
     positions.get(btcUsdtMarket.id).accounting.appliedFillIds,
     ["historical-fill-2"],
     "Historical fingerprint records must deterministically restore their canonical Fill IDs.",
+  )
+})
+
+
+test("reports LPR accounting invariants with stable owner-specific errors", () => {
+  assert.throws(() => createLegacyPositionMap([createRecord(), createRecord()]), (error) =>
+    error instanceof LegacyPositionReducerAccountingError &&
+    !(error instanceof TypeError) &&
+    error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DUPLICATE_MARKET_POSITION &&
+    error.context.marketId === btcUsdtMarket.id);
+
+  const state = { legacyPositions: createLegacyPositionMap([createRecord()]) };
+  assert.throws(() => getLegacyPositionRecord({
+    state,
+    marketId: "market:missing",
+  }), (error) =>
+    error instanceof LegacyPositionReducerAccountingError &&
+    !(error instanceof TypeError) &&
+    error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.POSITION_NOT_CONFIGURED &&
+    error.context.marketId === "market:missing");
+});
+
+
+test("rejects non-positive legacy Position amounts", () => {
+  const record = createRecord()
+  const invalidAmounts = [
+    ["invested", "0"],
+    ["originalQuantity", "0"],
+    ["averageCost", "0"],
+  ]
+
+  for (const [field, value] of invalidAmounts) {
+    const invalidRecord = {
+      ...record,
+      position: {
+        ...record.position,
+        [field]: value,
+      },
+    }
+    assert.throws(
+      () => createLegacyPositionMap([invalidRecord]),
+      (error) => error instanceof LegacyPositionReducerAccountingError &&
+        error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.POSITION_AMOUNT_INVALID,
+      `A non-positive ${field} must be rejected as a structured accounting error.`,
+    )
+  }
+})
+
+test("rejects remaining Position quantity outside the original authorized quantity", () => {
+  const record = createRecord()
+  const invalidRemainingQuantities = ["-1", "3"]
+
+  for (const remainingQuantity of invalidRemainingQuantities) {
+    const invalidRecord = {
+      ...record,
+      position: {
+        ...record.position,
+        remainingQuantity,
+      },
+    }
+    assert.throws(
+      () => createLegacyPositionMap([invalidRecord]),
+      (error) => error instanceof LegacyPositionReducerAccountingError &&
+        error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.POSITION_QUANTITY_OUT_OF_RANGE,
+      "Remaining Position quantity outside the original authorization must fail closed.",
+    )
+  }
+})
+
+test("rejects negative accounting totals and mismatched realized profit", () => {
+  const negativeTotals = [
+    createRecord({ realizedQuoteProceeds: "-1" }),
+    createRecord({ realizedCostBasis: "-1" }),
+  ]
+
+  for (const record of negativeTotals) {
+    assert.throws(
+      () => createLegacyPositionMap([record]),
+      (error) => error instanceof LegacyPositionReducerAccountingError &&
+        error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.ACCOUNTING_TOTALS_INVALID,
+      "Negative realized proceeds or cost basis must be rejected.",
+    )
+  }
+
+  assert.throws(
+    () => createLegacyPositionMap([
+      createRecord({
+        realizedQuoteProceeds: "10",
+        realizedCostBasis: "2",
+        realizedProfit: "0",
+      }),
+    ]),
+    (error) => error instanceof LegacyPositionReducerAccountingError &&
+      error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.REALIZED_PROFIT_MISMATCH,
+    "Realized profit must exactly equal proceeds minus cost basis.",
+  )
+})
+
+test("rejects initial legacy records whose market is not a canonical Market", () => {
+  const record = createRecord()
+  const invalidRecord = {
+    ...record,
+    market: {
+      id: "not-a-canonical-market",
+    },
+  }
+
+  assert.throws(
+    () => createLegacyPositionMap([invalidRecord]),
+    (error) => error instanceof LegacyPositionReducerAccountingError &&
+      error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.POSITION_RECORD_INVALID,
+    "Initial legacy records must carry a canonical Market instance.",
   )
 })

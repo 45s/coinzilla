@@ -37,6 +37,7 @@ import { recordProcessStarted } from "../../../../src/use-cases/record-process-s
 import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterOperationalStateProjectors } from "../../../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
@@ -59,6 +60,7 @@ const MARKET = new Market({
 })
 const NOW = 1_800_000_000_000
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
 const MIN_PROFIT = "0.05"
 const PAIR_CONFIG = Object.freeze({
   enabled: true,
@@ -891,6 +893,10 @@ function createScenarioExpected() {
     completionFactDustQuantity: "0.1",
     independentProfitMeetsMinProfit: true,
     completionFactContainsBothFills: true,
+    recoverySellStrategyId: StrategyId.COIN_GRABBER,
+    recoverySellPurpose: "RECOVERY_SELL",
+    recoverySellHasPositionOwnership: true,
+    recoverySellHasLprCycleId: false,
   }
 }
 
@@ -908,6 +914,21 @@ function createScenarioCycleAssertions({
       name: "Production Harvester composition submits exactly one recovery SELL",
       actual: actual.sellSubmissionCount,
       expected: expected.sellSubmissionCount,
+    }),
+    createAssertion({
+      name: "Conservative recovery SELL retains Conservative strategy ownership",
+      actual: actual.recoverySellStrategyId,
+      expected: expected.recoverySellStrategyId,
+    }),
+    createAssertion({
+      name: "Conservative recovery SELL uses the RECOVERY_SELL order purpose",
+      actual: actual.recoverySellPurpose,
+      expected: expected.recoverySellPurpose,
+    }),
+    createAssertion({
+      name: "Conservative recovery SELL retains its Position identity without an LPR cycle",
+      actual: actual.recoverySellHasPositionOwnership && !actual.recoverySellHasLprCycleId,
+      expected: expected.recoverySellHasPositionOwnership && !expected.recoverySellHasLprCycleId,
     }),
     createAssertion({
       name: "Production Portfolio workflow resets active recovery quantity after completion",
@@ -996,9 +1017,23 @@ function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, c
   ]
 }
 
+function resolveRecoverySellOwnership({ records } = {}) {
+  const sellIntent = records.find((record) =>
+    record.factType === "ORDER_SUBMISSION_INTENT" && record.data?.side === "SELL")
+  const ownership = sellIntent?.data
+  return {
+    recoverySellStrategyId: ownership?.strategyId ?? null,
+    recoverySellPurpose: ownership?.purpose ?? null,
+    recoverySellHasPositionOwnership:
+      typeof ownership?.positionId === "string" && ownership.positionId.length > 0,
+    recoverySellHasLprCycleId: ownership?.cycleId !== undefined,
+  }
+}
+
 function createScenarioActual({ runtime, records, projectedCycles, independentNetProfit, simulatedStoreVerified }) {
   const completionFacts = records.filter((record) => record.factType === "RECOVERY_CYCLE_COMPLETED")
   const fillFacts = records.filter((record) => record.factType === "EXECUTION_FILL_APPLIED")
+  const recoverySellOwnership = resolveRecoverySellOwnership({ records })
   const position = runtime.workflow.getPortfolio().getPosition({
     marketId: MARKET.id,
     strategyId: StrategyId.COIN_GRABBER,
@@ -1006,6 +1041,7 @@ function createScenarioActual({ runtime, records, projectedCycles, independentNe
   return {
     buySubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "BUY").length,
     sellSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "SELL").length,
+    ...recoverySellOwnership,
     simulatedCommittedFillFactCount: fillFacts.length,
     simulatedCommittedCompletionFactCount: completionFacts.length,
     projectedCompletedCycleCountFromFreshProjection: projectedCycles.length,
@@ -1079,6 +1115,7 @@ async function calculateCompletionProjection({ store, buyFill, sellFill }) {
   const projected = projectHarvesterOperationalState({
     records: restartedRecords,
     validateStrategySubmissionOwnership,
+    strategyProjectors,
   })
   if (projected?.ok !== true) {
     throw projected?.errors?.[0] ?? new Error("Fresh production projection rejected the ADA recovery facts")

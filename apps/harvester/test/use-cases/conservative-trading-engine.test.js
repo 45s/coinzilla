@@ -493,6 +493,12 @@ test("readiness closing after PENDING registration removes the local order witho
     canSubmit: () => {
       readinessChecks += 1
       return readinessChecks === 1
+        ? true
+        : {
+          allowed: false,
+          reason: "SUBMISSION_NOT_ALLOWED",
+          explanation: "REASON: BUY submission deferred because the final readiness check returned false after PENDING registration; the broker was not called.",
+        }
     },
     onPendingOrder: ({ order } = {}) => {
       const { registry: registeredRegistry } = registry.registerPending({ order });

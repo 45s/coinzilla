@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
   return sellPlans.map((plan) => {
     if (typeof plan.buyFillId !== "string" || !plan.buyFillId.trim() ||
@@ -15,7 +16,8 @@ function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
           left: plan.quantity,
           right: "0",
         }) <= 0) {
-      throw new Error("GC grid SELL plan requires a positive price, quantity and originating BUY Fill ID")
+      throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_PLAN_INVALID,
+message: "REASON: Aggressive grid SELL plan requires a positive price, quantity and originating BUY Fill ID; no SELL can be submitted without the source inventory identity." })
     }
     const clientOrderId = randomUUID().replaceAll("-", "")
     return {
@@ -78,7 +80,8 @@ async function submitAggressiveGridSellOrderIntents({
       return result
     }
     return toResult({
-      error: new Error("GC grid SELL submission returned an invalid result."),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_SUBMISSION_RESULT_INVALID,
+message: "REASON: Aggressive grid SELL submission returned an invalid result; no duplicate SELL may be submitted until the submission boundary is reconciled." }),
     })
   } catch (error) {
     return toResult({ error })
@@ -101,10 +104,12 @@ async function handleAggressiveGridSellAcknowledgement({
     typeof order.brokerOrderId === "string" && order.brokerOrderId.trim())
   if (deferred) {
     if (!everyOrderHasBrokerIdentity) {
-      const error = new Error("Deferred GC grid SELL response included an acknowledgement without canonical brokerOrderId.")
+      const error = createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_ACKNOWLEDGEMENT_IDENTITY_MISSING,
+message: "REASON: Deferred Aggressive grid SELL response included an acknowledgement without canonical brokerOrderId; the order identity cannot be safely reconciled." })
       await dependencies.pause?.({
         symbol,
         reason: "AGGRESSIVE_GRID_SELL_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
+        explanation: `REASON: Aggressive grid SELL acknowledgement reconciliation failed; broker order identity is not safely reconciled. Pause ${symbol} until durable order state is repaired. Detail: ${error.message}`,
         error,
       })
       return toResult({ error })
@@ -115,6 +120,7 @@ async function handleAggressiveGridSellAcknowledgement({
           ...decision,
           action: submittedOrders.length > 0 ? "SELL" : "NO_ACTION",
           blockers: [...decision.blockers, "AGGRESSIVE_GRID_SELL_SUBMISSION_DEFERRED"],
+          reason: "REASON: Aggressive grid SELL submission is deferred because durable intent or broker outcome is unresolved; no duplicate SELL will be submitted until reconciliation completes.",
         },
         submittedOrders,
         deferred: true,
@@ -122,12 +128,14 @@ async function handleAggressiveGridSellAcknowledgement({
     })
   }
   if (submittedOrders.length !== intents.length || !everyOrderHasBrokerIdentity) {
-    const error = new Error(
-      "GC grid SELL submission returned without a canonical brokerOrderId for every planned lot.",
-    )
+    const error = createAggressiveStrategyError({
+      code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_ACKNOWLEDGEMENT_IDENTITY_MISSING,
+      message: "REASON: Aggressive grid SELL submission returned without a canonical brokerOrderId for every planned lot; no duplicate SELL may be submitted until ownership is reconciled.",
+    })
     await dependencies.pause?.({
       symbol,
       reason: "AGGRESSIVE_GRID_SELL_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
+      explanation: `REASON: Aggressive grid SELL acknowledgement reconciliation failed; broker order identity is not safely reconciled. Pause ${symbol} until durable order state is repaired. Detail: ${error.message}`,
       error,
     })
     return toResult({ error })
@@ -154,7 +162,8 @@ export async function submitAggressiveGridSellPlans({
   }
   if (typeof dependencies.submit !== "function") {
     return toResult({
-      error: new Error("GC grid SELL execution dependencies are unavailable."),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_EXECUTION_DEPENDENCIES_UNAVAILABLE,
+message: "REASON: Aggressive grid SELL execution dependencies are unavailable; no order was submitted." }),
     })
   }
   let intents

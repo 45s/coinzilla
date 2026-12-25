@@ -157,10 +157,10 @@ async function refreshLegacyPositionReducerAccountAfterSellReconciliation({ depe
       dependencies,
       stage: "post_cancel_account_refresh.request",
       symbol,
-      reason: "RECOVERY_SELLER_SELL_RECONCILED",
+      reason: "LPR_SELL_RECONCILED",
     })
     const refreshResult = await dependencies.refreshAccountSnapshot({
-      reason: "RECOVERY_SELLER_SELL_RECONCILED",
+      reason: "LPR_SELL_RECONCILED",
     })
     traceLprOrder({
       dependencies,
@@ -507,10 +507,10 @@ async function refreshSellPlanPreviewAccount({ dependencies, symbol }) {
     dependencies,
     stage: "account_refresh.request",
     symbol,
-    reason: "RECOVERY_SELLER_BUY_FILL",
+    reason: "LPR_BUY_FILL",
   })
   const result = await dependencies.refreshAccountSnapshot({
-    reason: "RECOVERY_SELLER_BUY_FILL",
+    reason: "LPR_BUY_FILL",
   })
   traceLprOrder({
     dependencies,

@@ -1,3 +1,5 @@
+import { createOperationalStateIntegrityError } from "./operational-state-integrity-error.js"
+
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
@@ -22,21 +24,10 @@ maxLength: MAX_FACT_ID_LENGTH })
   const factType = requireNonEmptyString({ value: fact.factType,
 field: "factType",
 maxLength: 64 })
-  if (!FACT_TYPES.includes(factType) || factType === "LEDGER_INITIALIZED") {
-    throw new TypeError(`Operational State record type is not allowlisted: ${  factType}`)
-  }
-  if (factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED") {
-    throw new TypeError(
-      "Historical Recovery Seller reconciliation facts are read-only; new writes must use the canonical Legacy Position Reducer fact type",
-    )
-  }
-  if (factType === "SAFETY_BLOCKER_RAISED" &&
-      (fact.data?.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
-        (fact.data?.producer === undefined &&
-          fact.data?.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"))) {
-    throw new TypeError(
-      "Historical Recovery Seller STOP blocker facts are read-only; new writes must use the canonical Legacy Position Reducer producer/reason pair",
-    )
+  if ((!FACT_TYPES.includes(factType) && strategyFactValidators?.supports?.(factType) !== true) || factType === "LEDGER_INITIALIZED") {
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_FACT_TYPE_NOT_ALLOWLISTED",
+message: `Operational State record type is not allowlisted: ${factType}`,
+context: { factType } })
   }
   return {
     factId,
@@ -53,16 +44,20 @@ data: validateFactData({
       runtimeSessionId,
       validateStrategySubmissionOwnership,
       strategyFactValidators,
+      operation: "append",
     }),
   }
 }
 
-function assertOperationalStateRecordEnvelope({
-  record,
-  schemaVersion,
-  expectedSequence,
-  index,
-}) {
+function assertCanonicalRecordedAt(recordedAt) {
+  const parsedDate = new Date(recordedAt)
+  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString() !== recordedAt) {
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_RECORDED_AT_INVALID",
+message: "Operational State recorded-at timestamp is not canonical ISO-8601" })
+  }
+}
+
+function assertOperationalStateRecordEnvelopeShape({ record, schemaVersion }) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new TypeError("Operational State record must be an object")
   }
@@ -79,43 +74,68 @@ function assertOperationalStateRecordEnvelope({
     "sequence",
   ]
   if (canonicalStringifyOperationalStateValue(Object.keys(record).sort()) !== canonicalStringifyOperationalStateValue(expectedKeys)) {
-    throw new Error("Operational State record contains missing or unknown envelope fields")
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_ENVELOPE_FIELDS_INVALID",
+      message: "Operational State record contains missing or unknown envelope fields",
+    })
   }
   if (record.formatVersion !== FORMAT_VERSION || record.schemaVersion !== schemaVersion) {
-    throw new Error("Operational State record format/schema version is unsupported")
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_SCHEMA_UNSUPPORTED",
+      message: "Operational State record format/schema version is unsupported",
+    })
   }
+}
+
+function assertOperationalStateRecordEnvelope({
+  record,
+  schemaVersion,
+  expectedSequence,
+  index,
+  strategyFactValidators,
+}) {
+  assertOperationalStateRecordEnvelopeShape({ record,
+schemaVersion })
   if (typeof record.sequence !== "string" || !SEQUENCE_PATTERN.test(record.sequence)) {
-    throw new TypeError("Operational State record sequence must be a canonical base-10 string")
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_INVALID",
+      message: "Operational State record sequence must be a canonical base-10 string",
+    })
   }
   if (record.sequence !== expectedSequence) {
-    throw new Error(`Operational State record sequence gap or reordering at record ${index}`)
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_GAP",
+      message: `Operational State record sequence gap or reordering at record ${index}`,
+      context: { index },
+    })
   }
   requireNonEmptyString({
     value: record.factId,
-field: "record.factId",
-maxLength: MAX_FACT_ID_LENGTH,
+    field: "record.factId",
+    maxLength: MAX_FACT_ID_LENGTH,
   })
   requireNonEmptyString({
     value: record.factType,
-field: "record.factType",
-maxLength: 64,
+    field: "record.factType",
+    maxLength: 64,
   })
-  if (!FACT_TYPES.includes(record.factType)) {
-    throw new Error(`Operational State record type is not allowlisted: ${record.factType}`)
+  if (!FACT_TYPES.includes(record.factType) && strategyFactValidators?.supports?.(record.factType) !== true) {
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_FACT_TYPE_NOT_ALLOWLISTED",
+      message: `Operational State record type is not allowlisted: ${record.factType}`,
+      context: { factType: record.factType },
+    })
   }
   requireNonEmptyString({
     value: record.runtimeSessionId,
-field: "record.runtimeSessionId",
-maxLength: MAX_RUNTIME_SESSION_ID_LENGTH,
+    field: "record.runtimeSessionId",
+    maxLength: MAX_RUNTIME_SESSION_ID_LENGTH,
   })
   const recordedAt = requireNonEmptyString({
     value: record.recordedAt,
-field: "record.recordedAt",
+    field: "record.recordedAt",
   })
-  const parsedDate = new Date(recordedAt)
-  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString() !== recordedAt) {
-    throw new Error("Operational State recorded-at timestamp is not canonical ISO-8601")
-  }
+  assertCanonicalRecordedAt(recordedAt)
 }
 
 function assertOperationalStateRecordSequenceIntegrity({ record, index, previousDigest, schemaVersion }) {
@@ -127,24 +147,29 @@ function assertOperationalStateRecordSequenceIntegrity({ record, index, previous
       record.previousDigest !== null ||
       canonicalStringifyOperationalStateValue(record.data) !== canonicalStringifyOperationalStateValue({ schemaVersion })
     ) {
-      throw new Error("Operational State Store record stream must begin with its explicit genesis record")
+      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_GENESIS_MISSING",
+message: "Operational State Store record stream must begin with its explicit genesis record" })
     }
   } else {
     if (record.factType === "LEDGER_INITIALIZED") {
-      throw new Error("Operational State Store record stream contains a second genesis record")
+      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_GENESIS",
+message: "Operational State Store record stream contains a second genesis record" })
     }
     if (record.previousDigest !== previousDigest) {
-      throw new Error("Operational State record previous-digest chain is broken")
+      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PREVIOUS_DIGEST_MISMATCH",
+message: "Operational State record previous-digest chain is broken" })
     }
   }
   if (record.previousDigest !== null && !SHA256_PATTERN.test(record.previousDigest)) {
-    throw new TypeError("Operational State record previousDigest must be a SHA-256 digest or null for genesis")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PREVIOUS_DIGEST_INVALID",
+message: "Operational State record previousDigest must be a SHA-256 digest or null for genesis" })
   }
 }
 
 function assertOperationalStateRecordPayloadIntegrity({ record, index, schemaVersion, validateStrategySubmissionOwnership, strategyFactValidators }) {
   if (!SHA256_PATTERN.test(record.digest ?? "")) {
-    throw new TypeError("Operational State record digest is malformed")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DIGEST_INVALID",
+message: "Operational State record digest is malformed" })
   }
   validateFactData({
     factType: record.factType,
@@ -153,12 +178,16 @@ function assertOperationalStateRecordPayloadIntegrity({ record, index, schemaVer
     runtimeSessionId: record.runtimeSessionId,
     validateStrategySubmissionOwnership,
     strategyFactValidators,
+    operation: "read",
   })
   if (index === 0 && record.data.schemaVersion !== schemaVersion) {
-    throw new Error("Operational State Store genesis schema version does not match the stream schema")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_GENESIS_SCHEMA_MISMATCH",
+message: "Operational State Store genesis schema version does not match the stream schema" })
   }
   if (digestOperationalStateRecord(record) !== record.digest) {
-    throw new Error(`Operational State record digest mismatch at sequence ${record.sequence}`)
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DIGEST_MISMATCH",
+message: `Operational State record digest mismatch at sequence ${record.sequence}`,
+context: { sequence: record.sequence } })
   }
 }
 
@@ -168,6 +197,7 @@ export function validateFactRecord({ record, schemaVersion, expectedSequence, pr
     schemaVersion,
     expectedSequence,
     index,
+    strategyFactValidators,
   })
   assertOperationalStateRecordSequenceIntegrity({
     record,
@@ -206,38 +236,48 @@ function validateManifestCheckpointShape({ checkpoint }) {
     "recordCount", "schemaVersion", "sequence",
   ]
   if (canonicalStringifyOperationalStateValue(Object.keys(checkpoint).sort()) !== canonicalStringifyOperationalStateValue(expectedKeys)) {
-    throw new Error("Committed-head manifest contains missing or unknown fields")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HEAD_MANIFEST_FIELDS_INVALID",
+message: "Committed-head manifest contains missing or unknown fields" })
   }
 }
 
 function validateManifestCheckpointVersionAndPosition({ checkpoint, schemaVersion, expectedSequence, index }) {
   if (checkpoint.formatVersion !== FORMAT_VERSION || checkpoint.schemaVersion !== schemaVersion) {
-    throw new Error("Committed-head manifest format/schema version is unsupported")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HEAD_MANIFEST_SCHEMA_UNSUPPORTED",
+message: "Committed-head manifest format/schema version is unsupported" })
   }
   if (typeof checkpoint.sequence !== "string" || !SEQUENCE_PATTERN.test(checkpoint.sequence) ||
       checkpoint.sequence !== expectedSequence) {
-    throw new Error(`Committed-head manifest sequence gap or reordering at record ${  index}`)
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HEAD_MANIFEST_SEQUENCE_GAP",
+message: `Committed-head manifest sequence gap or reordering at record ${index}`,
+context: { index } })
   }
   if (checkpoint.recordCount !== String(index + 1)) {
-    throw new Error("Committed-head manifest record count does not match its sequence")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HEAD_MANIFEST_COUNT_MISMATCH",
+message: "Committed-head manifest record count does not match its sequence" })
   }
 }
 
 function validateManifestCheckpointLinkage({ checkpoint, factRecord, previousManifestDigest }) {
   if (checkpoint.lastCommittedDigest !== factRecord.digest) {
-    throw new Error("Committed-head manifest does not reference the matching fact record")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HEAD_MANIFEST_FACT_MISMATCH",
+message: "Committed-head manifest does not reference the matching fact record" })
   }
   if (checkpoint.previousManifestDigest !== previousManifestDigest) {
-    throw new Error("Committed-head manifest previous-digest chain is broken")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HEAD_MANIFEST_PREVIOUS_DIGEST_MISMATCH",
+message: "Committed-head manifest previous-digest chain is broken" })
   }
   if (checkpoint.previousManifestDigest !== null && !SHA256_PATTERN.test(checkpoint.previousManifestDigest)) {
-    throw new TypeError("Committed-head manifest previous digest is malformed")
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HEAD_MANIFEST_PREVIOUS_DIGEST_INVALID",
+message: "Committed-head manifest previous digest is malformed" })
   }
 }
 
 function validateManifestCheckpointDigest({ checkpoint }) {
   if (!SHA256_PATTERN.test(checkpoint.digest ?? "") || digestOperationalStateRecord(checkpoint) !== checkpoint.digest) {
-    throw new Error(`Committed-head manifest digest mismatch at sequence ${  checkpoint.sequence}`)
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HEAD_MANIFEST_DIGEST_MISMATCH",
+message: `Committed-head manifest digest mismatch at sequence ${checkpoint.sequence}`,
+context: { sequence: checkpoint.sequence } })
   }
 }
 
@@ -255,17 +295,24 @@ export function validateManifestCheckpoint({ checkpoint, schemaVersion, factReco
 
 export function parseJsonLines({ source, label }) {
   if (typeof source !== "string" || !source.endsWith("\n")) {
-    throw new Error(`${label} must end with a complete newline-terminated record`)
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+message: `${label} must end with a complete newline-terminated record`,
+context: { label } })
   }
   const lines = source.slice(0, -1).split("\n")
   if (lines.length === 0 || lines.some((line) => line === "")) {
-    throw new Error(`${label} contains an empty or partial record`)
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PARTIAL_RECORD",
+message: `${label} contains an empty or partial record`,
+context: { label } })
   }
   const records = []
   for (const [index, line] of lines.entries()) {
     const parsed = JSON.parse(line)
     if (canonicalStringifyOperationalStateValue(parsed) !== line) {
-      throw new Error(`${label} is not canonical JSON at line ${index + 1}`)
+      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_JSON_NONCANONICAL",
+message: `${label} is not canonical JSON at line ${index + 1}`,
+context: { label,
+line: index + 1 } })
     }
     records.push(parsed)
   }

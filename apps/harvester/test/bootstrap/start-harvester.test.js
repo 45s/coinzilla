@@ -15,6 +15,9 @@ import { multiplyDecimal, subtractDecimal, toResult } from '@coinzilla/utils';
 import { startHarvester } from '../../src/bootstrap/start-harvester.js';
 import { resolveHarvesterOptions } from '../../src/bootstrap/config/resolve-harvester-options.js';
 import { loadAppConfig } from '../../src/infrastructure/config/load-app-config.js';
+import { createHarvesterStrategyConfigValidators } from "../../src/shared/bootstrap/create-harvester-strategy-config-validators.js";
+
+const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 
 const createOpenOrderSnapshot = ({ order }) => {
   const openOrder = new Order({
@@ -156,7 +159,7 @@ test('fails startup when configuration loading or validation fails', async () =>
 });
 
 test('loads the default validated strategy and pair configuration', async () => {
-  const config = await loadAppConfig();
+  const config = await loadAppConfig({ strategyConfigValidators });
   assert.ok(config.strategies.CG_coinGrabber.pairs.ZROFDUSD);
   assert.equal(Object.hasOwn(config, 'runtime'), false);
 });

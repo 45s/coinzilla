@@ -38,6 +38,23 @@ test("classifies explicit historical evidence and audit snapshots", () => {
   }
 })
 
+test("normalizes absolute and prefixed historical evidence paths", () => {
+  const paths = [
+    "/home/runner/work/coinzilla/coinzilla/apps/harvester/docs/audits/evidence/evidence-001.md",
+    "C:\\agent\\_work\\coinzilla\\coinzilla\\docs\\archive\\roadmap-history-2026-11-26.md",
+    "./apps/harvester/docs/audits/AUDIT_EXECUTION_HISTORY.md",
+    "/home/runner/work/coinzilla/coinzilla/docs/audits/repository-engineering-audit.md",
+  ]
+
+  for (const path of paths) {
+    assert.equal(
+      classifyMarkdownPath(path),
+      "historical",
+      `${path} must normalize to its repository-relative historical path`,
+    )
+  }
+})
+
 test("keeps maintained archive indexes and investigation templates in scope", () => {
   const paths = [
     "docs/audits/README.md",

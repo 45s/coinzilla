@@ -65,6 +65,30 @@ Do not introduce one error subclass per function, line, or expected outcome. Use
 
 When a native error such as `TypeError` is the underlying defect, wrap it once at the meaningful owning operation boundary with the component-specific error, preserving the exact native error as `cause`. The custom name identifies the failed operation; the cause chain retains the technical failure and stack. Do not rename or discard the cause, and do not wrap generic caller argument/precondition errors that are intentionally governed by the native validation contract.
 
+### Native errors versus application-owned failures — mandatory selection rule
+
+`TypeError` and `RangeError` are narrow language-level vocabulary, not the repository's default application error vocabulary.
+
+- Use native `TypeError` only when a generic function/API receives an argument of the wrong JavaScript type or shape and the failure is intentionally part of that generic argument contract. Use native `RangeError` only for a generic numeric/range precondition.
+- Do **not** use native `TypeError`, `RangeError`, or bare `Error` to report an application/domain-owned failure such as invalid application configuration, unsupported strategy ownership, violated order/Position/cycle ownership, invalid lifecycle transition, missing required runtime capability, persistence failure, broker operation failure, or failed reconciliation. Give that failure an owner-specific class extending `SystemCustomError` and a stable code.
+- Do not make a domain-specific error extend `TypeError` merely to preserve a generic `instanceof TypeError` check. Update callers and tests to branch on the domain error class/code. Preserve compatibility only where an explicitly documented public contract requires it.
+- At an architectural boundary, catch a native/third-party error only when adding useful ownership/operation context; wrap it once and pass the original object as `cause`. Do not wrap a generic caller argument error that belongs to the native contract.
+- Before introducing a class or code, search the owning package for an existing equivalent. Reuse a cohesive error type with distinct stable codes rather than creating one class per predicate.
+
+### Diagnostic vocabulary — keep each field unambiguous
+
+| Field | Answers | Contract |
+|---|---|---|
+| `name` | Where and which operation failed? | Concrete class name, e.g. `ConservativeSubmissionIntentPersistenceError`. |
+| `code` | Which exact failure condition occurred? | Stable, unique uppercase identifier, e.g. `HARVESTER_CONSERVATIVE_SUBMISSION_INTENT_NOT_COMMITTED`. Never parse a message to obtain it. |
+| `message` | What failed? | Concise sentence naming the operation and failure. |
+| `context` | Which instance was affected? | Safe scalar facts such as `symbol`, `clientOrderId`, `strategyId`, `stage`, `configPath`; never secrets or mutable payloads. |
+| `cause` | Which lower-level failure triggered this? | Original error identity and stack, preserved through native `cause`. |
+| `reasonCode` | Why was an action deferred/blocked/rejected? | Use only where the owning workflow already has a reason-code contract; keep it distinct from the error `code`. |
+| `explanation` | What should an operator understand? | Human-readable text; for Harvester blocker explanations use the documented `REASON: ` prefix. Never use it for machine branching. |
+
+Do not add all fields mechanically. A normal expected policy decision may be a typed result with `reasonCode` and `explanation`, not an exception. A failed operation should be a typed error (or the established failed-result envelope) with a stable `code`. Do not conflate a policy deferral, deterministic validation failure, persistence failure, definite broker rejection, and unknown broker outcome.
+
 Error codes MUST be stable, unique within the repository, descriptive, and suitable for log filtering and tests (for example, `JOURNAL_EVENT_VALIDATION_FAILED`). Do not derive codes dynamically from messages, stack traces, or class names. Do not reuse one generic code for unrelated failures.
 
 Keep subclasses close to the implementation they describe, normally in a cohesive `errors/` module within the owning package or feature. Export only types that are part of that component's intended public diagnostic contract.
@@ -83,6 +107,8 @@ Classify a failure by the responsibility that owns it and by what the caller can
 | Reconciliation / unknown state | Available external or persisted facts do not prove whether an operation happened or what state is authoritative. | Preserve an explicit unknown/unconfirmed state and reconcile from an authoritative source. Never infer success, rejection, absence, zero, or ownership from missing/ambiguous evidence. |
 
 A failure can have one owning category and a separate retry/outcome assessment. **Transient/permanent is not a replacement for ownership classification.** Do not classify by parsing human-readable messages, stack traces, provider wording, or error class names when a stable type/code or explicit result field exists.
+
+Do not infer a failure category from `instanceof TypeError`. The same native error class can arise from argument validation, a persistence adapter, or an internal contract defect. Classify at the boundary that owns the operation: errors caught from the validation function are validation failures; errors returned/thrown by the append operation are persistence failures. Preserve the native error as `cause` when wrapping it in the owning `SystemCustomError`.
 
 Use an owner-specific subclass when a caller genuinely needs semantic branching or a stable diagnostic contract. Do not create a subclass for every validation assertion, function, or expected result. A deliberate result envelope (for example, the repository's `toResult` or a domain-owned failure result) is valid when it is the established operation contract: keep `ok: false`, preserve the original error object and its code/cause, and keep failure metadata explicit. Do not both swallow the failure and return a success-shaped result.
 

@@ -1,11 +1,11 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
-export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario({
+export const legacyPositionReducerGraphBuyPartiallyFilledAgainScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-009",
-  family: "RS-RUNTIME",
-  name: "RS BUY second partial fill recalculates the single recovery SELL",
+  family: "LPR-RUNTIME",
+  name: "LPR BUY second partial fill recalculates the single recovery SELL",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -163,8 +163,8 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
     "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates one active recovery SELL",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
+    title: "LPR-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates one active recovery SELL",
   },
   status: "PARTIAL",
   evidence: null,
@@ -186,7 +186,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
       {
         id: "buy-order-submitted",
         kind: "CHECKPOINT",
-        label: "Production RS BUY submitted",
+        label: "Production LPR BUY submitted",
       },
       {
         id: "first-partial-fill",
@@ -221,3 +221,6 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
     ],
   },
 })
+
+// Compatibility export for historical scenario references; the canonical strategy is LPR.
+export const recoverySellerGraphBuyPartiallyFilledAgainScenario = legacyPositionReducerGraphBuyPartiallyFilledAgainScenario

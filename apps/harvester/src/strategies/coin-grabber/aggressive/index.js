@@ -1,3 +1,4 @@
+export { AggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "./domain/strategy-error.js"
 export { createPortfolioCapabilities } from "./use-cases/create-portfolio-capabilities.js"
 export { createAggressiveLatestTransitionEvaluator as createLatestTransitionEvaluator } from "./use-cases/create-latest-transition-evaluator.js"
 export { createAggressiveShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
@@ -16,3 +17,5 @@ export {
 } from "./domain/grid-runtime-state.js"
 export { validateAggressiveSubmissionOwnership } from "./domain/submission-ownership.js"
 export { createAggressiveOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"
+export { validateAggressiveConfiguration } from "./infrastructure/validate-config.js"
+export { createAggressiveOperationalStateProjector } from "./infrastructure/project-operational-state.js"

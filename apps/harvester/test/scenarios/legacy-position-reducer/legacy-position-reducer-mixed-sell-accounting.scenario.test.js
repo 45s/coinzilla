@@ -73,7 +73,7 @@ function createMarketAndOrder() {
     orders: [order],
     ownerships: [{
       clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId,
       purpose: "RECOVERY_SELL",
       cycleId,
@@ -125,7 +125,7 @@ function createCanonicalFill({ market, baseAsset, quoteAsset }) {
 function createInitialProjections({ market, baseAsset, quoteAsset, legacyRemainingQuantity }) {
   const initialRecoveryPosition = new Position({
     positionId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     market,
     baseQuantity: new Quantity({
       amount: "400",

@@ -1,29 +1,81 @@
+import { SystemCustomError } from "@coinzilla/utils"
 import { normalizeStrategyId } from "../strategy-ids.js"
 
 const IDENTIFIER_MAX_LENGTH = 256
 
-function requireOrderIdentity({ order, ownership } = {}) {
-  if (ownership.clientOrderId !== undefined && ownership.clientOrderId !== order?.clientOrderId) {
-    throw new TypeError("Submission ownership clientOrderId must match its canonical order")
-  }
-  if (ownership.brokerOrderId !== undefined && ownership.brokerOrderId !== order?.brokerOrderId) {
-    throw new TypeError("Submission ownership brokerOrderId must match its canonical order")
+export class StrategySubmissionOwnershipError extends SystemCustomError {
+  constructor({ code, message, context = {}, cause } = {}) {
+    super(message, {
+      code,
+      context,
+      ...(cause === undefined ? {} : { cause }),
+    })
   }
 }
 
-function requireOwnership({ purpose, ownership }) {
+function ownershipError({ code, message, context = {}, cause } = {}) {
+  return new StrategySubmissionOwnershipError({
+    code,
+    message,
+    context,
+    cause,
+  })
+}
+
+function requireOrderIdentity({ order, ownership } = {}) {
+  if (ownership.clientOrderId !== undefined && ownership.clientOrderId !== order?.clientOrderId) {
+    throw ownershipError({
+      code: "HARVESTER_SUBMISSION_OWNERSHIP_CLIENT_ORDER_ID_MISMATCH",
+      message: "Submission ownership clientOrderId must match the canonical order",
+      context: {
+        expectedClientOrderId: order?.clientOrderId ?? null,
+        receivedClientOrderId: ownership.clientOrderId,
+      },
+    })
+  }
+  if (ownership.brokerOrderId !== undefined && ownership.brokerOrderId !== order?.brokerOrderId) {
+    throw ownershipError({
+      code: "HARVESTER_SUBMISSION_OWNERSHIP_BROKER_ORDER_ID_MISMATCH",
+      message: "Submission ownership brokerOrderId must match the canonical order",
+      context: {
+        expectedBrokerOrderId: order?.brokerOrderId ?? null,
+        receivedBrokerOrderId: ownership.brokerOrderId,
+      },
+    })
+  }
+}
+
+function requireOwnership({
+      purpose,
+      ownership,
+    }) {
   if (ownership === null || typeof ownership !== "object" || Array.isArray(ownership)) {
-    throw new TypeError("Strategy submission requires explicit strategy and Position ownership")
+    throw ownershipError({
+      code: "HARVESTER_SUBMISSION_OWNERSHIP_REQUIRED",
+      message: "Strategy submission requires explicit strategy and Position ownership",
+      context: { purpose },
+    })
   }
   if (ownership.purpose !== purpose) {
-    throw new TypeError("Submission ownership strategy and purpose must match the canonical intent")
+    throw ownershipError({
+      code: "HARVESTER_SUBMISSION_OWNERSHIP_PURPOSE_MISMATCH",
+      message: "Submission strategy and purpose must match the requested order purpose",
+      context: {
+        expectedPurpose: purpose,
+        receivedPurpose: ownership.purpose ?? null,
+      },
+    })
   }
   for (const field of ["clientOrderId", "brokerOrderId"]) {
     if (ownership[field] !== undefined &&
         (typeof ownership[field] !== "string" ||
          ownership[field].trim().length === 0 ||
          ownership[field].length > IDENTIFIER_MAX_LENGTH)) {
-      throw new TypeError(`Submission ownership ${field} must be a valid identifier`)
+      throw ownershipError({
+        code: "HARVESTER_SUBMISSION_OWNERSHIP_IDENTIFIER_INVALID",
+        message: `Submission ownership ${field} must be a valid identifier`,
+        context: { field },
+      })
     }
   }
 }
@@ -40,7 +92,10 @@ export function createStrategySubmissionOwnershipValidator({ validatorsByStrateg
   return function validateStrategySubmissionOwnership({ order, purpose, ownership } = {}) {
     if (purpose === null) {
       if (ownership !== undefined) {
-        throw new TypeError("Unowned order submissions cannot persist strategy ownership")
+        throw ownershipError({
+          code: "HARVESTER_UNOWNED_SUBMISSION_HAS_OWNERSHIP",
+          message: "Unowned order submissions cannot persist strategy ownership",
+        })
       }
       return undefined
     }
@@ -52,13 +107,30 @@ export function createStrategySubmissionOwnershipValidator({ validatorsByStrateg
       order,
       ownership,
     })
-    const strategyId = normalizeStrategyId({
-      strategyId: ownership.strategyId,
-      errorMessage: "Submission ownership requires a supported strategy identity",
-    })
+    let strategyId
+    try {
+      strategyId = normalizeStrategyId({
+        strategyId: ownership.strategyId,
+        errorMessage: `Submission ownership strategyId ${ownership.strategyId ?? "missing"} is not a supported canonical strategy identity`,
+      })
+    } catch (cause) {
+      throw ownershipError({
+        code: "HARVESTER_SUBMISSION_OWNERSHIP_STRATEGY_ID_INVALID",
+        message: "Submission ownership strategyId is not a supported canonical strategy identity",
+        context: {
+          strategyId: ownership.strategyId ?? null,
+          causeName: cause?.name ?? null,
+        },
+        cause,
+      })
+    }
     const validator = validators[strategyId]
     if (typeof validator !== "function") {
-      throw new TypeError(`Submission ownership has no registered policy for strategy ${strategyId}`)
+      throw ownershipError({
+        code: "HARVESTER_SUBMISSION_OWNERSHIP_POLICY_NOT_REGISTERED",
+        message: `No registered policy exists for submission strategy ${strategyId}`,
+        context: { strategyId },
+      })
     }
     return validator({
       order,

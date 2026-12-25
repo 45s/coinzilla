@@ -105,7 +105,7 @@ function createUnknownSellReconciliationRecord({
     inputSchema: createUnknownSellReconciliationInputSchema(),
     input: Object.freeze({}),
     execution: {
-      executorId: "recovery-seller.unknown-sell-reconciliation",
+      executorId: "legacy-position-reducer.unknown-sell-reconciliation",
     },
     executable: true,
     executionStatus: "EXECUTABLE",

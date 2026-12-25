@@ -18,6 +18,6 @@ test("rejects conflicting canonical and historical evaluators", () => {
       canonical: () => "canonical",
       historical: () => "historical",
     }),
-    /Conflicting evaluateLegacyPositionReducerTransition/,
+    /Conflicting canonical LPR evaluator/,
   )
 })

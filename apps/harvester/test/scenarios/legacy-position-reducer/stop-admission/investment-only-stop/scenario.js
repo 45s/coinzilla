@@ -2,7 +2,7 @@ import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
 import { createLegacyPositionReducerCycleState } from "../../../../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
 import { defineScenario } from "../../../shared/define-scenario.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/stop-admission/investment-only-stop/execution.test.js"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/stop-admission/investment-only-stop/execution.test.js"
 const testTitle = "RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL"
 const scenarioTest = {
   file: testFile,
@@ -89,7 +89,7 @@ function createOwnedUnknownBuyOrder() {
     status: "UNKNOWN",
     clientOrderId: "rs-stop-unknown-buy",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       purpose: "RECOVERY_BUY",
       positionId: "rs-position-stop-1",
       cycleId: "rs-cycle-stop-1",
@@ -97,13 +97,13 @@ function createOwnedUnknownBuyOrder() {
   }
 }
 
-export const recoverySellerStopAdmissionScenario = defineScenario({
+export const legacyPositionReducerStopAdmissionScenario = defineScenario({
   id: "RS-009-001",
   family: "RS-009",
   name: "sticky STOP blocks new BUY spending but preserves existing-order reconciliation and an eligible first SELL",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
     "issue-1780: owner-approved investment-only STOP contract",
   ],
   layer: "DOMAIN",
@@ -249,7 +249,7 @@ export const recoverySellerStopAdmissionScenario = defineScenario({
     additionalProperties: false,
   }),
   input: Object.freeze({}),
-  execution: { executorId: "recovery-seller.stop-admission" },
+  execution: { executorId: "legacy-position-reducer.stop-admission" },
   executable: true,
   executionStatus: "EXECUTABLE",
   readinessReasons: Object.freeze([]),

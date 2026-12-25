@@ -1,9 +1,9 @@
-import { RS_CONFIG_FIELD_IDS } from "./config-fields.js"
-import { RS_DECISION_IDS } from "./decisions.js"
-import { RS_DOMAIN_RULE_IDS } from "./domain-rules.js"
-import { RS_INVARIANT_IDS } from "./invariants.js"
-import { RS_CYCLE_STATE_IDS } from "./states.js"
-import { RS_TRANSITION_IDS } from "./transitions.js"
+import { LPR_CONFIG_FIELD_IDS } from "./config-fields.js"
+import { LPR_DECISION_IDS } from "./decisions.js"
+import { LPR_DOMAIN_RULE_IDS } from "./domain-rules.js"
+import { LPR_INVARIANT_IDS } from "./invariants.js"
+import { LPR_CYCLE_STATE_IDS } from "./states.js"
+import { LPR_TRANSITION_IDS } from "./transitions.js"
 
 const FAMILY_IDS = new Set([...Array(10).keys()].map((index) =>
   `RS-${String(index + 1).padStart(3, "0")}`))
@@ -19,12 +19,12 @@ const STATUSES = new Set([
   "UNSUPPORTED",
 ])
 const CATALOGS = Object.freeze({
-  configFields: new Set(RS_CONFIG_FIELD_IDS),
-  rules: new Set(RS_DOMAIN_RULE_IDS),
-  decisions: new Set(RS_DECISION_IDS),
-  states: new Set(RS_CYCLE_STATE_IDS),
-  transitions: new Set(RS_TRANSITION_IDS),
-  invariants: new Set(RS_INVARIANT_IDS),
+  configFields: new Set(LPR_CONFIG_FIELD_IDS),
+  rules: new Set(LPR_DOMAIN_RULE_IDS),
+  decisions: new Set(LPR_DECISION_IDS),
+  states: new Set(LPR_CYCLE_STATE_IDS),
+  transitions: new Set(LPR_TRANSITION_IDS),
+  invariants: new Set(LPR_INVARIANT_IDS),
 })
 
 function isRecord(value) {
@@ -148,11 +148,11 @@ function validateScenarioIdentity({ scenario, path, ids, errors }) {
   }
 
   if (isRuntimeScenario) {
-    if (scenario.family !== "RS-RUNTIME") {
+    if (scenario.family !== "LPR-RUNTIME") {
       addError({
         errors,
         path: `${path}.family`,
-        message: "runtime scenarios must use the RS-RUNTIME family",
+        message: "runtime scenarios must use the canonical LPR-RUNTIME family",
       })
     }
     return
@@ -602,9 +602,6 @@ function validateScenario({ scenario, index, ids, existingPaths, errors }) {
  * @param {Set<string>} [input.existingPaths] Repository-relative paths known to exist.
  * @returns {{ valid: boolean, errors: string[] }} Deterministic validation result.
  */
-// Historical validation API retained for existing test and tooling consumers.
-export const validateRecoverySellerScenarioRegistry = validateLegacyPositionReducerScenarioRegistry
-
 export function validateLegacyPositionReducerScenarioRegistry({ scenarios, existingPaths } = {}) {
   const errors = []
   if (!Array.isArray(scenarios)) {
