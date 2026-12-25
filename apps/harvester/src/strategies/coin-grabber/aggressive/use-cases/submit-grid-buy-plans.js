@@ -236,6 +236,7 @@ async function reconcileAggressiveGridBuySubmission({
     await dependencies.pause?.({
       symbol,
       reason: "AGGRESSIVE_GRID_BUY_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
+      explanation: `REASON: Aggressive grid BUY acknowledgement reconciliation failed; broker order identity is not safely reconciled. Pause ${symbol} until durable order state is repaired. Detail: ${error?.message ?? "unknown error"}`,
       error,
     })
     return toResult({ error })
@@ -260,7 +261,7 @@ function createAggressiveGridBuySubmissionResult({
       (submittedOrders.length !== intents.length || !everyOrderHasBrokerIdentity)) {
     return toResult({
       error: new Error(
-        "GC grid BUY submission returned without a canonical brokerOrderId for every reserved order.",
+        "REASON: Aggressive grid BUY submission returned without a canonical brokerOrderId for every reserved order; no further BUY order may be submitted until ownership is reconciled.",
       ),
     })
   }
@@ -272,6 +273,9 @@ function createAggressiveGridBuySubmissionResult({
         blockers: deferred
           ? [...blockers, "AGGRESSIVE_GRID_BUY_SUBMISSION_DEFERRED"]
           : blockers,
+        ...(deferred
+          ? { reason: "REASON: Aggressive grid BUY submission is deferred because durable submission intent is not confirmed; no additional BUY order will be submitted until state is reconciled." }
+          : {}),
       },
       submittedOrders,
       deferred,
