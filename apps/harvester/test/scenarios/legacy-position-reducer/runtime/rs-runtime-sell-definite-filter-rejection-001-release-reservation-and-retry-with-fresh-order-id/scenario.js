@@ -7,7 +7,7 @@ import {
 
 export const scenario = defineScenario({
   id: "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
-  family: "RS-RUNTIME",
+  family: "LPR-RUNTIME",
   name: "A definite Binance SELL filter rejection releases only its unacknowledged LPR reservation and permits a fresh profitable SELL while the market remains below its floor",
   priority: "P0",
   authority: [
@@ -18,30 +18,30 @@ export const scenario = defineScenario({
   configFields: [],
   covers: {
     rules: [
-      "RS_SELL_DEFINITE_SUBMISSION_REJECTION_RELEASES_EXACT_RESERVATION",
-      "RS_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET",
-      "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
-      "RS_UNKNOWN_OUTCOME_NO_RETRY",
-      "RS_ACCOUNT_BASE_RESERVATION",
+      "LPR_SELL_DEFINITE_SUBMISSION_REJECTION_RELEASES_EXACT_RESERVATION",
+      "LPR_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET",
+      "LPR_SELL_ONE_LIFECYCLE_PER_CYCLE",
+      "LPR_UNKNOWN_OUTCOME_NO_RETRY",
+      "LPR_ACCOUNT_BASE_RESERVATION",
     ],
     decisions: [
-      "RS_ORDER_LIFECYCLE",
-      "RS_SELL_ELIGIBILITY",
-      "RS_SELL_PLAN",
+      "LPR_ORDER_LIFECYCLE",
+      "LPR_SELL_ELIGIBILITY",
+      "LPR_SELL_PLAN",
     ],
     states: [
       "SELL_SUBMITTED",
       "ACCUMULATING",
     ],
     transitions: [
-      "RS_ACCUMULATING_TO_SELL_SUBMITTED",
-      "RS_SELL_SUBMITTED_TO_ACCUMULATING_ON_DEFINITE_REJECTION",
+      "LPR_ACCUMULATING_TO_SELL_SUBMITTED",
+      "LPR_SELL_SUBMITTED_TO_ACCUMULATING_ON_DEFINITE_REJECTION",
     ],
     invariants: [
-      "RS_STABLE_OWNERSHIP",
-      "RS_ONE_SELL_PER_CYCLE",
-      "RS_RESERVATION_CONSERVATION",
-      "RS_DEFINITE_REJECTION_RELEASES_ONLY_MATCHING_UNACKNOWLEDGED_RESERVATION",
+      "LPR_STABLE_OWNERSHIP",
+      "LPR_ONE_SELL_PER_CYCLE",
+      "LPR_RESERVATION_CONSERVATION",
+      "LPR_DEFINITE_REJECTION_RELEASES_ONLY_MATCHING_UNACKNOWLEDGED_RESERVATION",
     ],
   },
   given: {
