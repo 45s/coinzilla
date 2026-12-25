@@ -176,7 +176,6 @@ Implementation references:
 
 This verification record describes the PR head above. Re-check the current PR head and CI before treating the fix as merged or deployed.
 
-
 ## Strategy ownership and durable submission outcomes
 
 The gate examples above describe the Conservative decision path. The same fail-closed submission boundary applies to LPR and Aggressive orders, but the owner and recovery lifecycle are strategy-specific. A `RECOVERY_SELL` purpose does not turn an order into a separate Recovery Seller strategy.
