@@ -140,6 +140,7 @@ test("releases a reserved GC grid BUY when the shared executor confirms deferral
   assert.equal(result.data.deferred, true)
   assert.equal(fixture.getGridState().buyReservations.length, 0)
   assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_GRID_BUY_SUBMISSION_DEFERRED"))
+  assert.match(result.data.decision.reason, /^REASON: /)
 })
 
 test("retains the GC grid BUY reservation when broker submission outcome is unknown", async () => {
@@ -301,6 +302,7 @@ test("retains the reservation and pauses the market if acknowledgement state can
   assert.equal(pauses.length, 1)
   assert.equal(pauses[0].symbol, "DOGEUSDT")
   assert.equal(pauses[0].reason, "AGGRESSIVE_GRID_BUY_ACKNOWLEDGEMENT_RECONCILIATION_FAILED")
+  assert.match(pauses[0].explanation, /^REASON: /)
 })
 
 test("retains a reservation when the submitter throws after its clientOrderId is marked in-process", async () => {
