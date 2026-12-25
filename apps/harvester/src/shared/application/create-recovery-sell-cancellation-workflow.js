@@ -1247,6 +1247,8 @@ async function cancelActiveRecoverySells({
   symbol,
   strategyId,
   allowUnknownOrderReconciliation,
+  shouldCompleteFilledRecoverySell,
+  ensureStrategyRecoverySellState,
 } = {}) {
   for (const order of activeSells) {
     context.logger?.info?.({
@@ -1262,6 +1264,8 @@ async function cancelActiveRecoverySells({
       symbol,
       strategyId,
       allowUnknownOrderReconciliation,
+      shouldCompleteFilledRecoverySell,
+      ensureStrategyRecoverySellState,
     })
     if (!result?.ok || result.data?.deferred === true) {
       return result
@@ -1326,6 +1330,8 @@ async function cancelRecoverySells({
     symbol,
     strategyId,
     allowUnknownOrderReconciliation,
+    shouldCompleteFilledRecoverySell,
+    ensureStrategyRecoverySellState,
   })
 }
 
