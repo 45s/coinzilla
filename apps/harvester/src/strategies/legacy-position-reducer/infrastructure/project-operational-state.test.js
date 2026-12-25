@@ -17,7 +17,11 @@ function createHarness() {
     strategyState,
     projectionState,
     project(record) {
-      return projector.projectRecord({ record, projectionState, strategyState })
+      return projector.projectRecord({
+        record,
+        projectionState,
+        strategyState,
+      })
     },
   }
 }
@@ -48,7 +52,7 @@ function createIntentRecord(overrides = {}) {
   }
 }
 
-function createOutcomeRecord(intent, overrides = {}) {
+function createOutcomeRecord({ intent, overrides = {} } = {}) {
   return {
     factType: "ORDER_SUBMISSION_OUTCOME",
     factId: "outcome-fact-1",
@@ -63,7 +67,7 @@ function createOutcomeRecord(intent, overrides = {}) {
   }
 }
 
-function createFillRecord(intent, overrides = {}) {
+function createFillRecord({ intent, overrides = {} } = {}) {
   return {
     factType: "EXECUTION_FILL_APPLIED",
     factId: "fill-fact-1",
@@ -82,7 +86,7 @@ function createFillRecord(intent, overrides = {}) {
   }
 }
 
-function createReconciledSellRecord(intent, overrides = {}) {
+function createReconciledSellRecord({ intent, overrides = {} } = {})
   return {
     factType: "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
     factId: "reconciled-fact-1",
@@ -117,7 +121,7 @@ test("projects canonical LPR intents, outcomes, cancellations, fills and immutab
   const harness = createHarness()
   const intent = createIntentData()
   assert.equal(harness.project(createIntentRecord()), true)
-  assert.equal(harness.project(createOutcomeRecord(intent, { status: "OPEN" })), true)
+  assert.equal(harness.project(createOutcomeRecord({ intent, overrides: { status: "OPEN" } })), true)
   assert.equal(harness.project({
     factType: "ORDER_CANCELLATION_OUTCOME",
     factId: "cancel-fact-1",
@@ -170,11 +174,14 @@ test("rejects outcomes and fills that conflict with the durable LPR order identi
   const intent = createIntentData()
   assert.equal(harness.project({
     factType: "ORDER_SUBMISSION_OUTCOME",
-    data: { ...intent, outcome: "REJECTED" },
+    data: {
+      ...intent,
+      outcome: "REJECTED",
+    },
   }), false)
   assert.equal(harness.project(createIntentRecord()), true)
   assert.throws(
-    () => harness.project(createOutcomeRecord(intent, { symbol: "ETHUSDT" })),
+    () => harness.project(createOutcomeRecord({ intent, overrides: { symbol: "ETHUSDT" } })),
     /conflicts with its original durable order intent: symbol/,
   )
   assert.throws(
@@ -182,7 +189,7 @@ test("rejects outcomes and fills that conflict with the durable LPR order identi
     /no matching acknowledged broker order ownership/,
   )
   assert.throws(
-    () => harness.project(createFillRecord(intent, { strategyId: STRATEGY_ID })),
+    () => harness.project(createFillRecord({ intent, overrides: { strategyId: STRATEGY_ID, clientOrderId: "missing-lpr-client" } })),
     /no preceding durable owned order intent/,
   )
 })
@@ -193,12 +200,12 @@ test("requires an acknowledged broker identity and unique canonical fill identit
   harness.project(createIntentRecord())
   harness.project(createOutcomeRecord(intent, { status: "OPEN" }))
   assert.throws(
-    () => harness.project(createFillRecord(intent, { brokerOrderId: "other-broker" })),
+    () => harness.project(createFillRecord({ intent, overrides: { brokerOrderId: "other-broker" } })),
     /no matching acknowledged broker order ownership/,
   )
   assert.equal(harness.project(createFillRecord(intent)), true)
   assert.throws(
-    () => harness.project(createFillRecord(intent, { factId: "duplicate-fill-fact" })),
+    () => harness.project(createFillRecord({ intent, overrides: { factId: "duplicate-fill-fact" } })),
     /duplicate canonical fill identity/,
   )
 })
@@ -207,9 +214,9 @@ test("projects only exact acknowledged LPR mixed-SELL reconciliation and exact f
   const harness = createHarness()
   const intent = createIntentData()
   harness.project(createIntentRecord())
-  harness.project(createOutcomeRecord(intent, { status: "FILLED" }))
+  harness.project(createOutcomeRecord({ intent, overrides: { status: "FILLED" } }))
   harness.project(createFillRecord(intent))
-  assert.equal(harness.project(createReconciledSellRecord(intent)), true)
+  assert.equal(harness.project(createReconciledSellRecord({ intent })), true)
   const lifecycle = harness.projector.createProjection({ strategyState: harness.strategyState })
     .legacyPositionReducerLifecycle
   assert.equal(lifecycle.reconciledSellOrders.length, 1)
@@ -221,12 +228,15 @@ test("accepts a zero-fill terminal LPR SELL reconciliation without inventing fil
   const harness = createHarness()
   const intent = createIntentData()
   harness.project(createIntentRecord())
-  harness.project(createOutcomeRecord(intent, { status: "CANCELED" }))
-  const fact = createReconciledSellRecord(intent, {
+  harness.project(createOutcomeRecord({ intent, overrides: { status: "CANCELED" } }))
+  const fact = createReconciledSellRecord({
+    intent,
+    overrides: {
     terminalStatus: "CANCELED",
     appliedFillIds: [],
     accountingApplied: false,
     eligible: false,
+    },
   })
   assert.equal(harness.project(fact), true)
   assert.equal(
@@ -250,7 +260,7 @@ test("rejects mixed-SELL reconciliation with mismatched intent, order, accountin
     harness.project(createOutcomeRecord(intent, { status: "FILLED" }))
     harness.project(createFillRecord(intent))
     assert.throws(
-      () => harness.project(createReconciledSellRecord(intent, changes)),
+      () => harness.project(createReconciledSellRecord({ intent, overrides: changes })),
     )
   }
 })
@@ -261,10 +271,13 @@ test("supports canonical and historical LPR mixed-SELL fact types and ignores un
   assert.equal(projector.supportsFactType("RECOVERY_SELLER_MIXED_SELL_RECONCILED"), true)
   assert.equal(projector.supportsFactType("OTHER_FACT"), false)
   const harness = createHarness()
-  assert.equal(harness.project({ factType: "OTHER_FACT", data: {} }), false)
+  assert.equal(harness.project({
+    factType: "OTHER_FACT",
+    data: {},
+  }), false)
 })
 
-test("classifies canonical, historical, ambiguous and unrelated STOP blocker provenance", () => {
+test("classifies canonical LPR STOP blocker provenance and requires structured resolution", () => {
   const projector = createLegacyPositionReducerOperationalStateProjector()
   const canonical = {
     blockerId: "lpr-blocker-1",
@@ -292,7 +305,17 @@ test("classifies canonical, historical, ambiguous and unrelated STOP blocker pro
     }),
     /structured OS-account action metadata/,
   )
+  assert.throws(
+    () => projector.validateSafetyBlockerResolution({
+      raisedBlocker: canonical,
+      resolution: { resolution: "AUTOMATIC" },
+    }),
+    /exclusively owned by its operator-action resolver/,
+  )
+})
 
+test("classifies historical, ambiguous and unrelated STOP blocker provenance", () => {
+  const projector = createLegacyPositionReducerOperationalStateProjector()
   const historical = {
     blockerId: "historical-blocker-1",
     producer: "RECOVERY_SELLER_STOP_WORKFLOW",
@@ -324,11 +347,4 @@ test("classifies canonical, historical, ambiguous and unrelated STOP blocker pro
     raisedBlocker: { reason: "UNRELATED", producer: "OTHER" },
     resolution: {},
   }), false)
-  assert.throws(
-    () => projector.validateSafetyBlockerResolution({
-      raisedBlocker: canonical,
-      resolution: { resolution: "AUTOMATIC" },
-    }),
-    /exclusively owned by its operator-action resolver/,
-  )
 })
