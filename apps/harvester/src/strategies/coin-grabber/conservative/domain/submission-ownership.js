@@ -8,8 +8,8 @@ const PURPOSE_SIDES = Object.freeze({
 })
 
 export class ConservativeSubmissionOwnershipError extends SystemCustomError {
-  constructor({ code, message, context = {} } = {}) {
-    super(message, { code, context })
+  constructor({ code, message, context = {}, cause } = {}) {
+    super(message, { code, context, ...(cause === undefined ? {} : { cause }) })
   }
 }
 
