@@ -266,6 +266,62 @@ nodeTest("fails closed when shared bootstrap does not inject the public strategy
   )
 })
 
+function createLegacyPositionReducerRecoveryOwnership() {
+  return {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+  }
+}
+
+function createLegacyPositionReducerRecoveryOrder({ status } = {}) {
+  return {
+    clientOrderId: "lpr-recovery-sell-1",
+    market: {
+      id: "ada-market",
+      symbol: "ADAUSDT",
+    },
+    side: "SELL",
+    status,
+  }
+}
+
+function createLegacyPositionReducerRecoveryRegistry({ order, ownership } = {}) {
+  const registry = {
+    getActiveOrders: () => [order],
+    getOwnership: () => ownership,
+    applyUpdate: () => ({
+      registry,
+      unknown: false,
+      stale: false,
+    }),
+  }
+  return registry
+}
+
+function createLegacyPositionReducerRecoveryContext({ state, order, calls } = {}) {
+  return {
+    state,
+    dependencies: {
+      broker: {},
+      logger: {},
+      completeRecoveryCycle: async () => {
+        throw new Error("Conservative cycle completion must not run for LPR orders")
+      },
+      eventPublisher: {},
+    },
+    publishOrderCancelFailed: (input) => calls.cancellationFailures.push(input),
+    reconcileTerminalOrderFills: async (input) => {
+      calls.terminalReconciliations.push(input)
+      return { ok: true }
+    },
+    pause: async (input) => calls.pauses.push(input),
+    pairs: {
+      ADAUSDT: { enabled: true },
+    },
+  }
+}
+
 function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {}) {
   const ownership = createLegacyPositionReducerRecoveryOwnership()
   const order = createLegacyPositionReducerRecoveryOrder({ status })
@@ -278,6 +334,7 @@ function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {})
   const calls = {
     terminalReconciliations: [],
     cancellationFailures: [],
+    pauses: [],
   }
   const context = createLegacyPositionReducerRecoveryContext({
     state,
