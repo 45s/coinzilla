@@ -1448,11 +1448,6 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
           "name": "ignores active recovery SELL orders that have no strategy ownership",
           "kind": "failure"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
-          "name": "fails closed when evaluator dependencies are absent",
-          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",

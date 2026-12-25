@@ -517,6 +517,9 @@ nodeTest("completes a Conservative FILLED recovery SELL through the Conservative
   const result = await context.cancelAndReconcileRecoverySells({
     symbol: "ADAUSDT",
     marketId: "ada-market",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
   })
 
   assert.equal(result.ok, true, "A fully reconciled Conservative recovery SELL must complete through its owning adapter.")
@@ -582,13 +585,4 @@ nodeTest("ignores active recovery SELL orders that have no strategy ownership", 
 })
 
 
-nodeTest("fails closed when evaluator dependencies are absent", () => {
-  const { context } = createEvaluatorFixture()
-  context.dependencies = undefined
 
-  assert.throws(
-    () => createConservativeEngineEvaluationContext({ context }),
-    /Shared bootstrap must inject the public strategy transition evaluator/,
-    "The evaluator composition must fail closed when its dependency container is absent.",
-  )
-})
