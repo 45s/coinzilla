@@ -182,6 +182,14 @@ async function executeProfitabilityScenario({
 export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
   bindings: [
     {
+      executorId: "legacy-position-reducer.authorization-custody",
+      execute: createLazyExecutor({
+        modulePath: "./authorization-custody.js",
+        exportName: "executeAuthorizationCustodyScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.authorization-custody",
       execute: createLazyExecutor({
         modulePath: "./authorization-custody.js",
@@ -189,6 +197,14 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       }),
     },
     {
+      executorId: "legacy-position-reducer.stop-admission",
+      execute: createLazyExecutor({
+        modulePath: "./stop-admission.js",
+        exportName: "executeStopAdmissionScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.stop-admission",
       execute: createLazyExecutor({
         modulePath: "./stop-admission.js",
@@ -196,6 +212,14 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       }),
     },
     {
+      executorId: "legacy-position-reducer.mixed-sell-planning",
+      execute: createLazyExecutor({
+        modulePath: "./mixed-sell-planning.js",
+        exportName: "executeMixedSellPlanningScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.mixed-sell-planning",
       execute: createLazyExecutor({
         modulePath: "./mixed-sell-planning.js",
@@ -203,6 +227,14 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       }),
     },
     {
+      executorId: "legacy-position-reducer.mixed-sell-fill-accounting",
+      execute: createLazyExecutor({
+        modulePath: "./mixed-sell-fill-accounting.js",
+        exportName: "executeMixedSellFillAccountingScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.mixed-sell-fill-accounting",
       execute: createLazyExecutor({
         modulePath: "./mixed-sell-fill-accounting.js",
@@ -210,6 +242,14 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       }),
     },
     {
+      executorId: "legacy-position-reducer.buy-accounting",
+      execute: createLazyExecutor({
+        modulePath: "./buy-accounting.js",
+        exportName: "executeBuyAccountingScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.buy-accounting",
       execute: createLazyExecutor({
         modulePath: "./buy-accounting.js",
@@ -217,6 +257,14 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       }),
     },
     {
+      executorId: "legacy-position-reducer.production-buy-fill",
+      execute: createLazyExecutor({
+        modulePath: "./production-buy-fill.js",
+        exportName: "executeProductionBuyFillScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.production-buy-fill",
       execute: createLazyExecutor({
         modulePath: "./production-buy-fill.js",
@@ -224,6 +272,14 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       }),
     },
     {
+      executorId: "legacy-position-reducer.shared-market-volatility",
+      execute: createLazyExecutor({
+        modulePath: "./shared-market-volatility.js",
+        exportName: "executeSharedMarketVolatilityScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.shared-market-volatility",
       execute: createLazyExecutor({
         modulePath: "./shared-market-volatility.js",
@@ -231,14 +287,32 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       }),
     },
     {
+      executorId: "legacy-position-reducer.profitability",
+      execute: executeProfitabilityScenario,
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.profitability",
       execute: executeProfitabilityScenario,
     },
     {
+      executorId: "legacy-position-reducer.sell-decision",
+      execute: executeSellDecisionScenario,
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.sell-decision",
       execute: executeSellDecisionScenario,
     },
     {
+      executorId: "legacy-position-reducer.shared-account-quote-reservation",
+      execute: createLazyExecutor({
+        modulePath: "./shared-account-quote-reservation.js",
+        exportName: "executeSharedAccountQuoteReservationScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.shared-account-quote-reservation",
       execute: createLazyExecutor({
         modulePath: "./shared-account-quote-reservation.js",
@@ -254,6 +328,15 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       }),
     },
     {
+      executorId: "legacy-position-reducer.production-harvester-runtime",
+      createHarvesterOptions: createLegacyPositionReducerHarvesterOptions,
+      execute: executeLegacyPositionReducerHarvesterRuntimeScenario,
+      applyGraphEvent: applyLegacyPositionReducerProductionGraphEvent,
+      captureGraphEvidence: captureLegacyPositionReducerProductionGraphEvidence,
+      evaluateGraphGuard: evaluateLegacyPositionReducerProductionGraphGuard,
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.production-harvester-runtime",
       createHarvesterOptions: createLegacyPositionReducerHarvesterOptions,
       execute: executeLegacyPositionReducerHarvesterRuntimeScenario,
@@ -262,6 +345,14 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       evaluateGraphGuard: evaluateLegacyPositionReducerProductionGraphGuard,
     },
     {
+      executorId: "legacy-position-reducer.unknown-sell-reconciliation",
+      execute: createLazyExecutor({
+        modulePath: "./unknown-sell-reconciliation.js",
+        exportName: "executeUnknownSellReconciliationScenario",
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.unknown-sell-reconciliation",
       execute: createLazyExecutor({
         modulePath: "./unknown-sell-reconciliation.js",
@@ -274,6 +365,20 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       execute: executeLegacyPositionReducerHarvesterNoActionRuntimeScenario,
     },
     {
+      executorId: "legacy-position-reducer.production-runtime",
+      execute: createLazyExecutor({
+        modulePath: "../runtime-scenario.js",
+        exportName: "executeLegacyPositionReducerRuntimeScenario",
+        mapInput: ({ definition, runId, input, signal }) => ({
+          runId,
+          scenarioId: definition.id,
+          input,
+          signal,
+        }),
+      }),
+    },
+    {
+      // Historical executor ID retained for existing LPR scenario definitions.
       executorId: "recovery-seller.production-runtime",
       execute: createLazyExecutor({
         modulePath: "../runtime-scenario.js",
@@ -289,5 +394,5 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
   ],
 })
 
-// Historical HSR registry export retained for existing integrations.
+// Historical export alias retained for integrations; it resolves to the canonical LPR executor registry.
 export const RECOVERY_SELLER_SCENARIO_EXECUTORS = LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS
