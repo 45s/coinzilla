@@ -558,7 +558,7 @@ const AGGRESSIVE_BLOCKER_REASONS = Object.freeze({
   AGGRESSIVE_RECOVERY_SELL_DUST_REQUIRES_COMPLETION: "the recovery SELL plan rounds to zero executable quantity",
 })
 
-function appendAggressiveDecisionValue(values, name, value) {
+function appendAggressiveDecisionValue({ values, name, value } = {}) {
   if (value !== undefined && value !== null) {
     values.push(`${name}=${value}`)
   }
@@ -566,11 +566,11 @@ function appendAggressiveDecisionValue(values, name, value) {
 
 function getAggressiveDecisionContext({ marketPrice, modeState, buyPlanState, sellPlanState } = {}) {
   const values = []
-  appendAggressiveDecisionValue(values, "marketPrice", marketPrice?.price)
-  appendAggressiveDecisionValue(values, "mode", modeState?.mode)
-  appendAggressiveDecisionValue(values, "reservedQuote", buyPlanState?.totalReservedQuote)
-  appendAggressiveDecisionValue(values, "remainingQuoteBudget", buyPlanState?.remainingBudget)
-  appendAggressiveDecisionValue(values, "sellableQuantity", sellPlanState?.coverage?.sellableQuantity)
+  appendAggressiveDecisionValue({ values, name: "marketPrice", value: marketPrice?.price })
+  appendAggressiveDecisionValue({ values, name: "mode", value: modeState?.mode })
+  appendAggressiveDecisionValue({ values, name: "reservedQuote", value: buyPlanState?.totalReservedQuote })
+  appendAggressiveDecisionValue({ values, name: "remainingQuoteBudget", value: buyPlanState?.remainingBudget })
+  appendAggressiveDecisionValue({ values, name: "sellableQuantity", value: sellPlanState?.coverage?.sellableQuantity })
   return values.length > 0 ? ` Current decision inputs: ${values.join(", ")}.` : ""
 }
 
