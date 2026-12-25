@@ -17,7 +17,11 @@ export function readHarvesterProcessStartedAt(pid) {
         "-NonInteractive",
         "-Command",
         `$process = Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}' -ErrorAction Stop; if ($null -ne $process) { $process.CreationDate.ToUniversalTime().ToString('o') }`,
-      ], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 3000 }).trim()
+      ], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 3000,
+      }).trim()
       const timestamp = Date.parse(output)
       return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null
     }
@@ -245,7 +249,7 @@ token: owner.token }),
  * Acquire an exclusive same-host Harvester trading-process lock.
  * A lock is reclaimed only when it belongs to this host and its recorded PID
  * is demonstrably absent. Unknown, remote-host, and permission-denied owners fail closed.
- * @param {{ directory: string, lockFileName?: string, pid?: number, hostname?: string, startedAt?: string, token?: string, isProcessAlive?: (pid: number) => boolean }} input
+ * @param {{ directory: string, lockFileName?: string, pid?: number, hostname?: string, startedAt?: string, token?: string, isProcessAlive?: (identity: { pid: number, expectedStartedAt: string }) => boolean }} input
  */
 export async function acquireHarvesterProcessLock({
   directory,
