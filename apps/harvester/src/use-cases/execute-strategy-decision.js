@@ -541,6 +541,14 @@ async function deferRegisteredSubmission({ context, candidate, errors, reason, e
       outcomeUnknown: errors?.[0]?.outcomeUnknown === true,
     })
     return toResult({
+      data: {
+        deferred: true,
+        reason: resolvedReason,
+        explanation: resolvedExplanation,
+        failureClass: errors?.[0]?.failureClass ?? "PERSISTENCE",
+        retrySafe: errors?.[0]?.retrySafe === true,
+        outcomeUnknown: errors?.[0]?.outcomeUnknown === true,
+      },
       errors: errors?.length
         ? errors
         : [new Error("Durable order-submission intent was not acknowledged")],
@@ -673,6 +681,13 @@ async function persistPreparedSubmission({ context, candidate } = {}) {
           ...getOwnershipMetadata({ ownership: candidate.ownership }),
         })
         return toResult({
+          data: {
+            rejected: true,
+            reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+            explanation,
+            failureClass: "VALIDATION",
+            retrySafe: false,
+          },
           errors: durableIntent.errors,
         })
       }
