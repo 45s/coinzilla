@@ -296,3 +296,75 @@ nodeTest("rejects a registered Conservative recovery SELL after deterministic in
   assert.equal(events.length, 1)
 })
 
+nodeTest("fails closed and pauses when Recovery SELL deferral evidence is invalid", async () => {
+  const pauses = []
+  const published = []
+  const lifecycle = createLifecycle({
+    pause: async (input) => pauses.push(input),
+    eventPublisher: {
+      publish: async (event) => {
+        published.push(event)
+        return { ok: true }
+      },
+      flushWrites: async () => ({ ok: true, durable: true }),
+    },
+  })
+
+  await assert.rejects(lifecycle.onSubmissionDeferred({
+    order: createPendingSellOrder(),
+    registered: false,
+    purpose: "RECOVERY_SELL",
+    reason: "MARKET_PRICE_STALE",
+  }), /REASON/)
+
+  assert.equal(published.length, 1)
+  assert.equal(pauses[0].reason, "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED")
+})
+
+nodeTest("fails closed when Recovery SELL deferral evidence cannot be durably flushed", async () => {
+  const pauses = []
+  const lifecycle = createLifecycle({
+    pause: async (input) => pauses.push(input),
+    eventPublisher: {
+      publish: async () => ({ ok: true }),
+      flushWrites: async () => ({ ok: true, durable: false }),
+    },
+  })
+
+  await assert.rejects(lifecycle.onSubmissionDeferred({
+    order: createPendingSellOrder(),
+    registered: false,
+    purpose: "RECOVERY_SELL",
+    reason: "MARKET_PRICE_STALE",
+    explanation: "REASON: Recovery SELL deferred because the market price is stale.",
+  }), /not durably journaled/)
+
+  assert.equal(pauses[0].reason, "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED")
+})
+
+nodeTest("rejects a Conservative validation failure when durable Journal flushing is unavailable", async () => {
+  const state = createState()
+  const order = createPendingBuyOrder()
+  const registration = state.registry.registerPending({
+    order,
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId: "conservative-position-1",
+      purpose: "CONSERVATIVE_BUY",
+    },
+  })
+  state.registry = registration.registry
+  const lifecycle = createLifecycle({
+    state,
+    eventPublisher: {
+      publish: async () => ({ ok: true }),
+    },
+  })
+
+  await assert.rejects(lifecycle.onOrderValidationFailure({
+    order,
+    error: new Error("invalid Conservative order"),
+  }), /write-only durable Journal flush capability/)
+
+  assert.equal(state.registry.getOrder({ clientOrderId: order.clientOrderId }), undefined)
+})
