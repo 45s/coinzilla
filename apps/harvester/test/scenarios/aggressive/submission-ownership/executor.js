@@ -109,8 +109,9 @@ function validateCrossStrategyOwnershipBoundaries({
   })
   assert.ok(lprCycleError instanceof TypeError)
   assert.match(lprCycleError.message, /must not contain an LPR cycleId/)
-  assert.ok(crossStrategyError instanceof TypeError)
-  assert.match(crossStrategyError.message, /Legacy Position Reducer submission ownership purpose must match GRID_SELL/)
+  assert.ok(crossStrategyError instanceof Error)
+  assert.equal(crossStrategyError.code, "HARVESTER_SUBMISSION_OWNERSHIP_PURPOSE_MISMATCH")
+  assert.match(crossStrategyError.message, /Submission strategy and purpose must match the requested order purpose/)
   assert.ok(missingLotError instanceof TypeError)
   assert.match(missingLotError.message, /valid inventoryLotId/)
   return {
