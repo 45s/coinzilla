@@ -183,7 +183,7 @@ test("persists an LPR investment STOP before exposing the stopped state", async 
   )
 })
 
-test("restores historical Recovery Seller STOP facts only through the compatibility boundary", async () => {
+test("restores historical LPR STOP identifiers only through the compatibility boundary", async () => {
   const { blockerId, operationalStateStore } = createHistoricalStopStore({
     producer: "RECOVERY_SELLER_STOP_WORKFLOW",
   })
@@ -197,7 +197,7 @@ test("restores historical Recovery Seller STOP facts only through the compatibil
   assert.equal(restored.data.getBlockerId(), blockerId)
 })
 
-test("restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary", async () => {
+test("restores explicitly untagged historical LPR STOP identifiers only at the compatibility boundary", async () => {
   const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
   const evidenceDigest = "b".repeat(64)
   const { blockerId, operationalStateStore } = createHistoricalStopStore({
