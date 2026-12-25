@@ -446,3 +446,26 @@ test("classifies a thrown append error as a durable persistence failure", async 
   assert.equal(result.errors[0].failureClass, "PERSISTENCE")
   assert.match(result.errors[0].message, /journal write failed/)
 })
+
+
+test("classifies a TypeError returned by the durable store as persistence failure, never validation", async () => {
+  const storageError = new TypeError("storage adapter contract failed")
+  const result = await recordIntent({
+    operationalStateStore: {
+      append: async () => ({
+        ok: false,
+        errors: [storageError],
+      }),
+    },
+    order,
+    purpose: null,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED")
+  assert.equal(result.errors[0].failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].retrySafe, false)
+  assert.equal(result.errors[0].cause, storageError,
+    "The persistence failure must preserve the original adapter error as its cause.")
+  assert.equal(result.errors[0].context.failureClass, "PERSISTENCE")
+})
