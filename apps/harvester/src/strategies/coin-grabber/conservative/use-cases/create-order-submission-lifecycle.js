@@ -329,12 +329,17 @@ function createOrderValidationFailureHandler({
         ownership,
         status: "REJECTED",
       })
-      await publishSubmissionFailure({
+      const failurePublication = await publishSubmissionFailure({
         eventPublisher,
         order: registeredOrder,
         outcome: "REJECTED",
         error: validationError,
+        reasonCode: reasonCode ?? validationError?.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+        explanation: explanation ?? `REASON: Conservative ${order.side} submission rejected because validation failed: ${validationError?.message ?? "no validation detail was provided"}. No broker request was attempted.`,
       })
+      if (failurePublication?.ok === false) {
+        throw failurePublication.errors?.[0] ?? new Error("Conservative submission rejection was not durably recorded.")
+      }
     }
     const resolvedReasonCode = reasonCode
       ?? validationError?.code
@@ -392,14 +397,32 @@ function createSubmissionLifecycleCallbacks({
   }
 }
 
-function publishSubmissionFailure({ eventPublisher, order, outcome, error }) {
-  publishLifecycleEvent({
+function publishSubmissionFailure({
+  eventPublisher,
+  order,
+  outcome,
+  error,
+  reasonCode,
+  explanation,
+}) {
+  const resolvedReasonCode = reasonCode
+    ?? error?.code
+    ?? (outcome === "UNKNOWN"
+      ? "BROKER_SUBMISSION_OUTCOME_UNKNOWN"
+      : "BROKER_SUBMISSION_REJECTED")
+  const resolvedExplanation = explanation
+    ?? (outcome === "UNKNOWN"
+      ? `REASON: ${order.side} submission outcome is unknown after the broker request; the order remains UNKNOWN and is not retried until reconciliation.`
+      : `REASON: ${order.side} submission rejected because ${error?.message ?? "the broker rejected the order"}.`)
+  return publishLifecycleEvent({
     eventPublisher,
     eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED,
     dataResult: mapOrderSubmissionFailedData({
       order,
       outcome,
       error,
+      reasonCode: resolvedReasonCode,
+      explanation: resolvedExplanation,
     }),
   })
 }
@@ -513,12 +536,20 @@ function createSubmissionFailureCallbacks({
 }
 
 
-function publishSubmissionDeferral({ eventPublisher, order, reason, purpose, registered } = {}) {
+function publishSubmissionDeferral({
+  eventPublisher,
+  order,
+  reason,
+  purpose,
+  registered,
+  explanation,
+} = {}) {
   const dataResult = mapOrderSubmissionDeferredData({
     order,
     reason,
     purpose,
     registered,
+    explanation,
   })
   if (dataResult?.ok !== true) {
     publishLifecycleEvent({
