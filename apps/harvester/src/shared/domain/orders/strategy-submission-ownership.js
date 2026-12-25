@@ -4,8 +4,8 @@ import { normalizeStrategyId } from "../strategy-ids.js"
 const IDENTIFIER_MAX_LENGTH = 256
 
 export class StrategySubmissionOwnershipError extends SystemCustomError {
-  constructor({ code, message, context = {} } = {}) {
-    super(message, { code, context })
+  constructor({ code, message, context = {}, cause } = {}) {
+    super(message, { code, context, ...(cause === undefined ? {} : { cause }) })
   }
 }
 
