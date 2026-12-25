@@ -102,3 +102,6 @@ export {
 export const legacyPositionReducerScenarioRegistry = Object.freeze([
   ...discoveredScenarioDefinitions,
 ])
+
+// Compatibility export for historical HSR registry consumers; the registry contains only canonical LPR scenarios.
+export const recoverySellerScenarioRegistry = legacyPositionReducerScenarioRegistry
