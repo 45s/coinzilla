@@ -1438,6 +1438,21 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
           "name": "completes a Conservative FILLED recovery SELL through the Conservative-owned completion adapter",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "defaults missing Legacy Position Reducer market configuration to an empty set",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "defaults missing Aggressive market configuration to an empty set",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "ignores active recovery SELL orders that have no strategy ownership",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",

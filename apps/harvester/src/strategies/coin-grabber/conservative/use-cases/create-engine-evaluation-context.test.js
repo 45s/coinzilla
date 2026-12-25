@@ -327,10 +327,11 @@ function createLegacyPositionReducerRecoveryContext({ state, calls } = {}) {
 function createLegacyPositionReducerRecoveryCancellationFixture({
   status,
   strategyId,
+  includeOwnership = true,
 } = {}) {
-  const ownership = createLegacyPositionReducerRecoveryOwnership({
-    strategyId,
-  })
+  const ownership = includeOwnership
+    ? createLegacyPositionReducerRecoveryOwnership({ strategyId })
+    : undefined
   const order = createLegacyPositionReducerRecoveryOrder({ status })
   const state = {
     registry: createLegacyPositionReducerRecoveryRegistry({
@@ -445,7 +446,7 @@ nodeTest("marks a Conservative PENDING recovery SELL for replacement", async () 
 })
 
 
-nodeTest("uses the default Conservative ownership scope for a pending recovery SELL", async () => {
+nodeTest("marks a pending Conservative recovery SELL through its explicit ownership adapter", async () => {
   const { context, state } =
     createLegacyPositionReducerRecoveryCancellationFixture({
       status: "PENDING",
@@ -527,4 +528,56 @@ nodeTest("completes a Conservative FILLED recovery SELL through the Conservative
     true,
     "A completed Conservative recovery cycle must restore the trailing-BUY lifecycle state.",
   )
+})
+
+
+nodeTest("defaults missing Legacy Position Reducer market configuration to an empty set", () => {
+  const { context } = createEvaluatorFixture()
+  const dependencies = {
+    createLegacyPositionReducerActionAuthorizer: () => () => ({ ok: true }),
+    legacyPositionReducerPairs: undefined,
+  }
+
+  const result = createEngineLegacyPositionReducerActionAuthorizer({
+    context,
+    dependencies,
+  })
+
+  assert.equal(
+    result,
+    undefined,
+    "Missing LPR market configuration must resolve to an empty set and omit the optional authorizer.",
+  )
+})
+
+nodeTest("defaults missing Aggressive market configuration to an empty set", () => {
+  const { context, dependencies } = createEvaluatorFixture()
+  dependencies.aggressivePairs = undefined
+
+  const evaluatorDependencies = createLatestTransitionEvaluatorDependencies({
+    context,
+    dependencies,
+  })
+
+  assert.deepEqual(
+    evaluatorDependencies.aggressivePairs,
+    {},
+    "The shared evaluator must receive an empty Aggressive market map when none is configured.",
+  )
+})
+
+nodeTest("ignores active recovery SELL orders that have no strategy ownership", async () => {
+  const { context } = createLegacyPositionReducerRecoveryCancellationFixture({
+    status: "PENDING",
+    includeOwnership: false,
+  })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+  })
+
+  assert.equal(result.ok, true, "Unowned active recovery SELLs must not make the Conservative cancellation workflow fail.")
+  assert.equal(result.data.canceled, 0, "The strategy-scoped cancellation query must exclude orders without explicit ownership.")
+  assert.equal(result.data.deferred, undefined, "An unowned PENDING order must not create a Conservative deferral.")
 })
