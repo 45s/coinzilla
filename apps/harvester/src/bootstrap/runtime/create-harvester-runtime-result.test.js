@@ -2,16 +2,20 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterRuntimeResult } from "./create-harvester-runtime-result.js"
 
-function createRuntimeResources({ accountSnapshot, tradingEngine } = {}) {
+function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrders = true } = {}) {
+  const broker = {
+    getCanonicalOrderHistory: () => ["orders"],
+    getCanonicalOrder: () => ["order"],
+    getFills: () => ["fills"],
+    getPrices: () => ["prices"],
+    getAccountSnapshot: () => accountSnapshot,
+    getOpenOrders: () => ["open-order"],
+  }
+  if (!includeOpenOrders) {
+    delete broker.getOpenOrders
+  }
   return {
-    broker: {
-      getCanonicalOrderHistory: () => ["orders"],
-      getCanonicalOrder: () => ["order"],
-      getFills: () => ["fills"],
-      getPrices: () => ["prices"],
-      getAccountSnapshot: () => accountSnapshot,
-      getOpenOrders: () => ["open-order"],
-    },
+    broker,
     tradingEngine,
     userDataState: {
       ready: false,
@@ -28,7 +32,6 @@ function createRuntimeResources({ accountSnapshot, tradingEngine } = {}) {
     },
   }
 }
-
 function createRuntimeStartup() {
   return {
     appConfig: {},
@@ -83,12 +86,14 @@ function createRuntimeFixture({
     data: { started: true },
   }),
   tradingEngine,
+  includeOpenOrders,
 } = {}) {
   const accountSnapshot = { balances: [] }
   const portfolioValue = { id: "portfolio" }
   const resources = createRuntimeResources({
     accountSnapshot,
     tradingEngine,
+    includeOpenOrders,
   })
   let startupCompletions = 0
   const runtime = createHarvesterRuntimeResult({
@@ -160,6 +165,16 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   assert.equal(listeners.has(listener), true, "The listener must be registered with the account update stream")
   unsubscribe()
   assert.equal(listeners.has(listener), false, "The returned unsubscribe callback must remove the listener")
+})
+
+
+test("does not advertise an optional open-order reader when the broker does not support it", () => {
+  const fixture = createRuntimeFixture({
+    includeOpenOrders: false,
+  })
+
+  assert.equal(typeof fixture.runtime.getBrokerHistoryReader().getOpenOrders, "undefined",
+    "Optional open-order capability must only be exposed when the underlying broker implements it.")
 })
 
 test("completes startup only after market-data startup succeeds", async () => {
