@@ -125,7 +125,10 @@ function validateSafetyBlockerProducer({
   validateProducerReason,
 }) {
   if (typeof validateProducerReason === "function") {
-    validateProducerReason({ producer, reason })
+    validateProducerReason({
+      producer,
+      reason,
+    })
     return
   }
   if (producer !== undefined && producer !== "USER_DATA_EVENT_HANDLER") {

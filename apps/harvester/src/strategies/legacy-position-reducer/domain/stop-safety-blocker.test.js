@@ -19,13 +19,19 @@ test("recognizes canonical and historical STOP facts only at the LPR compatibili
     },
   }), true)
   assert.equal(isLegacyPositionReducerStopBlocker({
-    data: { producer: historicalProducer, reason: historicalReason },
+    data: {
+      producer: historicalProducer,
+      reason: historicalReason,
+    },
   }), true)
   assert.equal(isLegacyPositionReducerStopBlocker({
     data: { reason: historicalReason },
   }), true)
   assert.equal(isLegacyPositionReducerStopBlocker({
-    data: { producer: "USER_DATA_EVENT_HANDLER", reason: "USER_DATA_DISCONNECTED" },
+    data: {
+      producer: "USER_DATA_EVENT_HANDLER",
+      reason: "USER_DATA_DISCONNECTED",
+    },
   }), false)
 })
 
@@ -70,15 +76,30 @@ test("STOP resolution policy recognizes historical facts and rejects ambiguous p
     },
   }), true)
   assert.equal(validateLegacyPositionReducerStopResolution({
-    raisedFact: { data: { producer: historicalProducer, reason: historicalReason } },
+    raisedFact: {
+      data: {
+        producer: historicalProducer,
+        reason: historicalReason,
+      },
+    },
   }), true)
   assert.equal(validateLegacyPositionReducerStopResolution({
     raisedFact: { data: { reason: historicalReason } },
   }), true)
   assert.equal(validateLegacyPositionReducerStopResolution({
-    raisedFact: { data: { producer: "USER_DATA_EVENT_HANDLER", reason: "USER_DATA_DISCONNECTED" } },
+    raisedFact: {
+      data: {
+        producer: "USER_DATA_EVENT_HANDLER",
+        reason: "USER_DATA_DISCONNECTED",
+      },
+    },
   }), false)
   assert.throws(() => validateLegacyPositionReducerStopResolution({
-    raisedFact: { data: { producer: "OTHER_PRODUCER", reason: historicalReason } },
+    raisedFact: {
+      data: {
+        producer: "OTHER_PRODUCER",
+        reason: historicalReason,
+      },
+    },
   }), /ambiguous producer provenance/i)
 })
