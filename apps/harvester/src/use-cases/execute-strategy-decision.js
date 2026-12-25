@@ -35,11 +35,14 @@ function createSubmissionDeferralResolver({ canSubmit } = {}) {
       }
     }
     if (!gate || typeof gate !== "object" || Array.isArray(gate) || typeof gate.allowed !== "boolean") {
-      throw new TypeError("canSubmit must return a boolean or a structured { allowed, reason, details } result")
+      throw new TypeError("canSubmit must return a boolean or a structured { allowed, reason, explanation, details } result")
     }
     if (gate.allowed) {return null}
     if (typeof gate.reason !== "string" || !gate.reason.trim()) {
       throw new TypeError("A deferred submission gate must provide a non-empty reason")
+    }
+    if (typeof gate.explanation !== "string" || !gate.explanation.startsWith("REASON: ")) {
+      throw new TypeError("A deferred submission gate must provide a human-readable REASON explanation")
     }
     return {
       reason: gate.reason.trim(),
