@@ -11,7 +11,11 @@ function validateSubmissionIntent({ order, purpose, ownership, validateStrategyS
     throw new TypeError("Strategy-owned submission intent requires the composed strategy ownership validator.")
   }
   if (typeof validateStrategySubmissionOwnership === "function") {
-    validateStrategySubmissionOwnership({ order, purpose, ownership })
+    validateStrategySubmissionOwnership({
+      order,
+      purpose,
+      ownership,
+    })
   } else if (ownership !== undefined) {
     throw new TypeError("Unowned submission intent cannot persist strategy ownership without the composed validator.")
   }
@@ -22,7 +26,8 @@ function validateSubmissionIntent({ order, purpose, ownership, validateStrategyS
   }
 }
 
-function createClassifiedSubmissionIntentError(error, {
+function createClassifiedSubmissionIntentError({
+  error,
   code,
   failureClass,
   retrySafe = false,
@@ -32,8 +37,12 @@ function createClassifiedSubmissionIntentError(error, {
     ? error
     : new Error(String(error ?? "Unknown submission-intent failure."))
   const classified = cause instanceof TypeError
-    ? new TypeError(cause.message, { cause })
-    : new Error(cause.message, { cause })
+    ? new TypeError(cause.message, {
+      cause,
+    })
+    : new Error(cause.message, {
+      cause,
+    })
   classified.name = cause.name
   classified.code = code
   classified.failureClass = failureClass
@@ -45,7 +54,8 @@ function createClassifiedSubmissionIntentError(error, {
 }
 
 function createValidationFailure(error) {
-  return createClassifiedSubmissionIntentError(error, {
+  return createClassifiedSubmissionIntentError({
+    error,
     code: "SUBMISSION_INTENT_VALIDATION_FAILED",
     failureClass: "VALIDATION",
   })
@@ -58,7 +68,8 @@ function createPersistenceFailure(error) {
     "DURABLE_FACTS_INTEGRITY_FAILED",
     "DURABLE_FACTS_VERIFICATION_FAILED",
   ].includes(sourceCode)
-  return createClassifiedSubmissionIntentError(error, {
+  return createClassifiedSubmissionIntentError({
+    error,
     code: "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED",
     failureClass: "PERSISTENCE",
     retrySafe: sourceCode === "DURABLE_FACTS_APPEND_FAILED" && !outcomeUnknown,
