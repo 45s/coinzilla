@@ -49,6 +49,29 @@ function createPendingBuyOrder() {
   })
 }
 
+function createPendingSellOrder() {
+  return new CanonicalOrder({
+    clientOrderId: "conservative-pending-recovery-sell",
+    market,
+    side: "SELL",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({
+      amount: "0.5",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "10",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "PENDING",
+    createdAt: 1,
+  })
+}
+
 function createState() {
   return {
     registry: OrderRegistry.empty(),
@@ -58,7 +81,7 @@ function createState() {
   }
 }
 
-function createLifecycle({ state = createState(), publishDurableIntent, pause } = {}) {
+function createLifecycle({ state = createState(), publishDurableIntent, pause, eventPublisher } = {}) {
   return createConservativeOrderSubmissionLifecycle({
     state,
     publishDurableIntent: publishDurableIntent ?? (async () => ({
@@ -68,7 +91,10 @@ function createLifecycle({ state = createState(), publishDurableIntent, pause } 
       },
     })),
     pause: pause ?? (async () => undefined),
-    eventPublisher: {},
+    eventPublisher: eventPublisher ?? {
+      publish: async () => ({ ok: true }),
+      flushWrites: async () => ({ ok: true, data: { durable: true } }),
+    },
     reconcileFilledAcknowledgement: async () => ({
       ok: true,
     }),
@@ -182,3 +208,52 @@ nodeTest("pauses the affected market when strategy order validation fails", asyn
   assert.equal(pauses[0].reason, "STRATEGY_ORDER_VALIDATION_FAILED")
   assert.equal(pauses[0].error, error)
 })
+
+nodeTest("rejects a registered Conservative recovery SELL after deterministic intent validation failure", async () => {
+  const state = createState()
+  const pauses = []
+  const events = []
+  const lifecycle = createLifecycle({
+    state,
+    pause: async (input) => {
+      pauses.push(input)
+    },
+    eventPublisher: {
+      publish: async (...args) => {
+        events.push(args)
+        return { ok: true }
+      },
+      flushWrites: async () => ({ ok: true, data: { durable: true } }),
+    },
+  })
+  const order = createPendingSellOrder()
+  const registration = await lifecycle.onPendingOrder({
+    order,
+    purpose: "RECOVERY_SELL",
+  })
+  const validationError = Object.assign(
+    new TypeError("Submission owner does not match the producing strategy"),
+    {
+      code: "SUBMISSION_INTENT_VALIDATION_FAILED",
+      failureClass: "VALIDATION",
+    },
+  )
+
+  await lifecycle.onOrderValidationFailure({
+    order,
+    errors: [validationError],
+    stage: "SUBMISSION_INTENT",
+    reasonCode: validationError.code,
+    explanation: "REASON: Conservative recovery SELL rejected because submission ownership validation failed; no broker request was attempted.",
+  })
+
+  assert.equal(registration.ownership.strategyId, StrategyId.COIN_GRABBER)
+  assert.equal(state.registry.getOrder({ clientOrderId: order.clientOrderId }), undefined)
+  assert.equal(state.deferredEvaluations.has("ADAUSDT"), true)
+  assert.equal(pauses.length, 1)
+  assert.equal(pauses[0].reason, "SUBMISSION_INTENT_VALIDATION_FAILED")
+  assert.equal(pauses[0].error, validationError)
+  assert.match(pauses[0].explanation, /^REASON: /)
+  assert.equal(events.length, 1)
+})
+
