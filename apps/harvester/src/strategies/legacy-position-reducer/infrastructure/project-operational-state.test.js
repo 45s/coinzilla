@@ -381,7 +381,10 @@ test("classifies historical, ambiguous and unrelated STOP blocker provenance", (
         ...historical,
         producer: "UNKNOWN_PRODUCER",
       },
-      resolution: { resolution: "OPERATOR_ACTION", resolvedBy: "operator:ops:action-12345678" },
+      resolution: {
+        resolution: "OPERATOR_ACTION",
+        resolvedBy: "operator:ops:action-12345678",
+      },
     }),
     /ambiguous producer provenance/,
   )
