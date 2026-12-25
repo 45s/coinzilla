@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
-import { createLegacyPositionReducerAccountingError } from "../../strategies/legacy-position-reducer/index.js"
+import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
@@ -9,7 +9,7 @@ const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwn
 function projectHarvesterOperationalStateWithCapabilities(options = {}) {
   return projectHarvesterOperationalState({
     ...options,
-    createLegacyPositionReducerAccountingError,
+    strategyProjectors: createHarvesterOperationalStateProjectors(),
     validateStrategySubmissionOwnership,
   })
 }

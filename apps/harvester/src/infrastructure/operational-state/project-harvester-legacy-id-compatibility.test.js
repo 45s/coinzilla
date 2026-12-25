@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
+import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 
 const runtimeSessionId = "historical-rs-session"
 const fingerprint = "f".repeat(64)
@@ -91,6 +92,7 @@ function createHistoricalRecords() {
 
 test("normalizes historical RS operational-state order ownership to LPR", () => {
   const result = projectHarvesterOperationalState({
+    strategyProjectors: createHarvesterOperationalStateProjectors(),
     records: createHistoricalRecords(),
   })
 

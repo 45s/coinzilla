@@ -6,7 +6,6 @@ import { recordOrderCancellationIntent } from "../../use-cases/record-order-canc
 import { recordOrderCancellationOutcome } from "../../use-cases/record-order-cancellation-outcome.js"
 import { recordRecoveryCycleCompleted, recordRecoveryCycleNotCompleted } from "../../strategies/coin-grabber/conservative/index.js"
 import {
-  createLegacyPositionReducerAccountingError,
   isLegacyPositionReducerStopBlocker,
   recordLegacyPositionReducerMixedSellReconciled,
 } from "../../strategies/legacy-position-reducer/index.js"
@@ -18,6 +17,7 @@ import {
 } from "../../use-cases/record-safety-control-facts.js"
 import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
@@ -138,7 +138,7 @@ async function readVerifiedOperationalStateHistory({ operationalStateStore, reco
     : selectOperationalStateFactsWhenRecoveryDisabled(existingFacts.data.records)
   const existingProjection = projectHarvesterOperationalState({
     records,
-    createLegacyPositionReducerAccountingError,
+    strategyProjectors: createHarvesterOperationalStateProjectors(),
     validateStrategySubmissionOwnership,
   })
   assertOperationalStateProjection({ existingProjection })
