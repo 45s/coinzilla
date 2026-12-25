@@ -18,6 +18,9 @@ function ownershipError({ message, field, value } = {}) {
     context: {
       ...(field ? { field } : {}),
       ...(typeof value === "string" || typeof value === "number" ? { value } : {}),
+      ...(field === "strategyId" && typeof value === "string"
+        ? { strategyId: value }
+        : {}),
     },
   })
 }

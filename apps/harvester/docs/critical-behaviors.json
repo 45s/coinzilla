@@ -4844,6 +4844,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
           "name": "stages LPR SELL fills for terminal mixed-allocation reconciliation",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
+          "name": "reports LPR submission ownership violations as structured domain errors",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -5086,6 +5091,36 @@
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.test.js",
           "name": "rejects incomplete account evidence before building a transition snapshot",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects duplicate markets and malformed legacy accounting identity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects duplicate initialization without replacing the existing state map",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "looks up only configured legacy markets",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "reports LPR accounting invariants with stable owner-specific errors",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.test.js",
+          "name": "rejects malformed restored legacy Fill identity records",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.test.js",
+          "name": "initializes operator-authorized legacy positions once in the shared account workflow",
           "kind": "failure"
         }
       ],

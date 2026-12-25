@@ -8,6 +8,10 @@ import {
   validateOrderSubmissionOutcomeFact as validateOrderSubmissionOutcomeFactWithoutPolicy,
 } from "./validate-operational-state-order-facts.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import {
+  LegacyPositionReducerTransitionError,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
+} from "../../../strategies/legacy-position-reducer/domain/transition-error.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const validateOrderSubmissionIntentFact = (options) =>
@@ -457,8 +461,10 @@ test("preserves the original cause when durable Legacy Position Reducer ownershi
     "A mismatched Recovery Seller purpose and order side must be rejected at the durable-fact boundary.",
   )
   assert.ok(
-    wrappedError.cause instanceof TypeError,
-    "The durable-fact validator must preserve the original domain ownership error as the wrapper cause.",
+    wrappedError.cause instanceof LegacyPositionReducerTransitionError &&
+      !(wrappedError.cause instanceof TypeError) &&
+      wrappedError.cause.code === LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_OWNERSHIP_INVALID,
+    "The durable-fact validator must preserve the original structured LPR ownership error as the wrapper cause.",
   )
   assert.match(
     wrappedError.cause.message,

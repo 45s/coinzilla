@@ -109,7 +109,7 @@ test("rejects duplicate markets and malformed legacy accounting identity", () =>
       createRecord(),
       createRecord(),
     ]),
-    /already exists/,
+    /already has a Position/,
     "Two legacy declarations for the same market must not overwrite each other.",
   )
 
@@ -160,7 +160,7 @@ test("rejects duplicate initialization without replacing the existing state map"
       state,
       records: [createRecord()],
     }),
-    /already exists/,
+    /already has a Position/,
     "A second initialization for the same market must fail instead of replacing its authorization or accounting.",
   )
   assert.equal(state.legacyPositions, existingMap, "A rejected transition must preserve the exact original map reference.")
@@ -187,7 +187,7 @@ test("looks up only configured legacy markets", () => {
       state,
       marketId: "market:missing",
     }),
-    /not configured/,
+    /no configured Position/,
     "A missing market must not silently receive a fabricated legacy position.",
   )
   assert.throws(

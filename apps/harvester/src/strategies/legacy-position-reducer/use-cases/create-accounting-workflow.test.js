@@ -17,6 +17,7 @@ import {
   stageMixedSellFillAllocation,
 } from "../domain/mixed-sell-fill-reconciliation.js"
 import {
+  LegacyPositionReducerAccountingError,
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
 } from "../domain/accounting-error.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
@@ -1470,10 +1471,9 @@ test("rejects malformed restored legacy Fill identity records", () => {
         accounting,
       }],
     }),
-    {
-      name: "TypeError",
-      message: "LPR fill identity history is invalid",
-    },
+    (error) => error instanceof LegacyPositionReducerAccountingError &&
+      !(error instanceof TypeError) &&
+      error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.FILL_IDENTITY_INVALID,
     "Malformed restored Fill identity records must fail closed instead of recursing or being accepted.",
   )
 })
@@ -1623,7 +1623,7 @@ test("initializes operator-authorized legacy positions once in the shared accoun
   })
 
   assert.equal(duplicate.ok, false)
-  assert.match(duplicate.errors[0].message, /already exists/i)
+  assert.match(duplicate.errors[0].message, /already has a Position/i)
   assert.deepEqual(workflow.getLegacyPosition({ marketId: market.id }), record.position)
 })
 
