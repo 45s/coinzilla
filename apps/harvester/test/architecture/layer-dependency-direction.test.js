@@ -171,6 +171,35 @@ test("shared Harvester application modules do not import concrete strategy polic
   )
 })
 
+test("generic Harvester infrastructure delegates strategy facts and configuration to owners", async () => {
+  const sources = await readProductionSources()
+  const genericInfrastructurePolicy = /\\bStrategyId\\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER/
+  const violations = sources
+    .filter(({ file }) => file.startsWith("apps/harvester/src/infrastructure/"))
+    .filter(({ source }) => genericInfrastructurePolicy.test(source))
+  assert.deepEqual(
+    violations.map(({ file }) => file),
+    [],
+    [
+      "Generic infrastructure must validate and project strategy-owned facts through injected strategy contracts.",
+      "Configuration schemas, STOP ownership, recovery-cycle facts, and strategy lifecycle projections belong to their owning strategy contexts.",
+    ].join("\\n"),
+  )
+})
+
+test("shared recovery cancellation orchestration does not mutate Conservative lifecycle state", async () => {
+  const sources = await readProductionSources()
+  const coordinator = sources.find(({ file }) =>
+    file === "apps/harvester/src/shared/application/create-recovery-sell-cancellation-workflow.js"
+  )
+  assert.ok(coordinator, "shared Recovery SELL cancellation coordinator must remain discoverable")
+  assert.doesNotMatch(
+    coordinator.source,
+    /context\\.pairs\\[|completedRecoverySellSymbols|completedRecoverySellOrdersBySymbol|trailingBuy|replacementIntents|sellExecutionTotals|keepQuantity|minProfit/,
+    "Conservative recovery-cycle completion and state mutation must be injected from the Conservative bounded context.",
+  )
+})
+
 test("Harvester strategies and shared modules enforce strategy-first DDD isolation", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = findStrategyBoundaryViolations({
