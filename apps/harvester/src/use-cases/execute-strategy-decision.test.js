@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { makeExecuteStrategyDecision } from "./execute-strategy-decision.js"
+import { recordOrderSubmissionIntent } from "./record-order-submission-intent.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
 import {
@@ -808,6 +809,50 @@ test("routes deterministic submission-intent validation failures to the validati
   assert.equal(validationFailures[0].errors[0].code, "SUBMISSION_INTENT_VALIDATION_FAILED")
   assert.equal(validationFailures[0].order.clientOrderId, pendingOrder.clientOrderId)
   assert.equal(deferred.length, 0, "Deterministic validation failures must not enter the transient deferral path.")
+})
+
+test("routes a TypeError from the durable store to persistence deferral, not validation rejection", async () => {
+  const storageError = new TypeError("operational state store adapter failed")
+  const validationFailures = []
+  const deferred = []
+  let brokerCalls = 0
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async ({ order }) => {
+        brokerCalls += 1
+        return { ok: true, data: makeAcknowledgement(order) }
+      },
+    },
+    onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
+      ...input,
+      operationalStateStore: {
+        append: async () => ({
+          ok: false,
+          errors: [storageError],
+        }),
+      },
+    }),
+    onDurableSubmissionOutcome: async () => assert.fail("a failed intent append must not write a durable outcome"),
+    onPendingOrder: async () => {},
+    onOrderValidationFailure: async (input) => validationFailures.push(input),
+    onSubmissionDeferred: async (input) => deferred.push(input),
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async () => assert.fail("a pre-broker persistence failure is not a broker outcome"),
+  })
+
+  const result = await execute({ decision, marketMetadata })
+
+  assert.equal(result.ok, false)
+  assert.equal(brokerCalls, 0, "A persistence failure must never reach broker placement.")
+  assert.equal(validationFailures.length, 0, "A TypeError from storage must not be mistaken for deterministic intent validation.")
+  assert.equal(deferred.length, 1, "A storage failure must use the durable-intent persistence deferral path.")
+  assert.equal(deferred[0].reason, "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED")
+  assert.equal(deferred[0].failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].cause, storageError, "The storage adapter error must remain the original cause.")
 })
 
 test("does not call the broker and removes PENDING registration when durable order-intent acknowledgement fails", async () => {
