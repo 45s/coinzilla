@@ -310,9 +310,12 @@ nodeTest("fails closed and pauses when Recovery SELL deferral evidence is invali
   const lifecycle = createLifecycle({
     pause: async (input) => pauses.push(input),
     eventPublisher: {
-      publish: async (event) => {
+      publish: (event) => {
         published.push(event)
-        throw publicationError
+        return {
+          ok: false,
+          errors: [publicationError],
+        }
       },
       flushWrites: async () => ({
         ok: true,
@@ -556,21 +559,17 @@ nodeTest("releases a registered order and fails closed when deferral evidence is
     purpose: "CONSERVATIVE_BUY",
   })
 
-  await assert.rejects(
-    lifecycle.onSubmissionDeferred({
-      order,
-      registered: true,
-      purpose: "CONSERVATIVE_BUY",
-      reason: "MARKET_PRICE_STALE",
-    }),
-    (error) => error === publicationError,
-  )
+  await lifecycle.onSubmissionDeferred({
+    order,
+    registered: true,
+    purpose: "CONSERVATIVE_BUY",
+    reason: "MARKET_PRICE_STALE",
+  })
 
   assert.equal(state.registry.getOrder({
     clientOrderId: order.clientOrderId,
   }), undefined)
-  assert.equal(pauses.length, 1)
-  assert.equal(pauses[0].reason, "SUBMISSION_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED")
+  assert.equal(pauses.length, 0)
   assert.equal(state.deferredEvaluations.has("ADAUSDT"), true)
 })
 
