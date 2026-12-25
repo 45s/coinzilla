@@ -1,5 +1,6 @@
 import { StrategyId, normalizeStrategyId } from "../../../../shared/domain/strategy-ids.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function isAggressiveStrategyId(strategyId) {
   try {
     return normalizeStrategyId({ strategyId }) === StrategyId.COIN_GRABBER_AGGRESSIVE
@@ -17,7 +18,7 @@ function assertAggressiveExecutionFillOwnership({ record, intent }) {
       intent.marketId !== data.marketId ||
       intent.symbol !== data.symbol ||
       intent.side !== data.side) {
-    throw new Error("Aggressive execution fill has missing or contradictory durable grid-order ownership")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.DURABLE_FILL_OWNERSHIP_INVALID, message: "Aggressive execution fill has missing or contradictory durable grid-order ownership" })
   }
 }
 
