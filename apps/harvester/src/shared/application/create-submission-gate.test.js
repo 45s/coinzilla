@@ -896,15 +896,17 @@ test("blocks every BUY while the operator has paused BUY placement globally", ()
 })
 
 test("fails closed when the current market price is unavailable", () => {
-  const dependencies = createDependencies()
-  dependencies.state.shutdownBuyGate = false
+  const dependencies = createVolatilityProtectedDependencies()
   dependencies.state.prices.delete("DOGEUSDT")
-  dependencies.canTrade = () => true
-  dependencies.isStopping = () => false
 
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "BUY" }),
-    purpose: "STANDING_BUY",
+    purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
+    },
   })
 
   assert.equal(result.reason, "MARKET_PRICE_UNAVAILABLE")
