@@ -75,7 +75,7 @@ export function createMixedSellFillAllocationScenario() {
     name: "one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation",
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
       "issue-1780: RS-003 exact recovery/legacy allocation split and quantity conservation",
     ],
     layer: "DOMAIN",
@@ -129,7 +129,7 @@ export function createSellPlanScenario({ id, name, input, expected, rules }) {
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md#4-recovery-and-legacy-inventory",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#4-recovery-and-legacy-inventory",
       "issue-1780: RS-003 additive mixed SELL planning and allocation",
     ],
     layer: "DOMAIN",
@@ -208,7 +208,7 @@ export function createSpotAllocationScenario({
     family: "RS-003",
     name,
     priority: "P0",
-    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md#4-recovery-and-legacy-inventory", "issue-1780: RS-003 verified Spot custody and shared Portfolio allocation"],
+    authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#4-recovery-and-legacy-inventory", "issue-1780: RS-003 verified Spot custody and shared Portfolio allocation"],
     layer: "DOMAIN",
     configFields: ["RS_PAIR.sellQuantity", "RS_PAIR.legacyPosition.quantity"],
     covers: {
@@ -312,7 +312,7 @@ export function createReservationScenario({ id, name, input, expected, subcases 
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md#4-recovery-and-legacy-inventory",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#4-recovery-and-legacy-inventory",
       "issue-1780: RS-003 account-wide SELL reservations and shared base commitments",
     ],
     layer: "DOMAIN",
@@ -448,7 +448,7 @@ export function createAccountWideReservationScenario() {
     name: "account-wide active SELL reservations and shared base commitments are respected",
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/recovery-seller-domain-specification.md#4-recovery-and-legacy-inventory",
+      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#4-recovery-and-legacy-inventory",
       "issue-1780: RS-003 account-wide active SELL commitments",
     ],
     layer: "DOMAIN",
@@ -502,7 +502,7 @@ const concurrentReservationScenarioRecord = {
   name: "account commitments after the snapshot and exact TradingRules quantity boundaries remain fail-closed",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md#11-concurrent-strategies-and-external-orders",
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#11-concurrent-strategies-and-external-orders",
     "issue-1780: RS-003 concurrent account commitment change between snapshot and allocation",
   ],
   layer: "DOMAIN",
@@ -583,7 +583,7 @@ const exchangeFilterScenario = {
   name: "a SELL violating a supported exchange filter is blocked without quantity or price adjustment",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
     "issue-1780: RS-003 exchange-filter fail-closed behavior",
   ],
   layer: "DOMAIN",
@@ -654,7 +654,7 @@ const missingFilterScenario = {
   name: "missing required TradingRules metadata fails closed and latches STOP",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
     "issue-1780: RS-003 missing exchange-filter metadata",
   ],
   layer: "DOMAIN",
