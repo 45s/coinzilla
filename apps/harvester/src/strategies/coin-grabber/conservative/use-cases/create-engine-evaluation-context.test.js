@@ -387,3 +387,52 @@ nodeTest("does not mark an LPR PENDING recovery SELL in the Conservative replace
   assert.equal(state.completedOrderTransitions, undefined)
   assert.equal(order.status, "PENDING")
 })
+
+function createConservativeRecoverySellCancellationFixture({ status } = {}) {
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
+    cycleId: "conservative-cycle-1",
+  }
+  const order = createLegacyPositionReducerRecoveryOrder({ status })
+  const state = {
+    registry: createLegacyPositionReducerRecoveryRegistry({
+      order,
+      ownership,
+    }),
+  }
+  const calls = {
+    terminalReconciliations: [],
+    cancellationFailures: [],
+    pauses: [],
+  }
+  const context = createLegacyPositionReducerRecoveryContext({
+    state,
+    calls,
+  })
+
+  createConservativeEngineRecoverySubmissionContext({ context })
+  return {
+    context,
+    order,
+    state,
+    calls,
+  }
+}
+
+nodeTest("marks a Conservative PENDING recovery SELL for replacement", async () => {
+  const { context, state } =
+    createConservativeRecoverySellCancellationFixture({ status: "PENDING" })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
+    cycleId: "conservative-cycle-1",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.equal(state.replacementIntents.has("ADAUSDT"), true)
+})
