@@ -1929,6 +1929,16 @@
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
           "name": "projects generic execution fills without requiring a strategy-specific projector",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.test.js",
+          "name": "claims execution fills only when the durable order intent identifies Conservative ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.test.js",
+          "name": "does not claim generic or other-strategy fills as Conservative recovery inventory",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
