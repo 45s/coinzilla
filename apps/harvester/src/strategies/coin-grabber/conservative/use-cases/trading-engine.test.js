@@ -1381,7 +1381,7 @@ test("order intent publication failure prevents a broker order", async () => {
 
   assert.equal(result.ok, false)
   assert.equal(orders.length, 0)
-  assert.ok(pauses.includes("ORDER_INTENT_NOT_DURABLE"))
+  assert.ok(pauses.includes("DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"))
 })
 
 
@@ -2049,7 +2049,7 @@ test("order intent publication failure pauses the pair without calling the broke
   })
   assert.equal(result.ok, false)
   assert.equal(orders.length, 0)
-  assert.ok(pauses.includes("ORDER_INTENT_NOT_DURABLE"))
+  assert.ok(pauses.includes("DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"))
 })
 
 
@@ -12492,7 +12492,7 @@ test("pauses a market after durable submission-intent failure so repeated ticks 
   })
 
   assert.equal(first.ok, false, "A rejected durable intent must fail the strategy decision.")
-  assert.ok(harness.pauses.includes("ORDER_INTENT_NOT_DURABLE"), "The affected market must be safety-paused after durable intent failure.")
+  assert.ok(harness.pauses.includes("DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"), "The affected market must be safety-paused after durable intent failure.")
   assert.equal(harness.engine.getOrders().length, 0, "The local unsubmitted PENDING order must be removed.")
   assert.equal(brokerCalls, 0, "The broker must not receive an order whose durable intent was rejected.")
 
