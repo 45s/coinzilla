@@ -31,7 +31,7 @@ test("keeps the historical fact name only as a persistence compatibility alias",
   assert.equal(
     validators.supports("RECOVERY_SELLER_MIXED_SELL_RECONCILED"),
     true,
-    "The historical Recovery Seller fact name must remain readable as an explicit compatibility alias.",
+    "The historical LPR reconciliation fact identifier must remain readable as an explicit compatibility alias.",
   )
   assert.throws(
     () => validators.validate({
