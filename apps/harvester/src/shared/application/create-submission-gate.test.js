@@ -396,7 +396,7 @@ test("does not apply the Conservative recovery BUY gate to Legacy Position Reduc
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "BUY" }),
     purpose: "RECOVERY_BUY",
-    ownership: { strategyId: StrategyId.RECOVERY_SELLER },
+    ownership: { strategyId: StrategyId.LEGACY_POSITION_REDUCER },
   })
 
   assert.deepEqual(result, { allowed: true }, "The Conservative Position gate must not block the independent Legacy Position Reducer strategy.")
@@ -502,7 +502,7 @@ test("allows the current PENDING recovery SELL through its post-registration gat
 test("does not treat a Legacy Position Reducer order as a Conservative Position reservation", () => {
   const { dependencies } = createActiveRecoverySellDependencies({
     status: "OPEN",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
   const gate = createSubmissionGate(dependencies)
   const result = gate({
@@ -733,7 +733,7 @@ test("blocks Legacy Position Reducer BUY spending while its STOP is durably acti
     order: createOrder({ side: "BUY" }),
     purpose: "RECOVERY_BUY",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       cycleId: "rs-cycle-1",
     },
@@ -741,7 +741,7 @@ test("blocks Legacy Position Reducer BUY spending while its STOP is durably acti
 
   assert.equal(result.allowed, false,
     "A durable Legacy Position Reducer STOP must block new RS BUY spending.")
-  assert.equal(result.reason, "RECOVERY_SELLER_STOP_BUY_GATE_ACTIVE",
+  assert.equal(result.reason, "LPR_STOP_BUY_GATE_ACTIVE",
     "The final submission gate must identify the RS investment-only STOP.")
 })
 
@@ -753,7 +753,7 @@ test("allows the first owned Legacy Position Reducer SELL while durable STOP blo
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       cycleId: "rs-cycle-1",
     },
@@ -771,7 +771,7 @@ test("blocks Legacy Position Reducer SELL while STOP persistence is unverified",
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       cycleId: "rs-cycle-1",
     },
@@ -779,7 +779,7 @@ test("blocks Legacy Position Reducer SELL while STOP persistence is unverified",
 
   assert.equal(result.allowed, false,
     "No RS order may pass while STOP persistence is pending or unverified.")
-  assert.equal(result.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED",
+  assert.equal(result.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED",
     "The gate must distinguish unverified STOP persistence from a durable investment STOP.")
 })
 
@@ -791,7 +791,7 @@ test("blocks Legacy Position Reducer submission while SELL persistence gate is a
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       cycleId: "rs-cycle-1",
     },
@@ -799,7 +799,7 @@ test("blocks Legacy Position Reducer submission while SELL persistence gate is a
 
   assert.equal(result.allowed, false,
     "An explicitly pending or unverified SELL persistence gate must block even with BUY admission clear.")
-  assert.equal(result.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED")
+  assert.equal(result.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED")
 })
 
 test("fails closed when Legacy Position Reducer STOP BUY gate is active but SELL persistence gate is unavailable", () => {
@@ -809,7 +809,7 @@ test("fails closed when Legacy Position Reducer STOP BUY gate is active but SELL
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       cycleId: "rs-cycle-1",
     },
@@ -817,7 +817,7 @@ test("fails closed when Legacy Position Reducer STOP BUY gate is active but SELL
 
   assert.equal(result.allowed, false,
     "An active RS STOP cannot authorize recovery SELL when persistence verification is unavailable.")
-  assert.equal(result.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED")
+  assert.equal(result.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED")
 })
 
 test("generic ACCOUNT blockers still block a Legacy Position Reducer recovery SELL", () => {
@@ -833,7 +833,7 @@ test("generic ACCOUNT blockers still block a Legacy Position Reducer recovery SE
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       cycleId: "rs-cycle-1",
     },
