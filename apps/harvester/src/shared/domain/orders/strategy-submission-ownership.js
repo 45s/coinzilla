@@ -126,7 +126,10 @@ export function createStrategySubmissionOwnershipValidator({ validatorsByStrateg
     return validator({
       order,
       purpose,
-      ownership: Object.freeze({ ...ownership, strategyId }),
+      ownership: Object.freeze({
+        ...ownership,
+        strategyId,
+      }),
       strategyId,
     })
   }
