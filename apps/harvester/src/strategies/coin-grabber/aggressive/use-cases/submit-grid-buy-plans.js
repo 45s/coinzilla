@@ -79,7 +79,7 @@ function reconcileAggressiveGridBuyReservation({
         return state
       }
       throw new Error(
-        `Acknowledged GC BUY ${reservation.reservationId} has no matching grid reservation.`,
+        `REASON: Acknowledged Aggressive grid BUY ${reservation.reservationId} has no matching grid reservation; submission ownership must be reconciled before any further order.`,
       )
     }
     return markAggressiveGridBuySubmitted({
@@ -207,7 +207,7 @@ async function submitAggressiveGridBuyOrderIntents({
       return result
     }
     return toResult({
-      error: new Error("GC grid BUY submission returned an invalid result."),
+      error: new Error("REASON: Aggressive grid BUY submission returned an invalid result; no further order may be submitted until the submission boundary is reconciled."),
     })
   } catch (error) {
     return toResult({ error })
@@ -360,7 +360,7 @@ export async function submitAggressiveGridBuyPlans({
   if (typeof dependencies.submit !== "function" ||
       typeof dependencies.transitionAggressiveGridState !== "function") {
     return toResult({
-      error: new Error("GC grid BUY execution dependencies are unavailable."),
+      error: new Error("REASON: Aggressive grid BUY execution dependencies are unavailable; no order was submitted."),
     })
   }
   const intents = createAggressiveGridBuyIntents({
