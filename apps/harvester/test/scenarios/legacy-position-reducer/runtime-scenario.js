@@ -848,7 +848,10 @@ function createRuntimeScenarioSubmissionIntentRecorder({ operationalStateStore, 
   const record = async (input) => {
     callbackCount += 1
     const ownership = scenarioId === "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001"
-      ? { ...input.ownership, strategyId: StrategyId.COIN_GRABBER }
+      ? {
+          ...input.ownership,
+          strategyId: StrategyId.COIN_GRABBER,
+        }
       : input.ownership
     const result = await recordOrderSubmissionIntent({
       operationalStateStore,
