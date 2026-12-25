@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { sha256OperationalStateValue } from "../../../infrastructure/operational-state/operational-state-canonical.js"
 import { validateLegacyPositionReducerMixedSellReconciledFact } from "./validate-mixed-sell-reconciled-fact.js"
+import { LegacyPositionReducerAccountingError, LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES } from "../domain/accounting-error.js"
 
 function makeFact({ factType = "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED", ...overrides } = {}) {
   const data = {
@@ -72,3 +73,13 @@ test("replays the historical LPR mixed-SELL fact type without permitting new leg
     "Historical LPR fact-type records remain readable for operational-state replay.",
   )
 })
+
+
+test("uses the LPR accounting error vocabulary for malformed durable reconciliation facts", () => {
+  assert.throws(
+    () => validateLegacyPositionReducerMixedSellReconciledFact(makeFact({ terminalStatus: "OPEN" })),
+    (error) => error instanceof LegacyPositionReducerAccountingError &&
+      !(error instanceof TypeError) &&
+      error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+  );
+});
