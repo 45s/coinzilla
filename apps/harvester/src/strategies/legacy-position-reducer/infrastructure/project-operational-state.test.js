@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { LegacyPositionReducerAccountingError } from "../domain/accounting-error.js"
 import {
   createLegacyPositionReducerOperationalStateProjector,
   isLegacyPositionReducerOrder,
@@ -386,7 +387,8 @@ test("classifies historical, ambiguous and unrelated STOP blocker provenance", (
         resolvedBy: "operator:ops:action-12345678",
       },
     }),
-    /ambiguous producer provenance/,
+    (error) => error instanceof LegacyPositionReducerAccountingError &&
+      error.code === "HARVESTER_LPR_STOP_PROVENANCE_AMBIGUOUS",
   )
   assert.equal(projector.ownsSafetyBlocker({
     raisedBlocker: {
