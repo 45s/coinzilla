@@ -185,7 +185,7 @@ test("rejects outcomes and fills that conflict with the durable LPR order identi
     /conflicts with its original durable order intent: symbol/,
   )
   assert.throws(
-    () => harness.project(createFillRecord(intent)),
+    () => harness.project(createFillRecord({ intent })),
     /no matching acknowledged broker order ownership/,
   )
   assert.throws(
@@ -203,7 +203,7 @@ test("requires an acknowledged broker identity and unique canonical fill identit
     () => harness.project(createFillRecord({ intent, overrides: { brokerOrderId: "other-broker" } })),
     /no matching acknowledged broker order ownership/,
   )
-  assert.equal(harness.project(createFillRecord(intent)), true)
+  assert.equal(harness.project(createFillRecord({ intent })), true)
   assert.throws(
     () => harness.project(createFillRecord({ intent, overrides: { factId: "duplicate-fill-fact" } })),
     /duplicate canonical fill identity/,
@@ -215,7 +215,7 @@ test("projects only exact acknowledged LPR mixed-SELL reconciliation and exact f
   const intent = createIntentData()
   harness.project(createIntentRecord())
   harness.project(createOutcomeRecord({ intent, overrides: { status: "FILLED" } }))
-  harness.project(createFillRecord(intent))
+  harness.project(createFillRecord({ intent }))
   assert.equal(harness.project(createReconciledSellRecord({ intent })), true)
   const lifecycle = harness.projector.createProjection({ strategyState: harness.strategyState })
     .legacyPositionReducerLifecycle
@@ -258,7 +258,7 @@ test("rejects mixed-SELL reconciliation with mismatched intent, order, accountin
     const intent = createIntentData()
     harness.project(createIntentRecord())
     harness.project(createOutcomeRecord({ intent, overrides: { status: "FILLED" } }))
-    harness.project(createFillRecord(intent))
+    harness.project(createFillRecord({ intent }))
     assert.throws(
       () => harness.project(createReconciledSellRecord({ intent, overrides: changes })),
     )
