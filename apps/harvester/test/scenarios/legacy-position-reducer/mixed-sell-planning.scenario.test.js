@@ -164,7 +164,7 @@ function applyPortfolioAcquisition({ portfolio, acquisition, baseAsset, getMarke
     positionId: acquisition.positionId,
     strategyId: acquisition.strategy === "CG"
       ? StrategyId.COIN_GRABBER
-      : StrategyId.RECOVERY_SELLER,
+      : StrategyId.LEGACY_POSITION_REDUCER,
   })
   return nextPortfolio
 }
@@ -520,7 +520,7 @@ function createReservationScenarioContext({ input }) {
     reservation,
   })
   const dependencies = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     state: {
       registry: {
         getActiveOrders: () => [reservation],
@@ -545,7 +545,7 @@ function createReservationScenarioContext({ input }) {
 function allocateReservationScenario({ context, quantity }) {
   return allocateStrategyOrderCommitments({
     dependencies: context.dependencies,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     symbol: context.targetMarket.symbol,
     metadata: {
       market: context.targetMarket,
@@ -673,7 +673,7 @@ function createAccountWideReservationScenarioContext() {
     reservations,
   })
   const dependencies = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     state: {
       registry: {
         getActiveOrders: () => reservations,
@@ -728,7 +728,7 @@ function createConcurrentReservationScenarioContext() {
   })
   const activeOrders = [...snapshotReservations, lateReservation]
   const dependencies = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     state: {
       registry: {
         getActiveOrders: () => activeOrders,
