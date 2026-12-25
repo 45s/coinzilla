@@ -1847,6 +1847,18 @@ function createLegacyPositionReducerGraphPortfolioEvidence({ harvester, scenario
       ownership?.positionId === appliedFill.positionId
   })
   const positions = portfolio.positions.map((position) => position.value)
+  const sellSubmission = scenarioContext.submissions
+    .filter((submission) => submission.side === "SELL")
+    .at(-1)
+  const sellOrder = sellSubmission?.acknowledgedOrder
+  const sellOwnership = sellOrder
+    ? harvester.getOrderOwnership({
+      clientOrderId: sellOrder.clientOrderId,
+      brokerOrderId: sellOrder.brokerOrderId,
+    })
+    : null
+  const reconciliationFacts = scenarioContext.store.getRecords().filter((record) =>
+    record.factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED")
   const portfolioPositionsAreNonNegative = positions.every((position) =>
     compareDecimal({
       left: position.quantity.amount,
@@ -1863,6 +1875,20 @@ function createLegacyPositionReducerGraphPortfolioEvidence({ harvester, scenario
     portfolioFillIdsMatchBrokerHistory,
     portfolioFillOwnershipMatchesBrokerOrders,
     portfolioPositionsAreNonNegative,
+    sellOrderOwnership: sellOwnership
+      ? Object.freeze({
+        strategyId: sellOwnership.strategyId ?? null,
+        purpose: sellOwnership.purpose ?? null,
+        positionIdPresent: typeof sellOwnership.positionId === "string" && Boolean(sellOwnership.positionId.trim()),
+        cycleIdPresent: typeof sellOwnership.cycleId === "string" && Boolean(sellOwnership.cycleId.trim()),
+      })
+      : null,
+    lprTerminalReconciliationFacts: Object.freeze(reconciliationFacts.map(({ data }) => Object.freeze({
+      terminalStatus: data.terminalStatus ?? null,
+      accountingApplied: data.accountingApplied === true,
+      eligible: data.eligible === true,
+      appliedFillCount: Array.isArray(data.appliedFillIds) ? data.appliedFillIds.length : 0,
+    }))),
   })
 }
 
@@ -1995,6 +2021,9 @@ function createLegacyPositionReducerGraphOrderBusinessState({
 function createLegacyPositionReducerGraphPortfolioBusinessState({ portfolioEvidence }) {
   return {
     positions: portfolioEvidence.positions,
+    sellOrderOwnership: portfolioEvidence.sellOrderOwnership,
+    lprTerminalReconciliationFactCount: portfolioEvidence.lprTerminalReconciliationFacts.length,
+    lprTerminalReconciliationFacts: portfolioEvidence.lprTerminalReconciliationFacts,
     positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
     positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
     brokerFillCount: portfolioEvidence.brokerFillIds.length,

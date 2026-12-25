@@ -119,7 +119,9 @@
         "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
         "src/use-cases/recovery-failure.js",
         "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.js",
-        "src/use-cases/errors/strategy-decision-execution-error.js"
+        "src/use-cases/errors/strategy-decision-execution-error.js",
+        "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
+        "src/use-cases/order-event-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -527,6 +529,11 @@
           "path": "src/use-cases/errors/strategy-decision-execution-error.test.js",
           "name": "preserves strategy decision execution error identity, context, and cause",
           "kind": "normal"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
+          "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -4787,7 +4794,10 @@
         "src/strategies/legacy-position-reducer/index.js",
         "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
-        "src/use-cases/record-order-submission-intent.js"
+        "src/use-cases/record-order-submission-intent.js",
+        "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
+        "src/use-cases/order-event-workflow.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4885,6 +4895,11 @@
           "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
           "name": "reports LPR submission ownership violations as structured domain errors",
           "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
+          "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -4915,7 +4930,8 @@
         "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js",
         "src/strategies/legacy-position-reducer/domain/legacy-position.js",
         "src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js",
-        "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js"
+        "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js",
+        "src/use-cases/order-event-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -5183,6 +5199,11 @@
           "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
           "name": "rejects initial legacy records whose market is not a canonical Market",
           "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
+          "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
