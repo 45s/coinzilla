@@ -50,7 +50,7 @@ test("LPR STOP fails closed while durable SELL admission is unverified", () => {
   }))
 
   assert.equal(blocker.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED")
-  assert.equal(blocker.explanation, "REASON: LPR submission deferred because the durable STOP latch is still pending; SELL admission remains closed until the STOP fact is durably confirmed.")
+  assert.equal(blocker.explanation, "REASON: LPR submission deferred because SELL admission is not explicitly confirmed as open; the STOP gate fails closed until the durable state is verified.")
   assert.equal(blocker.details.sellAdmissionBlocked, null)
   assert.equal(blocker.details.buyAdmissionBlocked, true)
 })
