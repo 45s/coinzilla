@@ -108,6 +108,8 @@ Classify a failure by the responsibility that owns it and by what the caller can
 
 A failure can have one owning category and a separate retry/outcome assessment. **Transient/permanent is not a replacement for ownership classification.** Do not classify by parsing human-readable messages, stack traces, provider wording, or error class names when a stable type/code or explicit result field exists.
 
+Do not infer a failure category from `instanceof TypeError`. The same native error class can arise from argument validation, a persistence adapter, or an internal contract defect. Classify at the boundary that owns the operation: errors caught from the validation function are validation failures; errors returned/thrown by the append operation are persistence failures. Preserve the native error as `cause` when wrapping it in the owning `SystemCustomError`.
+
 Use an owner-specific subclass when a caller genuinely needs semantic branching or a stable diagnostic contract. Do not create a subclass for every validation assertion, function, or expected result. A deliberate result envelope (for example, the repository's `toResult` or a domain-owned failure result) is valid when it is the established operation contract: keep `ok: false`, preserve the original error object and its code/cause, and keep failure metadata explicit. Do not both swallow the failure and return a success-shaped result.
 
 ## 4. Retry ownership
