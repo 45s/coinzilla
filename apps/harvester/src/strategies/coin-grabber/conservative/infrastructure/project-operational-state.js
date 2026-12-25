@@ -129,6 +129,41 @@ factId: fact.factId }),
   return Object.freeze(mappedEvaluations)
 }
 
+function mapRecoveryCycleCompletedFact({ data }) {
+  return [{
+    name: "recovery.cycle_completed",
+    data: {
+      symbol: data.symbol,
+      marketId: data.marketId,
+      freeQuantity: data.freeQuantity,
+      keepQuantity: data.keepQuantity,
+      minProfit: data.minProfit,
+      realizedNetProfit: data.realizedNetProfit,
+      sellOrderClientId: data.sellOrderClientId,
+      sellOrderBrokerOrderId: data.sellOrderBrokerOrderId,
+      ...(data.inventoryDisposition == null ? {} : { dust: data.inventoryDisposition }),
+    },
+  }]
+}
+
+function mapRecoveryCycleNotCompletedFact({ data }) {
+  return [{
+    name: "recovery.cycle_not_completed",
+    data: {
+      symbol: data.symbol,
+      marketId: data.marketId,
+      sellOrderClientId: data.sellOrderClientId,
+      sellOrderBrokerOrderId: data.sellOrderBrokerOrderId,
+      outcome: data.outcome,
+      reason: data.reason,
+      realizedNetProfit: data.realizedNetProfit,
+      activeQuantity: data.activeQuantity,
+      keepQuantity: data.keepQuantity,
+      minProfit: data.minProfit,
+    },
+  }]
+}
+
 export function createConservativeOperationalStateProjector() {
   return Object.freeze({
     strategyId: StrategyId.COIN_GRABBER,
@@ -138,6 +173,15 @@ export function createConservativeOperationalStateProjector() {
         recoveryCycleCompletedFacts: [],
         recoveryCycleNotCompletedFacts: [],
       }
+    },
+    mapFact({ record } = {}) {
+      if (record.factType === "RECOVERY_CYCLE_COMPLETED") {
+        return mapRecoveryCycleCompletedFact({ data: record.data })
+      }
+      if (record.factType === "RECOVERY_CYCLE_NOT_COMPLETED") {
+        return mapRecoveryCycleNotCompletedFact({ data: record.data })
+      }
+      return []
     },
     supportsFactType(factType) {
       return factType === "RECOVERY_CYCLE_COMPLETED" ||
