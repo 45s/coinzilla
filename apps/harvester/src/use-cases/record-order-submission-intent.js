@@ -23,7 +23,7 @@ function validateSubmissionIntent({ order, purpose, ownership, validateStrategyS
   }
   const market = order.market
   if (!order.providerInstanceId || !order.providerType || !order.accountId) {
-    throw new TypeError("Canonical order submission intent requires complete provider provenance.")
+    throw new TypeError("Canonical order submission intent requires providerInstanceId, providerType, and accountId provenance.")
   }
   if (!market?.baseAsset?.id || !market?.quoteAsset?.id || !market?.id || !market?.symbol || !market?.venue) {
     throw new TypeError("Canonical order submission intent requires complete market and asset identity.")
