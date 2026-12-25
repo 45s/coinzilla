@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
   return sellPlans.map((plan) => {
     if (typeof plan.buyFillId !== "string" || !plan.buyFillId.trim() ||
@@ -15,7 +16,7 @@ function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
           left: plan.quantity,
           right: "0",
         }) <= 0) {
-      throw new Error("REASON: Aggressive grid SELL plan requires a positive price, quantity and originating BUY Fill ID; no SELL can be submitted without the source inventory identity.")
+      throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_PLAN_INVALID, message: "REASON: Aggressive grid SELL plan requires a positive price, quantity and originating BUY Fill ID; no SELL can be submitted without the source inventory identity." })
     }
     const clientOrderId = randomUUID().replaceAll("-", "")
     return {
