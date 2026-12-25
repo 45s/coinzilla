@@ -22,9 +22,9 @@ test("RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical prod
     "The failed durable SELL intent must be appended exactly once.")
   assert.equal(result.output.businessState.submissionIntentRetryCount, 0,
     "A failed durable SELL intent must not be retried or resubmitted with a duplicate identity.")
-  assert.match(result.output.businessState.buyAdmissionBlockReason, /^REASON: /,
+  assert.match(result.output.output.buyAdmissionBlockReason, /^REASON: /,
     "The account STOP must expose an explicit human-readable REASON.")
-  assert.match(result.output.buyAdmissionBlockReason, /Simulated SELL submission-intent persistence failure/,
+  assert.match(result.output.output.buyAdmissionBlockReason, /Simulated SELL submission-intent persistence failure/,
     "The STOP REASON must include the actual persistence failure detail.")
   assert.deepEqual(
     result.output.expected,
