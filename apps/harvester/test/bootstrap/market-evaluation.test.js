@@ -511,6 +511,7 @@ test("RS-008-017-D: recovery SELL bypasses volatility only and retains other sub
   assert.deepEqual(blocked, {
     allowed: false,
     reason: "MARKET_PAUSED",
+    explanation: "REASON: SELL submission blocked because market BTCUSDT is paused; the strategy cannot place another order until the safety pause is cleared.",
     details: { symbol: "BTCUSDT" },
   }, "The recovery-SELL volatility exception must not bypass an independent market pause.")
 
@@ -548,6 +549,7 @@ test("RS-008-017-C: disabled volatility protection skips only volatility work an
   assert.deepEqual(paused, {
     allowed: false,
     reason: "MARKET_PAUSED",
+    explanation: "REASON: BUY submission blocked because market BTCUSDT is paused; the strategy cannot place another order until the safety pause is cleared.",
     details: { symbol: "BTCUSDT" },
   }, "Disabling volatility protection must not bypass an independent market pause.")
 })
@@ -613,6 +615,7 @@ test("RS-008-017-A: LPR-only market receives the shared market-owned volatility 
   assert.deepEqual(decision, {
     allowed: false,
     reason: "VOLATILITY_PROTECTION_ACTIVE",
+    explanation: "REASON: BUY submission blocked because volatility protection is active (mode=PROTECTED, volatilityRatio=2, protectRatioThreshold=2).",
     details: {
       symbol: "ETHUSDT",
       protectionMode: "PROTECTED",
