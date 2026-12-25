@@ -97,7 +97,7 @@ function createOrderRegistry({ input, order }) {
     orders: [order],
     ownerships: [{
       clientOrderId: input.clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: input.positionId,
       purpose: "RECOVERY_SELL",
       cycleId: input.cycleId,
@@ -263,7 +263,7 @@ function createMultiFillScenarioBuyPortfolio({ market, baseAsset, quoteAsset }) 
   return new Portfolio().applyFill({
     fill: buyFill,
     positionId: multiFillScenarioPositionId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   }).portfolio
 }
 
@@ -317,7 +317,7 @@ function createMultiFillTerminalSellOrder({ openSellOrder, baseAsset }) {
 function createMultiFillScenarioOwnership({ openSellOrder }) {
   return createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: multiFillScenarioPositionId,
       purpose: "RECOVERY_SELL",
       cycleId: multiFillScenarioCycleId,
