@@ -29,17 +29,27 @@ test("supports cause-free strategy decision errors and rejects invalid diagnosti
   assert.equal(error.cause, undefined, "Cause-free strategy decision errors must not fabricate an underlying cause.")
   assert.deepEqual(error.context, {}, "Strategy decision errors without context must expose an empty safe context.")
   assert.throws(
-    () => new StrategyDecisionExecutionError({ code: "INVALID", message: "invalid" }),
+    () => new StrategyDecisionExecutionError({
+      code: "INVALID",
+      message: "invalid",
+    }),
     /one of/,
     "Strategy decision errors must reject codes outside the owned error-code catalogue.",
   )
   assert.throws(
-    () => new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT, message: "" }),
+    () => new StrategyDecisionExecutionError({
+      code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT,
+      message: "",
+    }),
     /non-empty/,
     "Strategy decision errors must reject an empty diagnostic message.",
   )
   assert.throws(
-    () => new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT, message: "invalid", context: [] }),
+    () => new StrategyDecisionExecutionError({
+      code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT,
+      message: "invalid",
+      context: [],
+    }),
     /context must be an object/,
     "Strategy decision errors must reject non-object diagnostic context.",
   )
