@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { isDeepStrictEqual } from "node:util"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { createHsrHost, createScenarioGraphExecutionPayload } from "./hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
 
@@ -17,7 +18,10 @@ function getExecutableScenarios({ strategyRegistrations }) {
     for (const scenario of registration.scenarios) {
       if (scenario.executable === true &&
           scenario.executionStatus === "EXECUTABLE" &&
-          isHsrProductionScenario({ registration, scenario })) {
+          isHsrProductionScenario({
+            registration,
+            scenario,
+          })) {
         executableScenarios.push({
           registration,
           scenario,
