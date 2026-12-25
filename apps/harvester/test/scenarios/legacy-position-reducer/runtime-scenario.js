@@ -1994,6 +1994,7 @@ function createRuntimeScenarioSubmissionIntentBusinessFacts({
     submissionIntentValidationFailureCount: output.submissionIntentValidationFailureCount,
     submissionIntentFailureClass: output.submissionIntentFailureClass,
     submissionIntentRetrySafe: output.submissionIntentRetrySafe,
+    buyAdmissionBlockReason: output.buyAdmissionBlockReason,
     submissionFailureReasonHasHumanReadablePrefix: output.submissionFailureReasonHasHumanReadablePrefix,
     submissionFailureReasonIncludesFailureDetail: output.submissionFailureReasonIncludesFailureDetail,
     submissionFailureReasonIncludesValidationDetail: output.submissionFailureReasonIncludesValidationDetail,
