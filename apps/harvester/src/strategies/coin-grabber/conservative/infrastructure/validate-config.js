@@ -42,7 +42,12 @@ function validateStrategySettings(strategy) {
   }
 }
 
-function validateStrategyPairIdentity({ symbol, pair, path, pairPath }) {
+function validateStrategyPairIdentity({
+    symbol,
+    pair,
+    path,
+    pairPath,
+  }) {
   if (!symbol.trim()) {
     fail({
       path,
@@ -78,7 +83,10 @@ function validateStrategyPairIdentity({ symbol, pair, path, pairPath }) {
   }
 }
 
-function validateStrategyPairAmounts({ pair, pairPath }) {
+function validateStrategyPairAmounts({
+    pair,
+    pairPath,
+  }) {
   requireNumber({
     value: pair.investment,
     path: `${pairPath}.investment`,
@@ -133,7 +141,11 @@ function validateStrategyPairAmounts({ pair, pairPath }) {
   })
 }
 
-function validateStrategyPair({ symbol, pair, path }) {
+function validateStrategyPair({
+      symbol,
+      pair,
+      path,
+    }) {
   const pairPath = `${path}.${symbol}`
   validateStrategyPairIdentity({ symbol, pair, path, pairPath })
   validateStrategyPairAmounts({ pair, pairPath })
