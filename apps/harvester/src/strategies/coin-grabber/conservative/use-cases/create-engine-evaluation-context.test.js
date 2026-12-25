@@ -362,11 +362,12 @@ nodeTest("does not complete a Conservative recovery cycle for an LPR FILLED reco
     cycleId: "lpr-cycle-1",
   })
 
-  assert.equal(result.ok, true)
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.equal(result.data?.filled, true, JSON.stringify(result))
+  assert.equal(result.data?.canceled, false, JSON.stringify(result))
+  assert.equal(result.data?.terminalReconciled, true, JSON.stringify(result))
   assert.equal(calls.terminalReconciliations.length, 1)
   assert.equal(state.completedOrderTransitions.has(order.clientOrderId), true)
-  assert.equal(calls.cancellationFailures[0].outcome, "ALREADY_FILLED")
 })
 
 nodeTest("does not mark an LPR PENDING recovery SELL in the Conservative replacement workflow", async () => {
