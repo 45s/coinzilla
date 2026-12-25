@@ -323,8 +323,6 @@ See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) for the required PREFLIGH
 
 ### Trading process ownership
 
-The broker-wide and Harvester process locks live under `~/.coinzilla/harvester/process-locks/`; Journal's own hidden writer lock stays with its active session directory. Acquisition/release order and stale-owner rules are defined in [Journal Operations](./docs/JOURNAL_OPERATIONS.md#trading-process-ownership-locks).
-
 Inspect process-lock owners without modifying lock files:
 
 ```bash
