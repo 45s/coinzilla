@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../strategy-ids.js"
-import { createStrategySubmissionOwnershipValidator } from "./strategy-submission-ownership.js"
+import { StrategySubmissionOwnershipError, createStrategySubmissionOwnershipValidator } from "./strategy-submission-ownership.js"
 
 test("dispatches normalized ownership to the strategy-owned validator without embedding policy", () => {
   let received
@@ -48,7 +48,8 @@ test("keeps unowned submissions free of strategy ownership", () => {
     order: { side: "BUY" },
     purpose: null,
     ownership: { strategyId: StrategyId.COIN_GRABBER },
-  }), /Unowned order submissions/)
+  }), (error) => error instanceof StrategySubmissionOwnershipError &&
+    error.code === "HARVESTER_UNOWNED_SUBMISSION_HAS_OWNERSHIP")
 })
 
 test("fails closed when the strategy has no registered ownership policy", () => {
@@ -62,5 +63,8 @@ test("fails closed when the strategy has no registered ownership policy", () => 
       cycleId: "cycle-1",
       purpose: "RECOVERY_SELL",
     },
-  }), /no registered policy/)
+  }), (error) => error instanceof StrategySubmissionOwnershipError &&
+    error.name === "StrategySubmissionOwnershipError" &&
+    error.code === "HARVESTER_SUBMISSION_OWNERSHIP_POLICY_NOT_REGISTERED" &&
+    error.context.strategyId === StrategyId.LEGACY_POSITION_REDUCER)
 })
