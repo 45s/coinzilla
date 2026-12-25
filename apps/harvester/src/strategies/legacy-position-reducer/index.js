@@ -46,6 +46,13 @@ export { createLegacyPositionReducerOrderEventAdapter } from "./use-cases/create
 export { createLegacyPositionReducerShutdownSellCoverageWorkflow } from "./use-cases/create-shutdown-sell-coverage-workflow.js"
 export { createLegacyPositionReducerShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
 
+export {
+  LegacyPositionReducerTransitionError,
+  LegacyPositionReducerStopAcknowledgementError,
+  LegacyPositionReducerBuyPolicyEvaluationError,
+  LegacyPositionReducerSellPolicyEvaluationError,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
+} from "./domain/transition-error.js"
 export { createLegacyPositionReducerOperationalStateProjector } from "./infrastructure/project-operational-state.js"
 export { validateLegacyPositionReducerConfiguration } from "./infrastructure/validate-config.js"
 export { isLegacyPositionReducerOrder } from "./infrastructure/project-operational-state.js"
