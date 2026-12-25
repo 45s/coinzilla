@@ -1825,9 +1825,11 @@ function createRuntimeScenarioSubmissionFailureReasonFacts({
     submissionTraceReasons.some((reason) => reason.includes("must not contain an LPR cycleId"))
   const includesUnknownOutcomeDetail = stopReason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") ||
     stopReason.includes("outcome UNKNOWN") ||
+    stopReason.includes("outcome (UNKNOWN)") ||
     submissionTraceReasons.some((reason) =>
       reason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") ||
-      reason.includes("outcome UNKNOWN"))
+      reason.includes("outcome UNKNOWN") ||
+      reason.includes("outcome (UNKNOWN)"))
   return {
     submissionFailureReasonHasHumanReadablePrefix: stopReason.startsWith("REASON: "),
     submissionFailureReasonIncludesFailureDetail: includesPersistenceFailureDetail,
