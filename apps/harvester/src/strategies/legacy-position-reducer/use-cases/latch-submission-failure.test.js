@@ -11,6 +11,7 @@ test("fails closed when the durable global STOP workflow is unavailable", async 
   })
   assert.equal(result.ok, false)
   assert.match(result.errors?.[0]?.message ?? "", /durable global STOP workflow/)
+  assert.equal(result.errors?.[0]?.code, "HARVESTER_RS_STOP_WORKFLOW_UNAVAILABLE")
 })
 
 test("latches durable STOP with immutable order identity and diagnostic reason", async () => {
@@ -39,6 +40,7 @@ test("latches durable STOP with immutable order identity and diagnostic reason",
     clientOrderId: "lpr-order-1",
     brokerOrderId: "broker-1",
   })
+  assert.match(calls[0].explanation, /^REASON: /)
   assert.match(calls[0].explanation, /SUBMISSION_UNKNOWN.*broker outcome is unknown/)
 })
 
@@ -83,4 +85,31 @@ test("uses the outcome as the fallback diagnostic reason", async () => {
   })
   const { explanation } = latchedInput
   assert.match(explanation, /\(UNKNOWN\)/, "The submission outcome must identify the STOP cause when no explicit reason is supplied.")
+})
+
+test("explains LPR intent persistence failure before reservation and broker placement", async () => {
+  let latchedInput
+  const storageError = new TypeError("durable intent append failed")
+  await latchLegacyPositionReducerSubmissionFailure({
+    legacyPositionReducerStopWorkflow: {
+      latch: async (input) => {
+        latchedInput = input
+        return { ok: true, data: { durable: true } }
+      },
+    },
+    order: {
+      market: { symbol: "ADAUSDT" },
+      clientOrderId: "lpr-intent-failure-1",
+    },
+    reason: "SELL_INTENT_PERSISTENCE_FAILED",
+    error: storageError,
+  })
+
+  assert.match(latchedInput.explanation, /^REASON: /)
+  assert.match(latchedInput.explanation, /before the sole-SELL reservation was created/)
+  assert.match(latchedInput.explanation, /broker placement was not attempted/)
+  assert.match(latchedInput.explanation, /durable intent append failed/)
+  assert.deepEqual(latchedInput.orderIdentity, {
+    clientOrderId: "lpr-intent-failure-1",
+  })
 })
