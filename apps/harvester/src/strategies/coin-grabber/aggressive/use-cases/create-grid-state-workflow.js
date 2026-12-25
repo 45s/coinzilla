@@ -62,7 +62,7 @@ export function createAggressiveGridStateWorkflow({
       const currentState = gridStates.get(marketId) ??
         createAggressiveGridRuntimeState({ gridDepth })
       if (currentState.gridDepth !== gridDepth) {
-        throw new Error("Aggressive grid state gridDepth cannot change during an active account market state")
+        throw new Error("REASON: Aggressive grid state gridDepth cannot change during an active account market state")
       }
       const nextState = transition(currentState)
       if (!nextState || typeof nextState !== "object" ||
