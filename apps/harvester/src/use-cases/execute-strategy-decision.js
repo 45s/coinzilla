@@ -699,6 +699,67 @@ async function handlePostRegistrationDeferral({ context, candidate } = {}) {
   })
 }
 
+async function handleSubmissionIntentValidationFailure({ context, candidate, durableIntent, validationFailure } = {}) {
+  const explanation = "REASON: " + candidate.pendingOrder.side +
+    " submission rejected because durable submission-intent validation failed: " +
+    validationFailure.message + ". No broker request was attempted."
+  traceExecutionDiagnostic({
+    context,
+    stage: "durable_intent.validation_rejected",
+    order: candidate.pendingOrder,
+    purpose: candidate.purpose,
+    ownership: candidate.ownership,
+    reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+    explanation,
+    failureClass: "VALIDATION",
+  })
+  await context.onOrderValidationFailure({
+    order: candidate.pendingOrder,
+    errors: durableIntent.errors,
+    error: validationFailure,
+    stage: "SUBMISSION_INTENT",
+    reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+    explanation,
+    ...getOwnershipMetadata({ ownership: candidate.ownership }),
+  })
+  return toResult({
+    data: {
+      rejected: true,
+      reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+      explanation,
+      failureClass: "VALIDATION",
+      retrySafe: false,
+    },
+    errors: durableIntent.errors,
+  })
+}
+
+async function handleDurableSubmissionIntentFailure({ context, candidate, durableIntent } = {}) {
+  const validationFailure = durableIntent.errors?.find(
+    (error) => error?.failureClass === "VALIDATION",
+  )
+  if (validationFailure) {
+    return handleSubmissionIntentValidationFailure({
+      context,
+      candidate,
+      durableIntent,
+      validationFailure,
+    })
+  }
+  const persistenceFailure = durableIntent.errors?.[0]
+  return deferRegisteredSubmission({
+    context,
+    candidate,
+    errors: durableIntent.errors,
+    reason: persistenceFailure?.outcomeUnknown
+      ? "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN"
+      : "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
+    explanation: persistenceFailure?.outcomeUnknown
+      ? "REASON: Submission deferred because the durable intent commit outcome is uncertain; no broker request was attempted and the order must not be retried until storage state is reconciled."
+      : "REASON: Submission deferred because the durable submission intent could not be committed; no broker submission was attempted.",
+  })
+}
+
 async function persistPreparedSubmission({ context, candidate } = {}) {
   if (context.onDurableSubmissionIntent) {
     const durableIntent = await persistDurableSubmissionIntent({
@@ -706,52 +767,10 @@ async function persistPreparedSubmission({ context, candidate } = {}) {
       candidate,
     })
     if (!durableIntent.ok) {
-      const validationFailure = durableIntent.errors?.find(
-        (error) => error?.failureClass === "VALIDATION",
-      )
-      if (validationFailure) {
-        const explanation = `REASON: ${candidate.pendingOrder.side} submission rejected because durable submission-intent validation failed: ${validationFailure.message}. No broker request was attempted.`
-        traceExecutionDiagnostic({
-          context,
-          stage: "durable_intent.validation_rejected",
-          order: candidate.pendingOrder,
-          purpose: candidate.purpose,
-          ownership: candidate.ownership,
-          reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
-          explanation,
-          failureClass: "VALIDATION",
-        })
-        await context.onOrderValidationFailure({
-          order: candidate.pendingOrder,
-          errors: durableIntent.errors,
-          error: validationFailure,
-          stage: "SUBMISSION_INTENT",
-          reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
-          explanation,
-          ...getOwnershipMetadata({ ownership: candidate.ownership }),
-        })
-        return toResult({
-          data: {
-            rejected: true,
-            reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
-            explanation,
-            failureClass: "VALIDATION",
-            retrySafe: false,
-          },
-          errors: durableIntent.errors,
-        })
-      }
-      const persistenceFailure = durableIntent.errors?.[0]
-      return deferRegisteredSubmission({
+      return handleDurableSubmissionIntentFailure({
         context,
         candidate,
-        errors: durableIntent.errors,
-        reason: persistenceFailure?.outcomeUnknown
-          ? "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN"
-          : "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
-        explanation: persistenceFailure?.outcomeUnknown
-          ? "REASON: Submission deferred because the durable intent commit outcome is uncertain; no broker request was attempted and the order must not be retried until storage state is reconciled."
-          : "REASON: Submission deferred because the durable submission intent could not be committed; no broker submission was attempted.",
+        durableIntent,
       })
     }
   }
