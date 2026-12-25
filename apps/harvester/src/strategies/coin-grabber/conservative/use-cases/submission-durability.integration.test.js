@@ -125,10 +125,11 @@ function createBrokerState({
   })
 }
 
-function createSubmissionCallbacks({ calls, intentResult, outcomeResult }) {
+function createSubmissionCallbacks({ calls, intentResult, outcomeResult, intentInputs }) {
   return {
-    onOperationalStateSubmissionIntent: async () => {
+    onOperationalStateSubmissionIntent: async (input) => {
       calls.push("intent")
+      intentInputs?.push(input)
       return intentResult
     },
     onOperationalStateSubmissionOutcome: async () => {
@@ -156,6 +157,7 @@ function createEngineDependencies({
   calls,
   intentResult,
   outcomeResult,
+  intentInputs,
   includeCallbacks,
   strategyPolicy = conservativeStrategyPolicy,
   portfolio = new Portfolio(),
@@ -203,6 +205,7 @@ function createEngineDependencies({
       calls,
       intentResult,
       outcomeResult,
+      intentInputs,
     }),
   }
 }
@@ -211,6 +214,7 @@ function createEngine({
   calls,
   intentResult,
   outcomeResult,
+  intentInputs,
   includeCallbacks = true,
   strategyPolicy,
   portfolio,
