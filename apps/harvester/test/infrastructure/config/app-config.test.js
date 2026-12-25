@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appConfig } from '../../config/index.js';
-import { NOTIFICATIONS_TG_PROFILES } from '../../config/notifications-tg-profiles.js';
-import { validateAppConfig } from '../../src/infrastructure/config/app-config.js';
+import { appConfig } from '../../../config/index.js';
+import { NOTIFICATIONS_TG_PROFILES } from '../../../config/notifications-tg-profiles.js';
+import { validateAppConfig } from '../../../src/infrastructure/config/app-config.js';
 const validConfig = structuredClone(appConfig);
 const strategy = (config) => config.strategies.CG_coinGrabber;
 const marketPrecision = {

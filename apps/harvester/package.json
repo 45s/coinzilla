@@ -395,7 +395,8 @@
       "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
       "src/domain/recovery/recovered-account-balance-audit.test.js",
       "src/use-cases/record-safety-control-facts.test.js",
-      "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.test.js"
+      "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.test.js",
+      "test/infrastructure/config/app-config.test.js"
     ]
   },
   "scripts": {
