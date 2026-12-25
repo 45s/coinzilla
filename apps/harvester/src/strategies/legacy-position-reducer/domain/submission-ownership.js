@@ -32,10 +32,16 @@ function requireIdentifier({ value, field } = {}) {
   return value.trim()
 }
 
-export function validateLegacyPositionReducerSubmissionOwnership({ order, purpose, ownership } = {}) {
+function assertOwnershipObject({ ownership }) {
   if (ownership === null || typeof ownership !== "object" || Array.isArray(ownership)) {
-    throw ownershipError({ message: "LPR submission requires explicit strategy, Position and cycle ownership", field: "ownership" })
+    throw ownershipError({
+      message: "LPR submission requires explicit strategy, Position and cycle ownership",
+      field: "ownership",
+    })
   }
+}
+
+function assertOwnershipStrategy({ ownership }) {
   if (ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
     throw ownershipError({
       message: `LPR submission ownership strategyId must be ${StrategyId.LEGACY_POSITION_REDUCER}; received ${ownership.strategyId ?? "missing"}`,
@@ -43,6 +49,9 @@ export function validateLegacyPositionReducerSubmissionOwnership({ order, purpos
       value: ownership.strategyId ?? "missing",
     })
   }
+}
+
+function assertOwnershipPurpose({ ownership, purpose }) {
   if (ownership.purpose !== purpose) {
     throw ownershipError({
       message: `LPR submission ownership purpose must match ${purpose}; received ${ownership.purpose ?? "missing"}`,
@@ -50,6 +59,9 @@ export function validateLegacyPositionReducerSubmissionOwnership({ order, purpos
       value: ownership.purpose ?? "missing",
     })
   }
+}
+
+function assertOwnershipSide({ order, purpose }) {
   const expectedSide = PURPOSE_SIDES[purpose]
   if (!expectedSide || order?.side !== expectedSide) {
     throw ownershipError({
@@ -58,10 +70,28 @@ export function validateLegacyPositionReducerSubmissionOwnership({ order, purpos
       value: order?.side ?? "missing",
     })
   }
+}
+
+export function validateLegacyPositionReducerSubmissionOwnership({
+  order,
+  purpose,
+  ownership,
+} = {}) {
+  assertOwnershipObject({ ownership })
+  assertOwnershipStrategy({ ownership })
+  assertOwnershipPurpose({ ownership, purpose })
+  assertOwnershipSide({ order, purpose })
+
   return Object.freeze({
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    positionId: requireIdentifier({ value: ownership.positionId, field: "positionId" }),
+    positionId: requireIdentifier({
+      value: ownership.positionId,
+      field: "positionId",
+    }),
     purpose,
-    cycleId: requireIdentifier({ value: ownership.cycleId, field: "cycleId" }),
+    cycleId: requireIdentifier({
+      value: ownership.cycleId,
+      field: "cycleId",
+    }),
   })
 }

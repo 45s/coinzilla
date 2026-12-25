@@ -328,7 +328,10 @@ test("reports LPR accounting invariants with stable owner-specific errors", () =
     error.context.marketId === btcUsdtMarket.id);
 
   const state = { legacyPositions: createLegacyPositionMap([createRecord()]) };
-  assert.throws(() => getLegacyPositionRecord({ state, marketId: "market:missing" }), (error) =>
+  assert.throws(() => getLegacyPositionRecord({
+    state,
+    marketId: "market:missing",
+  }), (error) =>
     error instanceof LegacyPositionReducerAccountingError &&
     !(error instanceof TypeError) &&
     error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.POSITION_NOT_CONFIGURED &&
