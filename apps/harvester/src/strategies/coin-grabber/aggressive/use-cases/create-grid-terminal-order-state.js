@@ -1,5 +1,6 @@
 import { createFillFingerprint } from "../../../../domain/fills/fill-fingerprint.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 const aggressiveGridTerminalOrdersBySharedState = new WeakMap()
 
 export function getAggressiveGridTerminalOrders({ state } = {}) {
@@ -45,7 +46,7 @@ export function resolveAggressiveGridTerminalOrderReplay({
   const existing = terminalOrders.get(order.clientOrderId)
   if (existing) {
     if (existing.fingerprint !== fingerprint) {
-      throw new Error("REASON: Aggressive grid terminal order replay conflicts with previously reconciled fill history")
+      throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.TERMINAL_REPLAY_CONFLICT, message: "REASON: Aggressive grid terminal order replay conflicts with previously reconciled fill history" })
     }
     return {
       terminalOrders,
