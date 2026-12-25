@@ -90,7 +90,7 @@ The audit reviewed ADR-0003, issue #1339, Harvester and Brokers instructions/roa
 
 Relevant source:
 
-- `apps/harvester/src/domain/app-config.js` — `resolveRuntimeConfig()` validates explicit `TRADING_MODE=testnet|live` and returns `brokerName: "binance"`.
+- `apps/harvester/src/infrastructure/config/app-config.js` — `resolveRuntimeConfig()` validates explicit `TRADING_MODE=testnet|live` and returns `brokerName: "binance"`.
 - `apps/harvester/src/bootstrap/broker/connect-broker.js` — reads `BINANCE_API_KEY` and `BINANCE_API_SECRET_KEY`, calls one injected adapter factory, validates one BrokerPort and connects it.
 - `apps/harvester/src/bootstrap/start-harvester.js` — defaults `brokerAdapterFactory` to `createBinanceBrokerAdapter`.
 - `apps/harvester/src/infrastructure/brokers/binance-broker-adapter.js` — translates the package broker into the Harvester-owned port.
@@ -373,7 +373,7 @@ Each phase is a separate reviewable issue/PR slice under #1339. Cross-domain con
 
 **Likely scope:**
 
-- `apps/harvester/src/domain/app-config.js`
+- `apps/harvester/src/infrastructure/config/app-config.js`
 - `apps/harvester/src/bootstrap/config/resolve-harvester-options.js`
 - `apps/harvester/src/bootstrap/broker/connect-broker.js`
 - `apps/harvester/src/bootstrap/start-harvester.js`

@@ -38,7 +38,7 @@ The first newly explicit component selector is `components.tradingHistoryApi.ena
 
 ## Source contracts
 
-- [Application config validator](../../src/domain/app-config.js)
+- [Application config validator](../../src/infrastructure/config/app-config.js)
 - [Shipped application config](../../config/index.js)
 - [Trading-history API lifecycle](../../src/index.js)
 - [Journal operations and durability contract](../JOURNAL_OPERATIONS.md)
