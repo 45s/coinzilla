@@ -699,6 +699,8 @@ The machine-readable `reasonCode` identifies the branch; the human-readable expl
 The HSR acceptance suite exercises the production runtime for the requested boundaries:
 
 - `RS-005-016`: LPR BUY fill → accounting and Position inventory → recovery SELL calculation → canonical LPR-owned submission → order lifecycle → SELL fill → cycle completion.
+- `RS-RUNTIME-FULL-CYCLE-001`: a graph-based production HSR proof that drives the live Harvester event path through BUY market tick/fill, recovery SELL market tick/fill, and terminal accounting. It asserts the SELL is owned by canonical LPR with `RECOVERY_SELL` purpose and durable position/cycle identity, and that the terminal `LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED` fact references the applied SELL fill and an eligible completed outcome.
+
 - `RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001`: deterministic validation failure is rejected without a blind retry.
 - `RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001`: durable persistence failure remains fail-closed and follows the safe deferral/STOP path.
 - `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001`: durable STOP blocks BUY spending but allows an eligible SELL.
