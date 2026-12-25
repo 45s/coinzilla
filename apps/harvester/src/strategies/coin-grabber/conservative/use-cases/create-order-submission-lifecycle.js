@@ -255,7 +255,7 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
     })
     state.deferredEvaluations.add(order.market.symbol)
     const persistenceError = publicationResult.publicationError ??
-      (recoverySell
+      (publicationResult.publication
         ? await persistSubmissionEvidence({
           eventPublisher,
           publication: publicationResult.publication,
