@@ -11,16 +11,23 @@ import {
 
 const TRADING_ENVIRONMENT_SET = new Set(Object.values(TRADING_ENVIRONMENTS))
 
-function validatePairIdentity({ symbol, pair, pairPath }) {
+function validatePairIdentity({ symbol,
+  pair,
+  pairPath }) {
   if (!symbol.trim()) {
-    fail({ path: "strategies.legacy-position-reducer.pairs", expectation: "non-empty pair symbols" })
+    fail({ path: "strategies.legacy-position-reducer.pairs",
+      expectation: "non-empty pair symbols" })
   }
-  requireRecord({ value: pair, path: pairPath })
-  requireBoolean({ value: pair.enabled, path: `${pairPath}.enabled` })
+  requireRecord({ value: pair,
+    path: pairPath })
+  requireBoolean({ value: pair.enabled,
+    path: `${pairPath}.enabled` })
   if (!TRADING_ENVIRONMENT_SET.has(pair.tradingEnvironment)) {
-    fail({ path: `${pairPath}.tradingEnvironment`, expectation: "testnet, live, or both" })
+    fail({ path: `${pairPath}.tradingEnvironment`,
+      expectation: "testnet, live, or both" })
   }
-  requireBoolean({ value: pair.enableVolatilityProtection, path: `${pairPath}.enableVolatilityProtection` })
+  requireBoolean({ value: pair.enableVolatilityProtection,
+    path: `${pairPath}.enableVolatilityProtection` })
   if (pair.externalOrdersPolicy !== undefined &&
       !Object.values(EXTERNAL_ORDERS_POLICIES).includes(pair.externalOrdersPolicy)) {
     fail({
@@ -30,9 +37,15 @@ function validatePairIdentity({ symbol, pair, pairPath }) {
   }
 }
 
-function validatePairTradingSettings({ pair, pairPath }) {
-  requireNumber({ value: pair.orderQuantity, path: `${pairPath}.orderQuantity`, min: 0, exclusiveMin: true })
-  requireNumber({ value: pair.minProfit, path: `${pairPath}.minProfit`, min: 0.01 })
+function validatePairTradingSettings({ pair,
+  pairPath }) {
+  requireNumber({ value: pair.orderQuantity,
+    path: `${pairPath}.orderQuantity`,
+    min: 0,
+    exclusiveMin: true })
+  requireNumber({ value: pair.minProfit,
+    path: `${pairPath}.minProfit`,
+    min: 0.01 })
   requireNumber({
     value: pair.priceStepPercent,
     path: `${pairPath}.priceStepPercent`,
@@ -41,16 +54,37 @@ function validatePairTradingSettings({ pair, pairPath }) {
     max: 100,
     exclusiveMax: true,
   })
-  requireNumber({ value: pair.makerPercent, path: `${pairPath}.makerPercent`, min: 0, max: 100, exclusiveMax: true })
-  requireNumber({ value: pair.takerPercent, path: `${pairPath}.takerPercent`, min: 0, max: 100, exclusiveMax: true })
-  requireNumber({ value: pair.investment, path: `${pairPath}.investment`, min: 0, exclusiveMin: true })
+  requireNumber({ value: pair.makerPercent,
+    path: `${pairPath}.makerPercent`,
+    min: 0,
+    max: 100,
+    exclusiveMax: true })
+  requireNumber({ value: pair.takerPercent,
+    path: `${pairPath}.takerPercent`,
+    min: 0,
+    max: 100,
+    exclusiveMax: true })
+  requireNumber({ value: pair.investment,
+    path: `${pairPath}.investment`,
+    min: 0,
+    exclusiveMin: true })
 }
 
-function validateLegacyPosition({ pair, pairPath }) {
-  requireRecord({ value: pair.legacyPosition, path: `${pairPath}.legacyPosition` })
-  requireNumber({ value: pair.legacyPosition.invested, path: `${pairPath}.legacyPosition.invested`, min: 0, exclusiveMin: true })
-  requireNumber({ value: pair.legacyPosition.quantity, path: `${pairPath}.legacyPosition.quantity`, min: 0, exclusiveMin: true })
-  requireNumber({ value: pair.sellQuantity, path: `${pairPath}.sellQuantity`, min: 0 })
+function validateLegacyPosition({ pair,
+  pairPath }) {
+  requireRecord({ value: pair.legacyPosition,
+    path: `${pairPath}.legacyPosition` })
+  requireNumber({ value: pair.legacyPosition.invested,
+    path: `${pairPath}.legacyPosition.invested`,
+    min: 0,
+    exclusiveMin: true })
+  requireNumber({ value: pair.legacyPosition.quantity,
+    path: `${pairPath}.legacyPosition.quantity`,
+    min: 0,
+    exclusiveMin: true })
+  requireNumber({ value: pair.sellQuantity,
+    path: `${pairPath}.sellQuantity`,
+    min: 0 })
   if (pair.sellQuantity > pair.legacyPosition.quantity) {
     fail({
       path: `${pairPath}.sellQuantity`,
@@ -59,17 +93,26 @@ function validateLegacyPosition({ pair, pairPath }) {
   }
 }
 
-function validatePairPrecision({ pair, pairPath }) {
-  requirePrecision({ value: pair.pricePrecision, path: `${pairPath}.pricePrecision` })
-  requirePrecision({ value: pair.quantityPrecision, path: `${pairPath}.quantityPrecision` })
+function validatePairPrecision({ pair,
+  pairPath }) {
+  requirePrecision({ value: pair.pricePrecision,
+    path: `${pairPath}.pricePrecision` })
+  requirePrecision({ value: pair.quantityPrecision,
+    path: `${pairPath}.quantityPrecision` })
 }
 
-function validatePair({ symbol, pair }) {
+function validatePair({ symbol,
+  pair }) {
   const pairPath = `strategies.${StrategyId.LEGACY_POSITION_REDUCER}.pairs.${symbol}`
-  validatePairIdentity({ symbol, pair, pairPath })
-  validatePairTradingSettings({ pair, pairPath })
-  validateLegacyPosition({ pair, pairPath })
-  validatePairPrecision({ pair, pairPath })
+  validatePairIdentity({ symbol,
+    pair,
+    pairPath })
+  validatePairTradingSettings({ pair,
+    pairPath })
+  validateLegacyPosition({ pair,
+    pairPath })
+  validatePairPrecision({ pair,
+    pairPath })
 }
 
 export function validateLegacyPositionReducerConfiguration(config) {
@@ -78,22 +121,29 @@ export function validateLegacyPositionReducerConfiguration(config) {
     return
   }
   const path = `strategies.${StrategyId.LEGACY_POSITION_REDUCER}`
-  requireRecord({ value: strategy, path })
+  requireRecord({ value: strategy,
+    path })
   for (const key of Object.keys(strategy)) {
     if (key !== "enabled" && key !== "pairs") {
-      fail({ path: `${path}.${key}`, expectation: "only enabled and pairs are supported" })
+      fail({ path: `${path}.${key}`,
+        expectation: "only enabled and pairs are supported" })
     }
   }
-  requireBoolean({ value: strategy.enabled, path: `${path}.enabled` })
-  requireRecord({ value: strategy.pairs, path: `${path}.pairs` })
+  requireBoolean({ value: strategy.enabled,
+    path: `${path}.enabled` })
+  requireRecord({ value: strategy.pairs,
+    path: `${path}.pairs` })
   const pairs = Object.entries(strategy.pairs)
   if (strategy.enabled && pairs.length === 0) {
-    fail({ path: `${path}.pairs`, expectation: "at least one explicitly authorized market when LPR is enabled" })
+    fail({ path: `${path}.pairs`,
+      expectation: "at least one explicitly authorized market when LPR is enabled" })
   }
   for (const [symbol, pair] of pairs) {
-    validatePair({ symbol, pair })
+    validatePair({ symbol,
+      pair })
   }
   if (strategy.enabled && !pairs.some(([, pair]) => pair.enabled)) {
-    fail({ path: `${path}.pairs`, expectation: "at least one enabled Legacy Position Reducer market" })
+    fail({ path: `${path}.pairs`,
+      expectation: "at least one enabled Legacy Position Reducer market" })
   }
 }

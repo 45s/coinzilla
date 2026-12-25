@@ -7,7 +7,9 @@ import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-name
 import { mapRecoveryCycleCompletedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 
-function getRecoveryCycleCompletionFailure({ completion, symbol, order }) {
+function getRecoveryCycleCompletionFailure({ completion,
+  symbol,
+  order }) {
   if (!completion?.ok) {
     return {
       reason: completion?.data?.reason ?? "RECOVERY_CYCLE_COMPLETION_FAILED",
@@ -41,7 +43,9 @@ function getRecoveryCycleCompletionFailure({ completion, symbol, order }) {
   }
 }
 
-async function completeFilledRecoverySellCycle({ context, order, symbol }) {
+async function completeFilledRecoverySellCycle({ context,
+  order,
+  symbol }) {
   const completion = await context.completeRecoveryCycle({
     marketId: order.market.id,
     keepQuantity: String(context.pairs[symbol].keepQuantity),
@@ -76,7 +80,10 @@ async function completeFilledRecoverySellCycle({ context, order, symbol }) {
 }
 
 
-function publishCompletedRecoverySellCycle({ context, order, symbol, completion }) {
+function publishCompletedRecoverySellCycle({ context,
+  order,
+  symbol,
+  completion }) {
   if (!completion.eligible) {
     return
   }
@@ -98,7 +105,9 @@ function publishCompletedRecoverySellCycle({ context, order, symbol, completion 
   context.state.trailingBuy.set(symbol, true)
 }
 
-async function finishFilledRecoverySell({ context, order, symbol }) {
+async function finishFilledRecoverySell({ context,
+  order,
+  symbol }) {
   // CanonicalOrder rejects FILLED orders unless executed quantity equals original quantity.
   try {
     context.assertReconciledSellExecution({
@@ -137,7 +146,9 @@ async function finishFilledRecoverySell({ context, order, symbol }) {
   })
 }
 
-export async function completeConservativeFilledRecoverySell({ context, order, symbol } = {}) {
+export async function completeConservativeFilledRecoverySell({ context,
+  order,
+  symbol } = {}) {
   context.state.completedRecoverySellSymbols ??= new Set()
   context.state.completedRecoverySellOrdersBySymbol ??= new Map()
   context.state.trailingBuy ??= new Map()
@@ -145,10 +156,13 @@ export async function completeConservativeFilledRecoverySell({ context, order, s
   context.state.sellExecutionTotals ??= new Map()
   context.state.completedRecoverySellSymbols.add(symbol)
   context.state.completedRecoverySellOrdersBySymbol.set(symbol, order)
-  return finishFilledRecoverySell({ context, order, symbol })
+  return finishFilledRecoverySell({ context,
+    order,
+    symbol })
 }
 
-export function markConservativeRecoverySellPending({ context, symbol } = {}) {
+export function markConservativeRecoverySellPending({ context,
+  symbol } = {}) {
   context.state.replacementIntents ??= new Set()
   context.state.replacementIntents.add(symbol)
 }

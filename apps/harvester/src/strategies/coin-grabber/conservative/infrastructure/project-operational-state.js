@@ -8,7 +8,8 @@ function isConservativeStrategyId(strategyId) {
   }
 }
 
-function requireSafeSequence({ sequence, factId }) {
+function requireSafeSequence({ sequence,
+  factId }) {
   const numericSequence = Number(sequence)
   if (!Number.isSafeInteger(numericSequence) || numericSequence < 0 || String(numericSequence) !== sequence) {
     throw new RangeError(`Operational State record ${  factId  } exceeds the safe recovery sequence range`)
@@ -49,7 +50,8 @@ function projectRecoveryCycleOutcome({
   state.recoveryCycleNotCompletedFacts.push(fact)
 }
 
-function mapCompletedRecoveryCycles({ cycles, facts }) {
+function mapCompletedRecoveryCycles({ cycles,
+  facts }) {
   const mappedCycles = []
   for (const cycle of cycles) {
     const fact = facts.find(({ data }) =>
@@ -89,7 +91,8 @@ factId: fact.factId }),
   return Object.freeze(mappedCycles)
 }
 
-function mapRecoveryCycleEvaluations({ evaluations, facts }) {
+function mapRecoveryCycleEvaluations({ evaluations,
+  facts }) {
   const mappedEvaluations = []
   for (const evaluation of evaluations) {
     const fact = facts.find(({ data }) =>
@@ -187,9 +190,12 @@ export function createConservativeOperationalStateProjector() {
       return factType === "RECOVERY_CYCLE_COMPLETED" ||
         factType === "RECOVERY_CYCLE_NOT_COMPLETED"
     },
-    projectRecord({ record, projectionState, strategyState } = {}) {
+    projectRecord({ record,
+      projectionState,
+      strategyState } = {}) {
       if (this.supportsFactType(record.factType)) {
-        projectRecoveryCycleOutcome({ record, state: strategyState })
+        projectRecoveryCycleOutcome({ record,
+          state: strategyState })
         return true
       }
       if (record.factType === "EXECUTION_FILL_APPLIED") {
@@ -200,12 +206,14 @@ export function createConservativeOperationalStateProjector() {
         if (owner !== undefined && !isConservativeStrategyId(owner)) {
           return false
         }
-        projectConservativeRecoveryFillBoundary({ record, state: strategyState })
+        projectConservativeRecoveryFillBoundary({ record,
+          state: strategyState })
         return true
       }
       return false
     },
-    createProjection({ projected, strategyState } = {}) {
+    createProjection({ projected,
+      strategyState } = {}) {
       return {
         recoveryCycles: mapCompletedRecoveryCycles({
           cycles: projected.data.recoveryCycles,
