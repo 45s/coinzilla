@@ -1937,6 +1937,13 @@ function createRuntimeScenarioSubmissionIntentBusinessFacts({
   hasSubmissionIntent,
 } = {}) {
   const stopReason = output.buyAdmissionBlockReason ?? ""
+  const submissionTraceReasons = (output.submissionTrace ?? []).map(({ reason }) => reason ?? "")
+  const includesPersistenceFailureDetail = stopReason.includes("Simulated SELL submission-intent persistence failure") ||
+    submissionTraceReasons.some((reason) => reason.includes("Simulated SELL submission-intent persistence failure"))
+  const includesValidationFailureDetail = stopReason.includes("must not contain an LPR cycleId") ||
+    submissionTraceReasons.some((reason) => reason.includes("must not contain an LPR cycleId"))
+  const includesUnknownOutcomeDetail = stopReason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") ||
+    submissionTraceReasons.some((reason) => reason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION"))
   return {
     submissionIntentPersistenceFailed: !hasSubmissionIntent &&
       output.submissionIntentAppendAttemptCount > 0,
@@ -1948,12 +1955,11 @@ function createRuntimeScenarioSubmissionIntentBusinessFacts({
     submissionIntentFailureClass: output.submissionIntentFailureClass,
     submissionIntentRetrySafe: output.submissionIntentRetrySafe,
     submissionFailureReasonHasHumanReadablePrefix: stopReason.startsWith("REASON: "),
-    submissionFailureReasonIncludesFailureDetail: stopReason.includes("Simulated SELL submission-intent persistence failure"),
-    submissionFailureReasonIncludesValidationDetail: stopReason.includes("must not contain an LPR cycleId"),
-    submissionFailureReasonIncludesUnknownOutcome: stopReason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION"),
+    submissionFailureReasonIncludesFailureDetail: includesPersistenceFailureDetail,
+    submissionFailureReasonIncludesValidationDetail: includesValidationFailureDetail,
+    submissionFailureReasonIncludesUnknownOutcome: includesUnknownOutcomeDetail,
     submissionFailureReasonValid: stopReason.startsWith("REASON: ") &&
-      (stopReason.includes("Simulated SELL submission-intent persistence failure") ||
-       stopReason.includes("must not contain an LPR cycleId")),
+      (includesPersistenceFailureDetail || includesValidationFailureDetail),
   }
 }
 
@@ -2610,7 +2616,7 @@ function createSubmissionIntentValidationFailureAssertions({ output, expected })
       expected: true,
     }),
     createAssertion({
-      name: "validation STOP contains a human-readable REASON and the actual ownership mismatch",
+      name: "validation STOP and submission diagnostics expose a human-readable REASON and the actual ownership mismatch",
       actual: output.submissionFailureReasonHasHumanReadablePrefix &&
         output.submissionFailureReasonIncludesValidationDetail,
       expected: expected.submissionFailureReasonValid,
