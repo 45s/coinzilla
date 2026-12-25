@@ -907,6 +907,7 @@ function createRegisteredSellDeferralSubmitter({ workflow, deferredError, unreso
         : {
             allowed: false,
             reason: "POST_REGISTRATION_GATE",
+            explanation: "REASON: LPR recovery SELL submission deferred because the post-registration submission gate returned allowed=false; the sole SELL reservation remains latched.",
           }
     },
     onSellReserved: async () => ({
