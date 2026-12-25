@@ -19,7 +19,10 @@ import { createHarvesterMarketDataLifecycle } from "./start-harvester/market-dat
 import { createHarvesterRuntimeStop, startHarvesterServices } from "./start-harvester/shutdown-lifecycle.js"
 export { createHarvesterStartupContext, prepareHarvesterStartupState }
 export function createHarvesterPortfolioContext({ startup } = {}) {
-  return createHarvesterPortfolioContextUseCase({ startup, strategyMetadataById })
+  return createHarvesterPortfolioContextUseCase({
+    startup,
+    strategyMetadataById,
+  })
 }
 import { createCandleHistoryService } from "../use-cases/create-candle-history-service.js"
 import { createHarvesterCandleHistoryService, getHarvesterOperatorRuntimeSnapshot } from "./harvester-runtime-setup.js"

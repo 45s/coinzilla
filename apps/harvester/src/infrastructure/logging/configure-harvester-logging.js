@@ -816,7 +816,14 @@ function writeSpecialConsoleRecord({
   return false
 }
 
-function writeConsoleTransportEntry({ entry, output, color, state, createConsoleRecordPresentation = createDefaultConsoleRecordPresentation, strategyLogMarkers } = {}) {
+function writeConsoleTransportEntry({
+  entry,
+  output,
+  color,
+  state,
+  createConsoleRecordPresentation = createDefaultConsoleRecordPresentation,
+  strategyLogMarkers,
+} = {}) {
   const {
     timestamp,
     level,
