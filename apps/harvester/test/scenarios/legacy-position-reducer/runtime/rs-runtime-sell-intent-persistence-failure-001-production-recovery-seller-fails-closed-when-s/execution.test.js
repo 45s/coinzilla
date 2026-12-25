@@ -14,6 +14,8 @@ test("RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical prod
     true,
     `The real production runtime must satisfy the canonical scenario outcome: ${JSON.stringify(result.output?.assertions)}`,
   )
+  assert.equal(result.output.submissionIntentFailureClass, "PERSISTENCE",
+    "A TypeError returned by the store append must remain a persistence failure.")
   assert.equal(result.output.submissionIntentAppendAttemptCount, 1,
     "The failed durable SELL intent must be appended exactly once.")
   assert.equal(result.output.submissionIntentRetryCount, 0,
