@@ -1,4 +1,4 @@
-// Historical RS_* coverage values are stable scenario identifiers, not strategy identities.
+// Historical RS_* values are stable HSR identifiers, not strategy identities.
 export const LPR_CONFIG_FIELD_IDS = Object.freeze([
   "RS_STRATEGY.enabled",
   "RS_STRATEGY.pairs",
