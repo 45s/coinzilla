@@ -448,8 +448,14 @@ nodeTest("applies a non-FILLED broker acknowledgement without running fill recon
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "0.5", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "10", asset: baseAsset }),
+    limitPrice: new Money({
+      amount: "0.5",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "10",
+      asset: baseAsset,
+    }),
     executedQuantity: new Quantity({
       amount: "0",
       asset: baseAsset,
@@ -476,7 +482,10 @@ nodeTest("publishes durable evidence and releases a registered order when submis
         events.push(event)
         return { ok: true }
       },
-      flushWrites: async () => ({ ok: true, durable: true }),
+      flushWrites: async () => ({
+        ok: true,
+        durable: true,
+      }),
     },
   })
   const order = createPendingBuyOrder()
