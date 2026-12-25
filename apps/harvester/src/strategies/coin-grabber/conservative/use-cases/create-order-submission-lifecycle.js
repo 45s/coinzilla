@@ -67,7 +67,7 @@ async function persistPendingOrderIntent({
     new Error("Order intent was not durably journaled; broker submission was not attempted")
   await pause({
     symbol: order.market.symbol,
-    reason: "ORDER_INTENT_NOT_DURABLE",
+    reason: "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
     error,
   })
   throw error
