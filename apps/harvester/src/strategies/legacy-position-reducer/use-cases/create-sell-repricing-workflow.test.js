@@ -381,7 +381,7 @@ test("fails closed when post-cancellation custody refresh fails", async () => {
       type: "refresh",
       options,
     })
-    if (options.reason === "RECOVERY_SELLER_SELL_RECONCILED") {
+    if (options.reason === "LPR_SELL_RECONCILED") {
       return {
         ok: false,
         errors: [new Error("post-cancel custody refresh failed")],
@@ -528,7 +528,7 @@ test("retains the replacement intent when post-cancellation custody refresh thro
       type: "refresh",
       reason,
     })
-    if (reason === "RECOVERY_SELLER_SELL_RECONCILED") {
+    if (reason === "LPR_SELL_RECONCILED") {
       throw refreshError
     }
     return {
