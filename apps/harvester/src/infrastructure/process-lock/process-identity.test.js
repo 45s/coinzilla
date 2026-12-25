@@ -50,3 +50,24 @@ test("reads the operating-system start time for the current Harvester host proce
     "A process creation timestamp cannot be in the future.",
   )
 })
+
+test("checks process creation identity when PID signaling is denied", () => {
+  const lockStartedAt = "2026-12-24T23:07:37.284Z"
+  const processStartedAt = "2026-12-26T00:00:00.000Z"
+  const isAlive = isHarvesterProcessAlive({
+    pid: process.pid,
+    expectedStartedAt: lockStartedAt,
+    getProcessStartedAt: () => processStartedAt,
+    checkProcessExists: () => {
+      throw Object.assign(new Error("Access denied"), {
+        code: "EPERM",
+      })
+    },
+  })
+
+  assert.equal(
+    isAlive,
+    false,
+    "A readable creation timestamp must still identify a reused PID when signal access is denied.",
+  )
+})
