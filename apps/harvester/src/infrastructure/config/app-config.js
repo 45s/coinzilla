@@ -274,7 +274,7 @@ function validateExecutionRouting(config) {
 
 export function validateAppConfig({ config, strategyConfigValidators } = {}) {
   requireRecord({ value: config,
-path: "root" })
+path: "appConfig" })
 
   validateComponentConfig(config)
   validateBrokerProviderInstances(config)
