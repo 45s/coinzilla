@@ -15,6 +15,25 @@ still running; the audit remains open until all package, coverage, architecture,
 and repository-quality checks pass. No exchange operations are authorized or
 performed.
 
+### Confirmed findings and disposition
+
+| Finding | Evidence in the former boundary | Resolution and regression evidence |
+| --- | --- | --- |
+| Account-wide recovery audit enumerated a fixed set of strategy IDs | `src/domain/recovery/recovered-account-balance-audit.js` selected only known strategy IDs, so a newly declared strategy Position could be omitted from account-wide base/quote reconciliation. | The audit now aggregates every Position in the canonical Portfolio and resolves its canonical Market metadata. `recovered-account-balance-audit.strategy-neutrality.test.js` covers Conservative, Aggressive and LPR Positions and checks exact base/quote deltas. |
+| Generic configuration validation owned strategy-specific rules | The application config boundary contained validation decisions for concrete strategies. | Generic configuration loading/validation is in `src/infrastructure/config/`; each strategy exports its own validator from `src/strategies/<strategy>/infrastructure/validate-config.js`, composed by `src/shared/bootstrap/create-harvester-strategy-config-validators.js`. Configuration boundary and strategy config tests exercise the composed contract. |
+| Generic Operational State projection owned strategy fact/lifecycle interpretation | Generic projection and journal recovery contained concrete strategy-specific validation and ownership branches. | Generic projection dispatches through public strategy projectors composed by `src/shared/bootstrap/create-harvester-operational-state-projectors.js`; strategy-owned projectors and fact validators own their lifecycle facts. Regression coverage includes Operational State projection, journal replay ownership, legacy-ID compatibility and crash/restart composition. |
+| Generic STOP handling interpreted LPR-specific safety facts | Generic use-case/infrastructure code recognized LPR STOP producer/reason identifiers and interpreted their semantics. | STOP blocker interpretation is owned by `src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js` and its LPR use cases. The direct domain and workflow tests cover durable, ambiguous, absent and failed-read blocker cases. |
+| Shared Recovery SELL cancellation orchestration mutated Conservative lifecycle state | Shared cancellation code reached into Conservative pair/cycle state and performed strategy-specific completion/pending behavior. | `src/shared/application/create-recovery-sell-cancellation-workflow.js` now coordinates generic cancellation and read-only reconciliation through injected owner capabilities. Conservative completion/pending transitions live under `src/strategies/coin-grabber/conservative/use-cases/`; the architecture fitness test rejects Conservative state access from the shared coordinator. |
+| Generic roots could silently regain strategy-specific imports or policy | Layer-direction checks alone did not prohibit all concrete strategy identities and policies in otherwise legal generic layers. | `test/architecture/layer-dependency-direction.test.js` checks generic Domain, Application, use-case, shared Application and Infrastructure neutrality; `findStrategyBoundaryViolations` checks cross-strategy imports and public-entrypoint composition. No exception allowlist was added. |
+
+### Preserved architectural invariants
+
+- One account-wide Portfolio transaction/serialization owner remains authoritative; the remediation does not create per-strategy engines or parallel accounting queues.
+- Strategy-specific state and policy are supplied through public strategy entrypoints and explicit capabilities at bootstrap/composition boundaries.
+- Strategy IDs remain data at neutral boundaries; historical persisted identifiers and compatibility behavior remain explicit and tested.
+- Exact-decimal accounting, order/Position/cycle ownership, journal durability ordering, idempotency, UNKNOWN handling, STOP behavior, shutdown/reconciliation and fail-closed checks remain protected by the existing and added regression suites.
+- Changes are confined to Harvester. No exchange calls or LIVE/TESTNET mutations were performed.
+
 ---
 
 ## Focused DDD remediation — 2026-12-22 (issue #2243)
