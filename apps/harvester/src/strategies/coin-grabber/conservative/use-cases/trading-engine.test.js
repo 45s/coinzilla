@@ -42,7 +42,7 @@ const market = new Market({
 })
 
 function getOwnedTestOrderPurpose({ strategyId, side }) {
-  if (strategyId === StrategyId.RECOVERY_SELLER) {
+  if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
     return side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   }
   return side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"
@@ -53,7 +53,7 @@ function createOwnedOrderRegistry({ orders } = {}) {
     orders,
     ownerships: orders.map((order) => {
       const strategyId = order.side === "SELL"
-        ? StrategyId.RECOVERY_SELLER
+        ? StrategyId.LEGACY_POSITION_REDUCER
         : StrategyId.COIN_GRABBER
       return {
         clientOrderId: order.clientOrderId,
@@ -66,7 +66,7 @@ function createOwnedOrderRegistry({ orders } = {}) {
           strategyId,
           side: order.side,
         }),
-        ...(strategyId === StrategyId.RECOVERY_SELLER
+        ...(strategyId === StrategyId.LEGACY_POSITION_REDUCER
           ? { cycleId: `test-cycle:${order.clientOrderId}` }
           : {}),
       }
@@ -12531,7 +12531,7 @@ test("maps the historical Recovery Seller evaluator only at the engine compatibi
       evaluateLegacyPositionReducerTransition: async () => ({ ok: true }),
       evaluateRecoverySellerTransition: async () => ({ ok: true }),
     }),
-    /Conflicting evaluateLegacyPositionReducerTransition/,
+    /Conflicting canonical LPR evaluator/,
     "Conflicting canonical and historical evaluator callbacks must fail instead of hiding broken integration.",
   )
 })
