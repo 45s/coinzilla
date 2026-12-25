@@ -114,7 +114,10 @@ export function createHarvesterPortfolioContext({
   startup,
   strategyMetadataById,
 } = {}) {
-  configureLegacyPositionReducerDiagnosticLogger({ startup, strategyMetadataById })
+  configureLegacyPositionReducerDiagnosticLogger({
+    startup,
+    strategyMetadataById,
+  })
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
