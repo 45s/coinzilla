@@ -117,7 +117,9 @@
         "src/domain/orders/sanitize-order-diagnostic.js",
         "src/application/providers/provider-registry.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
-        "src/use-cases/recovery-failure.js"
+        "src/use-cases/recovery-failure.js",
+        "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.js",
+        "src/use-cases/errors/strategy-decision-execution-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1050,7 +1052,8 @@
         "src/strategies/coin-grabber/conservative/domain/strategy-policy.js",
         "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
         "src/use-cases/create-market-price-transition-handler.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1842,7 +1845,8 @@
         "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
-        "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js"
+        "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
+        "src/infrastructure/operational-state/operational-state-integrity-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2516,7 +2520,8 @@
         "src/use-cases/record-safety-control-facts.js",
         "src/use-cases/resolve-offline-user-data-account-blockers.js",
         "src/use-cases/resolve-user-data-account-blockers.helpers.js",
-        "src/use-cases/resolve-user-data-account-blockers.js"
+        "src/use-cases/resolve-user-data-account-blockers.js",
+        "src/use-cases/errors/account-blocker-resolution-error.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4044,7 +4049,8 @@
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.js",
-        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js"
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js",
+        "src/strategies/coin-grabber/aggressive/domain/strategy-error.js"
       ],
       "integrationRequired": false,
       "tests": [

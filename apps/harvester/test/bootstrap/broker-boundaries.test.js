@@ -209,7 +209,9 @@ test("fails closed when TRADING_MODE is missing, before broker construction", as
     loadConfig: async () => appConfig,
     env: { TRADING_MODE: undefined },
     brokerAdapterFactory: () => { brokerFactoryCalled = true; return createBroker() },
-  }), /TRADING_MODE must be set to "testnet" or "live"/, "Startup must reject a missing trading mode before constructing the broker.")
+  }), (error) => error instanceof HarvesterAppConfigValidationError &&
+    error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+    error.context.configPath === "TRADING_MODE", "Startup must reject a missing trading mode before constructing the broker.")
   assert.equal(brokerFactoryCalled, false, "The invalid trading-mode configuration must fail before broker construction.")
 })
 
@@ -314,7 +316,9 @@ test("rejects an invalid TRADING_MODE before connecting to Binance", async () =>
     loadConfig: async () => appConfig,
     env: { TRADING_MODE: "production" },
     brokerAdapterFactory: () => { brokerFactoryCalled = true; return createBroker() },
-  }), /TRADING_MODE must be set to "testnet" or "live"/, "Unsupported trading-mode values must fail closed before broker construction.")
+  }), (error) => error instanceof HarvesterAppConfigValidationError &&
+    error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+    error.context.configPath === "TRADING_MODE", "Unsupported trading-mode values must fail closed before broker construction.")
   assert.equal(brokerFactoryCalled, false, "An invalid trading-mode value must fail before broker construction.")
 })
 
@@ -388,7 +392,9 @@ test("requires an explicit TRADING_MODE before connecting to Binance", async () 
     loadConfig: async () => appConfig,
     env: { TRADING_MODE: undefined },
     brokerAdapterFactory: () => { brokerFactoryCalled = true; return createBroker() },
-  }), /TRADING_MODE must be set to "testnet" or "live"/, "The application must require an explicit trading mode before creating the broker.")
+  }), (error) => error instanceof HarvesterAppConfigValidationError &&
+    error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+    error.context.configPath === "TRADING_MODE", "The application must require an explicit trading mode before creating the broker.")
   assert.equal(brokerFactoryCalled, false, "A missing trading mode must fail closed before broker construction.")
 })
 

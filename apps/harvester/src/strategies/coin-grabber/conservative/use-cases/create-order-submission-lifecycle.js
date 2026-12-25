@@ -15,7 +15,7 @@ import {
 import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
 
-import { createConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./errors/conservative-order-submission-lifecycle-error.js"
+import { createConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./order-submission-lifecycle-error.js"
 function resolvePendingOrderOwnership({ order, purpose, ownership } = {}) {
   const resolvedPurpose = ownership?.purpose ?? purpose ??
     (order.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL")

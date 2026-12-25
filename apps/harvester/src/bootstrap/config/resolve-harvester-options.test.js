@@ -4,6 +4,7 @@ import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { appConfig as defaultAppConfig } from "../../../config/index.js"
 import { resolveHarvesterOptions } from "./resolve-harvester-options.js"
+import { HarvesterAppConfigValidationError } from "../../domain/configuration/config-validation-error.js"
 
 const test = (...args) => nodeTest(`[resolve-harvester-options.test.js] ${args[0]}`, ...args.slice(1))
 
@@ -301,7 +302,9 @@ test("requires an explicit TRADING_MODE before publishing validated configuratio
   const fixture = createFixture()
   await assert.rejects(
     resolveHarvesterOptions(fixture.input),
-    /TRADING_MODE must be set to "testnet" or "live"/,
+    (error) => error instanceof HarvesterAppConfigValidationError &&
+      error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+      error.context.configPath === "TRADING_MODE",
     "Missing exchange mode must stop startup before configuration is reported as validated.",
   )
   assert.equal(fixture.events.length, 0, "Invalid environment configuration must not publish config.validated.")

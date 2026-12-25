@@ -485,7 +485,7 @@ test("fails closed after the fact stream is synced but before its manifest check
   )
 })
 
-test("classifies ledger integrity failures separately from uncertain append acknowledgements", async (t) => {
+test("classifies an incomplete manifest record separately from uncertain append acknowledgements", async (t) => {
   const directory = await createDirectory()
   t.after(() => rm(directory, {
     recursive: true,
@@ -506,15 +506,15 @@ test("classifies ledger integrity failures separately from uncertain append ackn
   assert.equal(verification.ok, false, "Verification must reject a fact stream that is ahead of its manifest.")
   assert.equal(
     verification.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "A fresh verifier must report ledger inconsistency, not misclassify it as this process's uncertain append.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "A fresh verifier must report the missing manifest record terminator as an integrity failure.",
   )
   const fencedAppend = await verificationStore.append(operatorPause())
   assert.equal(fencedAppend.ok, false, "A store that failed integrity verification must remain write-fenced.")
   assert.equal(
     fencedAppend.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "The write fence must preserve the integrity failure instead of reporting an uncertain append.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "The write fence must preserve the missing-terminator integrity failure instead of reporting an uncertain append.",
   )
 
   const historyStore = createStore(directory)
@@ -522,15 +522,15 @@ test("classifies ledger integrity failures separately from uncertain append ackn
   assert.equal(history.ok, false, "History reads must reject the same uncommitted fact.")
   assert.equal(
     history.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "A fresh history reader must preserve the integrity-failure classification.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "A fresh history reader must preserve the missing-terminator integrity classification.",
   )
   const fencedRead = await historyStore.readAll()
   assert.equal(fencedRead.ok, false, "The same history reader must remain fenced after failed verification.")
   assert.equal(
     fencedRead.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "The read fence must preserve the integrity failure on subsequent operations.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "The read fence must preserve the missing-terminator integrity failure on subsequent operations.",
   )
 
   const appendStore = createStore(directory)
@@ -538,8 +538,8 @@ test("classifies ledger integrity failures separately from uncertain append ackn
   assert.equal(blockedAppend.ok, false, "Append preflight must reject an inconsistent ledger before writing.")
   assert.equal(
     blockedAppend.errors[0].code,
-    "DURABLE_FACTS_INTEGRITY_FAILED",
-    "Append preflight must not misclassify a detected integrity failure as an uncertain new commit.",
+    "HARVESTER_OPERATIONAL_STATE_RECORD_TERMINATOR_MISSING",
+    "Append preflight must preserve the missing-terminator integrity failure instead of an uncertain new commit.",
   )
 })
 

@@ -433,9 +433,10 @@ test("requires complete Position and cycle identity for a Legacy Position Reduce
     })),
     (error) => {
       thrownError = error
-      return error instanceof TypeError
+      return error instanceof OperationalStateIntegrityError &&
+        error.code === "HARVESTER_OPERATIONAL_STATE_ORDER_OWNERSHIP_INVALID"
     },
-    "An RS-owned SELL intent must not become durable with only partial strategy ownership.",
+    "An LPR-owned SELL intent must not become durable with only partial strategy ownership.",
   )
   assert.match(
     thrownError.message,
@@ -456,9 +457,10 @@ test("preserves the original cause when durable Legacy Position Reducer ownershi
     })),
     (error) => {
       wrappedError = error
-      return error instanceof TypeError
+      return error instanceof OperationalStateIntegrityError &&
+        error.code === "HARVESTER_OPERATIONAL_STATE_ORDER_OWNERSHIP_INVALID"
     },
-    "A mismatched Recovery Seller purpose and order side must be rejected at the durable-fact boundary.",
+    "A mismatched LPR recovery purpose and order side must be rejected at the durable-fact boundary.",
   )
   assert.ok(
     wrappedError.cause instanceof LegacyPositionReducerTransitionError &&

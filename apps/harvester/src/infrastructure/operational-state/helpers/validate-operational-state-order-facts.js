@@ -1,4 +1,5 @@
 import { requireNonEmptyString } from "../operational-state-canonical.js"
+import { createOperationalStateIntegrityError } from "../operational-state-integrity-error.js"
 import { MAX_FACT_ID_LENGTH } from "./operational-state-fact-schema.js"
 import {
   isCanonicalDecimalString,
@@ -58,7 +59,18 @@ function validateDurableOrderOwnership({ canonicalData, context, validateStrateg
       ownership,
     })
   } catch (error) {
-    throw new TypeError(`${context}: ${error.message}`, { cause: error })
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_ORDER_OWNERSHIP_INVALID",
+      message: `${context} strategy ownership is invalid: ${error.message}`,
+      context: {
+        context,
+        clientOrderId: canonicalData.clientOrderId,
+        marketId: canonicalData.marketId,
+        strategyId: canonicalData.strategyId ?? null,
+        purpose: canonicalData.purpose ?? null,
+      },
+      cause: error,
+    })
   }
 }
 

@@ -1,4 +1,4 @@
-export { ConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./use-cases/errors/conservative-order-submission-lifecycle-error.js"
+export { ConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./use-cases/order-submission-lifecycle-error.js"
 export { ConservativeStrategyError, CONSERVATIVE_STRATEGY_ERROR_CODES } from "./domain/strategy-error.js"
 // Public API for the Conservative Coin Grabber bounded context.
 export { RecoveryLedger } from "./domain/recovery-ledger.js"

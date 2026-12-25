@@ -11,7 +11,7 @@ import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
-import { ConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./errors/conservative-order-submission-lifecycle-error.js"
+import { ConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./order-submission-lifecycle-error.js"
 
 const baseAsset = new Asset({
   id: "ada",
