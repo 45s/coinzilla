@@ -28,7 +28,12 @@ function createSubmissionDeferralResolver({ canSubmit } = {}) {
       ...getOwnershipMetadata({ ownership }),
     })
     if (gate === true) {return null}
-    if (gate === false) {return { reason: "SUBMISSION_NOT_ALLOWED" }}
+    if (gate === false) {
+      return {
+        reason: "SUBMISSION_NOT_ALLOWED",
+        explanation: "REASON: Submission skipped because the configured canSubmit predicate returned false without a more specific diagnostic condition.",
+      }
+    }
     if (!gate || typeof gate !== "object" || Array.isArray(gate) || typeof gate.allowed !== "boolean") {
       throw new TypeError("canSubmit must return a boolean or a structured { allowed, reason, details } result")
     }
@@ -38,6 +43,7 @@ function createSubmissionDeferralResolver({ canSubmit } = {}) {
     }
     return {
       reason: gate.reason.trim(),
+      explanation: gate.explanation,
       details: gate.details,
     }
   }
@@ -503,17 +509,36 @@ async function deferAfterDurableSubmissionIntent({
   })
 }
 
-async function deferRegisteredSubmission({ context, candidate, errors, reason } = {}) {
+async function deferRegisteredSubmission({ context, candidate, errors, reason, explanation } = {}) {
   const { pendingOrder: order, purpose, ownership } = candidate
+  const resolvedReason = reason ?? "ORDER_INTENT_NOT_DURABLE"
+  const resolvedExplanation = explanation
+    ?? "REASON: Submission deferred because durable submission-intent persistence was not confirmed; broker placement was not attempted."
+  traceExecutionDiagnostic({
+    context,
+    stage: "submission.deferred_before_broker",
+    order,
+    purpose,
+    ownership,
+    reasonCode: resolvedReason,
+    explanation: resolvedExplanation,
+    failureClass: errors?.[0]?.failureClass ?? "PERSISTENCE",
+    retrySafe: errors?.[0]?.retrySafe === true,
+    outcomeUnknown: errors?.[0]?.outcomeUnknown === true,
+  })
   try {
     await context.onSubmissionDeferred({
       order,
       purpose,
       ...getOwnershipMetadata({ ownership }),
       registered: true,
-      reason: reason ?? "ORDER_INTENT_NOT_DURABLE",
+      reason: resolvedReason,
+      explanation: resolvedExplanation,
       errors,
       error: errors?.[0],
+      failureClass: errors?.[0]?.failureClass ?? "PERSISTENCE",
+      retrySafe: errors?.[0]?.retrySafe === true,
+      outcomeUnknown: errors?.[0]?.outcomeUnknown === true,
     })
     return toResult({
       errors: errors?.length
@@ -623,10 +648,45 @@ async function persistPreparedSubmission({ context, candidate } = {}) {
       candidate,
     })
     if (!durableIntent.ok) {
+      const validationFailure = durableIntent.errors?.find(
+        (error) => error?.failureClass === "VALIDATION",
+      )
+      if (validationFailure) {
+        const explanation = `REASON: ${candidate.pendingOrder.side} submission rejected because durable submission-intent validation failed: ${validationFailure.message}. No broker request was attempted.`
+        traceExecutionDiagnostic({
+          context,
+          stage: "durable_intent.validation_rejected",
+          order: candidate.pendingOrder,
+          purpose: candidate.purpose,
+          ownership: candidate.ownership,
+          reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+          explanation,
+          failureClass: "VALIDATION",
+        })
+        await context.onOrderValidationFailure({
+          order: candidate.pendingOrder,
+          errors: durableIntent.errors,
+          error: validationFailure,
+          stage: "SUBMISSION_INTENT",
+          reasonCode: validationFailure.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
+          explanation,
+          ...getOwnershipMetadata({ ownership: candidate.ownership }),
+        })
+        return toResult({
+          errors: durableIntent.errors,
+        })
+      }
+      const persistenceFailure = durableIntent.errors?.[0]
       return deferRegisteredSubmission({
         context,
         candidate,
         errors: durableIntent.errors,
+        reason: persistenceFailure?.outcomeUnknown
+          ? "ORDER_INTENT_COMMIT_UNCERTAIN"
+          : "ORDER_INTENT_NOT_DURABLE",
+        explanation: persistenceFailure?.outcomeUnknown
+          ? "REASON: Submission deferred because the durable intent commit outcome is uncertain; no broker request was attempted and the order must not be retried until storage state is reconciled."
+          : "REASON: Submission deferred because the durable submission intent could not be committed; no broker submission was attempted.",
       })
     }
   }
