@@ -169,6 +169,7 @@ function getConservativeRecoveryAccountingBlocker({ dependencies, order, symbol 
     return defer({
       symbol,
       reason: "CONSERVATIVE_RECOVERY_STATE_UNAVAILABLE",
+      explanation: "REASON: Conservative BUY skipped because recovery position or ledger accounting contains invalid values; the strategy cannot prove that the previous recovery cycle is complete.",
     })
   }
   if (!unresolved) {
