@@ -5,7 +5,7 @@ import { createHsrHost, createScenarioGraphExecutionPayload } from "./hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
 
 function isHsrProductionScenario({ registration, scenario }) {
-  return registration.strategyId === "CG_coinGrabber" ||
+  return registration.strategyId === StrategyId.COIN_GRABBER ||
     scenario.family === "LPR-RUNTIME" ||
     scenario.family === "RS-001" ||
     scenario.id === "RS-005-016"
