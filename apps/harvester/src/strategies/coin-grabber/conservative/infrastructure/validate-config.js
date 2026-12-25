@@ -1,12 +1,12 @@
-import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
-import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../../../domain/external-orders-policy.js"
+import { TRADING_ENVIRONMENTS } from "../../../../domain/trading-environment.js"
 import {
   fail,
   requireBoolean,
   requireNumber,
   requirePrecision,
   requireRecord,
-} from "../../../domain/configuration/config-validation.js"
+} from "../../../../domain/configuration/config-validation.js"
 
 const TRADING_ENVIRONMENT_SET = new Set(Object.values(TRADING_ENVIRONMENTS))
 

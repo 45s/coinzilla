@@ -1,5 +1,5 @@
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { fail, requireBoolean, requireRecord } from "../../../domain/configuration/config-validation.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { fail, requireBoolean, requireRecord } from "../../../../domain/configuration/config-validation.js"
 
 export function validateAggressiveConfiguration(config) {
   const conservative = config.strategies.CG_coinGrabber
