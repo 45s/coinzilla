@@ -47,3 +47,4 @@ export { createLegacyPositionReducerShutdownSellCoverageWorkflow } from "./use-c
 export { createLegacyPositionReducerShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
 
 export { createLegacyPositionReducerOperationalStateProjector } from "./infrastructure/project-operational-state.js"
+export { validateLegacyPositionReducerConfiguration } from "./infrastructure/validate-config.js"

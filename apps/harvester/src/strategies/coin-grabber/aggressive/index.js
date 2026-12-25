@@ -16,3 +16,4 @@ export {
 } from "./domain/grid-runtime-state.js"
 export { validateAggressiveSubmissionOwnership } from "./domain/submission-ownership.js"
 export { createAggressiveOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"
+export { validateAggressiveConfiguration } from "./infrastructure/validate-config.js"

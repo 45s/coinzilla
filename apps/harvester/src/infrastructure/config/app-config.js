@@ -1,41 +1,8 @@
-import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { ConfigValidationError } from "../../domain/configuration/config-validation-error.js"
-import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { fail, isRecord, requireBoolean, requireNumber, requirePrecision, requireRecord } from "../../domain/configuration/config-validation.js"
 
 export { ConfigValidationError }
-
-const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
-const TRADING_ENVIRONMENT_VALUES = Object.values(TRADING_ENVIRONMENTS)
-const TRADING_ENVIRONMENT_SET = new Set(TRADING_ENVIRONMENT_VALUES)
-
-
-const fail = ({ path,
-  expectation }) => { throw new ConfigValidationError(path, expectation) }
-const requireRecord = ({ value,
-  path }) => { if (!isRecord(value)) {fail({ path,
-expectation: "an object" })} }
-const requireBoolean = ({ value,
-  path }) => { if (typeof value !== "boolean") {fail({ path,
-expectation: "a boolean" })} }
-const requireNumber = ({ value,
-  path,
-  min = -Infinity,
-  exclusiveMin = false,
-  max = Infinity,
-  exclusiveMax = false }) => {
-  if (typeof value !== "number" || !Number.isFinite(value)) {fail({ path,
-expectation: "a finite number" })}
-  const validMinimum = exclusiveMin ? value > min : value >= min
-  if (!validMinimum) {fail({ path,
-expectation: exclusiveMin ? `a finite number greater than ${min}` : `a finite number greater than or equal to ${min}` })}
-  const validMaximum = exclusiveMax ? value < max : value <= max
-  if (!validMaximum) {fail({ path,
-expectation: exclusiveMax ? `a finite number less than ${max}` : `a finite number less than or equal to ${max}` })}
-}
-const requirePrecision = ({ value,
-  path }) => { if (!Number.isInteger(value) || value < 0) {fail({ path,
-expectation: "a non-negative integer" })} }
 
 
 function validateComponentConfig(config) {
@@ -74,105 +41,6 @@ function validateComponentConfig(config) {
   }
 }
 
-/** Validate CG coin-grabber strategy settings. */
-function validateStrategySettings(strategy) {
-  requireRecord({ value: strategy.settings,
-path: "strategies.CG_coinGrabber.settings" })
-  const settingsPath = "strategies.CG_coinGrabber.settings"
-  if (Object.hasOwn(strategy.settings, "recovery")) {
-    fail({
-      path: `${settingsPath}.recovery`,
-      expectation: "renamed to processRecovery",
-    })
-  }
-  if (Object.hasOwn(strategy.settings, "minProfit")) {
-    fail({ path: `${settingsPath}.minProfit`,
-expectation: "must be configured on each market pair" })
-  }
-  requireRecord({ value: strategy.settings.conservative,
-path: `${settingsPath}.conservative` })
-  requireBoolean({ value: strategy.settings.conservative.enabled,
-path: `${settingsPath}.conservative.enabled` })
-  if (!strategy.settings.conservative.enabled) {fail({ path: `${settingsPath}.conservative.enabled`,
-expectation: "Conservative must remain enabled" })}
-  requireRecord({ value: strategy.settings.aggressive,
-path: `${settingsPath}.aggressive` })
-  requireBoolean({ value: strategy.settings.aggressive.enabled,
-path: `${settingsPath}.aggressive.enabled` })
-  if (strategy.settings.aggressive.enabled) {fail({ path: `${settingsPath}.aggressive.enabled`,
-expectation: "Aggressive strategy is deferred and must remain disabled" })}
-  if (strategy.settings.processRecovery !== undefined) {
-    requireRecord({ value: strategy.settings.processRecovery,
-path: `${settingsPath}.processRecovery` })
-    requireBoolean({ value: strategy.settings.processRecovery.enabled,
-path: `${settingsPath}.processRecovery.enabled` })
-    if (strategy.settings.processRecovery.enabled) {
-      fail({ path: `${settingsPath}.processRecovery.enabled`,
-expectation: "process-restart recovery is deferred and must remain disabled" })
-    }
-  }
-}
-
-function validateStrategyPairs(strategy) {
-  requireRecord({ value: strategy.pairs,
-path: "strategies.CG_coinGrabber.pairs" })
-  const pairs = Object.entries(strategy.pairs)
-  if (pairs.length === 0) {fail({ path: "strategies.CG_coinGrabber.pairs",
-expectation: "at least one pair" })}
-  for (const [symbol, pair] of pairs) {
-    const pairPath = `strategies.CG_coinGrabber.pairs.${symbol}`
-    if (!symbol.trim()) {fail({ path: "strategies.CG_coinGrabber.pairs",
-expectation: "non-empty pair symbols" })}
-    requireRecord({ value: pair,
-path: pairPath })
-    requireBoolean({ value: pair.enabled,
-path: `${pairPath}.enabled` })
-    if (!TRADING_ENVIRONMENT_SET.has(pair.tradingEnvironment)) {
-      fail({ path: `${pairPath}.tradingEnvironment`,
-expectation: "testnet, live, or both" })
-    }
-    requireBoolean({ value: pair.enableVolatilityProtection,
-path: `${pairPath}.enableVolatilityProtection` })
-    if (pair.externalOrdersPolicy !== undefined && !Object.values(EXTERNAL_ORDERS_POLICIES).includes(pair.externalOrdersPolicy)) {
-      fail({ path: `${pairPath}.externalOrdersPolicy`,
-expectation: Object.values(EXTERNAL_ORDERS_POLICIES).join(" or ") })
-    }
-    requireNumber({ value: pair.investment,
-path: `${pairPath}.investment`,
-...{ min: 0,
-exclusiveMin: true } })
-    requireNumber({ value: pair.orderQuantity,
-path: `${pairPath}.orderQuantity`,
-...{ min: 0,
-exclusiveMin: true } })
-    requireNumber({ value: pair.keepQuantity,
-path: `${pairPath}.keepQuantity`,
-...{ min: 0 } })
-    requireNumber({ value: pair.minProfit,
-path: `${pairPath}.minProfit`,
-...{ min: 0.01 } })
-    requireNumber({ value: pair.priceStepPercent,
-path: `${pairPath}.priceStepPercent`,
-...{ min: 0,
-exclusiveMin: true,
-max: 100,
-exclusiveMax: true } })
-    requirePrecision({ value: pair.pricePrecision,
-path: `${pairPath}.pricePrecision` })
-    requirePrecision({ value: pair.quantityPrecision,
-path: `${pairPath}.quantityPrecision` })
-    requireNumber({ value: pair.makerPercent,
-path: `${pairPath}.makerPercent`,
-...{ min: 0,
-max: 100,
-exclusiveMax: true } })
-    requireNumber({ value: pair.takerPercent,
-path: `${pairPath}.takerPercent`,
-...{ min: 0,
-max: 100,
-exclusiveMax: true } })
-  }
-}
 const PROVIDER_IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 const PROVIDER_TYPE_PATTERN = /^[a-z0-9-]+$/i
 const CREDENTIAL_ENVIRONMENT_PATTERN = /^[A-Z][A-Z0-9_]*$/
@@ -322,192 +190,6 @@ function validateProviderInstanceConfig({
 
 
 
-function validateLegacyPositionReducerPairIdentity({ symbol, pair, pairPath }) {
-  if (!symbol.trim()) {
-    fail({
-      path: "strategies.legacy-position-reducer.pairs",
-      expectation: "non-empty pair symbols",
-    })
-  }
-  requireRecord({
-    value: pair,
-    path: pairPath,
-  })
-  requireBoolean({
-    value: pair.enabled,
-    path: `${pairPath}.enabled`,
-  })
-  if (!TRADING_ENVIRONMENT_SET.has(pair.tradingEnvironment)) {
-    fail({
-      path: `${pairPath}.tradingEnvironment`,
-      expectation: "testnet, live, or both",
-    })
-  }
-  requireBoolean({
-    value: pair.enableVolatilityProtection,
-    path: `${pairPath}.enableVolatilityProtection`,
-  })
-  if (pair.externalOrdersPolicy !== undefined &&
-      !Object.values(EXTERNAL_ORDERS_POLICIES).includes(pair.externalOrdersPolicy)) {
-    fail({
-      path: `${pairPath}.externalOrdersPolicy`,
-      expectation: Object.values(EXTERNAL_ORDERS_POLICIES).join(" or "),
-    })
-  }
-}
-
-function validateLegacyPositionReducerPairTradingSettings({ pair, pairPath }) {
-  requireNumber({
-    value: pair.orderQuantity,
-    path: `${pairPath}.orderQuantity`,
-    min: 0,
-    exclusiveMin: true,
-  })
-  requireNumber({
-    value: pair.minProfit,
-    path: `${pairPath}.minProfit`,
-    min: 0.01,
-  })
-  requireNumber({
-    value: pair.priceStepPercent,
-    path: `${pairPath}.priceStepPercent`,
-    min: 0,
-    exclusiveMin: true,
-    max: 100,
-    exclusiveMax: true,
-  })
-  requireNumber({
-    value: pair.makerPercent,
-    path: `${pairPath}.makerPercent`,
-    min: 0,
-    max: 100,
-    exclusiveMax: true,
-  })
-  requireNumber({
-    value: pair.takerPercent,
-    path: `${pairPath}.takerPercent`,
-    min: 0,
-    max: 100,
-    exclusiveMax: true,
-  })
-  requireNumber({
-    value: pair.investment,
-    path: `${pairPath}.investment`,
-    min: 0,
-    exclusiveMin: true,
-  })
-}
-
-function validateRecoverySellerLegacyPosition({ pair, pairPath }) {
-  requireRecord({
-    value: pair.legacyPosition,
-    path: `${pairPath}.legacyPosition`,
-  })
-  requireNumber({
-    value: pair.legacyPosition.invested,
-    path: `${pairPath}.legacyPosition.invested`,
-    min: 0,
-    exclusiveMin: true,
-  })
-  requireNumber({
-    value: pair.legacyPosition.quantity,
-    path: `${pairPath}.legacyPosition.quantity`,
-    min: 0,
-    exclusiveMin: true,
-  })
-  requireNumber({
-    value: pair.sellQuantity,
-    path: `${pairPath}.sellQuantity`,
-    min: 0,
-  })
-  if (pair.sellQuantity > pair.legacyPosition.quantity) {
-    fail({
-      path: `${pairPath}.sellQuantity`,
-      expectation: "no greater than the explicitly authorized original legacy quantity",
-    })
-  }
-}
-
-function validateLegacyPositionReducerPairPrecision({ pair, pairPath }) {
-  requirePrecision({
-    value: pair.pricePrecision,
-    path: `${pairPath}.pricePrecision`,
-  })
-  requirePrecision({
-    value: pair.quantityPrecision,
-    path: `${pairPath}.quantityPrecision`,
-  })
-}
-
-/** Validate one explicitly authorized Legacy Position Reducer market. */
-function validateLegacyPositionReducerPair({ symbol, pair }) {
-  const pairPath = `strategies.legacy-position-reducer.pairs.${symbol}`
-  validateLegacyPositionReducerPairIdentity({
-    symbol,
-    pair,
-    pairPath,
-  })
-  validateLegacyPositionReducerPairTradingSettings({
-    pair,
-    pairPath,
-  })
-  validateRecoverySellerLegacyPosition({
-    pair,
-    pairPath,
-  })
-  validateLegacyPositionReducerPairPrecision({
-    pair,
-    pairPath,
-  })
-}
-
-function validateLegacyPositionReducerConfig(config) {
-  const strategy = config.strategies[StrategyId.LEGACY_POSITION_REDUCER]
-  if (strategy === undefined) {
-    return
-  }
-  const path = `strategies.${StrategyId.LEGACY_POSITION_REDUCER}`
-  requireRecord({
-    value: strategy,
-    path,
-  })
-  for (const key of Object.keys(strategy)) {
-    if (key !== "enabled" && key !== "pairs") {
-      fail({
-        path: `${path}.${key}`,
-        expectation: "only enabled and pairs are supported",
-      })
-    }
-  }
-  requireBoolean({
-    value: strategy.enabled,
-    path: `${path}.enabled`,
-  })
-  requireRecord({
-    value: strategy.pairs,
-    path: `${path}.pairs`,
-  })
-  const pairs = Object.entries(strategy.pairs)
-  if (strategy.enabled && pairs.length === 0) {
-    fail({
-      path: `${path}.pairs`,
-      expectation: "at least one explicitly authorized market when LPR is enabled",
-    })
-  }
-  for (const [symbol, pair] of pairs) {
-    validateLegacyPositionReducerPair({
-      symbol,
-      pair,
-    })
-  }
-  if (strategy.enabled && !pairs.some(([, pair]) => pair.enabled)) {
-    fail({
-      path: `${path}.pairs`,
-      expectation: "at least one enabled Legacy Position Reducer market",
-    })
-  }
-}
-
 function validateBrokerProviderInstances(config) {
   if (config.brokers === undefined) {
     return
@@ -545,46 +227,6 @@ function validateBrokerProviderInstances(config) {
 }
 
 /** Keep GC-aggressive explicitly disabled until its independent runtime is accepted. */
-function validateAggressiveStrategyConfig(config) {
-  const strategy = config.strategies[StrategyId.COIN_GRABBER_AGGRESSIVE]
-  if (strategy === undefined) {
-    return
-  }
-  const path = `strategies.${StrategyId.COIN_GRABBER_AGGRESSIVE}`
-  requireRecord({
-    value: strategy,
-    path,
-  })
-  for (const key of Object.keys(strategy)) {
-    if (key !== "enabled" && key !== "pairs") {
-      fail({
-        path: `${path}.${key}`,
-        expectation: "only enabled and pairs are supported",
-      })
-    }
-  }
-  requireBoolean({
-    value: strategy.enabled,
-    path: `${path}.enabled`,
-  })
-  if (strategy.enabled) {
-    fail({
-      path: `${path}.enabled`,
-      expectation: "GC-aggressive remains disabled until its independent order lifecycle and recovery runtime are accepted",
-    })
-  }
-  requireRecord({
-    value: strategy.pairs,
-    path: `${path}.pairs`,
-  })
-  if (Object.keys(strategy.pairs).length !== 0) {
-    fail({
-      path: `${path}.pairs`,
-      expectation: "no markets may be configured until the independent GC-aggressive runtime is accepted",
-    })
-  }
-}
-
 /** Validate Harvester's application-wide configuration, including strategy and notification settings. */
 function validateExecutionRouting(config) {
   if (config.executionRouting === undefined) {
@@ -630,7 +272,7 @@ function validateExecutionRouting(config) {
   }
 }
 
-export function validateAppConfig(config) {
+export function validateAppConfig(config, { strategyConfigValidators } = {}) {
   requireRecord({ value: config,
 path: "root" })
 
@@ -639,19 +281,12 @@ path: "root" })
   validateExecutionRouting(config)
   requireRecord({ value: config.strategies,
 path: "strategies" })
-  validateLegacyPositionReducerConfig(config)
-  validateAggressiveStrategyConfig(config)
+  if (typeof strategyConfigValidators?.validate !== "function") {
+    throw new TypeError("App config validation requires the composed strategy configuration validator registry")
+  }
+  strategyConfigValidators.validate({ config })
   if (config.runtime !== undefined) {fail({ path: "runtime",
 expectation: "must not be present; exchange mode is selected by TRADING_MODE" })}
-  requireRecord({ value: config.strategies.CG_coinGrabber,
-path: "strategies.CG_coinGrabber" })
-  const strategy = config.strategies.CG_coinGrabber
-  requireBoolean({ value: strategy.enabled,
-path: "strategies.CG_coinGrabber.enabled" })
-  if (!strategy.enabled) {fail({ path: "strategies.CG_coinGrabber.enabled",
-expectation: "CG_coinGrabber must remain enabled" })}
-  validateStrategySettings(strategy)
-  validateStrategyPairs(strategy)
   return config
 }
 
@@ -662,35 +297,6 @@ expectation: "CG_coinGrabber must remain enabled" })}
  * @returns {object} Matching runtime pair map without tradingEnvironment.
  * @throws {ConfigValidationError} If any pair has a missing or unsupported selector.
  */
-export function selectPairsForTradingMode({ pairs,
-  tradingMode } = {}) {
-  if (tradingMode !== TRADING_ENVIRONMENTS.TESTNET && tradingMode !== TRADING_ENVIRONMENTS.LIVE) {
-    fail({ path: "TRADING_MODE",
-expectation: "testnet or live" })
-  }
-  requireRecord({ value: pairs,
-path: "strategies.CG_coinGrabber.pairs" })
-  const selectedPairs = {}
-  for (const [symbol, pair] of Object.entries(pairs)) {
-    const pairPath = `strategies.CG_coinGrabber.pairs.${symbol}`
-    if (!symbol.trim()) {fail({ path: "strategies.CG_coinGrabber.pairs",
-expectation: "non-empty pair symbols" })}
-    requireRecord({ value: pair,
-path: pairPath })
-    if (!TRADING_ENVIRONMENT_SET.has(pair.tradingEnvironment)) {
-      fail({ path: `${pairPath}.tradingEnvironment`,
-expectation: "testnet, live, or both" })
-    }
-    if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH && pair.tradingEnvironment !== tradingMode) {
-      continue
-    }
-    const runtimePair = { ...pair }
-    delete runtimePair.tradingEnvironment
-    selectedPairs[symbol] = runtimePair
-  }
-  return selectedPairs
-}
-
 /** Resolve the fixed Binance broker and mandatory exchange mode from the process environment. */
 export function resolveRuntimeConfig({ tradingMode,
   environment } = {}) {

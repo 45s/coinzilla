@@ -35,3 +35,4 @@ export {
 } from "./infrastructure/validate-recovery-cycle-facts.js"
 
 export { createConservativeOperationalStateProjector } from "./infrastructure/project-operational-state.js"
+export { validateConservativeConfiguration, selectConservativePairsForTradingMode } from "./infrastructure/validate-config.js"
