@@ -524,7 +524,7 @@ test("blocks new BUY admission while explaining the active STOP gate", async () 
   const runtime = createRuntime({
     logger: { debug: (record) => records.push(record) },
     buyAdmissionBlocked: true,
-    buyAdmissionBlockedReason: "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.",
+    buyAdmissionBlockedReason: "REASON: The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.",
     stopStateOverride: Object.freeze({
       status: "CLEAR",
       decision: null,
@@ -547,9 +547,9 @@ test("blocks new BUY admission while explaining the active STOP gate", async () 
     record.message === "LPR_ORDER_TRACE runtime.snapshot")
   assert.equal(snapshotTrace.reasonCode, "BUY_ADMISSION_BLOCKED")
   assert.equal(snapshotTrace.reason,
-    "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.")
+    "REASON: The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.")
   assert.equal(snapshotTrace.readiness.buyAdmissionBlockedReason,
-    "The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.",
+    "REASON: The STOP blocker was resolved, but a controlled restart is required before new BUY or SELL orders can be admitted.",
     "The runtime snapshot must explain why BUY admission is blocked.")
 })
 
@@ -560,12 +560,12 @@ test("keeps an independent SELL blocker separate from the durable BUY STOP reaso
     buyAdmissionBlocked: true,
     buyAdmissionBlockedReason: "The durable STOP blocks new BUY admission.",
     sellAdmissionBlocked: true,
-    sellAdmissionBlockedReason: "SELL admission is blocked by unresolved owned-order reconciliation.",
+    sellAdmissionBlockedReason: "REASON: SELL admission is blocked by unresolved owned-order reconciliation.",
     stopStateOverride: Object.freeze({
       status: "STOPPED",
       decision: Object.freeze({
         reasonCode: "OPERATOR_STOP",
-        explanation: "The operator STOP blocks new BUY spending.",
+        explanation: "REASON: The operator STOP blocks new BUY spending.",
       }),
     }),
   })
@@ -575,9 +575,9 @@ test("keeps an independent SELL blocker separate from the durable BUY STOP reaso
     record.message === "LPR_ORDER_TRACE runtime.snapshot")
 
   assert.equal(snapshotTrace.readiness.buyAdmissionBlockedReason,
-    "The operator STOP blocks new BUY spending.")
+    "REASON: The operator STOP blocks new BUY spending.")
   assert.equal(snapshotTrace.readiness.sellAdmissionBlockedReason,
-    "SELL admission is blocked by unresolved owned-order reconciliation.",
+    "REASON: SELL admission is blocked by unresolved owned-order reconciliation.",
     "A durable BUY STOP must not hide the independent reason that SELL admission is blocked.")
 })
 
@@ -590,7 +590,7 @@ test("skips evaluation when market price is missing or stale", async () => {
   assert.equal(staleResult.data.skipped, true)
   assert.equal(staleResult.data.reasonCode, "MARKET_PRICE_NOT_FRESH")
   assert.equal(staleResult.data.reason,
-    "No LPR decision was made because the current market price is missing or stale.")
+    "REASON: No LPR decision was made because the current market price is missing or stale.")
   assert.equal(staleRuntime.getSnapshotInput(), undefined)
 
   const missingPriceRuntime = createRuntime({
@@ -611,7 +611,7 @@ test("skips symbols without an enabled Legacy Position Reducer pair", async () =
   assert.equal(result.ok, true)
   assert.equal(result.data.skipped, true)
   assert.equal(result.data.reasonCode, "LPR_PAIR_NOT_CONFIGURED")
-  assert.equal(result.data.reason, `No LPR pair configuration exists for ${symbol}.`)
+  assert.equal(result.data.reason, `REASON: No LPR pair configuration exists for ${symbol}.`)
   assert.equal(runtime.getSnapshotInput(), undefined)
 })
 
