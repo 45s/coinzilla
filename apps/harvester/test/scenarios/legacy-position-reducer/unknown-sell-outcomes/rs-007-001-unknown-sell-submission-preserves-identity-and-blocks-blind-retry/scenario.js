@@ -50,6 +50,8 @@ export const scenario = defineScenario({
   }],
   then: {
     submissionOutcomeUnknown: true,
+    submissionFailureReasonHasHumanReadablePrefix: true,
+    submissionFailureReasonIncludesUnknownOutcome: true,
     submissionRejected: true,
     submittedOrderCount: 0,
     stopFactAppended: true,
