@@ -420,7 +420,7 @@ function createRuntimeSnapshotAdmissionReason(snapshot) {
   if (buyBlocked && sellBlocked) {
     return {
       reasonCode: "BUY_AND_SELL_ADMISSION_BLOCKED",
-      reason: "REASON: BUY admission is blocked: " + buyReason + " SELL admission is blocked: " + sellReason,
+      reason: `REASON: BUY admission is blocked: ${buyReason} SELL admission is blocked: ${sellReason}`,
     }
   }
   if (buyBlocked) {
