@@ -121,7 +121,10 @@ test("projects canonical LPR intents, outcomes, cancellations, fills and immutab
   const harness = createHarness()
   const intent = createIntentData()
   assert.equal(harness.project(createIntentRecord()), true)
-  assert.equal(harness.project(createOutcomeRecord({ intent, overrides: { status: "OPEN" } })), true)
+  assert.equal(harness.project(createOutcomeRecord({
+    intent,
+    overrides: { status: "OPEN" },
+  })), true)
   assert.equal(harness.project({
     factType: "ORDER_CANCELLATION_OUTCOME",
     factId: "cancel-fact-1",
@@ -181,7 +184,10 @@ test("rejects outcomes and fills that conflict with the durable LPR order identi
   }), false)
   assert.equal(harness.project(createIntentRecord()), true)
   assert.throws(
-    () => harness.project(createOutcomeRecord({ intent, overrides: { symbol: "ETHUSDT" } })),
+    () => harness.project(createOutcomeRecord({
+      intent,
+      overrides: { symbol: "ETHUSDT" },
+    })),
     /conflicts with its original durable order intent: symbol/,
   )
   assert.throws(
@@ -189,7 +195,13 @@ test("rejects outcomes and fills that conflict with the durable LPR order identi
     /no matching acknowledged broker order ownership/,
   )
   assert.throws(
-    () => harness.project(createFillRecord({ intent, overrides: { strategyId: STRATEGY_ID, clientOrderId: "missing-lpr-client" } })),
+    () => harness.project(createFillRecord({
+      intent,
+      overrides: {
+        strategyId: STRATEGY_ID,
+        clientOrderId: "missing-lpr-client",
+      },
+    })),
     /no preceding durable owned order intent/,
   )
 })
@@ -198,14 +210,23 @@ test("requires an acknowledged broker identity and unique canonical fill identit
   const harness = createHarness()
   const intent = createIntentData()
   harness.project(createIntentRecord())
-  harness.project(createOutcomeRecord({ intent, overrides: { status: "OPEN" } }))
+  harness.project(createOutcomeRecord({
+    intent,
+    overrides: { status: "OPEN" },
+  }))
   assert.throws(
-    () => harness.project(createFillRecord({ intent, overrides: { brokerOrderId: "other-broker" } })),
+    () => harness.project(createFillRecord({
+      intent,
+      overrides: { brokerOrderId: "other-broker" },
+    })),
     /no matching acknowledged broker order ownership/,
   )
   assert.equal(harness.project(createFillRecord({ intent })), true)
   assert.throws(
-    () => harness.project(createFillRecord({ intent, overrides: { factId: "duplicate-fill-fact" } })),
+    () => harness.project(createFillRecord({
+      intent,
+      overrides: { factId: "duplicate-fill-fact" },
+    })),
     /duplicate canonical fill identity/,
   )
 })
@@ -214,7 +235,10 @@ test("projects only exact acknowledged LPR mixed-SELL reconciliation and exact f
   const harness = createHarness()
   const intent = createIntentData()
   harness.project(createIntentRecord())
-  harness.project(createOutcomeRecord({ intent, overrides: { status: "FILLED" } }))
+  harness.project(createOutcomeRecord({
+    intent,
+    overrides: { status: "FILLED" },
+  }))
   harness.project(createFillRecord({ intent }))
   assert.equal(harness.project(createReconciledSellRecord({ intent })), true)
   const lifecycle = harness.projector.createProjection({ strategyState: harness.strategyState })
@@ -257,7 +281,10 @@ test("rejects mixed-SELL reconciliation with mismatched intent, order, accountin
     const harness = createHarness()
     const intent = createIntentData()
     harness.project(createIntentRecord())
-    harness.project(createOutcomeRecord({ intent, overrides: { status: "FILLED" } }))
+    harness.project(createOutcomeRecord({
+    intent,
+    overrides: { status: "FILLED" },
+  }))
     harness.project(createFillRecord({ intent }))
     assert.throws(
       () => harness.project(createReconciledSellRecord({ intent, overrides: changes })),
