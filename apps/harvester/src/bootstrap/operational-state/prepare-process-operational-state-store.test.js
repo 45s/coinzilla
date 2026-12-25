@@ -12,15 +12,15 @@ import { prepareProcessOperationalStateStore } from "./prepare-process-operation
 const config = ({
   recovery = false,
   operator = false,
-  recoverySeller = false,
-  recoverySellerPairEnabled = recoverySeller,
+  lpr = false,
+  lprPairEnabled = lpr,
 } = {}) => ({
   strategies: {
     [StrategyId.COIN_GRABBER]: { settings: { processRecovery: { enabled: recovery } } },
-    [StrategyId.RECOVERY_SELLER]: {
-      enabled: recoverySeller,
+    [StrategyId.LEGACY_POSITION_REDUCER]: {
+      enabled: lpr,
       pairs: {
-        LINEAUSDT: { enabled: recoverySellerPairEnabled },
+        LINEAUSDT: { enabled: lprPairEnabled },
       },
     },
   },
@@ -98,27 +98,27 @@ test("skips store creation when neither strategy requires durable operational st
   assert.equal(calls, 0, "Telegram-only operator control must not create the Operational State Store")
 })
 
-test("prepares the verified store for enabled RS markets without enabling CG restart recovery", async () => {
+test("prepares the verified store for enabled LPR markets without enabling CG restart recovery", async () => {
   let options
   const expected = store()
   const actual = await prepareProcessOperationalStateStore({
-    appConfig: config({ recoverySeller: true }),
+    appConfig: config({ lpr: true }),
     env: {},
     runtimeSessionId: "session",
     createOperationalStateStore: (value) => { options = value; return expected },
   })
-  assert.strictEqual(actual, expected, "enabled RS must receive its verified durable STOP store")
-  assert.equal(options.directory, DEFAULT_OPERATIONAL_STATE_DIRECTORY, "RS must use the canonical package-local ledger")
+  assert.strictEqual(actual, expected, "enabled LPR must receive its verified durable STOP store")
+  assert.equal(options.directory, DEFAULT_OPERATIONAL_STATE_DIRECTORY, "LPR must use the canonical package-local ledger")
   assert.equal(options.runtimeSessionId, "session", "the store must be bound to the current process session")
 })
 
-test("constructs only one store when both CG restart recovery and RS are enabled", async () => {
+test("constructs only one store when both CG restart recovery and LPR are enabled", async () => {
   let calls = 0
   const expected = store()
   const actual = await prepareProcessOperationalStateStore({
     appConfig: config({
       recovery: true,
-      recoverySeller: true,
+      lpr: true,
     }),
     runtimeSessionId: "session",
     createOperationalStateStore: () => {
@@ -149,23 +149,23 @@ test("keeps Operational State Store selection independent of local history and L
   assert.equal(calls, 1, "Independent history and Ledger selections must not suppress store construction.")
 })
 
-test("does not prepare the store for globally disabled RS or RS without enabled markets", async () => {
+test("does not prepare the store for globally disabled LPR or LPR without enabled markets", async () => {
   let calls = 0
   const createOperationalStateStore = () => { calls += 1; return store() }
   assert.equal(await prepareProcessOperationalStateStore({
-    appConfig: config({ recoverySeller: false }),
+    appConfig: config({ lpr: false }),
     runtimeSessionId: "session",
     createOperationalStateStore,
-  }), undefined, "globally disabled RS must not require the store")
+  }), undefined, "globally disabled LPR must not require the store")
   assert.equal(await prepareProcessOperationalStateStore({
     appConfig: config({
-        recoverySeller: true,
-        recoverySellerPairEnabled: false,
+        lpr: true,
+        lprPairEnabled: false,
       }),
     runtimeSessionId: "session",
     createOperationalStateStore,
-  }), undefined, "RS without enabled markets must not require the store")
-  assert.equal(calls, 0, "inactive RS configuration must not construct the store")
+  }), undefined, "LPR without enabled markets must not require the store")
+  assert.equal(calls, 0, "inactive LPR configuration must not construct the store")
 })
 
 test("prepares the LPR safety store when process-restart recovery is disabled", async () => {
@@ -173,7 +173,7 @@ test("prepares the LPR safety store when process-restart recovery is disabled", 
   const expected = store()
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
-      ...config({ recoverySeller: true }),
+      ...config({ lpr: true }),
       components: { recoveryOperationStore: { enabled: false } },
     },
     env: {},
@@ -211,7 +211,7 @@ test("does not create the Operational State Store when its component is OFF for 
   let calls = 0
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
-      ...config({ recoverySeller: false }),
+      ...config({ lpr: false }),
       components: { recoveryOperationStore: { enabled: false } },
     },
     runtimeSessionId: "no-recovery-dependencies",
@@ -417,7 +417,7 @@ test("initializes an empty store before verifying the process-owned ledger", asy
     },
   }
   await prepareProcessOperationalStateStore({
-    appConfig: config({ recoverySeller: true }),
+    appConfig: config({ lpr: true }),
     runtimeSessionId: "session",
     createOperationalStateStore: () => expectedStore,
   })
@@ -433,7 +433,7 @@ test("creates the complete ledger automatically when the required directory is m
   const directory = path.join(parentDirectory, "nested", "recovery-facts")
 
   const operationalStateStore = await prepareProcessOperationalStateStore({
-    appConfig: config({ recoverySeller: true }),
+    appConfig: config({ lpr: true }),
     env: { OPERATIONAL_STATE_DIRECTORY: directory },
     runtimeSessionId: "first-start-missing-directory",
     createOperationalStateStore: (options) => createFileOperationalStateStore(options),
@@ -462,7 +462,7 @@ test("creates the complete ledger automatically when the required directory exis
   }))
 
   const operationalStateStore = await prepareProcessOperationalStateStore({
-    appConfig: config({ recoverySeller: true }),
+    appConfig: config({ lpr: true }),
     env: { OPERATIONAL_STATE_DIRECTORY: directory },
     runtimeSessionId: "first-start-empty-directory",
     createOperationalStateStore: (options) => createFileOperationalStateStore(options),
@@ -491,7 +491,7 @@ test("does not recreate a missing stream in an existing partial ledger", async (
 
   await assert.rejects(
     prepareProcessOperationalStateStore({
-      appConfig: config({ recoverySeller: true }),
+      appConfig: config({ lpr: true }),
       env: { OPERATIONAL_STATE_DIRECTORY: directory },
       runtimeSessionId: "first-start-partial-directory",
       createOperationalStateStore: (options) => createFileOperationalStateStore(options),
@@ -560,7 +560,7 @@ test("fails closed without verification when an existing partial ledger cannot b
   let verificationCalls = 0
   await assert.rejects(
     prepareProcessOperationalStateStore({
-      appConfig: config({ recoverySeller: true }),
+      appConfig: config({ lpr: true }),
       runtimeSessionId: "session",
       createOperationalStateStore: () => ({
         initializeIfEmpty: async () => ({
@@ -584,9 +584,9 @@ test("fails closed without verification when an existing partial ledger cannot b
   assert.equal(verificationCalls, 0, "A partial ledger must fail before ordinary verification or runtime startup.")
 })
 
-test("skips operational-state access when process recovery and RS are disabled", async () => {
+test("skips operational-state access when process recovery and LPR are disabled", async () => {
   let calls = 0
-  const appConfig = config({ recoverySeller: false })
+  const appConfig = config({ lpr: false })
   appConfig.components = { recoveryOperationStore: { enabled: false } }
 
   const result = await prepareProcessOperationalStateStore({
