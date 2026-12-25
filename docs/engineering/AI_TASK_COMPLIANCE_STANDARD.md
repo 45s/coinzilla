@@ -7,6 +7,10 @@
 
 Use this guide to discover only the engineering standards relevant to a task and to keep implementation quality consistent. It defines progressive context loading, not an additional task-start gate or administrative reporting process.
 
+## Mandatory AI error-selection rule
+
+Whenever a task adds, changes, catches, wraps, logs, serializes, or tests an error, AI agents MUST read and follow the [Structured Error Handling Standard](structured-error-handling.md). Do not use `TypeError`, `RangeError`, or bare `Error` as a shortcut for a known package-, feature-, domain-, or operation-owned failure. Native `TypeError`/`RangeError` are reserved for generic caller argument/type/range preconditions. Use the owning component's `SystemCustomError` subclass and stable, specific code for owned failures; preserve the original cause and safe context. Keep error `code`, workflow `reasonCode`, human `explanation`, and native `cause` distinct. Search for and reuse existing types/codes before adding new ones. Add tests for concrete name, code, cause identity, context redaction, and caller branching. Do not mass-rewrite untouched legacy errors; improve paths materially changed by the task.
+
 ## 1. Practical task workflow
 
 1. Read the repository-root `AGENTS.md`, `ENGINEERING_STANDARDS.md`, and `AI_AGENT_WORKFLOW.md`.
