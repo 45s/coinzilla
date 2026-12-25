@@ -36,6 +36,7 @@ import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/stra
 import { createLegacyPositionReducerActionAuthorizer } from "../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { createLegacyPositionReducerOrderSubmitter } from "../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
+import { latchLegacyPositionReducerSubmissionFailure } from "../../../src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js"
 import { handleLegacyPositionReducerOrderStatus } from "../../../src/strategies/legacy-position-reducer/index.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
@@ -866,12 +867,9 @@ function createRuntimeScenarioSubmitter({
       ...input,
       validateStrategySubmissionOwnership,
     }),
-    onUnresolvedSubmission: ({ order, outcome }) => stopWorkflow.latch({
-      explanation: `Simulation order submission is unresolved: ${outcome}`,
-      orderIdentity: {
-        clientOrderId: order.clientOrderId,
-        ...(order.brokerOrderId ? { brokerOrderId: order.brokerOrderId } : {}),
-      },
+    onUnresolvedSubmission: (input) => latchLegacyPositionReducerSubmissionFailure({
+      legacyPositionReducerStopWorkflow: stopWorkflow,
+      ...input,
     }),
     onOrderValidationFailure: createRuntimeScenarioFilterRefreshHandler({
       filterRefreshCalls,
