@@ -748,7 +748,7 @@ test("replays terminal Legacy Position Reducer BUY fills and includes their inve
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.balancesChecked, 2)
-  assert.equal(result.data.recoverySellerPositionsChecked, 1)
+  assert.equal(result.data.strategyPositionsChecked, 1)
 })
 
 test("keeps Legacy Position Reducer SELL fill replay deferred without mixed-sell allocation evidence", () => {
@@ -865,7 +865,7 @@ test("accepts balances and reservations that exactly match replayed strategy own
 
   assert.equal(result.ok, true)
   assert.equal(result.data.balancesChecked, 2)
-  assert.equal(result.data.recoverySellerPositionsChecked, 0)
+  assert.equal(result.data.strategyPositionsChecked, 0)
   assert.equal(result.data.openOrdersChecked, 0)
   assert.equal(result.data.reservationsChecked, 0)
 })
@@ -1012,7 +1012,7 @@ bnbLocked: "0.25" }),
   })
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  assert.equal(result.data.recoverySellerPositionsChecked, 0)
+  assert.equal(result.data.strategyPositionsChecked, 0)
   assert.equal(result.data.balancesChecked, 3)
 })
 

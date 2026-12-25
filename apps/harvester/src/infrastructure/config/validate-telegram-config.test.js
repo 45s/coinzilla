@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { ConfigValidationError } from "../../domain/app-config.js"
+import { ConfigValidationError } from "../../domain/configuration/config-validation-error.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
 
 test("validates Telegram notification profiles, markets and event overrides", () => {
