@@ -1,9 +1,9 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { recoverySellerGraphBuyPartiallyFilledScenario as firstPartialScenario } from "../initial-buy-partially-filled/scenario.js"
+import { legacyPositionReducerGraphBuyPartiallyFilledScenario as firstPartialScenario } from "../initial-buy-partially-filled/scenario.js"
 
-export const recoverySellerGraphBuyLifecycle007Scenario = defineScenario({
+export const legacyPositionReducerGraphBuyLifecycle007Scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-007",
-  family: "RS-RUNTIME",
+  family: "LPR-RUNTIME",
   name: "RS BUY is canceled after a partial fill",
   priority: "P0",
   authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
@@ -129,7 +129,7 @@ export const recoverySellerGraphBuyLifecycle007Scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-007 proves rs buy is canceled after a partial fill through the production Harvester runtime",
+    title: "LPR-RUNTIME-GRAPH-007 proves LPR BUY is canceled after a partial fill through the production Harvester runtime",
   },
   status: "PARTIAL",
   evidence: null,
