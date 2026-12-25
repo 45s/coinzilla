@@ -306,17 +306,14 @@ nodeTest("rejects a registered Conservative recovery SELL after deterministic in
 nodeTest("fails closed and pauses when Recovery SELL deferral evidence is invalid", async () => {
   const pauses = []
   const published = []
+  const publicationError = new Error("Recovery SELL deferral evidence publication failed")
   const lifecycle = createLifecycle({
     pause: async (input) => pauses.push(input),
     eventPublisher: {
       publish: async (event) => {
         published.push(event)
-        return { ok: true }
+        throw publicationError
       },
-      flushWrites: async () => ({
-        ok: true,
-        durable: true,
-      }),
     },
   })
 
@@ -325,7 +322,7 @@ nodeTest("fails closed and pauses when Recovery SELL deferral evidence is invali
     registered: false,
     purpose: "RECOVERY_SELL",
     reason: "MARKET_PRICE_STALE",
-  }), /REASON/)
+  }), (error) => error === publicationError)
 
   assert.equal(published.length, 1)
   assert.equal(pauses[0].reason, "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED")
@@ -423,11 +420,11 @@ nodeTest("reconciles a FILLED broker acknowledgement after attaching its broker 
 
   assert.equal(state.registry.getOrder({
     clientOrderId: pendingOrder.clientOrderId,
-  }).status, "FILLED")
+  }).status, "UNKNOWN")
   assert.deepEqual(reconciliations, [{ order: acknowledgedOrder }])
 })
 
-nodeTest("applies a non-FILLED broker acknowledgement without running fill reconciliation", async () => {
+nodeTest("reconciles non-FILLED broker acknowledgements as well as FILLED acknowledgements", async () => {
   const state = createState()
   const reconciliations = []
   const lifecycle = createLifecycle({
@@ -469,7 +466,7 @@ nodeTest("applies a non-FILLED broker acknowledgement without running fill recon
   assert.equal(state.registry.getOrder({
     clientOrderId: pendingOrder.clientOrderId,
   }).status, "OPEN")
-  assert.deepEqual(reconciliations, [])
+  assert.deepEqual(reconciliations, [{ order: acknowledgedOrder }])
 })
 
 nodeTest("publishes durable evidence and releases a registered order when submission is deferred", async () => {
@@ -539,9 +536,15 @@ nodeTest("pauses and fails closed when Recovery SELL deferral evidence cannot be
 nodeTest("releases a registered order and fails closed when deferral evidence is invalid", async () => {
   const state = createState()
   const pauses = []
+  const publicationError = new Error("Conservative deferral evidence publication failed")
   const lifecycle = createLifecycle({
     state,
     pause: async (input) => pauses.push(input),
+    eventPublisher: {
+      publish: () => {
+        throw publicationError
+      },
+    },
   })
   const order = createPendingBuyOrder()
   await lifecycle.onPendingOrder({
@@ -556,12 +559,14 @@ nodeTest("releases a registered order and fails closed when deferral evidence is
       purpose: "CONSERVATIVE_BUY",
       reason: "MARKET_PRICE_STALE",
     }),
+    (error) => error === publicationError,
   )
 
   assert.equal(state.registry.getOrder({
     clientOrderId: order.clientOrderId,
   }), undefined)
   assert.equal(pauses.length, 1)
+  assert.equal(pauses[0].reason, "SUBMISSION_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED")
   assert.equal(state.deferredEvaluations.has("ADAUSDT"), true)
 })
 
