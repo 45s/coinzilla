@@ -9,7 +9,7 @@ import { validateAppConfig } from "../../src/infrastructure/config/app-config.js
 import { createHarvesterStrategyConfigValidators } from "../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
-const validateConfig = (config) => validateConfig(config, { strategyConfigValidators })
+const validateConfig = (config) => validateAppConfig(config, { strategyConfigValidators })
 const loadConfig = (options = {}) => loadAppConfig({ ...options, strategyConfigValidators })
 import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import { LEGACY_POSITION_REDUCER_CONFIG } from "./legacy-position-reducer.js"
