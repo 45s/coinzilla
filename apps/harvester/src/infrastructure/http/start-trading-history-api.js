@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 import { defaultLogger, SystemCustomError } from "@coinzilla/utils"
 import { createTradingHistoryQueryRepository } from "../../persistence/infrastructure/trading-history-query-repository.js"
 import { createBitunixFuturesMarketDataClient } from "./bitunix-futures-market-data.js"
-import { createBitunixFuturesTradingConsoleAdapter } from "../../trading-console/infrastructure/create-bitunix-futures-trading-console-adapter.js"
+import { createBitunixFuturesTradingConsoleAdapter } from "../../trading-console/bootstrap/create-bitunix-futures-trading-console-adapter.js"
 import { createTradingHistoryQueries } from "../../use-cases/trading-history/queries.js"
 import { startTradingHistoryApiServer } from "./trading-history-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
@@ -17,7 +17,7 @@ import { createLinuxBubblewrapSandboxLauncher } from "../scenario-runner/create-
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { SCENARIO_WORKER_ADAPTERS } from "../../../test/scenarios/shared/worker-adapters.js"
 import { getScenarioRunnerStrategyRegistrations } from "../../../test/scenarios/shared/scenario-runner-strategy-registrations.js"
-import { createYoutubeManagerFeature } from "../../youtube-manager/create-youtube-manager-feature.js"
+import { createYoutubeManagerFeature } from "../../youtube-manager/bootstrap/create-youtube-manager-feature.js"
 
 const DEFAULT_API_HOST = "127.0.0.1"
 const DEFAULT_API_PORT = 4201

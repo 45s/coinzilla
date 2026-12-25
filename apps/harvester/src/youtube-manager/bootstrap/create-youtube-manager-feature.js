@@ -1,6 +1,6 @@
 import { createGoogleOAuthProvider } from "@coinzilla/google-services"
-import { resolveServerConfig } from "./config/resolve-server-config.js"
-import { createCredentialCipher } from "./infrastructure/crypto/create-credential-cipher.js"
+import { resolveServerConfig } from "../infrastructure/config/resolve-server-config.js"
+import { createCredentialCipher } from "../infrastructure/crypto/create-credential-cipher.js"
 import { createYoutubeManagerRequestHandler } from "./infrastructure/http/create-youtube-manager-server.js"
 import { createAccountCredentialRepository } from "./infrastructure/persistence/create-account-credential-repository.js"
 import { createCommentDraftRepository } from "./infrastructure/persistence/create-comment-draft-repository.js"
@@ -13,7 +13,7 @@ import {
   initializeYoutubeManagerPersistence,
 } from "./infrastructure/persistence/initialize-youtube-manager-persistence.js"
 import { createYoutubeDataApi } from "./infrastructure/youtube/create-youtube-data-api.js"
-import { createCommentSubmissionUseCases } from "./application/create-comment-submission-use-cases.js"
+import { createCommentSubmissionUseCases } from "../application/create-comment-submission-use-cases.js"
 import { createGoogleAccountUseCases } from "./application/create-google-account-use-cases.js"
 
 const GOOGLE_OAUTH_SCOPES = Object.freeze([
