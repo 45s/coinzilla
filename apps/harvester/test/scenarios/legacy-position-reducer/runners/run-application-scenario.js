@@ -40,5 +40,3 @@ export async function runLegacyPositionReducerApplicationScenario({ scenario, ha
   })
 }
 
-// Explicit source-level compatibility boundary for historical Recovery Seller scenario callers.
-export const runRecoverySellerApplicationScenario = runLegacyPositionReducerApplicationScenario
