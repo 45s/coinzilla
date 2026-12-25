@@ -566,11 +566,31 @@ function appendAggressiveDecisionValue({ values, name, value } = {}) {
 
 function getAggressiveDecisionContext({ marketPrice, modeState, buyPlanState, sellPlanState } = {}) {
   const values = []
-  appendAggressiveDecisionValue({ values, name: "marketPrice", value: marketPrice?.price })
-  appendAggressiveDecisionValue({ values, name: "mode", value: modeState?.mode })
-  appendAggressiveDecisionValue({ values, name: "reservedQuote", value: buyPlanState?.totalReservedQuote })
-  appendAggressiveDecisionValue({ values, name: "remainingQuoteBudget", value: buyPlanState?.remainingBudget })
-  appendAggressiveDecisionValue({ values, name: "sellableQuantity", value: sellPlanState?.coverage?.sellableQuantity })
+  appendAggressiveDecisionValue({
+    values,
+    name: "marketPrice",
+    value: marketPrice?.price,
+  })
+  appendAggressiveDecisionValue({
+    values,
+    name: "mode",
+    value: modeState?.mode,
+  })
+  appendAggressiveDecisionValue({
+    values,
+    name: "reservedQuote",
+    value: buyPlanState?.totalReservedQuote,
+  })
+  appendAggressiveDecisionValue({
+    values,
+    name: "remainingQuoteBudget",
+    value: buyPlanState?.remainingBudget,
+  })
+  appendAggressiveDecisionValue({
+    values,
+    name: "sellableQuantity",
+    value: sellPlanState?.coverage?.sellableQuantity,
+  })
   return values.length > 0 ? ` Current decision inputs: ${values.join(", ")}.` : ""
 }
 
