@@ -9,9 +9,12 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
-import { selectPairsForTradingMode,
+import {
   resolveRuntimeConfig,
-  validateAppConfig } from "../../../../src/infrastructure/config/app-config.js"
+  validateAppConfig,
+} from "../../../../src/infrastructure/config/app-config.js"
+import { selectConservativePairsForTradingMode as selectPairsForTradingMode } from "../../../../src/strategies/coin-grabber/conservative/index.js"
+import { createHarvesterStrategyConfigValidators } from "../../../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/create-market-price-transition-handler.js"
@@ -280,12 +283,12 @@ export async function executeConservativeConfigurationScenario({ runId,
   const runtime = resolveRuntimeConfig({ tradingMode: "testnet",
   environment: "scenario" })
   const validConfig = createValidScenarioAppConfig()
-  const validConfigAccepted = validateAppConfig(validConfig) === validConfig
+  const validConfigAccepted = validateAppConfig({ config: validConfig, strategyConfigValidators }) === validConfig
   const invalidConfig = createValidScenarioAppConfig()
   invalidConfig.strategies.CG_coinGrabber.pairs.BASEQUOTE.minProfit = 0
   let invalidConfigRejected = false
   try {
-    validateAppConfig(invalidConfig)
+    validateAppConfig({ config: invalidConfig, strategyConfigValidators })
   } catch {
     invalidConfigRejected = true
   }
