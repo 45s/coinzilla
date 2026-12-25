@@ -7,13 +7,11 @@ import { recordOrderCancellationOutcome } from "../../use-cases/record-order-can
 import { recordRecoveryCycleCompleted, recordRecoveryCycleNotCompleted } from "../../strategies/coin-grabber/conservative/index.js"
 import {
   createLegacyPositionReducerAccountingError,
+  isLegacyPositionReducerStopBlocker,
   recordLegacyPositionReducerMixedSellReconciled,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { recordConfigurationBaseline } from "../../use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../use-cases/record-process-started.js"
-import {
-  isLegacyPositionReducerStopBlocker,
-} from "../../strategies/legacy-position-reducer/index.js"
 import {
   recordSafetyBlockerRaised,
   recordStrategyMarketControl,
@@ -107,7 +105,7 @@ export function selectOperationalStateFactsWhenRecoveryDisabled(records) {
   const previousSessionLegacyPositionReducerStopBlockerIds = new Set(records
     .filter((record) =>
       record.factType === "SAFETY_BLOCKER_RAISED" &&
-      isLegacyPositionReducerStopBlockerFact(record)
+      isLegacyPositionReducerStopBlocker(record)
     )
     .map((record) => record.data?.blockerId)
     .filter((blockerId) => typeof blockerId === "string" && blockerId.length > 0))
@@ -118,7 +116,7 @@ export function selectOperationalStateFactsWhenRecoveryDisabled(records) {
     }
     if (
       record.factType === "SAFETY_BLOCKER_RAISED" &&
-      isLegacyPositionReducerStopBlockerFact(record)
+      isLegacyPositionReducerStopBlocker(record)
     ) {
       return false
     }
@@ -156,7 +154,7 @@ function getUserDataAccountBlockerIds(records) {
       record.factType === "SAFETY_BLOCKER_RAISED" &&
       record.data?.scope === "ACCOUNT" &&
       record.data?.producer === "USER_DATA_EVENT_HANDLER" &&
-      !isLegacyPositionReducerStopBlocker({ data: record.data })
+      !isLegacyPositionReducerStopBlocker(record)
     )
     .map((record) => record.data.blockerId))
 }
