@@ -1,4 +1,5 @@
-export const RS_TRANSITION_IDS = Object.freeze([
+// Historical RS_* coverage values are stable scenario identifiers, not strategy identities.
+export const LPR_TRANSITION_IDS = Object.freeze([
   "RS_ACCUMULATING_TO_SELL_SUBMITTED",
   "RS_SELL_SUBMITTED_TO_ACCUMULATING_ON_DEFINITE_REJECTION",
   "RS_SELL_SUBMITTED_TO_RECONCILIATION_REQUIRED",
