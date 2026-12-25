@@ -5,6 +5,7 @@ import { createPendingCanonicalOrder } from "../domain/orders/create-pending-can
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
 
+import { StrategyDecisionExecutionError, STRATEGY_DECISION_EXECUTION_ERROR_CODES } from "./errors/strategy-decision-execution-error.js"
 function traceExecutionDiagnostic({ context, stage, ...details } = {}) {
   try {
     context.onExecutionDiagnostic?.({
@@ -881,7 +882,7 @@ async function prepareRegisteredSubmission({ context, candidate }) {
     candidate: candidate.ownership,
     registeredOwnership,
   })) {
-    const error = new TypeError("REASON: Pending order registration returned conflicting strategy ownership; broker placement was not attempted.")
+    const error = new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT, message: "REASON: Pending order registration returned conflicting strategy ownership; broker placement was not attempted." })
     return deferRegisteredSubmission({
       context,
       candidate: submissionCandidate,
@@ -1087,7 +1088,7 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
 
 async function handleMismatchedAcknowledgement({ context, candidate } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
-  const error = new Error("Broker acknowledgement clientOrderId does not match submitted order")
+  const error = new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.BROKER_ACKNOWLEDGEMENT_CLIENT_ORDER_ID_MISMATCH, message: "Broker acknowledgement clientOrderId does not match submitted order" })
   const durableOutcome = await persistDurableSubmissionOutcome({
     context,
     order: pendingOrder,
