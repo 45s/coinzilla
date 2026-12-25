@@ -175,7 +175,7 @@ nodeTest("removes pending registration and pauses when durable submission intent
     clientOrderId: order.clientOrderId,
   }), undefined)
   assert.equal(pauses[0].symbol, "ADAUSDT")
-  assert.equal(pauses[0].reason, "ORDER_INTENT_NOT_DURABLE")
+  assert.equal(pauses[0].reason, "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED")
   assert.equal(pauses[0].error, durableError)
 })
 
