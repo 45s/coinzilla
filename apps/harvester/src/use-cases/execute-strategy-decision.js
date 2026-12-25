@@ -382,7 +382,7 @@ function resolveDurableSubmissionOutcomeResult({ result }) {
   return toResult({
     errors: result?.errors?.length
       ? result.errors
-      : [new Error("Durable order-submission outcome was not acknowledged")],
+      : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_OUTCOME_NOT_ACKNOWLEDGED, message: "Durable order-submission outcome was not acknowledged" })],
   })
 }
 
@@ -452,7 +452,7 @@ async function persistDurableSubmissionIntent({ context, candidate } = {}) {
       return toResult({
         errors: result?.errors?.length
           ? result.errors
-          : [new Error("Durable order-submission intent was not acknowledged")],
+          : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_INTENT_NOT_ACKNOWLEDGED, message: "Durable order-submission intent was not acknowledged" })],
       })
     }
     return result
@@ -570,7 +570,7 @@ function createRegisteredSubmissionDeferralResult({ reason, explanation, metadat
     },
     errors: errors?.length
       ? errors
-      : [new Error("REASON: Durable order-submission intent was not acknowledged; broker placement was not attempted.")],
+      : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_INTENT_NOT_ACKNOWLEDGED, message: "REASON: Durable order-submission intent was not acknowledged; broker placement was not attempted." })],
   })
 }
 
