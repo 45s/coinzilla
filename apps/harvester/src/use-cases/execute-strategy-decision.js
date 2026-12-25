@@ -511,7 +511,7 @@ async function deferAfterDurableSubmissionIntent({
 
 async function deferRegisteredSubmission({ context, candidate, errors, reason, explanation } = {}) {
   const { pendingOrder: order, purpose, ownership } = candidate
-  const resolvedReason = reason ?? "ORDER_INTENT_NOT_DURABLE"
+  const resolvedReason = reason ?? "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"
   const resolvedExplanation = explanation
     ?? "REASON: Submission deferred because durable submission-intent persistence was not confirmed; broker placement was not attempted."
   traceExecutionDiagnostic({
@@ -682,8 +682,8 @@ async function persistPreparedSubmission({ context, candidate } = {}) {
         candidate,
         errors: durableIntent.errors,
         reason: persistenceFailure?.outcomeUnknown
-          ? "ORDER_INTENT_COMMIT_UNCERTAIN"
-          : "ORDER_INTENT_NOT_DURABLE",
+          ? "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN"
+          : "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
         explanation: persistenceFailure?.outcomeUnknown
           ? "REASON: Submission deferred because the durable intent commit outcome is uncertain; no broker request was attempted and the order must not be retried until storage state is reconciled."
           : "REASON: Submission deferred because the durable submission intent could not be committed; no broker submission was attempted.",
