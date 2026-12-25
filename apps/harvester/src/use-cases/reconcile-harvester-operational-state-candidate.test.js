@@ -320,6 +320,7 @@ test("rejects each missing candidate-reconciliation capability before reading du
     projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
       records: factRecords,
       validateStrategySubmissionOwnership,
+      strategyProjectors,
     }),
     reconcileOwnedOrders: async () => ({
       ok: true,
