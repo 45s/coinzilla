@@ -64,11 +64,11 @@ test("rejects non-terminal, uncommitted, ambiguous and malformed mixed-SELL boun
 })
 
 
-test("replays the historical Recovery Seller mixed-SELL fact without permitting new legacy writes", () => {
+test("replays the historical LPR mixed-SELL fact type without permitting new legacy writes", () => {
   assert.doesNotThrow(
     () => validateLegacyPositionReducerMixedSellReconciledFact(
       makeFact({ factType: "RECOVERY_SELLER_MIXED_SELL_RECONCILED" }),
     ),
-    "Historical Recovery Seller facts remain readable for operational-state replay.",
+    "Historical LPR fact-type records remain readable for operational-state replay.",
   )
 })
