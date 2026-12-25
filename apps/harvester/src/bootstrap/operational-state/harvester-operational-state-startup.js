@@ -12,8 +12,9 @@ import {
 import { recordConfigurationBaseline } from "../../use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../use-cases/record-process-started.js"
 import {
-  isLegacyPositionReducerStopBlocker as isLegacyPositionReducerStopBlockerFact,
-  LEGACY_POSITION_REDUCER_STOP_REASON,
+  isLegacyPositionReducerStopBlocker,
+} from "../../strategies/legacy-position-reducer/index.js"
+import {
   recordSafetyBlockerRaised,
   recordStrategyMarketControl,
 } from "../../use-cases/record-safety-control-facts.js"
@@ -28,7 +29,7 @@ const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwn
 
 function isLegacyPositionReducerStopRestartBlocker(blocker) {
   return blocker?.scope === "ACCOUNT" &&
-    isLegacyPositionReducerStopBlockerFact({ data: blocker })
+    isLegacyPositionReducerStopBlocker({ data: blocker })
 }
 
 
@@ -155,7 +156,7 @@ function getUserDataAccountBlockerIds(records) {
       record.factType === "SAFETY_BLOCKER_RAISED" &&
       record.data?.scope === "ACCOUNT" &&
       record.data?.producer === "USER_DATA_EVENT_HANDLER" &&
-      ![LEGACY_POSITION_REDUCER_STOP_REASON, "RECOVERY_SELLER_UNEXPECTED_CONDITION"].includes(record.data?.reason)
+      !isLegacyPositionReducerStopBlocker({ data: record.data })
     )
     .map((record) => record.data.blockerId))
 }
