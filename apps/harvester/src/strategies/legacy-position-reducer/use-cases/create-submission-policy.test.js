@@ -21,7 +21,7 @@ test("LPR STOP blocks new BUY spending while allowing the recovery SELL", () => 
   const buyBlocker = policy.getStopAdmissionBlocker(createContext({ side: "BUY" }))
   const sellBlocker = policy.getStopAdmissionBlocker(createContext({ side: "SELL" }))
 
-  assert.equal(buyBlocker.reason, "RECOVERY_SELLER_STOP_BUY_GATE_ACTIVE")
+  assert.equal(buyBlocker.reason, "LPR_STOP_BUY_GATE_ACTIVE")
   assert.equal(sellBlocker, null)
 })
 
@@ -33,5 +33,5 @@ test("LPR STOP fails closed when SELL persistence is unverified", () => {
     buyBlocked: true,
   }))
 
-  assert.equal(blocker.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED")
+  assert.equal(blocker.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED")
 })
