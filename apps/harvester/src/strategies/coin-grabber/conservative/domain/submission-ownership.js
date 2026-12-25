@@ -29,7 +29,7 @@ export function validateConservativeSubmissionOwnership({ order, purpose, owners
     throw ownershipError("HARVESTER_CG_SUBMISSION_OWNERSHIP_REQUIRED", "Conservative submission requires explicit strategy and Position ownership", { purpose })
   }
   if (ownership.strategyId !== StrategyId.COIN_GRABBER) {
-    throw ownershipError("HARVESTER_CG_SUBMISSION_STRATEGY_MISMATCH", "Conservative submission ownership strategyId must identify Coin Grabber", {
+    throw ownershipError("HARVESTER_CG_SUBMISSION_STRATEGY_MISMATCH", "Conservative submission ownership strategyId must be CG_coinGrabber", {
       expectedStrategyId: StrategyId.COIN_GRABBER,
       receivedStrategyId: ownership.strategyId ?? null,
     })
@@ -42,7 +42,7 @@ export function validateConservativeSubmissionOwnership({ order, purpose, owners
   }
   const expectedSide = PURPOSE_SIDES[purpose]
   if (!expectedSide || order?.side !== expectedSide) {
-    throw ownershipError("HARVESTER_CG_SUBMISSION_SIDE_MISMATCH", "Conservative submission purpose does not match its canonical order side", {
+    throw ownershipError("HARVESTER_CG_SUBMISSION_SIDE_MISMATCH", "Conservative submission purpose must match its canonical order side", {
       purpose,
       expectedSide: expectedSide ?? null,
       receivedSide: order?.side ?? null,
