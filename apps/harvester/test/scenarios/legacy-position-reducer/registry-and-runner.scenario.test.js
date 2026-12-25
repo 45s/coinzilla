@@ -6,16 +6,16 @@ import { fileURLToPath } from "node:url"
 import { calculateLegacyPositionReducerProfitability } from "../../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
 import {
   defineScenario,
-  recoverySellerScenarioRegistry,
-  validateRecoverySellerScenarioRegistry,
+  legacyPositionReducerScenarioRegistry,
+  validateLegacyPositionReducerScenarioRegistry,
 } from "./registry/index.js"
-import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
-import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
+import { runLegacyPositionReducerApplicationScenario } from "./runners/run-application-scenario.js"
+import { runLegacyPositionReducerDomainScenario } from "./runners/run-domain-scenario.js"
 
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url))
-const scenarioFile = "apps/harvester/test/scenarios/recovery-seller/registry-and-runner.scenario.test.js"
+const scenarioFile = "apps/harvester/test/scenarios/legacy-position-reducer/registry-and-runner.scenario.test.js"
 const implementationFile = "apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
-const candidatePaths = recoverySellerScenarioRegistry.flatMap((scenario) => [
+const candidatePaths = legacyPositionReducerScenarioRegistry.flatMap((scenario) => [
   ...scenario.implementation,
   scenario.test?.file,
   ...(scenario.subcases ?? []).map((subcase) => subcase.test?.file),
@@ -35,26 +35,26 @@ function expectedScenarioIds({ family, count }) {
 
 function cloneScenario(overrides = {}) {
   return {
-    ...recoverySellerScenarioRegistry[0],
+    ...legacyPositionReducerScenarioRegistry[0],
     ...overrides,
   }
 }
 
-test("the RS scenario registry contains unique, traceable records with existing source and test paths", () => {
-  const result = validateRecoverySellerScenarioRegistry({
-    scenarios: recoverySellerScenarioRegistry,
+test("the LPR scenario registry contains unique, traceable records with existing source and test paths", () => {
+  const result = validateLegacyPositionReducerScenarioRegistry({
+    scenarios: legacyPositionReducerScenarioRegistry,
     existingPaths,
   })
 
   assert.equal(result.valid, true,
-    `The initial RS registry must be structurally valid; errors: ${result.errors.join("; ")}`)
+    `The initial LPR registry must be structurally valid; errors: ${result.errors.join("; ")}`)
   assert.deepEqual(result.errors, [],
     "A valid initial registry must not report schema, identity, reference or path errors.")
 })
 
 test("every mapped scenario test title exists in its referenced test file", () => {
   const mappings = []
-  for (const scenario of recoverySellerScenarioRegistry) {
+  for (const scenario of legacyPositionReducerScenarioRegistry) {
     if (scenario.test) {
       mappings.push({
         scenarioId: scenario.id,
@@ -88,9 +88,9 @@ test("every mapped scenario test title exists in its referenced test file", () =
   }
 })
 
-test("the RS registry rejects duplicate stable scenario IDs", () => {
-  const result = validateRecoverySellerScenarioRegistry({
-    scenarios: [recoverySellerScenarioRegistry[0], recoverySellerScenarioRegistry[0]],
+test("the LPR registry rejects duplicate stable scenario IDs", () => {
+  const result = validateLegacyPositionReducerScenarioRegistry({
+    scenarios: [legacyPositionReducerScenarioRegistry[0], legacyPositionReducerScenarioRegistry[0]],
     existingPaths,
   })
 
@@ -100,7 +100,7 @@ test("the RS registry rejects duplicate stable scenario IDs", () => {
     "Registry validation must identify the duplicated stable scenario ID.")
 })
 
-test("the RS registry rejects unknown family, config, rule, decision, state, transition and invariant references", () => {
+test("the LPR registry rejects unknown family, config, rule, decision, state, transition and invariant references", () => {
   const scenario = cloneScenario({
     family: "RS-011",
     configFields: ["RS_PAIR.unknownField"],
@@ -112,7 +112,7 @@ test("the RS registry rejects unknown family, config, rule, decision, state, tra
       invariants: ["UNKNOWN_INVARIANT"],
     },
   })
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [scenario],
     existingPaths,
   })
@@ -125,11 +125,11 @@ test("the RS registry rejects unknown family, config, rule, decision, state, tra
     "The validator must report unknown catalog references.")
 })
 
-test("the RS registry rejects invalid execution layer ownership", () => {
+test("the LPR registry rejects invalid execution layer ownership", () => {
   const scenario = cloneScenario({
     layer: "BROKER",
   })
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [scenario],
     existingPaths,
   })
@@ -140,11 +140,11 @@ test("the RS registry rejects invalid execution layer ownership", () => {
     "The validator must identify invalid scenario layer ownership.")
 })
 
-test("the RS registry rejects malformed scenario steps", () => {
+test("the LPR registry rejects malformed scenario steps", () => {
   const scenario = cloneScenario({
     when: [{ inputKey: "profitabilityInput" }],
   })
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [scenario],
     existingPaths,
   })
@@ -155,9 +155,9 @@ test("the RS registry rejects malformed scenario steps", () => {
     "The validator must identify a malformed ordered step.")
 })
 
-test("the RS registry reports malformed non-string subcase IDs without throwing", () => {
+test("the LPR registry reports malformed non-string subcase IDs without throwing", () => {
   const scenario = {
-    ...recoverySellerScenarioRegistry.find((item) => item.id === "RS-004-011"),
+    ...legacyPositionReducerScenarioRegistry.find((item) => item.id === "RS-004-011"),
     subcases: [{
       id: {
         toString: () => "RS-004-011-A",
@@ -173,7 +173,7 @@ test("the RS registry reports malformed non-string subcase IDs without throwing"
   }
   let result
   assert.doesNotThrow(() => {
-    result = validateRecoverySellerScenarioRegistry({
+    result = validateLegacyPositionReducerScenarioRegistry({
       scenarios: [scenario],
       existingPaths,
     })
@@ -184,12 +184,12 @@ test("the RS registry reports malformed non-string subcase IDs without throwing"
     "The validator must report the malformed subcase identifier.")
 })
 
-test("the RS registry rejects missing required fields and invalid status values", () => {
+test("the LPR registry rejects missing required fields and invalid status values", () => {
   const scenario = cloneScenario({
     status: "DONE",
   })
   delete scenario.given
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [scenario],
     existingPaths,
   })
@@ -202,7 +202,7 @@ test("the RS registry rejects missing required fields and invalid status values"
     "The validator must reject status vocabulary outside the shared methodology.")
 })
 
-test("the RS registry rejects implementation and test paths that do not exist", () => {
+test("the LPR registry rejects implementation and test paths that do not exist", () => {
   const scenario = cloneScenario({
     implementation: ["apps/harvester/src/missing.js"],
     test: {
@@ -210,7 +210,7 @@ test("the RS registry rejects implementation and test paths that do not exist", 
       title: "missing",
     },
   })
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [scenario],
     existingPaths,
   })
@@ -221,12 +221,12 @@ test("the RS registry rejects implementation and test paths that do not exist", 
     "The validator must identify every unresolvable implementation/test path.")
 })
 
-test("the RS registry requires exact merged-head evidence before a case can be VERIFIED", () => {
+test("the LPR registry requires exact merged-head evidence before a case can be VERIFIED", () => {
   const scenario = cloneScenario({
     status: "VERIFIED",
     evidence: null,
   })
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [scenario],
     existingPaths,
   })
@@ -237,12 +237,12 @@ test("the RS registry requires exact merged-head evidence before a case can be V
     "The validator must require exact verification evidence for VERIFIED status.")
 })
 
-test("the RS registry requires a reason and unblock condition for BLOCKED cases", () => {
+test("the LPR registry requires a reason and unblock condition for BLOCKED cases", () => {
   const scenario = cloneScenario({
     status: "BLOCKED",
     evidence: null,
   })
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [scenario],
     existingPaths,
   })
@@ -253,12 +253,12 @@ test("the RS registry requires a reason and unblock condition for BLOCKED cases"
     "The validator must reject an undocumented blocked disposition.")
 })
 
-test("the RS registry requires an explicit contract reason for UNSUPPORTED cases", () => {
+test("the LPR registry requires an explicit contract reason for UNSUPPORTED cases", () => {
   const scenario = cloneScenario({
     status: "UNSUPPORTED",
     evidence: null,
   })
-  const result = validateRecoverySellerScenarioRegistry({
+  const result = validateLegacyPositionReducerScenarioRegistry({
     scenarios: [scenario],
     existingPaths,
   })
@@ -271,9 +271,9 @@ test("the RS registry requires an explicit contract reason for UNSUPPORTED cases
 
 test("the DOMAIN runner executes ordered handlers and retains named outputs", async () => {
   const observedOrder = []
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario: {
-      id: "RS-TEST-001",
+      id: "LPR-TEST-001",
       layer: "DOMAIN",
       given: {
         startingValue: 2,
@@ -313,9 +313,9 @@ test("the DOMAIN runner executes ordered handlers and retains named outputs", as
 
 test("the DOMAIN runner rejects application scenarios and missing operation handlers", async () => {
   await assert.rejects(
-    () => runRecoverySellerDomainScenario({
+    () => runLegacyPositionReducerDomainScenario({
       scenario: {
-        id: "RS-TEST-002",
+        id: "LPR-TEST-002",
         layer: "APPLICATION",
         given: {},
         when: [],
@@ -326,9 +326,9 @@ test("the DOMAIN runner rejects application scenarios and missing operation hand
     "A domain-only runner must not claim application orchestration coverage.",
   )
   await assert.rejects(
-    () => runRecoverySellerDomainScenario({
+    () => runLegacyPositionReducerDomainScenario({
       scenario: {
-        id: "RS-TEST-003",
+        id: "LPR-TEST-003",
         layer: "DOMAIN",
         given: {},
         when: [{ type: "missing-operation" }],
@@ -339,9 +339,9 @@ test("the DOMAIN runner rejects application scenarios and missing operation hand
     "An unregistered step type must fail instead of being silently skipped.",
   )
   await assert.rejects(
-    () => runRecoverySellerDomainScenario({
+    () => runLegacyPositionReducerDomainScenario({
       scenario: {
-        id: "RS-TEST-004",
+        id: "LPR-TEST-004",
         layer: "DOMAIN",
         given: {},
         when: [
@@ -363,9 +363,9 @@ test("the DOMAIN runner rejects application scenarios and missing operation hand
 
 test("the DOMAIN runner rejects inherited handler properties", async () => {
   await assert.rejects(
-    () => runRecoverySellerDomainScenario({
+    () => runLegacyPositionReducerDomainScenario({
       scenario: {
-        id: "RS-TEST-INHERITED-HANDLER",
+        id: "LPR-TEST-INHERITED-HANDLER",
         layer: "DOMAIN",
         given: {},
         when: [{ type: "toString" }],
@@ -378,9 +378,9 @@ test("the DOMAIN runner rejects inherited handler properties", async () => {
 })
 
 test("the shared registry includes every mapped RS-001 and RS-002 family record", () => {
-  const authorizationCases = recoverySellerScenarioRegistry.filter((scenario) =>
+  const authorizationCases = legacyPositionReducerScenarioRegistry.filter((scenario) =>
     scenario.family === "RS-001")
-  const buyCases = recoverySellerScenarioRegistry.filter((scenario) =>
+  const buyCases = legacyPositionReducerScenarioRegistry.filter((scenario) =>
     scenario.family === "RS-002")
 
   assert.deepEqual(
@@ -389,7 +389,7 @@ test("the shared registry includes every mapped RS-001 and RS-002 family record"
       family: "RS-001",
       count: 14,
     }),
-    "The RS-001 registry must contain every consecutive authorization/custody ID without gaps or substitutions.",
+    "The LPR RS-001 registry must contain every consecutive authorization/custody ID without gaps or substitutions.",
   )
   assert.deepEqual(
     buyCases.map((scenario) => scenario.id).sort(),
@@ -397,15 +397,15 @@ test("the shared registry includes every mapped RS-001 and RS-002 family record"
       family: "RS-002",
       count: 23,
     }),
-    "The RS-002 registry must contain all reserved business IDs, the cross-cutting J.01 ID, and explicitly added scenario IDs without gaps or substitutions.",
+    "The LPR RS-002 registry must contain all reserved business IDs, the cross-cutting J.01 ID, and explicitly added scenario IDs without gaps or substitutions.",
   )
 })
 
 function createImmutableScenario({ preFrozenChild, cyclicFacts }) {
   return defineScenario({
-    id: "RS-TEST-IMMUTABLE",
+    id: "LPR-TEST-IMMUTABLE",
     family: "RS-TEST",
-    name: "immutable Recovery Seller scenario fixture",
+    name: "immutable LPR scenario fixture",
     priority: "P1",
     authority: ["test/domain-contract.md"],
     layer: "APPLICATION",
@@ -476,12 +476,12 @@ test("Deep freezing handles already-frozen ancestors and cyclic input without mu
 
 test("the APPLICATION runner executes ordered handlers and reports mapped evidence without promoting status", async () => {
   const observedOrder = []
-  const result = await runRecoverySellerApplicationScenario({
+  const result = await runLegacyPositionReducerApplicationScenario({
     scenario: {
-      id: "RS-TEST-APPLICATION-001",
+      id: "LPR-TEST-APPLICATION-001",
       layer: "APPLICATION",
       given: {
-        intentId: "rs-intent-001",
+        intentId: "lpr-intent-001",
       },
       when: [
         {
@@ -519,7 +519,7 @@ test("the APPLICATION runner executes ordered handlers and reports mapped eviden
   assert.deepEqual(observedOrder, ["persist", "read"],
     "APPLICATION scenario handlers must execute sequentially across the real application boundary.")
   assert.deepEqual(result.results[1], {
-    id: "rs-intent-001",
+    id: "lpr-intent-001",
     durable: true,
   }, "A later application step must receive the exact result of the preceding durable operation.")
   assert.equal(result.layer, "APPLICATION",
@@ -532,7 +532,7 @@ test("the APPLICATION runner executes ordered handlers and reports mapped eviden
 
 test("the APPLICATION runner rejects DOMAIN records and missing operation handlers", async () => {
   await assert.rejects(
-    () => runRecoverySellerApplicationScenario({
+    () => runLegacyPositionReducerApplicationScenario({
       scenario: null,
       handlers: {},
     }),
@@ -540,9 +540,9 @@ test("the APPLICATION runner rejects DOMAIN records and missing operation handle
     "The application runner must reject a missing scenario record before attempting step execution.",
   )
   await assert.rejects(
-    () => runRecoverySellerApplicationScenario({
+    () => runLegacyPositionReducerApplicationScenario({
       scenario: {
-        id: "RS-TEST-APPLICATION-002",
+        id: "LPR-TEST-APPLICATION-002",
         layer: "DOMAIN",
         given: {},
         when: [],
@@ -553,9 +553,9 @@ test("the APPLICATION runner rejects DOMAIN records and missing operation handle
     "The application runner must reject DOMAIN records instead of overstating application coverage.",
   )
   await assert.rejects(
-    () => runRecoverySellerApplicationScenario({
+    () => runLegacyPositionReducerApplicationScenario({
       scenario: {
-        id: "RS-TEST-APPLICATION-003",
+        id: "LPR-TEST-APPLICATION-003",
         layer: "APPLICATION",
         given: {},
         when: [{ type: "missing-operation" }],
@@ -566,9 +566,9 @@ test("the APPLICATION runner rejects DOMAIN records and missing operation handle
     "An application scenario with an unregistered operation must fail rather than silently pass.",
   )
   await assert.rejects(
-    () => runRecoverySellerApplicationScenario({
+    () => runLegacyPositionReducerApplicationScenario({
       scenario: {
-        id: "RS-TEST-APPLICATION-004",
+        id: "LPR-TEST-APPLICATION-004",
         layer: "APPLICATION",
         given: {},
         when: [{
@@ -585,14 +585,14 @@ test("the APPLICATION runner rejects DOMAIN records and missing operation handle
   )
 })
 
-test("RS-004-011: recovery, legacy and combined profitability gates all pass independently", async () => {
-  const scenario = recoverySellerScenarioRegistry.find((item) => item.id === "RS-004-011")
+test("LPR scenario RS-004-011: recovery, legacy and combined profitability gates all pass independently", async () => {
+  const scenario = legacyPositionReducerScenarioRegistry.find((item) => item.id === "RS-004-011")
   assert.ok(scenario,
-    "The stable RS-004-011 profitability case must be present in the shared registry.")
-  const result = await runRecoverySellerDomainScenario({
+    "The stable LPR scenario RS-004-011 profitability case must be present in the shared registry.")
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
-      "evaluate-recovery-seller-profitability": ({ input }) =>
+      "evaluate-lpr-profitability": ({ input }) =>
         calculateLegacyPositionReducerProfitability(input),
     },
   })
@@ -612,17 +612,17 @@ test("RS-004-011: recovery, legacy and combined profitability gates all pass ind
   assert.equal(result.report.evidence, null,
     "A local execution must not invent merged-head or CI evidence.")
   assert.deepEqual(profitability, scenario.then,
-    "The real RS profitability policy must match the independently authored exact-decimal oracle for recovery, legacy and combined gates.")
+    "The real LPR profitability policy must match the independently authored exact-decimal oracle for recovery, legacy and combined gates.")
 })
 
 
 test("scenario output names cannot mutate the execution context prototype", async () => {
   const savedRecord = {
-    ownership: "RS",
+    ownership: "legacy-position-reducer",
   }
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario: {
-      id: "RS-TEST-PROTOTYPE-SAFE",
+      id: "LPR-TEST-PROTOTYPE-SAFE",
       layer: "DOMAIN",
       given: {},
       when: [
