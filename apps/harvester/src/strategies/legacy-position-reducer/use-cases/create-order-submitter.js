@@ -765,6 +765,7 @@ function createSubmissionExecutionDiagnostic({ result } = {}) {
     submittedOrders: Array.isArray(data?.submittedOrders) ? data.submittedOrders.length : 0,
     deferred: data?.deferred === true,
     reason: getSubmissionExecutionReason({ result }),
+    explanation: getSubmissionExecutionReason({ result }),
     reasonCode: data?.reasonCode ?? result?.errors?.[0]?.code ?? null,
     error: createSubmissionExecutionErrorDiagnostic({ result }),
   }
@@ -790,6 +791,7 @@ function traceSubmissionExecutionError({ logger, marketMetadata, action, error }
       name: error?.name,
       code: error?.code,
     },
+    explanation: `REASON: LPR submission execution failed because ${error?.message ?? "the execution error did not provide a message"}.`,
   })
 }
 
