@@ -7,7 +7,8 @@ import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strate
 function isHsrProductionScenario({ registration, scenario }) {
   return registration.strategyId === "CG_coinGrabber" ||
     scenario.family === "LPR-RUNTIME" ||
-    scenario.family === "RS-001"
+    scenario.family === "RS-001" ||
+    scenario.id === "RS-005-016"
 }
 
 function getExecutableScenarios({ strategyRegistrations }) {
