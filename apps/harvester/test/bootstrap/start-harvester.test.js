@@ -15,6 +15,7 @@ import { multiplyDecimal, subtractDecimal, toResult } from '@coinzilla/utils';
 import { startHarvester } from '../../src/bootstrap/start-harvester.js';
 import { resolveHarvesterOptions } from '../../src/bootstrap/config/resolve-harvester-options.js';
 import { loadAppConfig } from '../../src/infrastructure/config/load-app-config.js';
+import { createHarvesterStrategyConfigValidators } from "../../src/shared/bootstrap/create-harvester-strategy-config-validators.js";
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 
