@@ -9,7 +9,11 @@ function captureValidationFailure({
   ownership,
 } = {}) {
   try {
-    validator({ order, purpose, ownership })
+    validator({
+      order,
+      purpose,
+      ownership,
+    })
     return null
   } catch (error) {
     return error
