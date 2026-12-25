@@ -8,7 +8,10 @@ export class EffectiveConfigurationError extends SystemCustomError {
   constructor({ path, expected } = {}) {
     super(`Invalid effective configuration at "${path}": expected ${expected}`, {
       code: "HARVESTER_EFFECTIVE_CONFIGURATION_INVALID",
-      context: { configPath: path, expected },
+      context: {
+        configPath: path,
+        expected,
+      },
     })
     this.path = path
     this.expected = expected
