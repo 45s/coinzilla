@@ -163,7 +163,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
     "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
     title: "RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates one active recovery SELL",
   },
   status: "PARTIAL",
