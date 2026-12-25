@@ -556,6 +556,24 @@ async function handleUnknownSubmissionFailure({
   })
 }
 
+async function persistConservativeSubmissionFailure({
+  eventPublisher,
+  order,
+  ownership,
+  classification,
+  outcome,
+  submissionError,
+} = {}) {
+  await persistConservativeSubmissionFailure({
+    eventPublisher,
+    order,
+    ownership,
+    classification,
+    outcome,
+    submissionError,
+  })
+}
+
 async function handleConservativeSubmissionFailure({
   state,
   pause,
