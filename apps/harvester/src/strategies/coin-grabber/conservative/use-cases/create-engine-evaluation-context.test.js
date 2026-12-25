@@ -253,6 +253,7 @@ nodeTest("fails closed when configured LPR markets lack the public action-author
       dependencies: { legacyPositionReducerPairs: { ADAUSDT: { enabled: true } } },
     }),
     /Shared bootstrap must inject the public Legacy Position Reducer action-authorizer factory/,
+    "LPR action authorization must fail closed when shared bootstrap omits its public factory.",
   )
 })
 
@@ -263,6 +264,7 @@ nodeTest("fails closed when shared bootstrap does not inject the public strategy
   assert.throws(
     () => createConservativeEngineEvaluationContext({ context }),
     /Shared bootstrap must inject the public strategy transition evaluator/,
+    "Conservative evaluation must fail closed when shared bootstrap omits the public transition evaluator.",
   )
 })
 

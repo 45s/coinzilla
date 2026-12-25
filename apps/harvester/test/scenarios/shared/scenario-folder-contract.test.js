@@ -117,8 +117,16 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
     }
   }
 
-  assert.equal(legacyPositionReducerScenarioRegistry.length, 132)
-  assert.equal(conservativeScenarioRegistry.length, 23)
+  assert.equal(
+    legacyPositionReducerScenarioRegistry.length,
+    132,
+    "The canonical Legacy Position Reducer registry must discover every per-case scenario definition.",
+  )
+  assert.equal(
+    conservativeScenarioRegistry.length,
+    23,
+    "The canonical Conservative registry must discover every per-case scenario definition.",
+  )
 })
 
 test("every TEST-MAPPED LPR subcase points to a named sibling HSR execution test", async () => {

@@ -567,13 +567,13 @@ force: true }))
   await store.initialize()
   failManifestAppend = true
   const result = await store.append(operatorPause())
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, "DURABLE_FACTS_COMMIT_UNCERTAIN")
-  assert.notEqual(result.data?.durable, true)
+  assert.equal(result.ok, false, "A manifest checkpoint append failure must not be acknowledged as a successful fact commit.")
+  assert.equal(result.errors[0].code, "DURABLE_FACTS_COMMIT_UNCERTAIN", "A fact written without its manifest checkpoint must be classified as an uncertain commit.")
+  assert.notEqual(result.data?.durable, true, "An uncertain manifest checkpoint must never report durable success.")
   const freshStore = createStore(directory)
   const verification = await freshStore.verify()
-  assert.equal(verification.ok, false)
-  assert.match(verification.errors[0].message, /manifest.*log|manifest.*fact|committed/i)
+  assert.equal(verification.ok, false, "A fresh store instance must reject a fact stream whose manifest checkpoint was not appended.")
+  assert.match(verification.errors[0].message, /manifest.*log|manifest.*fact|committed/i, "The integrity failure must explain that the fact and manifest checkpoint are inconsistent.")
 })
 
 test("poisons the current store after an uncertain manifest fsync, then verifies from a fresh instance", async (t) => {
