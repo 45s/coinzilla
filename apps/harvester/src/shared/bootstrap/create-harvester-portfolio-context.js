@@ -106,7 +106,7 @@ function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
   })
 }
 
-export function createHarvesterPortfolioContext({ startup } = {}) {
+export function createHarvesterPortfolioContext({ startup, strategyMetadataById } = {}) {
   configureLegacyPositionReducerDiagnosticLogger({ startup })
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,

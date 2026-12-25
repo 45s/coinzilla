@@ -1,6 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
+import { createHarvesterPortfolioContext as createHarvesterPortfolioContextUseCase } from "./create-harvester-portfolio-context.js"
+import { strategyMetadataById } from "../../bootstrap/strategy-metadata.js"
+
+const createHarvesterPortfolioContext = (options = {}) => createHarvesterPortfolioContextUseCase({
+  ...options,
+  strategyMetadataById,
+})
 import { createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
 
 function createPortfolioContextFixture({ env = {}, logger = {}, startupOverrides = {} } = {}) {

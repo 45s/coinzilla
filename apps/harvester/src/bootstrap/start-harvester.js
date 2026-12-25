@@ -1,5 +1,6 @@
 import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
 import { createHarvesterPortfolioContext } from "../shared/bootstrap/create-harvester-portfolio-context.js"
+import { strategyMetadataById } from "./strategy-metadata.js"
 import {
   connectHarvesterRuntimeBroker,
   createHarvesterReadinessInputs,
@@ -153,7 +154,7 @@ async function createHarvesterRuntimeComponents({ startup, portfolio }) {
 
 export async function startHarvester(options = {}) {
   const startup = await createHarvesterStartupContext({ options })
-  const portfolio = createHarvesterPortfolioContext({ startup })
+  const portfolio = createHarvesterPortfolioContext({ startup, strategyMetadataById })
   ensureHarvesterMarketDataProviderIdentities({
     startup,
     portfolio,
