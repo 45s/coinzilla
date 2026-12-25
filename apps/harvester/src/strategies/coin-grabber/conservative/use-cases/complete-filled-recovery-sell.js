@@ -152,7 +152,7 @@ export async function completeConservativeFilledRecoverySell({ context,
   context.state.completedRecoverySellSymbols ??= new Set()
   context.state.completedRecoverySellOrdersBySymbol ??= new Map()
   context.state.trailingBuy ??= new Map()
-  context.state.replacementIntents ??= new Map()
+  context.state.replacementIntents ??= new Set()
   context.state.sellExecutionTotals ??= new Map()
   context.state.completedRecoverySellSymbols.add(symbol)
   context.state.completedRecoverySellOrdersBySymbol.set(symbol, order)
