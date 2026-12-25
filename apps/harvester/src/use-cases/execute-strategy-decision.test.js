@@ -823,7 +823,10 @@ test("routes a TypeError from the durable store to persistence deferral, not val
       accountId: "binance-primary",
       placeOrder: async ({ order }) => {
         brokerCalls += 1
-        return { ok: true, data: makeAcknowledgement(order) }
+        return {
+          ok: true,
+          data: makeAcknowledgement(order),
+        }
       },
     },
     onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
@@ -843,7 +846,10 @@ test("routes a TypeError from the durable store to persistence deferral, not val
     onSubmissionFailure: async () => assert.fail("a pre-broker persistence failure is not a broker outcome"),
   })
 
-  const result = await execute({ decision, marketMetadata })
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
 
   assert.equal(result.ok, false)
   assert.equal(brokerCalls, 0, "A persistence failure must never reach broker placement.")
