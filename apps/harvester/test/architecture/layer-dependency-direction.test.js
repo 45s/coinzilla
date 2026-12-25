@@ -138,7 +138,7 @@ test("generic Harvester application workflows do not branch on concrete strategy
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = modules
     .filter(({ file }) => file.startsWith("apps/harvester/src/application/"))
-    .filter(({ source }) => /\\bStrategyId\\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER/.test(source))
+    .filter(({ source }) => /\bStrategyId\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER/.test(source))
     .map(({ file }) => file)
     .sort()
 
@@ -148,7 +148,7 @@ test("generic Harvester application workflows do not branch on concrete strategy
     [
       "Generic application workflows must normalize strategy identity as data and receive strategy policy through explicit capabilities.",
       JSON.stringify(violations, null, 2),
-    ].join("\\n"),
+    ].join("\n"),
   )
 })
 
@@ -156,7 +156,7 @@ test("shared Harvester application modules do not import concrete strategy polic
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = modules
     .filter(({ file }) => file.startsWith("apps/harvester/src/shared/application/"))
-    .filter(({ source }) => /\\bStrategyId\\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER/.test(source))
+    .filter(({ source }) => /\bStrategyId\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER/.test(source))
     .map(({ file }) => file)
     .sort()
 
@@ -167,7 +167,7 @@ test("shared Harvester application modules do not import concrete strategy polic
       "Shared application workflows must receive concrete strategy decisions and state initialization through explicit capabilities.",
       "Strategy IDs may be normalized as data, but shared application code must not branch on a concrete strategy or own its state markers.",
       JSON.stringify(violations, null, 2),
-    ].join("\\n"),
+    ].join("\n"),
   )
 })
 
