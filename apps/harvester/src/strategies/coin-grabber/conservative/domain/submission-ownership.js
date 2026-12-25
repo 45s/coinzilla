@@ -18,7 +18,12 @@ export class ConservativeSubmissionOwnershipError extends SystemCustomError {
 }
 
 function ownershipError({ code, message, context = {}, cause } = {}) {
-  return new ConservativeSubmissionOwnershipError({ code, message, context, cause })
+  return new ConservativeSubmissionOwnershipError({
+    code,
+    message,
+    context,
+    cause,
+  })
 }
 
 function requireIdentifier({ value, field } = {}) {
