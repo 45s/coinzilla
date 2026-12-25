@@ -130,7 +130,10 @@ function assertLegacyAccountingFillIdentityRecords(accounting) {
       errMsg: "LPR fill identity history is invalid",
     })
     if (!knownFillIds.has(item.id) || seenFillIds.has(item.id)) {
-      throw accountingError("FILL_IDENTITY_INVALID", "Legacy Position Reducer fill identity history is invalid")
+      throw accountingError({
+      reason: "FILL_IDENTITY_INVALID",
+      message: "Legacy Position Reducer fill identity history is invalid",
+    })
     }
     seenFillIds.add(item.id)
   }
@@ -247,7 +250,13 @@ export function initializeLegacyPositionsTransition({ state, records } = {}) {
   for (const record of records) {
     const normalizedRecord = assertLegacyPositionRecord(record)
     if (nextLegacyPositions.has(record.market.id)) {
-      throw accountingError("DUPLICATE_MARKET_POSITION", `Legacy Position Reducer already has a Position for market ${record.market.id}`, { marketId: record.market.id })
+      throw accountingError({
+        reason: "DUPLICATE_MARKET_POSITION",
+        message: `Legacy Position Reducer already has a Position for market ${record.market.id}`,
+        context: {
+          marketId: record.market.id,
+        },
+      })
     }
     nextLegacyPositions.set(record.market.id, Object.freeze({
       market: normalizedRecord.market,
@@ -306,7 +315,10 @@ export function createAdditionalTrackedQuoteCashFlow({ legacyPositions }) {
 
 export function createAdditionalTrackedBaseQuantity({ state, balances, portfolio }) {
   if (portfolio !== state.portfolio) {
-    throw accountingError("PORTFOLIO_SNAPSHOT_MISMATCH", "Legacy Position Reducer Spot allocation requires the current shared Portfolio snapshot")
+    throw accountingError({
+      reason: "PORTFOLIO_SNAPSHOT_MISMATCH",
+      message: "Legacy Position Reducer Spot allocation requires the current shared Portfolio snapshot",
+    })
   }
   return calculateVerifiedLegacySpotAllocation({
     balances,
