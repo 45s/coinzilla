@@ -156,7 +156,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
     "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
     title: "RS-RUNTIME-GRAPH-006 proves the completed BUY leaves exactly one recalculated recovery SELL through the production Harvester runtime",
   },
   status: "PARTIAL",
