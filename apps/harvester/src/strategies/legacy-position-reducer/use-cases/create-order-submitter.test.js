@@ -336,6 +336,7 @@ test("shared volatility gate defers an LPR BUY before broker submission", async 
     canSubmit: () => ({
       allowed: false,
       reason: "VOLATILITY_PROTECTION_ACTIVE",
+      explanation: "REASON: BUY submission blocked because volatility protection is active (mode=PROTECTED, volatilityRatio=2, protectRatioThreshold=1.5).",
     }),
   })
 
