@@ -31,6 +31,7 @@
       "src/shared/application/get-strategy-evaluation-gate.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/complete-dust-recovery.test.js",
+      "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.test.js",
       "src/bootstrap/start-harvester/shutdown-lifecycle.test.js",
       "src/bootstrap/start-harvester/market-data-lifecycle.test.js",
       "src/bootstrap/start-harvester/service-startup.test.js",

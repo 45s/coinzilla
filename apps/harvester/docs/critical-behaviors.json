@@ -6014,6 +6014,11 @@
           "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
           "name": "retries when a late BUY fill invalidates coverage immediately before the safety marker",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.test.js",
+          "name": "completes a reconciled Conservative recovery SELL cycle and publishes its lifecycle event",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -6455,12 +6460,12 @@
       "tests": [
         {
           "path": "src/infrastructure/config/app-config.test.js",
-          "name": "accepts valid strategy configuration through the composed strategy validator registry",
+          "name": "validates strategy-owned pairs without requiring exchange-mode configuration in JSON",
           "kind": "normal"
         },
         {
           "path": "src/infrastructure/config/app-config.test.js",
-          "name": "rejects invalid strategy configuration through the owning strategy validator",
+          "name": "rejects non-boolean per-pair volatility protection values",
           "kind": "failure"
         }
       ],
@@ -10637,6 +10642,78 @@
       },
       "baselineRevision": "45b6eff752bc5bfcbb0fe09237c8c913b20400bf",
       "baselineSource": "Initial explicit coverage floor for the new strategy-owned STOP policy boundary; regression cases cover canonical, historical, ambiguous and unsupported producer facts."
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-strategy-config-validators.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
