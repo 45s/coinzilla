@@ -8,7 +8,7 @@ function ensureLprReasonPrefix(reason) {
   if (typeof reason !== "string" || !reason.trim()) {
     return reason
   }
-  return reason.startsWith("REASON: ") ? reason : "REASON: " + reason
+  return reason.startsWith("REASON: ") ? reason : `REASON: ${reason}`
 }
 
 function traceLprOrder({ logger, event } = {}) {
@@ -18,7 +18,10 @@ function traceLprOrder({ logger, event } = {}) {
     record: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       ...event,
-      ...(reason ? { reason, explanation: reason } : {}),
+      ...(reason ? {
+        reason,
+        explanation: reason,
+      } : {}),
     },
     level: "debug",
   })
