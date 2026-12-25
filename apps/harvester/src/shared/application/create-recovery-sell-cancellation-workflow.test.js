@@ -17,21 +17,28 @@ import {
   validateLegacyPositionReducerRecoverySellCancellationScope,
 } from "../../strategies/legacy-position-reducer/index.js"
 
+function createFilledRecoverySellCompletion() {
+  return ({ context, order: completedOrder, symbol, strategyId } = {}) => {
+    if (strategyId === undefined || strategyId === "CG_coinGrabber") {
+      return completeConservativeFilledRecoverySell({ context, order: completedOrder, symbol })
+    }
+    return {
+      ok: true,
+      data: {
+        filled: true,
+        canceled: false,
+        terminalReconciled: true,
+      },
+    }
+  }
+}
+
 function createHarness({
   order,
   expectedMarketId = "ADAUSDT",
   allowUnknownOrderReconciliation = canReconcileLegacyPositionReducerUnknownSell,
-  completeFilledRecoverySell = ({ context, order: completedOrder, symbol, strategyId } = {}) =>
-    strategyId === undefined || strategyId === "CG_coinGrabber"
-      ? completeConservativeFilledRecoverySell({ context, order: completedOrder, symbol })
-      : {
-          ok: true,
-          data: {
-            filled: true,
-            canceled: false,
-            terminalReconciled: true,
-          },
-        },
+  completeFilledRecoverySell = createFilledRecoverySellCompletion(),
+
   markPendingRecoverySell = ({ context, symbol, strategyId } = {}) => {
     if (strategyId === undefined || strategyId === "CG_coinGrabber") {
       return markConservativeRecoverySellPending({ context, symbol })

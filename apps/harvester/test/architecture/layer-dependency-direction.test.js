@@ -188,7 +188,7 @@ test("generic Harvester infrastructure delegates strategy facts and configuratio
 })
 
 test("shared recovery cancellation orchestration does not mutate Conservative lifecycle state", async () => {
-  const sources = await readProductionSources()
+  const sources = await collectProductionModules({ directory: sourceRoot })
   const coordinator = sources.find(({ file }) =>
     file === "apps/harvester/src/shared/application/create-recovery-sell-cancellation-workflow.js"
   )

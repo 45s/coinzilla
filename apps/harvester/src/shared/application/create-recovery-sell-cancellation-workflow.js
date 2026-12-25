@@ -1035,7 +1035,9 @@ async function reconcileActiveRecoverySellFills({ context,
       }),
     })
   }
-  const result = await context.reconcileOwnedOrderFills({ order })
+  const result = await context.reconcileOwnedOrderFills({
+    order,
+  })
   if (result?.ok !== true) {
     return result
   }

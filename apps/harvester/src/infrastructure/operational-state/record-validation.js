@@ -105,10 +105,7 @@ maxLength: MAX_RUNTIME_SESSION_ID_LENGTH,
     value: record.recordedAt,
 field: "record.recordedAt",
   })
-  const parsedDate = new Date(recordedAt)
-  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString() !== recordedAt) {
-    throw new Error("Operational State recorded-at timestamp is not canonical ISO-8601")
-  }
+  assertCanonicalRecordedAt(recordedAt)
 }
 
 function assertOperationalStateRecordSequenceIntegrity({ record, index, previousDigest, schemaVersion }) {
