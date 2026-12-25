@@ -15,19 +15,19 @@ const authorizationCustodyScenarios = discoveredScenarioDefinitions.filter(
 if (authorizationCustodyScenarios.length !== 14) {
   throw new Error(`Expected 14 discovered LPR RS-001 authorization/custody cases; found ${authorizationCustodyScenarios.length}.`)
 }
-const legacyPositionReducerBuyAccountingScenarios = discoveredScenarioDefinitions.filter(
+export const legacyPositionReducerBuyAccountingScenarios = discoveredScenarioDefinitions.filter(
   ({ id }) => id.startsWith("RS-002-") && Number(id.slice("RS-002-".length)) <= 21,
 )
 if (legacyPositionReducerBuyAccountingScenarios.length !== 21) {
   throw new Error(`Expected 21 discovered LPR RS-002 BUY accounting cases; found ${legacyPositionReducerBuyAccountingScenarios.length}.`)
 }
-const legacyPositionReducerProductionBuyFillScenarios = discoveredScenarioDefinitions.filter(
+export const legacyPositionReducerProductionBuyFillScenarios = discoveredScenarioDefinitions.filter(
   ({ id }) => id === "RS-002-022" || id === "RS-002-023",
 )
 if (legacyPositionReducerProductionBuyFillScenarios.length !== 2) {
   throw new Error(`Expected two discovered production BUY Fill cases; found ${legacyPositionReducerProductionBuyFillScenarios.length}.`)
 }
-const legacyPositionReducerMixedSellFillAccountingScenarios = discoveredScenarioDefinitions.filter(({ id }) => id.startsWith("RS-006-"))
+export const legacyPositionReducerMixedSellFillAccountingScenarios = discoveredScenarioDefinitions.filter(({ id }) => id.startsWith("RS-006-"))
 if (legacyPositionReducerMixedSellFillAccountingScenarios.length !== 7) {
   throw new Error(`Expected seven discovered LPR RS-006 cases; found ${legacyPositionReducerMixedSellFillAccountingScenarios.length}.`)
 }
@@ -37,7 +37,7 @@ const LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.
 if (LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length !== 28) {
   throw new Error(`Expected 28 discovered LPR runtime scenarios; found ${LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length}.`)
 }
-const legacyPositionReducerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
+export const legacyPositionReducerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-003",
 )
 if (legacyPositionReducerMixedSellPlanningScenarios.length !== 12) {
@@ -105,3 +105,9 @@ export const legacyPositionReducerScenarioRegistry = Object.freeze([
 
 // Compatibility export for historical HSR registry consumers; the registry contains only canonical LPR scenarios.
 export const recoverySellerScenarioRegistry = legacyPositionReducerScenarioRegistry
+
+ // Bounded aliases for historical HSR and DSR imports; all aliases resolve to canonical LPR scenario definitions.
+export const recoverySellerBuyAccountingScenarios = legacyPositionReducerBuyAccountingScenarios
+export const recoverySellerProductionBuyFillScenarios = legacyPositionReducerProductionBuyFillScenarios
+export const recoverySellerMixedSellFillAccountingScenarios = legacyPositionReducerMixedSellFillAccountingScenarios
+export const recoverySellerMixedSellPlanningScenarios = legacyPositionReducerMixedSellPlanningScenarios
