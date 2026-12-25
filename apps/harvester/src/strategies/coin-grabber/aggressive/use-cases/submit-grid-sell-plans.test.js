@@ -212,6 +212,6 @@ test("requires the shared strategy order executor", async () => {
   })
 
   assert.equal(result.ok, false)
-  assert.equal(result.errors[0].message, "GC grid SELL execution dependencies are unavailable.")
+  assert.equal(result.errors[0].message, "REASON: Aggressive grid SELL execution dependencies are unavailable; no order was submitted.")
 })
 
