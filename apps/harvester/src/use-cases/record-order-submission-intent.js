@@ -135,6 +135,7 @@ class OrderSubmissionIntentFailureError extends SystemCustomError {
     this.failureClass = failureClass
     this.retrySafe = retrySafe
     this.outcomeUnknown = outcomeUnknown
+    this.name = "OrderSubmissionIntentFailureError"
   }
 }
 
