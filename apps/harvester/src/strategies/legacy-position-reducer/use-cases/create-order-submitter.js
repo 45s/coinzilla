@@ -298,6 +298,19 @@ async function reserveLegacyPositionReducerPendingOrder({
   })
 }
 
+function resolveReservationFailureReason({
+  durableIntentAttempted,
+  durableIntentCommitted,
+  error,
+} = {}) {
+  if (!durableIntentAttempted || durableIntentCommitted) {
+    return "SELL_SUBMISSION_REQUIRES_RECONCILIATION"
+  }
+  return error?.failureClass === "VALIDATION"
+    ? "SELL_INTENT_VALIDATION_FAILED"
+    : "SELL_INTENT_PERSISTENCE_FAILED"
+}
+
 function traceLprReservationFailure({
   logger,
   input,
@@ -314,11 +327,11 @@ function traceLprReservationFailure({
     durableIntentAttempted,
     durableIntentCommitted,
     registrationAttempted,
-    reason: durableIntentAttempted && !durableIntentCommitted
-      ? error?.failureClass === "VALIDATION"
-        ? "SELL_INTENT_VALIDATION_FAILED"
-        : "SELL_INTENT_PERSISTENCE_FAILED"
-      : "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
+    reason: resolveReservationFailureReason({
+      durableIntentAttempted,
+      durableIntentCommitted,
+      error,
+    }),
     error: {
       name: error?.name,
       code: error?.code,
@@ -368,11 +381,11 @@ function createPendingOrderCallback({
         await latchUnresolvedSubmission({
           ...input,
           outcome: "UNKNOWN",
-          reason: durableIntentAttempted && !durableIntentCommitted
-            ? error?.failureClass === "VALIDATION"
-              ? "SELL_INTENT_VALIDATION_FAILED"
-              : "SELL_INTENT_PERSISTENCE_FAILED"
-            : "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
+          reason: resolveReservationFailureReason({
+            durableIntentAttempted,
+            durableIntentCommitted,
+            error,
+          }),
           error,
         })
       }
