@@ -1,0 +1,140 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { validateLegacyPositionReducerConfiguration } from "./validate-config.js"
+
+function createPair(overrides = {}) {
+  return {
+    enabled: true,
+    tradingEnvironment: "testnet",
+    enableVolatilityProtection: true,
+    externalOrdersPolicy: "ignore",
+    orderQuantity: 1,
+    minProfit: 0.2,
+    priceStepPercent: 0.3,
+    makerPercent: 0.1,
+    takerPercent: 0.1,
+    investment: 100,
+    legacyPosition: {
+      invested: 100,
+      quantity: 100,
+    },
+    sellQuantity: 1,
+    pricePrecision: 2,
+    quantityPrecision: 2,
+    ...overrides,
+  }
+}
+
+function createConfig({ strategy, pairs } = {}) {
+  return {
+    strategies: {
+      "legacy-position-reducer": strategy ?? {
+        enabled: true,
+        pairs: {
+          BTCUSDT: createPair(pairs?.BTCUSDT),
+        },
+      },
+    },
+  }
+}
+
+test("accepts supported LPR configuration and allows the strategy section to be absent", () => {
+  assert.doesNotThrow(() => validateLegacyPositionReducerConfiguration(createConfig()))
+  assert.doesNotThrow(() => validateLegacyPositionReducerConfiguration({ strategies: {} }))
+})
+
+test("rejects unsupported strategy keys, malformed strategy records and empty enabled pair sets", () => {
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(createConfig({
+      strategy: { enabled: true, pairs: {}, recovery: {} },
+    })),
+    /only enabled and pairs are supported/,
+  )
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(createConfig({ strategy: null })),
+  )
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(createConfig({
+      strategy: { enabled: true, pairs: {} },
+    })),
+    /at least one explicitly authorized market/,
+  )
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(createConfig({
+      strategy: { enabled: true, pairs: { BTCUSDT: createPair({ enabled: false }) } },
+    })),
+    /at least one enabled Legacy Position Reducer market/,
+  )
+})
+
+test("rejects malformed pair identity, unsupported environments and external-order policies", () => {
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(createConfig({
+      pairs: { BTCUSDT: null },
+    })),
+  )
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(createConfig({
+      pairs: { "": createPair() },
+    })),
+    /non-empty pair symbols/,
+  )
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(createConfig({
+      pairs: { BTCUSDT: createPair({ tradingEnvironment: "production" }) },
+    })),
+    /testnet, live, or both/,
+  )
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(createConfig({
+      pairs: { BTCUSDT: createPair({ externalOrdersPolicy: "allow-all" }) },
+    })),
+    /ignore or block/,
+  )
+})
+
+test("rejects unsupported trading quantities, profitability, price steps, fees and investment", () => {
+  for (const overrides of [
+    { orderQuantity: 0 },
+    { minProfit: 0 },
+    { priceStepPercent: 100 },
+    { makerPercent: 100 },
+    { takerPercent: -0.1 },
+    { investment: 0 },
+  ]) {
+    assert.throws(
+      () => validateLegacyPositionReducerConfiguration(createConfig({
+        pairs: { BTCUSDT: createPair(overrides) },
+      })),
+    )
+  }
+})
+
+test("rejects invalid legacy inventory and sell authorization", () => {
+  for (const overrides of [
+    { legacyPosition: null },
+    { legacyPosition: { invested: 0, quantity: 100 } },
+    { legacyPosition: { invested: 100, quantity: 0 } },
+    { sellQuantity: 101 },
+    { sellQuantity: -1 },
+  ]) {
+    assert.throws(
+      () => validateLegacyPositionReducerConfiguration(createConfig({
+        pairs: { BTCUSDT: createPair(overrides) },
+      })),
+    )
+  }
+})
+
+test("rejects invalid pair precision", () => {
+  for (const overrides of [
+    { pricePrecision: 1.5 },
+    { quantityPrecision: -1 },
+  ]) {
+    assert.throws(
+      () => validateLegacyPositionReducerConfiguration(createConfig({
+        pairs: { BTCUSDT: createPair(overrides) },
+      })),
+    )
+  }
+})
