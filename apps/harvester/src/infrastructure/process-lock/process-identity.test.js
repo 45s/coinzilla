@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { isHarvesterProcessAlive } from "./acquire-harvester-process-lock.js"
+import { isHarvesterProcessAlive, readHarvesterProcessStartedAt } from "./acquire-harvester-process-lock.js"
 
 test("treats a reused PID as a different owner when its process started after the lock", () => {
   const lockStartedAt = "2026-12-24T23:07:37.284Z"
@@ -22,4 +22,19 @@ test("fails closed when process start identity cannot be established", () => {
   const isAlive = isHarvesterProcessAlive(process.pid, "2026-12-24T23:07:37.284Z", () => null)
 
   assert.equal(isAlive, true, "Unknown process creation time must not make a potentially live owner reclaimable.")
+})
+
+test("reads the operating-system start time for the current Harvester host process", () => {
+  const processStartedAt = readHarvesterProcessStartedAt(process.pid)
+
+  assert.equal(
+    Number.isFinite(Date.parse(processStartedAt)),
+    true,
+    "The supported host process inspector must return a parseable process creation timestamp.",
+  )
+  assert.equal(
+    Date.parse(processStartedAt) <= Date.now(),
+    true,
+    "A process creation timestamp cannot be in the future.",
+  )
 })
