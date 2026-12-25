@@ -1,5 +1,5 @@
-export const testFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
-export const mixedSellFillTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js"
+export const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js"
+export const mixedSellFillTestFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-allocation.scenario.test.js"
 export const mixedSellFillTestTitle = "RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation"
 const mixedSellFillInput = {
   baseAssetId: "doge-asset",
@@ -395,7 +395,7 @@ export const reservationCases = [
   },
 ]
 
-export const reservationTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
+export const reservationTestFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js"
 export const reservationTestTitles = {
   "same-market-rs": "RS-003-007-A: a same-market RS reservation reduces owned active SELL inventory exactly once",
   "same-market-cg": "RS-003-007-B: a same-market CG reservation reduces shared account base availability",
@@ -631,7 +631,7 @@ const exchangeFilterScenario = {
     description: "the candidate order notional below the supported minimum blocks and latches STOP",
     status: "TEST-MAPPED",
     test: {
-      file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
+      file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js",
       title: "RS-003-010-A: a supported MIN_NOTIONAL violation blocks SELL without adjustment",
     },
     evidence: null,
@@ -640,7 +640,7 @@ const exchangeFilterScenario = {
     "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js",
     title: "RS-003-010-A: a supported MIN_NOTIONAL violation blocks SELL without adjustment",
   },
   status: "TEST-MAPPED",
@@ -702,7 +702,7 @@ const missingFilterScenario = {
     description: "missing required MIN_NOTIONAL metadata blocks SELL and latches STOP",
     status: "TEST-MAPPED",
     test: {
-      file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
+      file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js",
       title: "RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL",
     },
     evidence: null,
@@ -711,7 +711,7 @@ const missingFilterScenario = {
     "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js",
     title: "RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL",
   },
   status: "TEST-MAPPED",
