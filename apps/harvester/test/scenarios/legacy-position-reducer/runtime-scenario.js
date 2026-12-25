@@ -1910,10 +1910,10 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     submissionIntentValidationFailureCount: output.submissionIntentValidationFailureCount,
     submissionFailureReasonHasHumanReadablePrefix: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true,
     submissionFailureReasonIncludesFailureDetail: output.buyAdmissionBlockReason?.includes("Simulated SELL submission-intent persistence failure") === true,
-    submissionFailureReasonIncludesValidationDetail: output.buyAdmissionBlockReason?.includes("strategyId must be CG_coinGrabber") === true,
+    submissionFailureReasonIncludesValidationDetail: output.buyAdmissionBlockReason?.includes("must not contain an LPR cycleId") === true,
     submissionFailureReasonValid: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true &&
       (output.buyAdmissionBlockReason.includes("Simulated SELL submission-intent persistence failure") ||
-       output.buyAdmissionBlockReason.includes("strategyId must be CG_coinGrabber")),
+       output.buyAdmissionBlockReason.includes("must not contain an LPR cycleId")),
     ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
       output,
       hasSubmissionIntent,
