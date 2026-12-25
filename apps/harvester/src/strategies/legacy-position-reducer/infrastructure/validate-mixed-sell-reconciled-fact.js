@@ -8,6 +8,7 @@ function createReconciliationFactId({ factType, marketId, cycleId, sellOrderClie
     sellOrderClientId,
     sellOrderBrokerOrderId,
   ])
+  // The historical fact type retains its original deterministic ID prefix for read-only replay.
   const prefix = factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED"
     ? "legacy-position-reducer-mixed-sell-reconciled"
     : "recovery-seller-mixed-sell-reconciled"
@@ -26,7 +27,7 @@ function validateAssetIdentity({ canonicalData }) {
     maxLength: MAX_FACT_ID_LENGTH,
   })
   if (canonicalData.baseAssetId === canonicalData.quoteAssetId) {
-    throw new TypeError("Recovery Seller mixed-SELL reconciliation assets must differ")
+    throw new TypeError("LPR mixed-SELL reconciliation assets must differ")
   }
 }
 
@@ -74,7 +75,7 @@ function validateIdentity({ canonicalData, factId, factType }) {
       sellOrderBrokerOrderId,
     })
   ) {
-    throw new TypeError("Recovery Seller mixed-SELL reconciliation identity is not canonical")
+    throw new TypeError("LPR mixed-SELL reconciliation identity is not canonical")
   }
   return {
     marketId,
@@ -91,7 +92,7 @@ function validateAppliedFillIds({ appliedFillIds }) {
     appliedFillIds.some((fillId) => typeof fillId !== "string" || !fillId.trim() || fillId.length > MAX_FACT_ID_LENGTH) ||
     new Set(appliedFillIds).size !== appliedFillIds.length
   ) {
-    throw new TypeError("Recovery Seller mixed-SELL reconciliation requires unique canonical applied fill identities")
+    throw new TypeError("LPR mixed-SELL reconciliation requires unique canonical applied fill identities")
   }
 }
 
@@ -117,7 +118,7 @@ export function validateLegacyPositionReducerMixedSellReconciledFact({ factType,
     "eligible",
   ])
   if (Object.keys(canonicalData).some((key) => !allowedFields.has(key))) {
-    throw new TypeError("Recovery Seller mixed-SELL reconciliation fact contains unsupported fields")
+    throw new TypeError("LPR mixed-SELL reconciliation fact contains unsupported fields")
   }
   validateIdentity({
     canonicalData,
@@ -130,6 +131,6 @@ export function validateLegacyPositionReducerMixedSellReconciledFact({ factType,
     canonicalData.accountingApplied !== true ||
     typeof canonicalData.eligible !== "boolean"
   ) {
-    throw new TypeError("Recovery Seller mixed-SELL reconciliation requires a terminal order, committed accounting and an explicit eligibility result")
+    throw new TypeError("LPR mixed-SELL reconciliation requires a terminal order, committed accounting and an explicit eligibility result")
   }
 }
