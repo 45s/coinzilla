@@ -11,7 +11,6 @@ export const scenario = defineScenario({
   configFields: [],
   covers: {
     rules: [
-      "LPR_STABLE_OWNERSHIP",
       "LPR_STRATEGY_OWNERSHIP_ISOLATION",
       "LPR_STOP_BLOCKS_NEW_BUY_SPENDING",
     ],
