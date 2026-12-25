@@ -916,6 +916,21 @@ function createScenarioCycleAssertions({
       expected: expected.sellSubmissionCount,
     }),
     createAssertion({
+      name: "Conservative recovery SELL retains Conservative strategy ownership",
+      actual: actual.recoverySellStrategyId,
+      expected: expected.recoverySellStrategyId,
+    }),
+    createAssertion({
+      name: "Conservative recovery SELL uses the RECOVERY_SELL order purpose",
+      actual: actual.recoverySellPurpose,
+      expected: expected.recoverySellPurpose,
+    }),
+    createAssertion({
+      name: "Conservative recovery SELL retains its Position identity without an LPR cycle",
+      actual: actual.recoverySellHasPositionOwnership && !actual.recoverySellHasLprCycleId,
+      expected: expected.recoverySellHasPositionOwnership && !expected.recoverySellHasLprCycleId,
+    }),
+    createAssertion({
       name: "Production Portfolio workflow resets active recovery quantity after completion",
       actual: actual.activeQuantityAfterCompletion,
       expected: expected.activeQuantityAfterCompletion,
@@ -1017,7 +1032,8 @@ function createScenarioActual({ runtime, records, projectedCycles, independentNe
     sellSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "SELL").length,
     recoverySellStrategyId: sellOwnership?.strategyId ?? null,
     recoverySellPurpose: sellIntent?.data?.purpose ?? null,
-    recoverySellHasPositionOwnership: typeof sellOwnership?.positionId === "string" && sellOwnership.positionId.length > 0,
+    recoverySellHasPositionOwnership:
+      typeof sellOwnership?.positionId === "string" && sellOwnership.positionId.length > 0,
     recoverySellHasLprCycleId: sellOwnership?.cycleId !== undefined,
     simulatedCommittedFillFactCount: fillFacts.length,
     simulatedCommittedCompletionFactCount: completionFacts.length,
