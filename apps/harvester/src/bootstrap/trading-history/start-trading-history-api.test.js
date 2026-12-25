@@ -17,13 +17,13 @@ import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { createLedgerExecutionRepository } from "../../ledger/infrastructure/ledger-execution-repository.js"
 import { createLedgerHistoryRepositories } from "../../ledger/infrastructure/ledger-history-repositories.js"
 import { createLedgerPositionRepository } from "../../ledger/infrastructure/ledger-position-repository.js"
-import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
-import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
+import { createScenarioRunnerHost } from "../../infrastructure/http/create-scenario-runner-host.js"
+import { createNodeGuardedSimulationLauncher } from "../../infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 
 const SCENARIO_RUN_STATUS_POLL_INTERVAL_MS = 20
 const SCENARIO_RUN_STATUS_POLL_ATTEMPTS = 500
 const MAX_STORED_SCENARIO_RUNS = 100
-import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
+import { createProcessScenarioAdapter } from "../../infrastructure/scenario-runner/create-process-scenario-adapter.js"
 import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/legacy-position-reducer/runner-adapter.js"
 import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/legacy-position-reducer/registry/index.js"
 import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
