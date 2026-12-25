@@ -48,9 +48,18 @@ test("claims execution fills only when the durable order intent identifies Conse
 
 test("does not claim generic or other-strategy fills as Conservative recovery inventory", () => {
   const cases = [
-    { label: "generic fill without strategy ownership", strategyId: undefined },
-    { label: "Aggressive-owned fill", strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE },
-    { label: "LPR-owned fill", strategyId: StrategyId.LEGACY_POSITION_REDUCER },
+    {
+      label: "generic fill without strategy ownership",
+      strategyId: undefined,
+    },
+    {
+      label: "Aggressive-owned fill",
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    },
+    {
+      label: "LPR-owned fill",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    },
   ]
 
   for (const scenario of cases) {

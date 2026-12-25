@@ -6,10 +6,12 @@
 confirmed and fixed the account-wide Position aggregation leak by removing
 concrete strategy-ID enumeration. It also moved strategy-specific config
 validation, LPR STOP fact interpretation, and Conservative Recovery SELL cycle
-completion into their owning bounded contexts. Generic Operational State
-projection delegates to public strategy projectors composed at bootstrap.
-Architecture fitness tests now guard generic infrastructure and shared
-recovery-cancellation neutrality. Exact-head package tests, coverage, and
+completion into their owning bounded contexts. Generic Operational State projection keeps generic facts, including execution
+fills, in the generic recovery boundary and delegates only strategy-owned
+lifecycle facts to public projectors composed at bootstrap. Journal recovery
+receives LPR SELL ownership through an injected public capability. Architecture
+fitness tests guard generic infrastructure and shared recovery-cancellation
+neutrality. Exact-head package tests, coverage, and
 repository-quality checks remain the completion gate. No LIVE/TESTNET exchange
 operations were performed.
 
