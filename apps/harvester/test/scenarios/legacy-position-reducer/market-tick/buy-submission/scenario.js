@@ -33,7 +33,7 @@ export const legacyPositionReducerGraphMarketTickScenario = defineScenario({
     },
 
   given: {
-    businessSituation: "The configured ARBUSDT Recovery Seller market is loaded; no market event or order exists yet.",
+    businessSituation: "The configured ARBUSDT LPR market is loaded; no market event or order exists yet.",
     configuration: {
       strategy: "legacy-position-reducer",
       enabled: true,
