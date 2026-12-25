@@ -3185,3 +3185,5 @@ The canonical [LPR domain specification](./legacy-position-reducer-domain-specif
 - Recovery loss remains a veto even when legacy proceeds make the combined cycle profitable.
 
 Older cross-subsidy examples in this playbook are historical evidence of the superseded policy, not current acceptance criteria. Current scenario oracles must use the updated contract above.
+
+The shared HSR acceptance suite explicitly executes the production LPR runtime family, the complete LPR BUY-to-SELL lifecycle (`RS-005-016`), the unknown broker outcome/no-blind-retry case (`RS-007-001`), the Conservative recovery SELL full cycle (`CON-SELL-002`), and the Aggressive shared submission-ownership case (`GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001`). The Conservative and Aggressive registrations are selected by their strategy keys, not by conflating their strategy IDs with the historical shared Coin Grabber ID.
