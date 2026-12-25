@@ -204,7 +204,7 @@ test("logs a received stale price before freshness rejection and preserves the a
 
 test("routes an RS-owned active BUY through its strategy evaluator instead of CG trailing replacement", async () => {
   const harness = createHarness({
-    activeBuyOwnershipStrategyId: StrategyId.RECOVERY_SELLER,
+    activeBuyOwnershipStrategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   const result = await harness.handler({
