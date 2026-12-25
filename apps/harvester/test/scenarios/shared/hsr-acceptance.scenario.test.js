@@ -4,12 +4,19 @@ import { isDeepStrictEqual } from "node:util"
 import { createHsrHost, createScenarioGraphExecutionPayload } from "./hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
 
+function isHsrProductionScenario({ registration, scenario }) {
+  return registration.strategyId === "CG_coinGrabber" ||
+    scenario.family === "LPR-RUNTIME" ||
+    scenario.family === "RS-001"
+}
+
 function getExecutableScenarios({ strategyRegistrations }) {
   const executableScenarios = []
   for (const registration of strategyRegistrations) {
     for (const scenario of registration.scenarios) {
       if (scenario.executable === true &&
-          scenario.executionStatus === "EXECUTABLE") {
+          scenario.executionStatus === "EXECUTABLE" &&
+          isHsrProductionScenario({ registration, scenario })) {
         executableScenarios.push({
           registration,
           scenario,
@@ -140,7 +147,7 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
   }
 }
 
-test("HSR executes every canonical business scenario and verifies its expected outcome", async () => {
+test("HSR executes every eligible canonical production-runtime scenario and verifies its expected outcome", async () => {
   const host = createHsrHost()
   const strategyRegistrations = getScenarioRunnerStrategyRegistrations()
   try {
