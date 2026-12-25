@@ -3,7 +3,6 @@ import test from "node:test"
 import { SystemCustomError } from "@coinzilla/utils"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
-  RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
 } from "./accounting-error.js"
 
@@ -14,8 +13,8 @@ test("exposes a stable component-owned code, safe context and original cause", (
     message: "Legacy Position Reducer mixed-SELL reconciliation could not be durably committed",
     context: {
       marketId: "binance:BTCUSDT",
-      cycleId: "rs-cycle-1",
-      sellOrderClientId: "rs-sell-1",
+      cycleId: "lpr-cycle-1",
+      sellOrderClientId: "lpr-sell-1",
     },
     cause,
   })
@@ -23,7 +22,7 @@ test("exposes a stable component-owned code, safe context and original cause", (
   assert.ok(error instanceof SystemCustomError, "Legacy Position Reducer accounting failures must use the shared structured-error base.")
   assert.equal(error.name, "LegacyPositionReducerAccountingError", "The error name must identify its owning component.")
   assert.equal(error.code, "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED", "The stable code must distinguish durable commit failure.")
-  assert.equal(error.context.cycleId, "rs-cycle-1", "The safe context must identify the affected cycle.")
+  assert.equal(error.context.cycleId, "lpr-cycle-1", "The safe context must identify the affected cycle.")
   assert.equal(error.cause, cause, "The original storage failure must remain available as the native cause.")
 })
 
@@ -38,10 +37,11 @@ test("rejects unknown Legacy Position Reducer accounting error codes", () => {
   )
 })
 
-test("exports the historical Recovery Seller error-code API as an explicit canonical alias", () => {
+test("uses the canonical LPR error-code registry while preserving stable persisted RS codes", () => {
   assert.equal(
-    RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
-    LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
+    LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+    "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED",
+    "Historical persisted error values remain stable without exposing a Recovery Seller strategy API.",
   )
 })
 
