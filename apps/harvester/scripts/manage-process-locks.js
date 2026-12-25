@@ -14,7 +14,7 @@ const HELP = [
   "  --remove-stale  Remove only same-host locks whose PID is absent or was reused.",
   "  --help          Show this help.",
   "Ambiguous, foreign-host, unreadable, and live owners are never removed.",
-].join("\\n")
+].join("\n")
 
 function parseArguments(args) {
   const parsed = { removeStale: false, help: false }
@@ -39,8 +39,8 @@ export async function runHarvesterProcessLockCommand({
   hostname = os.hostname(),
   isProcessAlive = isHarvesterProcessAlive,
   reclaimStaleLock = reclaimStaleHarvesterProcessLockIfUnchanged,
-  writeOutput = (value) => process.stdout.write(`${value}\\n`),
-  writeError = (value) => process.stderr.write(`${value}\\n`),
+  writeOutput = (value) => process.stdout.write(`${value}\n`),
+  writeError = (value) => process.stderr.write(`${value}\n`),
 } = {}) {
   let options
   try { options = parseArguments(args) } catch (error) { writeError(error.message); return 1 }
