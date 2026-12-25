@@ -509,59 +509,103 @@ async function deferAfterDurableSubmissionIntent({
   })
 }
 
+function resolveSubmissionFailureMetadata({ errors } = {}) {
+  const failure = errors?.[0]
+  return {
+    failureClass: failure?.failureClass ?? "PERSISTENCE",
+    retrySafe: failure?.retrySafe === true,
+    outcomeUnknown: failure?.outcomeUnknown === true,
+  }
+}
+
+function createSubmissionDeferralExplanation({ order, reason, error } = {}) {
+  if (reason === "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN") {
+    return "REASON: Submission deferred because the durable intent commit outcome is uncertain; no broker request was attempted and the order must not be retried until storage state is reconciled."
+  }
+  if (error?.failureClass === "VALIDATION") {
+    return "REASON: " + order.side + " submission rejected because durable intent validation failed: " +
+      error.message + ". No broker request was attempted."
+  }
+  return "REASON: Submission deferred because the durable submission intent could not be committed; no broker submission was attempted."
+}
+
+function createRegisteredSubmissionDeferralResult({ reason, explanation, metadata, errors } = {}) {
+  return toResult({
+    data: {
+      deferred: true,
+      reason,
+      explanation,
+      ...metadata,
+    },
+    errors: errors?.length
+      ? errors
+      : [new Error("Durable order-submission intent was not acknowledged")],
+  })
+}
+
+function createSubmissionDeferralEvidenceFailureResult({ errors, error } = {}) {
+  return toResult({
+    data: {
+      deferred: false,
+      reason: "SUBMISSION_DEFERRAL_EVIDENCE_FAILED",
+      explanation: "REASON: Submission deferral could not be durably recorded because lifecycle evidence publication failed (" +
+        error.name + ": " + error.message + "); broker placement was not attempted.",
+    },
+    errors: [...(errors ?? []), error],
+  })
+}
+
+async function notifyRegisteredSubmissionDeferred({ context, candidate, reason, explanation, errors, metadata } = {}) {
+  await context.onSubmissionDeferred({
+    order: candidate.pendingOrder,
+    purpose: candidate.purpose,
+    ...getOwnershipMetadata({ ownership: candidate.ownership }),
+    registered: true,
+    reason,
+    explanation,
+    errors,
+    error: errors?.[0],
+    ...metadata,
+  })
+}
+
 async function deferRegisteredSubmission({ context, candidate, errors, reason, explanation } = {}) {
-  const { pendingOrder: order, purpose, ownership } = candidate
+  const order = candidate.pendingOrder
   const resolvedReason = reason ?? "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"
-  const resolvedExplanation = explanation
-    ?? "REASON: Submission deferred because durable submission-intent persistence was not confirmed; broker placement was not attempted."
+  const metadata = resolveSubmissionFailureMetadata({ errors })
+  const resolvedExplanation = explanation ??
+    createSubmissionDeferralExplanation({
+      order,
+      reason: resolvedReason,
+      error: errors?.[0],
+    })
   traceExecutionDiagnostic({
     context,
     stage: "submission.deferred_before_broker",
     order,
-    purpose,
-    ownership,
+    purpose: candidate.purpose,
+    ownership: candidate.ownership,
     reasonCode: resolvedReason,
     explanation: resolvedExplanation,
-    failureClass: errors?.[0]?.failureClass ?? "PERSISTENCE",
-    retrySafe: errors?.[0]?.retrySafe === true,
-    outcomeUnknown: errors?.[0]?.outcomeUnknown === true,
+    ...metadata,
   })
   try {
-    await context.onSubmissionDeferred({
-      order,
-      purpose,
-      ...getOwnershipMetadata({ ownership }),
-      registered: true,
+    await notifyRegisteredSubmissionDeferred({
+      context,
+      candidate,
       reason: resolvedReason,
       explanation: resolvedExplanation,
       errors,
-      error: errors?.[0],
-      failureClass: errors?.[0]?.failureClass ?? "PERSISTENCE",
-      retrySafe: errors?.[0]?.retrySafe === true,
-      outcomeUnknown: errors?.[0]?.outcomeUnknown === true,
+      metadata,
     })
-    return toResult({
-      data: {
-        deferred: true,
-        reason: resolvedReason,
-        explanation: resolvedExplanation,
-        failureClass: errors?.[0]?.failureClass ?? "PERSISTENCE",
-        retrySafe: errors?.[0]?.retrySafe === true,
-        outcomeUnknown: errors?.[0]?.outcomeUnknown === true,
-      },
-      errors: errors?.length
-        ? errors
-        : [new Error("Durable order-submission intent was not acknowledged")],
+    return createRegisteredSubmissionDeferralResult({
+      reason: resolvedReason,
+      explanation: resolvedExplanation,
+      metadata,
+      errors,
     })
   } catch (error) {
-    return toResult({
-      data: {
-        deferred: false,
-        reason: "SUBMISSION_DEFERRAL_EVIDENCE_FAILED",
-        explanation: `REASON: Submission deferral could not be durably recorded because lifecycle evidence publication failed (${error.name}: ${error.message}); broker placement was not attempted.`,
-      },
-      errors: [...(errors ?? []), error],
-    })
+    return createSubmissionDeferralEvidenceFailureResult({ errors, error })
   }
 }
 
