@@ -148,11 +148,11 @@ function validateScenarioIdentity({ scenario, path, ids, errors }) {
   }
 
   if (isRuntimeScenario) {
-    if (scenario.family !== "RS-RUNTIME") {
+    if (scenario.family !== "LPR-RUNTIME") {
       addError({
         errors,
         path: `${path}.family`,
-        message: "runtime scenarios must use the RS-RUNTIME family",
+        message: "runtime scenarios must use the canonical LPR-RUNTIME family",
       })
     }
     return
