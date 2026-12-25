@@ -12,7 +12,6 @@ test("shared StrategyId exposes immutable canonical strategy identities", () => 
     COIN_GRABBER: "CG_coinGrabber",
     COIN_GRABBER_AGGRESSIVE: "GC-aggressive",
     LEGACY_POSITION_REDUCER: "legacy-position-reducer",
-    RECOVERY_SELLER: "legacy-position-reducer",
   })
   assert.equal(Object.isFrozen(StrategyId), true)
   assert.throws(() => { StrategyId.COIN_GRABBER = "changed" }, TypeError)
