@@ -581,7 +581,11 @@ test("defers a Conservative recovery SELL and does not retry while durable inten
   assert.equal(result.data.deferred, true, "Persistence failure must be classified as a deferral, not an ordinary rejection.")
   assert.equal(brokerState.orders.length, 0, "The broker must not receive an order without a durable submission intent.")
   await publishRecoveryMarketBook({ engine })
-  await processRecoveryPriceEvent({ engine, price: "100.01", timestamp: 2 })
+  await processRecoveryPriceEvent({
+    engine,
+    price: "100.01",
+    timestamp: 2,
+  })
   assert.equal(calls.filter((call) => call === "intent").length, 1, "A paused market must not generate new client-order identities for the same recovery SELL.")
   assert.equal(brokerState.orders.length, 0)
 })
@@ -615,7 +619,11 @@ test("rejects a Conservative recovery SELL after deterministic intent validation
   assert.equal(result.data.deferred, undefined)
   assert.equal(brokerState.orders.length, 0, "Invalid ownership must be rejected before broker placement.")
   await publishRecoveryMarketBook({ engine })
-  await processRecoveryPriceEvent({ engine, price: "100.01", timestamp: 2 })
+  await processRecoveryPriceEvent({
+    engine,
+    price: "100.01",
+    timestamp: 2,
+  })
   assert.equal(calls.filter((call) => call === "intent").length, 1, "A deterministic ownership failure must not be reevaluated into a new client-order ID.")
   assert.equal(brokerState.orders.length, 0)
 })
