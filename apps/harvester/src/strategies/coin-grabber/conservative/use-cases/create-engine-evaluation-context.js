@@ -1,19 +1,16 @@
 import { normalizeStrategyId, StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { toResult } from "@coinzilla/utils"
 import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "../../../../shared/application/create-recovery-sell-cancellation-workflow.js"
+import {
+  completeConservativeFilledRecoverySell,
+  markConservativeRecoverySellPending,
+} from "./complete-filled-recovery-sell.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
 import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-workflow.js"
-
-function ensureConservativeRecoverySellState({ state } = {}) {
-  state.completedRecoverySellSymbols ??= new Set()
-  state.completedRecoverySellOrdersBySymbol ??= new Map()
-  state.replacementIntents ??= new Set()
-  state.sellExecutionTotals ??= new Map()
-  state.trailingBuy ??= new Map()
-}
 
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   const workflow = createRecoverySellCancellationWorkflow({
@@ -31,9 +28,46 @@ function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
     },
     allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation,
     validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
-    shouldCompleteFilledRecoverySell: ({ strategyId } = {}) =>
-      strategyId === undefined || strategyId === StrategyId.COIN_GRABBER,
-    ensureStrategyRecoverySellState: ensureConservativeRecoverySellState,
+    completeFilledRecoverySell: ({
+      context: cancellationContext,
+      order,
+      symbol,
+      strategyId,
+    } = {}) => {
+      if (
+        strategyId !== undefined &&
+        normalizeStrategyId({ strategyId }) !== StrategyId.COIN_GRABBER
+      ) {
+        return toResult({
+          data: {
+            filled: true,
+            canceled: false,
+            terminalReconciled: true,
+          },
+        })
+      }
+      return completeConservativeFilledRecoverySell({
+        context: cancellationContext,
+        order,
+        symbol,
+      })
+    },
+    markPendingRecoverySell: ({
+      context: cancellationContext,
+      symbol,
+      strategyId,
+    } = {}) => {
+      if (
+        strategyId !== undefined &&
+        normalizeStrategyId({ strategyId }) !== StrategyId.COIN_GRABBER
+      ) {
+        return undefined
+      }
+      return markConservativeRecoverySellPending({
+        context: cancellationContext,
+        symbol,
+      })
+    },
   })
   return (options = {}) => workflow({
     context: {

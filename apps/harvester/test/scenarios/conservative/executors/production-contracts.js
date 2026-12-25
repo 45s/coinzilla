@@ -20,6 +20,7 @@ import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/cr
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import { createHarvesterOperationalStateProjectors } from "../../../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { restoreHarvesterOperationalState } from "../../../../src/shared/application/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
@@ -39,10 +40,12 @@ import { createHarvesterJournalReplayAdapters } from "../../../../src/shared/boo
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
   records,
   validateStrategySubmissionOwnership,
+  strategyProjectors,
 })
 const recordIntent = (options = {}) => recordOrderSubmissionIntent({
   ...options,

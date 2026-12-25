@@ -427,6 +427,7 @@ async function completeFilledOwnedSellCancellation({
   context,
   order,
   symbol,
+  strategyId,
   completeFilledRecoverySell,
 } = {}) {
   ensureRecoverySellCancellationMarkers(context.state)
@@ -444,6 +445,7 @@ async function completeFilledOwnedSellCancellation({
     context,
     order,
     symbol,
+    strategyId,
   })
 }
 
