@@ -252,7 +252,10 @@ test("accepts a zero-fill terminal LPR SELL reconciliation without inventing fil
   const harness = createHarness()
   const intent = createIntentData()
   harness.project(createIntentRecord())
-  harness.project(createOutcomeRecord({ intent, overrides: { status: "CANCELED" } }))
+  harness.project(createOutcomeRecord({
+    intent,
+    overrides: { status: "CANCELED" },
+  }))
   const fact = createReconciledSellRecord({
     intent,
     overrides: {
@@ -287,7 +290,10 @@ test("rejects mixed-SELL reconciliation with mismatched intent, order, accountin
   }))
     harness.project(createFillRecord({ intent }))
     assert.throws(
-      () => harness.project(createReconciledSellRecord({ intent, overrides: changes })),
+      () => harness.project(createReconciledSellRecord({
+        intent,
+        overrides: changes,
+      })),
     )
   }
 })
@@ -354,7 +360,10 @@ test("classifies historical, ambiguous and unrelated STOP blocker provenance", (
   assert.equal(projector.ownsSafetyBlocker({ raisedBlocker: historical }), true)
   assert.equal(projector.validateSafetyBlockerResolution({
     raisedBlocker: historical,
-    resolution: { resolution: "OPERATOR_ACTION", resolvedBy: "operator:ops:action-12345678" },
+    resolution: {
+      resolution: "OPERATOR_ACTION",
+      resolvedBy: "operator:ops:action-12345678",
+    },
   }), true)
   assert.throws(
     () => projector.validateSafetyBlockerResolution({
@@ -383,7 +392,10 @@ test("classifies historical, ambiguous and unrelated STOP blocker provenance", (
     },
   }), false)
   assert.equal(projector.validateSafetyBlockerResolution({
-    raisedBlocker: { reason: "UNRELATED", producer: "OTHER" },
+    raisedBlocker: {
+      reason: "UNRELATED",
+      producer: "OTHER",
+    },
     resolution: {},
   }), false)
 })
