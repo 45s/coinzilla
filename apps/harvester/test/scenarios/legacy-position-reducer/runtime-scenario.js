@@ -1940,6 +1940,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     submissionFailureReasonHasHumanReadablePrefix: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true,
     submissionFailureReasonIncludesFailureDetail: output.buyAdmissionBlockReason?.includes("Simulated SELL submission-intent persistence failure") === true,
     submissionFailureReasonIncludesValidationDetail: output.buyAdmissionBlockReason?.includes("must not contain an LPR cycleId") === true,
+    submissionFailureReasonIncludesUnknownOutcome: output.buyAdmissionBlockReason?.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") === true,
     submissionFailureReasonValid: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true &&
       (output.buyAdmissionBlockReason.includes("Simulated SELL submission-intent persistence failure") ||
        output.buyAdmissionBlockReason.includes("must not contain an LPR cycleId")),
@@ -2499,6 +2500,19 @@ function createStandardPartialSellAssertions({ output, expected }) {
   ]
 }
 
+function createStopReasonAssertions({ output, expected }) {
+  if (expected.stopFactAppended !== true) {
+    return []
+  }
+  return [
+    createAssertion({
+      name: "every latched LPR account STOP exposes a human-readable REASON",
+      actual: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true,
+      expected: true,
+    }),
+  ]
+}
+
 function createStopAdmissionAssertions({ output, expected }) {
   if (!expected.stopAdmissionChecks) {
     return []
@@ -2879,6 +2893,10 @@ function createRuntimeScenarioAssertions({ output, expected }) {
       expected,
     }),
     ...createStopAdmissionAssertions({
+      output,
+      expected,
+    }),
+    ...createStopReasonAssertions({
       output,
       expected,
     }),
