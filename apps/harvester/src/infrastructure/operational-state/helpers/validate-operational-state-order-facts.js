@@ -36,7 +36,7 @@ function factIdForOrderOutcome(...parameters) {
 }
 
 function validateDurableOrderOwnership({ canonicalData, context, validateStrategySubmissionOwnership } = {}) {
-  const hasOwnership = ["strategyId", "positionId", "cycleId"].some(
+  const hasOwnership = ["strategyId", "positionId", "cycleId", "inventoryLotId"].some(
     (field) => canonicalData[field] !== undefined
   )
   const ownership = hasOwnership
@@ -44,6 +44,7 @@ function validateDurableOrderOwnership({ canonicalData, context, validateStrateg
         strategyId: canonicalData.strategyId,
         positionId: canonicalData.positionId,
         cycleId: canonicalData.cycleId,
+        inventoryLotId: canonicalData.inventoryLotId,
         purpose: canonicalData.purpose,
       }
     : undefined
@@ -80,6 +81,7 @@ function validateOrderSubmissionIntentFields({ canonicalData }) {
     "strategyId",
     "positionId",
     "cycleId",
+    "inventoryLotId",
   ])
   if (Object.keys(canonicalData).some((key) => !allowedFields.has(key))) {
     throw new TypeError("Order-submission intent fact contains unsupported fields")
@@ -237,6 +239,7 @@ function validateOrderSubmissionOutcomeFields({ canonicalData }) {
     "strategyId",
     "positionId",
     "cycleId",
+    "inventoryLotId",
     "outcome",
     "brokerOrderId",
     "status",
