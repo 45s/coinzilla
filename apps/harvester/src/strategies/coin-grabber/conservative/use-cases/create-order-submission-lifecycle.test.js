@@ -8,6 +8,7 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
 
@@ -52,6 +53,9 @@ function createPendingBuyOrder() {
 function createPendingSellOrder() {
   return new CanonicalOrder({
     clientOrderId: "conservative-pending-recovery-sell",
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
     market,
     side: "SELL",
     type: "LIMIT_MAKER",
