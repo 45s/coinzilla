@@ -49,7 +49,7 @@ export function createHarvesterStrategyFactValidators() {
       operation = "read" } = {}) {
       if (factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED" && operation === "append") {
         throw new TypeError(
-          "Historical Recovery Seller reconciliation facts are read-only; new writes must use the canonical Legacy Position Reducer fact type",
+          "Historical LPR reconciliation fact identifiers are read-only; new writes must use the canonical Legacy Position Reducer fact type",
         )
       }
       const validator = STRATEGY_FACT_VALIDATORS[factType]
