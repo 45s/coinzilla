@@ -1087,7 +1087,7 @@ accounting })
       sellDecision,
       buyDecision,
     }),
-    reason: getDecisionReason({
+    reason: "REASON: " + getDecisionReason({
       actions,
       context,
       accounting,
