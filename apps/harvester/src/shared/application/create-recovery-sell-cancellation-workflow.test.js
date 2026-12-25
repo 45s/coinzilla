@@ -13,7 +13,11 @@ import {
   validateLegacyPositionReducerRecoverySellCancellationScope,
 } from "../../strategies/legacy-position-reducer/index.js"
 
-function createHarness({ order, expectedMarketId = "ADAUSDT" } = {}) {
+function createHarness({
+  order,
+  expectedMarketId = "ADAUSDT",
+  allowUnknownOrderReconciliation = canReconcileLegacyPositionReducerUnknownSell,
+} = {}) {
   const calls = []
   const state = {
     replacementIntents: new Set(),
@@ -36,7 +40,16 @@ function createHarness({ order, expectedMarketId = "ADAUSDT" } = {}) {
     }),
   }
   const workflow = createRecoverySellCancellationWorkflow({
-    allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
+    allowUnknownOrderReconciliation,
+    shouldCompleteFilledRecoverySell: ({ strategyId } = {}) =>
+      strategyId === undefined || strategyId === "CG_coinGrabber",
+    ensureStrategyRecoverySellState: ({ state: strategyState } = {}) => {
+      strategyState.completedRecoverySellSymbols ??= new Set()
+      strategyState.completedRecoverySellOrdersBySymbol ??= new Map()
+      strategyState.replacementIntents ??= new Set()
+      strategyState.sellExecutionTotals ??= new Map()
+      strategyState.trailingBuy ??= new Map()
+    },
     validateCancellationScope: validateLegacyPositionReducerRecoverySellCancellationScope,
     getOwnedActiveOrders: ({ state: queryState, marketId: requestedMarketId }) => {
       assert.equal(queryState, state)
@@ -378,6 +391,9 @@ function createUnknownRecoverySellerRuntimeFixture({
   const { workflow, context, state, calls } = createHarness({
     order: unknownOrder,
     expectedMarketId: market.id,
+    allowUnknownOrderReconciliation: ({ strategyId } = {}) =>
+      strategyId === "CG_coinGrabber" ||
+      canReconcileLegacyPositionReducerUnknownSell({ strategyId }),
   })
   state.registry = registry
   state.reconciledTerminalOrderClientIds = new Set()
