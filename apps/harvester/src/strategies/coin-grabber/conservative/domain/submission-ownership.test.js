@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { validateConservativeSubmissionOwnership } from "./submission-ownership.js"
+import { ConservativeSubmissionOwnershipError, validateConservativeSubmissionOwnership } from "./submission-ownership.js"
 
 test("accepts Conservative BUY and SELL purposes with Position ownership only", () => {
   for (const [purpose, side] of [["CONSERVATIVE_BUY", "BUY"], ["CONSERVATIVE_SELL", "SELL"], ["RECOVERY_SELL", "SELL"]]) {
@@ -33,7 +33,9 @@ test("rejects non-Conservative ownership, LPR cycle identity, or mismatched orde
       purpose: "RECOVERY_SELL",
       cycleId: "cycle-1",
     },
-  }), /cycleId/)
+  }), (error) => error instanceof ConservativeSubmissionOwnershipError &&
+    error.name === "ConservativeSubmissionOwnershipError" &&
+    error.code === "HARVESTER_CG_SUBMISSION_CYCLE_ID_FORBIDDEN")
   assert.throws(() => validateConservativeSubmissionOwnership({
     order: { side: "SELL" },
     purpose: "RECOVERY_SELL",
@@ -42,7 +44,9 @@ test("rejects non-Conservative ownership, LPR cycle identity, or mismatched orde
       positionId: "position-1",
       purpose: "RECOVERY_SELL",
     },
-  }), /strategyId must be CG_coinGrabber/)
+  }), (error) => error instanceof ConservativeSubmissionOwnershipError &&
+    error.code === "HARVESTER_CG_SUBMISSION_STRATEGY_MISMATCH" &&
+    error.context.receivedStrategyId === StrategyId.LEGACY_POSITION_REDUCER)
   assert.throws(() => validateConservativeSubmissionOwnership({
     order: { side: "BUY" },
     purpose: "RECOVERY_SELL",
@@ -51,5 +55,7 @@ test("rejects non-Conservative ownership, LPR cycle identity, or mismatched orde
       positionId: "position-1",
       purpose: "RECOVERY_SELL",
     },
-  }), /order side/)
+  }), (error) => error instanceof ConservativeSubmissionOwnershipError &&
+    error.code === "HARVESTER_CG_SUBMISSION_SIDE_MISMATCH" &&
+    error.context.expectedSide === "SELL" && error.context.receivedSide === "BUY")
 })
