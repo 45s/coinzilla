@@ -27,7 +27,7 @@ export function validateLegacyPositionReducerStopRaised({ producer, reason }) {
   }
   if (producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&
       reason !== LEGACY_POSITION_REDUCER_STOP_REASON) {
-    throw new TypeError("LPR STOP producer may emit only its canonical Legacy Position Reducer blocker reason")
+    throw new TypeError("LPR STOP producer may emit only its canonical blocker reason for the Legacy Position Reducer strategy")
   }
   if (producer === "USER_DATA_EVENT_HANDLER" &&
       [LEGACY_POSITION_REDUCER_STOP_REASON, LEGACY_LPR_STOP_REASON].includes(reason)) {
