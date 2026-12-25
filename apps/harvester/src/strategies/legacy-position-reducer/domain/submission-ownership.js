@@ -79,8 +79,14 @@ export function validateLegacyPositionReducerSubmissionOwnership({
 } = {}) {
   assertOwnershipObject({ ownership })
   assertOwnershipStrategy({ ownership })
-  assertOwnershipPurpose({ ownership, purpose })
-  assertOwnershipSide({ order, purpose })
+  assertOwnershipPurpose({
+    ownership,
+    purpose,
+  })
+  assertOwnershipSide({
+    order,
+    purpose,
+  })
 
   return Object.freeze({
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
