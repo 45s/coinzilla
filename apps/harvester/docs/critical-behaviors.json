@@ -534,6 +534,16 @@
           "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
           "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.test.js",
+          "name": "creates cause-free Conservative lifecycle errors and rejects invalid diagnostic data",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/errors/strategy-decision-execution-error.test.js",
+          "name": "supports cause-free strategy decision errors and rejects invalid diagnostic data",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1473,6 +1483,11 @@
           "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.test.js",
           "name": "preserves Conservative strategy error identity, context, and cause",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.test.js",
+          "name": "creates cause-free Conservative errors and rejects invalid diagnostic data",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -2046,6 +2061,11 @@
           "path": "src/infrastructure/operational-state/operational-state-integrity-error.test.js",
           "name": "preserves typed Operational State integrity details and original cause",
           "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/operational-state/operational-state-integrity-error.test.js",
+          "name": "creates cause-free integrity errors and validates their diagnostic contract",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -2811,6 +2831,11 @@
           "path": "src/use-cases/errors/account-blocker-resolution-error.test.js",
           "name": "preserves account blocker resolution error identity, context, and cause",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/errors/account-blocker-resolution-error.test.js",
+          "name": "supports cause-free account blocker errors and rejects invalid diagnostic data",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -4540,6 +4565,11 @@
           "path": "src/strategies/coin-grabber/aggressive/domain/strategy-error.test.js",
           "name": "preserves Aggressive strategy error identity, context, and cause",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy-error.test.js",
+          "name": "creates cause-free Aggressive errors and rejects invalid diagnostic data",
+          "kind": "failure"
         }
       ],
       "invariants": [
