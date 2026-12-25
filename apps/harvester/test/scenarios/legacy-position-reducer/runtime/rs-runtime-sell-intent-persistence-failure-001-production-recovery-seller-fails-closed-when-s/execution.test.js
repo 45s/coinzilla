@@ -15,7 +15,7 @@ test("RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical prod
     `The real production runtime must satisfy the canonical scenario outcome: ${JSON.stringify(result.output?.assertions)}`,
   )
   assert.equal(result.output.businessState.submissionIntentFailureClass, "PERSISTENCE",
-    "A TypeError returned by the store append must remain a persistence failure.")
+    "A typed storage error returned by the store append must remain a persistence failure.")
   assert.equal(result.output.businessState.submissionIntentRetrySafe, true,
     "The injected append failure is transient and explicitly retry-safe; LPR must still STOP rather than auto-retry an uncommitted intent.")
   assert.equal(result.output.businessState.submissionIntentAppendAttemptCount, 1,
