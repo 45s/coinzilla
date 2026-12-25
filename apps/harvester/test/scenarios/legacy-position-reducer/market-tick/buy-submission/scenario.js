@@ -7,7 +7,7 @@ export const legacyPositionReducerGraphMarketTickScenario = defineScenario({
   nextScenarioId: "RS-RUNTIME-GRAPH-003",
   nextScenarioIds: ["RS-RUNTIME-GRAPH-004"],
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -136,7 +136,7 @@ export const legacyPositionReducerGraphMarketTickScenario = defineScenario({
       {
         id: "buy-order-submitted",
         kind: "CHECKPOINT",
-        label: "Production RS BUY submitted",
+        label: "Production LPR BUY submitted",
       },
       {
         id: "no-duplicate-buy",
