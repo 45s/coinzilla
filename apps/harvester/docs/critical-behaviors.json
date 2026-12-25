@@ -222,6 +222,11 @@
           "kind": "integration"
         },
         {
+          "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+          "name": "HSR explicitly selects every required LPR, Conservative and Aggressive production scenario",
+          "kind": "integration"
+        },
+        {
           "path": "test/scenarios/legacy-position-reducer/unknown-sell-outcomes/rs-007-001-unknown-sell-submission-preserves-identity-and-blocks-blind-retry/execution.test.js",
           "name": "RS-007-001 executes unknown SELL outcome and no-blind-retry behavior through HSR",
           "kind": "integration"
