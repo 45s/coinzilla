@@ -308,7 +308,13 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
       registered,
     })
     state.deferredEvaluations.add(order.market.symbol)
-    const persistenceError = publicationResult.publicationError ??
+    const publicationError = publicationResult.publicationError ??
+      (registered || recoverySell
+        ? getSubmissionEvidencePublicationError({
+          publication: publicationResult.publication,
+        })
+        : undefined)
+    const persistenceError = publicationError ??
       (recoverySell
         ? await persistRecoverySellDeferralEvidence({
           eventPublisher,
@@ -322,7 +328,9 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
     })
     let pauseReason = reason
     if (!intentError && persistenceError) {
-      pauseReason = "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED"
+      pauseReason = recoverySell
+        ? "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED"
+        : "SUBMISSION_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED"
     }
     await pauseDeferredSubmission({
       pause,
