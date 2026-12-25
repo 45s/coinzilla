@@ -221,3 +221,6 @@ export const legacyPositionReducerGraphBuyPartiallyFilledAgainScenario = defineS
     ],
   },
 })
+
+// Compatibility export for historical scenario references; the canonical strategy is LPR.
+export const recoverySellerGraphBuyPartiallyFilledAgainScenario = legacyPositionReducerGraphBuyPartiallyFilledAgainScenario
