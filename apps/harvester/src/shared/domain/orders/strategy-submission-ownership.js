@@ -9,8 +9,8 @@ export class StrategySubmissionOwnershipError extends SystemCustomError {
   }
 }
 
-function ownershipError(code, message, context = {}) {
-  return new StrategySubmissionOwnershipError({ code, message, context })
+function ownershipError(code, message, context = {}, cause) {
+  return new StrategySubmissionOwnershipError({ code, message, context, cause })
 }
 
 function requireOrderIdentity({ order, ownership } = {}) {
