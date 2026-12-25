@@ -239,7 +239,7 @@ nodeTest("rejects LPR ownership on a Conservative recovery SELL before registrat
       positionId: "lpr-position-1",
       purpose: "RECOVERY_SELL",
     },
-  }), /strategyId must be COIN_GRABBER/)
+  }), /strategyId must be CG_coinGrabber/)
 
   assert.equal(intentCalls, 0, "A cross-strategy ownership mismatch must fail before durable intent persistence.")
   assert.equal(state.registry.getOrder({ clientOrderId: order.clientOrderId }), undefined)
