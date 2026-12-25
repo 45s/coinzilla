@@ -177,7 +177,9 @@ export function createExpectedSellDecisionStopResult(explanation) {
   const decision = Object.freeze({
     outcome: "BLOCK",
     reasonCode: "UNEXPECTED_OR_UNMODELED_CONDITION",
-    explanation,
+    explanation: typeof explanation === "string" && explanation.startsWith("REASON: ")
+      ? explanation
+      : `REASON: ${explanation}`,
     blocksNewTradingActions: true,
     reconciliationRequired: true,
     operatorReviewRequired: true,
