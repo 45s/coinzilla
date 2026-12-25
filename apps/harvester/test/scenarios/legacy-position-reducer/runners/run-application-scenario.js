@@ -40,3 +40,6 @@ export async function runLegacyPositionReducerApplicationScenario({ scenario, ha
   })
 }
 
+
+// Compatibility export for historical scenario-runner integrations; it resolves to the canonical LPR runner.
+export const runRecoverySellerApplicationScenario = runLegacyPositionReducerApplicationScenario
