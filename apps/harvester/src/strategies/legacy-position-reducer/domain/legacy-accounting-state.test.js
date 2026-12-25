@@ -3,7 +3,10 @@ import assert from "node:assert/strict"
 import { Asset, Balance, Market, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { createLegacyPosition } from "./legacy-position.js"
-import { LegacyPositionReducerAccountingError, LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES } from "./accounting-error.js"
+import {
+  LegacyPositionReducerAccountingError,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
+} from "./accounting-error.js"
 import {
   createAdditionalTrackedBaseQuantity,
   createAdditionalTrackedQuoteCashFlow,
