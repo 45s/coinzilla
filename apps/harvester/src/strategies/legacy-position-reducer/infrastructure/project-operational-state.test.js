@@ -86,7 +86,7 @@ function createFillRecord({ intent, overrides = {} } = {}) {
   }
 }
 
-function createReconciledSellRecord({ intent, overrides = {} } = {})
+function createReconciledSellRecord({ intent, overrides = {} } = {}) {
   return {
     factType: "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
     factId: "reconciled-fact-1",
@@ -132,7 +132,7 @@ test("projects canonical LPR intents, outcomes, cancellations, fills and immutab
       status: "CANCELED",
     },
   }), true)
-  assert.equal(harness.project(createFillRecord(intent)), true)
+  assert.equal(harness.project(createFillRecord({ intent })), true)
 
   const projection = harness.projector.createProjection({ strategyState: harness.strategyState })
   assert.equal(projection.legacyPositionReducerLifecycle.candidateOnly, true)
@@ -198,7 +198,7 @@ test("requires an acknowledged broker identity and unique canonical fill identit
   const harness = createHarness()
   const intent = createIntentData()
   harness.project(createIntentRecord())
-  harness.project(createOutcomeRecord(intent, { status: "OPEN" }))
+  harness.project(createOutcomeRecord({ intent, overrides: { status: "OPEN" } }))
   assert.throws(
     () => harness.project(createFillRecord({ intent, overrides: { brokerOrderId: "other-broker" } })),
     /no matching acknowledged broker order ownership/,
@@ -232,10 +232,10 @@ test("accepts a zero-fill terminal LPR SELL reconciliation without inventing fil
   const fact = createReconciledSellRecord({
     intent,
     overrides: {
-    terminalStatus: "CANCELED",
-    appliedFillIds: [],
-    accountingApplied: false,
-    eligible: false,
+      terminalStatus: "CANCELED",
+      appliedFillIds: [],
+      accountingApplied: false,
+      eligible: false,
     },
   })
   assert.equal(harness.project(fact), true)
@@ -257,7 +257,7 @@ test("rejects mixed-SELL reconciliation with mismatched intent, order, accountin
     const harness = createHarness()
     const intent = createIntentData()
     harness.project(createIntentRecord())
-    harness.project(createOutcomeRecord(intent, { status: "FILLED" }))
+    harness.project(createOutcomeRecord({ intent, overrides: { status: "FILLED" } }))
     harness.project(createFillRecord(intent))
     assert.throws(
       () => harness.project(createReconciledSellRecord({ intent, overrides: changes })),
