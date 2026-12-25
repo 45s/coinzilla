@@ -1785,8 +1785,8 @@ test("explains successful actions and no-action decisions with their actual elig
     }],
   })
   assert.match(waitingDecision.reason, /active owned BUY order/i,
+    "A no-action decision must identify the active BUY that prevents duplication.")
   for (const decision of [buyDecision, sellDecision, waitingDecision]) {
     assert.match(decision.reason, /^REASON: /)
   }
-    "A no-action decision must identify the active BUY that prevents duplication.")
 })
