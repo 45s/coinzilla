@@ -97,7 +97,7 @@ function createLifecycle({ state = createState(), publishDurableIntent, pause, e
     pause: pause ?? (async () => undefined),
     eventPublisher: eventPublisher ?? {
       publish: async () => ({ ok: true }),
-      flushWrites: async () => ({ ok: true, data: { durable: true } }),
+      flushWrites: async () => ({ ok: true, durable: true }),
     },
     reconcileFilledAcknowledgement: async () => ({
       ok: true,
@@ -227,7 +227,7 @@ nodeTest("rejects a registered Conservative recovery SELL after deterministic in
         events.push(args)
         return { ok: true }
       },
-      flushWrites: async () => ({ ok: true, data: { durable: true } }),
+      flushWrites: async () => ({ ok: true, durable: true }),
     },
   })
   const order = createPendingSellOrder()
