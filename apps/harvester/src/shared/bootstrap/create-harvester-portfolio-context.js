@@ -88,16 +88,12 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
 }
 
-function configureLegacyPositionReducerDiagnosticLogger({
-  startup,
-  strategyMetadataById,
-} = {}) {
+function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
   const promoteLprSellOrderTraceToWarn = startup.env?.DEBUG_LPR_SELL_ORDER === "enabled"
   startup.promoteLprSellOrderTraceToWarn = promoteLprSellOrderTraceToWarn
   const strategyLogger = createStrategyLogger({
     logger: startup.logger,
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    strategyMetadataById,
   })
   startup.legacyPositionReducerLogger = createLprOrderTraceLogger({
     logger: strategyLogger,
@@ -110,14 +106,8 @@ function configureLegacyPositionReducerDiagnosticLogger({
   })
 }
 
-export function createHarvesterPortfolioContext({
-  startup,
-  strategyMetadataById,
-} = {}) {
-  configureLegacyPositionReducerDiagnosticLogger({
-    startup,
-    strategyMetadataById,
-  })
+export function createHarvesterPortfolioContext({ startup } = {}) {
+  configureLegacyPositionReducerDiagnosticLogger({ startup })
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
@@ -149,7 +139,6 @@ export function createHarvesterPortfolioContext({
       logger: createStrategyLogger({
         logger: startup.logger,
         strategyId: StrategyId.COIN_GRABBER,
-        strategyMetadataById,
       }),
       createPortfolioCapabilities: createStrategyPortfolioCapabilitiesFactory({ startup }),
       onCommissionAsset: startup.onCommissionAsset,

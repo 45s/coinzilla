@@ -35,3 +35,12 @@ test("shared strategy identity rejects missing or invalid identifiers", () => {
     assert.equal(isLegacyPositionReducerStrategyId(strategyId), false)
   }
 })
+
+test("recognizes canonical and historical aliases but rejects unknown strategy identities", () => {
+  assert.equal(isKnownStrategyId({ strategyId: StrategyId.COIN_GRABBER }), true)
+  assert.equal(isKnownStrategyId({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE }), true)
+  assert.equal(isKnownStrategyId({ strategyId: StrategyId.LEGACY_POSITION_REDUCER }), true)
+  assert.equal(isKnownStrategyId({ strategyId: "RS_recoverySeller" }), true)
+  assert.equal(isKnownStrategyId({ strategyId: "UNKNOWN_STRATEGY" }), false)
+  assert.equal(isKnownStrategyId({ strategyId: " " }), false)
+})

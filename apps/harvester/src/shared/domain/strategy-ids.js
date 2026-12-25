@@ -43,3 +43,13 @@ export function isLegacyPositionReducerStrategyId(strategyId) {
   }
   return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
 }
+
+/** Return whether an identity resolves to a currently registered strategy. */
+export function isKnownStrategyId({ strategyId } = {}) {
+  try {
+    const canonicalStrategyId = normalizeStrategyId({ strategyId })
+    return Object.values(StrategyId).includes(canonicalStrategyId)
+  } catch {
+    return false
+  }
+}

@@ -1,6 +1,5 @@
 import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
-import { createHarvesterPortfolioContext as createHarvesterPortfolioContextUseCase } from "../shared/bootstrap/create-harvester-portfolio-context.js"
-import { strategyMetadataById } from "./strategy-metadata.js"
+import { createHarvesterPortfolioContext } from "../shared/bootstrap/create-harvester-portfolio-context.js"
 import {
   connectHarvesterRuntimeBroker,
   createHarvesterReadinessInputs,
@@ -18,12 +17,7 @@ import { reportHarvesterStartupFailure } from "./start-harvester/service-startup
 import { createHarvesterMarketDataLifecycle } from "./start-harvester/market-data-lifecycle.js"
 import { createHarvesterRuntimeStop, startHarvesterServices } from "./start-harvester/shutdown-lifecycle.js"
 export { createHarvesterStartupContext, prepareHarvesterStartupState }
-export function createHarvesterPortfolioContext({ startup } = {}) {
-  return createHarvesterPortfolioContextUseCase({
-    startup,
-    strategyMetadataById,
-  })
-}
+export { createHarvesterPortfolioContext }
 import { createCandleHistoryService } from "../use-cases/create-candle-history-service.js"
 import { createHarvesterCandleHistoryService, getHarvesterOperatorRuntimeSnapshot } from "./harvester-runtime-setup.js"
 import { createHarvesterRuntimeResult } from "./runtime/create-harvester-runtime-result.js"
