@@ -517,17 +517,76 @@ marketMetadata })
 
 
 const SUBMISSION_GATE_DEFERRALS = [
-    { reason: "MARKET_PAUSED", explanation: "REASON: BUY submission blocked because the market safety pause is active.", details: { symbol: "DOGEUSDT" } },
-    { reason: "OPERATOR_MARKET_PAUSED", explanation: "REASON: BUY submission blocked because the operator paused this market.", details: { symbol: "DOGEUSDT" } },
-    { reason: "UNOWNED_OPEN_ORDERS_PRESENT", explanation: "REASON: Submission blocked because open orders cannot be safely attributed to this strategy.", details: { symbol: "DOGEUSDT" } },
-    { reason: "TRADING_DISABLED", explanation: "REASON: BUY submission blocked because trading is disabled for this market.", details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_PRICE_UNAVAILABLE", explanation: "REASON: BUY submission blocked because no current market price is available.", details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_PRICE_STALE", explanation: "REASON: BUY submission blocked because the market price timestamp failed the freshness predicate.", details: { symbol: "DOGEUSDT", priceTimestamp: 10 } },
-    { reason: "VOLATILITY_DATA_UNAVAILABLE", explanation: "REASON: BUY submission blocked because volatility protection data is not ready.", details: { symbol: "DOGEUSDT", protectionMode: "PROTECTED" } },
-    { reason: "VOLATILITY_PROTECTION_ACTIVE", explanation: "REASON: BUY submission blocked because volatility protection is active and the configured protection threshold is met.", details: { symbol: "DOGEUSDT", volatilityRatio: "2" } },
-    { reason: "MARKET_BOOK_UNAVAILABLE", explanation: "REASON: Post-only BUY submission blocked because no market book is available to verify price safety.", details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_BOOK_STALE", explanation: "REASON: Post-only BUY submission blocked because the market book timestamp failed the freshness predicate.", details: { symbol: "DOGEUSDT", bookTimestamp: 20 } },
-    { reason: "POST_ONLY_WOULD_CROSS", explanation: "REASON: Post-only BUY submission blocked because its limit price would cross the best ask.", details: { symbol: "DOGEUSDT", bestAskPrice: "0.101" } },
+  {
+    reason: "MARKET_PAUSED",
+    explanation: "REASON: BUY submission blocked because the market safety pause is active.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "OPERATOR_MARKET_PAUSED",
+    explanation: "REASON: BUY submission blocked because the operator paused this market.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "UNOWNED_OPEN_ORDERS_PRESENT",
+    explanation: "REASON: Submission blocked because open orders cannot be safely attributed to this strategy.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "TRADING_DISABLED",
+    explanation: "REASON: BUY submission blocked because trading is disabled for this market.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "MARKET_PRICE_UNAVAILABLE",
+    explanation: "REASON: BUY submission blocked because no current market price is available.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "MARKET_PRICE_STALE",
+    explanation: "REASON: BUY submission blocked because the market price timestamp failed the freshness predicate.",
+    details: {
+      symbol: "DOGEUSDT",
+      priceTimestamp: 10,
+    },
+  },
+  {
+    reason: "VOLATILITY_DATA_UNAVAILABLE",
+    explanation: "REASON: BUY submission blocked because volatility protection data is not ready.",
+    details: {
+      symbol: "DOGEUSDT",
+      protectionMode: "PROTECTED",
+    },
+  },
+  {
+    reason: "VOLATILITY_PROTECTION_ACTIVE",
+    explanation: "REASON: BUY submission blocked because volatility protection is active and the configured protection threshold is met.",
+    details: {
+      symbol: "DOGEUSDT",
+      volatilityRatio: "2",
+    },
+  },
+  {
+    reason: "MARKET_BOOK_UNAVAILABLE",
+    explanation: "REASON: Post-only BUY submission blocked because no market book is available to verify price safety.",
+    details: { symbol: "DOGEUSDT" },
+  },
+  {
+    reason: "MARKET_BOOK_STALE",
+    explanation: "REASON: Post-only BUY submission blocked because the market book timestamp failed the freshness predicate.",
+    details: {
+      symbol: "DOGEUSDT",
+      bookTimestamp: 20,
+    },
+  },
+  {
+    reason: "POST_ONLY_WOULD_CROSS",
+    explanation: "REASON: Post-only BUY submission blocked because its limit price would cross the best ask.",
+    details: {
+      symbol: "DOGEUSDT",
+      bestAskPrice: "0.101",
+    },
+  },
 ]
 
 test("preserves every stable submission-gate reason and its details without broker I/O", async () => {
