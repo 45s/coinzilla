@@ -1,8 +1,8 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
-export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
+export const legacyPositionReducerGraphBuyPartiallyFilledScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-004",
-  family: "RS-RUNTIME",
+  family: "LPR-RUNTIME",
   name: "RS BUY partially filled",
   priority: "P0",
   authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
@@ -129,7 +129,7 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/initial-buy-partially-filled/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open",
+    title: "LPR-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open",
   },
   status: "PARTIAL",
   evidence: null,
