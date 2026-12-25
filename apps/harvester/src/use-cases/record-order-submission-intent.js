@@ -1,6 +1,6 @@
 import { toResult } from "@coinzilla/utils"
 
-function validateSubmissionIntent({ order, purpose, ownership } = {}) {
+function validateSubmissionIntent({ order, purpose, ownership, validateStrategySubmissionOwnership } = {}) {
   if (!order || typeof order !== "object" || Array.isArray(order)) {
     throw new TypeError("Order submission intent requires a canonical order.")
   }
