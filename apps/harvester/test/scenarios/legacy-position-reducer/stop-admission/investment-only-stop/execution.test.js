@@ -2,11 +2,11 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
-import { recoverySellerStopAdmissionScenario as scenario } from "./scenario.js"
+import { legacyPositionReducerStopAdmissionScenario as scenario } from "./scenario.js"
 
 test("RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL", async () => {
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 
