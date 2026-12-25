@@ -215,11 +215,8 @@ function publishDeferredOrderEvidence({ eventPublisher, order, purpose, register
         : {}),
     })
     return { publication }
-  } catch (error) {
-    if (!recoverySell) {
-      throw error
-    }
-    return { publicationError: error }
+  } catch (publicationError) {
+    return { publicationError }
   }
 }
 
@@ -239,18 +236,6 @@ function isDurableSubmissionIntentDeferral(reason) {
     reason === "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN"
 }
 
-async function persistDeferredSubmissionEvidence({ eventPublisher, publicationResult } = {}) {
-  if (publicationResult.publicationError) {
-    return publicationResult.publicationError
-  }
-  if (!publicationResult.publication) {
-    return undefined
-  }
-  return persistSubmissionEvidence({
-    eventPublisher,
-    publication: publicationResult.publication,
-  })
-}
 
 function resolveDeferredSubmissionIntentError({ reason, error, errors } = {}) {
   if (!isDurableSubmissionIntentDeferral(reason)) {
@@ -275,8 +260,8 @@ async function pauseDeferredSubmission({ pause, order, reason, explanation, erro
 function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) {
   return async ({ order, registered, purpose, reason, explanation, errors, error } = {}) => {
     const recoverySell = order.side === "SELL" && purpose === "RECOVERY_SELL"
-    const publicationResult = registered || recoverySell
-      ? publishDeferredOrderEvidence({
+    if (registered || recoverySell) {
+      publishDeferredOrderEvidence({
         eventPublisher,
         order,
         purpose,
@@ -285,17 +270,13 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
         recoverySell,
         explanation,
       })
-      : {}
+    }
     removeDeferredPendingOrder({
       state,
       order,
       registered,
     })
     state.deferredEvaluations.add(order.market.symbol)
-    const persistenceError = await persistDeferredSubmissionEvidence({
-      eventPublisher,
-      publicationResult,
-    })
     const intentError = resolveDeferredSubmissionIntentError({
       reason,
       error,
@@ -306,11 +287,8 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
       order,
       reason,
       explanation,
-      error: intentError ?? persistenceError,
+      error: intentError,
     })
-    if (persistenceError) {
-      throw persistenceError
-    }
   }
 }
 
