@@ -72,9 +72,9 @@ test("records the canonical immutable order intent and requires a durable append
     purpose: "RECOVERY_BUY",
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-1",
+      positionId: "lpr-position-1",
       purpose: "RECOVERY_BUY",
-      cycleId: "rs-cycle-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
@@ -98,8 +98,8 @@ test("records the canonical immutable order intent and requires a durable append
     quantity: "100",
     purpose: "RECOVERY_BUY",
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    positionId: "rs-position-1",
-    cycleId: "rs-cycle-1",
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
   }, "The fact must preserve canonical market/order identities, exact decimal strings, and strategy purpose.")
 })
 
@@ -367,9 +367,9 @@ test("persists a Recovery Seller recovery SELL intent with its independent Posit
   })
   const ownership = {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    positionId: "rs-position-1",
+    positionId: "lpr-position-1",
     purpose: "RECOVERY_SELL",
-    cycleId: "rs-cycle-1",
+    cycleId: "lpr-cycle-1",
   }
 
   const result = await recordIntent({
