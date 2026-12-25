@@ -16,6 +16,9 @@ on:
     paths:
       - "apps/harvester/src/infrastructure/process-lock/**"
       - "apps/harvester/src/index.js"
+      - "apps/harvester/scripts/manage-process-locks.js"
+      - "apps/harvester/scripts/manage-process-locks.test.js"
+      - "apps/harvester/package.json"
       - ".github/workflows/harvester-process-lock.yml"
   workflow_dispatch:
 
