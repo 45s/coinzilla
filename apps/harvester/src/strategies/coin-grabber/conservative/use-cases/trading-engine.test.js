@@ -6462,6 +6462,7 @@ test("defers submission when the market price becomes stale during pending-order
         isFresh = false
         staleAfterFirstPending = false
       }
+      return { ok: true }
     },
   }
   const {
@@ -6626,6 +6627,7 @@ test("rechecks book freshness after PENDING registration before broker I/O", asy
         fresh = false
         staleOnce = false
       }
+      return { ok: true }
     } },
   })
   const result = await engine.processMarketPrice({
