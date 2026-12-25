@@ -15,7 +15,7 @@ function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
           left: plan.quantity,
           right: "0",
         }) <= 0) {
-      throw new Error("GC grid SELL plan requires a positive price, quantity and originating BUY Fill ID")
+      throw new Error("REASON: Aggressive grid SELL plan requires a positive price, quantity and originating BUY Fill ID; no SELL can be submitted without the source inventory identity.")
     }
     const clientOrderId = randomUUID().replaceAll("-", "")
     return {
@@ -78,7 +78,7 @@ async function submitAggressiveGridSellOrderIntents({
       return result
     }
     return toResult({
-      error: new Error("GC grid SELL submission returned an invalid result."),
+      error: new Error("REASON: Aggressive grid SELL submission returned an invalid result; no duplicate SELL may be submitted until the submission boundary is reconciled."),
     })
   } catch (error) {
     return toResult({ error })
@@ -157,7 +157,7 @@ export async function submitAggressiveGridSellPlans({
   }
   if (typeof dependencies.submit !== "function") {
     return toResult({
-      error: new Error("GC grid SELL execution dependencies are unavailable."),
+      error: new Error("REASON: Aggressive grid SELL execution dependencies are unavailable; no order was submitted."),
     })
   }
   let intents
