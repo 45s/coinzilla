@@ -27,7 +27,7 @@ async function reconcileAggressiveTerminalOrder({
       pause,
       order,
       reason,
-      error: new Error("Aggressive grid terminal reconciliation capability is unavailable"),
+      error: new Error("REASON: Aggressive grid terminal reconciliation capability is unavailable"),
     })
   }
   const result = await reconcile({
@@ -58,14 +58,14 @@ async function applyAggressiveExecutionFill({
 } = {}) {
   if (typeof updateAggressiveTradingAccounting !== "function") {
     return toResult({
-      error: new Error("Aggressive accounting workflow is unavailable for an Aggressive-owned fill"),
+      error: new Error("REASON: Aggressive accounting workflow is unavailable for an Aggressive-owned fill"),
     })
   }
   let allocations = []
   if (fill.side === "SELL") {
     if (typeof resolveAggressiveSellFillAllocations !== "function") {
       return toResult({
-        error: new Error("Aggressive SELL accounting requires the strategy allocation capability"),
+        error: new Error("REASON: Aggressive SELL accounting requires the strategy allocation capability"),
       })
     }
     try {
@@ -117,6 +117,7 @@ export function createAggressiveOrderEventAdapter({
         side: "BUY",
         purpose: "GRID_BUY",
         reason: "AGGRESSIVE_GRID_BUY_TERMINAL_RECONCILIATION_FAILED",
+        explanation: `REASON: Aggressive grid BUY terminal reconciliation failed; broker order ownership and fill history must be reconciled before further execution. Detail: ${error.message}`,
       })
       if (buyResult !== undefined) {
         return buyResult
@@ -127,6 +128,7 @@ export function createAggressiveOrderEventAdapter({
         side: "SELL",
         purpose: "GRID_SELL",
         reason: "AGGRESSIVE_GRID_SELL_TERMINAL_RECONCILIATION_FAILED",
+        explanation: `REASON: Aggressive grid SELL terminal reconciliation failed; originating BUY inventory and broker fill history must be reconciled before further execution. Detail: ${error.message}`,
       })
     },
   })
