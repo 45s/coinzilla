@@ -23,20 +23,31 @@ test("accepts Conservative BUY and SELL purposes with Position ownership only", 
   }
 })
 
-test("rejects Conservative ownership with LPR cycle identity or mismatched order side", () => {
+test("rejects non-Conservative ownership, LPR cycle identity, or mismatched order side", () => {
   assert.throws(() => validateConservativeSubmissionOwnership({
     order: { side: "SELL" },
     purpose: "RECOVERY_SELL",
     ownership: {
+      strategyId: StrategyId.COIN_GRABBER,
       positionId: "position-1",
       purpose: "RECOVERY_SELL",
       cycleId: "cycle-1",
     },
   }), /cycleId/)
   assert.throws(() => validateConservativeSubmissionOwnership({
+    order: { side: "SELL" },
+    purpose: "RECOVERY_SELL",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "position-1",
+      purpose: "RECOVERY_SELL",
+    },
+  }), /strategyId must be COIN_GRABBER/)
+  assert.throws(() => validateConservativeSubmissionOwnership({
     order: { side: "BUY" },
     purpose: "RECOVERY_SELL",
     ownership: {
+      strategyId: StrategyId.COIN_GRABBER,
       positionId: "position-1",
       purpose: "RECOVERY_SELL",
     },
