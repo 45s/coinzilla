@@ -400,7 +400,10 @@ async function pauseConservativeValidationFailure({
 
 function createOrderValidationFailureHandler({ state, pause, eventPublisher, logger } = {}) {
   return async ({ order, error, errors, stage, reasonCode, explanation } = {}) => {
-    const validationError = resolveValidationFailureError({ error, errors })
+    const validationError = resolveValidationFailureError({
+      error,
+      errors,
+    })
     const classification = classifySubmissionFailure({
       order,
       error: validationError,
@@ -417,8 +420,13 @@ function createOrderValidationFailureHandler({ state, pause, eventPublisher, log
     })
     if (removed) {
       await persistConservativeValidationRejection({
-        eventPublisher, order, registeredOrder: removed.registeredOrder, ownership: removed.ownership,
-        validationError, reasonCode, explanation,
+        eventPublisher,
+        order,
+        registeredOrder: removed.registeredOrder,
+        ownership: removed.ownership,
+        validationError,
+        reasonCode,
+        explanation,
       })
     }
     const reason = resolveConservativeValidationReason({
@@ -564,14 +572,20 @@ async function persistConservativeSubmissionFailure({
   outcome,
   submissionError,
 } = {}) {
-  await persistConservativeSubmissionFailure({
+  const failurePublication = await publishSubmissionFailure({
     eventPublisher,
     order,
     ownership,
-    classification,
-    outcome,
-    submissionError,
+    outcome: classification.definiteRejection ? "REJECTED" : outcome,
+    error: submissionError,
   })
+  const persistenceError = await persistSubmissionEvidence({
+    eventPublisher,
+    publication: failurePublication,
+  })
+  if (persistenceError) {
+    throw persistenceError
+  }
 }
 
 async function handleConservativeSubmissionFailure({
@@ -595,20 +609,14 @@ async function handleConservativeSubmissionFailure({
   const ownership = state.registry.getOwnership({
     clientOrderId: order.clientOrderId,
   })
-  const failurePublication = await publishSubmissionFailure({
+  await persistConservativeSubmissionFailure({
     eventPublisher,
     order,
     ownership,
-    outcome: classification.definiteRejection ? "REJECTED" : outcome,
-    error: submissionError,
+    classification,
+    outcome,
+    submissionError,
   })
-  const failurePersistenceError = await persistSubmissionEvidence({
-    eventPublisher,
-    publication: failurePublication,
-  })
-  if (failurePersistenceError) {
-    throw failurePersistenceError
-  }
   if (classification.definiteRejection) {
     handleDefiniteSubmissionRejection({
       state,
