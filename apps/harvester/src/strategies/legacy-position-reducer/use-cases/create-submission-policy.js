@@ -1,8 +1,9 @@
 import { isLegacyPositionReducerStrategyId } from "../../../shared/domain/strategy-ids.js"
 
+import { LegacyPositionReducerTransitionError, LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES } from "../domain/transition-error.js"
 function defer({ symbol, reason, explanation, details = {} } = {}) {
   if (typeof explanation !== "string" || !explanation.startsWith("REASON: ")) {
-    throw new TypeError("LPR submission deferrals require an explanatory REASON")
+    throw new LegacyPositionReducerTransitionError({ message: "LPR submission deferrals require an explanatory REASON", code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_DEFERRAL_EXPLANATION_MISSING, stage: "LPR_SUBMISSION_DEFERRAL", operation: "createLegacyPositionReducerSubmissionPolicy" })
   }
   return {
     allowed: false,
