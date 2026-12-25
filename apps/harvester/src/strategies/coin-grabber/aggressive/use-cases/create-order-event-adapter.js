@@ -57,7 +57,7 @@ async function reconcileAggressiveTerminalOrder({
       order,
       reason,
       error: result?.errors?.[0] ?? new Error("Aggressive grid terminal fill history was not reconciled"),
-    })
+    }).then((failure) => result?.ok === false ? result : failure)
   }
   state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
   return result
