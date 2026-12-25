@@ -13,11 +13,7 @@ import {
   RecoverySellCancellationError,
 } from "../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import {
-  isLegacyPositionReducerStrategyId,
-  normalizeStrategyId,
-  StrategyId,
-} from "../domain/strategy-ids.js"
+import { normalizeStrategyId } from "../domain/strategy-ids.js"
 import { failureResult, withFailure } from "../../use-cases/recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import {
@@ -531,29 +527,22 @@ function hasFullRecoverySellExecution({ order }) {
   }) === 0
 }
 
-function isConservativeRecoverySell({ strategyId } = {}) {
-  return strategyId === undefined ||
-    normalizeStrategyId({ strategyId }) ===
-      normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
-}
-
-function ensureConservativeRecoverySellMarkers(state) {
+function ensureRecoverySellCancellationMarkers(state) {
   state.reconciledTerminalOrderClientIds ??= new Set()
   state.completedOrderTransitions ??= new Set()
-  state.completedRecoverySellSymbols ??= new Set()
-  state.completedRecoverySellOrdersBySymbol ??= new Map()
-  state.replacementIntents ??= new Set()
-  state.sellExecutionTotals ??= new Map()
-  state.trailingBuy ??= new Map()
 }
 
-async function completeFilledOwnedSellCancellation({ context,
+async function completeFilledOwnedSellCancellation({
+  context,
   order,
   symbol,
-  strategyId } = {}) {
-  ensureConservativeRecoverySellMarkers(context.state)
+  strategyId,
+  shouldCompleteFilledRecoverySell,
+  ensureStrategyRecoverySellState,
+} = {}) {
+  ensureRecoverySellCancellationMarkers(context.state)
   context.state.completedOrderTransitions.add(order.clientOrderId)
-  if (!isConservativeRecoverySell({ strategyId })) {
+  if (shouldCompleteFilledRecoverySell?.({ strategyId }) !== true) {
     return toResult({
       data: {
         filled: true,
@@ -562,6 +551,11 @@ async function completeFilledOwnedSellCancellation({ context,
       },
     })
   }
+  ensureStrategyRecoverySellState?.({
+    state: context.state,
+    order,
+    symbol,
+  })
   context.state.completedRecoverySellSymbols.add(symbol)
   context.state.completedRecoverySellOrdersBySymbol.set(symbol, order)
   return finishFilledRecoverySell({
@@ -571,7 +565,7 @@ async function completeFilledOwnedSellCancellation({ context,
   })
 }
 
-async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol, strategyId }) {
+async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol, strategyId, shouldCompleteFilledRecoverySell, ensureStrategyRecoverySellState }) {
   const resolution = await resolveRecoverySellCancellationOrder({
     context,
     order,
@@ -601,7 +595,7 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
   if (!terminalReconciliation?.ok) {
     return terminalReconciliation
   }
-  ensureConservativeRecoverySellMarkers(context.state)
+  ensureRecoverySellCancellationMarkers(context.state)
   context.state.reconciledTerminalOrderClientIds.add(effectiveCanceledOrder.clientOrderId)
   if (effectiveCanceledOrder.status === "FILLED") {
     return completeFilledOwnedSellCancellation({
@@ -609,6 +603,8 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
       order: effectiveCanceledOrder,
       symbol,
       strategyId,
+      shouldCompleteFilledRecoverySell,
+      ensureStrategyRecoverySellState,
     })
   }
   if (hasFullRecoverySellExecution({ order: effectiveCanceledOrder })) {
@@ -890,12 +886,11 @@ function canReconcileUnknownRecoverySell({
   strategyId,
   allowUnknownOrderReconciliation,
 } = {}) {
-  if (isLegacyPositionReducerStrategyId(strategyId)) {
-    return typeof allowUnknownOrderReconciliation === "function" &&
-      allowUnknownOrderReconciliation({
-        strategyId,
-        order,
-      }) === true
+  if (typeof allowUnknownOrderReconciliation === "function") {
+    return allowUnknownOrderReconciliation({
+      strategyId,
+      order,
+    }) === true
   }
   if (typeof strategyId !== "string" ||
       typeof context.broker?.getCanonicalOrder !== "function" ||
@@ -948,7 +943,7 @@ async function resolveRecoverySellOrderBeforeCancellation({
   })
 }
 
-async function cancelOpenRecoverySellOrder({ context, order, symbol, strategyId }) {
+async function cancelOpenRecoverySellOrder({ context, order, symbol, strategyId, shouldCompleteFilledRecoverySell, ensureStrategyRecoverySellState }) {
   const result = await requestRecoverySellCancellation({
     context,
     order,
@@ -963,6 +958,8 @@ async function cancelOpenRecoverySellOrder({ context, order, symbol, strategyId 
     canceledOrder: result.data,
     symbol,
     strategyId,
+    shouldCompleteFilledRecoverySell,
+    ensureStrategyRecoverySellState,
   })
 }
 
@@ -972,6 +969,8 @@ async function processRecoverySellCancellation({
   symbol,
   strategyId,
   allowUnknownOrderReconciliation,
+  shouldCompleteFilledRecoverySell,
+  ensureStrategyRecoverySellState,
 }) {
   const resolution = await resolveRecoverySellOrderBeforeCancellation({
     context,
@@ -985,7 +984,11 @@ async function processRecoverySellCancellation({
   }
   const { order: currentOrder } = resolution.data
   if (currentOrder.status === "PENDING") {
-    if (isConservativeRecoverySell({ strategyId })) {
+    if (shouldCompleteFilledRecoverySell?.({ strategyId }) === true) {
+      ensureStrategyRecoverySellState?.({
+        state: context.state,
+        symbol,
+      })
       context.state.replacementIntents.add(symbol)
     }
     return toResult({
@@ -1002,6 +1005,8 @@ async function processRecoverySellCancellation({
       canceledOrder: currentOrder,
       symbol,
       strategyId,
+      shouldCompleteFilledRecoverySell,
+      ensureStrategyRecoverySellState,
     })
   }
   if (!["OPEN", "PARTIALLY_FILLED"].includes(currentOrder.status)) {
@@ -1024,6 +1029,8 @@ async function processRecoverySellCancellation({
     order: currentOrder,
     symbol,
     strategyId,
+    shouldCompleteFilledRecoverySell,
+    ensureStrategyRecoverySellState,
   })
 }
 
@@ -1278,6 +1285,8 @@ async function cancelRecoverySells({
   reconcileOnly = false,
   allowUnknownOrderReconciliation,
   validateCancellationScope,
+  shouldCompleteFilledRecoverySell,
+  ensureStrategyRecoverySellState,
 }) {
   if (typeof validateCancellationScope === "function") {
     const scopeFailure = await validateCancellationScope({
@@ -1328,9 +1337,17 @@ async function cancelRecoverySells({
  * @param {Function} [options.getOwnedActiveOrders] - Scoped owned-order query.
  * @param {Function} [options.allowUnknownOrderReconciliation] - Strategy-owned UNKNOWN-order resolver.
  * @param {Function} [options.validateCancellationScope] - Strategy-owned cancellation ownership policy.
+ * @param {Function} [options.shouldCompleteFilledRecoverySell] - Owning-strategy policy for completing its Recovery SELL cycle.
+ * @param {Function} [options.ensureStrategyRecoverySellState] - Owning-strategy state initialization capability.
  * @returns {object} Cancellation, canonical-state reconciliation, and terminal-cycle operations.
  */
-export function createRecoverySellCancellationWorkflow({ getOwnedActiveOrders, allowUnknownOrderReconciliation, validateCancellationScope } = {}) {
+export function createRecoverySellCancellationWorkflow({
+  getOwnedActiveOrders,
+  allowUnknownOrderReconciliation,
+  validateCancellationScope,
+  shouldCompleteFilledRecoverySell,
+  ensureStrategyRecoverySellState,
+} = {}) {
   if (typeof getOwnedActiveOrders !== "function") {
     throw new TypeError("Recovery SELL cancellation workflow requires an owned-order query")
   }
@@ -1339,5 +1356,7 @@ export function createRecoverySellCancellationWorkflow({ getOwnedActiveOrders, a
     getOwnedActiveOrders,
     allowUnknownOrderReconciliation,
     validateCancellationScope,
+    shouldCompleteFilledRecoverySell,
+    ensureStrategyRecoverySellState,
   })
 }

@@ -7,6 +7,14 @@ import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-can
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
 import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-workflow.js"
 
+function ensureConservativeRecoverySellState({ state } = {}) {
+  state.completedRecoverySellSymbols ??= new Set()
+  state.completedRecoverySellOrdersBySymbol ??= new Map()
+  state.replacementIntents ??= new Set()
+  state.sellExecutionTotals ??= new Map()
+  state.trailingBuy ??= new Map()
+}
+
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   const workflow = createRecoverySellCancellationWorkflow({
     getOwnedActiveOrders: ({ state, marketId, strategyId }) => {
@@ -23,6 +31,9 @@ function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
     },
     allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation,
     validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
+    shouldCompleteFilledRecoverySell: ({ strategyId } = {}) =>
+      strategyId === undefined || strategyId === StrategyId.COIN_GRABBER,
+    ensureStrategyRecoverySellState: ensureConservativeRecoverySellState,
   })
   return (options = {}) => workflow({
     context: {
