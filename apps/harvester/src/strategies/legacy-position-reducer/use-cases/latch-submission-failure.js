@@ -34,7 +34,7 @@ function createSubmissionFailureExplanation({ reason, outcome, detail } = {}) {
   if (failureReason === "SELL_INTENT_PERSISTENCE_FAILED") {
     return `REASON: LPR SELL intent persistence failed before the sole-SELL reservation was created; broker placement was not attempted. Account STOP is required to block BUY admission until storage is reconciled. Failure: ${detail}`
   }
-  return `REASON: LPR submission outcome ${failureReason} is unresolved; the original order identity remains reserved and account STOP stays active pending reconciliation. Failure: ${detail}`
+  return `REASON: LPR submission outcome (${failureReason}) is unresolved; the original order identity remains reserved and account STOP stays active pending reconciliation. Failure: ${detail}`
 }
 
 function createStopWorkflowUnavailableError({ order, error, reason, outcome } = {}) {
