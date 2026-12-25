@@ -9,7 +9,7 @@ import {
 import { calculateLegacyPositionReducerSellPlan } from "./calculate-sell-plan.js"
 import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
 import { createLegacyPositionReducerLifecycleDecision } from "./lifecycle-decision.js"
-import { LegacyPositionReducerSellPolicyEvaluationError } from "./transition-error.js"
+import { LegacyPositionReducerSellPolicyEvaluationError, LegacyPositionReducerTransitionError, LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES } from "./transition-error.js"
 import {
   assertLegacyPositionReducerStopState,
   createLegacyPositionReducerStopDecision,
@@ -45,12 +45,15 @@ function readFilterAmount({ constraints, type, required = false }) {
   return amount
 }
 
-class LegacyPositionReducerSellPolicyTradingRulesUnavailableError extends TypeError {
+class LegacyPositionReducerSellPolicyTradingRulesUnavailableError extends LegacyPositionReducerTransitionError {
   constructor() {
-    super("Legacy Position Reducer SELL policy requires normalized tradingRules.constraints")
+    super({
+      message: "Legacy Position Reducer SELL policy requires normalized tradingRules.constraints",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_POLICY_TRADING_RULES_UNAVAILABLE,
+      stage: "LPR_SELL_POLICY_EVALUATION",
+      operation: "resolveExchangeFilters",
+    })
     this.name = "LegacyPositionReducerSellPolicyTradingRulesUnavailableError"
-    this.code = "HARVESTER_LPR_SELL_POLICY_TRADING_RULES_UNAVAILABLE"
-    this.operation = "evaluate-sell-decision.resolveExchangeFilters"
   }
 }
 
