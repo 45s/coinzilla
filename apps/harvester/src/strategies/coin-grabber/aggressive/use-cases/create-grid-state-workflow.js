@@ -1,5 +1,6 @@
 import { createAggressiveGridRuntimeState } from "../domain/grid-runtime-state.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 const aggressiveInventoryBasisLedgersBySharedState = new WeakMap()
 const aggressiveGridStatesBySharedState = new WeakMap()
 
@@ -62,7 +63,7 @@ export function createAggressiveGridStateWorkflow({
       const currentState = gridStates.get(marketId) ??
         createAggressiveGridRuntimeState({ gridDepth })
       if (currentState.gridDepth !== gridDepth) {
-        throw new Error("REASON: Aggressive grid state gridDepth cannot change during an active account market state")
+        throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.GRID_DEPTH_CHANGE_DURING_ACTIVE_STATE, message: "REASON: Aggressive grid state gridDepth cannot change during an active account market state" })
       }
       const nextState = transition(currentState)
       if (!nextState || typeof nextState !== "object" ||
