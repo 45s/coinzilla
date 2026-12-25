@@ -6,6 +6,11 @@ import { loadAppConfig } from "../../src/infrastructure/config/load-app-config.j
 import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../src/domain/external-orders-policy.js"
 import { validateAppConfig } from "../../src/infrastructure/config/app-config.js"
+import { createHarvesterStrategyConfigValidators } from "../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
+
+const strategyConfigValidators = createHarvesterStrategyConfigValidators()
+const validateConfig = (config) => validateConfig(config, { strategyConfigValidators })
+const loadConfig = (options = {}) => loadAppConfig({ ...options, strategyConfigValidators })
 import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import { LEGACY_POSITION_REDUCER_CONFIG } from "./legacy-position-reducer.js"
 
@@ -25,7 +30,7 @@ test("configures IGNORE external-order policy explicitly for every LPR market", 
       `${symbol} must explicitly ignore external orders, matching the Conservative market policy.`,
     );
   }
-  const config = await loadAppConfig();
+  const config = await loadConfig();
   for (const [symbol, pair] of Object.entries(config.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs)) {
     assert.equal(
       pair.externalOrdersPolicy,
@@ -63,7 +68,7 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
     "The authorized LINEAUSDT TESTNET market must be active under the enabled LPR strategy.",
   )
 
-  const config = await loadAppConfig()
+  const config = await loadConfig()
   const pair = config.strategies["legacy-position-reducer"].pairs.LINEAUSDT
   assert.equal(pair.pricePrecision, 6, "LINEAUSDT price precision must resolve from its TESTNET tick size.")
   assert.equal(pair.quantityPrecision, 0, "LINEAUSDT quantity precision must resolve from its TESTNET step size.")
@@ -103,14 +108,14 @@ function createEnabledLegacyPositionReducerConfig() {
 
 test("validates explicit LPR legacy authorization and per-market trading configuration", () => {
   const config = createEnabledLegacyPositionReducerConfig()
-  assert.equal(validateAppConfig(config), config)
+  assert.equal(validateConfig(config), config)
 })
 
 test("rejects enabled LPR without a configured market and explicit legacy basis", () => {
   const noPairs = createEnabledLegacyPositionReducerConfig()
   noPairs.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs = {}
   assert.throws(
-    () => validateAppConfig(noPairs),
+    () => validateConfig(noPairs),
     /legacy-position-reducer.*pairs|Legacy Position Reducer.*pair/i,
     "Enabled LPR must not start without an explicitly configured market.",
   )
@@ -118,7 +123,7 @@ test("rejects enabled LPR without a configured market and explicit legacy basis"
   const noLegacyBasis = createEnabledLegacyPositionReducerConfig()
   delete noLegacyBasis.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.legacyPosition
   assert.throws(
-    () => validateAppConfig(noLegacyBasis),
+    () => validateConfig(noLegacyBasis),
     /legacyPosition/i,
     "LPR must not infer legacy ownership or historical cost from wallet balances.",
   )
@@ -128,7 +133,7 @@ test("rejects LPR legacy SELL authorization larger than the declared original qu
   const config = createEnabledLegacyPositionReducerConfig()
   config.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.sellQuantity = 51
   assert.throws(
-    () => validateAppConfig(config),
+    () => validateConfig(config),
     /sellQuantity.*legacy.*quantity/i,
   )
 })

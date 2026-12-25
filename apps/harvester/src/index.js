@@ -13,6 +13,7 @@ import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-e
 import { defaultLogger } from "@coinzilla/utils"
 import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
+import { createHarvesterStrategyConfigValidators } from "./shared/bootstrap/create-harvester-strategy-config-validators.js"
 import { configureHarvesterLogging } from "./infrastructure/logging/configure-harvester-logging.js"
 import { strategyLogMarkers } from "./bootstrap/strategy-metadata.js"
 import { createLedgerConsoleRecordPresentation } from "./ledger/infrastructure/logging/create-ledger-console-presentation.js"

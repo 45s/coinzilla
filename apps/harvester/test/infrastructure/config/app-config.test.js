@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { appConfig } from '../../../config/index.js';
 import { NOTIFICATIONS_TG_PROFILES } from '../../../config/notifications-tg-profiles.js';
 import { validateAppConfig } from '../../../src/infrastructure/config/app-config.js';
+import { createHarvesterStrategyConfigValidators } from '../../../src/shared/bootstrap/create-harvester-strategy-config-validators.js';
+const strategyConfigValidators = createHarvesterStrategyConfigValidators();
+const validateConfig = (config) => validateConfig(config, { strategyConfigValidators });
 const validConfig = structuredClone(appConfig);
 const strategy = (config) => config.strategies.CG_coinGrabber;
 const marketPrecision = {
@@ -39,7 +42,7 @@ for (const [symbol, pair] of Object.entries(validConfig.strategies["legacy-posit
 }
 
 test('accepts nested CG_coinGrabber config and preserves mode toggles', () => {
-  assert.equal(validateAppConfig(validConfig), validConfig);
+  assert.equal(validateConfig(validConfig), validConfig);
   assert.equal(Object.hasOwn(validConfig, 'runtime'), false, 'exchange selection must not be stored in the application config module');
   assert.equal(strategy(validConfig).enabled, true);
   assert.equal(strategy(validConfig).settings.minProfit, undefined);
@@ -62,78 +65,78 @@ test('requires at least 0.01 quote units of minimum profit on every pair', () =>
   for (const minProfit of [0, 0.009, -0.01, NaN, Infinity]) {
     const config = structuredClone(validConfig);
     strategy(config).pairs.LINKUSDT.minProfit = minProfit;
-    assert.throws(() => validateAppConfig(config), /minProfit/);
+    assert.throws(() => validateConfig(config), /minProfit/);
   }
   const boundary = structuredClone(validConfig);
   strategy(boundary).pairs.LINKUSDT.minProfit = 0.01;
-  assert.equal(validateAppConfig(boundary), boundary);
+  assert.equal(validateConfig(boundary), boundary);
 });
 
 test('rejects the removed global minimum-profit setting', () => {
   const config = structuredClone(validConfig);
   strategy(config).settings.minProfit = 0.01;
-  assert.throws(() => validateAppConfig(config), /settings.*minProfit.*configured on each market pair/);
+  assert.throws(() => validateConfig(config), /settings.*minProfit.*configured on each market pair/);
 });
 
 test('rejects enabling the deferred Aggressive mode', () => {
   const config = structuredClone(validConfig);
   strategy(config).settings.aggressive.enabled = true;
-  assert.throws(() => validateAppConfig(config), /settings.*aggressive.*enabled.*Aggressive strategy is deferred/);
+  assert.throws(() => validateConfig(config), /settings.*aggressive.*enabled.*Aggressive strategy is deferred/);
 });
 
 test('requires enabled CG_coinGrabber and Conservative mode', () => {
   const strategyDisabled = structuredClone(validConfig);
   strategy(strategyDisabled).enabled = false;
-  assert.throws(() => validateAppConfig(strategyDisabled), /CG_coinGrabber.*enabled.*must remain enabled/);
+  assert.throws(() => validateConfig(strategyDisabled), /CG_coinGrabber.*enabled.*must remain enabled/);
   const conservativeDisabled = structuredClone(validConfig);
   strategy(conservativeDisabled).settings.conservative.enabled = false;
-  assert.throws(() => validateAppConfig(conservativeDisabled), /settings.*conservative.*enabled.*Conservative must remain enabled/);
+  assert.throws(() => validateConfig(conservativeDisabled), /settings.*conservative.*enabled.*Conservative must remain enabled/);
 });
 
 test('rejects legacy flat settings/pairs and missing strategy-owned objects', () => {
-  assert.throws(() => validateAppConfig({ settings: { minProfit: 0.01 },
+  assert.throws(() => validateConfig({ settings: { minProfit: 0.01 },
 pairs: {} }), /strategies.*expected an object/);
   const noSettings = structuredClone(validConfig); delete strategy(noSettings).settings;
-  assert.throws(() => validateAppConfig(noSettings), /CG_coinGrabber.*settings.*expected an object/);
+  assert.throws(() => validateConfig(noSettings), /CG_coinGrabber.*settings.*expected an object/);
   const noPairs = structuredClone(validConfig); delete strategy(noPairs).pairs;
-  assert.throws(() => validateAppConfig(noPairs), /CG_coinGrabber.*pairs.*expected an object/);
+  assert.throws(() => validateConfig(noPairs), /CG_coinGrabber.*pairs.*expected an object/);
 });
 
 test('rejects priceStepPercent values that make the calculated BUY price invalid', () => {
   for (const priceStepPercent of [100, 100.01, 150]) {
     const config = structuredClone(validConfig);
     strategy(config).pairs.DOGEUSDT.priceStepPercent = priceStepPercent;
-    assert.throws(() => validateAppConfig(config), /priceStepPercent.*less than 100/);
+    assert.throws(() => validateConfig(config), /priceStepPercent.*less than 100/);
   }
   const boundary = structuredClone(validConfig);
   strategy(boundary).pairs.DOGEUSDT.priceStepPercent = 99.999;
-  assert.equal(validateAppConfig(boundary), boundary);
+  assert.equal(validateConfig(boundary), boundary);
 });
 
 test('rejects empty pairs', () => {
   const config = structuredClone(validConfig); strategy(config).pairs = {};
-  assert.throws(() => validateAppConfig(config), /CG_coinGrabber.*pairs.*at least one pair/);
+  assert.throws(() => validateConfig(config), /CG_coinGrabber.*pairs.*at least one pair/);
 });
 
 test('rejects invalid pair enabled flags, amounts, fees, and precision', () => {
   const invalidEnabled = structuredClone(validConfig); strategy(invalidEnabled).pairs.DOGEUSDT.enabled = 'true';
-  assert.throws(() => validateAppConfig(invalidEnabled), /pairs.*DOGEUSDT.*enabled.*expected a boolean/);
+  assert.throws(() => validateConfig(invalidEnabled), /pairs.*DOGEUSDT.*enabled.*expected a boolean/);
   const invalidInvestment = structuredClone(validConfig); strategy(invalidInvestment).pairs.DOGEUSDT.investment = 0;
-  assert.throws(() => validateAppConfig(invalidInvestment), /investment.*greater than 0/);
+  assert.throws(() => validateConfig(invalidInvestment), /investment.*greater than 0/);
   const invalidOrderQuantity = structuredClone(validConfig); strategy(invalidOrderQuantity).pairs.DOGEUSDT.orderQuantity = 0;
-  assert.throws(() => validateAppConfig(invalidOrderQuantity), /orderQuantity.*greater than 0/);
+  assert.throws(() => validateConfig(invalidOrderQuantity), /orderQuantity.*greater than 0/);
   const negativeFee = structuredClone(validConfig); strategy(negativeFee).pairs.DOGEUSDT.makerPercent = -0.01;
-  assert.throws(() => validateAppConfig(negativeFee), /makerPercent/);
+  assert.throws(() => validateConfig(negativeFee), /makerPercent/);
   const makerFeeAtUpperBound = structuredClone(validConfig); strategy(makerFeeAtUpperBound).pairs.DOGEUSDT.makerPercent = 100;
-  assert.throws(() => validateAppConfig(makerFeeAtUpperBound), /makerPercent.*less than 100/);
+  assert.throws(() => validateConfig(makerFeeAtUpperBound), /makerPercent.*less than 100/);
   const takerFeeAtUpperBound = structuredClone(validConfig); strategy(takerFeeAtUpperBound).pairs.DOGEUSDT.takerPercent = 100;
-  assert.throws(() => validateAppConfig(takerFeeAtUpperBound), /takerPercent.*less than 100/);
+  assert.throws(() => validateConfig(takerFeeAtUpperBound), /takerPercent.*less than 100/);
   const highestValidFees = structuredClone(validConfig);
   strategy(highestValidFees).pairs.DOGEUSDT.makerPercent = 99.999;
   strategy(highestValidFees).pairs.DOGEUSDT.takerPercent = 99.999;
-  assert.equal(validateAppConfig(highestValidFees), highestValidFees);
+  assert.equal(validateConfig(highestValidFees), highestValidFees);
   const invalidPrecision = structuredClone(validConfig); strategy(invalidPrecision).pairs.DOGEUSDT.pricePrecision = 1.5;
-  assert.throws(() => validateAppConfig(invalidPrecision), /pricePrecision/);
+  assert.throws(() => validateConfig(invalidPrecision), /pricePrecision/);
 });
 
 
@@ -169,7 +172,7 @@ test("accepts different enabled-market selections without freezing deployment-sp
   }
   pairs[0].enabled = true;
   assert.equal(
-    validateAppConfig(config),
+    validateConfig(config),
     config,
     "A valid configuration with one selected market must not depend on a hard-coded market name.",
   );
@@ -177,7 +180,7 @@ test("accepts different enabled-market selections without freezing deployment-sp
   pairs[0].enabled = false;
   pairs[1].enabled = true;
   assert.equal(
-    validateAppConfig(config),
+    validateConfig(config),
     config,
     "Changing the selected market must remain a configuration edit, not require rewriting a unit-test snapshot.",
   );

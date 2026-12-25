@@ -1,7 +1,8 @@
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { mapConfigValidatedData } from "../../application/events/lifecycle-event-dtos.js"
-import { resolveRuntimeConfig, selectPairsForTradingMode } from "../../infrastructure/config/app-config.js"
+import { resolveRuntimeConfig } from "../../infrastructure/config/app-config.js"
+import { selectConservativePairsForTradingMode } from "../../strategies/coin-grabber/conservative/index.js"
 import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import {
@@ -173,7 +174,7 @@ function resolveEffectivePairs({ strategyConfig, tradingMode, executionSymbols }
   if (executionSymbols === undefined && Object.keys(strategyConfig.pairs ?? {}).length === 0) {
     throw new Error("Conservative trading requires at least one enabled pair")
   }
-  const environmentPairs = selectPairsForTradingMode({
+  const environmentPairs = selectConservativePairsForTradingMode({
     pairs: strategyConfig.pairs,
     tradingMode,
   })
