@@ -1824,14 +1824,17 @@ function createRuntimeScenarioSubmissionFailureReasonFacts({
   const includesValidationFailureDetail = stopReason.includes("must not contain an LPR cycleId") ||
     submissionTraceReasons.some((reason) => reason.includes("must not contain an LPR cycleId"))
   const includesUnknownOutcomeDetail = stopReason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") ||
-    submissionTraceReasons.some((reason) => reason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION"))
+    stopReason.includes("outcome UNKNOWN") ||
+    submissionTraceReasons.some((reason) =>
+      reason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") ||
+      reason.includes("outcome UNKNOWN"))
   return {
     submissionFailureReasonHasHumanReadablePrefix: stopReason.startsWith("REASON: "),
     submissionFailureReasonIncludesFailureDetail: includesPersistenceFailureDetail,
     submissionFailureReasonIncludesValidationDetail: includesValidationFailureDetail,
     submissionFailureReasonIncludesUnknownOutcome: includesUnknownOutcomeDetail,
     submissionFailureReasonValid: stopReason.startsWith("REASON: ") &&
-      (includesPersistenceFailureDetail || includesValidationFailureDetail),
+      (includesPersistenceFailureDetail || includesValidationFailureDetail || includesUnknownOutcomeDetail),
   }
 }
 
