@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { validateRecoverySellerScenarioRegistry } from "./validate-registry.js"
+import { validateLegacyPositionReducerScenarioRegistry } from "./validate-registry.js"
 
 function createRuntimeScenario({ subcaseId }) {
   return {
