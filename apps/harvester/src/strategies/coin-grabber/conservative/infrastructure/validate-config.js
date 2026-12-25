@@ -147,8 +147,16 @@ function validateStrategyPair({
       path,
     }) {
   const pairPath = `${path}.${symbol}`
-  validateStrategyPairIdentity({ symbol, pair, path, pairPath })
-  validateStrategyPairAmounts({ pair, pairPath })
+  validateStrategyPairIdentity({
+    symbol,
+    pair,
+    path,
+    pairPath,
+  })
+  validateStrategyPairAmounts({
+    pair,
+    pairPath,
+  })
 }
 
 function validateStrategyPairs(strategy) {
@@ -165,7 +173,11 @@ function validateStrategyPairs(strategy) {
     })
   }
   for (const [symbol, pair] of pairs) {
-    validateStrategyPair({ symbol, pair, path })
+    validateStrategyPair({
+      symbol,
+      pair,
+      path,
+    })
   }
 }
 

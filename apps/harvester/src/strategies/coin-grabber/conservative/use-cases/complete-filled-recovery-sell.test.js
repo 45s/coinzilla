@@ -39,13 +39,23 @@ function createCompletionContext({ completion } = {}) {
       },
     },
   }
-  return { context, order, pauses, publishedEvents, state, symbol }
+  return {
+    context,
+    order,
+    pauses,
+    publishedEvents,
+    state,
+    symbol,
+  }
 }
 
 test("marks a Conservative recovery SELL replacement intent in strategy-owned state", () => {
   const context = { state: {} }
 
-  markConservativeRecoverySellPending({ context, symbol: "ADAUSDT" })
+  markConservativeRecoverySellPending({
+    context,
+    symbol: "ADAUSDT",
+  })
 
   assert.deepEqual(
     [...context.state.replacementIntents],
