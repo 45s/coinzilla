@@ -113,7 +113,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-submission/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick/buy-submission/execution.test.js",
     title: "RS-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick",
   },
   status: "PARTIAL",
