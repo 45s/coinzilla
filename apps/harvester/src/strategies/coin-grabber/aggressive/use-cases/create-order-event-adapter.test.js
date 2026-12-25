@@ -140,6 +140,6 @@ test("reconciles an Aggressive terminal BUY and pauses on a failed canonical rec
   assert.equal(pauses.length, 1, "The strategy must pause after terminal reconciliation cannot be proven.")
   assert.equal(pauses[0].reason, "AGGRESSIVE_GRID_BUY_TERMINAL_RECONCILIATION_FAILED")
   assert.match(pauses[0].explanation, /^REASON: /)
-  assert.match(result.errors?.[0]?.message ?? "", /^REASON: /)
+  assert.match(pauses[0].error.message, /^REASON: /)
   assert.equal(state.reconciledTerminalOrderClientIds.size, 0, "Failed reconciliation must not mark the order as reconciled.")
 })
