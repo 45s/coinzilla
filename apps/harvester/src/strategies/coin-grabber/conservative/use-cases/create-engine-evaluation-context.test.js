@@ -344,32 +344,64 @@ function createLegacyPositionReducerRecoveryContext({ state, order, calls } = {}
   }
 }
 
-function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {}) {
-  const ownership = createLegacyPositionReducerRecoveryOwnership()
-  const order = createLegacyPositionReducerRecoveryOrder({ status })
-  const state = {
-    registry: createLegacyPositionReducerRecoveryRegistry({
-      order,
-      ownership,
+function createLprRecoverySellOrder(status) {
+  return {
+    clientOrderId: "lpr-recovery-sell-1",
+    market: {
+      id: "ada-market",
+      symbol: "ADAUSDT",
+    },
+    side: "SELL",
+    status,
+  }
+}
+
+function createLprRecoverySellRegistry({ order, ownership }) {
+  let registry
+  registry = {
+    getActiveOrders: () => [order],
+    getOwnership: () => ownership,
+    applyUpdate: () => ({
+      registry,
+      unknown: false,
+      stale: false,
     }),
+  }
+  return registry
+}
+
+function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {}) {
+  const ownership = {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+  }
+  const order = createLprRecoverySellOrder(status)
+  const state = {
+    registry: createLprRecoverySellRegistry({ order, ownership }),
   }
   const calls = {
     terminalReconciliations: [],
-    pauses: [],
     cancellationFailures: [],
   }
-  const context = createLegacyPositionReducerRecoveryContext({
+  const context = {
     state,
-    order,
-    calls,
-  })
-  createConservativeEngineRecoverySubmissionContext({ context })
-  return {
-    context,
-    order,
-    state,
-    calls,
+    dependencies: {
+      broker: {},
+      logger: {},
+      completeRecoveryCycle: async () => {
+        throw new Error("Conservative cycle completion must not run for LPR orders")
+      },
+    },
+    publishOrderCancelFailed: (input) => calls.cancellationFailures.push(input),
+    reconcileTerminalOrderFills: async (input) => {
+      calls.terminalReconciliations.push(input)
+      return { ok: true }
+    },
   }
+
+  createConservativeEngineRecoverySubmissionContext({ context })
+  return { context, order, state, calls }
 }
 
 nodeTest("does not complete a Conservative recovery cycle for an LPR FILLED recovery SELL", async () => {
