@@ -7,6 +7,7 @@ import { createPositionLogSummary } from "../../../../application/logging/tradin
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-trading-accounting.js"
 import { getAggressiveInventoryBasisLedgers, getAggressiveGridStates } from "./create-grid-state-workflow.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function isAggressiveGridBuyFill({
   fill,
   order,
@@ -29,14 +30,14 @@ function hasValidAggressiveGridBuyFillIdentity({ fill, order, ownership } = {}) 
 function getAggressiveGridBuyFillReservation({ state, fill, order } = {}) {
   const gridState = getAggressiveGridStates({ state }).get(fill.market.id)
   if (!gridState) {
-    throw new Error("REASON: Aggressive grid BUY fill does not have an initialized grid runtime state")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.FILL_GRID_STATE_MISSING, message: "REASON: Aggressive grid BUY fill does not have an initialized grid runtime state" })
   }
   const reservation = gridState.buyReservations.find((item) =>
     item.reservationId === order.clientOrderId)
   if (!reservation ||
       (reservation.brokerOrderId !== undefined &&
         reservation.brokerOrderId !== order.brokerOrderId)) {
-    throw new Error("REASON: Aggressive grid BUY fill does not match an active reservation or canonical broker order")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.FILL_RESERVATION_MISMATCH, message: "REASON: Aggressive grid BUY fill does not match an active reservation or canonical broker order" })
   }
   return {
     gridState,
@@ -50,7 +51,7 @@ function assertAggressiveGridBuyFillIdentity({ fill, order, ownership } = {}) {
     order,
     ownership,
   })) {
-    throw new Error("REASON: Aggressive grid BUY fill requires matching canonical order and GRID_BUY ownership")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.FILL_ORDER_OWNERSHIP_MISMATCH, message: "REASON: Aggressive grid BUY fill requires matching canonical order and GRID_BUY ownership" })
   }
 }
 
@@ -59,14 +60,14 @@ function assertAggressiveGridBuyFillReplay({ gridState, reservation, order, fill
   if (!existingLot ||
       existingLot.reservationId !== reservation.reservationId ||
       existingLot.brokerOrderId !== order.brokerOrderId) {
-    throw new Error("REASON: Duplicate Aggressive grid BUY fill has no matching applied runtime lot")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.DUPLICATE_FILL_WITHOUT_LOT, message: "REASON: Duplicate Aggressive grid BUY fill has no matching applied runtime lot" })
   }
 }
 
 function getAggressiveGridBuyFillBasisLot({ nextLedger, fill } = {}) {
   const fillLot = nextLedger.lots.find((lot) => lot.buyFillId === fill.id)
   if (!fillLot || fillLot.marketId !== fill.market.id) {
-    throw new Error("Applied GC BUY fill has no matching per-BUY inventory basis lot")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.APPLIED_BUY_FILL_WITHOUT_LOT, message: "Applied GC BUY fill has no matching per-BUY inventory basis lot" })
   }
   return fillLot
 }
