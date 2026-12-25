@@ -128,7 +128,7 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/initial-buy-partially-filled/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/initial-buy-partially-filled/execution.test.js",
     title: "RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open",
   },
   status: "PARTIAL",
