@@ -15,6 +15,7 @@ test("RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical produ
     `The real production runtime must satisfy the canonical scenario outcome: ${JSON.stringify(result.output?.assertions)}`,
   )
   assert.equal(result.output.submissionIntentCallbackCount, 1)
+  assert.equal(result.output.submissionIntentFailureClass, "VALIDATION")
   assert.equal(result.output.submissionIntentValidationFailureCount, 1)
   assert.equal(result.output.submissionIntentAppendAttemptCount, 0)
   assert.equal(result.output.submissionIntentRetryCount, 0)
