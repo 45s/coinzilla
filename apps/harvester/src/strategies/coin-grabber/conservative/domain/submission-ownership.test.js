@@ -42,7 +42,7 @@ test("rejects non-Conservative ownership, LPR cycle identity, or mismatched orde
       positionId: "position-1",
       purpose: "RECOVERY_SELL",
     },
-  }), /strategyId must be COIN_GRABBER/)
+  }), /strategyId must be CG_coinGrabber/)
   assert.throws(() => validateConservativeSubmissionOwnership({
     order: { side: "BUY" },
     purpose: "RECOVERY_SELL",
