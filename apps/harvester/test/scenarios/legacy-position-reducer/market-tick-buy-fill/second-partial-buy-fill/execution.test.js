@@ -5,7 +5,7 @@ import { subtractDecimal } from "@coinzilla/utils"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario-runner-strategy-registrations.js"
 import { recoverySellerScenarioRegistry } from "../../registry/index.js"
-import { recoverySellerGraphBuyPartiallyFilledAgainScenario as scenario } from "./scenario.js"
+import { legacyPositionReducerGraphBuyPartiallyFilledAgainScenario as scenario } from "./scenario.js"
 
 function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const registration = getScenarioRunnerStrategyRegistrations().find(
