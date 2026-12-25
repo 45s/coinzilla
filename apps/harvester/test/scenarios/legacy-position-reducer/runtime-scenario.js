@@ -1057,9 +1057,6 @@ function createRuntimeScenarioBrokerForExecution({
 
 function createRuntimeScenarioSubmissionAndDispatchPorts({
   scenarioId,
-  market,
-  baseAsset,
-  quoteAsset,
   legacyPositionReducerPairs,
   seed,
   accountSnapshot,
@@ -1124,9 +1121,6 @@ async function createRuntimeScenarioExecutionPorts({
   })
   const submissionAndDispatchPorts = createRuntimeScenarioSubmissionAndDispatchPorts({
     scenarioId,
-    market,
-    baseAsset,
-    quoteAsset,
     legacyPositionReducerPairs,
     seed,
     accountSnapshot,
