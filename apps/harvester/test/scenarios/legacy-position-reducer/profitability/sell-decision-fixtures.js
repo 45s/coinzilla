@@ -86,7 +86,7 @@ export const SELL_DECISION_CASES_SCHEMA = SELL_DECISION_INPUT_SCHEMA
 export const EXPECTED_SUBMIT_DECISION = Object.freeze({
   outcome: "SUBMIT",
   reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
-  explanation: "The single mixed SELL passes all profitability and supported exchange-filter requirements",
+  explanation: "REASON: The single mixed SELL passes all profitability and supported exchange-filter requirements",
 })
 
 export const EXPECTED_PLAN_ZERO_FEE = Object.freeze({
