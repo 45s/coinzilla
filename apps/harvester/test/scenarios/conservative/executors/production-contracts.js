@@ -11,7 +11,7 @@ import {
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
 import { selectPairsForTradingMode,
   resolveRuntimeConfig,
-  validateAppConfig } from "../../../../src/domain/app-config.js"
+  validateAppConfig } from "../../../../src/infrastructure/config/app-config.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/create-market-price-transition-handler.js"

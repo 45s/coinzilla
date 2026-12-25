@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { EventBus } from "@coinzilla/event-bus"
-import { startTradingHistoryApi } from "./start-trading-history-api.js"
+import { startTradingHistoryApi } from "../../bootstrap/trading-history/start-trading-history-api.js"
 import { startTradingHistoryApiServer } from "./trading-history-api.js"
 
 function createQueries() {

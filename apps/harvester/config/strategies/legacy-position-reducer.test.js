@@ -5,7 +5,7 @@ import { legacyPositionReducerPairs } from "../../legacy-position-reducer.js"
 import { loadAppConfig } from "../../src/infrastructure/config/load-app-config.js"
 import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../src/domain/external-orders-policy.js"
-import { validateAppConfig } from "../../src/domain/app-config.js"
+import { validateAppConfig } from "../../src/infrastructure/config/app-config.js"
 import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import { LEGACY_POSITION_REDUCER_CONFIG } from "./legacy-position-reducer.js"
 
