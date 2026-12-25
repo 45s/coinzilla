@@ -117,6 +117,7 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
       records,
       validateStrategySubmissionOwnership,
       isStrategyManagedSellOrder,
+      isStrategyManagedSellOrder,
     })
   }
   try {
@@ -125,6 +126,7 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
       return projectHarvesterJournalRecoveryCore({
         records,
         validateStrategySubmissionOwnership,
+      isStrategyManagedSellOrder,
       })
     }
     validateLocalDeferralTransitions({ records })
@@ -133,6 +135,7 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
     const projection = projectHarvesterJournalRecoveryCore({
       records: normalizeSubmissionDeferralRecords({ records }),
       validateStrategySubmissionOwnership,
+      isStrategyManagedSellOrder,
     })
     if (projection?.ok !== true) {
       return projection

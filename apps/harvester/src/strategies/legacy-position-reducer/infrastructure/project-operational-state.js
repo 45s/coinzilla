@@ -410,7 +410,7 @@ function ownsLegacyPositionReducerSafetyBlocker({ raisedBlocker } = {}) {
 function validateLegacyPositionReducerSafetyBlockerResolution({ raisedBlocker, resolution } = {}) {
   const blockerKind = classifyLegacyPositionReducerStopBlocker({ raisedBlocker })
   if (blockerKind === "AMBIGUOUS") {
-    throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance and must remain blocking")
+    throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance; it is read-only and must remain blocking")
   }
   if (blockerKind === "OTHER") {
     return false

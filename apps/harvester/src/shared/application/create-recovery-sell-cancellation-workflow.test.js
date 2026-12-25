@@ -19,7 +19,11 @@ import {
 
 function createFilledRecoverySellCompletion() {
   return ({ context, order: completedOrder, symbol, strategyId } = {}) => {
-    if (strategyId === undefined || strategyId === "CG_coinGrabber") {
+    if (
+      (strategyId === undefined || strategyId === "CG_coinGrabber") &&
+      context?.pairs?.[symbol] &&
+      typeof context.completeRecoveryCycle === "function"
+    ) {
       return completeConservativeFilledRecoverySell({
         context,
         order: completedOrder,
