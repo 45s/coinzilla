@@ -7,6 +7,7 @@ import {
   getAggressiveInventorySnapshot,
 } from "../domain/inventory-basis.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function validateAggressiveAccountingInputs({
   portfolio,
   inventoryBasisLedger,
@@ -27,7 +28,7 @@ function validateAggressiveAccountingInputs({
 function assertAccountingReplayParity({ portfolioResult, inventoryResult } = {}) {
   if (portfolioResult.applied !== inventoryResult.applied ||
       portfolioResult.duplicate !== inventoryResult.duplicate) {
-    throw new Error("REASON: Aggressive Portfolio and inventory basis execution identities are inconsistent")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.PORTFOLIO_INVENTORY_IDENTITY_MISMATCH, message: "REASON: Aggressive Portfolio and inventory basis execution identities are inconsistent" })
   }
 }
 
@@ -49,7 +50,7 @@ function assertAggressivePositionMatchesInventoryBasis({
     left: positionQuantity,
     right: inventory.activeBaseQuantity,
   }) !== 0) {
-    throw new Error("REASON: Aggressive Portfolio quantity and per-BUY inventory basis are inconsistent")
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.PORTFOLIO_INVENTORY_QUANTITY_MISMATCH, message: "REASON: Aggressive Portfolio quantity and per-BUY inventory basis are inconsistent" })
   }
 }
 
