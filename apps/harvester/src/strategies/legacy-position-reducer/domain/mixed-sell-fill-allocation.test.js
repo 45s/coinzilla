@@ -377,7 +377,7 @@ test("rejects an order from another market or a Fill larger than its registered 
 })
 
 
-test("resolves immutable Recovery Seller ownership from the registered order registry", () => {
+test("resolves immutable LPR ownership from the registered order registry", () => {
   const input = makeInput()
   const allocation = createMixedSellFillAllocation(input)
 
@@ -394,7 +394,7 @@ test("resolves immutable Recovery Seller ownership from the registered order reg
   assert.equal(
     allocation.orderOwnership.strategyId,
     StrategyId.LEGACY_POSITION_REDUCER,
-    "Mixed SELL allocation must derive its Recovery Seller attribution from the immutable registered ownership record.",
+    "Mixed SELL allocation must derive its LPR attribution from the immutable registered ownership record.",
   )
 })
 
@@ -444,7 +444,7 @@ test("rejects an order registry that is not the canonical OrderRegistry", () => 
 })
 
 
-test("requires Recovery Seller SELL ownership to identify its cycle and purpose", () => {
+test("requires LPR SELL ownership to identify its cycle and purpose", () => {
   const missingCycle = makeInput({
     ownership: makeOwnership({
       cycleId: null,
@@ -459,11 +459,11 @@ test("requires Recovery Seller SELL ownership to identify its cycle and purpose"
   assert.throws(
     () => createMixedSellFillAllocation(missingCycle),
     /cycleId/i,
-    "A mixed SELL allocation must retain the registered Recovery Seller cycle identity.",
+    "A mixed SELL allocation must retain the registered LPR cycle identity.",
   )
   assert.throws(
     () => createMixedSellFillAllocation(wrongPurpose),
     /RECOVERY_SELL/i,
-    "A mixed SELL allocation must come from a registered Recovery Seller recovery-SELL order.",
+    "A mixed SELL allocation must come from a registered LPR recovery-SELL order.",
   )
 })
