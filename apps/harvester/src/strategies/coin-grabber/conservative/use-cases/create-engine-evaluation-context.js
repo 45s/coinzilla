@@ -139,7 +139,7 @@ function createConservativeEngineRecoverySubmissionContext({ context } = {}) {
 }
 
 function createEngineLegacyPositionReducerActionAuthorizer({ context, dependencies } = {}) {
-  const legacyPositionReducerPairs = dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs
+  const legacyPositionReducerPairs = dependencies.legacyPositionReducerPairs ?? {}
   if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) {
     return undefined
   }
@@ -150,7 +150,7 @@ function createEngineLegacyPositionReducerActionAuthorizer({ context, dependenci
   return createAuthorizer({
     state: context.state,
     legacyPositionReducerPairs,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
     getPortfolio: dependencies.getPortfolio,
     getAccountSnapshot: dependencies.getAccountSnapshot,
     getAdditionalTrackedBaseQuantity: dependencies.getAdditionalTrackedBaseQuantity,
