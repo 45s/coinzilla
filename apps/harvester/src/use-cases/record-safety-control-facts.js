@@ -119,7 +119,11 @@ function validateSafetyBlockerScopeAndSymbol({ scope, symbol }) {
   }
 }
 
-function validateSafetyBlockerProducer({ producer, reason, validateProducerReason }) {
+function validateSafetyBlockerProducer({
+  producer,
+  reason,
+  validateProducerReason,
+}) {
   if (typeof validateProducerReason === "function") {
     validateProducerReason({ producer, reason })
     return

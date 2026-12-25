@@ -229,10 +229,10 @@
       "src/use-cases/trading-history/queries.test.js",
       "src/infrastructure/http/trading-history-api.test.js",
       "src/trading-console/use-cases/create-bitunix-futures-trading-console.test.js",
-      "src/trading-console/infrastructure/create-bitunix-futures-trading-console-adapter.test.js",
+      "src/trading-console/bootstrap/create-bitunix-futures-trading-console-adapter.test.js",
       "src/trading-console/infrastructure/trading-console-api.test.js",
       "src/infrastructure/http/trading-history-bots-websocket.test.js",
-      "src/infrastructure/http/start-trading-history-api.test.js",
+      "src/bootstrap/trading-history/start-trading-history-api.test.js",
       "src/infrastructure/http/market-data-api.test.js",
       "src/infrastructure/http/bitunix-futures-market-data.test.js",
       "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
@@ -357,7 +357,7 @@
       "src/shared/bootstrap/create-harvester-trading-engine.test.js",
       "src/youtube-manager/application/create-comment-submission-use-cases.test.js",
       "src/youtube-manager/application/create-google-account-use-cases.test.js",
-      "src/youtube-manager/config/resolve-server-config.test.js",
+      "src/youtube-manager/infrastructure/config/resolve-server-config.test.js",
       "src/youtube-manager/domain/parse-youtube-video-id.test.js",
       "src/youtube-manager/infrastructure/crypto/create-credential-cipher.test.js",
       "src/youtube-manager/infrastructure/http/create-youtube-manager-server.test.js",
@@ -376,7 +376,7 @@
       "src/youtube-manager/infrastructure/persistence/youtube-manager-persistence.test.js",
       "src/youtube-manager/infrastructure/youtube/create-youtube-data-api.test.js",
       "src/infrastructure/http/youtube-manager-api-mount.test.js",
-      "src/youtube-manager/create-youtube-manager-feature.test.js",
+      "src/youtube-manager/bootstrap/create-youtube-manager-feature.test.js",
       "src/application/operator/create-strategy-health-report.test.js",
       "src/ledger/infrastructure/ledger-position-repository.test.js",
       "src/ledger/infrastructure/ledger-store-coordinator.test.js",
@@ -392,7 +392,9 @@
       "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.test.js",
       "src/infrastructure/logging/create-console-record-presentation.test.js",
       "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
-      "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js"
+      "src/strategies/legacy-position-reducer/use-cases/transition-diagnostic-tracing.test.js",
+      "src/domain/recovery/recovered-account-balance-audit.test.js",
+      "src/use-cases/record-safety-control-facts.test.js"
     ]
   },
   "scripts": {

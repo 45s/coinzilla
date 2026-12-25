@@ -291,6 +291,30 @@ function invalidateSafeShutdownMarkerForAcceptedPrice({ state, symbol } = {}) {
   })
 }
 
+function shouldReplaceTrailingBuy({
+  state,
+  symbol,
+  market,
+  activeBuy,
+  isTrailingBuyOrder,
+} = {}) {
+  if (!activeBuy) {
+    return false
+  }
+  const ownership = state.registry.getOwnership?.({
+    clientOrderId: activeBuy.clientOrderId,
+    brokerOrderId: activeBuy.brokerOrderId,
+    marketId: market.id,
+  })
+  return isTrailingBuyOrder?.({
+    order: activeBuy,
+    ownership,
+    market,
+  }) === true &&
+    state.trailingBuy.get(symbol) === true &&
+    !state.operatorPausedMarkets.has(symbol)
+}
+
 /** Dispatch an accepted price through the existing trailing or evaluation workflow. */
 function dispatchAcceptedMarketPriceTransition({
   state,
@@ -331,23 +355,13 @@ function dispatchAcceptedMarketPriceTransition({
   const activeBuy = state.registry.getActiveOrders({
     marketId: metadata.market.id,
   }).find((order) => order.side === "BUY")
-  // Trailing-BUY repricing is a Coin Grabber workflow; RS owns a separate BUY evaluator.
-  const activeBuyOwnership = activeBuy
-    ? state.registry.getOwnership?.({
-      clientOrderId: activeBuy.clientOrderId,
-      brokerOrderId: activeBuy.brokerOrderId,
-      marketId: metadata.market.id,
-    })
-    : undefined
-  if (
-    isTrailingBuyOrder?.({
-      order: activeBuy,
-      ownership: activeBuyOwnership,
-      market: metadata.market,
-    }) === true &&
-    state.trailingBuy.get(symbol) === true &&
-    !state.operatorPausedMarkets.has(symbol)
-  ) {
+  if (shouldReplaceTrailingBuy({
+    state,
+    symbol,
+    market: metadata.market,
+    activeBuy,
+    isTrailingBuyOrder,
+  })) {
     return maybeReplaceTrailingBuy({
       symbol,
       marketPrice: price,

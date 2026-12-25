@@ -3113,7 +3113,8 @@
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
         "src/strategies/legacy-position-reducer/domain/transition-error.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
-        "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
+        "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
+        "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -5679,7 +5680,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/http/start-trading-history-api.test.js",
+          "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
           "name": "automatically synchronizes MongoDB Ledger history during API startup and shares the account guard with manual sync",
           "kind": "integration"
         },

@@ -92,4 +92,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run Windows Scenario Runner integration tests
-        run: pnpm --filter @coinzilla/harvester exec node --test src/infrastructure/http/start-trading-history-api.test.js
+        run: pnpm --filter @coinzilla/harvester exec node --test src/bootstrap/trading-history/start-trading-history-api.test.js
