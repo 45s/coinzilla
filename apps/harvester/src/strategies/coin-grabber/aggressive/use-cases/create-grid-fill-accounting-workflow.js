@@ -29,14 +29,14 @@ function hasValidAggressiveGridBuyFillIdentity({ fill, order, ownership } = {}) 
 function getAggressiveGridBuyFillReservation({ state, fill, order } = {}) {
   const gridState = getAggressiveGridStates({ state }).get(fill.market.id)
   if (!gridState) {
-    throw new Error("GC grid BUY fill does not have an initialized grid runtime state")
+    throw new Error("REASON: Aggressive grid BUY fill does not have an initialized grid runtime state")
   }
   const reservation = gridState.buyReservations.find((item) =>
     item.reservationId === order.clientOrderId)
   if (!reservation ||
       (reservation.brokerOrderId !== undefined &&
         reservation.brokerOrderId !== order.brokerOrderId)) {
-    throw new Error("Aggressive grid BUY fill does not match an active reservation or canonical broker order")
+    throw new Error("REASON: Aggressive grid BUY fill does not match an active reservation or canonical broker order")
   }
   return {
     gridState,
@@ -50,7 +50,7 @@ function assertAggressiveGridBuyFillIdentity({ fill, order, ownership } = {}) {
     order,
     ownership,
   })) {
-    throw new Error("GC grid BUY fill requires matching canonical order and GRID_BUY ownership")
+    throw new Error("REASON: Aggressive grid BUY fill requires matching canonical order and GRID_BUY ownership")
   }
 }
 
@@ -59,7 +59,7 @@ function assertAggressiveGridBuyFillReplay({ gridState, reservation, order, fill
   if (!existingLot ||
       existingLot.reservationId !== reservation.reservationId ||
       existingLot.brokerOrderId !== order.brokerOrderId) {
-    throw new Error("Duplicate GC grid BUY fill has no matching applied runtime lot")
+    throw new Error("REASON: Duplicate Aggressive grid BUY fill has no matching applied runtime lot")
   }
 }
 
