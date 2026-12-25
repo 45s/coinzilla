@@ -844,6 +844,7 @@ function createRuntimeScenarioSellReservationHandler({ workflow, scenarioId } = 
 function createRuntimeScenarioSubmissionIntentRecorder({ operationalStateStore, scenarioId } = {}) {
   let callbackCount = 0
   let validationFailureCount = 0
+  let failureClass = null
   const record = async (input) => {
     callbackCount += 1
     const ownership = scenarioId === "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001"
@@ -855,9 +856,11 @@ function createRuntimeScenarioSubmissionIntentRecorder({ operationalStateStore, 
       ownership,
       validateStrategySubmissionOwnership,
     })
-    if (result?.ok !== true &&
-        result.errors?.some((error) => error?.failureClass === "VALIDATION")) {
-      validationFailureCount += 1
+    if (result?.ok !== true) {
+      failureClass = result.errors?.[0]?.failureClass ?? null
+      if (failureClass === "VALIDATION") {
+        validationFailureCount += 1
+      }
     }
     return result
   }
@@ -865,6 +868,7 @@ function createRuntimeScenarioSubmissionIntentRecorder({ operationalStateStore, 
     record,
     getCallbackCount: () => callbackCount,
     getValidationFailureCount: () => validationFailureCount,
+    getFailureClass: () => failureClass,
   }
 }
 
@@ -913,6 +917,7 @@ function createRuntimeScenarioSubmitter({
     getSubmissionTrace: () => [...submissionTrace],
     getSubmissionIntentCallbackCount: intentRecorder.getCallbackCount,
     getSubmissionIntentValidationFailureCount: intentRecorder.getValidationFailureCount,
+    getSubmissionIntentFailureClass: intentRecorder.getFailureClass,
   }
 }
 
@@ -1090,6 +1095,7 @@ async function createRuntimeScenarioExecutionPorts({
     getSubmissionTrace: submissionPort.getSubmissionTrace,
     getSubmissionIntentCallbackCount: submissionPort.getSubmissionIntentCallbackCount,
     getSubmissionIntentValidationFailureCount: submissionPort.getSubmissionIntentValidationFailureCount,
+    getSubmissionIntentFailureClass: submissionPort.getSubmissionIntentFailureClass,
   }
 }
 
@@ -1793,6 +1799,7 @@ function createRuntimeScenarioOutput({
     submissionIntentRetryCount: Math.max(0, runtime.operationalStateStore.getAppendAttemptCount("ORDER_SUBMISSION_INTENT") - 1),
     submissionIntentCallbackCount: runtime.getSubmissionIntentCallbackCount(),
     submissionIntentValidationFailureCount: runtime.getSubmissionIntentValidationFailureCount(),
+    submissionIntentFailureClass: runtime.getSubmissionIntentFailureClass(),
     buyAdmissionBlockReason: runtime.stopWorkflow.getBuyAdmissionBlockReason(),
     stopFactAppended: runtime.operationalStateStore.getRecords().some((fact) =>
       fact.factType === "SAFETY_BLOCKER_RAISED"),
@@ -1908,6 +1915,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     submissionIntentRetryCount: output.submissionIntentRetryCount,
     submissionIntentCallbackCount: output.submissionIntentCallbackCount,
     submissionIntentValidationFailureCount: output.submissionIntentValidationFailureCount,
+    submissionIntentFailureClass: output.submissionIntentFailureClass,
     submissionFailureReasonHasHumanReadablePrefix: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true,
     submissionFailureReasonIncludesFailureDetail: output.buyAdmissionBlockReason?.includes("Simulated SELL submission-intent persistence failure") === true,
     submissionFailureReasonIncludesValidationDetail: output.buyAdmissionBlockReason?.includes("must not contain an LPR cycleId") === true,
@@ -2507,6 +2515,11 @@ function createSubmissionIntentValidationFailureAssertions({ output, expected })
     }),
     createAssertion({
       name: "the invalid ownership is classified as validation",
+      actual: output.submissionIntentFailureClass,
+      expected: expected.submissionIntentFailureClass,
+    }),
+    createAssertion({
+      name: "the invalid ownership validation callback is counted exactly once",
       actual: output.submissionIntentValidationFailureCount,
       expected: expected.submissionIntentValidationFailureCount,
     }),
@@ -2563,6 +2576,11 @@ function createSubmissionIntentPersistenceFailureAssertions({
       name: "no broker acknowledgement is fabricated after intent persistence failure",
       actual: output.submittedOrders.length,
       expected: expected.submittedOrderCount,
+    }),
+    createAssertion({
+      name: "a TypeError returned by the append boundary remains classified as persistence",
+      actual: output.submissionIntentFailureClass,
+      expected: expected.submissionIntentFailureClass,
     }),
     createAssertion({
       name: "durable intent persistence failure is attempted exactly once and is never retried",
