@@ -1,4 +1,4 @@
-// Historical RS_* coverage values are stable scenario identifiers, not strategy identities.
+// Historical RS_* values are stable HSR identifiers, not strategy identities.
 export const LPR_INVARIANT_IDS = Object.freeze([
   "RS_STABLE_OWNERSHIP",
   "RS_NO_SYNTHETIC_INVENTORY",
