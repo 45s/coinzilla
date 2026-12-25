@@ -21,7 +21,7 @@ test("RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical produ
   assert.equal(result.output.brokerSubmissionCallCount, 0)
   assert.equal(result.output.reservationRetained, false)
   assert.match(result.output.buyAdmissionBlockReason, /^REASON: /)
-  assert.match(result.output.buyAdmissionBlockReason, /strategyId must be CG_coinGrabber/)
+  assert.match(result.output.buyAdmissionBlockReason, /must not contain an LPR cycleId/)
   assert.deepEqual(
     result.output.expected,
     scenario.then,
