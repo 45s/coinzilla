@@ -4,12 +4,7 @@ import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
-test("RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR", async () => {
-  const result = await executeWithHsr({
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    scenario,
-  })
-
+function assertCycleReachedTerminalNode(result) {
   assert.equal(
     result.output.status,
     "COMPLETED",
@@ -20,12 +15,9 @@ test("RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL
     "cycle-closed",
     "The production LPR graph must finish on the cycle-closed terminal node.",
   )
-  const { evidence } = result.output.history.at(-1)
-  assert.equal(
-    evidence.businessState.lprTerminalReconciliationFactCount,
-    1,
-    "A fully filled LPR recovery SELL must append exactly one durable terminal reconciliation fact.",
-  )
+}
+
+function assertRecoverySellOwnership(evidence) {
   assert.deepEqual(
     evidence.businessState.sellOrderOwnership,
     {
@@ -35,6 +27,19 @@ test("RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL
       cycleIdPresent: true,
     },
     "The recovery SELL must retain canonical LPR strategy, RECOVERY_SELL purpose, and durable Position/cycle ownership.",
+  )
+  assert.equal(
+    evidence.businessState.sellOrderStrategyId,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    "The recovery SELL must be submitted by canonical Legacy Position Reducer ownership.",
+  )
+}
+
+function assertRecoverySellWasReconciled(evidence) {
+  assert.equal(
+    evidence.businessState.lprTerminalReconciliationFactCount,
+    1,
+    "A fully filled LPR recovery SELL must append exactly one durable terminal reconciliation fact.",
   )
   assert.deepEqual(
     evidence.businessState.lprTerminalReconciliationFacts,
@@ -46,6 +51,9 @@ test("RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL
     }],
     "The terminal LPR reconciliation fact must represent one eligible, accounted, fully filled SELL.",
   )
+}
+
+function assertBuyAndSellFillsWereApplied(evidence) {
   assert.equal(
     evidence.businessState.buyOrderStatus,
     "FILLED",
@@ -57,11 +65,6 @@ test("RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL
     "The LPR recovery SELL must reach a terminal FILLED state.",
   )
   assert.equal(
-    evidence.businessState.sellOrderStrategyId,
-    StrategyId.LEGACY_POSITION_REDUCER,
-    "The recovery SELL must be submitted by canonical Legacy Position Reducer ownership.",
-  )
-  assert.equal(
     evidence.businessState.brokerFillCount,
     2,
     "The simulated broker history must contain exactly the BUY and recovery SELL fills.",
@@ -71,6 +74,18 @@ test("RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL
     2,
     "The production Portfolio must apply both broker fills exactly once.",
   )
+}
+
+test("RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR", async () => {
+  const result = await executeWithHsr({
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    scenario,
+  })
+  assertCycleReachedTerminalNode(result)
+  const { evidence } = result.output.history.at(-1)
+  assertRecoverySellOwnership(evidence)
+  assertRecoverySellWasReconciled(evidence)
+  assertBuyAndSellFillsWereApplied(evidence)
   assert.ok(
     evidence.assertions.length > 0 && evidence.assertions.every(({ passed }) => passed === true),
     `Every independent production LPR accounting/ownership assertion must pass: ${JSON.stringify(evidence.assertions)}`,
