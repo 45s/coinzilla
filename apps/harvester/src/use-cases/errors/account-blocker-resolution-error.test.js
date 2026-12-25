@@ -14,10 +14,10 @@ test("preserves account blocker resolution error identity, context, and cause", 
     cause,
   })
 
-  assert.equal(error.name, "AccountBlockerResolutionError")
-  assert.equal(error.code, ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.RECONCILIATION_INCOMPLETE)
-  assert.equal(error.context.accountId, "binance-primary")
-  assert.equal(error.cause, cause)
+  assert.equal(error.name, "AccountBlockerResolutionError", "Account blocker failures must expose their owning error type.")
+  assert.equal(error.code, ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.RECONCILIATION_INCOMPLETE, "Account blocker failures must preserve their stable resolution error code.")
+  assert.equal(error.context.accountId, "binance-primary", "Account blocker failures must preserve safe account context.")
+  assert.equal(error.cause, cause, "Account blocker failures must preserve the original reconciliation failure as cause.")
 })
 
 test("supports cause-free account blocker errors and rejects invalid diagnostic data", () => {
@@ -26,13 +26,21 @@ test("supports cause-free account blocker errors and rejects invalid diagnostic 
     message: "No active account blockers remain.",
   })
 
-  assert.equal(error.cause, undefined)
-  assert.deepEqual(error.context, {})
-  assert.throws(() => new AccountBlockerResolutionError({ code: "INVALID",
-message: "invalid" }), /one of/)
-  assert.throws(() => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS,
-message: "" }), /non-empty/)
-  assert.throws(() => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS,
-message: "invalid",
-context: [] }), /context must be an object/)
+  assert.equal(error.cause, undefined, "Cause-free account blocker errors must not fabricate an underlying cause.")
+  assert.deepEqual(error.context, {}, "Account blocker errors without context must expose an empty safe context.")
+  assert.throws(
+    () => new AccountBlockerResolutionError({ code: "INVALID", message: "invalid" }),
+    /one of/,
+    "Account blocker errors must reject codes outside the owned error-code catalogue.",
+  )
+  assert.throws(
+    () => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS, message: "" }),
+    /non-empty/,
+    "Account blocker errors must reject an empty diagnostic message.",
+  )
+  assert.throws(
+    () => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS, message: "invalid", context: [] }),
+    /context must be an object/,
+    "Account blocker errors must reject non-object diagnostic context.",
+  )
 })
