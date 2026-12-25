@@ -1,5 +1,9 @@
 # Harvester roadmap
 
+## Issue #2267 — Harvester process-lock PID reuse and operator cleanup (PR #2268)
+
+**Status: IN PROGRESS — exact-head verification.** Startup lock ownership now compares the recorded PID's OS process creation time with the lock acquisition timestamp, so a PID reused by a later process after reboot is not mistaken for the original Harvester owner. Unknown process identity, foreign-host ownership and permission-denied inspection remain fail-closed. The `process-locks` command inspects lock owners without mutation; `process-locks:clean` explicitly removes only same-host locks proven stale and rechecks the owner token before unlinking. The commands never terminate processes or touch trading data. Regression coverage includes PID reuse, unknown identity, read-only inspection, explicit cleanup, live/foreign/malformed owners and replacement races. Exact-head Windows/Linux lock tests, Harvester targeted tests, workspace lint and CI remain the completion gate. No exchange operations or order mutations were performed.
+
 ## Issue #2263 — remaining Harvester DDD ownership and boundary gaps
 
 **Status: IN PROGRESS — exact-head verification.** The current-source audit
