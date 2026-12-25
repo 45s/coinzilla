@@ -251,6 +251,7 @@ function createEngine({
       ok: true,
       data: { durable: true },
     },
+    intentInputs,
     includeCallbacks,
     strategyPolicy,
     portfolio,
