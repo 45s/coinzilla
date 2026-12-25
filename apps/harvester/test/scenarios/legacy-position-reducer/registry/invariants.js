@@ -1,5 +1,5 @@
 // Historical RS_* values are stable HSR identifiers, not strategy identities.
-export const LPR_INVARIANT_IDS = Object.freeze([
+const historicalInvariantIds = [
   "RS_STABLE_OWNERSHIP",
   "RS_NO_SYNTHETIC_INVENTORY",
   "RS_CUSTODY_CONSERVATION",
@@ -17,4 +17,9 @@ export const LPR_INVARIANT_IDS = Object.freeze([
   "RS_STOP_INVESTMENT_ONLY",
   "RS_RECONCILIATION_CONTINUES",
   "RS_CYCLE_CLOSURE_GUARD",
+]
+
+export const LPR_INVARIANT_IDS = Object.freeze([
+  ...historicalInvariantIds,
+  ...historicalInvariantIds.map((id) => id.replace(/^RS_/, "LPR_")),
 ])
