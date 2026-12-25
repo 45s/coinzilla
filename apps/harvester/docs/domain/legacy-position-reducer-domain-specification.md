@@ -15,6 +15,7 @@ created: 2026-11-14
 - **Recovery SELL** (RECOVERY_SELL) is an order purpose, not a strategy. Conservative, Aggressive, and LPR may each produce recovery SELL orders; ownership always identifies the actual producing strategy.
 - Current runtime decisions, ownership metadata, logs, telemetry, and new persisted records use canonical strategy IDs. Historical RS, RS_recoverySeller, recovery-seller, and historical STOP producer identifiers are normalized only at explicit compatibility boundaries.
 - A compatibility alias must never change the owner of an order or allow one strategy to submit another strategy's order.
+- Durable submission intent and terminal outcome evidence are mandatory lifecycle barriers. Deferral diagnostics are best-effort: they must preserve the human-readable REASON in ordinary logs and must not introduce an additional blocking Journal flush or prevent the required safety pause after an uncommitted intent.
 
 ## Submission ownership, durable intent and REASON contract
 
