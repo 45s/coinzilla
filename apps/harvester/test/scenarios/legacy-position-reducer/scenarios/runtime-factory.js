@@ -248,7 +248,7 @@ export const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
 
 export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
   "Scenario infrastructure uses a run-local simulated broker and in-memory operational store; it does not prove durable production account or STOP state.",
-  "SELL intent/reservation/outcome failures, ambiguous broker placement, terminal-reconciliation persistence failure, STOP persistence failures and BUY-only STOP admission are covered; remaining infrastructure acceptance includes runner-specific retry/idempotency.",
+  "SELL intent/reservation/outcome failures, ambiguous broker placement, terminal-reconciliation persistence failure, STOP persistence failures, one-attempt/no-retry intent failure and BUY-only STOP admission are covered; real filesystem-backed durability and cross-process replay remain outside this isolated HSR fixture.",
 ])
 
 
