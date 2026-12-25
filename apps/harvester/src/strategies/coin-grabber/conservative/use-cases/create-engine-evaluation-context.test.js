@@ -266,14 +266,17 @@ nodeTest("fails closed when shared bootstrap does not inject the public strategy
   )
 })
 
-function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {}) {
-  const ownership = {
+function createLegacyPositionReducerRecoveryOwnership() {
+  return {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "lpr-position-1",
     cycleId: "lpr-cycle-1",
     purpose: "RECOVERY_SELL",
   }
-  const order = {
+}
+
+function createLegacyPositionReducerRecoveryOrder({ status } = {}) {
+  return {
     clientOrderId: "lpr-recovery-sell-1",
     market: {
       id: "ada-market",
@@ -288,6 +291,9 @@ function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {})
       amount: status === "FILLED" ? "10" : "0",
     },
   }
+}
+
+function createLegacyPositionReducerRecoveryRegistry({ order, ownership } = {}) {
   const registry = {
     getActiveOrders: () => [order],
     getOwnership: () => ownership,
@@ -297,13 +303,11 @@ function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {})
       stale: false,
     }),
   }
-  const state = { registry }
-  const calls = {
-    terminalReconciliations: [],
-    pauses: [],
-    cancellationFailures: [],
-  }
-  const context = {
+  return registry
+}
+
+function createLegacyPositionReducerRecoveryContext({ state, order, calls } = {}) {
+  return {
     state,
     dependencies: {
       broker: {},
@@ -315,7 +319,10 @@ function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {})
     },
     ensureCancellationEligible: async () => ({ ok: true }),
     publishDurableIntent: async () => ({ ok: true }),
-    cancelOrderWithOperationalState: async () => ({ ok: true, data: order }),
+    cancelOrderWithOperationalState: async () => ({
+      ok: true,
+      data: order,
+    }),
     markCancellationUnknown: async () => ({ ok: true }),
     markCancellationFailure: async () => ({ ok: true }),
     publishOrderCancelFailed: (input) => calls.cancellationFailures.push(input),
@@ -324,7 +331,10 @@ function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {})
       calls.terminalReconciliations.push(input)
       return { ok: true }
     },
-    reconcileOwnedOrderFills: async () => ({ ok: true, data: { order } }),
+    reconcileOwnedOrderFills: async () => ({
+      ok: true,
+      data: { order },
+    }),
     assertReconciledSellExecution: () => ({ ok: true }),
     publishRecoveryCycleNotCompleted: () => undefined,
     pause: async (input) => calls.pauses.push(input),
@@ -332,7 +342,27 @@ function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {})
       ADAUSDT: { enabled: true },
     },
   }
+}
 
+function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {}) {
+  const ownership = createLegacyPositionReducerRecoveryOwnership()
+  const order = createLegacyPositionReducerRecoveryOrder({ status })
+  const state = {
+    registry: createLegacyPositionReducerRecoveryRegistry({
+      order,
+      ownership,
+    }),
+  }
+  const calls = {
+    terminalReconciliations: [],
+    pauses: [],
+    cancellationFailures: [],
+  }
+  const context = createLegacyPositionReducerRecoveryContext({
+    state,
+    order,
+    calls,
+  })
   createConservativeEngineRecoverySubmissionContext({ context })
   return {
     context,
