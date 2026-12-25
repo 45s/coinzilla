@@ -13,7 +13,7 @@ import {
 import tokenSpecifications from "../../../../token-specification.json" with { type: "json" }
 
 export const RUNTIME_FIXTURE = Object.freeze({
-  name: "Validated Recovery Seller runtime scenario fixture",
+  name: "Validated LPR runtime scenario fixture",
   inputSchema: Object.freeze({
     type: "object",
     required: [
@@ -158,7 +158,7 @@ properties: Object.freeze({
       }),
       rejectStrategyId: Object.freeze({
         type: "string",
-        enum: ["NONE", "CG_coinGrabber", "RS_recoverySeller"],
+        enum: ["NONE", "CG_coinGrabber", "legacy-position-reducer"],
       }),
       dynamicPriceBoundsEnabled: Object.freeze({
         type: "boolean",
