@@ -2694,7 +2694,7 @@ function createSubmissionIntentFailureIdentityAssertions({ output, expected }) {
       expected: expected.submittedOrderCount,
     }),
     createAssertion({
-      name: "a TypeError returned by the append boundary remains classified as persistence",
+      name: "a typed storage error returned by the append boundary remains classified as persistence",
       actual: output.submissionIntentFailureClass,
       expected: expected.submissionIntentFailureClass,
     }),
