@@ -1,16 +1,27 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
 
-function validateSubmissionIntent({ order, purpose, ownership, validateStrategySubmissionOwnership } = {}) {
+function assertCanonicalSubmissionOrder(order) {
   if (!(order instanceof CanonicalOrder)) {
     throw new TypeError("Order submission intent requires a CanonicalOrder instance.")
   }
+}
+
+function assertSubmissionPurposeContract({ purpose, validateStrategySubmissionOwnership } = {}) {
   if (purpose !== null && (typeof purpose !== "string" || !purpose.trim())) {
     throw new TypeError("Order submission intent requires a non-empty strategy purpose or null.")
   }
   if (purpose !== null && typeof validateStrategySubmissionOwnership !== "function") {
     throw new TypeError("Strategy-owned submission intent requires the composed strategy ownership validator.")
   }
+}
+
+function resolveNormalizedSubmissionOwnership({
+  order,
+  purpose,
+  ownership,
+  validateStrategySubmissionOwnership,
+} = {}) {
   const normalizedOwnership = typeof validateStrategySubmissionOwnership === "function"
     ? validateStrategySubmissionOwnership({
       order,
@@ -26,16 +37,33 @@ function validateSubmissionIntent({ order, purpose, ownership, validateStrategyS
   if (normalizedOwnership === undefined && ownership !== undefined) {
     throw new TypeError("Unowned submission intent cannot persist strategy ownership without the composed validator.")
   }
-  const market = order.market
-  if (!order.providerInstanceId || !order.providerType || !order.accountId) {
+  return normalizedOwnership
+}
+
+function assertSubmissionProviderProvenance(order) {
+  const { providerInstanceId, providerType, accountId } = order
+  if (!providerInstanceId || !providerType || !accountId) {
     throw new TypeError("Canonical order submission intent requires providerInstanceId, providerType, and accountId provenance.")
   }
-  if (!market?.baseAsset?.id || !market?.quoteAsset?.id || !market?.id || !market?.symbol || !market?.venue) {
-    throw new TypeError("Canonical order submission intent requires complete market and asset identity.")
+}
+
+function assertSubmissionMarketIdentity(market) {
+  if (!market?.id || !market?.symbol || !market?.venue) {
+    throw new TypeError("Canonical order submission intent requires market identity.")
   }
+  if (!market.baseAsset?.id || !market.quoteAsset?.id) {
+    throw new TypeError("Canonical order submission intent requires base and quote asset identity.")
+  }
+}
+
+function assertSubmissionOrderAmounts(order) {
   if (!order.limitPrice?.amount || !order.originalQuantity?.amount) {
     throw new TypeError("Canonical order submission intent requires a limit price and original quantity.")
   }
+}
+
+function createSubmissionIntentData({ order, purpose, normalizedOwnership } = {}) {
+  const { market } = order
   return {
     clientOrderId: order.clientOrderId,
     providerInstanceId: order.providerInstanceId,
@@ -54,12 +82,41 @@ function validateSubmissionIntent({ order, purpose, ownership, validateStrategyS
     ...(normalizedOwnership ? {
       strategyId: normalizedOwnership.strategyId,
       positionId: normalizedOwnership.positionId,
-      ...(normalizedOwnership.cycleId ? { cycleId: normalizedOwnership.cycleId } : {}),
-      ...(normalizedOwnership.inventoryLotId
-        ? { inventoryLotId: normalizedOwnership.inventoryLotId }
-        : {}),
+      ...(normalizedOwnership.cycleId ? {
+        cycleId: normalizedOwnership.cycleId,
+      } : {}),
+      ...(normalizedOwnership.inventoryLotId ? {
+        inventoryLotId: normalizedOwnership.inventoryLotId,
+      } : {}),
     } : {}),
   }
+}
+
+function validateSubmissionIntent({
+  order,
+  purpose,
+  ownership,
+  validateStrategySubmissionOwnership,
+} = {}) {
+  assertCanonicalSubmissionOrder(order)
+  assertSubmissionPurposeContract({
+    purpose,
+    validateStrategySubmissionOwnership,
+  })
+  const normalizedOwnership = resolveNormalizedSubmissionOwnership({
+    order,
+    purpose,
+    ownership,
+    validateStrategySubmissionOwnership,
+  })
+  assertSubmissionProviderProvenance(order)
+  assertSubmissionMarketIdentity(order.market)
+  assertSubmissionOrderAmounts(order)
+  return createSubmissionIntentData({
+    order,
+    purpose,
+    normalizedOwnership,
+  })
 }
 
 function createClassifiedSubmissionIntentError({
