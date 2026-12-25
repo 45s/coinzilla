@@ -7,6 +7,7 @@ import {
   validateLegacyPositionReducerStopRaised,
   validateLegacyPositionReducerStopResolution,
 } from "./stop-safety-blocker.js"
+import { LegacyPositionReducerTransitionError, LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES } from "./transition-error.js"
 
 const historicalProducer = "RECOVERY_SELLER_STOP_WORKFLOW"
 const historicalReason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
@@ -103,3 +104,19 @@ test("STOP resolution policy recognizes historical facts and rejects ambiguous p
     },
   }), /ambiguous producer provenance/i)
 })
+
+
+test("reports invalid LPR STOP facts as structured domain errors", () => {
+  assert.throws(() => validateLegacyPositionReducerStopRaised({
+    producer: "UNKNOWN_PRODUCER",
+    reason: "OTHER_REASON",
+  }), (error) => error instanceof LegacyPositionReducerTransitionError &&
+    !(error instanceof TypeError) &&
+    error.code === LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.STOP_RAISED_FACT_INVALID &&
+    error.context.producer === "UNKNOWN_PRODUCER");
+  assert.throws(() => validateLegacyPositionReducerStopResolution({
+    raisedFact: { data: { producer: "OTHER_PRODUCER", reason: historicalReason } },
+  }), (error) => error instanceof LegacyPositionReducerTransitionError &&
+    !(error instanceof TypeError) &&
+    error.code === LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.STOP_RESOLUTION_PROVENANCE_AMBIGUOUS);
+});
