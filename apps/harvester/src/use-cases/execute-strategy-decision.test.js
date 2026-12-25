@@ -725,7 +725,10 @@ test("routes deterministic submission-intent validation failures to the validati
       accountId: "binance-primary",
       placeOrder: async ({ order }) => {
         brokerCalls += 1
-        return { ok: true, data: makeAcknowledgement(order) }
+        return {
+          ok: true,
+          data: makeAcknowledgement(order),
+        }
       },
     },
     onDurableSubmissionIntent: async () => ({
@@ -748,7 +751,7 @@ test("routes deterministic submission-intent validation failures to the validati
   assert.equal(result.ok, false)
   assert.equal(brokerCalls, 0)
   assert.equal(validationFailures.length, 1)
-  assert.equal(validationFailures[0].error.code, "SUBMISSION_INTENT_VALIDATION_FAILED")
+  assert.equal(validationFailures[0].errors[0].code, "SUBMISSION_INTENT_VALIDATION_FAILED")
   assert.equal(validationFailures[0].order.clientOrderId, pendingOrder.clientOrderId)
   assert.equal(deferred.length, 0, "Deterministic validation failures must not enter the transient deferral path.")
 })
