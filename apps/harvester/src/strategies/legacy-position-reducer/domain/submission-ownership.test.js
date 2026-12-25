@@ -30,6 +30,7 @@ test("rejects LPR ownership without a cycle or with a mismatched side", () => {
     order: { side: "SELL" },
     purpose: "RECOVERY_SELL",
     ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "position-1",
       purpose: "RECOVERY_SELL",
     },
@@ -38,9 +39,20 @@ test("rejects LPR ownership without a cycle or with a mismatched side", () => {
     order: { side: "BUY" },
     purpose: "RECOVERY_SELL",
     ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "position-1",
       cycleId: "cycle-1",
       purpose: "RECOVERY_SELL",
     },
   }), /order side/)
+  assert.throws(() => validateLegacyPositionReducerSubmissionOwnership({
+    order: { side: "SELL" },
+    purpose: "RECOVERY_SELL",
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId: "position-1",
+      cycleId: "cycle-1",
+      purpose: "RECOVERY_SELL",
+    },
+  }), /strategyId must be legacy-position-reducer/)
 })
