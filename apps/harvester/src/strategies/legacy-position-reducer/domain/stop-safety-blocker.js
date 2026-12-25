@@ -23,7 +23,7 @@ export function validateLegacyPositionReducerStopRaised({ producer, reason }) {
       reason === LEGACY_LPR_STOP_REASON
     )
   ) {
-    throw new TypeError("Legacy LPR STOP producer identifier RECOVERY_SELLER_STOP_WORKFLOW is read-only; new writes must use LEGACY_POSITION_REDUCER_STOP_WORKFLOW")
+    throw new TypeError("Historical LPR compatibility producer identifier RECOVERY_SELLER_STOP_WORKFLOW is read-only; new writes must use LEGACY_POSITION_REDUCER_STOP_WORKFLOW")
   }
   if (producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&
       reason !== LEGACY_POSITION_REDUCER_STOP_REASON) {
