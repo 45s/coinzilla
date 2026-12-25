@@ -1884,7 +1884,6 @@ function createRuntimeScenarioOutput({
     submissionIntentValidationFailureCount: runtime.getSubmissionIntentValidationFailureCount(),
     submissionIntentFailureClass: runtime.getSubmissionIntentFailureClass(),
     submissionIntentRetrySafe: runtime.getSubmissionIntentRetrySafe(),
-    buyAdmissionBlockReason,
     stopFactAppended: runtime.operationalStateStore.getRecords().some((fact) =>
       fact.factType === "SAFETY_BLOCKER_RAISED"),
     buyAdmissionBlocked: runtime.stopWorkflow.isBuyAdmissionBlocked(),
@@ -1897,8 +1896,7 @@ function createRuntimeScenarioOutput({
     filterRefreshCalls: runtime.getFilterRefreshCalls?.() ?? [],
     submittedOrders,
     reservedSellCycle,
-    submissionTrace,
-    ...submissionFailureReasonFacts,
+    ...submissionFailureState,
     simulationFacts: runtime.operationalStateStore.getRecords().map((fact) => ({
       factId: fact.factId,
       factType: fact.factType,
