@@ -14,8 +14,14 @@ import {
 } from "../domain/strategy-error.js"
 import { createAggressiveGridTerminalReconciliationWorkflow } from "./create-grid-terminal-reconciliation-workflow.js"
 
-const baseAsset = new Asset({ id: "ada", code: "ADA" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+const baseAsset = new Asset({
+  id: "ada",
+  code: "ADA",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
 const market = new Market({
   venue: "binance",
   symbol: "ADAUSDT",
@@ -30,9 +36,18 @@ function createTerminalSellOrder() {
     market,
     side: "SELL",
     type: "LIMIT",
-    limitPrice: new Money({ amount: "1", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "2", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: "0", asset: baseAsset }),
+    limitPrice: new Money({
+      amount: "1",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "2",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
     status: "CANCELED",
   })
 }
