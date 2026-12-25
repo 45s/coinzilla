@@ -272,6 +272,7 @@ test("blocks a Conservative BUY while the Position still has active recovery inv
   assert.deepEqual(result, {
     allowed: false,
     reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    explanation: "REASON: Conservative BUY skipped because recovery accounting still contains unresolved inventory or basis (activeQuantity=99, positionSpent=10, ledgerBuyCost=10, netSellProceeds=0); the previous recovery cycle is not complete.",
     details: {
       symbol: "DOGEUSDT",
       positionId: "doge-conservative-position",
@@ -474,6 +475,7 @@ test("blocks a second Conservative recovery SELL while its Position has an activ
     assert.deepEqual(result, {
       allowed: false,
       reason: "RECOVERY_SELL_ALREADY_ACTIVE",
+      explanation: `REASON: Conservative recovery SELL skipped because another Conservative-owned recovery SELL is already active for this market (clientOrderId=${activeOrder.clientOrderId}, status=${status}).`,
       details: {
         symbol: "DOGEUSDT",
         existingClientOrderId: activeOrder.clientOrderId,
@@ -549,6 +551,7 @@ test("blocks a Conservative-owned active SELL when its persisted Position identi
     assert.deepEqual(result, {
       allowed: false,
       reason: "RECOVERY_SELL_ALREADY_ACTIVE",
+      explanation: `REASON: Conservative recovery SELL skipped because another Conservative-owned recovery SELL is already active for this market (clientOrderId=${activeOrder.clientOrderId}, status=OPEN).`,
       details: {
         symbol: "DOGEUSDT",
         existingClientOrderId: activeOrder.clientOrderId,
@@ -563,7 +566,7 @@ test("an account safety blocker overrides every order path, including shutdown r
   const dependencies = createDependencies({ recoverySubmissionAllowed: true })
   dependencies.getAccountSafetyBlocker = () => ({
     scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    reason: "LPR_STOP_UNEXPECTED_CONDITION",
     blockerId: "account-blocker-1",
   })
   const gate = createSubmissionGate(dependencies)
@@ -596,7 +599,7 @@ test("an account safety blocker overrides every order path, including shutdown r
     assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
     assert.deepEqual(result.details, {
       symbol: "DOGEUSDT",
-      blockerReason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+      blockerReason: "LPR_STOP_UNEXPECTED_CONDITION",
       blockerId: "account-blocker-1",
     })
   }
@@ -609,7 +612,7 @@ test("blocks a BUY when a durable account-scoped safety blocker is active", () =
   dependencies.isStopping = () => false
   dependencies.getAccountSafetyBlocker = () => ({
     scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    reason: "LPR_STOP_UNEXPECTED_CONDITION",
     blockerId: "incident-sequence-13",
   })
   const gate = createSubmissionGate(dependencies)
@@ -622,7 +625,7 @@ test("blocks a BUY when a durable account-scoped safety blocker is active", () =
   assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
   assert.deepEqual(result.details, {
     symbol: "DOGEUSDT",
-    blockerReason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    blockerReason: "LPR_STOP_UNEXPECTED_CONDITION",
     blockerId: "incident-sequence-13",
   })
 })
@@ -734,8 +737,8 @@ test("blocks Legacy Position Reducer BUY spending while its STOP is durably acti
     purpose: "RECOVERY_BUY",
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
@@ -754,13 +757,13 @@ test("allows the first owned Legacy Position Reducer SELL while durable STOP blo
     purpose: "RECOVERY_SELL",
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.deepEqual(result, { allowed: true },
-    "A persisted RS STOP must not block an independently eligible first recovery SELL.")
+    "A persisted LPR STOP must not block an independently eligible first recovery SELL.")
 })
 
 test("blocks Legacy Position Reducer SELL while STOP persistence is unverified", () => {
@@ -772,8 +775,8 @@ test("blocks Legacy Position Reducer SELL while STOP persistence is unverified",
     purpose: "RECOVERY_SELL",
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
@@ -792,8 +795,8 @@ test("blocks Legacy Position Reducer submission while SELL persistence gate is a
     purpose: "RECOVERY_SELL",
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
@@ -810,13 +813,13 @@ test("fails closed when Legacy Position Reducer STOP BUY gate is active but SELL
     purpose: "RECOVERY_SELL",
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.equal(result.allowed, false,
-    "An active RS STOP cannot authorize recovery SELL when persistence verification is unavailable.")
+    "An active LPR STOP cannot authorize recovery SELL when persistence verification is unavailable.")
   assert.equal(result.reason, "LPR_STOP_PERSISTENCE_UNVERIFIED")
 })
 
@@ -834,13 +837,13 @@ test("generic ACCOUNT blockers still block a Legacy Position Reducer recovery SE
     purpose: "RECOVERY_SELL",
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-1",
-      cycleId: "rs-cycle-1",
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
     },
   })
 
   assert.equal(result.allowed, false,
-    "The RS-specific SELL exception must never bypass an independent generic ACCOUNT blocker.")
+    "The LPR-specific SELL exception must never bypass an independent generic ACCOUNT blocker.")
   assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
 })
 
@@ -859,7 +862,7 @@ test("Legacy Position Reducer STOP does not block Conservative orders", () => {
   })
 
   assert.deepEqual(result, { allowed: true },
-    "An RS investment STOP must remain strategy-scoped and must not stop Conservative orders.")
+    "An LPR investment STOP must remain strategy-scoped and must not stop Conservative orders.")
 })
 
 test("blocks a BUY in a market-scoped operator buy pause", () => {
