@@ -1019,7 +1019,7 @@ function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, c
 
 function resolveRecoverySellOwnership({ records } = {}) {
   const sellIntent = records.find((record) =>
-    record.factType === "ORDER_SUBMISSION_INTENT" && record.data?.order?.side === "SELL")
+    record.factType === "ORDER_SUBMISSION_INTENT" && record.data?.side === "SELL")
   const ownership = sellIntent?.data?.ownership
   return {
     recoverySellStrategyId: ownership?.strategyId ?? null,
