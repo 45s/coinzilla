@@ -96,6 +96,7 @@
         "src/shared/bootstrap/create-harvester-trading-engine.js",
         "src/shared/domain/orders/strategy-submission-ownership.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
+        "src/strategies/coin-grabber/aggressive/domain/submission-ownership.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js",
         "src/strategies/coin-grabber/conservative/use-cases/submit-transition.js",
@@ -209,6 +210,16 @@
           "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/execute-strategy-decision.test.js",
+          "name": "routes a TypeError from the durable store to persistence deferral, not validation rejection",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+          "name": "runs required production-runtime scenarios through HSR and asserts all Then contracts",
+          "kind": "integration"
         },
         {
           "path": "src/use-cases/execute-strategy-decision.test.js",
@@ -3795,6 +3806,7 @@
         "src/domain/orders/order-ownership.js",
         "src/strategies/coin-grabber/aggressive/domain/inventory-basis.js",
         "src/strategies/coin-grabber/aggressive/domain/resolve-sell-fill-allocations.js",
+        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/strategies/coin-grabber/aggressive/domain/submission-ownership.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
@@ -3920,6 +3932,11 @@
           "path": "src/strategies/coin-grabber/aggressive/domain/submission-ownership.test.js",
           "name": "rejects LPR cycle ownership from Aggressive grid submissions",
           "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/aggressive/submission-ownership/execution.test.js",
+          "name": "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001 executes the production shared ownership validator through HSR",
+          "kind": "integration"
         },
         {
           "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
