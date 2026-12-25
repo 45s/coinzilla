@@ -6,6 +6,7 @@ function createRuntimeResources({ accountSnapshot, tradingEngine } = {}) {
   return {
     broker: {
       getCanonicalOrderHistory: () => ["orders"],
+      getCanonicalOrder: () => ["order"],
       getFills: () => ["fills"],
       getPrices: () => ["prices"],
       getAccountSnapshot: () => accountSnapshot,
@@ -146,7 +147,10 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   assert.equal(runtime.portfolio, portfolioValue, "The Portfolio getter must delegate to the account workflow")
   assert.equal(runtime.getExchangeAccountSnapshot(), accountSnapshot, "Account snapshots must come from the composed broker")
   assert.equal(runtime.refreshAccountSnapshot(), accountSnapshot, "Refresh must delegate to the account snapshot manager")
-  assert.deepEqual(runtime.getBrokerHistoryReader().getCanonicalOrderHistory(), ["orders"], "History reads must delegate to the broker port")
+  const historyReader = runtime.getBrokerHistoryReader()
+  assert.deepEqual(historyReader.getCanonicalOrderHistory(), ["orders"], "Order-history reads must delegate to the broker port")
+  assert.deepEqual(historyReader.getCanonicalOrder(), ["order"], "Canonical order lookup must be exposed to Ledger history synchronization")
+  assert.deepEqual(historyReader.getFills(), ["fills"], "Fill-history reads must delegate to the broker port")
   assert.deepEqual(runtime.getVolatilityData({ symbol: "BTCUSDT" }), { symbol: "BTCUSDT" }, "Volatility reads must delegate to candle history")
   assert.equal(runtime.stop(), "stopped", "Runtime stop must preserve the composed shutdown function")
 

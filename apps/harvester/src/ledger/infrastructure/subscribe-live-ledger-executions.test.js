@@ -210,6 +210,30 @@ test("does not route an ambiguous account match or an incomplete fill event", as
   await unsubscribe()
 })
 
+
+test("includes a credential-redacted error message when live-fill history synchronization cannot start", async () => {
+  const bus = createEventBus()
+  const captured = createLogger()
+  const { unsubscribe } = subscribeLiveLedgerExecutions({
+    eventBus: bus.eventBus,
+    accounts: [account],
+    synchronization: {
+      async start() {
+        throw new TypeError("Broker history reader is missing getCanonicalOrder; apiKey=super-secret-value")
+      },
+    },
+    logger: captured.logger,
+  })
+
+  await bus.deliver()
+  await unsubscribe()
+
+  assert.equal(captured.records.error[0].errorName, "TypeError")
+  assert.equal(captured.records.error[0].errorMessage,
+    "Broker history reader is missing getCanonicalOrder; apiKey=[REDACTED]",
+    "Live-fill synchronization failures must retain actionable, credential-redacted details.")
+})
+
 test("rejects an EventBus subscription without a usable unsubscribe handle", () => {
   assert.throws(() => subscribeLiveLedgerExecutions({
     eventBus: {
