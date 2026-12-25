@@ -250,7 +250,9 @@ environment: "development" })
 test("fails startup when TRADING_MODE is missing", () => {
   assert.throws(
     () => resolveRuntimeConfig({ config: createAppConfig() }),
-    /TRADING_MODE must be set to "testnet" or "live"/,
+    (error) => error instanceof ConfigValidationError &&
+      error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+      error.path === "TRADING_MODE",
     "Startup must fail rather than silently choose an exchange mode when TRADING_MODE is absent.",
   )
 })
@@ -260,7 +262,9 @@ test("rejects every TRADING_MODE value except exact testnet and live", () => {
     assert.throws(
       () => resolveRuntimeConfig({ config: createAppConfig(),
 tradingMode }),
-      /TRADING_MODE must be set to "testnet" or "live"/,
+      (error) => error instanceof ConfigValidationError &&
+      error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+      error.path === "TRADING_MODE",
       `An invalid exchange mode must fail startup instead of falling back to another environment: ${JSON.stringify(tradingMode)}`,
     )
   }
