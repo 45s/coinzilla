@@ -1055,7 +1055,7 @@ function createRuntimeScenarioBrokerForExecution({
   })
 }
 
-async function createRuntimeScenarioExecutionPorts({
+function createRuntimeScenarioSubmissionAndDispatchPorts({
   scenarioId,
   market,
   baseAsset,
@@ -1065,22 +1065,9 @@ async function createRuntimeScenarioExecutionPorts({
   accountSnapshot,
   operationalStateStore,
   marketMetadata,
-}) {
-  const stopWorkflow = await createRuntimeScenarioStopWorkflow({
-    operationalStateStore,
-  })
-  const {
-    broker,
-    getSubmissionCallCount,
-    getSubmittedClientOrderIds,
-    getPriceBoundsCallCount,
-  } = createRuntimeScenarioBrokerForExecution({
-    scenarioId,
-    market,
-    baseAsset,
-    quoteAsset,
-    marketMetadata,
-  })
+  stopWorkflow,
+  broker,
+} = {}) {
   const submissionPort = createRuntimeScenarioSubmissionPort({
     broker,
     workflow: seed.workflow,
@@ -1102,19 +1089,56 @@ async function createRuntimeScenarioExecutionPorts({
     getAccountSnapshot: async () => accountSnapshot,
   })
   return {
-    stopWorkflow,
     submitter: submissionPort.submitter,
     authorize,
     dispatch,
-    getSubmissionCallCount,
-    getSubmittedClientOrderIds,
-    getPriceBoundsCallCount,
     getFilterRefreshCalls: submissionPort.getFilterRefreshCalls,
     getSubmissionTrace: submissionPort.getSubmissionTrace,
     getSubmissionIntentCallbackCount: submissionPort.getSubmissionIntentCallbackCount,
     getSubmissionIntentValidationFailureCount: submissionPort.getSubmissionIntentValidationFailureCount,
     getSubmissionIntentFailureClass: submissionPort.getSubmissionIntentFailureClass,
     getSubmissionIntentRetrySafe: submissionPort.getSubmissionIntentRetrySafe,
+  }
+}
+
+async function createRuntimeScenarioExecutionPorts({
+  scenarioId,
+  market,
+  baseAsset,
+  quoteAsset,
+  legacyPositionReducerPairs,
+  seed,
+  accountSnapshot,
+  operationalStateStore,
+  marketMetadata,
+}) {
+  const stopWorkflow = await createRuntimeScenarioStopWorkflow({
+    operationalStateStore,
+  })
+  const brokerPorts = createRuntimeScenarioBrokerForExecution({
+    scenarioId,
+    market,
+    baseAsset,
+    quoteAsset,
+    marketMetadata,
+  })
+  const submissionAndDispatchPorts = createRuntimeScenarioSubmissionAndDispatchPorts({
+    scenarioId,
+    market,
+    baseAsset,
+    quoteAsset,
+    legacyPositionReducerPairs,
+    seed,
+    accountSnapshot,
+    operationalStateStore,
+    marketMetadata,
+    stopWorkflow,
+    broker: brokerPorts.broker,
+  })
+  return {
+    stopWorkflow,
+    ...brokerPorts,
+    ...submissionAndDispatchPorts,
   }
 }
 
@@ -1914,7 +1938,32 @@ function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
   }
 }
 
-function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
+function createRuntimeScenarioSubmissionIntentBusinessFacts({
+  output,
+  hasSubmissionIntent,
+} = {}) {
+  const stopReason = output.buyAdmissionBlockReason ?? ""
+  return {
+    submissionIntentPersistenceFailed: !hasSubmissionIntent &&
+      output.submissionIntentAppendAttemptCount > 0,
+    submissionIntentValidationFailed: output.submissionIntentValidationFailureCount > 0,
+    submissionIntentAppendAttemptCount: output.submissionIntentAppendAttemptCount,
+    submissionIntentRetryCount: output.submissionIntentRetryCount,
+    submissionIntentCallbackCount: output.submissionIntentCallbackCount,
+    submissionIntentValidationFailureCount: output.submissionIntentValidationFailureCount,
+    submissionIntentFailureClass: output.submissionIntentFailureClass,
+    submissionIntentRetrySafe: output.submissionIntentRetrySafe,
+    submissionFailureReasonHasHumanReadablePrefix: stopReason.startsWith("REASON: "),
+    submissionFailureReasonIncludesFailureDetail: stopReason.includes("Simulated SELL submission-intent persistence failure"),
+    submissionFailureReasonIncludesValidationDetail: stopReason.includes("must not contain an LPR cycleId"),
+    submissionFailureReasonIncludesUnknownOutcome: stopReason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION"),
+    submissionFailureReasonValid: stopReason.startsWith("REASON: ") &&
+      (stopReason.includes("Simulated SELL submission-intent persistence failure") ||
+       stopReason.includes("must not contain an LPR cycleId")),
+  }
+}
+
+function createRuntimeScenarioSubmissionBusinessFacts({ output } = {}) {
   const hasSubmissionIntent = output.simulationFacts.some((fact) =>
     fact.factType === "ORDER_SUBMISSION_INTENT")
   const hasSubmissionOutcome = output.simulationFacts.some((fact) =>
@@ -1928,22 +1977,10 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     submittedOrderCount: output.submittedOrders.length,
     reservationMatchesSubmittedOrder: reservationClientOrderId ===
       output.submittedOrders[0]?.clientOrderId,
-    submissionIntentPersistenceFailed: !hasSubmissionIntent &&
-      output.submissionIntentAppendAttemptCount > 0,
-    submissionIntentValidationFailed: output.submissionIntentValidationFailureCount > 0,
-    submissionIntentAppendAttemptCount: output.submissionIntentAppendAttemptCount,
-    submissionIntentRetryCount: output.submissionIntentRetryCount,
-    submissionIntentCallbackCount: output.submissionIntentCallbackCount,
-    submissionIntentValidationFailureCount: output.submissionIntentValidationFailureCount,
-    submissionIntentFailureClass: output.submissionIntentFailureClass,
-    submissionIntentRetrySafe: output.submissionIntentRetrySafe,
-    submissionFailureReasonHasHumanReadablePrefix: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true,
-    submissionFailureReasonIncludesFailureDetail: output.buyAdmissionBlockReason?.includes("Simulated SELL submission-intent persistence failure") === true,
-    submissionFailureReasonIncludesValidationDetail: output.buyAdmissionBlockReason?.includes("must not contain an LPR cycleId") === true,
-    submissionFailureReasonIncludesUnknownOutcome: output.buyAdmissionBlockReason?.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") === true,
-    submissionFailureReasonValid: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true &&
-      (output.buyAdmissionBlockReason.includes("Simulated SELL submission-intent persistence failure") ||
-       output.buyAdmissionBlockReason.includes("must not contain an LPR cycleId")),
+    ...createRuntimeScenarioSubmissionIntentBusinessFacts({
+      output,
+      hasSubmissionIntent,
+    }),
     ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
       output,
       hasSubmissionIntent,
@@ -2668,10 +2705,19 @@ function createSubmissionIntentFailureStopAssertions({ output, expected }) {
   ]
 }
 
-function createSubmissionIntentPersistenceFailureAssertions({ output, expected }) {
+function createSubmissionIntentPersistenceFailureAssertions({
+  output,
+  expected,
+} = {}) {
   return [
-    ...createSubmissionIntentFailureIdentityAssertions({ output, expected }),
-    ...createSubmissionIntentFailureStopAssertions({ output, expected }),
+    ...createSubmissionIntentFailureIdentityAssertions({
+      output,
+      expected,
+    }),
+    ...createSubmissionIntentFailureStopAssertions({
+      output,
+      expected,
+    }),
   ]
 }
 
@@ -2838,56 +2884,67 @@ function createRetryAttemptAssertions({ output, expected }) {
   ]
 }
 
-function createRuntimeScenarioAssertions({ output, expected }) {
-  let assertions
+function createPrimaryRuntimeScenarioAssertions({ output, expected } = {}) {
   if (expected.submissionReservationFailure === true) {
-    assertions = createSubmissionReservationFailureAssertions({
-      output,
-      expected,
-    })
-  } else if (expected.submissionOutcomeUnknown === true) {
-    assertions = createBrokerPlacementExceptionAssertions({
-      output,
-      expected,
-    })
-  } else if (expected.submissionOutcomePersistenceFailed === true) {
-    assertions = createSubmissionOutcomePersistenceFailureAssertions({
-      output,
-      expected,
-    })
-  } else if (expected.submissionIntentValidationFailed === true) {
-    assertions = createSubmissionIntentValidationFailureAssertions({
-      output,
-      expected,
-    })
-  } else if (expected.submissionIntentPersistenceFailed === true) {
-    assertions = createSubmissionIntentPersistenceFailureAssertions({
-      output,
-      expected,
-    })
-  } else if (expected.initialRejectionHandled === true) {
-    assertions = createDefiniteFilterRejectionRecoveryAssertions({
-      output,
-      expected,
-    })
-  } else if (expected.submissionRejected === true) {
-    assertions = createRejectedSellAssertions({
-      output,
-      expected,
-    })
-  } else if (expected.terminalOrderStatus) {
-    assertions = createPartialSellAssertions({
-      output,
-      expected,
-    })
-  } else {
-    assertions = createSubmittedSellAssertions({
+    return createSubmissionReservationFailureAssertions({
       output,
       expected,
     })
   }
+  if (expected.submissionOutcomeUnknown === true) {
+    return createBrokerPlacementExceptionAssertions({
+      output,
+      expected,
+    })
+  }
+  if (expected.submissionOutcomePersistenceFailed === true) {
+    return createSubmissionOutcomePersistenceFailureAssertions({
+      output,
+      expected,
+    })
+  }
+  if (expected.submissionIntentValidationFailed === true) {
+    return createSubmissionIntentValidationFailureAssertions({
+      output,
+      expected,
+    })
+  }
+  if (expected.submissionIntentPersistenceFailed === true) {
+    return createSubmissionIntentPersistenceFailureAssertions({
+      output,
+      expected,
+    })
+  }
+  if (expected.initialRejectionHandled === true) {
+    return createDefiniteFilterRejectionRecoveryAssertions({
+      output,
+      expected,
+    })
+  }
+  if (expected.submissionRejected === true) {
+    return createRejectedSellAssertions({
+      output,
+      expected,
+    })
+  }
+  if (expected.terminalOrderStatus) {
+    return createPartialSellAssertions({
+      output,
+      expected,
+    })
+  }
+  return createSubmittedSellAssertions({
+    output,
+    expected,
+  })
+}
+
+function createRuntimeScenarioAssertions({ output, expected } = {}) {
   return [
-    ...assertions,
+    ...createPrimaryRuntimeScenarioAssertions({
+      output,
+      expected,
+    }),
     ...createRetryAttemptAssertions({
       output,
       expected,
