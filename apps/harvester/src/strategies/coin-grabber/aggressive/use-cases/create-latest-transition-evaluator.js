@@ -223,7 +223,7 @@ function getAggressiveMarketMetadata({ dependencies, symbol } = {}) {
     symbol,
   })
   if (!metadata?.market?.id) {
-    throw new Error("GC-aggressive evaluation requires authoritative market metadata")
+    throw new Error("REASON: Aggressive evaluation requires authoritative market metadata")
   }
   return metadata
 }
@@ -363,7 +363,7 @@ async function persistAggressiveRecoveryMode({
     return gridState
   }
   if (!gridState || typeof dependencies.transitionAggressiveGridState !== "function") {
-    throw new Error("GC recovery threshold crossed without an available account-scoped grid-state transition")
+    throw new Error("REASON: Aggressive threshold crossed without an available account-scoped grid-state transition")
   }
   return dependencies.transitionAggressiveGridState({
     marketId,
@@ -531,7 +531,7 @@ function validateAggressiveTransitionRoute({
     return toResult({
       data: {
         skipped: true,
-        reason: "NO_AGGRESSIVE_EXECUTION_ROUTE",
+        reason: "REASON: No Aggressive execution route is available for this market.",
       },
     })
   }
@@ -544,7 +544,7 @@ function validateAggressiveTransitionRoute({
     return toResult({
       data: {
         skipped: true,
-        reason: "PREFLIGHT_ONLY",
+        reason: "REASON: Aggressive preflight is read-only and cannot submit an order.",
       },
     })
   }
