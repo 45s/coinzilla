@@ -44,3 +44,5 @@ export { createLegacyPositionReducerOrderEventAdapter } from "./use-cases/create
 
 export { createLegacyPositionReducerShutdownSellCoverageWorkflow } from "./use-cases/create-shutdown-sell-coverage-workflow.js"
 export { createLegacyPositionReducerShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
+
+export { createLegacyPositionReducerOperationalStateProjector } from "./infrastructure/project-operational-state.js"

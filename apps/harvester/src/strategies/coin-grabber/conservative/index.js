@@ -33,3 +33,5 @@ export {
   validateConservativeRecoveryCycleCompletedFact,
   validateConservativeRecoveryCycleNotCompletedFact,
 } from "./infrastructure/validate-recovery-cycle-facts.js"
+
+export { createConservativeOperationalStateProjector } from "./infrastructure/project-operational-state.js"
