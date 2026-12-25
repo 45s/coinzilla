@@ -1,8 +1,8 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
-export const recoverySellerGraphBuyFilledScenario = defineScenario({
+export const legacyPositionReducerGraphBuyFilledScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-003",
-  family: "RS-RUNTIME",
+  family: "LPR-RUNTIME",
   name: "A confirmed LPR BUY fill submits one profitable SELL when market meets the combined-cycle floor",
   priority: "P0",
   authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
@@ -127,7 +127,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/initial-buy-filled/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable SELL at the combined-cycle floor",
+        title: "LPR-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable SELL at the combined-cycle floor",
       },
       evidence: null,
     },
@@ -143,7 +143,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/initial-buy-filled/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable resting SELL below target",
+    title: "LPR-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable resting SELL below target",
   },
   status: "TEST-MAPPED",
   evidence: null,
