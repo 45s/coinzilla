@@ -104,13 +104,13 @@ function createAuditResult({
   targetMarket,
   tradeHistoryAudit,
   currentAccountSnapshot,
-  recoverySellerPositionsChecked = 0,
+  strategyPositionsChecked = 0,
 }) {
   return toResult({
     data: Object.freeze({
       skipped: false,
       balancesChecked: assetCodes.size,
-      recoverySellerPositionsChecked,
+      strategyPositionsChecked,
       openOrdersChecked: openOrders.length,
       reservationsChecked: expectedLocked.size,
       unownedOpenOrders: Object.freeze(unownedOpenOrders.sort((...orders) => {
@@ -230,7 +230,7 @@ function runRecoveredAccountAudit(options) {
     targetMarket: options.targetMarket,
     tradeHistoryAudit,
     currentAccountSnapshot: options.currentAccountSnapshot,
-    recoverySellerPositionsChecked: balanceContext.marketContext.recoverySellerPositionsChecked,
+    strategyPositionsChecked: balanceContext.marketContext.strategyPositionsChecked,
   })
 }
 

@@ -1,5 +1,4 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createMarketPrice } from "../domain/market-price.js"
 
 function createMarketPriceRefreshTimeoutError({ symbol, timeoutMs } = {}) {
@@ -298,6 +297,7 @@ function dispatchAcceptedMarketPriceTransition({
   logger,
   canTrade,
   maybeReplaceTrailingBuy,
+  isTrailingBuyOrder,
   evaluateLatestTransition,
   transition,
 } = {}) {
@@ -340,7 +340,11 @@ function dispatchAcceptedMarketPriceTransition({
     })
     : undefined
   if (
-    activeBuyOwnership?.strategyId === StrategyId.COIN_GRABBER &&
+    isTrailingBuyOrder?.({
+      order: activeBuy,
+      ownership: activeBuyOwnership,
+      market: metadata.market,
+    }) === true &&
     state.trailingBuy.get(symbol) === true &&
     !state.operatorPausedMarkets.has(symbol)
   ) {
@@ -363,6 +367,7 @@ export function createMarketPriceTransitionHandler({
   getRecoveryLedger,
   canTrade,
   maybeReplaceTrailingBuy,
+  isTrailingBuyOrder,
   evaluateLatestTransition,
   nextMarketPriceEventId,
   notifyFreshMarketPrice,
@@ -401,6 +406,7 @@ export function createMarketPriceTransitionHandler({
         logger,
         canTrade,
         maybeReplaceTrailingBuy,
+        isTrailingBuyOrder,
         evaluateLatestTransition,
         transition,
       })

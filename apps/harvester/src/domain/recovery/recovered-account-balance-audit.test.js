@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, Market } from "@coinzilla/entities"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { createMarketContext } from "./recovered-account-balance-audit.js"
 
 function makeMarket(symbol = "BTCUSDT") {
@@ -38,7 +39,7 @@ test("recovered market audit builds exact market indexes without inventing posit
   assert.equal(result.marketsById.get(market.id), market)
   assert.equal(result.marketsBySymbol.get("BTCUSDT"), market)
   assert.equal(result.expectedDeltas.size, 0)
-  assert.equal(result.recoverySellerPositionsChecked, 0)
+  assert.equal(result.strategyPositionsChecked, 0)
 })
 
 test("recovered market audit rejects duplicate canonical symbols", () => {
@@ -56,4 +57,45 @@ test("recovered market audit rejects duplicate canonical symbols", () => {
     }),
     /Duplicate canonical Market metadata/,
   )
+})
+
+test("recovered market audit aggregates every strategy Position without enumerating strategy IDs", () => {
+  const market = makeMarket()
+  const positions = [
+    {
+      market,
+      strategyId: StrategyId.COIN_GRABBER,
+      totalBaseQuantity: { amount: "1" },
+      quoteNetCashFlow: { amount: "-10" },
+    },
+    {
+      market,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      totalBaseQuantity: { amount: "2" },
+      quoteNetCashFlow: { amount: "-20" },
+    },
+    {
+      market,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      totalBaseQuantity: { amount: "3" },
+      quoteNetCashFlow: { amount: "-30" },
+    },
+  ]
+  const recoveredState = {
+    portfolio: {
+      value: { positions },
+      getPosition: () => undefined,
+    },
+    orderRegistry: { orders: [] },
+  }
+
+  const result = createMarketContext({
+    recoveredState,
+    markets: [market],
+    targetMarket: market,
+  })
+
+  assert.equal(result.expectedDeltas.get("BTC"), "6")
+  assert.equal(result.expectedDeltas.get("USDT"), "-60")
+  assert.equal(result.strategyPositionsChecked, 3)
 })

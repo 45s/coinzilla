@@ -134,6 +134,7 @@ function createHandler({ state, trace, isFresh, canTrade, notifyFreshMarketPrice
       },
     }),
     canTrade: () => canTrade,
+    isTrailingBuyOrder: ({ ownership }) => ownership?.strategyId === StrategyId.COIN_GRABBER,
     ...createTransitionActionPorts({
       state,
       trace,

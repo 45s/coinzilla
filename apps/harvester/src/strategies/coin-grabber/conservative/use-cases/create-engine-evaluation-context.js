@@ -212,6 +212,8 @@ function createConservativeEngineMarketEventContext({ context, createMarketBookT
     getRecoveryLedger: dependencies.getRecoveryLedger,
     canTrade: dependencies.canTrade,
     maybeReplaceTrailingBuy: context.maybeReplaceTrailingBuy,
+    isTrailingBuyOrder: ({ ownership }) =>
+      ownership?.strategyId === StrategyId.COIN_GRABBER,
     evaluateLatestTransition: context.evaluateLatestTransition,
     nextMarketPriceEventId: context.nextMarketPriceEventId,
     notifyFreshMarketPrice: freshMarketPriceWaiter.notifyFreshMarketPrice,
