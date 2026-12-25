@@ -339,7 +339,11 @@ export async function executeConservativeConfigurationScenario({ runId, signal }
       }),
     ],
     trace: [
-      { source: "validateAppConfig", validConfigAccepted: actual.validConfigAccepted, invalidConfigRejected: actual.invalidConfigRejected },
+      {
+        source: "validateAppConfig",
+        validConfigAccepted: actual.validConfigAccepted,
+        invalidConfigRejected: actual.invalidConfigRejected,
+      },
       { source: "selectPairsForTradingMode" },
       { source: "resolveRuntimeConfig" },
     ],
