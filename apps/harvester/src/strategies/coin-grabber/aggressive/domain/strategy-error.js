@@ -1,0 +1,44 @@
+import { ensure, SystemCustomError } from "@coinzilla/utils"
+
+export const AGGRESSIVE_STRATEGY_ERROR_CODES = Object.freeze({
+  FILL_GRID_STATE_MISSING: "HARVESTER_AGGRESSIVE_FILL_GRID_STATE_MISSING",
+  FILL_RESERVATION_MISMATCH: "HARVESTER_AGGRESSIVE_FILL_RESERVATION_MISMATCH",
+  FILL_ORDER_OWNERSHIP_MISMATCH: "HARVESTER_AGGRESSIVE_FILL_ORDER_OWNERSHIP_MISMATCH",
+  DUPLICATE_FILL_WITHOUT_LOT: "HARVESTER_AGGRESSIVE_DUPLICATE_FILL_WITHOUT_LOT",
+  GRID_DEPTH_CHANGE_DURING_ACTIVE_STATE: "HARVESTER_AGGRESSIVE_GRID_DEPTH_CHANGE_DURING_ACTIVE_STATE",
+  TERMINAL_REPLAY_CONFLICT: "HARVESTER_AGGRESSIVE_TERMINAL_REPLAY_CONFLICT",
+  BUY_TERMINAL_RECONCILIATION_INVALID: "HARVESTER_AGGRESSIVE_BUY_TERMINAL_RECONCILIATION_INVALID",
+  SELL_TERMINAL_RECONCILIATION_INVALID: "HARVESTER_AGGRESSIVE_SELL_TERMINAL_RECONCILIATION_INVALID",
+  MARKET_METADATA_UNAVAILABLE: "HARVESTER_AGGRESSIVE_MARKET_METADATA_UNAVAILABLE",
+  GRID_TRANSITION_UNAVAILABLE: "HARVESTER_AGGRESSIVE_GRID_TRANSITION_UNAVAILABLE",
+  SELL_PLAN_INVALID: "HARVESTER_AGGRESSIVE_SELL_PLAN_INVALID",
+  PORTFOLIO_INVENTORY_IDENTITY_MISMATCH: "HARVESTER_AGGRESSIVE_PORTFOLIO_INVENTORY_IDENTITY_MISMATCH",
+  PORTFOLIO_INVENTORY_QUANTITY_MISMATCH: "HARVESTER_AGGRESSIVE_PORTFOLIO_INVENTORY_QUANTITY_MISMATCH",
+  DURABLE_FILL_OWNERSHIP_INVALID: "HARVESTER_AGGRESSIVE_DURABLE_FILL_OWNERSHIP_INVALID",
+})
+
+const ALLOWED_CODES = Object.values(AGGRESSIVE_STRATEGY_ERROR_CODES)
+
+/** A typed failure owned by the Aggressive grid strategy bounded context. */
+export class AggressiveStrategyError extends SystemCustomError {
+  constructor({ code, message, context = {}, cause } = {}) {
+    ensure.oneOf({ value: code, values: ALLOWED_CODES, name: "code" })
+    ensure.nonEmptyString({ value: message, name: "message" })
+    ensure.plainObject({ value: context, name: "context" })
+    super(message, {
+      code,
+      context,
+      ...(cause === undefined ? {} : { cause }),
+    })
+    this.name = "AggressiveStrategyError"
+  }
+}
+
+export function createAggressiveStrategyError({ code, message, context = {}, cause } = {}) {
+  return new AggressiveStrategyError({
+    code,
+    message,
+    context,
+    ...(cause === undefined ? {} : { cause }),
+  })
+}
