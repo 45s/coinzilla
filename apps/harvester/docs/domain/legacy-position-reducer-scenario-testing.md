@@ -20,6 +20,10 @@ created: 2026-11-24
 
 Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../test/scenarios/README.md). LPR definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineLegacyPositionReducerScenario`, a second factory, or a second LPR catalogue. The canonical LPR registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The LPR executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
 
+## HSR versus DSR execution eligibility
+
+The shared HSR acceptance suite runs production-runtime contracts only: the canonical `LPR-RUNTIME` family, the historical `RS-001` authorization/custody family that has an approved HSR executor, and registered Conservative production scenarios. DSR-only application/domain families (including policy/accounting scenarios whose executor returns a domain result rather than a production-runtime result) remain DSR coverage and must not be forced through HSR. Every new HSR scenario must have an executor that starts or exercises the actual production runtime and returns independent business assertions; a DSR executor is not an HSR substitute.
+
 ## Runtime diagnostic visibility
 
 The existing `DEBUG_LPR_SELL_ORDER` environment setting controls terminal visibility for bounded LPR order-decision traces:
