@@ -87,7 +87,7 @@ function formatRejectedOrderLifecycleConsoleLine({
   ].filter(Boolean).join(" ")
 }
 
-function resolveStrategyLogMarker(strategyId, strategyLogMarkers = {}) {
+function resolveStrategyLogMarker({ strategyId, strategyLogMarkers = {} } = {}) {
   try {
     return strategyLogMarkers[normalizeStrategyId({ strategyId })]
   } catch {
@@ -102,7 +102,7 @@ function formatOrderLifecycleConsoleLine({ timestamp, data, strategyLogMarkers }
     second: "2-digit",
     hour12: false,
   })
-  const strategy = resolveStrategyLogMarker(data.strategyId, strategyLogMarkers)
+  const strategy = resolveStrategyLogMarker({ strategyId: data.strategyId, strategyLogMarkers })
   const status = String(
     ORDER_STATUS_PRESENTATION[data.lifecycleStatus] ?? data.lifecycleStatus ?? "INFO",
   )
@@ -701,7 +701,7 @@ function writeStandardConsoleRecord({ output, color, timestamp, level, method, s
   const levelLabel = normalizedMethod === "info" || normalizedMethod === "system"
     ? ""
     : `${normalizedMethod.toUpperCase()} `
-  const strategyMarker = resolveStrategyLogMarker(strategyId, strategyLogMarkers)
+  const strategyMarker = resolveStrategyLogMarker({ strategyId, strategyLogMarkers })
   const strategyPrefix = strategyMarker ? `${strategyMarker} ` : ""
   const summaryMessage = formatStartupConsoleMessage(summary.message)
 
