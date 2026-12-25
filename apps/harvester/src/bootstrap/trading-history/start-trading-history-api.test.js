@@ -14,6 +14,7 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
+import { createHarvesterRuntimeResult } from "../runtime/create-harvester-runtime-result.js"
 import { createLedgerExecutionRepository } from "../../ledger/infrastructure/ledger-execution-repository.js"
 import { createLedgerHistoryRepositories } from "../../ledger/infrastructure/ledger-history-repositories.js"
 import { createLedgerPositionRepository } from "../../ledger/infrastructure/ledger-position-repository.js"
@@ -948,17 +949,73 @@ function createMemoryLedgerDatabase() {
 }
 
 function createLiveLedgerRuntime({ market, broker }) {
-  return {
-    accountRuntimes: [{
-      tradingMode: "testnet",
-      providerType: "binance",
-      providerInstanceId: "binance-testnet-primary",
-      accountId: "binance-primary",
-      executionSymbols: ["DOGEUSDT"],
-      getMarketMetadata: () => ({ market }),
-      getBrokerHistoryReader: () => broker,
-    }],
+  const identity = {
+    providerType: "binance",
+    providerInstanceId: "binance-testnet-primary",
+    accountId: "binance-primary",
   }
+  return createHarvesterRuntimeResult({
+    startup: {
+      appConfig: {},
+      eventPublisher: {},
+      environment: "testnet",
+      brokerName: "binance",
+      providerRequired: true,
+      executionRoutes: [],
+      executionSymbols: ["DOGEUSDT"],
+      tradingEnabled: true,
+      tradingMode: "testnet",
+      marketDataSources: {
+        DOGEUSDT: identity.providerInstanceId,
+      },
+      marketDataProviderTypes: {
+        DOGEUSDT: identity.providerType,
+      },
+      marketDataProviderIdentities: {
+        DOGEUSDT: {
+          ...identity,
+          environment: "testnet",
+        },
+      },
+    },
+    portfolio: {
+      accountRuntime: { identity },
+      processMarketPrice() {},
+      updatePortfolio() {},
+      updateTradingAccounting() {},
+      updateAggressiveTradingAccounting() {},
+      getRecoveryLedger() {},
+      getAggressiveInventoryBasisLedger() {},
+      getMarketMetadata: () => ({ market }),
+      getAccountSnapshot: () => null,
+      getPortfolio: () => ({}),
+      recoveredState: {},
+    },
+    resources: {
+      broker,
+      userDataState: {
+        ready: true,
+        status: "READY",
+      },
+      subscriptions: [],
+      exchangeAccountUpdateListeners: new Set(),
+      candleHistoryService: {
+        getSnapshot: () => null,
+      },
+    },
+    accountSnapshots: {
+      refreshAccountSnapshot: () => null,
+    },
+    stop: async () => ({ ok: true }),
+    userDataEvents: {
+      drainUserDataEvents: async () => {},
+    },
+    marketDataLifecycle: {
+      start: async () => ({ ok: true }),
+      stop: async () => ({ ok: true }),
+    },
+    completeStartup() {},
+  })
 }
 
 function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
