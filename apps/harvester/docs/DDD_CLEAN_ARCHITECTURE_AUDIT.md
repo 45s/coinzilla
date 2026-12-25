@@ -1,18 +1,19 @@
 ## Current-source DDD follow-up — [#2263](https://github.com/45s/coinzilla/issues/2263)
 
-**Status: IN PROGRESS.** The current-source audit found a strategy-ownership leak in
-`src/domain/recovery/recovered-account-balance-audit.js`: the generic account-wide
-balance audit imports `StrategyId` and enumerates only Coin Grabber and the
-historical Recovery Seller/LPR identities. Its Portfolio aggregation therefore
-omits any other strategy-owned Position, including the declared Aggressive
-strategy identity. A focused regression test now exercises all three Position
-owners. The first exact-head CI attempt caught only strict ESLint formatting
-errors in the new test; those are corrected in this follow-up. The behavioral
-RED result is still pending. The remediation must make aggregation
-strategy-neutral while preserving exact decimal deltas, account-wide
-reconciliation and existing fail-closed checks. This is a current-source
-finding, separate from the completed #2243 remediation. No exchange operations
-are authorized or performed.
+**Status: IN PROGRESS — exact-head verification.** The current-source audit
+confirmed and fixed a strategy-ownership leak in
+`src/domain/recovery/recovered-account-balance-audit.js`: account-wide Portfolio
+aggregation now iterates all Position owners instead of enumerating selected
+strategy IDs. The regression covers Conservative, Aggressive and LPR Positions
+and asserts exact base/quote deltas. The same audit also moved application
+configuration validation, LPR STOP fact interpretation, and Conservative
+Recovery SELL cycle completion behind strategy-owned validators/capabilities;
+generic Operational State projection now delegates to strategy projectors
+composed at bootstrap. Architecture fitness tests cover strategy-neutral
+generic infrastructure and shared cancellation orchestration. Exact-head CI is
+still running; the audit remains open until all package, coverage, architecture,
+and repository-quality checks pass. No exchange operations are authorized or
+performed.
 
 ---
 

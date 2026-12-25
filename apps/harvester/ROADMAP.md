@@ -2,16 +2,16 @@
 
 ## Issue #2263 — remaining Harvester DDD ownership and boundary gaps
 
-**Status: IN PROGRESS.** The current-source audit is checking generic Harvester
-roots and strategy bounded contexts against the accepted strategy-first DDD
-architecture. One concrete gap is confirmed in
-`src/domain/recovery/recovered-account-balance-audit.js`: account-wide Position
-aggregation hardcodes only Coin Grabber and LPR identities, omitting other
-strategy-owned Positions. A regression test covers Conservative, Aggressive and
-LPR Positions; the implementation and exact-head verification remain pending.
-The completed #2243 remediation is not being reopened. Keep the audit limited
-to Harvester-owned code, preserve all trading/accounting/safety invariants, and
-perform no LIVE/TESTNET exchange operations.
+**Status: IN PROGRESS — exact-head verification.** The current-source audit
+confirmed and fixed the account-wide Position aggregation leak by removing
+concrete strategy-ID enumeration. It also moved strategy-specific config
+validation, LPR STOP fact interpretation, and Conservative Recovery SELL cycle
+completion into their owning bounded contexts. Generic Operational State
+projection delegates to public strategy projectors composed at bootstrap.
+Architecture fitness tests now guard generic infrastructure and shared
+recovery-cancellation neutrality. Exact-head package tests, coverage, and
+repository-quality checks remain the completion gate. No LIVE/TESTNET exchange
+operations were performed.
 
 ## Issue #2207 — compact dual-store broker history (PR #2207)
 

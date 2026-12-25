@@ -21,7 +21,7 @@ function assertIntentMatches({ intent,
       ? normalizeStrategyId({ strategyId: data[field] })
       : data[field]
     if (expected !== actual) {
-      throw new Error(`${context  } conflicts with its original durable order intent: ${  field}`)
+      throw new Error(`${context} conflicts with its original durable order intent: ${field}`)
     }
   }
 }
@@ -427,7 +427,10 @@ function projectLegacyPositionReducerSubmissionIntentRecord({ record, state }) {
   if (!isLegacyPositionReducerStrategyId(record.data.strategyId)) {
     return false
   }
-  projectLegacyPositionReducerSubmissionIntent({ record, state })
+  projectLegacyPositionReducerSubmissionIntent({
+    record,
+    state,
+  })
   return true
 }
 
@@ -473,7 +476,11 @@ function projectLegacyPositionReducerExecutionFillRecord({ record, state, intent
   if (!isLegacyPositionReducerStrategyId(owner)) {
     return false
   }
-  projectLegacyPositionReducerExecutionFill({ record, state, intent })
+  projectLegacyPositionReducerExecutionFill({
+    record,
+    state,
+    intent,
+  })
   return true
 }
 
@@ -481,7 +488,10 @@ function projectLegacyPositionReducerMixedSellRecord({ record, state }) {
   if (!supportsLegacyPositionReducerFactType(record.factType)) {
     return false
   }
-  projectLegacyPositionReducerMixedSellReconciledFact({ record, state })
+  projectLegacyPositionReducerMixedSellReconciledFact({
+    record,
+    state,
+  })
   return true
 }
 
@@ -499,10 +509,14 @@ function projectLegacyPositionReducerRecord({ record, projectionState, strategyS
     ...strategyState,
     orderIntents: projectionState.orderIntents,
   }
-  const clientOrderId = record.data.clientOrderId
+  const { clientOrderId } = record.data
   const intent = clientOrderId == null ? undefined : projectionState.orderIntents.get(clientOrderId)
   const projector = LEGACY_POSITION_REDUCER_RECORD_PROJECTORS[record.factType]
-  return projector?.({ record, state, intent }) ?? false
+  return projector?.({
+    record,
+    state,
+    intent,
+  }) ?? false
 }
 
 function isLegacyPositionReducerOwnedOperationalRecord({ record, orderIntents } = {}) {

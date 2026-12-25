@@ -132,7 +132,8 @@ export async function loadAppConfig(sourceOrOptions = {}) {
     }),
   }
   validateTelegramApplicationConfig(effectiveConfig)
-  return validateAppConfig(effectiveConfig, {
+  return validateAppConfig({
+    config: effectiveConfig,
     strategyConfigValidators: options.strategyConfigValidators,
   })
 }
