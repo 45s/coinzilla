@@ -2,6 +2,11 @@ import { Market } from "@coinzilla/entities"
 import { addDecimal, assertDecimalString, compareDecimal, ensure, subtractDecimal } from "@coinzilla/utils"
 import { calculateVerifiedLegacySpotAllocation } from "./legacy-spot-allocation.js"
 import { createLegacyPosition } from "./legacy-position.js"
+import { createLegacyPositionReducerAccountingError } from "./accounting-error.js"
+
+function accountingError(reason, message, context = {}) {
+  return createLegacyPositionReducerAccountingError({ reason, message, context })
+}
 
 function assertLegacyPositionAmounts(position) {
   for (const field of ["invested", "originalQuantity", "averageCost", "remainingQuantity"]) {
@@ -15,7 +20,7 @@ function assertLegacyPositionAmounts(position) {
       left: position[field],
       right: "0",
     }) <= 0) {
-      throw new RangeError(`legacyPosition.${field} must be greater than zero`)
+      throw accountingError("POSITION_AMOUNT_INVALID", `Legacy Position Reducer ${field} must be greater than zero`, { field, value: position[field] })
     }
   }
   if (compareDecimal({
@@ -25,7 +30,7 @@ function assertLegacyPositionAmounts(position) {
     left: position.remainingQuantity,
     right: position.originalQuantity,
   }) > 0) {
-    throw new RangeError("LPR legacy-position remaining quantity must be within its original authorized quantity")
+    throw accountingError("POSITION_QUANTITY_OUT_OF_RANGE", "Legacy Position Reducer remaining quantity must be within its original authorized quantity", { remainingQuantity: position.remainingQuantity, originalQuantity: position.originalQuantity })
   }
   const originalPosition = createLegacyPosition({
     invested: position.invested,
@@ -35,7 +40,7 @@ function assertLegacyPositionAmounts(position) {
     left: position.averageCost,
     right: originalPosition.averageCost,
   }) !== 0) {
-    throw new RangeError("LPR legacy-position average cost must remain the original invested/quantity basis")
+    throw accountingError("POSITION_AVERAGE_COST_MISMATCH", "Legacy Position Reducer average cost must remain the original invested/quantity basis", { averageCost: position.averageCost, expectedAverageCost: originalPosition.averageCost })
   }
 }
 
@@ -62,7 +67,7 @@ function assertLegacyAccountingFillIdentityShape(accounting) {
     errMsg: "LPR fill identity history is invalid",
   })
   if (accounting.appliedFillFingerprints.length > accounting.appliedFillIds.length) {
-    throw new TypeError("LPR fill identity history is invalid")
+    throw accountingError("FILL_IDENTITY_INVALID", "Legacy Position Reducer fill identity history is invalid")
   }
 }
 
@@ -91,7 +96,7 @@ function assertLegacyAccountingFillIdentityRecords(accounting) {
       errMsg: "LPR fill identity history is invalid",
     })
     if (!knownFillIds.has(item.id) || seenFillIds.has(item.id)) {
-      throw new TypeError("LPR fill identity history is invalid")
+      throw accountingError("FILL_IDENTITY_INVALID", "Legacy Position Reducer fill identity history is invalid")
     }
     seenFillIds.add(item.id)
   }
@@ -112,7 +117,7 @@ function assertLegacyAccountingState(accounting) {
     left: accounting.realizedCostBasis,
     right: "0",
   }) < 0) {
-    throw new RangeError("LPR legacy-accounting proceeds and cost basis must be non-negative")
+    throw accountingError("ACCOUNTING_TOTALS_INVALID", "Legacy Position Reducer proceeds and cost basis must be non-negative", { realizedQuoteProceeds: accounting.realizedQuoteProceeds, realizedCostBasis: accounting.realizedCostBasis })
   }
   const expectedProfit = subtractDecimal({
     left: accounting.realizedQuoteProceeds,
@@ -122,7 +127,7 @@ function assertLegacyAccountingState(accounting) {
     left: accounting.realizedProfit,
     right: expectedProfit,
   }) !== 0) {
-    throw new RangeError("LPR legacy realized profit does not match its proceeds and cost basis")
+    throw accountingError("REALIZED_PROFIT_MISMATCH", "Legacy Position Reducer realized profit does not match its proceeds and cost basis", { realizedProfit: accounting.realizedProfit, expectedProfit })
   }
   assertLegacyAccountingFillIdentityRecords(accounting)
 }
@@ -134,7 +139,7 @@ function assertLegacyPositionRecord(record) {
     errMsg: "LPR initial legacy-position records must contain market, position and accounting",
   })
   if (!(record.market instanceof Market)) {
-    throw new TypeError("LPR initial legacy-position records must contain market, position and accounting")
+    throw accountingError("POSITION_RECORD_INVALID", "Legacy Position Reducer initial records must contain market, Position and accounting")
   }
   ensure.object({
     value: record.position,
@@ -164,7 +169,7 @@ export function createLegacyPositionMap(records) {
   for (const record of records) {
     const normalizedRecord = assertLegacyPositionRecord(record)
     if (positions.has(record.market.id)) {
-      throw new TypeError(`LPR legacy position already exists for market ${record.market.id}`)
+      throw accountingError("DUPLICATE_MARKET_POSITION", `Legacy Position Reducer already has a Position for market ${record.market.id}`, { marketId: record.market.id })
     }
     positions.set(record.market.id, Object.freeze({
       market: normalizedRecord.market,
@@ -185,7 +190,7 @@ export function initializeLegacyPositionsTransition({ state, records } = {}) {
   for (const record of records) {
     const normalizedRecord = assertLegacyPositionRecord(record)
     if (nextLegacyPositions.has(record.market.id)) {
-      throw new TypeError(`LPR legacy position already exists for market ${record.market.id}`)
+      throw accountingError("DUPLICATE_MARKET_POSITION", `Legacy Position Reducer already has a Position for market ${record.market.id}`, { marketId: record.market.id })
     }
     nextLegacyPositions.set(record.market.id, Object.freeze({
       market: normalizedRecord.market,
@@ -207,7 +212,7 @@ export function getLegacyPositionRecord({ state, marketId }) {
   })
   const record = state.legacyPositions.get(marketId)
   if (!record) {
-    throw new TypeError(`LPR legacy position is not configured for market ${marketId}`)
+    throw accountingError("POSITION_NOT_CONFIGURED", `Legacy Position Reducer has no configured Position for market ${marketId}`, { marketId })
   }
   return record
 }
@@ -238,7 +243,7 @@ export function createAdditionalTrackedQuoteCashFlow({ legacyPositions }) {
 
 export function createAdditionalTrackedBaseQuantity({ state, balances, portfolio }) {
   if (portfolio !== state.portfolio) {
-    throw new Error("LPR Spot allocation requires the current shared Portfolio snapshot")
+    throw accountingError("PORTFOLIO_SNAPSHOT_MISMATCH", "Legacy Position Reducer Spot allocation requires the current shared Portfolio snapshot")
   }
   return calculateVerifiedLegacySpotAllocation({
     balances,
