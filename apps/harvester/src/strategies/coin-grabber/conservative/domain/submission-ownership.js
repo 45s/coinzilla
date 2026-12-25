@@ -97,12 +97,21 @@ export function validateConservativeSubmissionOwnership({ order, purpose, owners
     })
   }
   validateStrategyIdentity({ ownership })
-  validateSubmissionPurpose({ purpose, ownership })
-  validateOrderSide({ order, purpose })
+  validateSubmissionPurpose({
+    purpose,
+    ownership,
+  })
+  validateOrderSide({
+    order,
+    purpose,
+  })
   rejectLprCycleIdentity({ ownership })
   return Object.freeze({
     strategyId: StrategyId.COIN_GRABBER,
-    positionId: requireIdentifier({ value: ownership.positionId, field: "positionId" }),
+    positionId: requireIdentifier({
+      value: ownership.positionId,
+      field: "positionId",
+    }),
     purpose,
   })
 }
