@@ -16,7 +16,8 @@ export function isLegacyPositionReducerStopBlocker(raisedFact) {
 }
 
 export function validateLegacyPositionReducerStopRaised({ producer, reason }) {
-  if (producer === HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER) {
+  if (reason === HISTORICAL_RECOVERY_SELLER_STOP_REASON ||
+      producer === HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER) {
     throw new TypeError("Historical Recovery Seller STOP producer is read-only; new writes must use the canonical Legacy Position Reducer producer")
   }
   if (producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&

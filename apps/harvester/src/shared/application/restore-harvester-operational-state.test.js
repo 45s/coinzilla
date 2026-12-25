@@ -8,6 +8,7 @@ import { StrategyId } from "../domain/strategy-ids.js"
 import { createLegacyPositionReducerAccountingError } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterOperationalStateProjectors } from "../bootstrap/create-harvester-operational-state-projectors.js"
 import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"
 import { restoreHarvesterOperationalState } from "./restore-harvester-operational-state.js"
 
@@ -219,11 +220,13 @@ const records = ({ accountBlocker = false, externalOpenOrder = false } = {}) => 
 ]
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
 const restoreCandidate = (options) => restoreHarvesterOperationalState({
   projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
     records: factRecords,
     createLegacyPositionReducerAccountingError,
     validateStrategySubmissionOwnership,
+    strategyProjectors,
   }),
   strategyReplayAdapters: createHarvesterJournalReplayAdapters(),
   ...options,
