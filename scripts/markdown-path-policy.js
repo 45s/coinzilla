@@ -29,7 +29,7 @@ function normalizeRepositoryMarkdownPath(path) {
   const repositoryPathIndex = ["/apps/", "/docs/", "/.github/"]
     .map((segment) => normalizedPath.lastIndexOf(segment))
     .filter((index) => index >= 0)
-    .sort((left, right) => right - left)[0]
+    .sort((left, right) => left - right)[0]
   return repositoryPathIndex === undefined
     ? normalizedPath
     : normalizedPath.slice(repositoryPathIndex + 1)
