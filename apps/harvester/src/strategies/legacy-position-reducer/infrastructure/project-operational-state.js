@@ -26,7 +26,7 @@ function assertIntentMatches({ intent,
       ? normalizeStrategyId({ strategyId: data[field] })
       : data[field]
     if (expected !== actual) {
-      throw new Error(`${context} conflicts with its original durable order intent: ${field}`)
+      throw createLegacyPositionReducerAccountingError({ reason: "PROJECTION_INTENT_MISMATCH", message: `${context} conflicts with its original durable order intent: ${field}`, context: { context, field } })
     }
   }
 }
@@ -64,7 +64,7 @@ function validateStructuredLegacyPositionReducerStopResolution({
     resolution.actionBlockerIds.length === 1 &&
     resolution.actionBlockerIds[0] === raisedBlocker.blockerId
   if (!validOperator || !validAction || !validReason || !validBlockerSet) {
-    throw new Error("Legacy Position Reducer STOP resolution requires structured authenticated OS-account action metadata")
+    throw createLegacyPositionReducerAccountingError({ reason: "STOP_RESOLUTION_METADATA_INVALID", message: "Legacy Position Reducer STOP resolution requires structured authenticated OS-account action metadata" })
   }
 }
 
@@ -72,7 +72,7 @@ function validateLegacyPositionReducerStopResolution(resolution) {
   const validLegacyActor = typeof resolution.resolvedBy === "string" &&
     /^operator:[A-Za-z0-9][A-Za-z0-9._@-]{2,127}:[A-Za-z0-9][A-Za-z0-9._:@-]{7,127}$/.test(resolution.resolvedBy)
   if (!validLegacyActor) {
-    throw new Error("Legacy Position Reducer STOP resolution requires its dedicated operator-action identity")
+    throw createLegacyPositionReducerAccountingError({ reason: "STOP_OPERATOR_IDENTITY_INVALID", message: "Legacy Position Reducer STOP resolution requires its dedicated operator-action identity" })
   }
 }
 
@@ -97,11 +97,11 @@ function validateLegacyPositionReducerStopResolutionOwnership({
   blockerKind,
 }) {
   if (resolution.resolution !== "OPERATOR_ACTION") {
-    throw new Error("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
+    throw createLegacyPositionReducerAccountingError({ reason: "STOP_RESOLUTION_OWNER_INVALID", message: "Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver" })
   }
   const hasOperatorMetadata = hasStructuredOperatorActionMetadata(resolution)
   if (blockerKind === "CANONICAL" && !hasOperatorMetadata) {
-    throw new Error("Canonical Legacy Position Reducer STOP resolution requires structured OS-account action metadata")
+    throw createLegacyPositionReducerAccountingError({ reason: "STOP_OPERATOR_METADATA_REQUIRED", message: "Canonical Legacy Position Reducer STOP resolution requires structured OS-account action metadata" })
   }
   if (hasOperatorMetadata) {
     validateStructuredLegacyPositionReducerStopResolution({
@@ -125,7 +125,7 @@ function projectLegacyPositionReducerSubmissionIntent({
   if (!intent.clientOrderId || !intent.cycleId || !intent.positionId ||
       intent.purpose !== expectedPurpose ||
       state.orderIntents.has(intent.clientOrderId)) {
-    throw new Error("Legacy Position Reducer durable order intent has missing, contradictory or reused ownership")
+    throw createLegacyPositionReducerAccountingError({ reason: "SUBMISSION_INTENT_OWNERSHIP_INVALID", message: "Legacy Position Reducer durable order intent has missing, contradictory or reused ownership" })
   }
   state.orderIntents.set(intent.clientOrderId, intent)
   const orders = state.legacyPositionReducerOrdersByCycle.get(intent.cycleId) ?? []
@@ -176,7 +176,7 @@ function projectLegacyPositionReducerExecutionFill({
   }) {
   if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
     if (isLegacyPositionReducerStrategyId(record.data.strategyId)) {
-      throw new Error("Legacy Position Reducer execution fill has no preceding durable owned order intent")
+      throw createLegacyPositionReducerAccountingError({ reason: "EXECUTION_FILL_WITHOUT_INTENT", message: "Legacy Position Reducer execution fill has no preceding durable owned order intent" })
     }
     return
   }
@@ -191,11 +191,11 @@ function projectLegacyPositionReducerExecutionFill({
   if (!record.data.brokerOrderId ||
       ownedOrder?.submissionOutcome !== "ACKNOWLEDGED" ||
       ownedOrder.brokerOrderId !== record.data.brokerOrderId) {
-    throw new Error("Legacy Position Reducer execution fill has no matching acknowledged broker order ownership")
+    throw createLegacyPositionReducerAccountingError({ reason: "EXECUTION_FILL_ACKNOWLEDGEMENT_MISMATCH", message: "Legacy Position Reducer execution fill has no matching acknowledged broker order ownership" })
   }
   const fills = state.legacyPositionReducerFillsByCycle.get(intent.cycleId) ?? []
   if (fills.some((fill) => fill.fillId === record.data.fillId)) {
-    throw new Error("Legacy Position Reducer cycle contains a duplicate canonical fill identity")
+    throw createLegacyPositionReducerAccountingError({ reason: "DUPLICATE_CYCLE_FILL", message: "Legacy Position Reducer cycle contains a duplicate canonical fill identity" })
   }
   fills.push(Object.freeze({
     ...record.data,
@@ -415,7 +415,7 @@ function ownsLegacyPositionReducerSafetyBlocker({ raisedBlocker } = {}) {
 function validateLegacyPositionReducerSafetyBlockerResolution({ raisedBlocker, resolution } = {}) {
   const blockerKind = classifyLegacyPositionReducerStopBlocker({ raisedBlocker })
   if (blockerKind === "AMBIGUOUS") {
-    throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance; it is read-only and must remain blocking")
+    throw createLegacyPositionReducerAccountingError({ reason: "STOP_PROVENANCE_AMBIGUOUS", message: "Legacy Position Reducer STOP reason has ambiguous producer provenance; it is read-only and must remain blocking" })
   }
   if (blockerKind === "OTHER") {
     return false
