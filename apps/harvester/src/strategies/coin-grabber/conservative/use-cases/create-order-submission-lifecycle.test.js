@@ -259,7 +259,10 @@ nodeTest("rejects a registered Conservative recovery SELL after deterministic in
         events.push(args)
         return { ok: true }
       },
-      flushWrites: async () => ({ ok: true, durable: true }),
+      flushWrites: async () => ({
+        ok: true,
+        durable: true,
+      }),
     },
   })
   const order = createPendingSellOrder()
