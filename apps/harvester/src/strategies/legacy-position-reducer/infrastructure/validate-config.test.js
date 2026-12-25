@@ -46,7 +46,11 @@ test("accepts supported LPR configuration and allows the strategy section to be 
 test("rejects unsupported strategy keys, malformed strategy records and empty enabled pair sets", () => {
   assert.throws(
     () => validateLegacyPositionReducerConfiguration(createConfig({
-      strategy: { enabled: true, pairs: {}, recovery: {} },
+      strategy: {
+         enabled: true,
+         pairs: {},
+         recovery: {},
+       },
     })),
     /only enabled and pairs are supported/,
   )
@@ -55,13 +59,21 @@ test("rejects unsupported strategy keys, malformed strategy records and empty en
   )
   assert.throws(
     () => validateLegacyPositionReducerConfiguration(createConfig({
-      strategy: { enabled: true, pairs: {} },
+      strategy: {
+         enabled: true,
+         pairs: {},
+       },
     })),
     /at least one explicitly authorized market/,
   )
   assert.throws(
     () => validateLegacyPositionReducerConfiguration(createConfig({
-      strategy: { enabled: true, pairs: { BTCUSDT: createPair({ enabled: false }) } },
+      strategy: {
+         enabled: true,
+         pairs: {
+           BTCUSDT: createPair({ enabled: false }),
+         },
+       },
     })),
     /at least one enabled Legacy Position Reducer market/,
   )
@@ -113,8 +125,14 @@ test("rejects unsupported trading quantities, profitability, price steps, fees a
 test("rejects invalid legacy inventory and sell authorization", () => {
   for (const overrides of [
     { legacyPosition: null },
-    { legacyPosition: { invested: 0, quantity: 100 } },
-    { legacyPosition: { invested: 100, quantity: 0 } },
+    { legacyPosition: {
+      invested: 0,
+      quantity: 100,
+    } },
+    { legacyPosition: {
+      invested: 100,
+      quantity: 0,
+    } },
     { sellQuantity: 101 },
     { sellQuantity: -1 },
   ]) {
