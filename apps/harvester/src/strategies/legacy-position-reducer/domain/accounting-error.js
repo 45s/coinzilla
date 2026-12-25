@@ -12,10 +12,7 @@ export const LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES = Object.freeze({
   DUPLICATE_TERMINAL_BOUNDARY_CONFLICT: "RS_MIXED_SELL_DUPLICATE_TERMINAL_BOUNDARY_CONFLICT",
 })
 
-// Historical error-code API compatibility; the RS_* persisted values remain stable.
-export const RECOVERY_SELLER_ACCOUNTING_ERROR_CODES =
-  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES
-
+// RS_* values are stable persisted error codes; they do not identify a strategy.
 const ALLOWED_CODES = Object.values(LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES)
 
 /**
@@ -74,4 +71,3 @@ export function createLegacyPositionReducerAccountingError({
   })
 }
 
-// Historical source-level API compatibility; persisted identity is normalized separately.
