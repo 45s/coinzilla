@@ -224,17 +224,17 @@ nodeTest("publishes complete recovery-cycle facts with continue and blocked outc
         ...baseData,
         realizedNetProfit: "0",
         pause: true,
-        reason: "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY",
+        reason: "RECOVERY_SELL_FAILED_MIN_PROFIT",
       },
     },
   })
 
-  assert.equal(continueResult.ok, true)
-  assert.equal(blockedResult.ok, true)
-  assert.equal(events.length, 2)
-  assert.equal(events[0].name, HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_NOT_COMPLETED)
-  assert.equal(events[0].data.outcome, "CONTINUE_SELL_THROUGH")
-  assert.equal(events[1].data.outcome, "BLOCKED")
+  assert.equal(continueResult.ok, true, "Residual inventory with recovered basis must publish a valid continuation event.")
+  assert.equal(blockedResult.ok, true, "A paused failed-profit recovery cycle must publish a valid blocked event.")
+  assert.equal(events.length, 2, "Both the continuation and blocked outcomes must be published.")
+  assert.equal(events[0].name, HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_NOT_COMPLETED, "The first event must use the recovery-cycle non-completion contract.")
+  assert.equal(events[0].data.outcome, "CONTINUE_SELL_THROUGH", "Residual inventory must be classified as continued sell-through.")
+  assert.equal(events[1].data.outcome, "BLOCKED", "A paused failed-profit outcome must be classified as blocked.")
 })
 
 

@@ -496,7 +496,7 @@ nodeTest("completes a Conservative FILLED recovery SELL through the Conservative
     })
   const completedEvents = []
   let completionInput
-  context.completeRecoveryCycle = async (input) => {
+  context.dependencies.completeRecoveryCycle = async (input) => {
     completionInput = input
     return {
       ok: true,
@@ -507,7 +507,7 @@ nodeTest("completes a Conservative FILLED recovery SELL through the Conservative
       },
     }
   }
-  context.eventPublisher = {
+  context.dependencies.eventPublisher = {
     publish: (event) => completedEvents.push(event),
   }
   context.assertReconciledSellExecution = () => ({ ok: true })
@@ -517,7 +517,6 @@ nodeTest("completes a Conservative FILLED recovery SELL through the Conservative
   const result = await context.cancelAndReconcileRecoverySells({
     symbol: "ADAUSDT",
     marketId: "ada-market",
-    strategyId: StrategyId.COIN_GRABBER,
   })
 
   assert.equal(result.ok, true, "A fully reconciled Conservative recovery SELL must complete through its owning adapter.")

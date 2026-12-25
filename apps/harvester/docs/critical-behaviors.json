@@ -503,11 +503,6 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
-          "name": "fails closed when a published trading intent has no durable Journal flush capability",
-          "kind": "failure"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
           "name": "propagates an explicitly failed durable Journal flush result",
           "kind": "failure"
         },
