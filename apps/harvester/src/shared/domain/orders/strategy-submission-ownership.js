@@ -4,10 +4,10 @@ const IDENTIFIER_MAX_LENGTH = 256
 
 function requireOrderIdentity({ order, ownership } = {}) {
   if (ownership.clientOrderId !== undefined && ownership.clientOrderId !== order?.clientOrderId) {
-    throw new TypeError(`Submission ownership clientOrderId mismatch: expected ${order?.clientOrderId ?? "missing"} from the canonical order; received ${ownership.clientOrderId}.`)
+    throw new TypeError(`Submission ownership clientOrderId must match the canonical order: expected ${order?.clientOrderId ?? "missing"}; received ${ownership.clientOrderId}.`)
   }
   if (ownership.brokerOrderId !== undefined && ownership.brokerOrderId !== order?.brokerOrderId) {
-    throw new TypeError(`Submission ownership brokerOrderId mismatch: expected ${order?.brokerOrderId ?? "missing"} from the canonical order; received ${ownership.brokerOrderId}.`)
+    throw new TypeError(`Submission ownership brokerOrderId must match the canonical order: expected ${order?.brokerOrderId ?? "missing"}; received ${ownership.brokerOrderId}.`)
   }
 }
 
@@ -16,7 +16,7 @@ function requireOwnership({ purpose, ownership }) {
     throw new TypeError("Strategy submission requires explicit strategy and Position ownership")
   }
   if (ownership.purpose !== purpose) {
-    throw new TypeError(`Submission ownership purpose mismatch: expected ${purpose}; received ${ownership.purpose ?? "missing"}.`)
+    throw new TypeError(`Submission ownership strategy and purpose mismatch: expected purpose ${purpose}; received ${ownership.purpose ?? "missing"}.`)
   }
   for (const field of ["clientOrderId", "brokerOrderId"]) {
     if (ownership[field] !== undefined &&
