@@ -7,6 +7,7 @@ import {
   reserveAggressiveGridBuy,
 } from "../domain/grid-runtime-state.js"
 
+import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 const RECONCILED_TERMINAL_ORDER_STATUSES = new Set([
   "CANCELED",
   "EXPIRED",
@@ -78,9 +79,11 @@ function reconcileAggressiveGridBuyReservation({
       if (alreadyFilled || RECONCILED_TERMINAL_ORDER_STATUSES.has(order.status)) {
         return state
       }
-      throw new Error(
-        `REASON: Acknowledged Aggressive grid BUY ${reservation.reservationId} has no matching grid reservation; submission ownership must be reconciled before any further order.`,
-      )
+      throw createAggressiveStrategyError({
+        code: AGGRESSIVE_STRATEGY_ERROR_CODES.BUY_RESERVATION_MISSING,
+        message: `REASON: Acknowledged Aggressive grid BUY ${reservation.reservationId} has no matching grid reservation; submission ownership must be reconciled before any further order.`,
+        context: { reservationId: reservation.reservationId },
+      })
     }
     return markAggressiveGridBuySubmitted({
       state,
@@ -207,7 +210,7 @@ async function submitAggressiveGridBuyOrderIntents({
       return result
     }
     return toResult({
-      error: new Error("REASON: Aggressive grid BUY submission returned an invalid result; no further order may be submitted until the submission boundary is reconciled."),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.BUY_SUBMISSION_RESULT_INVALID, message: "REASON: Aggressive grid BUY submission returned an invalid result; no further order may be submitted until the submission boundary is reconciled." }),
     })
   } catch (error) {
     return toResult({ error })
@@ -260,9 +263,10 @@ function createAggressiveGridBuySubmissionResult({
   if (!deferred &&
       (submittedOrders.length !== intents.length || !everyOrderHasBrokerIdentity)) {
     return toResult({
-      error: new Error(
-        "REASON: Aggressive grid BUY submission returned without a canonical brokerOrderId for every reserved order; no further BUY order may be submitted until ownership is reconciled.",
-      ),
+      error: createAggressiveStrategyError({
+        code: AGGRESSIVE_STRATEGY_ERROR_CODES.BUY_SUBMISSION_RESULT_INVALID,
+        message: "REASON: Aggressive grid BUY submission returned without a canonical brokerOrderId for every reserved order; no further BUY order may be submitted until ownership is reconciled.",
+      }),
     })
   }
   return toResult({
@@ -360,7 +364,7 @@ export async function submitAggressiveGridBuyPlans({
   if (typeof dependencies.submit !== "function" ||
       typeof dependencies.transitionAggressiveGridState !== "function") {
     return toResult({
-      error: new Error("REASON: Aggressive grid BUY execution dependencies are unavailable; no order was submitted."),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.BUY_EXECUTION_DEPENDENCIES_UNAVAILABLE, message: "REASON: Aggressive grid BUY execution dependencies are unavailable; no order was submitted." }),
     })
   }
   const intents = createAggressiveGridBuyIntents({
