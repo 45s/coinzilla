@@ -18,6 +18,9 @@ code: "USDT" }),
 })
 const sessionId = "candidate-reconcile-session"
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
+
 function projectCandidateOperationalState({ records: factRecords } = {}) {
   return projectHarvesterOperationalState({
     records: factRecords,
@@ -26,8 +29,6 @@ function projectCandidateOperationalState({ records: factRecords } = {}) {
   })
 }
 
-const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-const strategyProjectors = createHarvesterOperationalStateProjectors()
 const fingerprint = "f".repeat(64)
 
 const record = (...[sequence, factType, data, factId = `${factType  }:${  sequence}`]) => ({
