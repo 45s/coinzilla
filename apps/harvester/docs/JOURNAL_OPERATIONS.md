@@ -2,6 +2,22 @@
 
 > **Secondary / deferred while trading is broken (2026-11-27).** Journal and Operational State diagnostics are not the active P0 and must not delay or be presented as progress toward correct trading. Use them only when a narrowly scoped read is required to diagnose a concrete trading defect; do not expand facts, persistence, SQLite, history, or projection work.
 
+## Trading process-lock inspection and cleanup
+
+Inspect the host-shared Harvester trading locks without changing them:
+
+```bash
+pnpm --filter @coinzilla/harvester process-locks
+```
+
+Remove only locks whose recorded owner can be proven absent or whose PID has been reused by a process created after the lock:
+
+```bash
+pnpm --filter @coinzilla/harvester process-locks:clean
+```
+
+Inspection is read-only. Cleanup is explicit and uses the same ownership-token recheck as startup. It only considers same-host lock files in `~/.coinzilla/harvester/process-locks`. A live process, foreign-host owner, unreadable/malformed file, inaccessible process metadata, or any ambiguous identity is retained and reported; the command never kills a process. On Windows, process creation time is checked through the operating-system process table so a PID reused after reboot is not mistaken for the original Harvester owner. On Linux, the process start time is read from `/proc`; unsupported platforms fail closed for PID-reuse detection. If a process may still own a lock, stop it through its normal application/supervisor lifecycle rather than deleting the lock.
+
 ## Read-only Operational State diagnostics
 
 When startup reports that the existing Operational State Store cannot be projected, run the diagnostic before attempting another startup:
