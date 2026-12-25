@@ -28,12 +28,12 @@ function createPair(overrides = {}) {
 function createConfig({ strategy, pairs } = {}) {
   return {
     strategies: {
-      "legacy-position-reducer": strategy ?? {
+      "legacy-position-reducer": strategy === undefined ? {
         enabled: true,
         pairs: pairs ?? {
           BTCUSDT: createPair(),
         },
-      },
+      } : strategy,
     },
   }
 }
