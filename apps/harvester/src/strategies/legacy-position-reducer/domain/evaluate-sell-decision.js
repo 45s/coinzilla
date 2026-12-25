@@ -9,7 +9,11 @@ import {
 import { calculateLegacyPositionReducerSellPlan } from "./calculate-sell-plan.js"
 import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
 import { createLegacyPositionReducerLifecycleDecision } from "./lifecycle-decision.js"
-import { LegacyPositionReducerSellPolicyEvaluationError, LegacyPositionReducerTransitionError, LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES } from "./transition-error.js"
+import {
+  LegacyPositionReducerSellPolicyEvaluationError,
+  LegacyPositionReducerTransitionError,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
+} from "./transition-error.js"
 import {
   assertLegacyPositionReducerStopState,
   createLegacyPositionReducerStopDecision,
