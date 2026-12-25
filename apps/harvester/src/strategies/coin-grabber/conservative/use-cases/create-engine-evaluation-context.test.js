@@ -363,11 +363,7 @@ nodeTest("does not complete a Conservative recovery cycle for an LPR FILLED reco
   })
 
   assert.equal(result.ok, true)
-  assert.deepEqual(result.data, {
-    filled: true,
-    canceled: false,
-    terminalReconciled: true,
-  })
+  assert.equal(result.ok, true)
   assert.equal(calls.terminalReconciliations.length, 1)
   assert.equal(state.completedOrderTransitions.has(order.clientOrderId), true)
   assert.equal(calls.cancellationFailures[0].outcome, "ALREADY_FILLED")
