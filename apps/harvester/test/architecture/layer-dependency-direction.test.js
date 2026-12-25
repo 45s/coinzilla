@@ -134,6 +134,26 @@ test("generic Harvester use cases do not own concrete strategy policy or lifecyc
   )
 })
 
+test("generic Harvester application workflows do not branch on concrete strategy identities", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = modules
+    .filter(({ file }) => file.startsWith("apps/harvester/src/application/"))
+    .filter(({ file }) => !file.endsWith("/logging/strategy-metadata.js"))
+    .filter(({ source }) => /\\bStrategyId\\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER/.test(source))
+    .map(({ file }) => file)
+    .sort()
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "Generic application workflows must normalize strategy identity as data and receive strategy policy through explicit capabilities.",
+      "The read-only logging metadata registry is presentation-only; it must never influence eligibility, order ownership, execution, or accounting.",
+      JSON.stringify(violations, null, 2),
+    ].join("\\n"),
+  )
+})
+
 test("shared Harvester application modules do not import concrete strategy policy", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = modules

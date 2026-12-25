@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { redactScenarioEvidence } from "./redact-scenario-evidence.js"
-import { isLegacyPositionReducerStrategyId, normalizeStrategyId, StrategyId } from "../../shared/domain/strategy-ids.js"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import {
   SCENARIO_RUN_STATUS,
   TERMINAL_SCENARIO_RUN_STATUSES,
@@ -820,9 +820,7 @@ function validateSubmission({ submission }) {
     )
   }
   return {
-    strategyId: isLegacyPositionReducerStrategyId(strategyId)
-      ? StrategyId.LEGACY_POSITION_REDUCER
-      : strategyId,
+    strategyId: normalizeStrategyId({ strategyId }),
     scenarioId,
     input,
     execution,
