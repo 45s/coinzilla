@@ -34,5 +34,5 @@ message: "invalid" }), /one of/)
 message: "" }), /non-empty/)
   assert.throws(() => new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT,
 message: "invalid",
-context: [] }), /plain object/)
+context: [] }), /context must be an object/)
 })

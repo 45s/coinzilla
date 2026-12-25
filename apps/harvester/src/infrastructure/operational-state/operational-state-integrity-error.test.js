@@ -35,5 +35,5 @@ message: "invalid" }), /non-empty/)
 message: "" }), /non-empty/)
   assert.throws(() => new OperationalStateIntegrityError({ code: "CODE",
 message: "invalid",
-context: [] }), /plain object/)
+context: [] }), /context must be an object/)
 })

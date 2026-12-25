@@ -397,7 +397,9 @@ test("rejects an invalid TRADING_MODE", async () => {
   const fixture = createFixture({ env: { TRADING_MODE: "production" } })
   await assert.rejects(
     resolveHarvesterOptions(fixture.input),
-    /TRADING_MODE must be set to "testnet" or "live"/,
+    (error) => error instanceof HarvesterAppConfigValidationError &&
+      error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+      error.context.configPath === "TRADING_MODE",
     "Only the exact supported exchange-mode values may pass startup validation.",
   )
 })

@@ -34,5 +34,5 @@ message: "invalid" }), /one of/)
 message: "" }), /non-empty/)
   assert.throws(() => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS,
 message: "invalid",
-context: [] }), /plain object/)
+context: [] }), /context must be an object/)
 })

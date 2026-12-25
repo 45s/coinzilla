@@ -36,5 +36,5 @@ message: "invalid" }), /one of/)
 message: "" }), /non-empty/)
   assert.throws(() => new ConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH,
 message: "invalid",
-context: [] }), /plain object/)
+context: [] }), /context must be an object/)
 })

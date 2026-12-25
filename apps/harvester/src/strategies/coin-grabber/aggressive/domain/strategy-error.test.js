@@ -36,5 +36,5 @@ message: "invalid" }), /one of/)
 message: "" }), /non-empty/)
   assert.throws(() => new AggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE,
 message: "invalid",
-context: [] }), /plain object/)
+context: [] }), /context must be an object/)
 })

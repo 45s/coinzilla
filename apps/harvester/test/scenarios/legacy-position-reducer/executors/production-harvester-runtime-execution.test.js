@@ -131,7 +131,7 @@ function createGraphEventContext({ order }) {
   const events = []
   const appliedFills = []
   const ownership = {
-    strategyId: order.side === "BUY" ? StrategyId.COIN_GRABBER : StrategyId.RECOVERY_SELLER,
+    strategyId: order.side === "BUY" ? StrategyId.COIN_GRABBER : StrategyId.LEGACY_POSITION_REDUCER,
     positionId: `graph-position:${order.side.toLowerCase()}`,
   }
   const portfolio = {

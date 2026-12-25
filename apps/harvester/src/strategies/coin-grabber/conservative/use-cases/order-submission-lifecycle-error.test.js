@@ -36,5 +36,5 @@ message: "invalid" }), /one of/)
 message: "" }), /non-empty/)
   assert.throws(() => new ConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE,
 message: "invalid",
-context: [] }), /plain object/)
+context: [] }), /context must be an object/)
 })
