@@ -42,4 +42,3 @@ export async function latchLegacyPositionReducerSubmissionFailure({
   })
 }
 
-/** Historical Recovery Seller-named API alias is retained only for compatibility callers; current LPR code uses the canonical API. */
