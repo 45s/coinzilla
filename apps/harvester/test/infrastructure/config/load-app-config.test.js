@@ -5,6 +5,16 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { loadAppConfig } from "../../../src/infrastructure/config/load-app-config.js"
+import { createHarvesterStrategyConfigValidators } from "../../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
+
+const strategyConfigValidators = createHarvesterStrategyConfigValidators()
+const loadConfig = (options = {}) => {
+  if (options === null) return loadAppConfig(options)
+  if (typeof options === "string" || options instanceof URL) {
+    return loadAppConfig({ source: options, strategyConfigValidators })
+  }
+  return loadAppConfig({ ...options, strategyConfigValidators })
+}
 
 function createValidConfig() {
   return {
@@ -99,7 +109,7 @@ async function writeTokenSpecifications({ directory, specifications = createToke
 }
 
 test("loads the default config and resolves pair precision from the shared token registry", async () => {
-  const config = await loadAppConfig()
+  const config = await loadConfig()
   assertAppConfigStructure(config)
   assert.equal(config.strategies.CG_coinGrabber.pairs.LINKFDUSD.pricePrecision, 3, "The default market price precision must come from token-specification.json.")
   assert.equal(config.strategies.CG_coinGrabber.pairs.LINKFDUSD.quantityPrecision, 2, "The default market quantity precision must come from token-specification.json.")
@@ -113,7 +123,7 @@ force: true }))
   await writeFile(configPath, createConfigModule(createValidConfig()), "utf8")
   const tokenSpecificationsPath = await writeTokenSpecifications({ directory })
 
-  const config = await loadAppConfig({ source: configPath,
+  const config = await loadConfig({ source: configPath,
 tokenSpecificationsPath })
   assertAppConfigStructure(config)
 })
@@ -126,7 +136,7 @@ force: true }))
   await writeFile(configPath, createConfigModule(createValidConfig()), "utf8")
   const tokenSpecificationsPath = await writeTokenSpecifications({ directory })
 
-  const config = await loadAppConfig({ source: pathToFileURL(configPath),
+  const config = await loadConfig({ source: pathToFileURL(configPath),
 tokenSpecificationsPath })
   assertAppConfigStructure(config)
 })
@@ -141,7 +151,7 @@ force: true }))
 specifications: {} })
 
   await assert.rejects(
-    loadAppConfig({ source: configPath,
+    loadConfig({ source: configPath,
 tokenSpecificationsPath }),
     /missing token specification.*LINKFDUSD/i,
     "A configured market without authoritative precision metadata must not reach runtime validation.",
@@ -158,7 +168,7 @@ force: true }))
   await writeFile(tokenSpecificationsPath, "{", "utf8")
 
   await assert.rejects(
-    loadAppConfig({ source: configPath,
+    loadConfig({ source: configPath,
 tokenSpecificationsPath }),
     (error) => error instanceof Error && error.message.includes(tokenSpecificationsPath),
     "Malformed token metadata must identify the file that prevented startup.",
@@ -172,7 +182,7 @@ force: true }))
   const configPath = join(directory, "config.mjs")
   await writeFile(configPath, createConfigModule(createValidConfig()), "utf8")
 
-  const config = await loadAppConfig(configPath)
+  const config = await loadConfig(configPath)
   assertAppConfigStructure(config)
 })
 
@@ -185,7 +195,7 @@ force: true }))
   await writeFile(configPath, createConfigModule(createValidConfig()), "utf8")
 
   await assert.rejects(
-    loadAppConfig({ source: configPath,
+    loadConfig({ source: configPath,
 tokenSpecificationsPath }),
     (error) => error instanceof Error && error.message.includes(tokenSpecificationsPath),
     "A missing token registry must identify its expected path."
@@ -194,12 +204,12 @@ tokenSpecificationsPath }),
 
 test("rejects invalid loader options before importing the config module", async () => {
   await assert.rejects(
-    loadAppConfig(null),
+    loadConfig(null),
     /options.*file URL, path, or options object/i,
     "Invalid loader input must fail with a clear options error."
   )
   await assert.rejects(
-    loadAppConfig({ tokenSpecificationsPath: 42 }),
+    loadConfig({ tokenSpecificationsPath: 42 }),
     /tokenSpecificationsPath.*non-empty/i,
     "The registry path must be a non-empty string."
   )
@@ -214,7 +224,7 @@ force: true }))
   await writeFile(configPath, "export const appConfig = {", "utf8")
 
   await assert.rejects(
-    loadAppConfig({ source: configPath,
+    loadConfig({ source: configPath,
 tokenSpecificationsPath }),
     (error) => error instanceof SyntaxError
       && error.message.includes(configPath)
@@ -226,7 +236,7 @@ tokenSpecificationsPath }),
 test("reports a useful error when the config module does not exist", async () => {
   const missingPath = join(tmpdir(), "missing-harvester-config.mjs")
   await assert.rejects(
-    loadAppConfig(missingPath),
+    loadConfig(missingPath),
     (error) => error instanceof Error && error.message.includes(missingPath),
     "A missing ESM config module must produce a path-specific load error.",
   )
@@ -241,7 +251,7 @@ force: true }))
   await writeFile(configPath, "export const otherConfig = {};", "utf8")
 
   await assert.rejects(
-    loadAppConfig({ source: configPath,
+    loadConfig({ source: configPath,
 tokenSpecificationsPath }),
     /must export a named appConfig/i,
     "A module without the required named appConfig value must fail clearly.",
@@ -257,7 +267,7 @@ force: true }))
   await writeFile(configPath, createConfigModule({ strategies: {} }), "utf8")
 
   await assert.rejects(
-    loadAppConfig({ source: configPath,
+    loadConfig({ source: configPath,
 tokenSpecificationsPath }),
     /CG_coinGrabber/,
     "An ESM module with an invalid appConfig shape must fail runtime validation before startup.",
@@ -312,7 +322,7 @@ test("resolves Legacy Position Reducer pair precision from the same token regist
     },
   })
 
-  const loaded = await loadAppConfig({
+  const loaded = await loadConfig({
     source: configPath,
     tokenSpecificationsPath,
   })

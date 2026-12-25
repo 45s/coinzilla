@@ -1,6 +1,6 @@
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { ConfigValidationError } from "../../domain/configuration/config-validation-error.js"
-import { fail, isRecord, requireBoolean, requireNumber, requirePrecision, requireRecord } from "../../domain/configuration/config-validation.js"
+import { fail, requireBoolean, requireNumber, requireRecord } from "../../domain/configuration/config-validation.js"
 
 export { ConfigValidationError }
 
@@ -290,13 +290,6 @@ expectation: "must not be present; exchange mode is selected by TRADING_MODE" })
   return config
 }
 
-/**
- * Select pairs for the mandatory Binance trading mode and remove the config-only selector.
- *
- * @param {{pairs: object, tradingMode: "testnet"|"live"}} options - Source pair map and resolved exchange mode.
- * @returns {object} Matching runtime pair map without tradingEnvironment.
- * @throws {ConfigValidationError} If any pair has a missing or unsupported selector.
- */
 /** Resolve the fixed Binance broker and mandatory exchange mode from the process environment. */
 export function resolveRuntimeConfig({ tradingMode,
   environment } = {}) {

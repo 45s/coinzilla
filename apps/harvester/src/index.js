@@ -177,7 +177,10 @@ function createMainDependencies({ options }) {
     createEventBus = ({ logger: eventBusLogger } = {}) => new EventBus({ logger: eventBusLogger }),
     createJournalService = createDefaultJournalService,
     acquireProcessLock = acquireHarvesterProcessLocks,
-    loadConfig = loadAppConfig,
+    loadConfig = (source) => loadAppConfig({
+      source,
+      strategyConfigValidators: createHarvesterStrategyConfigValidators(),
+    }),
     configSource,
     env = process.env,
     registerSignalHandler = (...args) => process.on(...args),
