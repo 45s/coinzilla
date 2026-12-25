@@ -535,13 +535,14 @@ function createRuntimeTransitionEvaluator({
 }
 
 function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPrice }) {
+  const explanation = ensureLprReasonPrefix(reason)
   traceLprOrder({
     logger,
     event: {
       message: "LPR_ORDER_TRACE runtime.skipped",
       symbol,
       reasonCode,
-      reason,
+      reason: explanation,
       marketPrice: marketPrice?.price ?? null,
     },
   })
@@ -549,7 +550,7 @@ function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPri
     data: {
       skipped: true,
       reasonCode,
-      reason,
+      reason: explanation,
     },
   })
 }
