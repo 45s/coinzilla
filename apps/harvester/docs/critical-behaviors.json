@@ -132,7 +132,7 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/submission-durability.integration.test.js",
-          "name": "fails closed before Conservative broker placement when the operational-state intent cannot commit",
+          "name": "defers a Conservative recovery SELL and does not retry while durable intent persistence is unavailable",
           "kind": "failure"
         },
         {
@@ -3151,12 +3151,12 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
-          "name": "restores historical Recovery Seller STOP facts only through the compatibility boundary",
+          "name": "restores historical LPR STOP identifiers only through the compatibility boundary",
           "kind": "integration"
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
-          "name": "restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary",
+          "name": "restores explicitly untagged historical LPR STOP identifiers only at the compatibility boundary",
           "kind": "integration"
         },
         {
@@ -4709,17 +4709,17 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
-          "name": "rejects LPR ownership without a cycle or with a mismatched side",
+          "name": "rejects cross-strategy LPR ownership, missing cycle identity, or mismatched side",
           "kind": "failure"
         },
         {
           "path": "src/strategies/legacy-position-reducer/domain/position-identity.test.js",
-          "name": "normalizes historical Recovery Seller Position ownership without rewriting its stable key",
+          "name": "normalizes a historical LPR owner alias without rewriting its stable Position key",
           "kind": "normal"
         },
         {
           "path": "src/strategies/legacy-position-reducer/infrastructure/project-journal-recovery-ownership.test.js",
-          "name": "retains Recovery Seller ownership in projected Journal orders and fills",
+          "name": "retains LPR ownership in projected Journal orders and fills",
           "kind": "normal"
         },
         {
