@@ -46,7 +46,10 @@ data: validateFactData({
 }
 
 function assertCanonicalRecordedAt(recordedAt) {
-  assertCanonicalRecordedAt(recordedAt)
+  const parsedDate = new Date(recordedAt)
+  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString() !== recordedAt) {
+    throw new Error("Operational State recorded-at timestamp is not canonical ISO-8601")
+  }
 }
 
 function assertOperationalStateRecordEnvelope({
@@ -103,7 +106,7 @@ maxLength: MAX_RUNTIME_SESSION_ID_LENGTH,
   })
   const recordedAt = requireNonEmptyString({
     value: record.recordedAt,
-field: "record.recordedAt",
+    field: "record.recordedAt",
   })
   assertCanonicalRecordedAt(recordedAt)
 }

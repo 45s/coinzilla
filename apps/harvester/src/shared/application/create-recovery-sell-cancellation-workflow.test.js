@@ -20,7 +20,11 @@ import {
 function createFilledRecoverySellCompletion() {
   return ({ context, order: completedOrder, symbol, strategyId } = {}) => {
     if (strategyId === undefined || strategyId === "CG_coinGrabber") {
-      return completeConservativeFilledRecoverySell({ context, order: completedOrder, symbol })
+      return completeConservativeFilledRecoverySell({
+        context,
+        order: completedOrder,
+        symbol,
+      })
     }
     return {
       ok: true,
@@ -41,7 +45,10 @@ function createHarness({
 
   markPendingRecoverySell = ({ context, symbol, strategyId } = {}) => {
     if (strategyId === undefined || strategyId === "CG_coinGrabber") {
-      return markConservativeRecoverySellPending({ context, symbol })
+      return markConservativeRecoverySellPending({
+        context,
+        symbol,
+      })
     }
     return undefined
   },
@@ -414,7 +421,10 @@ function createUnknownRecoverySellerRuntimeFixture({
     expectedMarketId: market.id,
     allowUnknownOrderReconciliation: ({ strategyId, order } = {}) =>
       strategyId === "CG_coinGrabber" ||
-      canReconcileLegacyPositionReducerUnknownSell({ strategyId, order }),
+      canReconcileLegacyPositionReducerUnknownSell({
+        strategyId,
+        order,
+      }),
   })
   state.registry = registry
   state.reconciledTerminalOrderClientIds = new Set()
