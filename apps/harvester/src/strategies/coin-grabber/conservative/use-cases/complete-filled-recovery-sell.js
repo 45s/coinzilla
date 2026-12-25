@@ -147,3 +147,8 @@ export async function completeConservativeFilledRecoverySell({ context, order, s
   context.state.completedRecoverySellOrdersBySymbol.set(symbol, order)
   return finishFilledRecoverySell({ context, order, symbol })
 }
+
+export function markConservativeRecoverySellPending({ context, symbol } = {}) {
+  context.state.replacementIntents ??= new Set()
+  context.state.replacementIntents.add(symbol)
+}

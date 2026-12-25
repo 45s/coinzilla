@@ -36,3 +36,4 @@ export {
 
 export { createConservativeOperationalStateProjector } from "./infrastructure/project-operational-state.js"
 export { validateConservativeConfiguration, selectConservativePairsForTradingMode } from "./infrastructure/validate-config.js"
+export { completeConservativeFilledRecoverySell, markConservativeRecoverySellPending } from "./use-cases/complete-filled-recovery-sell.js"

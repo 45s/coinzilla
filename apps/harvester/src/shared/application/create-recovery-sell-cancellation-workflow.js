@@ -15,12 +15,7 @@ import {
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { normalizeStrategyId } from "../domain/strategy-ids.js"
 import { failureResult, withFailure } from "../../use-cases/recovery-failure.js"
-import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
-import {
-  mapOrderCancellationRequestedData,
-  mapRecoveryCycleCompletedData,
-} from "../../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
+import { mapOrderCancellationRequestedData } from "../../application/events/lifecycle-event-dtos.js"
 
 function recoverySellFailure({
   error,
@@ -143,136 +138,6 @@ async function requestRecoverySellCancellation({ context, order, symbol }) {
     context,
     order,
     symbol,
-  })
-}
-
-function getRecoveryCycleCompletionFailure({ completion, symbol, order }) {
-  if (!completion?.ok) {
-    return {
-      reason: completion?.data?.reason ?? "RECOVERY_CYCLE_COMPLETION_FAILED",
-      errors: completion?.errors ?? [new RecoverySellCancellationError({
-        message: "Recovery cycle completion evaluation failed",
-        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CYCLE_COMPLETION_EVALUATION_FAILED,
-        symbol,
-        order,
-        stage: "RECOVERY_SELL_CYCLE_COMPLETION",
-        operation: "completeRecoveryCycle",
-      })],
-    }
-  }
-  const allowedContinuationReasons = [
-    "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
-    "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY",
-  ]
-  if (completion.data?.eligible || allowedContinuationReasons.includes(completion.data?.reason)) {
-    return undefined
-  }
-  return {
-    reason: completion.data?.reason ?? "RECOVERY_CYCLE_COMPLETION_BLOCKED",
-    error: new RecoverySellCancellationError({
-      message: "Recovery cycle completion was not eligible after terminal FILLED reconciliation",
-      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CYCLE_COMPLETION_BLOCKED,
-      symbol,
-      order,
-      stage: "RECOVERY_SELL_CYCLE_COMPLETION",
-      operation: "completeRecoveryCycle",
-    }),
-  }
-}
-
-async function completeFilledRecoverySellCycle({ context, order, symbol }) {
-  const completion = await context.completeRecoveryCycle({
-    marketId: order.market.id,
-    keepQuantity: String(context.pairs[symbol].keepQuantity),
-    minProfit: String(context.pairs[symbol].minProfit),
-    sellOrder: order,
-  })
-  if (completion?.ok && !completion.data?.eligible) {
-    context.publishRecoveryCycleNotCompleted({
-      order,
-      completion,
-    })
-  }
-  const failure = getRecoveryCycleCompletionFailure({
-    completion,
-    symbol,
-    order,
-  })
-  if (failure) {
-    await context.pause({
-      symbol,
-      reason: failure.reason,
-      error: failure.errors?.[0] ?? failure.error,
-    })
-    return failure.errors
-      ? toResult({ errors: failure.errors })
-      : toResult({ error: failure.error })
-  }
-  return {
-    ok: true,
-    data: completion.data,
-  }
-}
-
-
-function publishCompletedRecoverySellCycle({ context, order, symbol, completion }) {
-  if (!completion.eligible) {
-    return
-  }
-  publishLifecycleEvent({
-    eventPublisher: context.eventPublisher,
-    eventName: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_COMPLETED,
-    dataResult: mapRecoveryCycleCompletedData({
-      symbol,
-      marketId: order.market.id,
-      freeQuantity: completion.freeQuantity,
-      keepQuantity: String(context.pairs[symbol].keepQuantity),
-      minProfit: String(context.pairs[symbol].minProfit),
-      realizedNetProfit: completion.realizedNetProfit,
-      ...(completion.dust === undefined ? {} : { dust: completion.dust }),
-    }),
-  })
-  context.state.completedRecoverySellSymbols.delete(symbol)
-  context.state.completedRecoverySellOrdersBySymbol.delete(symbol)
-  context.state.trailingBuy.set(symbol, true)
-}
-
-async function finishFilledRecoverySell({ context, order, symbol }) {
-  // CanonicalOrder rejects FILLED orders unless executed quantity equals original quantity.
-  try {
-    context.assertReconciledSellExecution({
-      order,
-    })
-  } catch (error) {
-    await context.pause({
-      symbol,
-      reason: "RECOVERY_SELL_FILL_RECONCILIATION_FAILED",
-      error,
-    })
-    return toResult({
-      error,
-    })
-  }
-  const result = await completeFilledRecoverySellCycle({
-    context,
-    order,
-    symbol,
-  })
-  if (!result.ok) {
-    return result
-  }
-  publishCompletedRecoverySellCycle({
-    context,
-    order,
-    symbol,
-    completion: result.data,
-  })
-  context.state.replacementIntents.delete(symbol)
-  context.state.sellExecutionTotals.delete(order.brokerOrderId)
-  return toResult({
-    data: {
-      completed: result.data.eligible === true,
-    },
   })
 }
 
@@ -536,13 +401,11 @@ async function completeFilledOwnedSellCancellation({
   context,
   order,
   symbol,
-  strategyId,
-  shouldCompleteFilledRecoverySell,
-  ensureStrategyRecoverySellState,
+  completeFilledRecoverySell,
 } = {}) {
   ensureRecoverySellCancellationMarkers(context.state)
   context.state.completedOrderTransitions.add(order.clientOrderId)
-  if (shouldCompleteFilledRecoverySell?.({ strategyId }) !== true) {
+  if (typeof completeFilledRecoverySell !== "function") {
     return toResult({
       data: {
         filled: true,
@@ -551,21 +414,14 @@ async function completeFilledOwnedSellCancellation({
       },
     })
   }
-  ensureStrategyRecoverySellState?.({
-    state: context.state,
-    order,
-    symbol,
-  })
-  context.state.completedRecoverySellSymbols.add(symbol)
-  context.state.completedRecoverySellOrdersBySymbol.set(symbol, order)
-  return finishFilledRecoverySell({
+  return completeFilledRecoverySell({
     context,
     order,
     symbol,
   })
 }
 
-async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol, strategyId, shouldCompleteFilledRecoverySell, ensureStrategyRecoverySellState }) {
+async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol, strategyId, completeFilledRecoverySell, markPendingRecoverySell }) {
   const resolution = await resolveRecoverySellCancellationOrder({
     context,
     order,
@@ -603,8 +459,8 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
       order: effectiveCanceledOrder,
       symbol,
       strategyId,
-      shouldCompleteFilledRecoverySell,
-      ensureStrategyRecoverySellState,
+      completeFilledRecoverySell,
+      markPendingRecoverySell,
     })
   }
   if (hasFullRecoverySellExecution({ order: effectiveCanceledOrder })) {
@@ -943,7 +799,7 @@ async function resolveRecoverySellOrderBeforeCancellation({
   })
 }
 
-async function cancelOpenRecoverySellOrder({ context, order, symbol, strategyId, shouldCompleteFilledRecoverySell, ensureStrategyRecoverySellState }) {
+async function cancelOpenRecoverySellOrder({ context, order, symbol, strategyId, completeFilledRecoverySell, markPendingRecoverySell }) {
   const result = await requestRecoverySellCancellation({
     context,
     order,
@@ -958,8 +814,8 @@ async function cancelOpenRecoverySellOrder({ context, order, symbol, strategyId,
     canceledOrder: result.data,
     symbol,
     strategyId,
-    shouldCompleteFilledRecoverySell,
-    ensureStrategyRecoverySellState,
+    completeFilledRecoverySell,
+    markPendingRecoverySell,
   })
 }
 
@@ -968,16 +824,12 @@ async function processResolvedRecoverySellCancellation({
   currentOrder,
   symbol,
   strategyId,
-  shouldCompleteFilledRecoverySell,
-  ensureStrategyRecoverySellState,
+  completeFilledRecoverySell,
+  markPendingRecoverySell,
 }) {
   if (currentOrder.status === "PENDING") {
-    if (shouldCompleteFilledRecoverySell?.({ strategyId }) === true) {
-      ensureStrategyRecoverySellState?.({
-        state: context.state,
-        symbol,
-      })
-      context.state.replacementIntents.add(symbol)
+    if (typeof markPendingRecoverySell === "function") {
+      await markPendingRecoverySell({ context, symbol, strategyId })
     }
     return toResult({
       data: {
@@ -993,8 +845,8 @@ async function processResolvedRecoverySellCancellation({
       canceledOrder: currentOrder,
       symbol,
       strategyId,
-      shouldCompleteFilledRecoverySell,
-      ensureStrategyRecoverySellState,
+      completeFilledRecoverySell,
+      markPendingRecoverySell,
     })
   }
   if (!["OPEN", "PARTIALLY_FILLED"].includes(currentOrder.status)) {
@@ -1017,8 +869,8 @@ async function processResolvedRecoverySellCancellation({
     order: currentOrder,
     symbol,
     strategyId,
-    shouldCompleteFilledRecoverySell,
-    ensureStrategyRecoverySellState,
+    completeFilledRecoverySell,
+    markPendingRecoverySell,
   })
 }
 
@@ -1028,8 +880,8 @@ async function processRecoverySellCancellation({
   symbol,
   strategyId,
   allowUnknownOrderReconciliation,
-  shouldCompleteFilledRecoverySell,
-  ensureStrategyRecoverySellState,
+  completeFilledRecoverySell,
+  markPendingRecoverySell,
 }) {
   const resolution = await resolveRecoverySellOrderBeforeCancellation({
     context,
@@ -1046,8 +898,8 @@ async function processRecoverySellCancellation({
     currentOrder: resolution.data.order,
     symbol,
     strategyId,
-    shouldCompleteFilledRecoverySell,
-    ensureStrategyRecoverySellState,
+    completeFilledRecoverySell,
+    markPendingRecoverySell,
   })
 }
 
@@ -1264,8 +1116,8 @@ async function cancelActiveRecoverySells({
   symbol,
   strategyId,
   allowUnknownOrderReconciliation,
-  shouldCompleteFilledRecoverySell,
-  ensureStrategyRecoverySellState,
+  completeFilledRecoverySell,
+  markPendingRecoverySell,
 } = {}) {
   for (const order of activeSells) {
     context.logger?.info?.({
@@ -1281,8 +1133,8 @@ async function cancelActiveRecoverySells({
       symbol,
       strategyId,
       allowUnknownOrderReconciliation,
-      shouldCompleteFilledRecoverySell,
-      ensureStrategyRecoverySellState,
+      completeFilledRecoverySell,
+      markPendingRecoverySell,
     })
     if (!result?.ok || result.data?.deferred === true) {
       return result
@@ -1306,8 +1158,8 @@ async function cancelRecoverySells({
   reconcileOnly = false,
   allowUnknownOrderReconciliation,
   validateCancellationScope,
-  shouldCompleteFilledRecoverySell,
-  ensureStrategyRecoverySellState,
+  completeFilledRecoverySell,
+  markPendingRecoverySell,
 }) {
   if (typeof validateCancellationScope === "function") {
     const scopeFailure = await validateCancellationScope({
@@ -1347,8 +1199,8 @@ async function cancelRecoverySells({
     symbol,
     strategyId,
     allowUnknownOrderReconciliation,
-    shouldCompleteFilledRecoverySell,
-    ensureStrategyRecoverySellState,
+    completeFilledRecoverySell,
+    markPendingRecoverySell,
   })
 }
 
@@ -1360,16 +1212,16 @@ async function cancelRecoverySells({
  * @param {Function} [options.getOwnedActiveOrders] - Scoped owned-order query.
  * @param {Function} [options.allowUnknownOrderReconciliation] - Strategy-owned UNKNOWN-order resolver.
  * @param {Function} [options.validateCancellationScope] - Strategy-owned cancellation ownership policy.
- * @param {Function} [options.shouldCompleteFilledRecoverySell] - Owning-strategy policy for completing its Recovery SELL cycle.
- * @param {Function} [options.ensureStrategyRecoverySellState] - Owning-strategy state initialization capability.
+ * @param {Function} [options.completeFilledRecoverySell] - Strategy-owned terminal FILLED lifecycle completion.
+ * @param {Function} [options.markPendingRecoverySell] - Strategy-owned pending replacement-intent update.
  * @returns {object} Cancellation, canonical-state reconciliation, and terminal-cycle operations.
  */
 export function createRecoverySellCancellationWorkflow({
   getOwnedActiveOrders,
   allowUnknownOrderReconciliation,
   validateCancellationScope,
-  shouldCompleteFilledRecoverySell,
-  ensureStrategyRecoverySellState,
+  completeFilledRecoverySell,
+  markPendingRecoverySell,
 } = {}) {
   if (typeof getOwnedActiveOrders !== "function") {
     throw new TypeError("Recovery SELL cancellation workflow requires an owned-order query")
@@ -1379,7 +1231,7 @@ export function createRecoverySellCancellationWorkflow({
     getOwnedActiveOrders,
     allowUnknownOrderReconciliation,
     validateCancellationScope,
-    shouldCompleteFilledRecoverySell,
-    ensureStrategyRecoverySellState,
+    completeFilledRecoverySell,
+    markPendingRecoverySell,
   })
 }
