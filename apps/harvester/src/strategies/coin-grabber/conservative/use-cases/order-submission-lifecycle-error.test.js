@@ -30,7 +30,11 @@ test("creates cause-free Conservative lifecycle errors and rejects invalid diagn
   assert.ok(error instanceof ConservativeOrderSubmissionLifecycleError)
   assert.equal(error.cause, undefined)
   assert.deepEqual(error.context, {})
-  assert.throws(() => new ConservativeOrderSubmissionLifecycleError({ code: "INVALID", message: "invalid" }), /one of/)
-  assert.throws(() => new ConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE, message: "" }), /non-empty/)
-  assert.throws(() => new ConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE, message: "invalid", context: [] }), /plain object/)
+  assert.throws(() => new ConservativeOrderSubmissionLifecycleError({ code: "INVALID",
+message: "invalid" }), /one of/)
+  assert.throws(() => new ConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE,
+message: "" }), /non-empty/)
+  assert.throws(() => new ConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE,
+message: "invalid",
+context: [] }), /plain object/)
 })

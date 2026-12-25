@@ -385,7 +385,8 @@ function reconcileAggressiveGridSellTerminalState({
   const gridStates = getAggressiveGridStates({ state })
   const gridState = gridStates.get(order.market.id)
   const inventoryBasisLedger = getAggressiveInventoryBasisLedgers({ state }).get(order.market.id)
-  assertAggressiveGridSellTerminalStateAvailable({ gridState, inventoryBasisLedger })
+  assertAggressiveGridSellTerminalStateAvailable({ gridState,
+inventoryBasisLedger })
   const replay = resolveAggressiveGridTerminalOrderReplay({
     state,
     order,

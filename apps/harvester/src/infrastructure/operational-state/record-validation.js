@@ -94,7 +94,8 @@ function assertOperationalStateRecordEnvelope({
   index,
   strategyFactValidators,
 }) {
-  assertOperationalStateRecordEnvelopeShape({ record, schemaVersion })
+  assertOperationalStateRecordEnvelopeShape({ record,
+schemaVersion })
   if (typeof record.sequence !== "string" || !SEQUENCE_PATTERN.test(record.sequence)) {
     throw createOperationalStateIntegrityError({
       code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_INVALID",

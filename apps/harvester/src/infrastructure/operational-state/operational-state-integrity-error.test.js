@@ -29,7 +29,11 @@ test("creates cause-free integrity errors and validates their diagnostic contrac
   assert.ok(error instanceof OperationalStateIntegrityError)
   assert.equal(error.cause, undefined)
   assert.deepEqual(error.context, {})
-  assert.throws(() => new OperationalStateIntegrityError({ code: "", message: "invalid" }), /non-empty/)
-  assert.throws(() => new OperationalStateIntegrityError({ code: "CODE", message: "" }), /non-empty/)
-  assert.throws(() => new OperationalStateIntegrityError({ code: "CODE", message: "invalid", context: [] }), /plain object/)
+  assert.throws(() => new OperationalStateIntegrityError({ code: "",
+message: "invalid" }), /non-empty/)
+  assert.throws(() => new OperationalStateIntegrityError({ code: "CODE",
+message: "" }), /non-empty/)
+  assert.throws(() => new OperationalStateIntegrityError({ code: "CODE",
+message: "invalid",
+context: [] }), /plain object/)
 })

@@ -1912,7 +1912,8 @@ function createLegacyPositionReducerGraphPortfolioEvidence({ harvester, scenario
       brokerFills,
     }),
     portfolioPositionsAreNonNegative: areGraphPortfolioPositionsNonNegative({ positions }),
-    sellOrderOwnership: createGraphSellOrderOwnership({ harvester, scenarioContext }),
+    sellOrderOwnership: createGraphSellOrderOwnership({ harvester,
+scenarioContext }),
     lprTerminalReconciliationFacts: createGraphLprTerminalReconciliationFacts({ scenarioContext }),
   })
 }

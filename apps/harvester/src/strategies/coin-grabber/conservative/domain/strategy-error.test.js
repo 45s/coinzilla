@@ -30,7 +30,11 @@ test("creates cause-free Conservative errors and rejects invalid diagnostic data
   assert.ok(error instanceof ConservativeStrategyError)
   assert.equal(error.cause, undefined)
   assert.deepEqual(error.context, {})
-  assert.throws(() => new ConservativeStrategyError({ code: "INVALID", message: "invalid" }), /one of/)
-  assert.throws(() => new ConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH, message: "" }), /non-empty/)
-  assert.throws(() => new ConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH, message: "invalid", context: [] }), /plain object/)
+  assert.throws(() => new ConservativeStrategyError({ code: "INVALID",
+message: "invalid" }), /one of/)
+  assert.throws(() => new ConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH,
+message: "" }), /non-empty/)
+  assert.throws(() => new ConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH,
+message: "invalid",
+context: [] }), /plain object/)
 })

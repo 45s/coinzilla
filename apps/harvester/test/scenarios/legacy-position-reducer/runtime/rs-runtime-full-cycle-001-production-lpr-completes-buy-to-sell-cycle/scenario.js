@@ -136,14 +136,16 @@ export const scenario = defineScenario({
     input: RUNTIME_SELL_SUBMISSION_INPUT,
   },
   when: [
-    { type: "MARKET_TICK", price: "2" },
+    { type: "MARKET_TICK",
+price: "2" },
     {
       type: "BUY_FILL",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       price: "2",
       quantity: "5",
     },
-    { type: "MARKET_TICK", price: "12.3" },
+    { type: "MARKET_TICK",
+price: "12.3" },
     {
       type: "SELL_FILL",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,

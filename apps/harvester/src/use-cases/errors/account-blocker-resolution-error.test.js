@@ -28,7 +28,11 @@ test("supports cause-free account blocker errors and rejects invalid diagnostic 
 
   assert.equal(error.cause, undefined)
   assert.deepEqual(error.context, {})
-  assert.throws(() => new AccountBlockerResolutionError({ code: "INVALID", message: "invalid" }), /one of/)
-  assert.throws(() => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS, message: "" }), /non-empty/)
-  assert.throws(() => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS, message: "invalid", context: [] }), /plain object/)
+  assert.throws(() => new AccountBlockerResolutionError({ code: "INVALID",
+message: "invalid" }), /one of/)
+  assert.throws(() => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS,
+message: "" }), /non-empty/)
+  assert.throws(() => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS,
+message: "invalid",
+context: [] }), /plain object/)
 })

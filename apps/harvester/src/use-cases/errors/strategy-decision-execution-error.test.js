@@ -28,7 +28,11 @@ test("supports cause-free strategy decision errors and rejects invalid diagnosti
 
   assert.equal(error.cause, undefined)
   assert.deepEqual(error.context, {})
-  assert.throws(() => new StrategyDecisionExecutionError({ code: "INVALID", message: "invalid" }), /one of/)
-  assert.throws(() => new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT, message: "" }), /non-empty/)
-  assert.throws(() => new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT, message: "invalid", context: [] }), /plain object/)
+  assert.throws(() => new StrategyDecisionExecutionError({ code: "INVALID",
+message: "invalid" }), /one of/)
+  assert.throws(() => new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT,
+message: "" }), /non-empty/)
+  assert.throws(() => new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT,
+message: "invalid",
+context: [] }), /plain object/)
 })

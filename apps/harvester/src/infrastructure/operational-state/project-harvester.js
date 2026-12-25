@@ -318,7 +318,8 @@ function mapOrderCancellationOutcomeFact({ data, orderIntents, cancellationInten
     })
   }
   cancellationIntents.delete(data.clientOrderId)
-  return mapOrderCancellationOutcomeEvent({ data, intent })
+  return mapOrderCancellationOutcomeEvent({ data,
+intent })
 }
 
 function mapExecutionFillFact({ data,

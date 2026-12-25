@@ -30,7 +30,11 @@ test("creates cause-free Aggressive errors and rejects invalid diagnostic data",
   assert.ok(error instanceof AggressiveStrategyError)
   assert.equal(error.cause, undefined)
   assert.deepEqual(error.context, {})
-  assert.throws(() => new AggressiveStrategyError({ code: "INVALID", message: "invalid" }), /one of/)
-  assert.throws(() => new AggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE, message: "" }), /non-empty/)
-  assert.throws(() => new AggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE, message: "invalid", context: [] }), /plain object/)
+  assert.throws(() => new AggressiveStrategyError({ code: "INVALID",
+message: "invalid" }), /one of/)
+  assert.throws(() => new AggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE,
+message: "" }), /non-empty/)
+  assert.throws(() => new AggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE,
+message: "invalid",
+context: [] }), /plain object/)
 })

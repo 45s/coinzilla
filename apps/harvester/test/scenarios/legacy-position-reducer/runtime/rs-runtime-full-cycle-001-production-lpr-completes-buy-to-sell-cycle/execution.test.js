@@ -12,7 +12,7 @@ test("RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL
 
   assert.equal(result.output.status, "COMPLETED", JSON.stringify(result.output.diagnostics))
   assert.equal(result.output.currentNodeId, "cycle-closed")
-  const evidence = result.output.history.at(-1).evidence
+  const {evidence} = result.output.history.at(-1)
   assert.equal(evidence.businessState.lprTerminalReconciliationFactCount, 1)
   assert.deepEqual(evidence.businessState.sellOrderOwnership, {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
