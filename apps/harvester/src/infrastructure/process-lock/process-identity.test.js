@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { isHarvesterProcessAlive, readHarvesterProcessStartedAt } from "./acquire-harvester-process-lock.js"
+import {
+  isHarvesterProcessAlive,
+  readHarvesterProcessStartedAt,
+} from "./acquire-harvester-process-lock.js"
 
 test("treats a reused PID as a different owner when its process started after the lock", () => {
   const lockStartedAt = "2026-12-24T23:07:37.284Z"
@@ -8,22 +11,30 @@ test("treats a reused PID as a different owner when its process started after th
   const isAlive = isHarvesterProcessAlive({
     pid: process.pid,
     expectedStartedAt: lockStartedAt,
+    allowClockSkew: true,
     getProcessStartedAt: () => processStartedAt,
   })
 
-  assert.equal(isAlive, false, "A process created after the lock cannot be its original owner, even when the PID exists.")
+  assert.equal(
+    isAlive,
+    false,
+    "A process created after the legacy lock timestamp cannot be its original owner.",
+  )
 })
 
-test("retains a lock when the PID process predates the lock timestamp", () => {
-  const lockStartedAt = "2026-12-24T23:07:37.284Z"
+test("retains the same process when its persisted OS creation timestamp matches", () => {
   const processStartedAt = "2026-12-24T22:00:00.000Z"
   const isAlive = isHarvesterProcessAlive({
     pid: process.pid,
-    expectedStartedAt: lockStartedAt,
+    expectedStartedAt: processStartedAt,
     getProcessStartedAt: () => processStartedAt,
   })
 
-  assert.equal(isAlive, true, "A process that predates the lock may be its owner and must remain protected.")
+  assert.equal(
+    isAlive,
+    true,
+    "The process whose exact OS creation timestamp matches the lock owner must remain protected.",
+  )
 })
 
 test("fails closed when process start identity cannot be established", () => {
@@ -33,7 +44,11 @@ test("fails closed when process start identity cannot be established", () => {
     getProcessStartedAt: () => null,
   })
 
-  assert.equal(isAlive, true, "Unknown process creation time must not make a potentially live owner reclaimable.")
+  assert.equal(
+    isAlive,
+    true,
+    "Unknown process creation time must not make a potentially live owner reclaimable.",
+  )
 })
 
 test("reads the operating-system start time for the current Harvester host process", () => {
@@ -57,6 +72,7 @@ test("checks process creation identity when PID signaling is denied", () => {
   const isAlive = isHarvesterProcessAlive({
     pid: process.pid,
     expectedStartedAt: lockStartedAt,
+    allowClockSkew: true,
     getProcessStartedAt: () => processStartedAt,
     checkProcessExists: () => {
       throw Object.assign(new Error("Access denied"), {
@@ -69,5 +85,22 @@ test("checks process creation identity when PID signaling is denied", () => {
     isAlive,
     false,
     "A readable creation timestamp must still identify a reused PID when signal access is denied.",
+  )
+})
+
+test("allows OS timestamp rounding for legacy locks without persisted process identity", () => {
+  const lockStartedAt = "2026-12-24T23:07:37.284Z"
+  const processStartedAt = "2026-12-24T23:07:37.290Z"
+  const isAlive = isHarvesterProcessAlive({
+    pid: process.pid,
+    expectedStartedAt: lockStartedAt,
+    allowClockSkew: true,
+    getProcessStartedAt: () => processStartedAt,
+  })
+
+  assert.equal(
+    isAlive,
+    true,
+    "A process started within OS timestamp precision of a legacy lock must be retained conservatively.",
   )
 })
