@@ -29,17 +29,27 @@ test("supports cause-free account blocker errors and rejects invalid diagnostic 
   assert.equal(error.cause, undefined, "Cause-free account blocker errors must not fabricate an underlying cause.")
   assert.deepEqual(error.context, {}, "Account blocker errors without context must expose an empty safe context.")
   assert.throws(
-    () => new AccountBlockerResolutionError({ code: "INVALID", message: "invalid" }),
+    () => new AccountBlockerResolutionError({
+      code: "INVALID",
+      message: "invalid",
+    }),
     /one of/,
     "Account blocker errors must reject codes outside the owned error-code catalogue.",
   )
   assert.throws(
-    () => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS, message: "" }),
+    () => new AccountBlockerResolutionError({
+      code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS,
+      message: "",
+    }),
     /non-empty/,
     "Account blocker errors must reject an empty diagnostic message.",
   )
   assert.throws(
-    () => new AccountBlockerResolutionError({ code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS, message: "invalid", context: [] }),
+    () => new AccountBlockerResolutionError({
+      code: ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.NO_ACTIVE_BLOCKERS,
+      message: "invalid",
+      context: [],
+    }),
     /context must be an object/,
     "Account blocker errors must reject non-object diagnostic context.",
   )
