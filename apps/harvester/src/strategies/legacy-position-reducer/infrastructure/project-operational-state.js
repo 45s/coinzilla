@@ -393,114 +393,142 @@ function supportsLegacyPositionReducerFactType(factType) {
     factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
 }
 
+function createLegacyPositionReducerProjectionState() {
+  return {
+    createLegacyPositionReducerAccountingError,
+    legacyPositionReducerOrdersByCycle: new Map(),
+    legacyPositionReducerFillsByCycle: new Map(),
+    reconciledLegacyPositionReducerSellOrderClientIds: new Set(),
+    legacyPositionReducerMixedSellReconciliations: [],
+  }
+}
+
+function ownsLegacyPositionReducerSafetyBlocker({ raisedBlocker } = {}) {
+  return classifyLegacyPositionReducerStopBlocker({ raisedBlocker }) !== "OTHER"
+}
+
+function validateLegacyPositionReducerSafetyBlockerResolution({ raisedBlocker, resolution } = {}) {
+  const blockerKind = classifyLegacyPositionReducerStopBlocker({ raisedBlocker })
+  if (blockerKind === "AMBIGUOUS") {
+    throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance and must remain blocking")
+  }
+  if (blockerKind === "OTHER") {
+    return false
+  }
+  validateLegacyPositionReducerStopResolutionOwnership({
+    raisedBlocker,
+    resolution,
+    blockerKind,
+  })
+  return true
+}
+
+function projectLegacyPositionReducerSubmissionIntentRecord({ record, state }) {
+  if (!isLegacyPositionReducerStrategyId(record.data.strategyId)) {
+    return false
+  }
+  projectLegacyPositionReducerSubmissionIntent({ record, state })
+  return true
+}
+
+function projectLegacyPositionReducerSubmissionOutcomeRecord({ record, state, intent }) {
+  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
+    return false
+  }
+  updateLegacyPositionReducerOrderFromFact({
+    record,
+    state,
+    fields: ["marketId", "symbol", "side", "purpose", "strategyId", "positionId", "cycleId"],
+    context: "Legacy Position Reducer durable submission outcome",
+    patch: (currentRecord) => ({
+      brokerOrderId: currentRecord.data.brokerOrderId ?? null,
+      submissionOutcome: currentRecord.data.outcome,
+      status: currentRecord.data.status ?? currentRecord.data.outcome,
+      outcomeSequence: currentRecord.sequence,
+    }),
+  })
+  return true
+}
+
+function projectLegacyPositionReducerCancellationOutcomeRecord({ record, state, intent }) {
+  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
+    return false
+  }
+  updateLegacyPositionReducerOrderFromFact({
+    record,
+    state,
+    fields: ["marketId", "symbol", "side"],
+    context: "Legacy Position Reducer durable cancellation outcome",
+    patch: (currentRecord) => ({
+      status: currentRecord.data.status,
+      cancellationOutcome: currentRecord.data.outcome,
+      cancellationSequence: currentRecord.sequence,
+    }),
+  })
+  return true
+}
+
+function projectLegacyPositionReducerExecutionFillRecord({ record, state, intent }) {
+  const owner = intent?.strategyId ?? record.data.strategyId
+  if (!isLegacyPositionReducerStrategyId(owner)) {
+    return false
+  }
+  projectLegacyPositionReducerExecutionFill({ record, state, intent })
+  return true
+}
+
+function projectLegacyPositionReducerMixedSellRecord({ record, state }) {
+  if (!supportsLegacyPositionReducerFactType(record.factType)) {
+    return false
+  }
+  projectLegacyPositionReducerMixedSellReconciledFact({ record, state })
+  return true
+}
+
+const LEGACY_POSITION_REDUCER_RECORD_PROJECTORS = Object.freeze({
+  ORDER_SUBMISSION_INTENT: projectLegacyPositionReducerSubmissionIntentRecord,
+  ORDER_SUBMISSION_OUTCOME: projectLegacyPositionReducerSubmissionOutcomeRecord,
+  ORDER_CANCELLATION_OUTCOME: projectLegacyPositionReducerCancellationOutcomeRecord,
+  EXECUTION_FILL_APPLIED: projectLegacyPositionReducerExecutionFillRecord,
+  LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED: projectLegacyPositionReducerMixedSellRecord,
+  RECOVERY_SELLER_MIXED_SELL_RECONCILED: projectLegacyPositionReducerMixedSellRecord,
+})
+
+function projectLegacyPositionReducerRecord({ record, projectionState, strategyState } = {}) {
+  const state = {
+    ...strategyState,
+    orderIntents: projectionState.orderIntents,
+  }
+  const clientOrderId = record.data.clientOrderId
+  const intent = clientOrderId == null ? undefined : projectionState.orderIntents.get(clientOrderId)
+  const projector = LEGACY_POSITION_REDUCER_RECORD_PROJECTORS[record.factType]
+  return projector?.({ record, state, intent }) ?? false
+}
+
+function isLegacyPositionReducerOwnedOperationalRecord({ record, orderIntents } = {}) {
+  const clientOrderId = record.data.clientOrderId ?? record.data.sellOrderClientId
+  const intent = clientOrderId == null ? undefined : orderIntents.get(clientOrderId)
+  return isLegacyPositionReducerStrategyId(record.data.strategyId) ||
+    isLegacyPositionReducerStrategyId(intent?.strategyId)
+}
+
+function createLegacyPositionReducerProjection({ strategyState } = {}) {
+  return {
+    legacyPositionReducerLifecycle: createLegacyPositionReducerLifecycleProjection({
+      state: strategyState,
+    }),
+  }
+}
+
 export function createLegacyPositionReducerOperationalStateProjector() {
   return Object.freeze({
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    createState() {
-      return {
-        createLegacyPositionReducerAccountingError,
-        legacyPositionReducerOrdersByCycle: new Map(),
-        legacyPositionReducerFillsByCycle: new Map(),
-        reconciledLegacyPositionReducerSellOrderClientIds: new Set(),
-        legacyPositionReducerMixedSellReconciliations: [],
-      }
-    },
+    createState: createLegacyPositionReducerProjectionState,
     supportsFactType: supportsLegacyPositionReducerFactType,
-    ownsSafetyBlocker({ raisedBlocker } = {}) {
-      return classifyLegacyPositionReducerStopBlocker({ raisedBlocker }) !== "OTHER"
-    },
-    validateSafetyBlockerResolution({ raisedBlocker,
-      resolution } = {}) {
-      const blockerKind = classifyLegacyPositionReducerStopBlocker({ raisedBlocker })
-      if (blockerKind === "AMBIGUOUS") {
-        throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance and must remain blocking")
-      }
-      if (blockerKind === "OTHER") {
-        return false
-      }
-      validateLegacyPositionReducerStopResolutionOwnership({
-        raisedBlocker,
-        resolution,
-        blockerKind,
-      })
-      return true
-    },
-    projectRecord({ record,
-      projectionState,
-      strategyState } = {}) {
-      const state = {
-        ...strategyState,
-        orderIntents: projectionState.orderIntents,
-      }
-      if (record.factType === "ORDER_SUBMISSION_INTENT" &&
-          isLegacyPositionReducerStrategyId(record.data.strategyId)) {
-        projectLegacyPositionReducerSubmissionIntent({ record,
-          state })
-        return true
-      }
-      const intent = record.data.clientOrderId == null
-        ? undefined
-        : projectionState.orderIntents.get(record.data.clientOrderId)
-      if (record.factType === "ORDER_SUBMISSION_OUTCOME" &&
-          isLegacyPositionReducerStrategyId(intent?.strategyId)) {
-        updateLegacyPositionReducerOrderFromFact({
-          record,
-          state,
-          fields: ["marketId", "symbol", "side", "purpose", "strategyId", "positionId", "cycleId"],
-          context: "Legacy Position Reducer durable submission outcome",
-          patch: (currentRecord) => ({
-            brokerOrderId: currentRecord.data.brokerOrderId ?? null,
-            submissionOutcome: currentRecord.data.outcome,
-            status: currentRecord.data.status ?? currentRecord.data.outcome,
-            outcomeSequence: currentRecord.sequence,
-          }),
-        })
-        return true
-      }
-      if (record.factType === "ORDER_CANCELLATION_OUTCOME" &&
-          isLegacyPositionReducerStrategyId(intent?.strategyId)) {
-        updateLegacyPositionReducerOrderFromFact({
-          record,
-          state,
-          fields: ["marketId", "symbol", "side"],
-          context: "Legacy Position Reducer durable cancellation outcome",
-          patch: (currentRecord) => ({
-            status: currentRecord.data.status,
-            cancellationOutcome: currentRecord.data.outcome,
-            cancellationSequence: currentRecord.sequence,
-          }),
-        })
-        return true
-      }
-      if (record.factType === "EXECUTION_FILL_APPLIED") {
-        const owner = intent?.strategyId ?? record.data.strategyId
-        if (isLegacyPositionReducerStrategyId(owner)) {
-          projectLegacyPositionReducerExecutionFill({ record,
-            state,
-            intent })
-          return true
-        }
-      }
-      if (supportsLegacyPositionReducerFactType(record.factType)) {
-        projectLegacyPositionReducerMixedSellReconciledFact({ record,
-          state })
-        return true
-      }
-      return false
-    },
-    isOwnedOperationalRecord({ record,
-      orderIntents } = {}) {
-      const clientOrderId = record.data.clientOrderId ?? record.data.sellOrderClientId
-      const intent = clientOrderId == null ? undefined : orderIntents.get(clientOrderId)
-      return isLegacyPositionReducerStrategyId(record.data.strategyId) ||
-        isLegacyPositionReducerStrategyId(intent?.strategyId)
-    },
-    createProjection({ strategyState } = {}) {
-      return {
-        legacyPositionReducerLifecycle: createLegacyPositionReducerLifecycleProjection({
-          state: strategyState,
-        }),
-      }
-    },
+    ownsSafetyBlocker: ownsLegacyPositionReducerSafetyBlocker,
+    validateSafetyBlockerResolution: validateLegacyPositionReducerSafetyBlockerResolution,
+    projectRecord: projectLegacyPositionReducerRecord,
+    isOwnedOperationalRecord: isLegacyPositionReducerOwnedOperationalRecord,
+    createProjection: createLegacyPositionReducerProjection,
   })
 }
