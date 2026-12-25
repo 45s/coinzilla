@@ -523,8 +523,7 @@ function createSubmissionDeferralExplanation({ order, reason, error } = {}) {
     return "REASON: Submission deferred because the durable intent commit outcome is uncertain; no broker request was attempted and the order must not be retried until storage state is reconciled."
   }
   if (error?.failureClass === "VALIDATION") {
-    return "REASON: " + order.side + " submission rejected because durable intent validation failed: " +
-      error.message + ". No broker request was attempted."
+    return `REASON: ${order.side} submission rejected because durable intent validation failed: ${error.message}. No broker request was attempted.`
   }
   return "REASON: Submission deferred because the durable submission intent could not be committed; no broker submission was attempted."
 }
@@ -548,8 +547,7 @@ function createSubmissionDeferralEvidenceFailureResult({ errors, error } = {}) {
     data: {
       deferred: false,
       reason: "SUBMISSION_DEFERRAL_EVIDENCE_FAILED",
-      explanation: "REASON: Submission deferral could not be durably recorded because lifecycle evidence publication failed (" +
-        error.name + ": " + error.message + "); broker placement was not attempted.",
+      explanation: `REASON: Submission deferral could not be durably recorded because lifecycle evidence publication failed (${error.name}: ${error.message}); broker placement was not attempted.`,
     },
     errors: [...(errors ?? []), error],
   })
@@ -605,7 +603,10 @@ async function deferRegisteredSubmission({ context, candidate, errors, reason, e
       errors,
     })
   } catch (error) {
-    return createSubmissionDeferralEvidenceFailureResult({ errors, error })
+    return createSubmissionDeferralEvidenceFailureResult({
+      errors,
+      error,
+    })
   }
 }
 
@@ -700,9 +701,7 @@ async function handlePostRegistrationDeferral({ context, candidate } = {}) {
 }
 
 async function handleSubmissionIntentValidationFailure({ context, candidate, durableIntent, validationFailure } = {}) {
-  const explanation = "REASON: " + candidate.pendingOrder.side +
-    " submission rejected because durable submission-intent validation failed: " +
-    validationFailure.message + ". No broker request was attempted."
+  const explanation = `REASON: ${candidate.pendingOrder.side} submission rejected because durable submission-intent validation failed: ${validationFailure.message}. No broker request was attempted.`
   traceExecutionDiagnostic({
     context,
     stage: "durable_intent.validation_rejected",
