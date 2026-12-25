@@ -13,6 +13,13 @@ const STRATEGY_BINDINGS = Object.freeze([
       return executeConservativeScenario(input)
     },
   }),
+  Object.freeze({
+    strategyId: "GC-aggressive",
+    execute: async (input = {}) => {
+      const { executeAggressiveSubmissionOwnershipScenario } = await import("../aggressive/submission-ownership/executor.js")
+      return executeAggressiveSubmissionOwnershipScenario(input)
+    },
+  }),
 ])
 
 // Load only the selected strategy composition after the worker isolation guards are active.
