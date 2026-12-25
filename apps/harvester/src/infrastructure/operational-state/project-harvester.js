@@ -1,14 +1,7 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { projectHarvesterJournalRecovery } from "../journal/project-harvester-journal-recovery.js"
 
-function isLegacyPositionReducerStrategyId(strategyId) {
-  try {
-    return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
-  } catch {
-    return false
-  }
-}
+
 
 const EVENT = Object.freeze({
   STARTED: "harvester.started",
@@ -329,40 +322,7 @@ function mapExecutionFillFact({ data, orderIntents }) {
   }]
 }
 
-function mapRecoveryCycleCompletedFact({ data }) {
-  return [{
-    name: EVENT.RECOVERY_COMPLETED,
-    data: {
-      symbol: data.symbol,
-      marketId: data.marketId,
-      freeQuantity: data.freeQuantity,
-      keepQuantity: data.keepQuantity,
-      minProfit: data.minProfit,
-      realizedNetProfit: data.realizedNetProfit,
-      sellOrderClientId: data.sellOrderClientId,
-      sellOrderBrokerOrderId: data.sellOrderBrokerOrderId,
-      ...(data.inventoryDisposition == null ? {} : { dust: data.inventoryDisposition }),
-    },
-  }]
-}
 
-function mapRecoveryCycleNotCompletedFact({ data }) {
-  return [{
-    name: EVENT.RECOVERY_NOT_COMPLETED,
-    data: {
-      symbol: data.symbol,
-      marketId: data.marketId,
-      sellOrderClientId: data.sellOrderClientId,
-      sellOrderBrokerOrderId: data.sellOrderBrokerOrderId,
-      outcome: data.outcome,
-      reason: data.reason,
-      realizedNetProfit: data.realizedNetProfit,
-      activeQuantity: data.activeQuantity,
-      keepQuantity: data.keepQuantity,
-      minProfit: data.minProfit,
-    },
-  }]
-}
 
 const FACT_EVENT_MAPPERS = Object.freeze({
   ACCOUNT_SNAPSHOT_CAPTURED: mapAccountSnapshotFact,
@@ -372,21 +332,31 @@ const FACT_EVENT_MAPPERS = Object.freeze({
   ORDER_CANCELLATION_INTENT: mapOrderCancellationIntentFact,
   ORDER_CANCELLATION_OUTCOME: mapOrderCancellationOutcomeFact,
   EXECUTION_FILL_APPLIED: mapExecutionFillFact,
-  RECOVERY_CYCLE_COMPLETED: mapRecoveryCycleCompletedFact,
-  RECOVERY_CYCLE_NOT_COMPLETED: mapRecoveryCycleNotCompletedFact,
 })
 
-function mapFact({ record, orderIntents, cancellationIntents }) {
+function mapFact({ record, orderIntents, cancellationIntents, strategyProjectors = [] }) {
   const mapper = FACT_EVENT_MAPPERS[record.factType]
-  if (!mapper) {
-    return []
+  if (mapper) {
+    return mapper({
+      data: record.data,
+      orderIntents,
+      cancellationIntents,
+    })
   }
-  return mapper({
-    data: record.data,
-    orderIntents,
-    cancellationIntents,
-  })
+  for (const projector of strategyProjectors) {
+    const events = projector.mapFact?.({
+      record,
+      orderIntents,
+      cancellationIntents,
+    })
+    if (Array.isArray(events) && events.length > 0) {
+      return events
+    }
+  }
+  return []
 }
+
+
 
 /**
  * Project the application-owned durable stream into the existing canonical
@@ -409,11 +379,30 @@ const TRADING_FACT_TYPES = new Set([
   "ORDER_CANCELLATION_INTENT",
   "ORDER_CANCELLATION_OUTCOME",
   "EXECUTION_FILL_APPLIED",
-  "RECOVERY_CYCLE_COMPLETED",
-  "RECOVERY_CYCLE_NOT_COMPLETED",
-  "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
-  "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
 ])
+
+function createOperationalProjectionState({ strategyProjectors = [] } = {}) {
+  return {
+    configurationBaselines: new Map(),
+    sessions: new Map(),
+    seenFactIds: new Set(),
+    strategyPauses: new Map(),
+    activeBlockers: new Map(),
+    marketHistoryCoverage: [],
+    marketHistoryCoverageBySymbol: new Map(),
+    orderIntents: new Map(),
+    cancellationIntents: new Map(),
+    orderSubmissionOutcomes: [],
+    orderCancellationOutcomes: [],
+    strategyStates: new Map(strategyProjectors.map((projector) => [
+      projector.strategyId,
+      projector.createState(),
+    ])),
+    previousSequence: -1n,
+  }
+}
+
+
 
 function createOperationalProjectionState({ createLegacyPositionReducerAccountingError } = {}) {
   return {
@@ -561,6 +550,36 @@ function hasStructuredOperatorActionMetadata(data) {
   ].some((value) => value !== undefined)
 }
 
+function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution, strategyProjectors = [] }) {
+  const owners = strategyProjectors.filter((projector) =>
+    projector.ownsSafetyBlocker?.({ raisedBlocker }) === true
+  )
+  if (owners.length > 1) {
+    throw new Error("Safety blocker is claimed by multiple strategy projection owners")
+  }
+  if (owners.length === 1) {
+    const accepted = owners[0].validateSafetyBlockerResolution?.({
+      raisedBlocker,
+      resolution,
+    })
+    if (accepted !== true) {
+      throw new Error("Strategy-owned safety blocker resolution was not validated by its owner")
+    }
+    return
+  }
+  if (raisedBlocker.scope === "ACCOUNT") {
+    if (raisedBlocker.producer !== "USER_DATA_EVENT_HANDLER" ||
+        resolution.resolution !== "OPERATOR_ACTION" ||
+        !hasStructuredOperatorActionMetadata(resolution)) {
+      throw new Error("Account-wide user-data blockers require structured operator-action resolution metadata")
+    }
+    return
+  }
+  if (resolution.resolution === "OPERATOR_ACTION") {
+    throw new Error("Operator-action resolution is restricted to account-wide user-data blockers")
+  }
+}
+
 
 function validateStructuredLegacyPositionReducerStopResolution({
         raisedBlocker,
@@ -659,7 +678,7 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution })
   }
 }
 
-function handleSafetyBlockerResolvedFact({ record, state }) {
+function handleSafetyBlockerResolvedFact({ record, state, strategyProjectors = [] }) {
   requireKnownOperationalSession({
     record,
     state,
@@ -672,6 +691,7 @@ function handleSafetyBlockerResolvedFact({ record, state }) {
   validateSafetyBlockerResolutionOwnership({
     raisedBlocker,
     resolution: record.data,
+    strategyProjectors,
   })
   if (
     raisedBlocker.evidenceDigest === record.data.evidenceDigest ||
@@ -718,278 +738,77 @@ function handleStrategyMarketResumedFact({ record, state }) {
   state.strategyPauses.delete(record.data.symbol)
 }
 
-function projectLegacyPositionReducerSubmissionIntent({
+function projectStrategyRecord({ record, state, strategyProjectors = [] }) {
+  let handled = false
+  for (const projector of strategyProjectors) {
+    const strategyState = state.strategyStates.get(projector.strategyId)
+    const projected = projector.projectRecord?.({
       record,
-      state,
-    }) {
-  const intent = Object.freeze({
+      projectionState: state,
+      strategyState,
+    })
+    if (projected === true) {
+      if (handled) {
+        throw new Error(`Operational State fact ${record.factType} was claimed by multiple strategy projection owners`)
+      }
+      handled = true
+    }
+  }
+  return handled
+}
+
+function projectSubmissionOutcomeFact({ record, state }) {
+  state.orderSubmissionOutcomes.push(Object.freeze({
     ...record.data,
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-  })
-  const expectedPurpose = intent.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
-  if (!intent.clientOrderId || !intent.cycleId || !intent.positionId ||
-      intent.purpose !== expectedPurpose ||
-      state.orderIntents.has(intent.clientOrderId)) {
-    throw new Error("Legacy Position Reducer durable order intent has missing, contradictory or reused ownership")
-  }
-  state.orderIntents.set(intent.clientOrderId, intent)
-  const orders = state.legacyPositionReducerOrdersByCycle.get(intent.cycleId) ?? []
-  orders.push(Object.freeze({
-    clientOrderId: intent.clientOrderId,
-    marketId: intent.marketId,
-    symbol: intent.symbol,
-    side: intent.side,
-    purpose: intent.purpose,
-    positionId: intent.positionId,
-    cycleId: intent.cycleId,
+    factId: record.factId,
     sequence: record.sequence,
-    status: "SUBMISSION_OUTCOME_PENDING",
   }))
-  state.legacyPositionReducerOrdersByCycle.set(intent.cycleId, orders)
 }
 
-function updateLegacyPositionReducerOrderFromFact({ record, state, fields, context, patch }) {
-  const intent = state.orderIntents.get(record.data.clientOrderId)
-  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
-    return
-  }
-  assertIntentMatches({
-    intent,
-    data: record.data,
-    fields,
-    context,
-  })
-  const orders = state.legacyPositionReducerOrdersByCycle.get(intent.cycleId) ?? []
-  state.legacyPositionReducerOrdersByCycle.set(intent.cycleId, orders.map((order) =>
-    order.clientOrderId === intent.clientOrderId
-      ? Object.freeze({
-          ...order,
-          ...patch(record),
-        })
-      : order
-  ))
+function projectCancellationOutcomeFact({ record, state }) {
+  state.orderCancellationOutcomes.push(Object.freeze({
+    ...record.data,
+    factId: record.factId,
+    sequence: record.sequence,
+  }))
 }
 
-function projectLegacyPositionReducerExecutionFill({
+function handleTradingOperationalFact({ record, state, strategyProjectors = [] }) {
+  const session = requireActiveOperationalSession({
     record,
     state,
-    intent,
-  }) {
-  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
-    if (isLegacyPositionReducerStrategyId(record.data.strategyId)) {
-      throw new Error("Legacy Position Reducer execution fill has no preceding durable owned order intent")
-    }
-    return
-  }
-  assertIntentMatches({
-    intent,
-    data: record.data,
-    fields: ["marketId", "symbol", "side"],
-    context: "Legacy Position Reducer execution fill",
+    context: `Durable trading fact ${record.factType}`,
   })
-  const orders = state.legacyPositionReducerOrdersByCycle.get(intent.cycleId) ?? []
-  const ownedOrder = orders.find((order) => order.clientOrderId === intent.clientOrderId)
-  if (!record.data.brokerOrderId ||
-      ownedOrder?.submissionOutcome !== "ACKNOWLEDGED" ||
-      ownedOrder.brokerOrderId !== record.data.brokerOrderId) {
-    throw new Error("Legacy Position Reducer execution fill has no matching acknowledged broker order ownership")
+  const strategyFactSupported = strategyProjectors.some((projector) =>
+    projector.supportsFactType?.(record.factType) === true
+  )
+  if (!TRADING_FACT_TYPES.has(record.factType) && !strategyFactSupported) {
+    throw new Error(`Unsupported Operational State Store projection type: ${record.factType}`)
   }
-  const fills = state.legacyPositionReducerFillsByCycle.get(intent.cycleId) ?? []
-  if (fills.some((fill) => fill.fillId === record.data.fillId)) {
-    throw new Error("Legacy Position Reducer cycle contains a duplicate canonical fill identity")
+  if (record.factType === "ORDER_SUBMISSION_INTENT") {
+    state.orderIntents.set(record.data.clientOrderId, record.data)
   }
-  fills.push(Object.freeze({
-    ...record.data,
-    factId: record.factId,
-    sequence: record.sequence,
-    strategyId: intent.strategyId,
-    positionId: intent.positionId,
-    cycleId: intent.cycleId,
-    purpose: intent.purpose,
-  }))
-  state.legacyPositionReducerFillsByCycle.set(intent.cycleId, fills)
-}
-
-function projectConservativeRecoveryFillBoundary({
-      record,
-      state,
-    }) {
-  const appliedFillIds = state.cycleFillIdsByMarket.get(record.data.marketId) ?? []
-  if (appliedFillIds.includes(record.data.fillId)) {
-    throw new Error(`Durable recovery cycle contains a duplicate applied fill identity: ${record.data.fillId}`)
+  if (record.factType === "ORDER_SUBMISSION_OUTCOME") {
+    projectSubmissionOutcomeFact({ record, state })
   }
-  appliedFillIds.push(record.data.fillId)
-  state.cycleFillIdsByMarket.set(record.data.marketId, appliedFillIds)
-}
-
-function hasMatchingLegacyPositionReducerReconciledIntent({ data, intent }) {
-  return isLegacyPositionReducerStrategyId(intent?.strategyId) &&
-    intent.purpose === "RECOVERY_SELL" &&
-    intent.cycleId === data.cycleId &&
-    intent.marketId === data.marketId &&
-    intent.venue === data.venue &&
-    intent.symbol === data.symbol &&
-    intent.baseAssetId === data.baseAssetId &&
-    intent.quoteAssetId === data.quoteAssetId
-}
-
-function hasMatchingLegacyPositionReducerReconciledOrder({ data, ownedOrder }) {
-  return ownedOrder?.brokerOrderId === data.sellOrderBrokerOrderId &&
-    ownedOrder.submissionOutcome === "ACKNOWLEDGED" &&
-    (ownedOrder.status === data.terminalStatus || ownedOrder.status === "OPEN")
-}
-
-function hasUncommittedLegacyPositionReducerReconciliation({ data, state }) {
-  const zeroFillTerminal = data.accountingApplied === false &&
-    data.terminalStatus !== "FILLED" &&
-    ["CANCELED", "REJECTED", "EXPIRED"].includes(data.terminalStatus)
-  return !state.reconciledLegacyPositionReducerSellOrderClientIds.has(data.sellOrderClientId) &&
-    (data.accountingApplied === true || zeroFillTerminal) &&
-    typeof data.eligible === "boolean"
-}
-
-function hasMatchingLegacyPositionReducerReconciledSellIdentity({
-  data,
-  intent,
-  ownedOrder,
-  state,
-}) {
-  return hasMatchingLegacyPositionReducerReconciledIntent({
-    data,
-    intent,
-  }) &&
-    hasMatchingLegacyPositionReducerReconciledOrder({
-      data,
-      ownedOrder,
-    }) &&
-    hasUncommittedLegacyPositionReducerReconciliation({
-      data,
-      state,
-    })
-}
-
-function makeLegacyPositionReducerAccountingError({
-  state,
-  reason,
-  message,
-  context,
-} = {}) {
-  if (typeof state.createLegacyPositionReducerAccountingError !== "function") {
-    throw new TypeError("Legacy Position Reducer projection requires its public accounting-error factory")
+  if (record.factType === "ORDER_CANCELLATION_OUTCOME") {
+    projectCancellationOutcomeFact({ record, state })
   }
-  return state.createLegacyPositionReducerAccountingError({
-    reason,
-    message,
-    context,
-  })
-}
-
-function assertLegacyPositionReducerReconciledSellOrder({ data, state }) {
-  const intent = state.orderIntents.get(data.sellOrderClientId)
-  const orders = state.legacyPositionReducerOrdersByCycle.get(data.cycleId) ?? []
-  const ownedOrder = orders.find((order) => order.clientOrderId === data.sellOrderClientId)
-  if (!hasMatchingLegacyPositionReducerReconciledSellIdentity({
-    data,
-    intent,
-    ownedOrder,
+  const handledByStrategy = projectStrategyRecord({
+    record,
     state,
-  })) {
-    throw makeLegacyPositionReducerAccountingError({
-      state,
-      reason: "RECONCILIATION_INVALID",
-      message: "Legacy Position Reducer mixed-SELL reconciliation does not match one acknowledged terminal owned SELL order",
-      context: {
-        marketId: data.marketId,
-        cycleId: data.cycleId,
-        sellOrderClientId: data.sellOrderClientId,
-      },
-    })
+    strategyProjectors,
+  })
+  if (record.factType === "EXECUTION_FILL_APPLIED" && !handledByStrategy) {
+    throw new Error(`Execution fill has no registered strategy projection owner: ${record.data.clientOrderId ?? record.data.fillId}`)
   }
-  return { ownedOrder }
+  if (strategyFactSupported && !handledByStrategy) {
+    throw new Error(`Strategy-owned Operational State fact was not projected by its owner: ${record.factType}`)
+  }
+  session.facts.push(record)
 }
 
-function assertLegacyPositionReducerReconciledFillSet({ data, state }) {
-  const expectedFillIds = (state.legacyPositionReducerFillsByCycle.get(data.cycleId) ?? [])
-    .filter((fill) =>
-      fill.clientOrderId === data.sellOrderClientId && fill.side === "SELL"
-    )
-    .map((fill) => fill.fillId)
-    .sort()
-  const appliedFillIds = [...data.appliedFillIds].sort()
-  const zeroFillTerminal = expectedFillIds.length === 0 &&
-    appliedFillIds.length === 0 &&
-    data.accountingApplied === false &&
-    data.terminalStatus !== "FILLED" &&
-    ["CANCELED", "REJECTED", "EXPIRED"].includes(data.terminalStatus)
-  if (!zeroFillTerminal &&
-      (expectedFillIds.length === 0 ||
-       JSON.stringify(expectedFillIds) !== JSON.stringify(appliedFillIds))) {
-    throw makeLegacyPositionReducerAccountingError({
-      state,
-      reason: "RECONCILIATION_INVALID",
-      message: "Legacy Position Reducer mixed-SELL reconciliation does not match the exact canonical SELL fill set",
-      context: {
-        marketId: data.marketId,
-        cycleId: data.cycleId,
-        sellOrderClientId: data.sellOrderClientId,
-      },
-    })
-  }
-}
 
-function projectLegacyPositionReducerMixedSellReconciledFact({
-  record,
-  state,
-}) {
-  const { data } = record
-  const { ownedOrder } = assertLegacyPositionReducerReconciledSellOrder({
-    data,
-    state,
-  })
-  assertLegacyPositionReducerReconciledFillSet({
-    data,
-    state,
-  })
-  const orders = state.legacyPositionReducerOrdersByCycle.get(data.cycleId) ?? []
-  state.legacyPositionReducerOrdersByCycle.set(data.cycleId, orders.map((order) =>
-    order.clientOrderId === data.sellOrderClientId
-      ? Object.freeze({
-          ...order,
-          status: data.terminalStatus,
-          mixedSellReconciled: true,
-          reconciliationSequence: record.sequence,
-        })
-      : order
-  ))
-  state.reconciledLegacyPositionReducerSellOrderClientIds.add(data.sellOrderClientId)
-  state.legacyPositionReducerMixedSellReconciliations.push(Object.freeze({
-    factId: record.factId,
-    sequence: record.sequence,
-    ...data,
-    priorStatus: ownedOrder.status,
-  }))
-}
-
-function projectRecoveryCycleOutcome({
-      record,
-      state,
-    }) {
-  const expectedFillIds = state.cycleFillIdsByMarket.get(record.data.marketId) ?? []
-  if (JSON.stringify(expectedFillIds) !== JSON.stringify(record.data.appliedFillIds)) {
-    throw new Error(`Durable recovery-cycle outcome does not match the exact applied-fill boundary for ${record.data.marketId}`)
-  }
-  const fact = Object.freeze({
-    factId: record.factId,
-    sequence: record.sequence,
-    data: record.data,
-  })
-  if (record.factType === "RECOVERY_CYCLE_COMPLETED") {
-    state.recoveryCycleCompletedFacts.push(fact)
-    state.cycleFillIdsByMarket.set(record.data.marketId, [])
-    return
-  }
-  state.recoveryCycleNotCompletedFacts.push(fact)
-}
 
 function projectSubmissionOutcomeFact({
       record,
@@ -1146,7 +965,7 @@ const FACT_RECORD_HANDLERS = Object.freeze({
   STRATEGY_MARKET_RESUMED: handleStrategyMarketResumedFact,
 })
 
-function processOperationalStateRecord({ rawRecord, index, state }) {
+function processOperationalStateRecord({ rawRecord, index, state, strategyProjectors = [] }) {
   const record = requireRecord({ record: rawRecord,
 index })
   const sequence = BigInt(record.sequence)
@@ -1165,11 +984,13 @@ index })
   if (handler) {
     handler({ record,
 sequence,
-state })
+state,
+strategyProjectors })
     return
   }
   handleTradingOperationalFact({ record,
-state })
+state,
+strategyProjectors })
 }
 
 function sortSessionsByStartedSequence({ sessions }) {
@@ -1235,14 +1056,7 @@ function emitLatestSessionState({ session, latestSession, state, emit }) {
   }
 }
 
-function isLegacyPositionReducerOperationalRecord({ record, state }) {
-  const clientOrderId = record.data.clientOrderId ?? record.data.sellOrderClientId
-  const intent = clientOrderId == null
-    ? undefined
-    : state.orderIntents.get(clientOrderId)
-  return isLegacyPositionReducerStrategyId(record.data.strategyId) ||
-    isLegacyPositionReducerStrategyId(intent?.strategyId)
-}
+function createSessionSyntheticRecords({ session, latestSession, state, strategyProjectors = [] }) {
 
 function createSessionSyntheticRecords({ session, latestSession, state }) {
   const syntheticRecords = []
@@ -1267,16 +1081,19 @@ function createSessionSyntheticRecords({ session, latestSession, state }) {
     emit,
   })
   for (const record of remaining) {
-    if (isLegacyPositionReducerOperationalRecord({
-      record,
-      state,
-    })) {
+    if (strategyProjectors.some((projector) =>
+      projector.isOwnedOperationalRecord?.({
+        record,
+        orderIntents: state.orderIntents,
+      }) === true
+    )) {
       continue
     }
     const events = mapFact({
       record,
       orderIntents: state.orderIntents,
       cancellationIntents: state.cancellationIntents,
+      strategyProjectors,
     })
     for (const event of events) {
       emit({
@@ -1297,7 +1114,7 @@ function createSessionSyntheticRecords({ session, latestSession, state }) {
   return syntheticRecords
 }
 
-function createSyntheticJournalRecords({ state }) {
+function createSyntheticJournalRecords({ state, strategyProjectors = [] }) {
   const sessions = sortSessionsByStartedSequence({ sessions: [...state.sessions.values()] })
   const latestSession = sessions[sessions.length - 1]
   const syntheticRecords = []
@@ -1306,131 +1123,29 @@ function createSyntheticJournalRecords({ state }) {
       session,
       latestSession,
       state,
+      strategyProjectors,
     }))
   }
   return syntheticRecords
 }
 
-function mapCompletedRecoveryCycles({ cycles, facts }) {
-  const mappedCycles = []
-  for (const cycle of cycles) {
-    const fact = facts.find(({ data }) =>
-      data.sellOrderClientId === cycle.completedOrderClientId &&
-      data.sellOrderBrokerOrderId === cycle.completedOrderBrokerOrderId &&
-      data.marketId === cycle.marketId &&
-      data.symbol === cycle.symbol
-    )
-    if (!fact) {
-      throw new Error(`Canonical recovery-cycle projection has no matching durable completion fact for ${cycle.symbol}`)
+
+
+function createOperationalProjectionResult({ projected, state, strategyProjectors = [] }) {
+  const strategyProjection = {}
+  for (const projector of strategyProjectors) {
+    const strategyState = state.strategyStates.get(projector.strategyId)
+    const projectedData = projector.createProjection?.({
+      projected,
+      strategyState,
+    }) ?? {}
+    for (const [key, value] of Object.entries(projectedData)) {
+      if (Object.hasOwn(strategyProjection, key)) {
+        throw new Error(`Multiple strategy projectors attempted to publish projection field: ${key}`)
+      }
+      strategyProjection[key] = value
     }
-    mappedCycles.push(Object.freeze({
-      ...cycle,
-      cycleId: fact.data.cycleId,
-      appliedFillIds: Object.freeze([...fact.data.appliedFillIds]),
-      buyCost: fact.data.buyCost,
-      spent: fact.data.spent,
-      netSellProceeds: fact.data.netSellProceeds,
-      realizedNetProfit: fact.data.realizedNetProfit,
-      minProfit: fact.data.minProfit,
-      activeQuantity: fact.data.activeQuantity,
-      keepQuantity: fact.data.keepQuantity,
-      freeQuantity: fact.data.freeQuantity,
-      inventoryDisposition: fact.data.inventoryDisposition,
-      sellOrderClientId: fact.data.sellOrderClientId,
-      sellOrderBrokerOrderId: fact.data.sellOrderBrokerOrderId,
-      factId: fact.factId,
-      // Keep the synthetic replay sequence in the same ordering domain as
-      // projected fills. The durable stream sequence is separate metadata.
-      durableSequence: requireSafeSequence({ sequence: fact.sequence,
-factId: fact.factId }),
-    }))
   }
-  if (mappedCycles.length !== facts.length) {
-    throw new Error("Durable recovery-cycle completion facts do not map one-to-one to canonical completed cycles")
-  }
-  return Object.freeze(mappedCycles)
-}
-
-function mapRecoveryCycleEvaluations({ evaluations, facts }) {
-  const mappedEvaluations = []
-  for (const evaluation of evaluations) {
-    const fact = facts.find(({ data }) =>
-      data.sellOrderClientId === evaluation.sellOrderClientId &&
-      data.sellOrderBrokerOrderId === evaluation.sellOrderBrokerOrderId &&
-      data.marketId === evaluation.marketId &&
-      data.symbol === evaluation.symbol &&
-      data.outcome === evaluation.outcome &&
-      data.reason === evaluation.reason
-    )
-    if (!fact) {
-      throw new Error(`Canonical recovery-cycle evaluation has no matching durable NOT_COMPLETED fact for ${evaluation.symbol}`)
-    }
-    mappedEvaluations.push(Object.freeze({
-      ...evaluation,
-      evaluationId: fact.data.evaluationId,
-      appliedFillIds: Object.freeze([...fact.data.appliedFillIds]),
-      buyCost: fact.data.buyCost,
-      spent: fact.data.spent,
-      netSellProceeds: fact.data.netSellProceeds,
-      realizedNetProfit: fact.data.realizedNetProfit,
-      minProfit: fact.data.minProfit,
-      activeQuantity: fact.data.activeQuantity,
-      keepQuantity: fact.data.keepQuantity,
-      sellOrderClientId: fact.data.sellOrderClientId,
-      sellOrderBrokerOrderId: fact.data.sellOrderBrokerOrderId,
-      factId: fact.factId,
-      // Keep the synthetic replay sequence in the same ordering domain as
-      // projected fills. The durable stream sequence is separate metadata.
-      durableSequence: requireSafeSequence({ sequence: fact.sequence,
-factId: fact.factId }),
-    }))
-  }
-  if (mappedEvaluations.length !== facts.length) {
-    throw new Error("Durable recovery-cycle NOT_COMPLETED facts do not map one-to-one to canonical evaluations")
-  }
-  return Object.freeze(mappedEvaluations)
-}
-
-function createLegacyPositionReducerLifecycleProjection({ state }) {
-  const ordersByCycle = [...state.legacyPositionReducerOrdersByCycle].map(([cycleId, orders]) => {
-    const projectedOrders = orders.map((order) => Object.freeze({
-      ...order,
-      reconciled: state.reconciledLegacyPositionReducerSellOrderClientIds.has(order.clientOrderId),
-    }))
-    const reservedSellOrders = projectedOrders.filter((order) =>
-      order.side === "SELL" && !order.reconciled
-    )
-    return Object.freeze({
-      cycleId,
-      orders: Object.freeze(projectedOrders),
-      reservedSellOrders: Object.freeze(reservedSellOrders),
-    })
-  })
-  const appliedFillsByCycle = [...state.legacyPositionReducerFillsByCycle].map(([cycleId, fills]) =>
-    Object.freeze({
-      cycleId,
-      fills: Object.freeze(fills),
-    })
-  )
-  return Object.freeze({
-    candidateOnly: true,
-    restorationEnabled: false,
-    requiresExchangeReconciliation: true,
-    ordersByCycle: Object.freeze(ordersByCycle),
-    appliedFillsByCycle: Object.freeze(appliedFillsByCycle),
-    reconciledSellOrders: Object.freeze(state.legacyPositionReducerMixedSellReconciliations),
-  })
-}
-
-function createOperationalProjectionResult({ projected, state }) {
-  const recoveryCycles = mapCompletedRecoveryCycles({
-    cycles: projected.data.recoveryCycles,
-    facts: state.recoveryCycleCompletedFacts,
-  })
-  const recoveryCycleEvaluations = mapRecoveryCycleEvaluations({
-    evaluations: projected.data.recoveryCycleEvaluations,
-    facts: state.recoveryCycleNotCompletedFacts,
-  })
   const stickySafetyBlockers = Object.freeze([...state.activeBlockers.values()].map((blocker) =>
     Object.freeze({
       ...blocker,
@@ -1446,11 +1161,9 @@ function createOperationalProjectionResult({ projected, state }) {
   return toResult({
     data: Object.freeze({
       ...projected.data,
-      recoveryCycles,
-      recoveryCycleEvaluations,
+      ...strategyProjection,
       orderSubmissionOutcomes: Object.freeze(state.orderSubmissionOutcomes),
       orderCancellationOutcomes: Object.freeze(state.orderCancellationOutcomes),
-      legacyPositionReducerLifecycle: createLegacyPositionReducerLifecycleProjection({ state }),
       source: "DURABLE_FACTS",
       candidateOnly: true,
       restorationEnabled: false,
@@ -1463,6 +1176,10 @@ function createOperationalProjectionResult({ projected, state }) {
     }),
   })
 }
+
+
+
+
 
 /**
  * Project the application-owned durable stream into the existing canonical
@@ -1477,18 +1194,26 @@ function createOperationalProjectionResult({ projected, state }) {
  * @param {object[]} options.records Verified, globally ordered Operational State Store record records.
  * @returns {object} Candidate recovery projection.
  */
-export function projectHarvesterOperationalState({ records, createLegacyPositionReducerAccountingError, validateStrategySubmissionOwnership } = {}) {
+export function projectHarvesterOperationalState({ records, strategyProjectors = [], validateStrategySubmissionOwnership } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Operational State Store projection requires a verified records array")
     }
-    const state = createOperationalProjectionState({ createLegacyPositionReducerAccountingError })
+    const strategyIds = strategyProjectors.map((projector) => projector.strategyId)
+    if (strategyIds.some((strategyId) => typeof strategyId !== "string" || !strategyId.trim()) ||
+        new Set(strategyIds).size !== strategyIds.length ||
+        strategyProjectors.some((projector) => typeof projector.createState !== "function")) {
+      throw new TypeError("Operational State Store projection requires unique strategy-owned projector contracts")
+    }
+    const state = createOperationalProjectionState({ strategyProjectors })
     for (const [index, rawRecord] of records.entries()) {
       processOperationalStateRecord({ rawRecord,
 index,
-state })
+state,
+strategyProjectors })
     }
-    const syntheticRecords = createSyntheticJournalRecords({ state })
+    const syntheticRecords = createSyntheticJournalRecords({ state,
+strategyProjectors })
     const projected = projectHarvesterJournalRecovery({
       records: syntheticRecords,
       validateStrategySubmissionOwnership,
@@ -1497,7 +1222,8 @@ state })
       return projected
     }
     return createOperationalProjectionResult({ projected,
-state })
+state,
+strategyProjectors })
   } catch (error) {
     return toResult({ error })
   }
