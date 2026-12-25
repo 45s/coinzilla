@@ -1515,7 +1515,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-cancellation-event-handlers.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
+        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js"
       ],
       "tests": [
         {
@@ -1761,7 +1762,10 @@
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
         "src/use-cases/reconcile-harvester-operational-state-candidate.js",
-        "src/use-cases/initialize-operational-state-store.js"
+        "src/use-cases/initialize-operational-state-store.js",
+        "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
+        "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
+        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -3114,7 +3118,8 @@
         "src/strategies/legacy-position-reducer/domain/transition-error.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
-        "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js"
+        "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
+        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -5865,7 +5870,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
         "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
-        "src/use-cases/create-market-price-transition-handler.js"
+        "src/use-cases/create-market-price-transition-handler.js",
+        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6434,6 +6440,36 @@
           "name": "keeps the composite cursor at the minimum after a peer cursor write fails",
           "kind": "failure"
         }
+      ]
+    },
+    {
+      "id": "STRATEGY_CONFIGURATION_VALIDATION",
+      "title": "Strategy-owned configuration validation is composed at the application boundary",
+      "sourceModules": [
+        "src/shared/bootstrap/create-harvester-strategy-config-validators.js",
+        "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
+        "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
+        "src/strategies/legacy-position-reducer/infrastructure/validate-config.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/infrastructure/config/app-config.test.js",
+          "name": "accepts valid strategy configuration through the composed strategy validator registry",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/config/app-config.test.js",
+          "name": "rejects invalid strategy configuration through the owning strategy validator",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "limitation": "Configuration validation is deterministic and offline; this inventory does not authorize exchange operations.",
+      "invariants": [
+        "The generic application configuration boundary validates only application-wide structure and delegates each strategy schema to its owning strategy validator.",
+        "Each strategy validator owns its settings, pair constraints, and strategy-specific configuration errors.",
+        "Missing strategy validators, malformed strategy configuration, and unsupported values fail before runtime composition."
       ]
     }
   ],
