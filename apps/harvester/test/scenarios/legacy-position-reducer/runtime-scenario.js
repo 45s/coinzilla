@@ -1522,7 +1522,7 @@ function createRuntimeScenarioEventSafetyPorts({ runtime, reconcileLegacyPositio
   return {
     reconcileLegacyPositionReducerMixedSell,
     latchLegacyPositionReducerStop: async ({ order, reason, error }) => runtime.stopWorkflow.latch({
-      explanation: `Scenario Runner terminal reconciliation failed: ${reason}: ${error?.message ?? "unknown"}`,
+      explanation: `REASON: Scenario Runner terminal reconciliation failed: ${reason}: ${error?.message ?? "unknown"}. LPR remains stopped until the terminal record is reconciled.`,
       orderIdentity: {
         clientOrderId: order.clientOrderId,
         ...(order.brokerOrderId ? { brokerOrderId: order.brokerOrderId } : {}),
@@ -3238,7 +3238,7 @@ async function executeRuntimeScenarioDefaultAdmission({ runtime, scenarioId, eff
 
 async function executeRuntimeScenarioStopAdmission({ runtime, effectiveInput }) {
   const stopResult = await runtime.stopWorkflow.latch({
-    explanation: "Scenario verifies that STOP blocks new BUY spending but permits an eligible first recovery SELL.",
+    explanation: "REASON: Scenario verifies that STOP blocks new BUY spending but permits an eligible first recovery SELL; BUY admission remains blocked until operator reconciliation.",
   })
   if (stopResult?.ok !== true || stopResult.data?.durable !== true) {
     throw stopResult?.errors?.[0] ??
