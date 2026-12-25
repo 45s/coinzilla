@@ -1,17 +1,20 @@
 import { toResult } from "@coinzilla/utils"
-import {
-  ORDER_SUBMISSION_PURPOSES,
-  validateStrategySubmissionOwnership,
-} from "../shared/domain/orders/strategy-submission-ownership.js"
 
 function validateSubmissionIntent({ order, purpose, ownership } = {}) {
   if (!order || typeof order !== "object" || Array.isArray(order)) {
     throw new TypeError("Order submission intent requires a canonical order.")
   }
-  if (purpose !== null && !ORDER_SUBMISSION_PURPOSES.includes(purpose)) {
-    throw new TypeError("Order submission intent requires a declared strategy purpose or null.")
+  if (purpose !== null && (typeof purpose !== "string" || !purpose.trim())) {
+    throw new TypeError("Order submission intent requires a non-empty strategy purpose or null.")
   }
-  validateStrategySubmissionOwnership({ order, purpose, ownership })
+  if (purpose !== null && typeof validateStrategySubmissionOwnership !== "function") {
+    throw new TypeError("Strategy-owned submission intent requires the composed strategy ownership validator.")
+  }
+  if (typeof validateStrategySubmissionOwnership === "function") {
+    validateStrategySubmissionOwnership({ order, purpose, ownership })
+  } else if (ownership !== undefined) {
+    throw new TypeError("Unowned submission intent cannot persist strategy ownership without the composed validator.")
+  }
   return {
     order,
     purpose,
@@ -68,10 +71,16 @@ export async function recordOrderSubmissionIntent({
   order,
   purpose,
   ownership,
+  validateStrategySubmissionOwnership,
 } = {}) {
   let intent
   try {
-    intent = validateSubmissionIntent({ order, purpose, ownership })
+    intent = validateSubmissionIntent({
+      order,
+      purpose,
+      ownership,
+      validateStrategySubmissionOwnership,
+    })
   } catch (error) {
     return toResult({
       error: createValidationFailure(error),
