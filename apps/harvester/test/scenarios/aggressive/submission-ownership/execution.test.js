@@ -19,6 +19,8 @@ test("GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001 executes the production shared owne
   assert.equal(result.output.businessState.lprCannotClaimAggressiveGridSell, true)
   assert.equal(result.output.businessState.missingInventoryLotRejected, true)
   assert.equal(result.output.businessState.brokerSubmissionCallCount, 0)
+  assert.match(result.output.businessState.lprCycleRejectionReason, /^REASON: /)
+  assert.match(result.output.businessState.crossStrategyRejectionReason, /^REASON: /)
   assert.ok(result.output.assertions.length > 0 &&
     result.output.assertions.every(({ passed }) => passed))
 })
