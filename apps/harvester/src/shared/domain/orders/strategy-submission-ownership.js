@@ -99,7 +99,10 @@ export function createStrategySubmissionOwnershipValidator({ validatorsByStrateg
       }
       return undefined
     }
-    requireOwnership({ purpose, ownership })
+    requireOwnership({
+      purpose,
+      ownership,
+    })
     requireOrderIdentity({
       order,
       ownership,
