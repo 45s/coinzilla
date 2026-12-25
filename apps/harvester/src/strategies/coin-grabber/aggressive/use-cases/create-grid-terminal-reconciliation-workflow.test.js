@@ -20,8 +20,14 @@ test("exposes Aggressive grid BUY and SELL terminal-reconciliation operations", 
 })
 
 test("fails closed when a terminal BUY has no initialized Aggressive market grid state", async () => {
-  const baseAsset = new Asset({ id: "doge", code: "DOGE" })
-  const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+  const baseAsset = new Asset({
+    id: "doge",
+    code: "DOGE",
+  })
+  const quoteAsset = new Asset({
+    id: "usdt",
+    code: "USDT",
+  })
   const market = new Market({
     venue: "binance",
     symbol: "DOGEUSDT",
@@ -34,8 +40,14 @@ test("fails closed when a terminal BUY has no initialized Aggressive market grid
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "0.1", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "10", asset: baseAsset }),
+    limitPrice: new Money({
+      amount: "0.1",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "10",
+      asset: baseAsset,
+    }),
     executedQuantity: new Quantity({ amount: "10", asset: baseAsset }),
     status: "FILLED",
     createdAt: 1,
