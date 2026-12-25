@@ -16,6 +16,8 @@ test("RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical prod
   )
   assert.equal(result.output.submissionIntentFailureClass, "PERSISTENCE",
     "A TypeError returned by the store append must remain a persistence failure.")
+  assert.equal(result.output.submissionIntentRetrySafe, true,
+    "The injected append failure is transient and explicitly retry-safe; LPR must still STOP rather than auto-retry an uncommitted intent.")
   assert.equal(result.output.submissionIntentAppendAttemptCount, 1,
     "The failed durable SELL intent must be appended exactly once.")
   assert.equal(result.output.submissionIntentRetryCount, 0,
