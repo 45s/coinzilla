@@ -218,7 +218,7 @@
         },
         {
           "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
-          "name": "runs required production-runtime scenarios through HSR and asserts all Then contracts",
+          "name": "HSR executes every eligible canonical production-runtime scenario and verifies its expected outcome",
           "kind": "integration"
         },
         {
