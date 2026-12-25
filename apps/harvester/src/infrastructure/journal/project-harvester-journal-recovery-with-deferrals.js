@@ -117,7 +117,6 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
       records,
       validateStrategySubmissionOwnership,
       isStrategyManagedSellOrder,
-      isStrategyManagedSellOrder,
     })
   }
   try {
@@ -126,7 +125,7 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
       return projectHarvesterJournalRecoveryCore({
         records,
         validateStrategySubmissionOwnership,
-      isStrategyManagedSellOrder,
+        isStrategyManagedSellOrder,
       })
     }
     validateLocalDeferralTransitions({ records })
