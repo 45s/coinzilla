@@ -192,8 +192,8 @@ function findFilterViolation({ plan, filters }) {
 
 function getFailureExplanation({ error, operation }) {
   return error instanceof Error && error.message
-    ? `Legacy Position Reducer ${operation} failed: ${error.message}`
-    : `Legacy Position Reducer ${operation} failed with an unsupported condition`
+    ? `REASON: Legacy Position Reducer ${operation} failed: ${error.message}`
+    : `REASON: Legacy Position Reducer ${operation} failed with an unsupported condition`
 }
 
 function createStoppedResult({ stopState, explanation }) {
