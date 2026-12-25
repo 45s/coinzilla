@@ -203,7 +203,7 @@ export function createConservativeOperationalStateProjector() {
           ? undefined
           : projectionState.orderIntents.get(record.data.clientOrderId)
         const owner = intent?.strategyId ?? record.data.strategyId
-        if (owner !== undefined && !isConservativeStrategyId(owner)) {
+        if (!isConservativeStrategyId(owner)) {
           return false
         }
         projectConservativeRecoveryFillBoundary({ record,
