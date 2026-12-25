@@ -196,9 +196,17 @@ function getFailureExplanation({ error, operation }) {
     : `REASON: Legacy Position Reducer ${operation} failed with an unsupported condition`
 }
 
+function createHumanReadableReason(explanation) {
+  const value = typeof explanation === "string" ? explanation.trim() : ""
+  if (!value) {
+    throw new TypeError("LPR decision requires a human-readable REASON explanation")
+  }
+  return value.startsWith("REASON: ") ? value : `REASON: ${value}`
+}
+
 function createStoppedResult({ stopState, explanation }) {
   const stopDecision = createLegacyPositionReducerStopDecision({
-    explanation,
+    explanation: createHumanReadableReason(explanation),
   })
   const nextStopState = latchLegacyPositionReducerStop({
     state: stopState,
@@ -432,7 +440,7 @@ export function evaluateLegacyPositionReducerSellDecision({
   const decision = createLegacyPositionReducerLifecycleDecision({
     outcome: "SUBMIT",
     reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
-    explanation: "The single mixed SELL passes all profitability and supported exchange-filter requirements",
+    explanation: createHumanReadableReason("The single mixed SELL passes all profitability and supported exchange-filter requirements"),
   })
   return Object.freeze({
     stopState,
