@@ -24,9 +24,9 @@ export function readHarvesterProcessStartedAt(pid) {
     if (process.platform === "linux") {
       const stat = readFileSync(`/proc/${pid}/stat`, "utf8")
       const closingParenthesis = stat.lastIndexOf(")")
-      const fields = stat.slice(closingParenthesis + 2).trim().split(/\\s+/)
+      const fields = stat.slice(closingParenthesis + 2).trim().split(/\s+/)
       const startTicks = Number(fields[19])
-      const bootTime = Number(readFileSync("/proc/stat", "utf8").match(/^btime (\\d+)$/m)?.[1])
+      const bootTime = Number(readFileSync("/proc/stat", "utf8").match(/^btime (\d+)$/m)?.[1])
       const ticksPerSecond = Number(execFileSync("getconf", ["CLK_TCK"], { encoding: "utf8" }).trim())
       if (![startTicks, bootTime, ticksPerSecond].every(Number.isFinite) || ticksPerSecond <= 0) {
         return null
