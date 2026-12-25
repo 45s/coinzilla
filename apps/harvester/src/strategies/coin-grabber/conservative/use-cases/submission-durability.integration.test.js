@@ -530,6 +530,31 @@ test("commits the operational-state submission intent and outcome around Conserv
   assert.deepEqual(calls, ["intent", "broker", "outcome"], "The durable intent must precede broker I/O and the durable outcome must follow the broker response.")
 })
 
+test("submits a Conservative-owned recovery SELL after durable intent and persists its outcome", async () => {
+  const calls = []
+  const intentInputs = []
+  const seeded = createSeededRecoveryState()
+  const { engine, brokerState } = createEngine({
+    calls,
+    intentInputs,
+    strategyPolicy: createRepeatedRecoverySellPolicy(),
+    portfolio: seeded.portfolio,
+    recoveryLedger: seeded.recoveryLedger,
+    baseFreeBalance: "1",
+    portfolioBaseQuantityBaseline: "1",
+  })
+  const result = await submitFirstMarketDecision({ engine })
+
+  assert.equal(result.ok, true, result.errors?.[0]?.message ?? "A valid Conservative recovery SELL must complete its submission lifecycle.")
+  assert.equal(brokerState.orders.length, 1)
+  assert.equal(brokerState.orders[0].side, "SELL")
+  assert.equal(intentInputs.length, 1)
+  assert.equal(intentInputs[0].purpose, "RECOVERY_SELL")
+  assert.equal(intentInputs[0].ownership.strategyId, StrategyId.COIN_GRABBER)
+  assert.ok(intentInputs[0].ownership.positionId)
+  assert.deepEqual(calls, ["intent", "broker", "outcome"], "The Conservative recovery SELL intent must be durably committed before broker I/O and its outcome persisted afterward.")
+})
+
 test("defers a Conservative recovery SELL and does not retry while durable intent persistence is unavailable", async () => {
   const calls = []
   const seeded = createSeededRecoveryState()
