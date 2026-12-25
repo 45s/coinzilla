@@ -7,7 +7,7 @@ const DECIMAL_STRING_SCHEMA = Object.freeze({
   description: "Non-negative decimal represented as a string; minProfit is absolute quote-asset profit.",
 })
 
-export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
+export const legacyPositionReducerProfitabilityAllGatesScenario = defineScenario({
   id: "RS-004-011",
   inputSchema: Object.freeze({
     type: "object",
@@ -37,7 +37,7 @@ export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
     legacyBaseDebit: "0.1",
     legacyNetQuoteProceeds: "0.2",
   }),
-  execution: { executorId: "recovery-seller.profitability" },
+  execution: { executorId: "legacy-position-reducer.profitability" },
   executable: true,
   executionStatus: "EXECUTABLE",
   readinessReasons: Object.freeze([]),
@@ -78,7 +78,7 @@ export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
   },
   when: [
     {
-      type: "evaluate-recovery-seller-profitability",
+      type: "evaluate-lpr-profitability",
       inputKey: "profitabilityInput",
       saveAs: "profitability",
     },
@@ -120,8 +120,8 @@ export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
       description: "all applicable profitability gates pass at exact recovery and combined minProfit equality with legacy break-even",
       status: "TEST-MAPPED",
       test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/profitability/all-gates/execution.test.js",
-        title: "RS-004-011: recovery, legacy and combined profitability gates all pass independently",
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/all-gates/execution.test.js",
+        title: "LPR scenario RS-004-011: recovery, legacy and combined profitability gates all pass independently",
       },
       evidence: null,
     },
@@ -130,8 +130,8 @@ export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-profitability.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/profitability/all-gates/execution.test.js",
-    title: "RS-004-011: recovery, legacy and combined profitability gates all pass independently",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/all-gates/execution.test.js",
+    title: "LPR scenario RS-004-011: recovery, legacy and combined profitability gates all pass independently",
   },
   status: "TEST-MAPPED",
   evidence: null,
