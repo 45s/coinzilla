@@ -972,7 +972,7 @@ test("does not submit an order when its durable intent flush fails", async () =>
   assert.equal(result.ok, false)
   assert.equal(harness.orders.length, 0)
   assert.equal(harness.engine.getOrders().length, 0)
-  assert.ok(harness.pauses.includes("ORDER_INTENT_NOT_DURABLE"))
+  assert.ok(harness.pauses.includes("DURABLE_SUBMISSION_INTENT_NOT_COMMITTED"))
 })
 
 
