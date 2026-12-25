@@ -71,7 +71,7 @@ export async function executeAggressiveSubmissionOwnershipScenario({
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "lpr-position-001",
       cycleId: "lpr-cycle-001",
-      purpose: "GRID_SELL",
+      purpose: "RECOVERY_SELL",
       inventoryLotId: "gc-buy-fill-001",
     },
   })
