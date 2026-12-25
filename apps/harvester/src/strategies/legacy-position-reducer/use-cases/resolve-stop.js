@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { ensure, toResult } from "@coinzilla/utils"
 import { resolveLegacyPositionReducerStopState } from "../domain/stop-decision.js"
+import { validateLegacyPositionReducerStopResolution } from "../domain/stop-safety-blocker.js"
 import { recordSafetyBlockerResolved } from "../../../use-cases/record-safety-control-facts.js"
 import {
   hasControlCharacters,
@@ -274,6 +275,7 @@ async function persistLegacyPositionReducerStopResolution(input) {
     resolutionReason: input.resolutionReason,
     actionBlockerIds: [input.blockerId],
     isAuthenticatedLocalOperatorIdentity: input.isAuthenticatedLocalOperatorIdentity,
+    validateOwnedBlockerResolution: validateLegacyPositionReducerStopResolution,
   })
 }
 

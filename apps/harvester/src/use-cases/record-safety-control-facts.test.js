@@ -10,14 +10,23 @@ import {
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
 import {
-  recordSafetyBlockerRaised,
+  recordSafetyBlockerRaised as recordSafetyBlockerRaisedUseCase,
   recordSafetyBlockerResolved as recordSafetyBlockerResolvedUseCase,
   recordStrategyMarketControl,
 } from "./record-safety-control-facts.js"
+import {
+  validateLegacyPositionReducerStopRaised,
+  validateLegacyPositionReducerStopResolution,
+} from "../strategies/legacy-position-reducer/domain/stop-safety-blocker.js"
 
+const recordSafetyBlockerRaised = (options) => recordSafetyBlockerRaisedUseCase({
+  ...options,
+  validateProducerReason: validateLegacyPositionReducerStopRaised,
+})
 const recordSafetyBlockerResolved = (options) => recordSafetyBlockerResolvedUseCase({
   ...options,
   isAuthenticatedLocalOperatorIdentity,
+  validateOwnedBlockerResolution: validateLegacyPositionReducerStopResolution,
 })
 
 function createHistoricalStopStore({
