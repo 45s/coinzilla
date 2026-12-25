@@ -61,7 +61,7 @@ async function readLockOwner(lockPath) {
   return owner
 }
 
-function createBlockedRecord(filename, owner, reason) {
+function createBlockedRecord({ filename, owner, reason }) {
   return {
     file: filename,
     pid: owner?.pid,
@@ -78,13 +78,13 @@ async function inspectLockOwner({ filename, lockPath, hostname }) {
   } catch (error) {
     return {
       owner: null,
-      blocked: createBlockedRecord(filename, undefined, error.message),
+      blocked: createBlockedRecord({ filename, owner: undefined, reason: error.message }),
     }
   }
   if (owner.hostname.toLowerCase() !== hostname.toLowerCase()) {
     return {
       owner: null,
-      blocked: createBlockedRecord(filename, owner, "foreign host"),
+      blocked: createBlockedRecord({ filename, owner, reason: "foreign host" }),
     }
   }
   return {
@@ -193,7 +193,7 @@ async function inspectLock({
   })
 }
 
-async function readLockDirectory(lockDirectory, writeOutput, writeError) {
+async function readLockDirectory({ lockDirectory, writeOutput, writeError }) {
   let stats
   try {
     stats = await lstat(lockDirectory)
@@ -238,7 +238,7 @@ export async function runHarvesterProcessLockCommand({
     return 0
   }
 
-  const filenames = await readLockDirectory(lockDirectory, writeOutput, writeError)
+  const filenames = await readLockDirectory({ lockDirectory, writeOutput, writeError })
   if (filenames === null) {
     return 0
   }
