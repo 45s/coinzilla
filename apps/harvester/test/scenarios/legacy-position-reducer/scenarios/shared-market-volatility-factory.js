@@ -113,7 +113,7 @@ function createSharedMarketVolatilityRecord({
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({}),
     execution: {
-      executorId: "recovery-seller.shared-market-volatility",
+      executorId: "legacy-position-reducer.shared-market-volatility",
     },
     executable: true,
     executionStatus: "EXECUTABLE",
