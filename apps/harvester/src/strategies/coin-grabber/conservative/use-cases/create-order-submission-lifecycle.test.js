@@ -213,6 +213,32 @@ nodeTest("pauses the affected market when strategy order validation fails", asyn
   assert.equal(pauses[0].error, error)
 })
 
+nodeTest("rejects LPR ownership on a Conservative recovery SELL before registration or durable intent", async () => {
+  const state = createState()
+  let intentCalls = 0
+  const lifecycle = createLifecycle({
+    state,
+    publishDurableIntent: async () => {
+      intentCalls += 1
+      return { ok: true, data: { durable: true } }
+    },
+  })
+  const order = createPendingSellOrder()
+
+  await assert.rejects(lifecycle.onPendingOrder({
+    order,
+    purpose: "RECOVERY_SELL",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-1",
+      purpose: "RECOVERY_SELL",
+    },
+  }), /strategyId must be COIN_GRABBER/)
+
+  assert.equal(intentCalls, 0, "A cross-strategy ownership mismatch must fail before durable intent persistence.")
+  assert.equal(state.registry.getOrder({ clientOrderId: order.clientOrderId }), undefined)
+})
+
 nodeTest("rejects a registered Conservative recovery SELL after deterministic intent validation failure", async () => {
   const state = createState()
   const pauses = []
