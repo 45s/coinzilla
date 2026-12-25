@@ -293,7 +293,9 @@ expectation: "must not be present; exchange mode is selected by TRADING_MODE" })
 /** Resolve the fixed Binance broker and mandatory exchange mode from the process environment. */
 export function resolveRuntimeConfig({ tradingMode,
   environment } = {}) {
-  if (tradingMode !== TRADING_ENVIRONMENTS.TESTNET && tradingMode !== TRADING_ENVIRONMENTS.LIVE) {throw new Error('TRADING_MODE must be set to "testnet" or "live"')}
+  if (tradingMode !== TRADING_ENVIRONMENTS.TESTNET && tradingMode !== TRADING_ENVIRONMENTS.LIVE) {
+    fail({ path: "TRADING_MODE", expectation: '"testnet" or "live"' })
+  }
   return Object.freeze({ environment: environment ?? "unspecified",
 brokerName: "binance",
 tradingMode,
