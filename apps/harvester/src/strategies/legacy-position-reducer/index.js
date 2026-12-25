@@ -15,6 +15,7 @@ export { createLegacyPositionReducerRuntimeDispatch } from "./bootstrap/runtime-
 export { createLprOrderTraceLogger } from "./application/logging/create-lpr-order-trace-logger.js"
 export {
   isLegacyPositionReducerStopBlocker,
+  validateLegacyPositionReducerStopRaised,
 } from "./domain/stop-safety-blocker.js"
 export { createLegacyPositionReducerStopWorkflow } from "./use-cases/create-stop-workflow.js"
 export { createLegacyPositionReducerAccountingWorkflow } from "./use-cases/create-accounting-workflow.js"
