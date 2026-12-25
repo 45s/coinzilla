@@ -1,6 +1,6 @@
 const HISTORICAL_PATHS = [
   /^apps\/harvester\/AUDIT(?:_|\.|$)/,
-  /^apps\/harvester\/docs\/audits\/(?:README_HISTORY|ROADMAP_HISTORY)\.md$/,
+  /^apps\/harvester\/docs\/audits\/(?:README_HISTORY|ROADMAP_HISTORY)\.md$/,\n  /^apps\/harvester\/docs\/audits\/AUDIT(?:_[A-Z0-9_-]+)?\.md$/,
   /^apps\/harvester\/docs\/audits\/(?:evidence|reports|sessions)\/(?!README\.md$).+/,
   /^apps\/harvester\/docs\/incidents\/(?!README\.md$).+/,
   /^apps\/harvester\/docs\/tasks\/(?!README\.md$).+/,
