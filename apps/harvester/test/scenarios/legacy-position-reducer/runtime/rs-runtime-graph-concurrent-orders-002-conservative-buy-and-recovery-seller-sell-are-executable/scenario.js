@@ -942,6 +942,6 @@ export const scenario = defineScenario({
   inputSchema: RUNTIME_FIXTURE.inputSchema,
   input: BASE_INPUT,
   execution: {
-    executorId: "recovery-seller.production-harvester-runtime",
+    executorId: "legacy-position-reducer.production-harvester-runtime",
   },
 })
