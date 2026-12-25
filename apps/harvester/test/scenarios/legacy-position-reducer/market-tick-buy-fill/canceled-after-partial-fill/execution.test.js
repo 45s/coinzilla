@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { executeWithHsrAndAssertBuyLifecycleGraph } from "../assert-buy-lifecycle-graph.js"
-import { recoverySellerGraphBuyLifecycle007Scenario as scenario } from "./scenario.js"
+import { legacyPositionReducerGraphBuyLifecycle007Scenario as scenario } from "./scenario.js"
 
 test("RS-RUNTIME-GRAPH-007 proves LPR BUY is canceled after a partial fill through the production Harvester runtime", async () => {
   const { finalBusinessState, finalBuyOrder } = await executeWithHsrAndAssertBuyLifecycleGraph({
