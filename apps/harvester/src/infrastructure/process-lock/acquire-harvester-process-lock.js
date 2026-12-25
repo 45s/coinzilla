@@ -1,17 +1,60 @@
 import { randomUUID } from "node:crypto"
+import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { open, mkdir, readFile, unlink } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { toResult } from "@coinzilla/utils"
 
-export function isHarvesterProcessAlive(pid) {
+export function readHarvesterProcessStartedAt(pid) {
+  if (!Number.isSafeInteger(pid) || pid < 1) {
+    return null
+  }
+  try {
+    if (process.platform === "win32") {
+      const output = execFileSync("powershell.exe", [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `$process = Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}' -ErrorAction Stop; if ($null -ne $process) { $process.CreationDate.ToUniversalTime().ToString('o') }`,
+      ], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 3000 }).trim()
+      const timestamp = Date.parse(output)
+      return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null
+    }
+    if (process.platform === "linux") {
+      const stat = readFileSync(`/proc/${pid}/stat`, "utf8")
+      const closingParenthesis = stat.lastIndexOf(")")
+      const fields = stat.slice(closingParenthesis + 2).trim().split(/\\s+/)
+      const startTicks = Number(fields[19])
+      const bootTime = Number(readFileSync("/proc/stat", "utf8").match(/^btime (\\d+)$/m)?.[1])
+      const ticksPerSecond = Number(execFileSync("getconf", ["CLK_TCK"], { encoding: "utf8" }).trim())
+      if (![startTicks, bootTime, ticksPerSecond].every(Number.isFinite) || ticksPerSecond <= 0) {
+        return null
+      }
+      return new Date((bootTime + startTicks / ticksPerSecond) * 1000).toISOString()
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+export function isHarvesterProcessAlive(pid, expectedStartedAt, getProcessStartedAt = readHarvesterProcessStartedAt) {
   try {
     process.kill(pid, 0)
-    return true
   } catch (error) {
     // EPERM means the process exists but cannot be inspected; fail closed.
     return error?.code !== "ESRCH"
   }
+  if (typeof expectedStartedAt !== "string" || !Number.isFinite(Date.parse(expectedStartedAt))) {
+    return true
+  }
+  const processStartedAt = getProcessStartedAt(pid)
+  if (typeof processStartedAt !== "string" || !Number.isFinite(Date.parse(processStartedAt))) {
+    return true
+  }
+  // A PID created after the lock timestamp has been reused by another process.
+  return Date.parse(processStartedAt) <= Date.parse(expectedStartedAt)
 }
 
 function validateLockDirectory({ directory }) {
@@ -111,7 +154,7 @@ function isStaleLockOwner({ existingOwner, hostname, checkProcessAlive }) {
   const validPid = Number.isSafeInteger(existingOwner?.pid) && existingOwner.pid > 0
   const validToken = typeof existingOwner?.token === "string" && existingOwner.token.trim() !== ""
   const validStartTime = typeof existingOwner?.startedAt === "string" && existingOwner.startedAt.trim() !== ""
-  return sameHost && validPid && validToken && validStartTime && checkProcessAlive(existingOwner.pid) === false
+  return sameHost && validPid && validToken && validStartTime && checkProcessAlive(existingOwner.pid, existingOwner.startedAt) === false
 }
 
 async function readCurrentLockOwner({ lockPath }) {
