@@ -531,7 +531,8 @@ function validateAggressiveTransitionRoute({
     return toResult({
       data: {
         skipped: true,
-        reason: "REASON: No Aggressive execution route is available for this market.",
+        reason: "NO_AGGRESSIVE_EXECUTION_ROUTE",
+        explanation: "REASON: No Aggressive execution route is available for this market; no broker order can be submitted.",
       },
     })
   }
@@ -544,7 +545,8 @@ function validateAggressiveTransitionRoute({
     return toResult({
       data: {
         skipped: true,
-        reason: "REASON: Aggressive preflight is read-only and cannot submit an order.",
+        reason: "PREFLIGHT_ONLY",
+        explanation: "REASON: Aggressive preflight is read-only and cannot submit an order.",
       },
     })
   }
