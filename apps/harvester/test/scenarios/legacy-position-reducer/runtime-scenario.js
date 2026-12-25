@@ -2557,10 +2557,7 @@ function createSubmissionIntentValidationFailureAssertions({ output, expected })
   ]
 }
 
-function createSubmissionIntentPersistenceFailureAssertions({
-      output,
-      expected,
-    }) {
+function createSubmissionIntentFailureIdentityAssertions({ output, expected }) {
   return [
     createAssertion({
       name: "production SELL submitter reports failed durable intent before broker placement",
@@ -2592,6 +2589,11 @@ function createSubmissionIntentPersistenceFailureAssertions({
       actual: output.submissionIntentRetryCount,
       expected: expected.submissionIntentRetryCount,
     }),
+  ]
+}
+
+function createSubmissionIntentFailureStopAssertions({ output, expected }) {
+  return [
     createAssertion({
       name: "the STOP exposes the actual persistence failure as a human-readable REASON",
       actual: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true &&
@@ -2618,6 +2620,13 @@ function createSubmissionIntentPersistenceFailureAssertions({
       actual: output.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
     }),
+  ]
+}
+
+function createSubmissionIntentPersistenceFailureAssertions({ output, expected }) {
+  return [
+    ...createSubmissionIntentFailureIdentityAssertions({ output, expected }),
+    ...createSubmissionIntentFailureStopAssertions({ output, expected }),
   ]
 }
 
