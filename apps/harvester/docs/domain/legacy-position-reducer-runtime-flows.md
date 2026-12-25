@@ -650,7 +650,6 @@ Historical `RECOVERY_SELLER_STOP_WORKFLOW` facts are replay-only: the STOP write
 
 The append-only Operational State Store rejects both producer-tagged and untagged historical Recovery Seller STOP facts on new appends, while record verification and projection continue to read those historical facts for restart compatibility. Historical fixtures are seeded as pre-existing ledger records, never through the current write use case.
 
-
 ## 13. Current-source ownership, STOP and submission outcomes (2026-12-25)
 
 This section records the current source contract verified for issue #2263 / PR #2264. Sections 10–12 remain as dated historical audit evidence; where their earlier implementation-gap statements conflict with this section, this current-source addendum is authoritative.
