@@ -232,8 +232,8 @@ nodeTest("creates the canonical LPR authorizer and maps historical dependencies 
     context: { state: {} },
     dependencies: {
       ...sharedDependencies,
-      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
-      legacyPositionReducerStopWorkflow: stopWorkflow,
+      recoverySellerPairs: { ADAUSDT: { enabled: true } },
+      recoverySellerStopWorkflow: stopWorkflow,
       createLegacyPositionReducerActionAuthorizer,
     },
   })
@@ -579,4 +579,16 @@ nodeTest("ignores active recovery SELL orders that have no strategy ownership", 
   assert.equal(result.ok, true, "Unowned active recovery SELLs must not make the Conservative cancellation workflow fail.")
   assert.equal(result.data.canceled, 0, "The strategy-scoped cancellation query must exclude orders without explicit ownership.")
   assert.equal(result.data.deferred, undefined, "An unowned PENDING order must not create a Conservative deferral.")
+})
+
+
+nodeTest("fails closed when evaluator dependencies are absent", () => {
+  const { context } = createEvaluatorFixture()
+  context.dependencies = undefined
+
+  assert.throws(
+    () => createConservativeEngineEvaluationContext({ context }),
+    /Shared bootstrap must inject the public strategy transition evaluator/,
+    "The evaluator composition must fail closed when its dependency container is absent.",
+  )
 })

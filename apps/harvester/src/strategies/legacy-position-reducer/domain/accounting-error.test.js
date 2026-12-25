@@ -76,3 +76,24 @@ test("constructs a canonical accounting error from a registered reason and rejec
   }), /Unknown Legacy Position Reducer accounting error reason/,
   "Unknown reasons must not create unregistered persisted error codes.")
 })
+
+
+test("preserves the original cause through the registered accounting error factory", async () => {
+  const { createLegacyPositionReducerAccountingError } = await import("./accounting-error.js")
+  const cause = new Error("durable ownership record unavailable")
+  const error = createLegacyPositionReducerAccountingError({
+    reason: "OWNERSHIP_MISSING",
+    message: "Legacy Position Reducer ownership is missing",
+    cause,
+  })
+
+  assert.ok(
+    error instanceof LegacyPositionReducerAccountingError,
+    "The reason factory must return the typed component-owned accounting error.",
+  )
+  assert.equal(
+    error.cause,
+    cause,
+    "The reason factory must preserve the original failure as the native cause.",
+  )
+})

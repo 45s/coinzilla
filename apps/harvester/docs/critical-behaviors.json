@@ -1448,6 +1448,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
           "name": "ignores active recovery SELL orders that have no strategy ownership",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "fails closed when evaluator dependencies are absent",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -5121,6 +5126,31 @@
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.test.js",
           "name": "initializes operator-authorized legacy positions once in the shared account workflow",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/accounting-error.test.js",
+          "name": "preserves the original cause through the registered accounting error factory",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects non-positive legacy Position amounts",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects remaining Position quantity outside the original authorized quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects negative accounting totals and mismatched realized profit",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
+          "name": "rejects initial legacy records whose market is not a canonical Market",
           "kind": "failure"
         }
       ],
