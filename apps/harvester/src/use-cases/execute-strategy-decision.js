@@ -29,10 +29,7 @@ function createSubmissionDeferralResolver({ canSubmit } = {}) {
     })
     if (gate === true) {return null}
     if (gate === false) {
-      return {
-        reason: "SUBMISSION_NOT_ALLOWED",
-        explanation: "REASON: Submission skipped because the configured canSubmit predicate returned false without a more specific diagnostic condition.",
-      }
+      throw new TypeError("canSubmit returned false without a diagnostic REASON; blocked submissions must return { allowed: false, reason, explanation, details }")
     }
     if (!gate || typeof gate !== "object" || Array.isArray(gate) || typeof gate.allowed !== "boolean") {
       throw new TypeError("canSubmit must return a boolean or a structured { allowed, reason, explanation, details } result")
@@ -558,6 +555,11 @@ async function deferRegisteredSubmission({ context, candidate, errors, reason, e
     })
   } catch (error) {
     return toResult({
+      data: {
+        deferred: false,
+        reason: "SUBMISSION_DEFERRAL_EVIDENCE_FAILED",
+        explanation: `REASON: Submission deferral could not be durably recorded because lifecycle evidence publication failed (${error.name}: ${error.message}); broker placement was not attempted.`,
+      },
       errors: [...(errors ?? []), error],
     })
   }
@@ -597,6 +599,7 @@ async function getPostRegistrationSubmissionDeferral({ context, candidate } = {}
       ...getOwnershipMetadata({ ownership }),
       registered: true,
       reason: "SUBMISSION_GATE_ERROR",
+      explanation: `REASON: Submission deferred because the configured submission gate threw ${error.name}: ${error.message}; broker placement was not attempted.`,
       details: { errorName: error.name },
     })
     return { error }
