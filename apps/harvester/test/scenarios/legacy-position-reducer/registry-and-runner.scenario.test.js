@@ -95,7 +95,7 @@ test("the LPR registry rejects duplicate stable scenario IDs", () => {
   })
 
   assert.equal(result.valid, false,
-    "Two records must never claim the same permanent RS scenario ID.")
+    "Two LPR records must never claim the same permanent historical RS scenario ID.")
   assert.ok(result.errors.some((error) => error.includes("duplicates scenario ID")),
     "Registry validation must identify the duplicated stable scenario ID.")
 })
