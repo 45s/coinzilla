@@ -1,0 +1,62 @@
+name: Temporary Harvester ESLint Autofix Export
+
+on:
+  push:
+    branches:
+      - "refactor/harvester-ddd-boundaries-2263"
+
+permissions:
+  contents: read
+
+jobs:
+  autofix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 12.11.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.x
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply supported ESLint autofixes to PR JavaScript files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin develop
+          mapfile -d '' changed_files < <(git diff --name-only -z --diff-filter=ACMR origin/develop...HEAD -- '*.js' '*.mjs' '*.cjs')
+          if (( ${#changed_files[@]} == 0 )); then
+            echo "No changed JavaScript files."
+            exit 0
+          fi
+          pnpm exec eslint --fix "${changed_files[@]}"
+          mkdir -p /tmp/harvester-eslint-fixed
+          for file in "${changed_files[@]}"; do
+            if ! git diff --quiet -- "$file"; then
+              mkdir -p "/tmp/harvester-eslint-fixed/$(dirname "$file")"
+              cp "$file" "/tmp/harvester-eslint-fixed/$file"
+            fi
+          done
+          tar -czf /tmp/harvester-eslint-fixed.tar.gz -C /tmp/harvester-eslint-fixed .
+
+      - name: Upload autofixed source files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: harvester-eslint-autofixed-source
+          path: /tmp/harvester-eslint-fixed.tar.gz
+          if-no-files-found: ignore
+          retention-days: 1
