@@ -314,6 +314,10 @@ nodeTest("fails closed and pauses when Recovery SELL deferral evidence is invali
         published.push(event)
         throw publicationError
       },
+      flushWrites: async () => ({
+        ok: true,
+        durable: true,
+      }),
     },
   })
 
