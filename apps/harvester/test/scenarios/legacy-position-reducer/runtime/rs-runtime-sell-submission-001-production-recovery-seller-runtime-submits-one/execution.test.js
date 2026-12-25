@@ -25,6 +25,11 @@ test("RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Po
   const sellPriceBounds = diagnostics.find((entry) =>
     entry.message === "LPR_ORDER_TRACE reservation.dynamic_price_bounds.result" &&
     entry.side === "SELL")
+  assert.ok(
+    diagnostics.filter((entry) => typeof entry.reason === "string")
+      .every((entry) => entry.reason.startsWith("REASON: ")),
+    "Every emitted LPR runtime decision diagnostic must include its human-readable REASON.",
+  )
   assert.equal(sellPriceBounds?.resolvedPrice, "2.041")
   assert.equal(sellPriceBounds?.profitabilityFloor, "2.039")
   assert.equal(sellPriceBounds?.bounds?.minPrice, "2.041")
