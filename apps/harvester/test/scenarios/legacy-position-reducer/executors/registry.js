@@ -395,4 +395,5 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
 })
 
 // Historical export alias retained for integrations; it resolves to the canonical LPR executor registry.
+// Compatibility export for published historical executor IDs only; new code must use the canonical LPR registry.
 export const RECOVERY_SELLER_SCENARIO_EXECUTORS = LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS
