@@ -18,6 +18,14 @@ code: "USDT" }),
 })
 const sessionId = "candidate-reconcile-session"
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+function projectCandidateOperationalState({ records: factRecords } = {}) {
+  return projectHarvesterOperationalState({
+    records: factRecords,
+    validateStrategySubmissionOwnership,
+    strategyProjectors,
+  })
+}
+
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyProjectors = createHarvesterOperationalStateProjectors()
 const fingerprint = "f".repeat(64)
@@ -126,11 +134,7 @@ const makeDependencies = ({ auditTargetMarketBlocked = false } = {}) => {
   let candidateState
   return {
     calls,
-    projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
-      records: factRecords,
-      validateStrategySubmissionOwnership,
-      strategyProjectors,
-    }),
+    projectOperationalState: projectCandidateOperationalState,
     strategyReplayAdapters,
     reconcileOwnedOrders: async ({ candidateState: received, recoveryMode }) => {
       calls.push("owned-orders")
