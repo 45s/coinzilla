@@ -2,7 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { sha256OperationalStateValue } from "../../../infrastructure/operational-state/operational-state-canonical.js"
 import { validateLegacyPositionReducerMixedSellReconciledFact } from "./validate-mixed-sell-reconciled-fact.js"
-import { LegacyPositionReducerAccountingError, LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES } from "../domain/accounting-error.js"
+import {
+  LegacyPositionReducerAccountingError,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
+} from "../domain/accounting-error.js"
 
 function makeFact({ factType = "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED", ...overrides } = {}) {
   const data = {
