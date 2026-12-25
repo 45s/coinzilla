@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { projectHarvesterJournalRecovery } from "../journal/project-harvester-journal-recovery.js"
 
 
@@ -305,24 +306,11 @@ function mapExecutionFillFact({ data, orderIntents }) {
       context: "Execution fill",
     })
   }
-  const ownership = isLegacyPositionReducerStrategyId(intent?.strategyId)
-    ? {
-        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-        positionId: intent.positionId,
-        cycleId: intent.cycleId,
-        purpose: intent.purpose,
-      }
-    : {}
   return [{
     name: EVENT.FILL_APPLIED,
-    data: {
-      ...mapFill({ data }),
-      ...ownership,
-    },
+    data: mapFill({ data }),
   }]
 }
-
-
 
 const FACT_EVENT_MAPPERS = Object.freeze({
   ACCOUNT_SNAPSHOT_CAPTURED: mapAccountSnapshotFact,
@@ -336,27 +324,34 @@ const FACT_EVENT_MAPPERS = Object.freeze({
 
 function mapFact({ record, orderIntents, cancellationIntents, strategyProjectors = [] }) {
   const mapper = FACT_EVENT_MAPPERS[record.factType]
-  if (mapper) {
-    return mapper({
+  const genericEvents = mapper
+    ? mapper({
       data: record.data,
       orderIntents,
       cancellationIntents,
     })
-  }
+    : []
   for (const projector of strategyProjectors) {
-    const events = projector.mapFact?.({
+    const strategyEvents = projector.mapFact?.({
       record,
       orderIntents,
       cancellationIntents,
     })
-    if (Array.isArray(events) && events.length > 0) {
-      return events
+    if (Array.isArray(strategyEvents) && strategyEvents.length > 0) {
+      return strategyEvents
+    }
+    const decoratedEvents = projector.decorateMappedFact?.({
+      record,
+      events: genericEvents,
+      orderIntents,
+      cancellationIntents,
+    })
+    if (Array.isArray(decoratedEvents)) {
+      return decoratedEvents
     }
   }
-  return []
+  return genericEvents
 }
-
-
 
 /**
  * Project the application-owned durable stream into the existing canonical
