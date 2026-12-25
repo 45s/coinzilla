@@ -299,7 +299,7 @@ function createLegacyPositionReducerRecoveryRegistry({ order, ownership } = {}) 
   return registry
 }
 
-function createLegacyPositionReducerRecoveryContext({ state, order, calls } = {}) {
+function createLegacyPositionReducerRecoveryContext({ state, calls } = {}) {
   return {
     state,
     dependencies: {
@@ -338,7 +338,6 @@ function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {})
   }
   const context = createLegacyPositionReducerRecoveryContext({
     state,
-    order,
     calls,
   })
 
