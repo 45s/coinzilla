@@ -14,6 +14,15 @@ function requireIdentifier({ value, field } = {}) {
 }
 
 export function validateConservativeSubmissionOwnership({ order, purpose, ownership } = {}) {
+  if (ownership === null || typeof ownership !== "object" || Array.isArray(ownership)) {
+    throw new TypeError("Conservative submission requires explicit strategy and Position ownership")
+  }
+  if (ownership.strategyId !== StrategyId.COIN_GRABBER) {
+    throw new TypeError(`Conservative submission ownership strategyId must be ${StrategyId.COIN_GRABBER}; received ${ownership.strategyId ?? "missing"}`)
+  }
+  if (ownership.purpose !== purpose) {
+    throw new TypeError(`Conservative submission ownership purpose must match ${purpose}; received ${ownership.purpose ?? "missing"}`)
+  }
   const expectedSide = PURPOSE_SIDES[purpose]
   if (!expectedSide || order?.side !== expectedSide) {
     throw new TypeError("Conservative submission purpose must match its canonical order side")
