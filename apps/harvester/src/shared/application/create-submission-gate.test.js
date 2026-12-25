@@ -369,6 +369,7 @@ test("blocks a Conservative BUY while an owned recovery SELL remains active afte
     assert.deepEqual(result, {
       allowed: false,
       reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+      explanation: `REASON: Conservative BUY skipped because a recovery SELL is still active for this market (clientOrderId=${activeOrder.clientOrderId}, status=${status}); the previous recovery cycle is not complete.`,
       details: {
         symbol: "DOGEUSDT",
         activeRecoverySellClientOrderId: activeOrder.clientOrderId,
