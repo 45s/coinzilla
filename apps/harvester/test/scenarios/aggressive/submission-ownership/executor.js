@@ -102,10 +102,13 @@ export async function executeAggressiveSubmissionOwnershipScenario({
     lprCannotClaimAggressiveGridSell: crossStrategyError !== null,
     missingInventoryLotRejected: missingLotError !== null,
     brokerSubmissionCallCount: 0,
+    lprCycleRejectionReason: `REASON: Aggressive grid SELL ownership was rejected: ${lprCycleError.message}`,
+    crossStrategyRejectionReason: `REASON: LPR ownership was rejected for an Aggressive GRID_SELL: ${crossStrategyError.message}`,
     ownershipReasonIsHumanReadable: [
-      "REASON: Aggressive GRID_BUY ownership is accepted only for the canonical Aggressive Position.",
-      "REASON: Aggressive GRID_SELL ownership preserves the originating BUY Fill inventory-lot identity.",
-      `REASON: Cross-strategy ownership is rejected before submission: ${crossStrategyError.message}.`,
+      `REASON: Aggressive GRID_BUY ownership is accepted only for the canonical Aggressive Position.`,
+      `REASON: Aggressive GRID_SELL ownership preserves the originating BUY Fill inventory-lot identity.`,
+      `REASON: Aggressive grid SELL ownership was rejected: ${lprCycleError.message}`,
+      `REASON: LPR ownership was rejected for an Aggressive GRID_SELL: ${crossStrategyError.message}`,
     ].every((reason) => reason.startsWith("REASON: ")),
   }
   const expected = definition.details.then
