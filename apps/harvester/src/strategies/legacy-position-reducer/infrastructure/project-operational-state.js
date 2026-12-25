@@ -1,6 +1,11 @@
 import { StrategyId, normalizeStrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createLegacyPositionReducerAccountingError } from "../domain/accounting-error.js"
 
+// Read-only persisted identifiers from the former Recovery Seller naming; these identify LPR facts, not a strategy.
+const LEGACY_LPR_STOP_PRODUCER = "RECOVERY_SELLER_STOP_WORKFLOW"
+const LEGACY_LPR_STOP_REASON = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+const LEGACY_LPR_MIXED_SELL_RECONCILED_FACT_TYPE = "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
+
 function isLegacyPositionReducerStrategyId(strategyId) {
   try {
     return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
@@ -77,8 +82,8 @@ function classifyLegacyPositionReducerStopBlocker({ raisedBlocker }) {
       ? "CANONICAL"
       : "AMBIGUOUS"
   }
-  if (raisedBlocker.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION") {
-    return raisedBlocker.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
+  if (raisedBlocker.reason === LEGACY_LPR_STOP_REASON) {
+    return raisedBlocker.producer === LEGACY_LPR_STOP_PRODUCER ||
       raisedBlocker.producer === undefined
       ? "HISTORICAL"
       : "AMBIGUOUS"
@@ -390,7 +395,7 @@ function createLegacyPositionReducerLifecycleProjection({ state }) {
 
 function supportsLegacyPositionReducerFactType(factType) {
   return factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED" ||
-    factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
+    factType === LEGACY_LPR_MIXED_SELL_RECONCILED_FACT_TYPE
 }
 
 function createLegacyPositionReducerProjectionState() {
