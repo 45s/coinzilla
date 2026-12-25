@@ -440,7 +440,6 @@ test("cleans up PENDING when the final submission gate returns an invalid struct
       return {
         allowed: false,
         reason: "MARKET_PRICE_STALE",
-        explanation: "REASON: BUY submission blocked because the current market price failed the configured freshness predicate.",
       }
     },
     onPendingOrder: async ({ order }) => pendingClientOrderIds.add(order.clientOrderId),
@@ -457,7 +456,7 @@ test("cleans up PENDING when the final submission gate returns an invalid struct
     })
 
   assert.equal(result.ok, false, "A malformed structured gate response must remain an explicit execution error.")
-  assert.match(result.errors[0].message, /non-empty reason/, "The error must identify the invalid structured gate contract.")
+  assert.match(result.errors[0].message, /human-readable REASON explanation/, "The error must identify the missing human-readable gate explanation.")
   assert.equal(pendingClientOrderIds.size, 0, "The executor must remove PENDING when the final gate response is invalid.")
   assert.equal(brokerCalls, 0, "An invalid final gate response must never call broker.placeOrder.")
 })
