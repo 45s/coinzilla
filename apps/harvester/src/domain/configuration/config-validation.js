@@ -3,21 +3,27 @@ import { ConfigValidationError } from "./config-validation-error.js"
 
 export const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 
-export const fail = ({ path, expectation }) => {
+export const fail = ({ path,
+  expectation }) => {
   throw new ConfigValidationError(path, expectation)
 }
 
-export function requireRecord({ value, path }) {
+export function requireRecord({ value,
+  path }) {
   try {
-    ensure.plainObject({ value, name: path })
+    ensure.plainObject({ value,
+      name: path })
   } catch {
-    fail({ path, expectation: "an object" })
+    fail({ path,
+      expectation: "an object" })
   }
 }
 
-export function requireBoolean({ value, path }) {
+export function requireBoolean({ value,
+  path }) {
   if (typeof value !== "boolean") {
-    fail({ path, expectation: "a boolean" })
+    fail({ path,
+      expectation: "a boolean" })
   }
 }
 
@@ -30,7 +36,8 @@ export function requireNumber({
   exclusiveMax = false,
 }) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    fail({ path, expectation: "a finite number" })
+    fail({ path,
+      expectation: "a finite number" })
   }
   const validMinimum = exclusiveMin ? value > min : value >= min
   if (!validMinimum) {
@@ -52,8 +59,10 @@ export function requireNumber({
   }
 }
 
-export function requirePrecision({ value, path }) {
+export function requirePrecision({ value,
+  path }) {
   if (!Number.isInteger(value) || value < 0) {
-    fail({ path, expectation: "a non-negative integer" })
+    fail({ path,
+      expectation: "a non-negative integer" })
   }
 }

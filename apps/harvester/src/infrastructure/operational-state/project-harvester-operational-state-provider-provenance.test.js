@@ -10,7 +10,10 @@ const provider = {
   providerType: "binance",
   accountId: "binance-primary",
 }
-const record = ({ sequence, factType, data, factId }) => ({
+const record = ({ sequence,
+  factType,
+  data,
+  factId }) => ({
   sequence: String(sequence),
   factId: factId ?? `${factType}:${sequence}`,
   factType,
@@ -123,7 +126,8 @@ const facts = [
 ]
 
 test("projects immutable provider provenance into the offline order candidate", () => {
-  const result = projectHarvesterOperationalState({ records: facts, strategyProjectors: createHarvesterOperationalStateProjectors() })
+  const result = projectHarvesterOperationalState({ records: facts,
+    strategyProjectors: createHarvesterOperationalStateProjectors() })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.deepEqual([
     result.data.orders[0].providerInstanceId,

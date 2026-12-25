@@ -32,7 +32,8 @@ const CANCELLATION_FAILURE_OUTCOMES = new Map([
   ["EXPIRED", "UNCONFIRMED"],
 ])
 
-function requireRecord({ record, index }) {
+function requireRecord({ record,
+  index }) {
   if (!record || typeof record !== "object" || Array.isArray(record) ||
       typeof record.factId !== "string" || !record.factId.trim() ||
       typeof record.factType !== "string" || !record.factType.trim() ||
@@ -44,7 +45,8 @@ function requireRecord({ record, index }) {
   return record
 }
 
-function requireSafeSequence({ sequence, factId }) {
+function requireSafeSequence({ sequence,
+  factId }) {
   const numericSequence = Number(sequence)
   if (!Number.isSafeInteger(numericSequence) || numericSequence < 0 || String(numericSequence) !== sequence) {
     throw new RangeError(`Operational State record ${  factId  } exceeds the safe recovery sequence range`)
@@ -52,7 +54,10 @@ function requireSafeSequence({ sequence, factId }) {
   return numericSequence
 }
 
-function makeEventRecord({ sessionId, lineNumber, name, data }) {
+function makeEventRecord({ sessionId,
+  lineNumber,
+  name,
+  data }) {
   return {
     position: { fileName: sessionId,
 lineNumber },
@@ -96,7 +101,10 @@ function mapFill({ data }) {
   }
 }
 
-function assertIntentMatches({ intent, data, fields, context }) {
+function assertIntentMatches({ intent,
+  data,
+  fields,
+  context }) {
   for (const field of fields) {
     const expected = field === "strategyId" && intent[field] !== undefined
       ? normalizeStrategyId({ strategyId: intent[field] })
@@ -120,7 +128,8 @@ function mapAccountOpenOrdersFact({ data }) {
 data }]
 }
 
-function mapOrderSubmissionIntentFact({ data, orderIntents }) {
+function mapOrderSubmissionIntentFact({ data,
+  orderIntents }) {
   orderIntents.set(data.clientOrderId, data)
   return [{
     name: EVENT.SUBMISSION_REQUESTED,
@@ -147,7 +156,8 @@ function mapOrderSubmissionIntentFact({ data, orderIntents }) {
   }]
 }
 
-function mapOrderSubmissionOutcomeFact({ data, orderIntents }) {
+function mapOrderSubmissionOutcomeFact({ data,
+  orderIntents }) {
   const intent = orderIntents.get(data.clientOrderId)
   if (!intent) {
     throw new Error(`Durable submission outcome has no preceding intent: ${data.clientOrderId}`)
@@ -196,7 +206,9 @@ function mapOrderSubmissionOutcomeFact({ data, orderIntents }) {
   }]
 }
 
-function mapOrderCancellationIntentFact({ data, orderIntents, cancellationIntents }) {
+function mapOrderCancellationIntentFact({ data,
+  orderIntents,
+  cancellationIntents }) {
   const intent = orderIntents.get(data.clientOrderId)
   if (!intent) {
     throw new Error(`Durable cancellation intent has no preceding submission intent: ${data.clientOrderId}`)
@@ -233,7 +245,9 @@ function mapOrderCancellationIntentFact({ data, orderIntents, cancellationIntent
   }]
 }
 
-function mapOrderCancellationOutcomeFact({ data, orderIntents, cancellationIntents }) {
+function mapOrderCancellationOutcomeFact({ data,
+  orderIntents,
+  cancellationIntents }) {
   const intent = orderIntents.get(data.clientOrderId)
   const cancellationIntent = cancellationIntents.get(data.clientOrderId)
   if (!intent || !cancellationIntent) {
@@ -291,7 +305,8 @@ function mapOrderCancellationOutcomeFact({ data, orderIntents, cancellationInten
   }]
 }
 
-function mapExecutionFillFact({ data, orderIntents }) {
+function mapExecutionFillFact({ data,
+  orderIntents }) {
   const intent = data.clientOrderId == null ? undefined : orderIntents.get(data.clientOrderId)
   if (data.providerInstanceId !== undefined) {
     if (!intent) {
@@ -320,7 +335,10 @@ const FACT_EVENT_MAPPERS = Object.freeze({
   EXECUTION_FILL_APPLIED: mapExecutionFillFact,
 })
 
-function mapFact({ record, orderIntents, cancellationIntents, strategyProjectors = [] }) {
+function mapFact({ record,
+  orderIntents,
+  cancellationIntents,
+  strategyProjectors = [] }) {
   const mapper = FACT_EVENT_MAPPERS[record.factType]
   const genericEvents = mapper
     ? mapper({
@@ -397,8 +415,12 @@ function createOperationalProjectionState({ strategyProjectors = [] } = {}) {
 
 
 
-function handleConfigurationBaselineFact({ record, state }) {
-  const { fingerprint, strategyName, markets, schemaVersion } = record.data
+function handleConfigurationBaselineFact({ record,
+  state }) {
+  const { fingerprint,
+    strategyName,
+    markets,
+    schemaVersion } = record.data
   if (
     schemaVersion !== 1 ||
     typeof fingerprint !== "string" ||
@@ -420,7 +442,9 @@ markets }
   state.configurationBaselines.set(fingerprint, baseline)
 }
 
-function handleProcessStartedFact({ record, sequence, state }) {
+function handleProcessStartedFact({ record,
+  sequence,
+  state }) {
   if (state.sessions.has(record.runtimeSessionId)) {
     throw new Error("Runtime session has multiple PROCESS_STARTED facts")
   }
@@ -442,7 +466,9 @@ function handleProcessStartedFact({ record, sequence, state }) {
   })
 }
 
-function requireKnownOperationalSession({ record, state, context }) {
+function requireKnownOperationalSession({ record,
+  state,
+  context }) {
   const session = state.sessions.get(record.runtimeSessionId)
   if (!session) {
     throw new Error(`${context} is not associated with a known process session`)
@@ -450,7 +476,9 @@ function requireKnownOperationalSession({ record, state, context }) {
   return session
 }
 
-function requireActiveOperationalSession({ record, state, context }) {
+function requireActiveOperationalSession({ record,
+  state,
+  context }) {
   const session = state.sessions.get(record.runtimeSessionId)
   if (!session || session.stopped) {
     throw new Error(`${context} is outside an active process session`)
@@ -458,7 +486,9 @@ function requireActiveOperationalSession({ record, state, context }) {
   return session
 }
 
-function handleProcessStoppedFact({ record, sequence, state }) {
+function handleProcessStoppedFact({ record,
+  sequence,
+  state }) {
   const session = state.sessions.get(record.runtimeSessionId)
   if (!session || session.stopped) {
     throw new Error("Process-stop fact has no unique preceding process-start fact")
@@ -468,7 +498,8 @@ function handleProcessStoppedFact({ record, sequence, state }) {
   session.stopSequence = sequence
 }
 
-function handleMarketHistoryCoverageFact({ record, state }) {
+function handleMarketHistoryCoverageFact({ record,
+  state }) {
   requireActiveOperationalSession({
     record,
     state,
@@ -493,7 +524,8 @@ function handleMarketHistoryCoverageFact({ record, state }) {
   state.marketHistoryCoverage.push(coverage)
 }
 
-function handleSafetyBlockerRaisedFact({ record, state }) {
+function handleSafetyBlockerRaisedFact({ record,
+  state }) {
   requireActiveOperationalSession({
     record,
     state,
@@ -518,7 +550,9 @@ function hasStructuredOperatorActionMetadata(data) {
   ].some((value) => value !== undefined)
 }
 
-function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution, strategyProjectors = [] }) {
+function validateSafetyBlockerResolutionOwnership({ raisedBlocker,
+  resolution,
+  strategyProjectors = [] }) {
   const owners = strategyProjectors.filter((projector) =>
     projector.ownsSafetyBlocker?.({ raisedBlocker }) === true
   )
@@ -549,7 +583,9 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution, s
 }
 
 
-function handleSafetyBlockerResolvedFact({ record, state, strategyProjectors = [] }) {
+function handleSafetyBlockerResolvedFact({ record,
+  state,
+  strategyProjectors = [] }) {
   requireKnownOperationalSession({
     record,
     state,
@@ -580,7 +616,9 @@ function handleSafetyBlockerResolvedFact({ record, state, strategyProjectors = [
   state.activeBlockers.delete(record.data.blockerId)
 }
 
-function handleOperatorControlFact({ record, state, controlName }) {
+function handleOperatorControlFact({ record,
+  state,
+  controlName }) {
   requireActiveOperationalSession({
     record,
     state,
@@ -588,7 +626,8 @@ function handleOperatorControlFact({ record, state, controlName }) {
   })
 }
 
-function handleStrategyMarketPausedFact({ record, state }) {
+function handleStrategyMarketPausedFact({ record,
+  state }) {
   requireActiveOperationalSession({
     record,
     state,
@@ -600,7 +639,8 @@ function handleStrategyMarketPausedFact({ record, state }) {
   })
 }
 
-function handleStrategyMarketResumedFact({ record, state }) {
+function handleStrategyMarketResumedFact({ record,
+  state }) {
   requireActiveOperationalSession({
     record,
     state,
@@ -609,7 +649,9 @@ function handleStrategyMarketResumedFact({ record, state }) {
   state.strategyPauses.delete(record.data.symbol)
 }
 
-function projectStrategyRecord({ record, state, strategyProjectors = [] }) {
+function projectStrategyRecord({ record,
+  state,
+  strategyProjectors = [] }) {
   let handled = false
   for (const projector of strategyProjectors) {
     const strategyState = state.strategyStates.get(projector.strategyId)
@@ -628,7 +670,8 @@ function projectStrategyRecord({ record, state, strategyProjectors = [] }) {
   return handled
 }
 
-function projectSubmissionOutcomeFact({ record, state }) {
+function projectSubmissionOutcomeFact({ record,
+  state }) {
   state.orderSubmissionOutcomes.push(Object.freeze({
     ...record.data,
     factId: record.factId,
@@ -636,7 +679,8 @@ function projectSubmissionOutcomeFact({ record, state }) {
   }))
 }
 
-function projectCancellationOutcomeFact({ record, state }) {
+function projectCancellationOutcomeFact({ record,
+  state }) {
   state.orderCancellationOutcomes.push(Object.freeze({
     ...record.data,
     factId: record.factId,
@@ -644,7 +688,9 @@ function projectCancellationOutcomeFact({ record, state }) {
   }))
 }
 
-function handleTradingOperationalFact({ record, state, strategyProjectors = [] }) {
+function handleTradingOperationalFact({ record,
+  state,
+  strategyProjectors = [] }) {
   const session = requireActiveOperationalSession({
     record,
     state,
@@ -660,10 +706,12 @@ function handleTradingOperationalFact({ record, state, strategyProjectors = [] }
     state.orderIntents.set(record.data.clientOrderId, record.data)
   }
   if (record.factType === "ORDER_SUBMISSION_OUTCOME") {
-    projectSubmissionOutcomeFact({ record, state })
+    projectSubmissionOutcomeFact({ record,
+      state })
   }
   if (record.factType === "ORDER_CANCELLATION_OUTCOME") {
-    projectCancellationOutcomeFact({ record, state })
+    projectCancellationOutcomeFact({ record,
+      state })
   }
   const handledByStrategy = projectStrategyRecord({
     record,
@@ -716,7 +764,10 @@ const FACT_RECORD_HANDLERS = Object.freeze({
   STRATEGY_MARKET_RESUMED: handleStrategyMarketResumedFact,
 })
 
-function processOperationalStateRecord({ rawRecord, index, state, strategyProjectors = [] }) {
+function processOperationalStateRecord({ rawRecord,
+  index,
+  state,
+  strategyProjectors = [] }) {
   const record = requireRecord({ record: rawRecord,
 index })
   const sequence = BigInt(record.sequence)
@@ -759,7 +810,8 @@ function sortSessionsByStartedSequence({ sessions }) {
   return orderedSessions
 }
 
-function emitSessionPreflight({ session, emit }) {
+function emitSessionPreflight({ session,
+  emit }) {
   const preflight = session.facts.filter((record) =>
     (
       record.factType === "ACCOUNT_SNAPSHOT_CAPTURED" ||
@@ -783,7 +835,10 @@ function emitSessionPreflight({ session, emit }) {
   return remaining
 }
 
-function emitLatestSessionState({ session, latestSession, state, emit }) {
+function emitLatestSessionState({ session,
+  latestSession,
+  state,
+  emit }) {
   if (session !== latestSession) {
     return
   }
@@ -807,10 +862,14 @@ function emitLatestSessionState({ session, latestSession, state, emit }) {
   }
 }
 
-function createSessionSyntheticRecords({ session, latestSession, state, strategyProjectors = [] }) {
+function createSessionSyntheticRecords({ session,
+  latestSession,
+  state,
+  strategyProjectors = [] }) {
   const syntheticRecords = []
   let lineNumber = 0
-  const emit = ({ name, data }) => {
+  const emit = ({ name,
+    data }) => {
     syntheticRecords.push(makeEventRecord({
       sessionId: session.sessionId,
       lineNumber,
@@ -863,7 +922,8 @@ function createSessionSyntheticRecords({ session, latestSession, state, strategy
   return syntheticRecords
 }
 
-function createSyntheticJournalRecords({ state, strategyProjectors = [] }) {
+function createSyntheticJournalRecords({ state,
+  strategyProjectors = [] }) {
   const sessions = sortSessionsByStartedSequence({ sessions: [...state.sessions.values()] })
   const latestSession = sessions[sessions.length - 1]
   const syntheticRecords = []
@@ -880,7 +940,9 @@ function createSyntheticJournalRecords({ state, strategyProjectors = [] }) {
 
 
 
-function createOperationalProjectionResult({ projected, state, strategyProjectors = [] }) {
+function createOperationalProjectionResult({ projected,
+  state,
+  strategyProjectors = [] }) {
   const strategyProjection = {}
   for (const projector of strategyProjectors) {
     const strategyState = state.strategyStates.get(projector.strategyId)
@@ -943,7 +1005,9 @@ function createOperationalProjectionResult({ projected, state, strategyProjector
  * @param {object[]} options.records Verified, globally ordered Operational State Store record records.
  * @returns {object} Candidate recovery projection.
  */
-export function projectHarvesterOperationalState({ records, strategyProjectors = [], validateStrategySubmissionOwnership } = {}) {
+export function projectHarvesterOperationalState({ records,
+  strategyProjectors = [],
+  validateStrategySubmissionOwnership } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Operational State Store projection requires a verified records array")

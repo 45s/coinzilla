@@ -23,20 +23,24 @@ export function validateAggressiveConfiguration(config) {
     return
   }
   const path = `strategies.${StrategyId.COIN_GRABBER_AGGRESSIVE}`
-  requireRecord({ value: strategy, path })
+  requireRecord({ value: strategy,
+    path })
   for (const key of Object.keys(strategy)) {
     if (key !== "enabled" && key !== "pairs") {
-      fail({ path: `${path}.${key}`, expectation: "only enabled and pairs are supported" })
+      fail({ path: `${path}.${key}`,
+        expectation: "only enabled and pairs are supported" })
     }
   }
-  requireBoolean({ value: strategy.enabled, path: `${path}.enabled` })
+  requireBoolean({ value: strategy.enabled,
+    path: `${path}.enabled` })
   if (strategy.enabled) {
     fail({
       path: `${path}.enabled`,
       expectation: "GC-aggressive remains disabled until its independent order lifecycle and recovery runtime are accepted",
     })
   }
-  requireRecord({ value: strategy.pairs, path: `${path}.pairs` })
+  requireRecord({ value: strategy.pairs,
+    path: `${path}.pairs` })
   if (Object.keys(strategy.pairs).length !== 0) {
     fail({
       path: `${path}.pairs`,

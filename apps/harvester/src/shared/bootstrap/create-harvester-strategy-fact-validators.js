@@ -16,8 +16,10 @@ const STRATEGY_FACT_VALIDATORS = Object.freeze({
   SAFETY_BLOCKER_RAISED: validateLegacyPositionReducerStopRaisedFact,
 })
 
-function validateLegacyPositionReducerStopRaisedFact({ canonicalData, operation } = {}) {
-  const { producer, reason } = canonicalData
+function validateLegacyPositionReducerStopRaisedFact({ canonicalData,
+  operation } = {}) {
+  const { producer,
+    reason } = canonicalData
   const lprReason = reason === "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION" ||
     reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"
   const lprProducer = producer === "LEGACY_POSITION_REDUCER_STOP_WORKFLOW" ||
@@ -26,7 +28,8 @@ function validateLegacyPositionReducerStopRaisedFact({ canonicalData, operation 
     return
   }
   if (operation === "append") {
-    validateLegacyPositionReducerStopRaised({ producer, reason })
+    validateLegacyPositionReducerStopRaised({ producer,
+      reason })
     return
   }
   if (!isLegacyPositionReducerStopBlocker({ data: canonicalData })) {
@@ -39,7 +42,11 @@ export function createHarvesterStrategyFactValidators() {
     supports(factType) {
       return typeof STRATEGY_FACT_VALIDATORS[factType] === "function"
     },
-    validate({ factType, canonicalData, factId, runtimeSessionId, operation = "read" } = {}) {
+    validate({ factType,
+      canonicalData,
+      factId,
+      runtimeSessionId,
+      operation = "read" } = {}) {
       if (factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED" && operation === "append") {
         throw new TypeError(
           "Historical Recovery Seller reconciliation facts are read-only; new writes must use the canonical Legacy Position Reducer fact type",
