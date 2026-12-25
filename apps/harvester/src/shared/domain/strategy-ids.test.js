@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   StrategyId,
+  isKnownStrategyId,
   isLegacyPositionReducerStrategyId,
   normalizeStrategyId,
 } from "./strategy-ids.js"
