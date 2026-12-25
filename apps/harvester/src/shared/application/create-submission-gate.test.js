@@ -926,7 +926,7 @@ test("fails closed when volatility data retrieval throws", () => {
   assert.equal(result.reason, "VOLATILITY_DATA_UNAVAILABLE")
 })
 
-test("uses the default NORMAL volatility protection state when no state is stored", () => {
+test("uses the default PROTECTED volatility state when no state is stored", () => {
   const dependencies = createVolatilityProtectedDependencies()
   dependencies.state.volatilityProtection.clear()
   dependencies.getVolatilityData = () => ({
@@ -942,7 +942,9 @@ test("uses the default NORMAL volatility protection state when no state is store
     purpose: "RECOVERY_BUY",
   })
 
-  assert.deepEqual(result, { allowed: true })
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "VOLATILITY_PROTECTION_ACTIVE")
+  assert.equal(result.details.protectionMode, "PROTECTED")
 })
 
 test("fails closed when submission ownership contains an unsupported strategy identity", () => {
@@ -1025,29 +1027,7 @@ test("fails closed when volatility data retrieval throws", () => {
   assert.equal(result.reason, "VOLATILITY_DATA_UNAVAILABLE")
 })
 
-test("uses the default normal volatility-protection state when no state was persisted", () => {
-  const dependencies = createVolatilityProtectedDependencies()
-  dependencies.state.volatilityProtection.delete("DOGEUSDT")
-  dependencies.getVolatilityData = () => ({
-    ok: true,
-    data: {
-      status: {
-        isReady: true,
-        isFresh: true,
-      },
-      metrics: {
-        volatilityRatio: "0",
-      },
-    },
-  })
 
-  const result = createSubmissionGate(dependencies)({
-    order: createOrder({ side: "SELL" }),
-    purpose: "STANDING_SELL",
-  })
-
-  assert.deepEqual(result, { allowed: true })
-})
 
 test("fails closed when the configured strategy identity is unsupported", () => {
   const dependencies = createDependencies()
