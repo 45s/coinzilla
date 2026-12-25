@@ -4,9 +4,9 @@ import { legacyPositionReducerGraphBuyPartiallyFilledScenario as firstPartialSce
 export const legacyPositionReducerGraphBuyLifecycle005Scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-005",
   family: "LPR-RUNTIME",
-  name: "RS BUY receives a second partial fill and reprices its single recovery SELL",
+  name: "LPR BUY receives a second partial fill and reprices its single recovery SELL",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -165,7 +165,7 @@ export const legacyPositionReducerGraphBuyLifecycle005Scenario = defineScenario(
         {
           "id": "buy-order-submitted",
           "kind": "CHECKPOINT",
-          "label": "Production RS BUY submitted"
+          "label": "Production LPR BUY submitted"
         },
         {
           "id": "buy-partially-filled",
@@ -175,7 +175,7 @@ export const legacyPositionReducerGraphBuyLifecycle005Scenario = defineScenario(
         {
           "id": "buy-partially-filled-again",
           "kind": "TERMINAL",
-          "label": "RS BUY receives a second partial fill"
+          "label": "LPR BUY receives a second partial fill"
         }
       ],
     transitions:
