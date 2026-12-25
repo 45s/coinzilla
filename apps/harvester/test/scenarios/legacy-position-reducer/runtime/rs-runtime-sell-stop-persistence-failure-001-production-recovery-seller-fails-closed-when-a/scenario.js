@@ -3,23 +3,23 @@ import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS } from "../../scena
 
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001",
-    family: "RS-RUNTIME",
+    family: "LPR-RUNTIME",
     name: "Production Legacy Position Reducer fails closed when account STOP persistence fails after a FILLED SELL",
     priority: "P0",
-    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+    authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
     layer: "APPLICATION",
     configFields: [],
     covers: {
       rules: [
-        "RS_CANONICAL_FILL_EXACT_ONCE",
-        "RS_RECONCILIATION_CONTINUES",
-        "RS_STOP_BLOCKS_NEW_BUY_SPENDING",
-        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
-        "RS_ACCOUNT_BASE_RESERVATION",
+        "LPR_CANONICAL_FILL_EXACT_ONCE",
+        "LPR_RECONCILIATION_CONTINUES",
+        "LPR_STOP_BLOCKS_NEW_BUY_SPENDING",
+        "LPR_SELL_ONE_LIFECYCLE_PER_CYCLE",
+        "LPR_ACCOUNT_BASE_RESERVATION",
       ],
       decisions: [
-        "RS_TERMINAL_RECONCILIATION",
-        "RS_STOP_GATE",
+        "LPR_TERMINAL_RECONCILIATION",
+        "LPR_STOP_GATE",
       ],
       states: [
         "SELL_SUBMITTED",
@@ -27,15 +27,15 @@ export const scenario = defineScenario({
         "UNRESOLVED",
       ],
       transitions: [
-        "RS_SELL_SUBMITTED_TO_RECONCILIATION_REQUIRED",
-        "RS_RECONCILIATION_REQUIRED_TO_UNRESOLVED",
+        "LPR_SELL_SUBMITTED_TO_RECONCILIATION_REQUIRED",
+        "LPR_RECONCILIATION_REQUIRED_TO_UNRESOLVED",
       ],
       invariants: [
-        "RS_EXACT_ONCE",
-        "RS_RESERVATION_CONSERVATION",
-        "RS_STOP_INVESTMENT_ONLY",
-        "RS_RECONCILIATION_CONTINUES",
-        "RS_CYCLE_CLOSURE_GUARD",
+        "LPR_EXACT_ONCE",
+        "LPR_RESERVATION_CONSERVATION",
+        "LPR_STOP_INVESTMENT_ONLY",
+        "LPR_RECONCILIATION_CONTINUES",
+        "LPR_CYCLE_CLOSURE_GUARD",
       ],
     },
     given: {
