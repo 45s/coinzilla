@@ -1,4 +1,5 @@
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
+import { describeProcessError } from "../../infrastructure/logging/describe-process-error.js"
 
 function logLiveHistorySync({ logger, level, details } = {}) {
   try {
@@ -73,14 +74,16 @@ async function startLiveHistorySynchronization({ account, data, synchronization,
     })
     return result
   } catch (error) {
+    const diagnostic = describeProcessError(error)
     logLiveHistorySync({
       logger,
       level: "error",
       details: {
         message: "Live fill could not trigger broker-history synchronization.",
         ...details,
-        errorName: error?.name ?? "Error",
-        errorCode: error?.code ?? "LEDGER_LIVE_HISTORY_SYNC_FAILED",
+        errorName: diagnostic.name ?? error?.name ?? "Error",
+        errorMessage: diagnostic.message ?? "Broker-history synchronization failed without an error message.",
+        errorCode: diagnostic.code ?? error?.code ?? "LEDGER_LIVE_HISTORY_SYNC_FAILED",
       },
     })
     return {
