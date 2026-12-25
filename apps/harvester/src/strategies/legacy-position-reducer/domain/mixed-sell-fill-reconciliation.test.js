@@ -147,7 +147,7 @@ const hasCode = (expectedCode) => (error) =>
   error instanceof MixedSellFillReconciliationError &&
   error.code === expectedCode
 
-test("creates an empty immutable reconciliation from registered Recovery Seller order ownership", () => {
+test("creates an empty immutable reconciliation from registered LPR order ownership", () => {
   const { order, orderRegistry } = makeOrderContext()
   const state = createMixedSellFillReconciliation({
     order,
@@ -267,7 +267,7 @@ test("rejects a repeated Fill ID when its allocation split changes", () => {
   )
 })
 
-test("rejects a staged allocation owned by another Recovery Seller cycle", () => {
+test("rejects a staged allocation owned by another LPR cycle", () => {
   const firstContext = makeOrderContext()
   const otherContext = makeOrderContext({
     cycleId: "rs-cycle-2",
@@ -343,7 +343,7 @@ test("rejects aggregate staged quantity above the registered order quantity", ()
   )
 })
 
-test("rejects an order without registered Recovery Seller ownership", () => {
+test("rejects an order without registered LPR ownership", () => {
   const order = makeOrder()
   const orderRegistry = new OrderRegistry({
     orders: [order],
@@ -355,7 +355,7 @@ test("rejects an order without registered Recovery Seller ownership", () => {
       orderRegistry,
     }),
     (error) => hasCode("RS_MIXED_SELL_RECONCILIATION_ORDER_OWNERSHIP_MISMATCH")(error),
-    "An unowned order must not receive Recovery Seller reconciliation state.",
+    "An unowned order must not receive LPR reconciliation state.",
   )
 })
 
@@ -364,7 +364,7 @@ const terminalModule = await import("./mixed-sell-fill-reconciliation.js")
 const { reconcileMixedSellFillOrder } = terminalModule
 
 if (typeof reconcileMixedSellFillOrder !== "function") {
-  test("Recovery Seller exposes exact-once terminal mixed SELL reconciliation", () => {
+  test("LPR exposes exact-once terminal mixed SELL reconciliation", () => {
     assert.equal(
       typeof reconcileMixedSellFillOrder,
       "function",
