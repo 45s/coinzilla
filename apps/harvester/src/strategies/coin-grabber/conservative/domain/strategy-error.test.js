@@ -31,17 +31,27 @@ test("creates cause-free Conservative errors and rejects invalid diagnostic data
   assert.equal(error.cause, undefined, "Cause-free Conservative errors must not fabricate an underlying cause.")
   assert.deepEqual(error.context, {}, "Conservative errors without context must expose an empty safe context.")
   assert.throws(
-    () => new ConservativeStrategyError({ code: "INVALID", message: "invalid" }),
+    () => new ConservativeStrategyError({
+      code: "INVALID",
+      message: "invalid",
+    }),
     /one of/,
     "Conservative strategy errors must reject codes outside the owned error-code catalogue.",
   )
   assert.throws(
-    () => new ConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH, message: "" }),
+    () => new ConservativeStrategyError({
+      code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH,
+      message: "",
+    }),
     /non-empty/,
     "Conservative strategy errors must reject an empty diagnostic message.",
   )
   assert.throws(
-    () => new ConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH, message: "invalid", context: [] }),
+    () => new ConservativeStrategyError({
+      code: CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_CYCLE_OUTCOME_MISMATCH,
+      message: "invalid",
+      context: [],
+    }),
     /context must be an object/,
     "Conservative strategy errors must reject non-object diagnostic context.",
   )
