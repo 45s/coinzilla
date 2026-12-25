@@ -391,9 +391,9 @@ function createUnknownRecoverySellerRuntimeFixture({
   const { workflow, context, state, calls } = createHarness({
     order: unknownOrder,
     expectedMarketId: market.id,
-    allowUnknownOrderReconciliation: ({ strategyId } = {}) =>
+    allowUnknownOrderReconciliation: ({ strategyId, order } = {}) =>
       strategyId === "CG_coinGrabber" ||
-      canReconcileLegacyPositionReducerUnknownSell({ strategyId }),
+      canReconcileLegacyPositionReducerUnknownSell({ strategyId, order }),
   })
   state.registry = registry
   state.reconciledTerminalOrderClientIds = new Set()
