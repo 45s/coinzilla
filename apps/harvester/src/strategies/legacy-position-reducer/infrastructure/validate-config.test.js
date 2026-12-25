@@ -30,8 +30,8 @@ function createConfig({ strategy, pairs } = {}) {
     strategies: {
       "legacy-position-reducer": strategy ?? {
         enabled: true,
-        pairs: {
-          BTCUSDT: createPair(pairs?.BTCUSDT),
+        pairs: pairs ?? {
+          BTCUSDT: createPair(),
         },
       },
     },
