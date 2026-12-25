@@ -32,6 +32,7 @@ function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrd
     },
   }
 }
+
 function createRuntimeStartup() {
   return {
     appConfig: {},
@@ -166,7 +167,6 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   unsubscribe()
   assert.equal(listeners.has(listener), false, "The returned unsubscribe callback must remove the listener")
 })
-
 
 test("does not advertise an optional open-order reader when the broker does not support it", () => {
   const fixture = createRuntimeFixture({

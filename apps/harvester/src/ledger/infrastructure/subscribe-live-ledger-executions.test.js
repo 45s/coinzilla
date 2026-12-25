@@ -210,7 +210,6 @@ test("does not route an ambiguous account match or an incomplete fill event", as
   await unsubscribe()
 })
 
-
 test("includes a credential-redacted error message when live-fill history synchronization cannot start", async () => {
   const bus = createEventBus()
   const captured = createLogger()

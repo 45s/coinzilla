@@ -960,6 +960,7 @@ function createLiveLedgerRuntime({ market, broker }) {
     }],
   }
 }
+
 function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
   return {
     name: "execution.fill_applied",
@@ -1157,7 +1158,7 @@ code: "USDT" }),
       `Live-fill history synchronization must complete successfully: ${JSON.stringify(synchronizationStatuses)}`,
     )
     assert.notEqual(status?.openOrdersSnapshotAvailable, false,
-      "The production runtime adapter must preserve the broker supported current open-order snapshot capability.")
+      "Ledger synchronization must not skip a current open-order snapshot when the broker reader supports it.")
     const snapshot = await serverInput.ledger.getSnapshot()
     assertCompactLedgerSnapshot({
       snapshot,
