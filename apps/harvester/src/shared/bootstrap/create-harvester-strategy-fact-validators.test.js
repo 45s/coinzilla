@@ -39,7 +39,7 @@ test("keeps the historical fact name only as a persistence compatibility alias",
       canonicalData: {},
       operation: "append",
     }),
-    /Historical Recovery Seller reconciliation facts are read-only/,
+    /Historical LPR reconciliation fact identifiers are read-only/,
     "The historical compatibility alias must never be used for new writes.",
   )
 })
