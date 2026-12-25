@@ -9,6 +9,10 @@ import {
 } from "@coinzilla/entities"
 import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
 import {
+  completeConservativeFilledRecoverySell,
+  markConservativeRecoverySellPending,
+} from "../../strategies/coin-grabber/conservative/index.js"
+import {
   canReconcileLegacyPositionReducerUnknownSell,
   validateLegacyPositionReducerRecoverySellCancellationScope,
 } from "../../strategies/legacy-position-reducer/index.js"
@@ -17,6 +21,16 @@ function createHarness({
   order,
   expectedMarketId = "ADAUSDT",
   allowUnknownOrderReconciliation = canReconcileLegacyPositionReducerUnknownSell,
+  completeFilledRecoverySell = ({ context, order, symbol, strategyId } = {}) =>
+    strategyId === undefined || strategyId === "CG_coinGrabber"
+      ? completeConservativeFilledRecoverySell({ context, order, symbol })
+      : { ok: true, data: { filled: true, canceled: false, terminalReconciled: true } },
+  markPendingRecoverySell = ({ context, symbol, strategyId } = {}) => {
+    if (strategyId === undefined || strategyId === "CG_coinGrabber") {
+      return markConservativeRecoverySellPending({ context, symbol })
+    }
+    return undefined
+  },
 } = {}) {
   const calls = []
   const state = {
@@ -41,15 +55,8 @@ function createHarness({
   }
   const workflow = createRecoverySellCancellationWorkflow({
     allowUnknownOrderReconciliation,
-    shouldCompleteFilledRecoverySell: ({ strategyId } = {}) =>
-      strategyId === undefined || strategyId === "CG_coinGrabber",
-    ensureStrategyRecoverySellState: ({ state: strategyState } = {}) => {
-      strategyState.completedRecoverySellSymbols ??= new Set()
-      strategyState.completedRecoverySellOrdersBySymbol ??= new Map()
-      strategyState.replacementIntents ??= new Set()
-      strategyState.sellExecutionTotals ??= new Map()
-      strategyState.trailingBuy ??= new Map()
-    },
+    completeFilledRecoverySell,
+    markPendingRecoverySell,
     validateCancellationScope: validateLegacyPositionReducerRecoverySellCancellationScope,
     getOwnedActiveOrders: ({ state: queryState, marketId: requestedMarketId }) => {
       assert.equal(queryState, state)
