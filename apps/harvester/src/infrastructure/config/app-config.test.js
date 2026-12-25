@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { SystemCustomError } from "@coinzilla/utils"
 import {
   ConfigValidationError,
   resolveRuntimeConfig,
@@ -276,11 +277,17 @@ runtime: { profiles: {} } }
 })
 
 
-test("uses generic app config wording for validation errors", () => {
+test("exposes structured Harvester app configuration validation diagnostics", () => {
   assert.throws(
     () => validateConfig(null),
-    (error) => error instanceof ConfigValidationError && error instanceof TypeError && error.message.startsWith("Invalid app config"),
-    "Configuration validation errors must identify the generic app config, not the application name or trading domain.",
+    (error) => error instanceof ConfigValidationError &&
+      error instanceof SystemCustomError &&
+      !(error instanceof TypeError) &&
+      error.name === "HarvesterAppConfigValidationError" &&
+      error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+      error.context.configPath === "appConfig" &&
+      error.message.startsWith("Invalid app config"),
+    "Invalid application configuration must expose a Harvester-owned error name, stable code, safe path context, and must not masquerade as a generic TypeError.",
   )
 })
 
