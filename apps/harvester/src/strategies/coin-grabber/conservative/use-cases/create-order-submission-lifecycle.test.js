@@ -79,13 +79,20 @@ function createPendingSellOrder() {
 function createState() {
   return {
     registry: OrderRegistry.empty(),
+    books: new Map(),
     completedRecoverySellSymbols: new Set(),
     completedRecoverySellOrdersBySymbol: new Map(),
     deferredEvaluations: new Set(),
   }
 }
 
-function createLifecycle({ state = createState(), publishDurableIntent, pause, eventPublisher } = {}) {
+function createLifecycle({
+  state = createState(),
+  publishDurableIntent,
+  pause,
+  eventPublisher,
+  reconcileFilledAcknowledgement,
+} = {}) {
   return createConservativeOrderSubmissionLifecycle({
     state,
     publishDurableIntent: publishDurableIntent ?? (async () => ({
@@ -102,9 +109,9 @@ function createLifecycle({ state = createState(), publishDurableIntent, pause, e
         durable: true,
       }),
     },
-    reconcileFilledAcknowledgement: async () => ({
+    reconcileFilledAcknowledgement: reconcileFilledAcknowledgement ?? (async () => ({
       ok: true,
-    }),
+    })),
     logger: {},
     pairs: {
       ADAUSDT: {
@@ -367,4 +374,306 @@ nodeTest("rejects a Conservative validation failure when durable Journal flushin
   }), /write-only durable Journal flush capability/)
 
   assert.equal(state.registry.getOrder({ clientOrderId: order.clientOrderId }), undefined)
+})
+
+nodeTest("reconciles a FILLED broker acknowledgement after attaching its broker identity", async () => {
+  const state = createState()
+  const reconciliations = []
+  const lifecycle = createLifecycle({
+    state,
+    reconcileFilledAcknowledgement: async (input) => {
+      reconciliations.push(input)
+      return { ok: true }
+    },
+  })
+  const pendingOrder = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order: pendingOrder,
+    purpose: "CONSERVATIVE_BUY",
+  })
+  const acknowledgedOrder = new CanonicalOrder({
+    clientOrderId: pendingOrder.clientOrderId,
+    brokerOrderId: "broker-filled-1",
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "0.5", asset: quoteAsset }),
+    originalQuantity: new Quantity({ amount: "10", asset: baseAsset }),
+    executedQuantity: new Quantity({ amount: "10", asset: baseAsset }),
+    status: "FILLED",
+    createdAt: 1,
+  })
+
+  await lifecycle.onAcknowledgedOrder({ order: acknowledgedOrder })
+
+  assert.equal(state.registry.getOrder({
+    clientOrderId: pendingOrder.clientOrderId,
+  }).status, "FILLED")
+  assert.deepEqual(reconciliations, [{ order: acknowledgedOrder }])
+})
+
+nodeTest("applies a non-FILLED broker acknowledgement without running fill reconciliation", async () => {
+  const state = createState()
+  const reconciliations = []
+  const lifecycle = createLifecycle({
+    state,
+    reconcileFilledAcknowledgement: async (input) => {
+      reconciliations.push(input)
+      return { ok: true }
+    },
+  })
+  const pendingOrder = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order: pendingOrder,
+    purpose: "CONSERVATIVE_BUY",
+  })
+  const acknowledgedOrder = new CanonicalOrder({
+    clientOrderId: pendingOrder.clientOrderId,
+    brokerOrderId: "broker-open-1",
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "0.5", asset: quoteAsset }),
+    originalQuantity: new Quantity({ amount: "10", asset: baseAsset }),
+    executedQuantity: new Quantity({ amount: "0", asset: baseAsset }),
+    status: "OPEN",
+    createdAt: 1,
+  })
+
+  await lifecycle.onAcknowledgedOrder({ order: acknowledgedOrder })
+
+  assert.equal(state.registry.getOrder({
+    clientOrderId: pendingOrder.clientOrderId,
+  }).status, "OPEN")
+  assert.deepEqual(reconciliations, [])
+})
+
+nodeTest("publishes durable evidence and releases a registered order when submission is deferred", async () => {
+  const state = createState()
+  const events = []
+  const lifecycle = createLifecycle({
+    state,
+    eventPublisher: {
+      publish: async (event) => {
+        events.push(event)
+        return { ok: true }
+      },
+      flushWrites: async () => ({ ok: true, durable: true }),
+    },
+  })
+  const order = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order,
+    purpose: "CONSERVATIVE_BUY",
+  })
+
+  await lifecycle.onSubmissionDeferred({
+    order,
+    registered: true,
+    purpose: "CONSERVATIVE_BUY",
+    reason: "MARKET_PRICE_STALE",
+    explanation: "REASON: Conservative BUY deferred because the market price is stale.",
+  })
+
+  assert.equal(state.registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  }), undefined)
+  assert.equal(state.deferredEvaluations.has("ADAUSDT"), true)
+  assert.equal(events.length, 1)
+  assert.equal(events[0].name, HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_DEFERRED)
+})
+
+nodeTest("pauses and fails closed when Recovery SELL deferral evidence cannot be flushed durably", async () => {
+  const state = createState()
+  const pauses = []
+  const lifecycle = createLifecycle({
+    state,
+    pause: async (input) => pauses.push(input),
+    eventPublisher: {
+      publish: async () => ({ ok: true }),
+    },
+  })
+
+  await assert.rejects(
+    lifecycle.onSubmissionDeferred({
+      order: createPendingSellOrder(),
+      registered: false,
+      purpose: "RECOVERY_SELL",
+      reason: "MARKET_PRICE_STALE",
+      explanation: "REASON: Recovery SELL deferred because market data is stale.",
+    }),
+    /write-only durable Journal flush capability/,
+  )
+
+  assert.equal(state.deferredEvaluations.has("ADAUSDT"), true)
+  assert.equal(pauses[0].reason, "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED")
+})
+
+nodeTest("releases a registered order and fails closed when deferral evidence is invalid", async () => {
+  const state = createState()
+  const pauses = []
+  const lifecycle = createLifecycle({
+    state,
+    pause: async (input) => pauses.push(input),
+  })
+  const order = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order,
+    purpose: "CONSERVATIVE_BUY",
+  })
+
+  await assert.rejects(
+    lifecycle.onSubmissionDeferred({
+      order,
+      registered: true,
+      purpose: "CONSERVATIVE_BUY",
+      reason: "MARKET_PRICE_STALE",
+    }),
+  )
+
+  assert.equal(state.registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  }), undefined)
+  assert.equal(pauses.length, 1)
+  assert.equal(state.deferredEvaluations.has("ADAUSDT"), true)
+})
+
+nodeTest("removes a definitively rejected post-only order and defers its market", async () => {
+  const state = createState()
+  state.books.set("ADAUSDT", { bestBidPrice: "0.49", bestAskPrice: "0.50" })
+  const lifecycle = createLifecycle({ state })
+  const order = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order,
+    purpose: "CONSERVATIVE_BUY",
+  })
+  const rejection = Object.assign(new Error("post-only order would take"), {
+    code: "POST_ONLY_WOULD_TAKE",
+  })
+
+  await lifecycle.onSubmissionFailure({
+    order,
+    outcome: "REJECTED",
+    error: rejection,
+  })
+
+  assert.equal(state.registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  }), undefined)
+  assert.equal(state.deferredEvaluations.has("ADAUSDT"), true)
+  assert.equal(state.books.has("ADAUSDT"), false)
+})
+
+nodeTest("retains UNKNOWN state and pauses the market when broker submission outcome is uncertain", async () => {
+  const state = createState()
+  const pauses = []
+  const lifecycle = createLifecycle({
+    state,
+    pause: async (input) => pauses.push(input),
+  })
+  const order = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order,
+    purpose: "CONSERVATIVE_BUY",
+  })
+
+  await lifecycle.onSubmissionFailure({
+    order,
+    outcome: "UNKNOWN",
+    error: new Error("broker response timed out"),
+  })
+
+  assert.equal(state.registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  }).status, "UNKNOWN")
+  assert.equal(pauses[0].reason, "ORDER_SUBMISSION_UNKNOWN")
+})
+
+nodeTest("propagates UNKNOWN registry failure instead of releasing uncertain submission ownership", async () => {
+  const state = createState()
+  const lifecycle = createLifecycle({ state })
+  const order = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order,
+    purpose: "CONSERVATIVE_BUY",
+  })
+  const registry = state.registry
+  const failure = new Error("UNKNOWN ownership could not be retained")
+  state.registry = {
+    getOwnership: (...args) => registry.getOwnership(...args),
+    markUnknown: () => ({
+      ok: false,
+      errors: [failure],
+    }),
+  }
+
+  await assert.rejects(
+    lifecycle.onSubmissionFailure({
+      order,
+      outcome: "UNKNOWN",
+      error: new Error("broker response timed out"),
+    }),
+    (error) => error === failure,
+  )
+})
+
+nodeTest("fails closed when submission failure evidence cannot be durably flushed", async () => {
+  const state = createState()
+  const flushError = new Error("submission failure flush failed")
+  const lifecycle = createLifecycle({
+    state,
+    eventPublisher: {
+      publish: async () => ({ ok: true }),
+      flushWrites: async () => {
+        throw flushError
+      },
+    },
+  })
+  const order = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order,
+    purpose: "CONSERVATIVE_BUY",
+  })
+
+  await assert.rejects(
+    lifecycle.onOrderValidationFailure({
+      order,
+      error: new Error("invalid order"),
+    }),
+    (error) => error === flushError,
+  )
+
+  assert.equal(state.registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  }), undefined)
+})
+
+nodeTest("fails closed when submission failure evidence publication throws", async () => {
+  const state = createState()
+  const publicationError = new Error("submission failure publication failed")
+  const lifecycle = createLifecycle({
+    state,
+    eventPublisher: {
+      publish: () => {
+        throw publicationError
+      },
+    },
+  })
+  const order = createPendingBuyOrder()
+  await lifecycle.onPendingOrder({
+    order,
+    purpose: "CONSERVATIVE_BUY",
+  })
+
+  await assert.rejects(
+    lifecycle.onOrderValidationFailure({
+      order,
+      error: new Error("invalid order"),
+    }),
+    (error) => error === publicationError,
+  )
+
+  assert.equal(state.registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  }), undefined)
 })
