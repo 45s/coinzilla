@@ -3,9 +3,9 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
-test("RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001 executes its canonical production Recovery Seller runtime behavior through HSR", async () => {
+test("RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001 executes its canonical production LPR runtime behavior through HSR", async () => {
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 
