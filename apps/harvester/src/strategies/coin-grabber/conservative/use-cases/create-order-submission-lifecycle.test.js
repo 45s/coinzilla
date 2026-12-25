@@ -303,7 +303,7 @@ nodeTest("rejects a registered Conservative recovery SELL after deterministic in
   assert.equal(events.length, 1)
 })
 
-nodeTest("fails closed and pauses when Recovery SELL deferral evidence is invalid", async () => {
+nodeTest("fails closed and pauses when Recovery SELL deferral evidence cannot be published", async () => {
   const pauses = []
   const published = []
   const publicationError = new Error("Recovery SELL deferral evidence publication failed")
@@ -540,7 +540,7 @@ nodeTest("pauses and fails closed when Recovery SELL deferral evidence cannot be
   assert.equal(pauses[0].reason, "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED")
 })
 
-nodeTest("releases a registered order and fails closed when deferral evidence is invalid", async () => {
+nodeTest("releases a registered order when non-recovery deferral publication is lost", async () => {
   const state = createState()
   const pauses = []
   const publicationError = new Error("Conservative deferral evidence publication failed")
