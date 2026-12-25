@@ -1835,6 +1835,19 @@ function createRuntimeScenarioSubmissionFailureReasonFacts({
   }
 }
 
+function createRuntimeScenarioSubmissionFailureState({ runtime } = {}) {
+  const buyAdmissionBlockReason = runtime.stopWorkflow.getBuyAdmissionBlockReason()
+  const submissionTrace = runtime.getSubmissionTrace?.() ?? []
+  return {
+    buyAdmissionBlockReason,
+    submissionTrace,
+    ...createRuntimeScenarioSubmissionFailureReasonFacts({
+      buyAdmissionBlockReason,
+      submissionTrace,
+    }),
+  }
+}
+
 function createRuntimeScenarioOutput({
   runtime,
   data,
@@ -1857,11 +1870,8 @@ function createRuntimeScenarioOutput({
     clientOrderId: reservation.clientOrderId,
     cycleId: reservation.cycleId,
   } : null
-  const buyAdmissionBlockReason = runtime.stopWorkflow.getBuyAdmissionBlockReason()
-  const submissionTrace = runtime.getSubmissionTrace?.() ?? []
-  const submissionFailureReasonFacts = createRuntimeScenarioSubmissionFailureReasonFacts({
-    buyAdmissionBlockReason,
-    submissionTrace,
+  const submissionFailureState = createRuntimeScenarioSubmissionFailureState({
+    runtime,
   })
   return {
     decision: data.decision ?? null,
