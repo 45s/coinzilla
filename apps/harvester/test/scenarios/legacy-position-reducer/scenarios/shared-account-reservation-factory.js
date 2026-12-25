@@ -98,7 +98,7 @@ function createSharedAccountScenarioRecord({
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({}),
     execution: {
-      executorId: "recovery-seller.shared-account-quote-reservation",
+      executorId: "legacy-position-reducer.shared-account-quote-reservation",
     },
     executable: true,
     executionStatus: "EXECUTABLE",
