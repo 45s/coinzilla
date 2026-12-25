@@ -1,13 +1,16 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { isDeepStrictEqual } from "node:util"
-import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { createHsrHost, createScenarioGraphExecutionPayload } from "./hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
 
 function isHsrProductionScenario({ registration, scenario }) {
-  return registration.strategyId === StrategyId.COIN_GRABBER ||
-    scenario.family === "LPR-RUNTIME" ||
+  return (
+    registration.strategyKey === "CG_CONSERVATIVE" && scenario.id === "CON-SELL-002"
+  ) || (
+    registration.strategyKey === "GC_AGGRESSIVE" &&
+      scenario.id === "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001"
+  ) || scenario.family === "LPR-RUNTIME" ||
     scenario.family === "RS-001" ||
     scenario.id === "RS-005-016"
 }
