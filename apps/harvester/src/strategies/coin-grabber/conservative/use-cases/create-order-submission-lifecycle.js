@@ -169,30 +169,30 @@ function createAcknowledgedOrderLifecycleHandler({
   }
 }
 
-function getRecoverySellDeferralPublicationError({ publication } = {}) {
+function getSubmissionEvidencePublicationError({ publication } = {}) {
   if (publication?.ok === true) {
     return undefined
   }
-  return publication?.errors?.[0] ?? new Error("Recovery SELL deferral evidence publication failed")
+  return publication?.errors?.[0] ?? new Error("Submission lifecycle evidence publication failed")
 }
 
-function getRecoverySellDeferralFlushError({ flushed } = {}) {
+function getSubmissionEvidenceFlushError({ flushed } = {}) {
   if (flushed?.ok === true && flushed?.durable === true) {
     return undefined
   }
-  return flushed?.errors?.[0] ?? new Error("Recovery SELL deferral evidence was not durably journaled")
+  return flushed?.errors?.[0] ?? new Error("Submission lifecycle evidence was not durably journaled")
 }
 
-async function persistRecoverySellDeferralEvidence({ eventPublisher, publication } = {}) {
-  const publicationError = getRecoverySellDeferralPublicationError({ publication })
+async function persistSubmissionEvidence({ eventPublisher, publication } = {}) {
+  const publicationError = getSubmissionEvidencePublicationError({ publication })
   if (publicationError) {
     return publicationError
   }
   if (typeof eventPublisher?.flushWrites !== "function") {
-    return new TypeError("Recovery SELL deferral evidence requires a write-only durable Journal flush capability")
+    return new TypeError("Submission lifecycle evidence requires a write-only durable Journal flush capability")
   }
   try {
-    return getRecoverySellDeferralFlushError({
+    return getSubmissionEvidenceFlushError({
       flushed: await eventPublisher.flushWrites(),
     })
   } catch (error) {
@@ -256,7 +256,7 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
     state.deferredEvaluations.add(order.market.symbol)
     const persistenceError = publicationResult.publicationError ??
       (recoverySell
-        ? await persistRecoverySellDeferralEvidence({
+        ? await persistSubmissionEvidence({
           eventPublisher,
           publication: publicationResult.publication,
         })
@@ -338,8 +338,12 @@ function createOrderValidationFailureHandler({
         reasonCode: reasonCode ?? validationError?.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
         explanation: explanation ?? `REASON: Conservative ${order.side} submission rejected because validation failed: ${validationError?.message ?? "no validation detail was provided"}. No broker request was attempted.`,
       })
-      if (failurePublication?.ok === false) {
-        throw failurePublication.errors?.[0] ?? new Error("Conservative submission rejection was not durably recorded.")
+      const failurePersistenceError = await persistSubmissionEvidence({
+        eventPublisher,
+        publication: failurePublication,
+      })
+      if (failurePersistenceError) {
+        throw failurePersistenceError
       }
     }
     const resolvedReasonCode = reasonCode
@@ -507,8 +511,12 @@ function createSubmissionFailureCallbacks({
         outcome: classification.definiteRejection ? "REJECTED" : outcome,
         error: submissionError,
       })
-      if (failurePublication?.ok === false) {
-        throw failurePublication.errors?.[0] ?? new Error("Conservative submission failure was not durably recorded.")
+      const failurePersistenceError = await persistSubmissionEvidence({
+        eventPublisher,
+        publication: failurePublication,
+      })
+      if (failurePersistenceError) {
+        throw failurePersistenceError
       }
       if (classification.definiteRejection) {
         handleDefiniteSubmissionRejection({
