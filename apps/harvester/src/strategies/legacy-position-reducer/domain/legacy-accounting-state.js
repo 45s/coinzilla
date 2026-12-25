@@ -25,7 +25,7 @@ function assertLegacyPositionAmounts(position) {
     left: position.remainingQuantity,
     right: position.originalQuantity,
   }) > 0) {
-    throw new RangeError("Recovery Seller legacy remaining quantity must be within its original authorized quantity")
+    throw new RangeError("LPR legacy-position remaining quantity must be within its original authorized quantity")
   }
   const originalPosition = createLegacyPosition({
     invested: position.invested,
@@ -35,7 +35,7 @@ function assertLegacyPositionAmounts(position) {
     left: position.averageCost,
     right: originalPosition.averageCost,
   }) !== 0) {
-    throw new RangeError("Recovery Seller legacy average cost must remain the original invested/quantity basis")
+    throw new RangeError("LPR legacy-position average cost must remain the original invested/quantity basis")
   }
 }
 
@@ -54,15 +54,15 @@ function assertLegacyAccountingFillIdentityShape(accounting) {
   ensure.array({
     value: accounting.appliedFillIds,
     name: "legacyAccounting.appliedFillIds",
-    errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
+    errMsg: "LPR fill identity history is invalid",
   })
   ensure.array({
     value: accounting.appliedFillFingerprints,
     name: "legacyAccounting.appliedFillFingerprints",
-    errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
+    errMsg: "LPR fill identity history is invalid",
   })
   if (accounting.appliedFillFingerprints.length > accounting.appliedFillIds.length) {
-    throw new TypeError("Legacy Position Reducer legacy Fill identity history is invalid")
+    throw new TypeError("LPR fill identity history is invalid")
   }
 }
 
@@ -73,25 +73,25 @@ function assertLegacyAccountingFillIdentityRecords(accounting) {
     ensure.object({
       value: item,
       name: "legacyAccounting.appliedFillFingerprints[]",
-      errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
+      errMsg: "LPR fill identity history is invalid",
     })
     ensure.nonEmptyString({
       value: item.id,
       name: "legacyAccounting.appliedFillFingerprints[].id",
-      errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
+      errMsg: "LPR fill identity history is invalid",
     })
     ensure.nonEmptyString({
       value: item.fillFingerprint,
       name: "legacyAccounting.appliedFillFingerprints[].fillFingerprint",
-      errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
+      errMsg: "LPR fill identity history is invalid",
     })
     ensure.nonEmptyString({
       value: item.allocationFingerprint,
       name: "legacyAccounting.appliedFillFingerprints[].allocationFingerprint",
-      errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
+      errMsg: "LPR fill identity history is invalid",
     })
     if (!knownFillIds.has(item.id) || seenFillIds.has(item.id)) {
-      throw new TypeError("Legacy Position Reducer legacy Fill identity history is invalid")
+      throw new TypeError("LPR fill identity history is invalid")
     }
     seenFillIds.add(item.id)
   }
@@ -112,7 +112,7 @@ function assertLegacyAccountingState(accounting) {
     left: accounting.realizedCostBasis,
     right: "0",
   }) < 0) {
-    throw new RangeError("Recovery Seller legacy proceeds and cost basis must be non-negative")
+    throw new RangeError("LPR legacy-accounting proceeds and cost basis must be non-negative")
   }
   const expectedProfit = subtractDecimal({
     left: accounting.realizedQuoteProceeds,
@@ -122,7 +122,7 @@ function assertLegacyAccountingState(accounting) {
     left: accounting.realizedProfit,
     right: expectedProfit,
   }) !== 0) {
-    throw new RangeError("Recovery Seller legacy realized profit does not match its proceeds and cost basis")
+    throw new RangeError("LPR legacy realized profit does not match its proceeds and cost basis")
   }
   assertLegacyAccountingFillIdentityRecords(accounting)
 }
@@ -131,20 +131,20 @@ function assertLegacyPositionRecord(record) {
   ensure.object({
     value: record,
     name: "initialLegacyPositions[]",
-    errMsg: "Recovery Seller initialLegacyPositions must contain market, position and accounting records",
+    errMsg: "LPR initial legacy-position records must contain market, position and accounting",
   })
   if (!(record.market instanceof Market)) {
-    throw new TypeError("Recovery Seller initialLegacyPositions must contain market, position and accounting records")
+    throw new TypeError("LPR initial legacy-position records must contain market, position and accounting")
   }
   ensure.object({
     value: record.position,
     name: "initialLegacyPositions[].position",
-    errMsg: "Recovery Seller initialLegacyPositions must contain market, position and accounting records",
+    errMsg: "LPR initial legacy-position records must contain market, position and accounting",
   })
   ensure.object({
     value: record.accounting,
     name: "initialLegacyPositions[].accounting",
-    errMsg: "Recovery Seller initialLegacyPositions must contain market, position and accounting records",
+    errMsg: "LPR initial legacy-position records must contain market, position and accounting",
   })
   assertLegacyPositionAmounts(record.position)
   const accounting = normalizeLegacyAccountingFillIdentity(record.accounting)
@@ -164,7 +164,7 @@ export function createLegacyPositionMap(records) {
   for (const record of records) {
     const normalizedRecord = assertLegacyPositionRecord(record)
     if (positions.has(record.market.id)) {
-      throw new TypeError(`Legacy Position Reducer legacy Position already exists for market ${record.market.id}`)
+      throw new TypeError(`LPR legacy position already exists for market ${record.market.id}`)
     }
     positions.set(record.market.id, Object.freeze({
       market: normalizedRecord.market,
@@ -179,13 +179,13 @@ export function initializeLegacyPositionsTransition({ state, records } = {}) {
   ensure.array({
     value: records,
     name: "records",
-    errMsg: "Recovery Seller legacy Position initialization requires a records array",
+    errMsg: "LPR legacy-position initialization requires a records array",
   })
   const nextLegacyPositions = new Map(state.legacyPositions)
   for (const record of records) {
     const normalizedRecord = assertLegacyPositionRecord(record)
     if (nextLegacyPositions.has(record.market.id)) {
-      throw new TypeError(`Legacy Position Reducer legacy Position already exists for market ${record.market.id}`)
+      throw new TypeError(`LPR legacy position already exists for market ${record.market.id}`)
     }
     nextLegacyPositions.set(record.market.id, Object.freeze({
       market: normalizedRecord.market,
@@ -203,11 +203,11 @@ export function getLegacyPositionRecord({ state, marketId }) {
   ensure.nonEmptyString({
     value: marketId,
     name: "marketId",
-    errMsg: "Recovery Seller legacy Position lookup requires marketId",
+    errMsg: "LPR legacy-position lookup requires marketId",
   })
   const record = state.legacyPositions.get(marketId)
   if (!record) {
-    throw new TypeError(`Recovery Seller legacy Position is not configured for market ${marketId}`)
+    throw new TypeError(`LPR legacy position is not configured for market ${marketId}`)
   }
   return record
 }
@@ -238,7 +238,7 @@ export function createAdditionalTrackedQuoteCashFlow({ legacyPositions }) {
 
 export function createAdditionalTrackedBaseQuantity({ state, balances, portfolio }) {
   if (portfolio !== state.portfolio) {
-    throw new Error("Recovery Seller Spot allocation requires the current shared Portfolio snapshot")
+    throw new Error("LPR Spot allocation requires the current shared Portfolio snapshot")
   }
   return calculateVerifiedLegacySpotAllocation({
     balances,
