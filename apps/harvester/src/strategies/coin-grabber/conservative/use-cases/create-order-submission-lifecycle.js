@@ -234,6 +234,44 @@ function removeDeferredPendingOrder({ state, order, registered } = {}) {
   state.registry = removal.registry
 }
 
+function isDurableSubmissionIntentDeferral(reason) {
+  return reason === "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED" ||
+    reason === "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN"
+}
+
+async function persistDeferredSubmissionEvidence({ eventPublisher, publicationResult } = {}) {
+  if (publicationResult.publicationError) {
+    return publicationResult.publicationError
+  }
+  if (!publicationResult.publication) {
+    return undefined
+  }
+  return persistSubmissionEvidence({
+    eventPublisher,
+    publication: publicationResult.publication,
+  })
+}
+
+function resolveDeferredSubmissionIntentError({ reason, error, errors } = {}) {
+  if (!isDurableSubmissionIntentDeferral(reason)) {
+    return undefined
+  }
+  return error ?? errors?.[0] ??
+    new Error("Durable order-submission intent was not confirmed")
+}
+
+async function pauseDeferredSubmission({ pause, order, reason, explanation, error } = {}) {
+  if (!error) {
+    return
+  }
+  await pause({
+    symbol: order.market.symbol,
+    reason: reason ?? "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED",
+    explanation,
+    error,
+  })
+}
+
 function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) {
   return async ({ order, registered, purpose, reason, explanation, errors, error } = {}) => {
     const recoverySell = order.side === "SELL" && purpose === "RECOVERY_SELL"
@@ -248,34 +286,20 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
         explanation,
       })
       : {}
-    removeDeferredPendingOrder({
-      state,
-      order,
-      registered,
-    })
+    removeDeferredPendingOrder({ state, order, registered })
     state.deferredEvaluations.add(order.market.symbol)
-    const persistenceError = publicationResult.publicationError ??
-      (publicationResult.publication
-        ? await persistSubmissionEvidence({
-          eventPublisher,
-          publication: publicationResult.publication,
-        })
-        : undefined)
-    const intentError = [
-      "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
-      "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN",
-    ].includes(reason)
-      ? error ?? errors?.[0] ?? new Error("Durable order-submission intent was not confirmed")
-      : undefined
-    const pauseError = intentError ?? persistenceError
-    if (pauseError) {
-      await pause({
-        symbol: order.market.symbol,
-        reason: reason ?? "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED",
-        explanation,
-        error: pauseError,
-      })
-    }
+    const persistenceError = await persistDeferredSubmissionEvidence({
+      eventPublisher,
+      publicationResult,
+    })
+    const intentError = resolveDeferredSubmissionIntentError({ reason, error, errors })
+    await pauseDeferredSubmission({
+      pause,
+      order,
+      reason,
+      explanation,
+      error: intentError ?? persistenceError,
+    })
     if (persistenceError) {
       throw persistenceError
     }
