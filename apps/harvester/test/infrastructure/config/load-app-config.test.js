@@ -9,11 +9,19 @@ import { createHarvesterStrategyConfigValidators } from "../../../src/shared/boo
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 const loadConfig = (options = {}) => {
-  if (options === null) return loadAppConfig(options)
-  if (typeof options === "string" || options instanceof URL) {
-    return loadAppConfig({ source: options, strategyConfigValidators })
+  if (options === null) {
+    return loadAppConfig(options)
   }
-  return loadAppConfig({ ...options, strategyConfigValidators })
+  if (typeof options === "string" || options instanceof URL) {
+    return loadAppConfig({
+      source: options,
+      strategyConfigValidators,
+    })
+  }
+  return loadAppConfig({
+    ...options,
+    strategyConfigValidators,
+  })
 }
 
 function createValidConfig() {

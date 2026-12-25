@@ -15,6 +15,7 @@ import {
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { normalizeStrategyId } from "../domain/strategy-ids.js"
 import { failureResult, withFailure } from "../../use-cases/recovery-failure.js"
+import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapOrderCancellationRequestedData } from "../../application/events/lifecycle-event-dtos.js"
 
 function recoverySellFailure({
@@ -1047,6 +1048,17 @@ async function reconcileActiveRecoverySellFills({ context,
   })
 }
 
+function createUnknownRecoverySellStatusError({ currentOrder, symbol }) {
+  return new RecoverySellCancellationError({
+    message: "Canonical Recovery SELL did not resolve to an active or reconciled terminal state",
+    code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_STATUS,
+    symbol,
+    order: currentOrder,
+    stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+    operation: "resolveRecoverySellOrderBeforeCancellation",
+  })
+}
+
 async function processRecoverySellReconciliation({ context,
   order,
   symbol,
@@ -1094,14 +1106,7 @@ async function processRecoverySellReconciliation({ context,
       context,
       order: currentOrder,
       symbol,
-      error: new RecoverySellCancellationError({
-      message: "Canonical Recovery SELL did not resolve to an active or reconciled terminal state",
-      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_STATUS,
-      symbol,
-      order: currentOrder,
-      stage: "RECOVERY_SELL_UNKNOWN_STATUS",
-      operation: "resolveRecoverySellOrderBeforeCancellation",
-    }),
+      error: createUnknownRecoverySellStatusError({ currentOrder, symbol }),
     })
   }
   return reconcileActiveRecoverySellFills({

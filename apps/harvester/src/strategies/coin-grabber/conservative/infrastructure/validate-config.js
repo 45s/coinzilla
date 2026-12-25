@@ -42,74 +42,56 @@ function validateStrategySettings(strategy) {
   }
 }
 
+function validateStrategyPair({ symbol, pair, path }) {
+  const pairPath = `${path}.${symbol}`
+  if (!symbol.trim()) {
+    fail({ path, expectation: "non-empty pair symbols" })
+  }
+  requireRecord({ value: pair, path: pairPath })
+  requireBoolean({ value: pair.enabled, path: `${pairPath}.enabled` })
+  if (!TRADING_ENVIRONMENT_SET.has(pair.tradingEnvironment)) {
+    fail({ path: `${pairPath}.tradingEnvironment`, expectation: "testnet, live, or both" })
+  }
+  requireBoolean({
+    value: pair.enableVolatilityProtection,
+    path: `${pairPath}.enableVolatilityProtection`,
+  })
+  if (
+    pair.externalOrdersPolicy !== undefined &&
+    !Object.values(EXTERNAL_ORDERS_POLICIES).includes(pair.externalOrdersPolicy)
+  ) {
+    fail({
+      path: `${pairPath}.externalOrdersPolicy`,
+      expectation: Object.values(EXTERNAL_ORDERS_POLICIES).join(" or "),
+    })
+  }
+  requireNumber({ value: pair.investment, path: `${pairPath}.investment`, min: 0, exclusiveMin: true })
+  requireNumber({ value: pair.orderQuantity, path: `${pairPath}.orderQuantity`, min: 0, exclusiveMin: true })
+  requireNumber({ value: pair.keepQuantity, path: `${pairPath}.keepQuantity`, min: 0 })
+  requireNumber({ value: pair.minProfit, path: `${pairPath}.minProfit`, min: 0.01 })
+  requireNumber({
+    value: pair.priceStepPercent,
+    path: `${pairPath}.priceStepPercent`,
+    min: 0,
+    exclusiveMin: true,
+    max: 100,
+    exclusiveMax: true,
+  })
+  requirePrecision({ value: pair.pricePrecision, path: `${pairPath}.pricePrecision` })
+  requirePrecision({ value: pair.quantityPrecision, path: `${pairPath}.quantityPrecision` })
+  requireNumber({ value: pair.makerPercent, path: `${pairPath}.makerPercent`, min: 0, max: 100, exclusiveMax: true })
+  requireNumber({ value: pair.takerPercent, path: `${pairPath}.takerPercent`, min: 0, max: 100, exclusiveMax: true })
+}
+
 function validateStrategyPairs(strategy) {
   const path = "strategies.CG_coinGrabber.pairs"
-  requireRecord({ value: strategy.pairs,
-    path })
+  requireRecord({ value: strategy.pairs, path })
   const pairs = Object.entries(strategy.pairs)
   if (pairs.length === 0) {
-    fail({ path,
-      expectation: "at least one pair" })
+    fail({ path, expectation: "at least one pair" })
   }
   for (const [symbol, pair] of pairs) {
-    const pairPath = `${path}.${symbol}`
-    if (!symbol.trim()) {
-      fail({ path,
-        expectation: "non-empty pair symbols" })
-    }
-    requireRecord({ value: pair,
-      path: pairPath })
-    requireBoolean({ value: pair.enabled,
-      path: `${pairPath}.enabled` })
-    if (!TRADING_ENVIRONMENT_SET.has(pair.tradingEnvironment)) {
-      fail({ path: `${pairPath}.tradingEnvironment`,
-        expectation: "testnet, live, or both" })
-    }
-    requireBoolean({ value: pair.enableVolatilityProtection,
-      path: `${pairPath}.enableVolatilityProtection` })
-    if (pair.externalOrdersPolicy !== undefined &&
-        !Object.values(EXTERNAL_ORDERS_POLICIES).includes(pair.externalOrdersPolicy)) {
-      fail({
-        path: `${pairPath}.externalOrdersPolicy`,
-        expectation: Object.values(EXTERNAL_ORDERS_POLICIES).join(" or "),
-      })
-    }
-    requireNumber({ value: pair.investment,
-      path: `${pairPath}.investment`,
-      min: 0,
-      exclusiveMin: true })
-    requireNumber({ value: pair.orderQuantity,
-      path: `${pairPath}.orderQuantity`,
-      min: 0,
-      exclusiveMin: true })
-    requireNumber({ value: pair.keepQuantity,
-      path: `${pairPath}.keepQuantity`,
-      min: 0 })
-    requireNumber({ value: pair.minProfit,
-      path: `${pairPath}.minProfit`,
-      min: 0.01 })
-    requireNumber({
-      value: pair.priceStepPercent,
-      path: `${pairPath}.priceStepPercent`,
-      min: 0,
-      exclusiveMin: true,
-      max: 100,
-      exclusiveMax: true,
-    })
-    requirePrecision({ value: pair.pricePrecision,
-      path: `${pairPath}.pricePrecision` })
-    requirePrecision({ value: pair.quantityPrecision,
-      path: `${pairPath}.quantityPrecision` })
-    requireNumber({ value: pair.makerPercent,
-      path: `${pairPath}.makerPercent`,
-      min: 0,
-      max: 100,
-      exclusiveMax: true })
-    requireNumber({ value: pair.takerPercent,
-      path: `${pairPath}.takerPercent`,
-      min: 0,
-      max: 100,
-      exclusiveMax: true })
+    validateStrategyPair({ symbol, pair, path })
   }
 }
 
