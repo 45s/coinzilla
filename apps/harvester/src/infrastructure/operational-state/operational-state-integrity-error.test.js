@@ -30,17 +30,27 @@ test("creates cause-free integrity errors and validates their diagnostic contrac
   assert.equal(error.cause, undefined, "Cause-free Operational State errors must not fabricate an underlying cause.")
   assert.deepEqual(error.context, {}, "Operational State errors without context must expose an empty safe context.")
   assert.throws(
-    () => new OperationalStateIntegrityError({ code: "", message: "invalid" }),
+    () => new OperationalStateIntegrityError({
+      code: "",
+      message: "invalid",
+    }),
     /non-empty/,
     "Operational State integrity errors must reject an empty stable error code.",
   )
   assert.throws(
-    () => new OperationalStateIntegrityError({ code: "CODE", message: "" }),
+    () => new OperationalStateIntegrityError({
+      code: "CODE",
+      message: "",
+    }),
     /non-empty/,
     "Operational State integrity errors must reject an empty diagnostic message.",
   )
   assert.throws(
-    () => new OperationalStateIntegrityError({ code: "CODE", message: "invalid", context: [] }),
+    () => new OperationalStateIntegrityError({
+      code: "CODE",
+      message: "invalid",
+      context: [],
+    }),
     /context must be an object/,
     "Operational State integrity errors must reject non-object diagnostic context.",
   )
