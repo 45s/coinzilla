@@ -4,10 +4,10 @@ const IDENTIFIER_MAX_LENGTH = 256
 
 function requireOrderIdentity({ order, ownership } = {}) {
   if (ownership.clientOrderId !== undefined && ownership.clientOrderId !== order?.clientOrderId) {
-    throw new TypeError("Submission ownership clientOrderId must match its canonical order")
+    throw new TypeError(`Submission ownership clientOrderId mismatch: expected ${order?.clientOrderId ?? "missing"} from the canonical order; received ${ownership.clientOrderId}.`)
   }
   if (ownership.brokerOrderId !== undefined && ownership.brokerOrderId !== order?.brokerOrderId) {
-    throw new TypeError("Submission ownership brokerOrderId must match its canonical order")
+    throw new TypeError(`Submission ownership brokerOrderId mismatch: expected ${order?.brokerOrderId ?? "missing"} from the canonical order; received ${ownership.brokerOrderId}.`)
   }
 }
 
@@ -16,7 +16,7 @@ function requireOwnership({ purpose, ownership }) {
     throw new TypeError("Strategy submission requires explicit strategy and Position ownership")
   }
   if (ownership.purpose !== purpose) {
-    throw new TypeError("Submission ownership strategy and purpose must match the canonical intent")
+    throw new TypeError(`Submission ownership purpose mismatch: expected ${purpose}; received ${ownership.purpose ?? "missing"}.`)
   }
   for (const field of ["clientOrderId", "brokerOrderId"]) {
     if (ownership[field] !== undefined &&
@@ -54,7 +54,7 @@ export function createStrategySubmissionOwnershipValidator({ validatorsByStrateg
     })
     const strategyId = normalizeStrategyId({
       strategyId: ownership.strategyId,
-      errorMessage: "Submission ownership requires a supported strategy identity",
+      errorMessage: `Submission ownership strategyId ${ownership.strategyId ?? "missing"} is not a supported canonical strategy identity`,
     })
     const validator = validators[strategyId]
     if (typeof validator !== "function") {
