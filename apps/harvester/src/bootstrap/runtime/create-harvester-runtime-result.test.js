@@ -150,6 +150,7 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   const historyReader = runtime.getBrokerHistoryReader()
   assert.deepEqual(historyReader.getCanonicalOrderHistory(), ["orders"], "Order-history reads must delegate to the broker port")
   assert.deepEqual(historyReader.getCanonicalOrder(), ["order"], "Canonical order lookup must be exposed to Ledger history synchronization")
+  assert.deepEqual(historyReader.getOpenOrders(), ["open-order"], "Supported current open-order snapshots must be exposed to Ledger synchronization")
   assert.deepEqual(historyReader.getFills(), ["fills"], "Fill-history reads must delegate to the broker port")
   assert.deepEqual(runtime.getVolatilityData({ symbol: "BTCUSDT" }), { symbol: "BTCUSDT" }, "Volatility reads must delegate to candle history")
   assert.equal(runtime.stop(), "stopped", "Runtime stop must preserve the composed shutdown function")
