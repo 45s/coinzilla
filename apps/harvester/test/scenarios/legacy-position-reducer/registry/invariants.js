@@ -1,4 +1,5 @@
-export const RS_INVARIANT_IDS = Object.freeze([
+// Historical RS_* coverage values are stable scenario identifiers, not strategy identities.
+export const LPR_INVARIANT_IDS = Object.freeze([
   "RS_STABLE_OWNERSHIP",
   "RS_NO_SYNTHETIC_INVENTORY",
   "RS_CUSTODY_CONSERVATION",
