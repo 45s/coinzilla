@@ -37,6 +37,7 @@ import { recordProcessStarted } from "../../../../src/use-cases/record-process-s
 import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterOperationalStateProjectors } from "../../../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
@@ -59,6 +60,7 @@ const MARKET = new Market({
 })
 const NOW = 1_800_000_000_000
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
 const MIN_PROFIT = "0.05"
 const PAIR_CONFIG = Object.freeze({
   enabled: true,
@@ -1079,6 +1081,7 @@ async function calculateCompletionProjection({ store, buyFill, sellFill }) {
   const projected = projectHarvesterOperationalState({
     records: restartedRecords,
     validateStrategySubmissionOwnership,
+    strategyProjectors,
   })
   if (projected?.ok !== true) {
     throw projected?.errors?.[0] ?? new Error("Fresh production projection rejected the ADA recovery facts")
