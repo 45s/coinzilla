@@ -706,6 +706,53 @@ test("rechecks the shutdown gate after durable intent and before broker placemen
   assert.ok(calls.indexOf("durable-outcome:REJECTED") < calls.indexOf("deferred:CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE"), "Expected condition (calls.indexOf(\"durable-outcome:REJECTED\") < calls.indexOf(\"deferr) to be true in \"rechecks the shutdown gate after durable intent and before broker placement\".")
 })
 
+test("routes deterministic submission-intent validation failures to the validation handler without deferring or placing", async () => {
+  let brokerCalls = 0
+  const validationFailures = []
+  const deferred = []
+  let pendingOrder
+  const validationError = Object.assign(
+    new TypeError("Submission ownership does not match the producing strategy"),
+    {
+      code: "SUBMISSION_INTENT_VALIDATION_FAILED",
+      failureClass: "VALIDATION",
+    },
+  )
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async ({ order }) => {
+        brokerCalls += 1
+        return { ok: true, data: makeAcknowledgement(order) }
+      },
+    },
+    onDurableSubmissionIntent: async () => ({
+      ok: false,
+      errors: [validationError],
+    }),
+    onDurableSubmissionOutcome: async () => assert.fail("a validation failure must not write a submission outcome"),
+    onPendingOrder: async ({ order }) => { pendingOrder = order },
+    onOrderValidationFailure: async (input) => validationFailures.push(input),
+    onSubmissionDeferred: async (input) => deferred.push(input),
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async () => assert.fail("a validation failure must not be classified as a broker outcome"),
+  })
+
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(brokerCalls, 0)
+  assert.equal(validationFailures.length, 1)
+  assert.equal(validationFailures[0].error.code, "SUBMISSION_INTENT_VALIDATION_FAILED")
+  assert.equal(validationFailures[0].order.clientOrderId, pendingOrder.clientOrderId)
+  assert.equal(deferred.length, 0, "Deterministic validation failures must not enter the transient deferral path.")
+})
+
 test("does not call the broker and removes PENDING registration when durable order-intent acknowledgement fails", async () => {
   let brokerCalls = 0
   const deferredRegistrations = []

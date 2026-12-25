@@ -131,6 +131,8 @@ data: { durable: false } }) },
   })
 
   assert.equal(result.ok, false, "A non-durable append response must never authorize broker submission.")
+  assert.equal(result.errors[0].code, "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED")
+  assert.equal(result.errors[0].failureClass, "PERSISTENCE")
   assert.match(result.errors[0].message, /durable|commit/i)
 })
 
@@ -152,6 +154,10 @@ data: { durable: true } } } }
 
   assert.equal(invalidOrder.ok, false, "Only a canonical pending order may become a durable submission intent.")
   assert.equal(invalidPurpose.ok, false, "Only a declared strategy purpose or null may be persisted.")
+  assert.equal(invalidOrder.errors[0].code, "SUBMISSION_INTENT_VALIDATION_FAILED")
+  assert.equal(invalidOrder.errors[0].failureClass, "VALIDATION")
+  assert.equal(invalidPurpose.errors[0].code, "SUBMISSION_INTENT_VALIDATION_FAILED")
+  assert.equal(invalidPurpose.errors[0].failureClass, "VALIDATION")
   assert.equal(appendCalls, 0, "Invalid order intent data must be rejected before durable storage is touched.")
 })
 
@@ -378,4 +384,22 @@ test("persists a Recovery Seller recovery SELL intent with its independent Posit
   assert.equal(result.data.record.data.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(result.data.record.data.positionId, ownership.positionId)
   assert.equal(result.data.record.data.cycleId, ownership.cycleId)
+})
+
+
+test("classifies a thrown append error as a durable persistence failure", async () => {
+  const result = await recordIntent({
+    operationalStateStore: {
+      append: async () => {
+        throw new Error("journal write failed")
+      },
+    },
+    order,
+    purpose: null,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED")
+  assert.equal(result.errors[0].failureClass, "PERSISTENCE")
+  assert.match(result.errors[0].message, /journal write failed/)
 })
