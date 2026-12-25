@@ -830,7 +830,7 @@ function createRuntimeLifecycleBuyOrder({ market, baseAsset, quoteAsset } = {}) 
 function createRuntimeLifecycleBuyOwnership({ buyOrder } = {}) {
   return createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-cycle-1",
@@ -944,7 +944,7 @@ function createRuntimeLifecycleSellOrder({ action, market, baseAsset, quoteAsset
 function createRuntimeLifecycleSellOwnership({ action, order } = {}) {
   return createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: action.positionId,
       purpose: action.purpose,
       cycleId: action.cycleId,
@@ -1103,7 +1103,7 @@ test("composes a filled recovery BUY into one reserved mixed SELL and blocks a d
   assert.equal(submitted.data.submitted, true)
   assert.equal(fixture.metrics.submittedAction.side, "SELL")
   assert.equal(fixture.metrics.submittedAction.purpose, "RECOVERY_SELL")
-  assert.equal(fixture.metrics.submittedAction.strategyId, StrategyId.RECOVERY_SELLER)
+  assert.equal(fixture.metrics.submittedAction.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(fixture.metrics.submittedAction.positionId, "rs-position-1")
   assert.equal(fixture.metrics.submittedAction.cycleId, "rs-cycle-1")
   assert.equal(fixture.metrics.submittedAction.price, "12.3")
@@ -1159,7 +1159,7 @@ test("restores the current SELL's remaining legacy reservation before evaluating
       side: "SELL",
       status: "OPEN",
       ownership: {
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         positionId: "rs-position-1",
         cycleId: "rs-cycle-1",
       },
@@ -1211,7 +1211,7 @@ test("fails closed when an active SELL preview cannot resolve its durable reserv
       side: "SELL",
       status: "OPEN",
       ownership: {
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         positionId: "rs-position-1",
         cycleId: "rs-cycle-1",
       },
