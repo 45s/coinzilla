@@ -3,35 +3,35 @@ import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS } from "../../scena
 
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
-    family: "RS-RUNTIME",
+    family: "LPR-RUNTIME",
     name: "Production Legacy Position Reducer keeps account admission blocked when SELL outcome and STOP persistence both fail",
     priority: "P0",
-    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+    authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
     layer: "APPLICATION",
     configFields: [],
     covers: {
       rules: [
-        "RS_UNKNOWN_OUTCOME_NO_RETRY",
-        "RS_ACCOUNT_BASE_RESERVATION",
-        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
-        "RS_STOP_BLOCKS_NEW_BUY_SPENDING",
+        "LPR_UNKNOWN_OUTCOME_NO_RETRY",
+        "LPR_ACCOUNT_BASE_RESERVATION",
+        "LPR_SELL_ONE_LIFECYCLE_PER_CYCLE",
+        "LPR_STOP_BLOCKS_NEW_BUY_SPENDING",
       ],
       decisions: [
-        "RS_ORDER_LIFECYCLE",
-        "RS_STOP_GATE",
+        "LPR_ORDER_LIFECYCLE",
+        "LPR_STOP_GATE",
       ],
       states: [
         "SELL_SUBMITTED",
         "UNRESOLVED",
       ],
       transitions: [
-        "RS_SELL_SUBMITTED_TO_UNRESOLVED",
+        "LPR_SELL_SUBMITTED_TO_UNRESOLVED",
       ],
       invariants: [
-        "RS_ONE_SELL_PER_CYCLE",
-        "RS_RESERVATION_CONSERVATION",
-        "RS_STOP_INVESTMENT_ONLY",
-        "RS_STABLE_OWNERSHIP",
+        "LPR_ONE_SELL_PER_CYCLE",
+        "LPR_RESERVATION_CONSERVATION",
+        "LPR_STOP_INVESTMENT_ONLY",
+        "LPR_STABLE_OWNERSHIP",
       ],
     },
     given: {
