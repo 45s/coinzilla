@@ -1937,7 +1937,11 @@ function createRuntimeScenarioSubmissionIntentBusinessFacts({
   hasSubmissionIntent,
 } = {}) {
   const stopReason = output.buyAdmissionBlockReason ?? ""
-  const submissionTraceReasons = (output.submissionTrace ?? []).map(({ reason }) => reason ?? "")
+  const submissionTraceReasons = (output.submissionTrace ?? []).flatMap(({ reason, explanation, error }) => [
+    reason,
+    explanation,
+    error?.message,
+  ].filter((value) => typeof value === "string"))
   const includesPersistenceFailureDetail = stopReason.includes("Simulated SELL submission-intent persistence failure") ||
     submissionTraceReasons.some((reason) => reason.includes("Simulated SELL submission-intent persistence failure"))
   const includesValidationFailureDetail = stopReason.includes("must not contain an LPR cycleId") ||
