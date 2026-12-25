@@ -41,7 +41,7 @@ test("uses the canonical LPR error-code registry while preserving stable persist
   assert.equal(
     LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
     "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED",
-    "Historical persisted error values remain stable without exposing a Recovery Seller strategy API.",
+    "Historical persisted error values remain stable without exposing a legacy strategy API.",
   )
 })
 
