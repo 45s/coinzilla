@@ -9,6 +9,7 @@ import { restoreHarvesterJournalState } from "../shared/application/restore-harv
 import { auditRecoveredAccountState } from "./audit-recovered-account-state.js"
 import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { isLegacyPositionReducerOrder } from "../strategies/legacy-position-reducer/index.js"
 
 const market = new Market({
   venue: "binance",
@@ -577,6 +578,7 @@ function createEthAccountSnapshot({ ethAsset }) {
 }
 const recoveryProjection = (options = {}) => projectHarvesterJournalRecovery({
   validateStrategySubmissionOwnership,
+  isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
   records: createRecoveryProjectionRecords({
     includeCommissionBaseline: true,
     ...options,
@@ -748,7 +750,7 @@ test("replays terminal Legacy Position Reducer BUY fills and includes their inve
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.balancesChecked, 2)
-  assert.equal(result.data.strategyPositionsChecked, 1)
+  assert.equal(result.data.strategyPositionsChecked, 2, "The account-wide audit must include both the Conservative and LPR Positions.")
 })
 
 test("keeps Legacy Position Reducer SELL fill replay deferred without mixed-sell allocation evidence", () => {
@@ -865,7 +867,7 @@ test("accepts balances and reservations that exactly match replayed strategy own
 
   assert.equal(result.ok, true)
   assert.equal(result.data.balancesChecked, 2)
-  assert.equal(result.data.strategyPositionsChecked, 0)
+  assert.equal(result.data.strategyPositionsChecked, 1, "The account-wide audit must count the existing strategy-owned Position even when other balances are unchanged.")
   assert.equal(result.data.openOrdersChecked, 0)
   assert.equal(result.data.reservationsChecked, 0)
 })

@@ -115,6 +115,50 @@ test("projects verified durable order facts into a candidate recovery projection
   assert.equal(result.data.sessions[0].uncleanTradingShutdown, true, "An unclosed trading-capable session must remain classified as unclean.")
 })
 
+test("projects generic execution fills without requiring a strategy-specific projector", () => {
+  const fill = record(7, "EXECUTION_FILL_APPLIED", {
+    fillId: "binance:BTCUSDT:trade-generic-1",
+    tradeId: "trade-generic-1",
+    brokerOrderId: "broker-order-1",
+    clientOrderId: "harvester-client-1",
+    symbol: "BTCUSDT",
+    side: "BUY",
+    price: "100",
+    quantity: "0.1",
+    quoteQuantity: "10",
+    liquidityRole: "MAKER",
+    commissionStatus: "COMPLETE",
+    commissions: [],
+  }, "execution-fill:generic-1")
+  const result = projectHarvesterOperationalState({
+    records: [
+      record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
+      baseline(),
+      started(),
+      ...preflightFacts(),
+      ...orderFacts(),
+      fill,
+    ],
+    validateStrategySubmissionOwnership,
+  })
+
+  assert.equal(
+    result.ok,
+    true,
+    "Generic durable execution fills must remain projectable even when no strategy-specific projector claims the fill.",
+  )
+  assert.equal(
+    result.data.fills.length,
+    1,
+    "The generic Operational State projection must preserve the execution fill for canonical recovery replay.",
+  )
+  assert.equal(
+    result.data.fills[0].fillId,
+    "binance:BTCUSDT:trade-generic-1",
+    "The generic projection must retain the exact durable fill identity.",
+  )
+})
+
 test("does not replay process-lifetime operator pauses into a Operational State Store records restart candidate", () => {
   const multiMarketBaseline = record(1, "CONFIGURATION_BASELINE", {
     schemaVersion: 1,
