@@ -226,3 +226,6 @@ export const legacyPositionReducerGraphBuyLifecycle006Scenario = defineScenario(
       ],
   },
 })
+
+// Compatibility export for historical scenario references; the canonical strategy is LPR.
+export const recoverySellerGraphBuyLifecycle006Scenario = legacyPositionReducerGraphBuyLifecycle006Scenario
