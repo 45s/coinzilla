@@ -24,6 +24,6 @@ export const scenario = makeBuyCase({
     },
     rules: ["RS_BUY_ACTUAL_QUOTE_COST"],
     invariants: ["RS_FINANCIAL_CONSERVATION"],
-      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-009-a-buy-quote-asset-commission-increases-actual-qu/execution.test.js",
+      caseTestFile: "apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting/rs-002-009-a-buy-quote-asset-commission-increases-actual-qu/execution.test.js",
     caseTestTitle: "RS-002-009 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })
