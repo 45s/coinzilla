@@ -11,6 +11,7 @@ import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
+import { ConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./errors/conservative-order-submission-lifecycle-error.js"
 
 const baseAsset = new Asset({
   id: "ada",
@@ -715,3 +716,17 @@ nodeTest("fails closed when submission failure evidence publication throws", asy
     clientOrderId: order.clientOrderId,
   }), undefined)
 })
+
+
+nodeTest("exposes owner-specific structured failures for Conservative submission lifecycle invariants", () => {
+  const error = new ConservativeOrderSubmissionLifecycleError({
+    code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.REJECTED_PENDING_ORDER_RELEASE_FAILED,
+    message: "Conservative rejected submission could not release its pending order registration.",
+    context: { clientOrderId: "client-1" },
+  })
+
+  assert.equal(error.name, "ConservativeOrderSubmissionLifecycleError")
+  assert.equal(error.code, "HARVESTER_CONSERVATIVE_REJECTED_PENDING_ORDER_RELEASE_FAILED")
+  assert.equal(error.context.clientOrderId, "client-1")
+  assert.equal(error instanceof TypeError, false)
+});
