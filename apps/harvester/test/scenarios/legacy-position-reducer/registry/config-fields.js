@@ -1,4 +1,5 @@
-export const RS_CONFIG_FIELD_IDS = Object.freeze([
+// Historical RS_* coverage values are stable scenario identifiers, not strategy identities.
+export const LPR_CONFIG_FIELD_IDS = Object.freeze([
   "RS_STRATEGY.enabled",
   "RS_STRATEGY.pairs",
   "RS_PAIR.enabled",
