@@ -104,7 +104,7 @@ function createLegacyPositionReducerDependencies({
   }
 }
 
-nodeTest("maps historical Recovery Seller runtime dependencies only at the compatibility boundary", async () => {
+nodeTest("maps historical LPR runtime dependency aliases only at the compatibility boundary", async () => {
   const calls = []
   const loggerCalls = []
   const pairs = { ADAUSDT: { enabled: true } }
