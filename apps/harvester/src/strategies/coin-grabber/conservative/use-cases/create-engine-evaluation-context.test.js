@@ -266,9 +266,11 @@ nodeTest("fails closed when shared bootstrap does not inject the public strategy
   )
 })
 
-function createLegacyPositionReducerRecoveryOwnership() {
+function createLegacyPositionReducerRecoveryOwnership({
+  strategyId = StrategyId.LEGACY_POSITION_REDUCER,
+} = {}) {
   return {
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    strategyId,
     positionId: "lpr-position-1",
     cycleId: "lpr-cycle-1",
   }
@@ -322,8 +324,13 @@ function createLegacyPositionReducerRecoveryContext({ state, calls } = {}) {
   }
 }
 
-function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {}) {
-  const ownership = createLegacyPositionReducerRecoveryOwnership()
+function createLegacyPositionReducerRecoveryCancellationFixture({
+  status,
+  strategyId,
+} = {}) {
+  const ownership = createLegacyPositionReducerRecoveryOwnership({
+    strategyId,
+  })
   const order = createLegacyPositionReducerRecoveryOrder({ status })
   const state = {
     registry: createLegacyPositionReducerRecoveryRegistry({
@@ -435,4 +442,89 @@ nodeTest("marks a Conservative PENDING recovery SELL for replacement", async () 
   assert.equal(result.ok, true)
   assert.equal(result.data.deferred, true)
   assert.equal(state.replacementIntents.has("ADAUSDT"), true)
+})
+
+
+nodeTest("uses the default Conservative ownership scope for a pending recovery SELL", async () => {
+  const { context, state } =
+    createLegacyPositionReducerRecoveryCancellationFixture({
+      status: "PENDING",
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+  })
+
+  assert.equal(result.ok, true, "A pending Conservative-owned recovery SELL must remain a successful deferred reconciliation.")
+  assert.equal(result.data.deferred, true, "A pending acknowledgement must defer cancellation rather than mutate the order.")
+  assert.equal(
+    state.replacementIntents.has("ADAUSDT"),
+    true,
+    "The Conservative adapter must retain its replacement intent while the broker acknowledgement is pending.",
+  )
+})
+
+nodeTest("does not complete an LPR recovery SELL when the default Conservative ownership scope is requested", async () => {
+  const { context, state } =
+    createLegacyPositionReducerRecoveryCancellationFixture({
+      status: "PENDING",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+  })
+
+  assert.equal(result.ok, true, "A Recovery SELL outside the default Conservative scope must be ignored safely.")
+  assert.equal(result.data.canceled, 0, "The default Conservative cancellation adapter must not select an LPR-owned order.")
+  assert.equal(
+    state.replacementIntents,
+    undefined,
+    "An LPR-owned pending SELL must not create a Conservative replacement intent.",
+  )
+})
+
+nodeTest("completes a Conservative FILLED recovery SELL through the Conservative-owned completion adapter", async () => {
+  const { context, order, state } =
+    createLegacyPositionReducerRecoveryCancellationFixture({
+      status: "FILLED",
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+  const completedEvents = []
+  let completionInput
+  context.dependencies.completeRecoveryCycle = async (input) => {
+    completionInput = input
+    return {
+      ok: true,
+      data: {
+        eligible: true,
+        freeQuantity: "0",
+        realizedNetProfit: "1",
+      },
+    }
+  }
+  context.dependencies.eventPublisher = {
+    publish: (event) => completedEvents.push(event),
+  }
+  context.assertReconciledSellExecution = () => ({ ok: true })
+  context.pairs.ADAUSDT.keepQuantity = "0"
+  context.pairs.ADAUSDT.minProfit = "0"
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+
+  assert.equal(result.ok, true, "A fully reconciled Conservative recovery SELL must complete through its owning adapter.")
+  assert.equal(completionInput.sellOrder, order, "The Conservative completion use case must receive the exact FILLED order.")
+  assert.equal(completedEvents.length, 1, "A completed Conservative recovery cycle must publish one completion event.")
+  assert.equal(
+    state.trailingBuy.get("ADAUSDT"),
+    true,
+    "A completed Conservative recovery cycle must restore the trailing-BUY lifecycle state.",
+  )
 })

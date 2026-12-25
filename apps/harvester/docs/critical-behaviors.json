@@ -490,6 +490,36 @@
           "path": "src/bootstrap/start-harvester.test.js",
           "name": "production LPR runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "returns the original lifecycle publication failure without attempting a durable flush",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "returns skipped when no lifecycle publisher is configured",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "fails closed when a published trading intent has no durable Journal flush capability",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "propagates an explicitly failed durable Journal flush result",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "fails closed when the durable Journal flush completes without a durability acknowledgement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "preserves thrown durable Journal flush failures",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1393,6 +1423,21 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.test.js",
           "name": "Conservative strategy owns partial BUY waiting lifecycle",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "uses the default Conservative ownership scope for a pending recovery SELL",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "does not complete an LPR recovery SELL when the default Conservative ownership scope is requested",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
+          "name": "completes a Conservative FILLED recovery SELL through the Conservative-owned completion adapter",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",

@@ -235,3 +235,162 @@ nodeTest("publishes complete recovery-cycle facts with continue and blocked outc
   assert.equal(events[0].data.outcome, "CONTINUE_SELL_THROUGH")
   assert.equal(events[1].data.outcome, "BLOCKED")
 })
+
+
+nodeTest("returns the original lifecycle publication failure without attempting a durable flush", async () => {
+  const publicationError = new Error("lifecycle event publication failed")
+  let flushCalls = 0
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => ({
+        ok: false,
+        errors: [publicationError],
+      }),
+      flushWrites: async () => {
+        flushCalls += 1
+        return {
+          ok: true,
+          durable: true,
+        }
+      },
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "A rejected lifecycle publication must remain a failed durable-intent result.")
+  assert.equal(result.errors[0], publicationError, "The original publication error must be preserved.")
+  assert.equal(flushCalls, 0, "A failed publication must never be followed by a durable flush.")
+})
+
+nodeTest("returns skipped when no lifecycle publisher is configured", async () => {
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {},
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
+  })
+
+  assert.equal(result.ok, true, "An unavailable optional lifecycle observer must not fail the business workflow.")
+  assert.equal(result.data.skipped, true, "The missing observer must be represented as an explicit skipped result.")
+})
+
+nodeTest("fails closed when a published trading intent has no durable Journal flush capability", async () => {
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => undefined,
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "A published trading intent without durable flush support must fail closed.")
+  assert.match(
+    result.errors[0].message,
+    /write-only durable Journal flush capability/,
+    "The failure must identify the missing write-only durable Journal flush capability.",
+  )
+})
+
+nodeTest("propagates an explicitly failed durable Journal flush result", async () => {
+  const flushError = new Error("durable Journal flush failed")
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => undefined,
+      flushWrites: async () => ({
+        ok: false,
+        errors: [flushError],
+      }),
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "An explicitly failed Journal flush must remain a failed intent result.")
+  assert.equal(result.errors[0], flushError, "The original durable flush error must be preserved.")
+})
+
+nodeTest("fails closed when the durable Journal flush completes without a durability acknowledgement", async () => {
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => undefined,
+      flushWrites: async () => ({
+        ok: true,
+        durable: false,
+      }),
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "A successful but non-durable flush must not authorize a trading intent.")
+  assert.match(
+    result.errors[0].message,
+    /not durably journaled/,
+    "The failure must explain that the intent was not durably journaled.",
+  )
+})
+
+nodeTest("preserves thrown durable Journal flush failures", async () => {
+  const flushError = new Error("Journal flush transport failed")
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => undefined,
+      flushWrites: async () => {
+        throw flushError
+      },
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "A thrown durable flush failure must be converted into a failed intent result.")
+  assert.equal(result.errors[0], flushError, "The thrown flush error must remain the original cause.")
+})
