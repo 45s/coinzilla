@@ -464,8 +464,10 @@ test("classifies a TypeError returned by the durable store as persistence failur
   assert.equal(result.ok, false)
   assert.equal(result.errors[0].code, "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED")
   assert.equal(result.errors[0].failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].name, "OrderSubmissionIntentFailureError")
   assert.equal(result.errors[0].retrySafe, false)
   assert.equal(result.errors[0].cause, storageError,
     "The persistence failure must preserve the original adapter error as its cause.")
   assert.equal(result.errors[0].context.failureClass, "PERSISTENCE")
+  assert.equal(result.errors[0].outcomeUnknown, false)
 })
