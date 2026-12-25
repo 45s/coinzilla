@@ -12,7 +12,7 @@ export const scenario = defineScenario({
   covers: {
     rules: [
       "LPR_STABLE_OWNERSHIP",
-      "LPR_UNKNOWN_OUTCOME_NO_RETRY",
+      "LPR_STRATEGY_OWNERSHIP_ISOLATION",
       "LPR_STOP_BLOCKS_NEW_BUY_SPENDING",
     ],
     decisions: [
