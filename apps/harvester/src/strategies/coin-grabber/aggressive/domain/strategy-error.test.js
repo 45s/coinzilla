@@ -31,17 +31,27 @@ test("creates cause-free Aggressive errors and rejects invalid diagnostic data",
   assert.equal(error.cause, undefined, "Cause-free Aggressive errors must not fabricate an underlying cause.")
   assert.deepEqual(error.context, {}, "Aggressive errors without context must expose an empty safe context.")
   assert.throws(
-    () => new AggressiveStrategyError({ code: "INVALID", message: "invalid" }),
+    () => new AggressiveStrategyError({
+      code: "INVALID",
+      message: "invalid",
+    }),
     /one of/,
     "Aggressive strategy errors must reject codes outside the owned error-code catalogue.",
   )
   assert.throws(
-    () => new AggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE, message: "" }),
+    () => new AggressiveStrategyError({
+      code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE,
+      message: "",
+    }),
     /non-empty/,
     "Aggressive strategy errors must reject an empty diagnostic message.",
   )
   assert.throws(
-    () => new AggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE, message: "invalid", context: [] }),
+    () => new AggressiveStrategyError({
+      code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE,
+      message: "invalid",
+      context: [],
+    }),
     /context must be an object/,
     "Aggressive strategy errors must reject non-object diagnostic context.",
   )
