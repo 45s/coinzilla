@@ -242,6 +242,7 @@ function logAggressiveStrategyEvaluation({
     symbol,
     marketId,
     action: decision?.action ?? null,
+    reason: decision?.reason ?? "REASON: Aggressive evaluation returned no decision explanation.",
     blockers: decision?.blockers ?? [],
     gridMode: evaluationInput.gridState?.mode ?? null,
     gridStateComplete: evaluationInput.gridState?.reservationStateComplete === true,
