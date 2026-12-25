@@ -693,9 +693,6 @@ function handleTradingOperationalFact({ record,
   if (!TRADING_FACT_TYPES.has(record.factType) && !strategyFactSupported) {
     throw new Error(`Unsupported Operational State Store projection type: ${record.factType}`)
   }
-  if (record.factType === "ORDER_SUBMISSION_INTENT") {
-    state.orderIntents.set(record.data.clientOrderId, record.data)
-  }
   if (record.factType === "ORDER_SUBMISSION_OUTCOME") {
     projectSubmissionOutcomeFact({ record,
       state })
@@ -709,6 +706,9 @@ function handleTradingOperationalFact({ record,
     state,
     strategyProjectors,
   })
+  if (record.factType === "ORDER_SUBMISSION_INTENT" && !handledByStrategy) {
+    state.orderIntents.set(record.data.clientOrderId, record.data)
+  }
   if (record.factType === "EXECUTION_FILL_APPLIED" && !handledByStrategy) {
     throw new Error(`Execution fill has no registered strategy projection owner: ${record.data.clientOrderId ?? record.data.fillId}`)
   }

@@ -24,6 +24,7 @@
       "test/architecture/layer-dependency-direction.test.js",
       "test/architecture/ledger-ownership.test.js",
       "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.test.js",
+      "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.test.js",
       "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
       "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
       "src/strategies/coin-grabber/aggressive/use-cases/create-latest-transition-evaluator.test.js",

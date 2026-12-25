@@ -1765,7 +1765,8 @@
         "src/use-cases/initialize-operational-state-store.js",
         "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
-        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js"
+        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
+        "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1918,6 +1919,11 @@
           "path": "src/use-cases/initialize-operational-state-store.test.js",
           "name": "does not claim successful initialization when the store refuses to overwrite an existing ledger",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.test.js",
+          "name": "projects Aggressive grid execution fills under the Aggressive bounded context",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -10708,6 +10714,15 @@
     },
     {
       "path": "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

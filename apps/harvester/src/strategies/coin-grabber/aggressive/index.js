@@ -17,3 +17,4 @@ export {
 export { validateAggressiveSubmissionOwnership } from "./domain/submission-ownership.js"
 export { createAggressiveOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"
 export { validateAggressiveConfiguration } from "./infrastructure/validate-config.js"
+export { createAggressiveOperationalStateProjector } from "./infrastructure/project-operational-state.js"
