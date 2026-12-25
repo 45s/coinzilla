@@ -893,6 +893,10 @@ function createScenarioExpected() {
     completionFactDustQuantity: "0.1",
     independentProfitMeetsMinProfit: true,
     completionFactContainsBothFills: true,
+    recoverySellStrategyId: StrategyId.COIN_GRABBER,
+    recoverySellPurpose: "RECOVERY_SELL",
+    recoverySellHasPositionOwnership: true,
+    recoverySellHasLprCycleId: false,
   }
 }
 
@@ -1001,6 +1005,9 @@ function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, c
 function createScenarioActual({ runtime, records, projectedCycles, independentNetProfit, simulatedStoreVerified }) {
   const completionFacts = records.filter((record) => record.factType === "RECOVERY_CYCLE_COMPLETED")
   const fillFacts = records.filter((record) => record.factType === "EXECUTION_FILL_APPLIED")
+  const sellIntent = records.find((record) =>
+    record.factType === "ORDER_SUBMISSION_INTENT" && record.data?.order?.side === "SELL")
+  const sellOwnership = sellIntent?.data?.ownership
   const position = runtime.workflow.getPortfolio().getPosition({
     marketId: MARKET.id,
     strategyId: StrategyId.COIN_GRABBER,
@@ -1008,6 +1015,10 @@ function createScenarioActual({ runtime, records, projectedCycles, independentNe
   return {
     buySubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "BUY").length,
     sellSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "SELL").length,
+    recoverySellStrategyId: sellOwnership?.strategyId ?? null,
+    recoverySellPurpose: sellIntent?.data?.purpose ?? null,
+    recoverySellHasPositionOwnership: typeof sellOwnership?.positionId === "string" && sellOwnership.positionId.length > 0,
+    recoverySellHasLprCycleId: sellOwnership?.cycleId !== undefined,
     simulatedCommittedFillFactCount: fillFacts.length,
     simulatedCommittedCompletionFactCount: completionFacts.length,
     projectedCompletedCycleCountFromFreshProjection: projectedCycles.length,
