@@ -220,6 +220,37 @@ function publishDeferredOrderEvidence({ eventPublisher, order, purpose, register
   }
 }
 
+function getRecoverySellDeferralPublicationError({ publication } = {}) {
+  if (publication?.ok === true) {
+    return undefined
+  }
+  return publication?.errors?.[0] ?? new Error("REASON: Recovery SELL deferral evidence publication failed.")
+}
+
+function getRecoverySellDeferralFlushError({ flushed } = {}) {
+  if (flushed?.ok === true && flushed?.durable === true) {
+    return undefined
+  }
+  return flushed?.errors?.[0] ?? new Error("REASON: Recovery SELL deferral evidence was not durably journaled.")
+}
+
+async function persistRecoverySellDeferralEvidence({ eventPublisher, publication } = {}) {
+  const publicationError = getRecoverySellDeferralPublicationError({ publication })
+  if (publicationError) {
+    return publicationError
+  }
+  if (typeof eventPublisher?.flushWrites !== "function") {
+    return new TypeError("REASON: Recovery SELL deferral evidence requires a write-only durable Journal flush capability.")
+  }
+  try {
+    return getRecoverySellDeferralFlushError({
+      flushed: await eventPublisher.flushWrites(),
+    })
+  } catch (error) {
+    return error
+  }
+}
+
 function removeDeferredPendingOrder({ state, order, registered } = {}) {
   if (!registered) {
     return
@@ -260,8 +291,8 @@ async function pauseDeferredSubmission({ pause, order, reason, explanation, erro
 function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) {
   return async ({ order, registered, purpose, reason, explanation, errors, error } = {}) => {
     const recoverySell = order.side === "SELL" && purpose === "RECOVERY_SELL"
-    if (registered || recoverySell) {
-      publishDeferredOrderEvidence({
+    const publicationResult = registered || recoverySell
+      ? publishDeferredOrderEvidence({
         eventPublisher,
         order,
         purpose,
@@ -270,13 +301,20 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
         recoverySell,
         explanation,
       })
-    }
+      : {}
     removeDeferredPendingOrder({
       state,
       order,
       registered,
     })
     state.deferredEvaluations.add(order.market.symbol)
+    const persistenceError = publicationResult.publicationError ??
+      (recoverySell
+        ? await persistRecoverySellDeferralEvidence({
+          eventPublisher,
+          publication: publicationResult.publication,
+        })
+        : undefined)
     const intentError = resolveDeferredSubmissionIntentError({
       reason,
       error,
@@ -285,10 +323,17 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
     await pauseDeferredSubmission({
       pause,
       order,
-      reason,
+      reason: intentError
+        ? reason
+        : persistenceError
+          ? "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED"
+          : reason,
       explanation,
-      error: intentError,
+      error: intentError ?? persistenceError,
     })
+    if (persistenceError) {
+      throw persistenceError
+    }
   }
 }
 
