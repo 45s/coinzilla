@@ -22,8 +22,8 @@ test("RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical produ
   assert.equal(result.output.businessState.submissionIntentRetryCount, 0)
   assert.equal(result.output.businessState.brokerSubmissionCallCount, 0)
   assert.equal(result.output.businessState.reservationRetained, false)
-  assert.match(result.output.businessState.buyAdmissionBlockReason, /^REASON: /)
-  assert.match(result.output.buyAdmissionBlockReason, /must not contain an LPR cycleId/)
+  assert.match(result.output.output.buyAdmissionBlockReason, /^REASON: /)
+  assert.match(result.output.output.buyAdmissionBlockReason, /must not contain an LPR cycleId/)
   assert.deepEqual(
     result.output.expected,
     scenario.then,
