@@ -1,3 +1,4 @@
+export { AggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "./domain/strategy-error.js"
 export { createPortfolioCapabilities } from "./use-cases/create-portfolio-capabilities.js"
 export { createAggressiveLatestTransitionEvaluator as createLatestTransitionEvaluator } from "./use-cases/create-latest-transition-evaluator.js"
 export { createAggressiveShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
