@@ -200,12 +200,13 @@ async function persistRecoverySellDeferralEvidence({ eventPublisher, publication
   }
 }
 
-function publishDeferredOrderEvidence({ eventPublisher, order, purpose, registered, reason, recoverySell } = {}) {
+function publishDeferredOrderEvidence({ eventPublisher, order, purpose, registered, reason, recoverySell, explanation } = {}) {
   try {
     const publication = publishSubmissionDeferral({
       eventPublisher,
       order,
       reason: reason ?? "SUBMISSION_NOT_ALLOWED",
+      explanation,
       ...(recoverySell
         ? {
           purpose,
@@ -234,7 +235,7 @@ function removeDeferredPendingOrder({ state, order, registered } = {}) {
 }
 
 function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) {
-  return async ({ order, registered, purpose, reason, errors, error } = {}) => {
+  return async ({ order, registered, purpose, reason, explanation, errors, error } = {}) => {
     const recoverySell = order.side === "SELL" && purpose === "RECOVERY_SELL"
     const publicationResult = registered || recoverySell
       ? publishDeferredOrderEvidence({
@@ -244,6 +245,7 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
         registered,
         reason,
         recoverySell,
+        explanation,
       })
       : {}
     removeDeferredPendingOrder({
@@ -259,16 +261,18 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
           publication: publicationResult.publication,
         })
         : undefined)
-    const intentError = reason === "ORDER_INTENT_NOT_DURABLE"
-      ? error ?? errors?.[0] ?? new Error("Durable order-submission intent was not committed")
+    const intentError = [
+      "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
+      "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN",
+    ].includes(reason)
+      ? error ?? errors?.[0] ?? new Error("Durable order-submission intent was not confirmed")
       : undefined
     const pauseError = intentError ?? persistenceError
     if (pauseError) {
       await pause({
         symbol: order.market.symbol,
-        reason: intentError
-          ? "ORDER_INTENT_NOT_DURABLE"
-          : "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED",
+        reason: reason ?? "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED",
+        explanation,
         error: pauseError,
       })
     }
