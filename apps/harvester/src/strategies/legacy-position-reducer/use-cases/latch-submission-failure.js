@@ -45,7 +45,10 @@ function createStopWorkflowUnavailableError({ order, error, reason, outcome } = 
     stage: "LPR_SELL_SUBMISSION_FAILURE_STOP",
     operation: "latchLegacyPositionReducerSubmissionFailure",
     context: {
-      reason: resolveSubmissionFailureReason({ reason, outcome }),
+      reason: resolveSubmissionFailureReason({
+        reason,
+        outcome,
+      }),
       clientOrderId: order?.clientOrderId ?? null,
     },
     cause: error,
