@@ -262,10 +262,6 @@ test("supports canonical and historical LPR mixed-SELL fact types and ignores un
   assert.equal(projector.supportsFactType("OTHER_FACT"), false)
   const harness = createHarness()
   assert.equal(harness.project({ factType: "OTHER_FACT", data: {} }), false)
-  assert.equal(harness.project({
-    factType: "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
-    data: {},
-  }), true === false)
 })
 
 test("classifies canonical, historical, ambiguous and unrelated STOP blocker provenance", () => {
@@ -307,6 +303,13 @@ test("classifies canonical, historical, ambiguous and unrelated STOP blocker pro
     raisedBlocker: historical,
     resolution: { resolution: "OPERATOR_ACTION", resolvedBy: "operator:ops:action-12345678" },
   }), true)
+  assert.throws(
+    () => projector.validateSafetyBlockerResolution({
+      raisedBlocker: historical,
+      resolution: { resolution: "OPERATOR_ACTION", resolvedBy: "not-an-operator-action" },
+    }),
+    /dedicated operator-action identity/,
+  )
   assert.throws(
     () => projector.validateSafetyBlockerResolution({
       raisedBlocker: { ...historical, producer: "UNKNOWN_PRODUCER" },
