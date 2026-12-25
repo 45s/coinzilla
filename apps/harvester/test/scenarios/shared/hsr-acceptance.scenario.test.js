@@ -156,6 +156,25 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
   }
 }
 
+test("HSR explicitly selects every required LPR, Conservative and Aggressive production scenario", () => {
+  const scenarios = getExecutableScenarios({
+    strategyRegistrations: getScenarioRunnerStrategyRegistrations(),
+  })
+  const selectedIds = new Set(scenarios.map(({ scenario }) => scenario.id))
+  const requiredIds = [
+    "RS-005-016",
+    "RS-007-001",
+    "CON-SELL-002",
+    "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001",
+    "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
+    "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001",
+  ]
+
+  for (const scenarioId of requiredIds) {
+    assert.ok(selectedIds.has(scenarioId), `HSR must execute required production scenario ${scenarioId}.`)
+  }
+})
+
 test("HSR executes every eligible canonical production-runtime scenario and verifies its expected outcome", async () => {
   const host = createHsrHost()
   const strategyRegistrations = getScenarioRunnerStrategyRegistrations()
