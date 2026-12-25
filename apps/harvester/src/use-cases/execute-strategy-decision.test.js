@@ -289,6 +289,7 @@ test("returns a structured submission deferral reason and details without regist
     canSubmit: () => ({
       allowed: false,
       reason: "POST_ONLY_WOULD_CROSS",
+      explanation: "REASON: BUY submission blocked because the limit price would cross the best ask; the post-only predicate is true.",
       details: deferralDetails,
     }),
     onPendingOrder: async () => {
@@ -337,6 +338,7 @@ bookTimestamp: 456 }
       return {
         allowed: false,
         reason: "MARKET_BOOK_STALE",
+        explanation: "REASON: SELL submission blocked because the market book timestamp failed the configured freshness predicate.",
         details: deferralDetails,
       }
     },
@@ -398,6 +400,7 @@ price: "0.101" }),
       return {
         allowed: false,
         reason: "VOLATILITY_PROTECTION_ACTIVE",
+        explanation: "REASON: Recovery SELL preflight was blocked because volatility protection is active for this market.",
         details: deferralDetails,
       }
     },
@@ -434,7 +437,11 @@ test("cleans up PENDING when the final submission gate returns an invalid struct
     canSubmit: () => {
       readinessChecks += 1
       if (readinessChecks === 1) {return { allowed: true }}
-      return { allowed: false }
+      return {
+        allowed: false,
+        reason: "MARKET_PRICE_STALE",
+        explanation: "REASON: BUY submission blocked because the current market price failed the configured freshness predicate.",
+      }
     },
     onPendingOrder: async ({ order }) => pendingClientOrderIds.add(order.clientOrderId),
     onSubmissionDeferred: async ({ order, registered }) => {
@@ -487,6 +494,7 @@ data: makeAcknowledgement(order) }
       return {
         allowed: false,
         reason: "MARKET_BOOK_STALE",
+        explanation: "REASON: The second order action was deferred because the market book timestamp failed the configured freshness predicate.",
         details: deferredDetails,
       }
     },
@@ -509,33 +517,17 @@ marketMetadata })
 
 
 const SUBMISSION_GATE_DEFERRALS = [
-    { reason: "MARKET_PAUSED",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "OPERATOR_MARKET_PAUSED",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "UNOWNED_OPEN_ORDERS_PRESENT",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "TRADING_DISABLED",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_PRICE_UNAVAILABLE",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_PRICE_STALE",
-details: { symbol: "DOGEUSDT",
-priceTimestamp: 10 } },
-    { reason: "VOLATILITY_DATA_UNAVAILABLE",
-details: { symbol: "DOGEUSDT",
-protectionMode: "PROTECTED" } },
-    { reason: "VOLATILITY_PROTECTION_ACTIVE",
-details: { symbol: "DOGEUSDT",
-volatilityRatio: "2" } },
-    { reason: "MARKET_BOOK_UNAVAILABLE",
-details: { symbol: "DOGEUSDT" } },
-    { reason: "MARKET_BOOK_STALE",
-details: { symbol: "DOGEUSDT",
-bookTimestamp: 20 } },
-    { reason: "POST_ONLY_WOULD_CROSS",
-details: { symbol: "DOGEUSDT",
-bestAskPrice: "0.101" } },
+    { reason: "MARKET_PAUSED", explanation: "REASON: BUY submission blocked because the market safety pause is active.", details: { symbol: "DOGEUSDT" } },
+    { reason: "OPERATOR_MARKET_PAUSED", explanation: "REASON: BUY submission blocked because the operator paused this market.", details: { symbol: "DOGEUSDT" } },
+    { reason: "UNOWNED_OPEN_ORDERS_PRESENT", explanation: "REASON: Submission blocked because open orders cannot be safely attributed to this strategy.", details: { symbol: "DOGEUSDT" } },
+    { reason: "TRADING_DISABLED", explanation: "REASON: BUY submission blocked because trading is disabled for this market.", details: { symbol: "DOGEUSDT" } },
+    { reason: "MARKET_PRICE_UNAVAILABLE", explanation: "REASON: BUY submission blocked because no current market price is available.", details: { symbol: "DOGEUSDT" } },
+    { reason: "MARKET_PRICE_STALE", explanation: "REASON: BUY submission blocked because the market price timestamp failed the freshness predicate.", details: { symbol: "DOGEUSDT", priceTimestamp: 10 } },
+    { reason: "VOLATILITY_DATA_UNAVAILABLE", explanation: "REASON: BUY submission blocked because volatility protection data is not ready.", details: { symbol: "DOGEUSDT", protectionMode: "PROTECTED" } },
+    { reason: "VOLATILITY_PROTECTION_ACTIVE", explanation: "REASON: BUY submission blocked because volatility protection is active and the configured protection threshold is met.", details: { symbol: "DOGEUSDT", volatilityRatio: "2" } },
+    { reason: "MARKET_BOOK_UNAVAILABLE", explanation: "REASON: Post-only BUY submission blocked because no market book is available to verify price safety.", details: { symbol: "DOGEUSDT" } },
+    { reason: "MARKET_BOOK_STALE", explanation: "REASON: Post-only BUY submission blocked because the market book timestamp failed the freshness predicate.", details: { symbol: "DOGEUSDT", bookTimestamp: 20 } },
+    { reason: "POST_ONLY_WOULD_CROSS", explanation: "REASON: Post-only BUY submission blocked because its limit price would cross the best ask.", details: { symbol: "DOGEUSDT", bestAskPrice: "0.101" } },
 ]
 
 test("preserves every stable submission-gate reason and its details without broker I/O", async () => {
@@ -555,6 +547,7 @@ test("preserves every stable submission-gate reason and its details without brok
       },
       canSubmit: () => ({ allowed: false,
 reason: deferral.reason,
+explanation: deferral.explanation,
 details: deferral.details }),
       onPendingOrder: async () => {
         pendingRegistrations += 1
@@ -574,8 +567,10 @@ details: deferral.details }),
     assert.equal(result.ok, true, `${deferral.reason  } must be a successful, explicitly classified deferral.`)
     assert.equal(result.data.deferred, true, `${deferral.reason  } must mark the strategy intent as deferred.`)
     assert.equal(result.data.reason, deferral.reason, `${deferral.reason  } must survive unchanged in the result.`)
+    assert.equal(result.data.explanation, deferral.explanation, `${deferral.reason  } must preserve its human-readable REASON.`)
     assert.deepEqual(result.data.details, deferral.details, `${deferral.reason  } must preserve its safe diagnostic details.`)
     assert.equal(deferredContext.reason, deferral.reason, `${deferral.reason  } must reach the lifecycle callback.`)
+    assert.equal(deferredContext.explanation, deferral.explanation, `${deferral.reason  } must reach the lifecycle callback with its human-readable REASON.`)
     assert.deepEqual(deferredContext.details, deferral.details, `${deferral.reason  } must reach the lifecycle callback with its details.`)
     assert.equal(deferredContext.registered, false, `${deferral.reason  } must not claim PENDING registration before the first gate passes.`)
     assert.equal(pendingRegistrations, 0, `${deferral.reason  } must not register a local PENDING order.`)
@@ -669,6 +664,7 @@ test("rechecks the shutdown gate after durable intent and before broker placemen
         : {
           allowed: false,
           reason: "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE",
+          explanation: "REASON: Conservative BUY submission blocked because the shutdown BUY-admission gate is active.",
         }
     },
     onPendingOrder: async () => calls.push("pending"),
