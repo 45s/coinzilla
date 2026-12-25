@@ -21,6 +21,9 @@ function getSubmissionFailureDetail({ error } = {}) {
 
 function createSubmissionFailureExplanation({ reason, outcome, detail } = {}) {
   const failureReason = reason ?? outcome ?? "UNRESOLVED"
+  if (failureReason === "SELL_INTENT_VALIDATION_FAILED") {
+    return `REASON: LPR SELL submission was rejected by deterministic ownership validation before durable intent, cycle reservation, or broker placement. Account STOP is latched to block BUY admission until the ownership defect is corrected. Failure: ${detail}`
+  }
   if (failureReason === "SELL_INTENT_PERSISTENCE_FAILED") {
     return `REASON: LPR SELL intent persistence failed before the sole-SELL reservation was created; broker placement was not attempted. Account STOP is required to block BUY admission until storage is reconciled. Failure: ${detail}`
   }
