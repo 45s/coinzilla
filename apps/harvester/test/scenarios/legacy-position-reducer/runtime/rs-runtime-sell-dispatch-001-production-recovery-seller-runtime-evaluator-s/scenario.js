@@ -3,36 +3,36 @@ import { RUNTIME_FIXTURE, RUNTIME_SELL_SUBMISSION_INPUT, RUNTIME_SCENARIO_READIN
 
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-DISPATCH-001",
-    family: "RS-RUNTIME",
+    family: "LPR-RUNTIME",
     name: "Production Legacy Position Reducer runtime evaluator submits one authorized recovery SELL",
     priority: "P0",
-    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+    authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
     layer: "APPLICATION",
     configFields: [],
     covers: {
       rules: [
-        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
-        "RS_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET",
-        "RS_PROFIT_RECOVERY_MINIMUM",
-        "RS_PROFIT_LEGACY_NON_NEGATIVE",
-        "RS_PROFIT_COMBINED_MINIMUM",
-        "RS_STRATEGY_OWNERSHIP_ISOLATION",
+        "LPR_SELL_ONE_LIFECYCLE_PER_CYCLE",
+        "LPR_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET",
+        "LPR_PROFIT_RECOVERY_MINIMUM",
+        "LPR_PROFIT_LEGACY_NON_NEGATIVE",
+        "LPR_PROFIT_COMBINED_MINIMUM",
+        "LPR_STRATEGY_OWNERSHIP_ISOLATION",
       ],
       decisions: [
-        "RS_SELL_ELIGIBILITY",
-        "RS_SELL_PLAN",
+        "LPR_SELL_ELIGIBILITY",
+        "LPR_SELL_PLAN",
       ],
       states: [
         "ACCUMULATING",
         "SELL_SUBMITTED",
       ],
       transitions: [
-        "RS_ACCUMULATING_TO_SELL_SUBMITTED",
+        "LPR_ACCUMULATING_TO_SELL_SUBMITTED",
       ],
       invariants: [
-        "RS_STABLE_OWNERSHIP",
-        "RS_ONE_SELL_PER_CYCLE",
-        "RS_RESERVATION_CONSERVATION",
+        "LPR_STABLE_OWNERSHIP",
+        "LPR_ONE_SELL_PER_CYCLE",
+        "LPR_RESERVATION_CONSERVATION",
       ],
     },
     given: {
