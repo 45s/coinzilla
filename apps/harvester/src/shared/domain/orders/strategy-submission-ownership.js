@@ -45,7 +45,10 @@ function requireOrderIdentity({ order, ownership } = {}) {
   }
 }
 
-function requireOwnership({ purpose, ownership }) {
+function requireOwnership({
+      purpose,
+      ownership,
+    }) {
   if (ownership === null || typeof ownership !== "object" || Array.isArray(ownership)) {
     throw ownershipError({
       code: "HARVESTER_SUBMISSION_OWNERSHIP_REQUIRED",
@@ -97,7 +100,10 @@ export function createStrategySubmissionOwnershipValidator({ validatorsByStrateg
       return undefined
     }
     requireOwnership({ purpose, ownership })
-    requireOrderIdentity({ order, ownership })
+    requireOrderIdentity({
+      order,
+      ownership,
+    })
     let strategyId
     try {
       strategyId = normalizeStrategyId({
