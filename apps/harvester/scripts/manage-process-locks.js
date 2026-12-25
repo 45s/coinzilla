@@ -71,58 +71,64 @@ function createBlockedRecord(filename, owner, reason) {
   }
 }
 
-async function inspectLock({
-  filename,
-  lockDirectory,
-  hostname,
-  removeStale,
-  isProcessAlive,
-  reclaimStaleLock,
-}) {
-  const lockPath = path.join(lockDirectory, filename)
+async function inspectLockOwner({ filename, lockPath, hostname }) {
   let owner
   try {
     owner = await readLockOwner(lockPath)
   } catch (error) {
-    return createBlockedRecord(filename, undefined, error.message)
+    return {
+      owner: null,
+      blocked: createBlockedRecord(filename, undefined, error.message),
+    }
   }
-
   if (owner.hostname.toLowerCase() !== hostname.toLowerCase()) {
-    return createBlockedRecord(filename, owner, "foreign host")
+    return {
+      owner: null,
+      blocked: createBlockedRecord(filename, owner, "foreign host"),
+    }
   }
+  return {
+    owner,
+    blocked: null,
+  }
+}
 
-  const alive = isProcessAlive({
+function createActiveLockRecord({ filename, owner }) {
+  return {
+    file: filename,
     pid: owner.pid,
-    expectedStartedAt: owner.startedAt,
-  })
-  if (alive) {
-    return {
-      file: filename,
-      pid: owner.pid,
-      host: owner.hostname,
-      startedAt: owner.startedAt,
-      status: "ACTIVE_OR_UNKNOWN",
-    }
+    host: owner.hostname,
+    startedAt: owner.startedAt,
+    status: "ACTIVE_OR_UNKNOWN",
   }
+}
 
-  if (!removeStale) {
-    return {
-      file: filename,
-      pid: owner.pid,
-      host: owner.hostname,
-      startedAt: owner.startedAt,
-      status: "STALE_CANDIDATE",
-      action: "rerun with --remove-stale",
-    }
+function createStaleCandidateRecord({ filename, owner }) {
+  return {
+    file: filename,
+    pid: owner.pid,
+    host: owner.hostname,
+    startedAt: owner.startedAt,
+    status: "STALE_CANDIDATE",
+    action: "rerun with --remove-stale",
   }
+}
 
+async function removeStaleLock({
+  filename,
+  lockPath,
+  hostname,
+  owner,
+  isProcessAlive,
+  reclaimStaleLock,
+}) {
   try {
     const removed = await reclaimStaleLock({
       lockPath,
       hostname,
       existingOwner: owner,
       attempt: 0,
-      checkProcessAlive: isHarvesterProcessAlive,
+      checkProcessAlive: isProcessAlive,
     })
     return {
       file: filename,
@@ -140,6 +146,51 @@ async function inspectLock({
       reason: error.message,
     }
   }
+}
+
+async function inspectLock({
+  filename,
+  lockDirectory,
+  hostname,
+  removeStale,
+  isProcessAlive,
+  reclaimStaleLock,
+}) {
+  const lockPath = path.join(lockDirectory, filename)
+  const inspected = await inspectLockOwner({
+    filename,
+    lockPath,
+    hostname,
+  })
+  if (inspected.blocked) {
+    return inspected.blocked
+  }
+
+  const { owner } = inspected
+  const alive = isProcessAlive({
+    pid: owner.pid,
+    expectedStartedAt: owner.startedAt,
+  })
+  if (alive) {
+    return createActiveLockRecord({
+      filename,
+      owner,
+    })
+  }
+  if (!removeStale) {
+    return createStaleCandidateRecord({
+      filename,
+      owner,
+    })
+  }
+  return removeStaleLock({
+    filename,
+    lockPath,
+    hostname,
+    owner,
+    isProcessAlive,
+    reclaimStaleLock,
+  })
 }
 
 async function readLockDirectory(lockDirectory, writeOutput, writeError) {
