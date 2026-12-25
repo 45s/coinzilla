@@ -128,7 +128,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/expired-after-partial-fill/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/expired-after-partial-fill/execution.test.js",
     title: "RS-RUNTIME-GRAPH-008 proves rs buy expires after a partial fill through the production Harvester runtime",
   },
   status: "PARTIAL",
