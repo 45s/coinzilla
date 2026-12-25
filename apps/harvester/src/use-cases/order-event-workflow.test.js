@@ -2502,8 +2502,8 @@ test("refreshes account custody again when the stale SELL cancellation path is a
 
   assert.equal(result.ok, true)
   assert.deepEqual(refreshes, [
-    "RECOVERY_SELLER_BUY_FILL",
-    "RECOVERY_SELLER_SELL_RECONCILED",
+    "LPR_BUY_FILL",
+    "LPR_SELL_RECONCILED",
   ])
   assert.equal(result.data.accountSnapshotRefreshed, true)
   assert.equal(result.data.reevaluate, true)
