@@ -158,7 +158,10 @@ function isStaleLockOwner({ existingOwner, hostname, checkProcessAlive }) {
   const validPid = Number.isSafeInteger(existingOwner?.pid) && existingOwner.pid > 0
   const validToken = typeof existingOwner?.token === "string" && existingOwner.token.trim() !== ""
   const validStartTime = typeof existingOwner?.startedAt === "string" && existingOwner.startedAt.trim() !== ""
-  return sameHost && validPid && validToken && validStartTime && checkProcessAlive({ pid: existingOwner.pid, expectedStartedAt: existingOwner.startedAt }) === false
+  return sameHost && validPid && validToken && validStartTime && checkProcessAlive({
+    pid: existingOwner.pid,
+    expectedStartedAt: existingOwner.startedAt,
+  }) === false
 }
 
 async function readCurrentLockOwner({ lockPath }) {
