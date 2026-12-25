@@ -1,136 +1,108 @@
-import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
+import {
+  ORDER_SUBMISSION_PURPOSES,
+  validateStrategySubmissionOwnership,
+} from "../shared/domain/orders/strategy-submission-ownership.js"
 
-
-function validateCanonicalMarketIdentity({ market }) {
-  const requiredMarketValues = [
-    market?.id,
-    market?.venue,
-    market?.symbol,
-    market?.baseAsset?.id,
-    market?.quoteAsset?.id,
-  ]
-  if (requiredMarketValues.some((value) => typeof value !== "string" || !value.trim())) {
-    throw new TypeError("Order-submission intent requires complete canonical market and asset identities")
+function validateSubmissionIntent({ order, purpose, ownership } = {}) {
+  if (!order || typeof order !== "object" || Array.isArray(order)) {
+    throw new TypeError("Order submission intent requires a canonical order.")
   }
-}
-
-function validateSubmissionOrderFields({ order }) {
-  if ((order.side !== "BUY" && order.side !== "SELL") ||
-      (order.type !== "LIMIT" && order.type !== "LIMIT_MAKER")) {
-    throw new TypeError("Order-submission intent has an unsupported side or order type")
+  if (purpose !== null && !ORDER_SUBMISSION_PURPOSES.includes(purpose)) {
+    throw new TypeError("Order submission intent requires a declared strategy purpose or null.")
   }
-  const price = order.limitPrice?.amount
-  const quantity = order.originalQuantity?.amount
-  if (typeof price !== "string" || typeof quantity !== "string") {
-    throw new TypeError("Order-submission intent requires exact decimal price and quantity strings")
-  }
+  validateStrategySubmissionOwnership({ order, purpose, ownership })
   return {
-    price,
-    quantity,
-  }
-}
-
-function resolveSubmissionOwnership({ order, purpose, ownership, validateStrategySubmissionOwnership } = {}) {
-  if (purpose !== null && (typeof purpose !== "string" || !purpose.trim())) {
-    throw new TypeError("Order-submission intent purpose must be null or a non-empty strategy purpose")
-  }
-  if (typeof validateStrategySubmissionOwnership !== "function") {
-    if (purpose !== null || ownership !== undefined) {
-      throw new TypeError("Strategy-owned order submission requires the composed strategy ownership validator")
-    }
-    return undefined
-  }
-  return validateStrategySubmissionOwnership({
     order,
     purpose,
     ownership,
-  })
-}
-
-function validateSubmissionIntent({ operationalStateStore, order, purpose, ownership, validateStrategySubmissionOwnership }) {
-  if (typeof operationalStateStore?.append !== "function") {
-    throw new TypeError("recordOrderSubmissionIntent requires a Operational State Store append capability")
-  }
-  if (!(order instanceof CanonicalOrder)) {
-    throw new TypeError("recordOrderSubmissionIntent requires a canonical order")
-  }
-  if (order.status !== "PENDING" || order.brokerOrderId != null) {
-    throw new TypeError("Order-submission intent must identify a PENDING order without broker acknowledgement")
-  }
-  const normalizedOwnership = resolveSubmissionOwnership({
-    order,
-    purpose,
-    ownership,
-    validateStrategySubmissionOwnership,
-  })
-  const { market } = order
-  for (const field of ["providerInstanceId", "providerType", "accountId"]) {
-    if (typeof order[field] !== "string" || !order[field].trim()) {
-      throw new TypeError(`Order-submission intent requires immutable ${field} provenance`)
-    }
-  }
-  validateCanonicalMarketIdentity({ market })
-  const { price, quantity } = validateSubmissionOrderFields({ order })
-  return {
-    market,
-    clientOrderId: order.clientOrderId,
-    price,
-    quantity,
-    ownership: normalizedOwnership,
   }
 }
 
-/**
- * Persist the immutable canonical order intent before the broker placement side effect.
- *
- * @param {object} options
- * @param {object} options.operationalStateStore - Initialized ADR-0001 Operational State Store append capability.
- * @param {CanonicalOrder} options.order - Validated PENDING canonical order.
- * @param {string|null} options.purpose - Explicit application strategy purpose.
- * @param {object} [options.ownership] - Exact originating strategy and Position ownership; LPR also requires a cycle.
- * @param {Function} [options.validateStrategySubmissionOwnership] - Composed strategy-neutral ownership validation capability.
- * @returns {Promise<object>} Durable append result; success requires durable === true.
- */
-export async function recordOrderSubmissionIntent(options = {}) {
+function createClassifiedSubmissionIntentError(error, {
+  code,
+  failureClass,
+  retrySafe = false,
+  outcomeUnknown = false,
+} = {}) {
+  const cause = error instanceof Error
+    ? error
+    : new Error(String(error ?? "Unknown submission-intent failure."))
+  const classified = cause instanceof TypeError
+    ? new TypeError(cause.message, { cause })
+    : new Error(cause.message, { cause })
+  classified.name = cause.name
+  classified.code = code
+  classified.failureClass = failureClass
+  classified.retrySafe = retrySafe
+  if (outcomeUnknown) {
+    classified.outcomeUnknown = true
+  }
+  return classified
+}
+
+function createValidationFailure(error) {
+  return createClassifiedSubmissionIntentError(error, {
+    code: "SUBMISSION_INTENT_VALIDATION_FAILED",
+    failureClass: "VALIDATION",
+  })
+}
+
+function createPersistenceFailure(error) {
+  const sourceCode = error?.code
+  const outcomeUnknown = [
+    "DURABLE_FACTS_COMMIT_UNCERTAIN",
+    "DURABLE_FACTS_INTEGRITY_FAILED",
+    "DURABLE_FACTS_VERIFICATION_FAILED",
+  ].includes(sourceCode)
+  return createClassifiedSubmissionIntentError(error, {
+    code: "DURABLE_SUBMISSION_INTENT_PERSISTENCE_FAILED",
+    failureClass: "PERSISTENCE",
+    retrySafe: sourceCode === "DURABLE_FACTS_APPEND_FAILED" && !outcomeUnknown,
+    outcomeUnknown,
+  })
+}
+
+export async function recordOrderSubmissionIntent({
+  operationalStateStore,
+  order,
+  purpose,
+  ownership,
+} = {}) {
+  let intent
   try {
-    const { operationalStateStore, order, purpose = null, ownership, validateStrategySubmissionOwnership } = options
-    const { market, clientOrderId, price, quantity, ownership: normalizedOwnership } = validateSubmissionIntent({
-      ...options,
-      purpose,
-      ownership,
-      validateStrategySubmissionOwnership,
+    intent = validateSubmissionIntent({ order, purpose, ownership })
+  } catch (error) {
+    return toResult({
+      error: createValidationFailure(error),
     })
-    const result = await operationalStateStore.append({
-      factId: `order-submission-intent:${clientOrderId}`,
+  }
+
+  let result
+  try {
+    result = await operationalStateStore.append({
       factType: "ORDER_SUBMISSION_INTENT",
-      data: {
-        clientOrderId,
-        providerInstanceId: order.providerInstanceId,
-        providerType: order.providerType,
-        accountId: order.accountId,
-        marketId: market.id,
-        venue: market.venue,
-        symbol: market.symbol,
-        baseAssetId: market.baseAsset.id,
-        quoteAssetId: market.quoteAsset.id,
-        side: order.side,
-        type: order.type,
-        price,
-        quantity,
-        purpose,
-        ...(normalizedOwnership ?? {}),
-      },
+      data: intent,
     })
-    if (result?.ok !== true || result.data?.durable !== true) {
+  } catch (error) {
+    return toResult({
+      error: createPersistenceFailure(error),
+    })
+  }
+
+  if (result?.ok !== true || result.data?.durable !== true) {
+    const error = result?.errors?.[0] ?? new Error(
+      "Durable order submission intent was not confirmed.",
+    )
+    if (error instanceof TypeError) {
       return toResult({
-        errors: result?.errors?.length
-          ? result.errors
-          : [new Error("Order-submission intent append did not confirm durable commitment")],
+        error: createValidationFailure(error),
       })
     }
-    return result
-  } catch (error) {
-    return toResult({ error })
+    return toResult({
+      error: createPersistenceFailure(error),
+    })
   }
+
+  return result
 }
