@@ -94,7 +94,10 @@ test("explains LPR intent persistence failure before reservation and broker plac
     legacyPositionReducerStopWorkflow: {
       latch: async (input) => {
         latchedInput = input
-        return { ok: true, data: { durable: true } }
+        return {
+          ok: true,
+          data: { durable: true },
+        }
       },
     },
     order: {
