@@ -76,6 +76,8 @@ async function inspectLock({
   lockDirectory,
   hostname,
   removeStale,
+  isProcessAlive,
+  reclaimStaleLock,
 }) {
   const lockPath = path.join(lockDirectory, filename)
   let owner
@@ -89,7 +91,7 @@ async function inspectLock({
     return createBlockedRecord(filename, owner, "foreign host")
   }
 
-  const alive = isHarvesterProcessAlive({
+  const alive = isProcessAlive({
     pid: owner.pid,
     expectedStartedAt: owner.startedAt,
   })
@@ -115,7 +117,7 @@ async function inspectLock({
   }
 
   try {
-    const removed = await reclaimStaleHarvesterProcessLockIfUnchanged({
+    const removed = await reclaimStaleLock({
       lockPath,
       hostname,
       existingOwner: owner,
@@ -170,6 +172,8 @@ export async function runHarvesterProcessLockCommand({
   hostname = os.hostname(),
   writeOutput = (value) => process.stdout.write(`${value}\\n`),
   writeError = (value) => process.stderr.write(`${value}\\n`),
+  isProcessAlive = isHarvesterProcessAlive,
+  reclaimStaleLock = reclaimStaleHarvesterProcessLockIfUnchanged,
 } = {}) {
   let options
   try {
@@ -198,6 +202,8 @@ export async function runHarvesterProcessLockCommand({
       lockDirectory,
       hostname,
       removeStale: options.removeStale,
+      isProcessAlive,
+      reclaimStaleLock,
     }))
   }
   writeOutput(JSON.stringify({
