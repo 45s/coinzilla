@@ -4668,7 +4668,8 @@
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/index.js",
         "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
+        "src/use-cases/record-order-submission-intent.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4731,6 +4732,26 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
           "name": "latches durable STOP with immutable order identity and diagnostic reason",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "explains LPR intent persistence failure before reservation and broker placement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/record-order-submission-intent.test.js",
+          "name": "classifies a TypeError returned by the durable store as persistence failure, never validation",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-persistence-failure-001-production-recovery-seller-fails-closed-when-s/execution.test.js",
+          "name": "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-validation-failure-001-production-lpr-rejects-invalid-ownership/execution.test.js",
+          "name": "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
