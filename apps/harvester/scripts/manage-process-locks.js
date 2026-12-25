@@ -169,7 +169,10 @@ async function inspectLock({
   const { owner } = inspected
   const alive = isProcessAlive({
     pid: owner.pid,
-    expectedStartedAt: owner.startedAt,
+    expectedStartedAt: Object.hasOwn(owner, "processStartedAt")
+      ? owner.processStartedAt
+      : owner.startedAt,
+    allowClockSkew: !Object.hasOwn(owner, "processStartedAt"),
   })
   if (alive) {
     return createActiveLockRecord({
