@@ -609,7 +609,7 @@ async function resolveLegacyPositionReducerRuntimeContext({
     return createRuntimeSkipResult({
       logger,
       symbol,
-      reasonCode: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED",
+      reasonCode: "LPR_PAIR_NOT_CONFIGURED",
       reason: `No LPR pair configuration exists for ${symbol}.`,
       marketPrice,
     })
