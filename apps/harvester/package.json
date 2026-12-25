@@ -68,6 +68,8 @@
       "src/ledger/infrastructure/subscribe-live-ledger-executions.test.js",
       "scripts/archive-debug-publication.test.js",
       "scripts/assert-harvester-process-stopped.test.js",
+      "scripts/manage-process-locks.test.js",
+      "src/infrastructure/process-lock/process-identity.test.js",
       "test/scenarios/shared/define-scenario.test.js",
       "test/scenarios/shared/execution-contract.test.js",
       "test/scenarios/legacy-position-reducer/graph-runner-adapter.test.js",
