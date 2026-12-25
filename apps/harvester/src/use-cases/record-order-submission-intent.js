@@ -1,8 +1,9 @@
+import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
 
 function validateSubmissionIntent({ order, purpose, ownership, validateStrategySubmissionOwnership } = {}) {
-  if (!order || typeof order !== "object" || Array.isArray(order)) {
-    throw new TypeError("Order submission intent requires a canonical order.")
+  if (!(order instanceof CanonicalOrder)) {
+    throw new TypeError("Order submission intent requires a CanonicalOrder instance.")
   }
   if (purpose !== null && (typeof purpose !== "string" || !purpose.trim())) {
     throw new TypeError("Order submission intent requires a non-empty strategy purpose or null.")
@@ -10,19 +11,46 @@ function validateSubmissionIntent({ order, purpose, ownership, validateStrategyS
   if (purpose !== null && typeof validateStrategySubmissionOwnership !== "function") {
     throw new TypeError("Strategy-owned submission intent requires the composed strategy ownership validator.")
   }
-  if (typeof validateStrategySubmissionOwnership === "function") {
-    validateStrategySubmissionOwnership({
+  const normalizedOwnership = typeof validateStrategySubmissionOwnership === "function"
+    ? validateStrategySubmissionOwnership({
       order,
       purpose,
       ownership,
     })
-  } else if (ownership !== undefined) {
+    : undefined
+  if (normalizedOwnership === undefined && ownership !== undefined) {
     throw new TypeError("Unowned submission intent cannot persist strategy ownership without the composed validator.")
   }
+  const market = order.market
+  if (!order.providerInstanceId || !order.providerType || !order.accountId) {
+    throw new TypeError("Canonical order submission intent requires complete provider provenance.")
+  }
+  if (!market?.baseAsset?.id || !market?.quoteAsset?.id || !market?.id || !market?.symbol || !market?.venue) {
+    throw new TypeError("Canonical order submission intent requires complete market and asset identity.")
+  }
+  if (!order.limitPrice?.amount || !order.originalQuantity?.amount) {
+    throw new TypeError("Canonical order submission intent requires a limit price and original quantity.")
+  }
   return {
-    order,
+    clientOrderId: order.clientOrderId,
+    providerInstanceId: order.providerInstanceId,
+    providerType: order.providerType,
+    accountId: order.accountId,
+    marketId: market.id,
+    venue: market.venue,
+    symbol: market.symbol,
+    baseAssetId: market.baseAsset.id,
+    quoteAssetId: market.quoteAsset.id,
+    side: order.side,
+    type: order.type,
+    price: order.limitPrice.amount,
+    quantity: order.originalQuantity.amount,
     purpose,
-    ownership,
+    ...(normalizedOwnership ? {
+      strategyId: normalizedOwnership.strategyId,
+      positionId: normalizedOwnership.positionId,
+      ...(normalizedOwnership.cycleId ? { cycleId: normalizedOwnership.cycleId } : {}),
+    } : {}),
   }
 }
 
@@ -101,6 +129,7 @@ export async function recordOrderSubmissionIntent({
   let result
   try {
     result = await operationalStateStore.append({
+      factId: `order-submission-intent:${order.clientOrderId}`,
       factType: "ORDER_SUBMISSION_INTENT",
       data: intent,
     })
