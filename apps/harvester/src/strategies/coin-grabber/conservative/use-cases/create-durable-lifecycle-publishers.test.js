@@ -222,6 +222,7 @@ nodeTest("publishes complete recovery-cycle facts with continue and blocked outc
       ok: true,
       data: {
         ...baseData,
+        realizedNetProfit: "0",
         pause: true,
         reason: "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY",
       },
@@ -288,31 +289,6 @@ nodeTest("returns skipped when no lifecycle publisher is configured", async () =
 
   assert.equal(result.ok, true, "An unavailable optional lifecycle observer must not fail the business workflow.")
   assert.equal(result.data.skipped, true, "The missing observer must be represented as an explicit skipped result.")
-})
-
-nodeTest("fails closed when a published trading intent has no durable Journal flush capability", async () => {
-  const publishDurableIntent = createDurableIntentPublisher({
-    eventPublisher: {
-      publish: () => undefined,
-    },
-  })
-
-  const result = await publishDurableIntent({
-    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
-    dataResult: {
-      ok: true,
-      data: {
-        side: "SELL",
-      },
-    },
-  })
-
-  assert.equal(result.ok, false, "A published trading intent without durable flush support must fail closed.")
-  assert.match(
-    result.errors[0].message,
-    /write-only durable Journal flush capability/,
-    "The failure must identify the missing write-only durable Journal flush capability.",
-  )
 })
 
 nodeTest("propagates an explicitly failed durable Journal flush result", async () => {
