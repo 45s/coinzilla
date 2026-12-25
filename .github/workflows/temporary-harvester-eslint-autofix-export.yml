@@ -1,4 +1,5 @@
 name: Temporary Harvester ESLint Autofix
+# One-shot helper; delete after applying formatting.
 
 on:
   push:
