@@ -260,7 +260,7 @@ test("rejects partial provider identity in durable order facts", async (t) => {
 })
 
 
-test("rejects Recovery Seller BUY intents without exact cycle ownership", async (t) => {
+test("rejects LPR BUY intents without exact cycle ownership", async (t) => {
   const operationalStateStore = await createStore(t)
   const result = await recordIntent({
     operationalStateStore,
@@ -268,7 +268,7 @@ test("rejects Recovery Seller BUY intents without exact cycle ownership", async 
     purpose: "RECOVERY_BUY",
   })
 
-  assert.equal(result.ok, false, "A Recovery Seller BUY must persist its strategy, position, and cycle ownership.")
+  assert.equal(result.ok, false, "An LPR BUY must persist its canonical strategy, Position, and cycle ownership.")
 })
 
 
