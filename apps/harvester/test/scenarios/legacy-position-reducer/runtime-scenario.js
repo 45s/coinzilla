@@ -10,7 +10,7 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { addDecimal, compareDecimal, multiplyDecimal, percentageToRate, subtractDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, multiplyDecimal, percentageToRate, subtractDecimal, SystemCustomError, toResult } from "@coinzilla/utils"
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 import { AccountSnapshot } from "../../../src/domain/account/account-snapshot.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
@@ -196,7 +196,10 @@ function createRuntimeScenarioStore({
       if (failSubmissionIntentPersistence && fact.factType === "ORDER_SUBMISSION_INTENT") {
         return {
           ok: false,
-          errors: [new TypeError("Simulated SELL submission-intent persistence failure")],
+          errors: [new SystemCustomError("Simulated SELL submission-intent persistence failure", {
+            code: "DURABLE_FACTS_APPEND_FAILED",
+            context: { retrySafe: true },
+          })],
         }
       }
       if (failStopPersistence && fact.factType === "SAFETY_BLOCKER_RAISED") {
@@ -845,6 +848,7 @@ function createRuntimeScenarioSubmissionIntentRecorder({ operationalStateStore, 
   let callbackCount = 0
   let validationFailureCount = 0
   let failureClass = null
+  let retrySafe = false
   const record = async (input) => {
     callbackCount += 1
     const ownership = scenarioId === "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001"
@@ -861,6 +865,7 @@ function createRuntimeScenarioSubmissionIntentRecorder({ operationalStateStore, 
     })
     if (result?.ok !== true) {
       failureClass = result.errors?.[0]?.failureClass ?? null
+      retrySafe = result.errors?.[0]?.retrySafe === true
       if (failureClass === "VALIDATION") {
         validationFailureCount += 1
       }
@@ -872,6 +877,7 @@ function createRuntimeScenarioSubmissionIntentRecorder({ operationalStateStore, 
     getCallbackCount: () => callbackCount,
     getValidationFailureCount: () => validationFailureCount,
     getFailureClass: () => failureClass,
+    getRetrySafe: () => retrySafe,
   }
 }
 
@@ -921,6 +927,7 @@ function createRuntimeScenarioSubmitter({
     getSubmissionIntentCallbackCount: intentRecorder.getCallbackCount,
     getSubmissionIntentValidationFailureCount: intentRecorder.getValidationFailureCount,
     getSubmissionIntentFailureClass: intentRecorder.getFailureClass,
+    getSubmissionIntentRetrySafe: intentRecorder.getRetrySafe,
   }
 }
 
@@ -1099,6 +1106,7 @@ async function createRuntimeScenarioExecutionPorts({
     getSubmissionIntentCallbackCount: submissionPort.getSubmissionIntentCallbackCount,
     getSubmissionIntentValidationFailureCount: submissionPort.getSubmissionIntentValidationFailureCount,
     getSubmissionIntentFailureClass: submissionPort.getSubmissionIntentFailureClass,
+    getSubmissionIntentRetrySafe: submissionPort.getSubmissionIntentRetrySafe,
   }
 }
 
@@ -1803,6 +1811,7 @@ function createRuntimeScenarioOutput({
     submissionIntentCallbackCount: runtime.getSubmissionIntentCallbackCount(),
     submissionIntentValidationFailureCount: runtime.getSubmissionIntentValidationFailureCount(),
     submissionIntentFailureClass: runtime.getSubmissionIntentFailureClass(),
+    submissionIntentRetrySafe: runtime.getSubmissionIntentRetrySafe(),
     buyAdmissionBlockReason: runtime.stopWorkflow.getBuyAdmissionBlockReason(),
     stopFactAppended: runtime.operationalStateStore.getRecords().some((fact) =>
       fact.factType === "SAFETY_BLOCKER_RAISED"),
@@ -1919,6 +1928,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     submissionIntentCallbackCount: output.submissionIntentCallbackCount,
     submissionIntentValidationFailureCount: output.submissionIntentValidationFailureCount,
     submissionIntentFailureClass: output.submissionIntentFailureClass,
+    submissionIntentRetrySafe: output.submissionIntentRetrySafe,
     submissionFailureReasonHasHumanReadablePrefix: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true,
     submissionFailureReasonIncludesFailureDetail: output.buyAdmissionBlockReason?.includes("Simulated SELL submission-intent persistence failure") === true,
     submissionFailureReasonIncludesValidationDetail: output.buyAdmissionBlockReason?.includes("must not contain an LPR cycleId") === true,
@@ -2522,6 +2532,11 @@ function createSubmissionIntentValidationFailureAssertions({ output, expected })
       expected: expected.submissionIntentFailureClass,
     }),
     createAssertion({
+      name: "deterministic ownership validation is not marked retry-safe",
+      actual: output.submissionIntentRetrySafe,
+      expected: false,
+    }),
+    createAssertion({
       name: "the invalid ownership validation callback is counted exactly once",
       actual: output.submissionIntentValidationFailureCount,
       expected: expected.submissionIntentValidationFailureCount,
@@ -2581,6 +2596,11 @@ function createSubmissionIntentFailureIdentityAssertions({ output, expected }) {
       name: "a TypeError returned by the append boundary remains classified as persistence",
       actual: output.submissionIntentFailureClass,
       expected: expected.submissionIntentFailureClass,
+    }),
+    createAssertion({
+      name: "transient append failure is explicitly marked retry-safe but STOP prevents automatic retry",
+      actual: output.submissionIntentRetrySafe,
+      expected: expected.submissionIntentRetrySafe,
     }),
     createAssertion({
       name: "durable intent persistence failure is attempted exactly once and is never retried",
