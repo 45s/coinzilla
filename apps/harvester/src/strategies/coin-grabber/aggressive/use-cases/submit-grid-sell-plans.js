@@ -16,7 +16,8 @@ function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
           left: plan.quantity,
           right: "0",
         }) <= 0) {
-      throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_PLAN_INVALID, message: "REASON: Aggressive grid SELL plan requires a positive price, quantity and originating BUY Fill ID; no SELL can be submitted without the source inventory identity." })
+      throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_PLAN_INVALID,
+message: "REASON: Aggressive grid SELL plan requires a positive price, quantity and originating BUY Fill ID; no SELL can be submitted without the source inventory identity." })
     }
     const clientOrderId = randomUUID().replaceAll("-", "")
     return {
@@ -79,7 +80,8 @@ async function submitAggressiveGridSellOrderIntents({
       return result
     }
     return toResult({
-      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_SUBMISSION_RESULT_INVALID, message: "REASON: Aggressive grid SELL submission returned an invalid result; no duplicate SELL may be submitted until the submission boundary is reconciled." }),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_SUBMISSION_RESULT_INVALID,
+message: "REASON: Aggressive grid SELL submission returned an invalid result; no duplicate SELL may be submitted until the submission boundary is reconciled." }),
     })
   } catch (error) {
     return toResult({ error })
@@ -102,7 +104,8 @@ async function handleAggressiveGridSellAcknowledgement({
     typeof order.brokerOrderId === "string" && order.brokerOrderId.trim())
   if (deferred) {
     if (!everyOrderHasBrokerIdentity) {
-      const error = createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_ACKNOWLEDGEMENT_IDENTITY_MISSING, message: "REASON: Deferred Aggressive grid SELL response included an acknowledgement without canonical brokerOrderId; the order identity cannot be safely reconciled." })
+      const error = createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_ACKNOWLEDGEMENT_IDENTITY_MISSING,
+message: "REASON: Deferred Aggressive grid SELL response included an acknowledgement without canonical brokerOrderId; the order identity cannot be safely reconciled." })
       await dependencies.pause?.({
         symbol,
         reason: "AGGRESSIVE_GRID_SELL_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
@@ -159,7 +162,8 @@ export async function submitAggressiveGridSellPlans({
   }
   if (typeof dependencies.submit !== "function") {
     return toResult({
-      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_EXECUTION_DEPENDENCIES_UNAVAILABLE, message: "REASON: Aggressive grid SELL execution dependencies are unavailable; no order was submitted." }),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_EXECUTION_DEPENDENCIES_UNAVAILABLE,
+message: "REASON: Aggressive grid SELL execution dependencies are unavailable; no order was submitted." }),
     })
   }
   let intents

@@ -36,7 +36,12 @@ function validateLegacyPositionReducerStopRaisedFact({ canonicalData,
     return
   }
   if (!isLegacyPositionReducerStopBlocker({ data: canonicalData })) {
-    throw new LegacyPositionReducerTransitionError({ message: "Persisted Legacy Position Reducer STOP blocker has ambiguous producer/reason ownership", code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.STOP_RAISED_FACT_INVALID, stage: "LPR_STOP_FACT_PROJECTION", operation: "validateLegacyPositionReducerStopRaisedFact", context: { producer: producer ?? null, reason } })
+    throw new LegacyPositionReducerTransitionError({ message: "Persisted Legacy Position Reducer STOP blocker has ambiguous producer/reason ownership",
+code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.STOP_RAISED_FACT_INVALID,
+stage: "LPR_STOP_FACT_PROJECTION",
+operation: "validateLegacyPositionReducerStopRaisedFact",
+context: { producer: producer ?? null,
+reason } })
   }
 }
 
@@ -51,7 +56,10 @@ export function createHarvesterStrategyFactValidators() {
       runtimeSessionId,
       operation = "read" } = {}) {
       if (factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED" && operation === "append") {
-        throw createLegacyPositionReducerAccountingError({ reason: "RECONCILIATION_INVALID", message: "Historical LPR reconciliation fact identifiers are read-only; new writes must use the canonical Legacy Position Reducer fact type", context: { factType, operation } })
+        throw createLegacyPositionReducerAccountingError({ reason: "RECONCILIATION_INVALID",
+message: "Historical LPR reconciliation fact identifiers are read-only; new writes must use the canonical Legacy Position Reducer fact type",
+context: { factType,
+operation } })
       }
       const validator = STRATEGY_FACT_VALIDATORS[factType]
       if (typeof validator !== "function") {

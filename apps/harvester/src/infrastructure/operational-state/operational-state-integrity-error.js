@@ -6,9 +6,12 @@ import { ensure, SystemCustomError } from "@coinzilla/utils"
  */
 export class OperationalStateIntegrityError extends SystemCustomError {
   constructor({ code, message, context = {}, cause } = {}) {
-    ensure.nonEmptyString({ value: code, name: "code" })
-    ensure.nonEmptyString({ value: message, name: "message" })
-    ensure.plainObject({ value: context, name: "context" })
+    ensure.nonEmptyString({ value: code,
+name: "code" })
+    ensure.nonEmptyString({ value: message,
+name: "message" })
+    ensure.plainObject({ value: context,
+name: "context" })
     super(message, {
       code,
       context,

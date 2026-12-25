@@ -63,7 +63,8 @@ export function createAggressiveGridStateWorkflow({
       const currentState = gridStates.get(marketId) ??
         createAggressiveGridRuntimeState({ gridDepth })
       if (currentState.gridDepth !== gridDepth) {
-        throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.GRID_DEPTH_CHANGE_DURING_ACTIVE_STATE, message: "REASON: Aggressive grid state gridDepth cannot change during an active account market state" })
+        throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.GRID_DEPTH_CHANGE_DURING_ACTIVE_STATE,
+message: "REASON: Aggressive grid state gridDepth cannot change during an active account market state" })
       }
       const nextState = transition(currentState)
       if (!nextState || typeof nextState !== "object" ||

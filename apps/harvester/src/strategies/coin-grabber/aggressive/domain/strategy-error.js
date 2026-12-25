@@ -35,9 +35,13 @@ const ALLOWED_CODES = Object.values(AGGRESSIVE_STRATEGY_ERROR_CODES)
 /** A typed failure owned by the Aggressive grid strategy bounded context. */
 export class AggressiveStrategyError extends SystemCustomError {
   constructor({ code, message, context = {}, cause } = {}) {
-    ensure.oneOf({ value: code, values: ALLOWED_CODES, name: "code" })
-    ensure.nonEmptyString({ value: message, name: "message" })
-    ensure.plainObject({ value: context, name: "context" })
+    ensure.oneOf({ value: code,
+values: ALLOWED_CODES,
+name: "code" })
+    ensure.nonEmptyString({ value: message,
+name: "message" })
+    ensure.plainObject({ value: context,
+name: "context" })
     super(message, {
       code,
       context,

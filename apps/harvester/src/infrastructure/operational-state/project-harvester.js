@@ -41,7 +41,9 @@ function requireRecord({ record,
       typeof record.runtimeSessionId !== "string" || !record.runtimeSessionId.trim() ||
       typeof record.sequence !== "string" || !/^(0|[1-9][0-9]*)$/.test(record.sequence) ||
       !record.data || typeof record.data !== "object" || Array.isArray(record.data)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_COMMITTED_ENVELOPE_INVALID", message: `Operational State Store record ${index} has an invalid committed envelope`, context: { index } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_COMMITTED_ENVELOPE_INVALID",
+message: `Operational State Store record ${index} has an invalid committed envelope`,
+context: { index } })
   }
   return record
 }
@@ -105,7 +107,10 @@ function assertIntentMatches({ intent,
       ? normalizeStrategyId({ strategyId: data[field] })
       : data[field]
     if (expected !== actual) {
-      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_ORDER_INTENT_MISMATCH", message: `${context} conflicts with its original durable order intent: ${field}`, context: { context, field } })
+      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_ORDER_INTENT_MISMATCH",
+message: `${context} conflicts with its original durable order intent: ${field}`,
+context: { context,
+field } })
     }
   }
 }
@@ -152,7 +157,9 @@ function mapOrderSubmissionOutcomeFact({ data,
   orderIntents }) {
   const intent = orderIntents.get(data.clientOrderId)
   if (!intent) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_SUBMISSION_OUTCOME_WITHOUT_INTENT", message: `Durable submission outcome has no preceding intent: ${data.clientOrderId}`, context: { clientOrderId: data.clientOrderId } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_SUBMISSION_OUTCOME_WITHOUT_INTENT",
+message: `Durable submission outcome has no preceding intent: ${data.clientOrderId}`,
+context: { clientOrderId: data.clientOrderId } })
   }
   assertIntentMatches({
     intent,
@@ -203,7 +210,9 @@ function mapOrderCancellationIntentFact({ data,
   cancellationIntents }) {
   const intent = orderIntents.get(data.clientOrderId)
   if (!intent) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_INTENT_WITHOUT_SUBMISSION", message: `Durable cancellation intent has no preceding submission intent: ${data.clientOrderId}`, context: { clientOrderId: data.clientOrderId } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_INTENT_WITHOUT_SUBMISSION",
+message: `Durable cancellation intent has no preceding submission intent: ${data.clientOrderId}`,
+context: { clientOrderId: data.clientOrderId } })
   }
   assertIntentMatches({
     intent,
@@ -212,7 +221,9 @@ function mapOrderCancellationIntentFact({ data,
     context: "Durable cancellation intent",
   })
   if (cancellationIntents.has(data.clientOrderId)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_PENDING_CANCELLATION", message: `Durable cancellation intent was repeated before its prior outcome: ${data.clientOrderId}`, context: { clientOrderId: data.clientOrderId } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_PENDING_CANCELLATION",
+message: `Durable cancellation intent was repeated before its prior outcome: ${data.clientOrderId}`,
+context: { clientOrderId: data.clientOrderId } })
   }
   cancellationIntents.set(data.clientOrderId, data)
   return [{
@@ -243,7 +254,9 @@ function mapOrderCancellationOutcomeFact({ data,
   const intent = orderIntents.get(data.clientOrderId)
   const cancellationIntent = cancellationIntents.get(data.clientOrderId)
   if (!intent || !cancellationIntent) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_WITHOUT_INTENT", message: `Durable cancellation outcome has no preceding submission and cancellation intent: ${data.clientOrderId}`, context: { clientOrderId: data.clientOrderId } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_WITHOUT_INTENT",
+message: `Durable cancellation outcome has no preceding submission and cancellation intent: ${data.clientOrderId}`,
+context: { clientOrderId: data.clientOrderId } })
   }
   assertIntentMatches({
     intent,
@@ -252,7 +265,8 @@ function mapOrderCancellationOutcomeFact({ data,
     context: "Durable cancellation outcome",
   })
   if (cancellationIntent.reason !== data.reason || cancellationIntent.brokerOrderId !== data.brokerOrderId) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_MISMATCH", message: "Durable cancellation outcome conflicts with its exact cancellation intent" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_MISMATCH",
+message: "Durable cancellation outcome conflicts with its exact cancellation intent" })
   }
   cancellationIntents.delete(data.clientOrderId)
   if (data.outcome === "CANCELED") {
@@ -278,7 +292,9 @@ function mapOrderCancellationOutcomeFact({ data,
   }
   const outcome = CANCELLATION_FAILURE_OUTCOMES.get(data.outcome)
   if (!outcome) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_UNSUPPORTED", message: `Unsupported durable cancellation outcome: ${data.outcome}`, context: { outcome: data.outcome } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_UNSUPPORTED",
+message: `Unsupported durable cancellation outcome: ${data.outcome}`,
+context: { outcome: data.outcome } })
   }
   return [{
     name: EVENT.CANCEL_FAILED,
@@ -302,7 +318,9 @@ function mapExecutionFillFact({ data,
   const intent = data.clientOrderId == null ? undefined : orderIntents.get(data.clientOrderId)
   if (data.providerInstanceId !== undefined) {
     if (!intent) {
-      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_FILL_WITHOUT_INTENT", message: `Provider-attributed execution fill has no preceding submission intent: ${data.clientOrderId}`, context: { clientOrderId: data.clientOrderId } })
+      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_FILL_WITHOUT_INTENT",
+message: `Provider-attributed execution fill has no preceding submission intent: ${data.clientOrderId}`,
+context: { clientOrderId: data.clientOrderId } })
     }
     assertIntentMatches({
       intent,
@@ -423,13 +441,15 @@ function handleConfigurationBaselineFact({ record,
     markets.length === 0 ||
     markets.some((symbol) => typeof symbol !== "string" || !/^[A-Z0-9]{3,30}$/.test(symbol))
   ) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CONFIGURATION_BASELINE_INVALID", message: "Durable configuration baseline is malformed" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CONFIGURATION_BASELINE_INVALID",
+message: "Durable configuration baseline is malformed" })
   }
   const baseline = { strategyName,
 markets }
   const existing = state.configurationBaselines.get(fingerprint)
   if (existing && JSON.stringify(existing) !== JSON.stringify(baseline)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CONFIGURATION_FINGERPRINT_CONFLICT", message: "Configuration fingerprint was reused with conflicting strategy metadata" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CONFIGURATION_FINGERPRINT_CONFLICT",
+message: "Configuration fingerprint was reused with conflicting strategy metadata" })
   }
   state.configurationBaselines.set(fingerprint, baseline)
 }
@@ -438,7 +458,8 @@ function handleProcessStartedFact({ record,
   sequence,
   state }) {
   if (state.sessions.has(record.runtimeSessionId)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_PROCESS_START", message: "Runtime session has multiple PROCESS_STARTED facts" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_PROCESS_START",
+message: "Runtime session has multiple PROCESS_STARTED facts" })
   }
   const baseline = state.configurationBaselines.get(record.data.configurationFingerprint)
   if (
@@ -447,7 +468,8 @@ function handleProcessStartedFact({ record,
     JSON.stringify(baseline.markets) !== JSON.stringify(record.data.markets) ||
     typeof record.data.tradingEnabled !== "boolean"
   ) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PROCESS_START_BASELINE_MISSING", message: "Process-start fact does not match a preceding durable configuration baseline" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PROCESS_START_BASELINE_MISSING",
+message: "Process-start fact does not match a preceding durable configuration baseline" })
   }
   state.sessions.set(record.runtimeSessionId, {
     sessionId: record.runtimeSessionId,
@@ -463,7 +485,9 @@ function requireKnownOperationalSession({ record,
   context }) {
   const session = state.sessions.get(record.runtimeSessionId)
   if (!session) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_UNKNOWN_PROCESS_SESSION", message: `${context} is not associated with a known process session`, context: { context } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_UNKNOWN_PROCESS_SESSION",
+message: `${context} is not associated with a known process session`,
+context: { context } })
   }
   return session
 }
@@ -473,7 +497,9 @@ function requireActiveOperationalSession({ record,
   context }) {
   const session = state.sessions.get(record.runtimeSessionId)
   if (!session || session.stopped) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_INACTIVE_PROCESS_SESSION", message: `${context} is outside an active process session`, context: { context } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_INACTIVE_PROCESS_SESSION",
+message: `${context} is outside an active process session`,
+context: { context } })
   }
   return session
 }
@@ -483,7 +509,8 @@ function handleProcessStoppedFact({ record,
   state }) {
   const session = state.sessions.get(record.runtimeSessionId)
   if (!session || session.stopped) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PROCESS_STOP_WITHOUT_START", message: "Process-stop fact has no unique preceding process-start fact" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PROCESS_STOP_WITHOUT_START",
+message: "Process-stop fact has no unique preceding process-start fact" })
   }
   session.stopped = true
   session.stop = record.data
@@ -505,7 +532,8 @@ function handleMarketHistoryCoverageFact({ record,
       record.data.verifiedAt < previousCoverage.verifiedAt
     )
   ) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HISTORY_COVERAGE_REGRESSION", message: "Market-history coverage facts must be monotonic and may never narrow a previously verified history window" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_HISTORY_COVERAGE_REGRESSION",
+message: "Market-history coverage facts must be monotonic and may never narrow a previously verified history window" })
   }
   const coverage = Object.freeze({
     ...record.data,
@@ -524,7 +552,8 @@ function handleSafetyBlockerRaisedFact({ record,
     context: "Safety-blocker fact",
   })
   if (state.activeBlockers.has(record.data.blockerId)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_ACTIVE_BLOCKER", message: "Safety blocker was raised more than once without an intervening resolution" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_ACTIVE_BLOCKER",
+message: "Safety blocker was raised more than once without an intervening resolution" })
   }
   state.activeBlockers.set(record.data.blockerId, {
     ...record.data,
@@ -549,7 +578,8 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker,
     projector.ownsSafetyBlocker?.({ raisedBlocker }) === true
   )
   if (owners.length > 1) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_MULTIPLE_BLOCKER_OWNERS", message: "Safety blocker is claimed by multiple strategy projection owners" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_MULTIPLE_BLOCKER_OWNERS",
+message: "Safety blocker is claimed by multiple strategy projection owners" })
   }
   if (owners.length === 1) {
     const accepted = owners[0].validateSafetyBlockerResolution?.({
@@ -557,7 +587,8 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker,
       resolution,
     })
     if (accepted !== true) {
-      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_BLOCKER_RESOLUTION_UNVALIDATED", message: "Strategy-owned safety blocker resolution was not validated by its owner" })
+      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_BLOCKER_RESOLUTION_UNVALIDATED",
+message: "Strategy-owned safety blocker resolution was not validated by its owner" })
     }
     return
   }
@@ -565,12 +596,14 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker,
     if (raisedBlocker.producer !== "USER_DATA_EVENT_HANDLER" ||
         resolution.resolution !== "OPERATOR_ACTION" ||
         !hasStructuredOperatorActionMetadata(resolution)) {
-      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_OPERATOR_ACTION_METADATA_REQUIRED", message: "Account-wide user-data blockers require structured operator-action resolution metadata" })
+      throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_OPERATOR_ACTION_METADATA_REQUIRED",
+message: "Account-wide user-data blockers require structured operator-action resolution metadata" })
     }
     return
   }
   if (resolution.resolution === "OPERATOR_ACTION") {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_OPERATOR_ACTION_SCOPE_INVALID", message: "Operator-action resolution is restricted to account-wide user-data blockers" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_OPERATOR_ACTION_SCOPE_INVALID",
+message: "Operator-action resolution is restricted to account-wide user-data blockers" })
   }
 }
 
@@ -585,7 +618,8 @@ function handleSafetyBlockerResolvedFact({ record,
   })
   const raisedBlocker = state.activeBlockers.get(record.data.blockerId)
   if (!raisedBlocker) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_BLOCKER_RESOLUTION_WITHOUT_RAISE", message: "Safety blocker resolution has no preceding active raised fact" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_BLOCKER_RESOLUTION_WITHOUT_RAISE",
+message: "Safety blocker resolution has no preceding active raised fact" })
   }
   validateSafetyBlockerResolutionOwnership({
     raisedBlocker,
@@ -603,7 +637,8 @@ function handleSafetyBlockerResolvedFact({ record,
       !record.data.resolvedBy.startsWith("operator:")
     )
   ) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_BLOCKER_RESOLUTION_EVIDENCE_INVALID", message: "Safety blocker resolution does not carry independent evidence and an explicit resolver identity" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_BLOCKER_RESOLUTION_EVIDENCE_INVALID",
+message: "Safety blocker resolution does not carry independent evidence and an explicit resolver identity" })
   }
   state.activeBlockers.delete(record.data.blockerId)
 }
@@ -654,7 +689,9 @@ function projectStrategyRecord({ record,
     })
     if (projected === true) {
       if (handled) {
-        throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_MULTIPLE_FACT_OWNERS", message: `Operational State fact ${record.factType} was claimed by multiple strategy projection owners`, context: { factType: record.factType } })
+        throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_MULTIPLE_FACT_OWNERS",
+message: `Operational State fact ${record.factType} was claimed by multiple strategy projection owners`,
+context: { factType: record.factType } })
       }
       handled = true
     }
@@ -693,7 +730,9 @@ function handleTradingOperationalFact({ record,
       projector.supportsFactType?.(record.factType) === true
     )
   if (!TRADING_FACT_TYPES.has(record.factType) && !strategyFactSupported) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PROJECTION_TYPE_UNSUPPORTED", message: `Unsupported Operational State Store projection type: ${record.factType}`, context: { factType: record.factType } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PROJECTION_TYPE_UNSUPPORTED",
+message: `Unsupported Operational State Store projection type: ${record.factType}`,
+context: { factType: record.factType } })
   }
   if (record.factType === "ORDER_SUBMISSION_OUTCOME") {
     projectSubmissionOutcomeFact({ record,
@@ -712,7 +751,9 @@ function handleTradingOperationalFact({ record,
     state.orderIntents.set(record.data.clientOrderId, record.data)
   }
   if (strategyFactSupported && !handledByStrategy) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_OWNER_PROJECTION_MISSING", message: `Strategy-owned Operational State fact was not projected by its owner: ${record.factType}`, context: { factType: record.factType } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_OWNER_PROJECTION_MISSING",
+message: `Strategy-owned Operational State fact was not projected by its owner: ${record.factType}`,
+context: { factType: record.factType } })
   }
   session.facts.push(record)
 }
@@ -762,11 +803,14 @@ function processOperationalStateRecord({ rawRecord,
 index })
   const sequence = BigInt(record.sequence)
   if (sequence <= state.previousSequence) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_NOT_INCREASING", message: "Operational State Store record sequence must be strictly increasing" })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_NOT_INCREASING",
+message: "Operational State Store record sequence must be strictly increasing" })
   }
   state.previousSequence = sequence
   if (state.seenFactIds.has(record.factId)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_FACT_ID", message: `Operational State Store record stream contains duplicate factId ${record.factId}`, context: { factId: record.factId } })
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_DUPLICATE_FACT_ID",
+message: `Operational State Store record stream contains duplicate factId ${record.factId}`,
+context: { factId: record.factId } })
   }
   state.seenFactIds.add(record.factId)
   if (record.factType === "LEDGER_INITIALIZED") {
@@ -942,7 +986,9 @@ function createOperationalProjectionResult({ projected,
     }) ?? {}
     for (const [key, value] of Object.entries(projectedData)) {
       if (Object.hasOwn(strategyProjection, key)) {
-        throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PROJECTION_FIELD_CONFLICT", message: `Multiple strategy projectors attempted to publish projection field: ${key}`, context: { field: key } })
+        throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_PROJECTION_FIELD_CONFLICT",
+message: `Multiple strategy projectors attempted to publish projection field: ${key}`,
+context: { field: key } })
       }
       strategyProjection[key] = value
     }

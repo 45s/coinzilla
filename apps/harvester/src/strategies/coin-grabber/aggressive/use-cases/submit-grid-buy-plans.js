@@ -210,7 +210,8 @@ async function submitAggressiveGridBuyOrderIntents({
       return result
     }
     return toResult({
-      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.BUY_SUBMISSION_RESULT_INVALID, message: "REASON: Aggressive grid BUY submission returned an invalid result; no further order may be submitted until the submission boundary is reconciled." }),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.BUY_SUBMISSION_RESULT_INVALID,
+message: "REASON: Aggressive grid BUY submission returned an invalid result; no further order may be submitted until the submission boundary is reconciled." }),
     })
   } catch (error) {
     return toResult({ error })
@@ -364,7 +365,8 @@ export async function submitAggressiveGridBuyPlans({
   if (typeof dependencies.submit !== "function" ||
       typeof dependencies.transitionAggressiveGridState !== "function") {
     return toResult({
-      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.BUY_EXECUTION_DEPENDENCIES_UNAVAILABLE, message: "REASON: Aggressive grid BUY execution dependencies are unavailable; no order was submitted." }),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.BUY_EXECUTION_DEPENDENCIES_UNAVAILABLE,
+message: "REASON: Aggressive grid BUY execution dependencies are unavailable; no order was submitted." }),
     })
   }
   const intents = createAggressiveGridBuyIntents({

@@ -382,7 +382,8 @@ function resolveDurableSubmissionOutcomeResult({ result }) {
   return toResult({
     errors: result?.errors?.length
       ? result.errors
-      : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_OUTCOME_NOT_ACKNOWLEDGED, message: "Durable order-submission outcome was not acknowledged" })],
+      : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_OUTCOME_NOT_ACKNOWLEDGED,
+message: "Durable order-submission outcome was not acknowledged" })],
   })
 }
 
@@ -452,7 +453,8 @@ async function persistDurableSubmissionIntent({ context, candidate } = {}) {
       return toResult({
         errors: result?.errors?.length
           ? result.errors
-          : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_INTENT_NOT_ACKNOWLEDGED, message: "Durable order-submission intent was not acknowledged" })],
+          : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_INTENT_NOT_ACKNOWLEDGED,
+message: "Durable order-submission intent was not acknowledged" })],
       })
     }
     return result
@@ -570,7 +572,8 @@ function createRegisteredSubmissionDeferralResult({ reason, explanation, metadat
     },
     errors: errors?.length
       ? errors
-      : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_INTENT_NOT_ACKNOWLEDGED, message: "REASON: Durable order-submission intent was not acknowledged; broker placement was not attempted." })],
+      : [new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.DURABLE_SUBMISSION_INTENT_NOT_ACKNOWLEDGED,
+message: "REASON: Durable order-submission intent was not acknowledged; broker placement was not attempted." })],
   })
 }
 
@@ -882,7 +885,8 @@ async function prepareRegisteredSubmission({ context, candidate }) {
     candidate: candidate.ownership,
     registeredOwnership,
   })) {
-    const error = new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT, message: "REASON: Pending order registration returned conflicting strategy ownership; broker placement was not attempted." })
+    const error = new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.PENDING_ORDER_OWNERSHIP_CONFLICT,
+message: "REASON: Pending order registration returned conflicting strategy ownership; broker placement was not attempted." })
     return deferRegisteredSubmission({
       context,
       candidate: submissionCandidate,
@@ -1088,7 +1092,8 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
 
 async function handleMismatchedAcknowledgement({ context, candidate } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
-  const error = new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.BROKER_ACKNOWLEDGEMENT_CLIENT_ORDER_ID_MISMATCH, message: "Broker acknowledgement clientOrderId does not match submitted order" })
+  const error = new StrategyDecisionExecutionError({ code: STRATEGY_DECISION_EXECUTION_ERROR_CODES.BROKER_ACKNOWLEDGEMENT_CLIENT_ORDER_ID_MISMATCH,
+message: "Broker acknowledgement clientOrderId does not match submitted order" })
   const durableOutcome = await persistDurableSubmissionOutcome({
     context,
     order: pendingOrder,

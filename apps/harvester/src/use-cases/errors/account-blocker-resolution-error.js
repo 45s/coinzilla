@@ -25,9 +25,13 @@ const ALLOWED_CODES = Object.values(ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES)
 
 export class AccountBlockerResolutionError extends SystemCustomError {
   constructor({ code, message, context = {}, cause } = {}) {
-    ensure.oneOf({ value: code, values: ALLOWED_CODES, name: "code" })
-    ensure.nonEmptyString({ value: message, name: "message" })
-    ensure.plainObject({ value: context, name: "context" })
+    ensure.oneOf({ value: code,
+values: ALLOWED_CODES,
+name: "code" })
+    ensure.nonEmptyString({ value: message,
+name: "message" })
+    ensure.plainObject({ value: context,
+name: "context" })
     super(message, {
       code,
       context,

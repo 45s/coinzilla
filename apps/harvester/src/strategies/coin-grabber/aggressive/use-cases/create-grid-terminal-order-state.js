@@ -46,7 +46,8 @@ export function resolveAggressiveGridTerminalOrderReplay({
   const existing = terminalOrders.get(order.clientOrderId)
   if (existing) {
     if (existing.fingerprint !== fingerprint) {
-      throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.TERMINAL_REPLAY_CONFLICT, message: "REASON: Aggressive grid terminal order replay conflicts with previously reconciled fill history" })
+      throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.TERMINAL_REPLAY_CONFLICT,
+message: "REASON: Aggressive grid terminal order replay conflicts with previously reconciled fill history" })
     }
     return {
       terminalOrders,

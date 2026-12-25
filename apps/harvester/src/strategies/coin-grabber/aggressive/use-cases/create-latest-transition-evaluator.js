@@ -224,7 +224,8 @@ function getAggressiveMarketMetadata({ dependencies, symbol } = {}) {
     symbol,
   })
   if (!metadata?.market?.id) {
-    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE, message: "REASON: Aggressive evaluation requires authoritative market metadata" })
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.MARKET_METADATA_UNAVAILABLE,
+message: "REASON: Aggressive evaluation requires authoritative market metadata" })
   }
   return metadata
 }
@@ -364,7 +365,8 @@ async function persistAggressiveRecoveryMode({
     return gridState
   }
   if (!gridState || typeof dependencies.transitionAggressiveGridState !== "function") {
-    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.GRID_TRANSITION_UNAVAILABLE, message: "REASON: Aggressive threshold crossed without an available account-scoped grid-state transition" })
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.GRID_TRANSITION_UNAVAILABLE,
+message: "REASON: Aggressive threshold crossed without an available account-scoped grid-state transition" })
   }
   return dependencies.transitionAggressiveGridState({
     marketId,

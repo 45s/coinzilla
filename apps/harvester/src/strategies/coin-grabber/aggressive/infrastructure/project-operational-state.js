@@ -18,7 +18,8 @@ function assertAggressiveExecutionFillOwnership({ record, intent }) {
       intent.marketId !== data.marketId ||
       intent.symbol !== data.symbol ||
       intent.side !== data.side) {
-    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.DURABLE_FILL_OWNERSHIP_INVALID, message: "Aggressive execution fill has missing or contradictory durable grid-order ownership" })
+    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.DURABLE_FILL_OWNERSHIP_INVALID,
+message: "Aggressive execution fill has missing or contradictory durable grid-order ownership" })
   }
 }
 

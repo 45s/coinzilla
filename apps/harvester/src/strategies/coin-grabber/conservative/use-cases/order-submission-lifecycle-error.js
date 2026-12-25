@@ -23,9 +23,13 @@ const ALLOWED_CODES = Object.values(CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERRO
 
 export class ConservativeOrderSubmissionLifecycleError extends SystemCustomError {
   constructor({ code, message, context = {}, cause } = {}) {
-    ensure.oneOf({ value: code, values: ALLOWED_CODES, name: "code" })
-    ensure.nonEmptyString({ value: message, name: "message" })
-    ensure.plainObject({ value: context, name: "context" })
+    ensure.oneOf({ value: code,
+values: ALLOWED_CODES,
+name: "code" })
+    ensure.nonEmptyString({ value: message,
+name: "message" })
+    ensure.plainObject({ value: context,
+name: "context" })
     super(message, {
       code,
       context,

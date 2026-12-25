@@ -46,7 +46,8 @@ async function reconcileAggressiveTerminalOrder({
       pause,
       order,
       reason,
-      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.TERMINAL_RECONCILIATION_CAPABILITY_UNAVAILABLE, message: "REASON: Aggressive grid terminal reconciliation capability is unavailable" }),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.TERMINAL_RECONCILIATION_CAPABILITY_UNAVAILABLE,
+message: "REASON: Aggressive grid terminal reconciliation capability is unavailable" }),
     })
   }
   const result = await reconcile({
@@ -59,7 +60,8 @@ async function reconcileAggressiveTerminalOrder({
       pause,
       order,
       reason,
-      error: result?.errors?.[0] ?? createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.TERMINAL_FILL_HISTORY_NOT_RECONCILED, message: "Aggressive grid terminal fill history was not reconciled" }),
+      error: result?.errors?.[0] ?? createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.TERMINAL_FILL_HISTORY_NOT_RECONCILED,
+message: "Aggressive grid terminal fill history was not reconciled" }),
     }).then((failure) => result?.ok === false ? result : failure)
   }
   state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
@@ -77,14 +79,16 @@ async function applyAggressiveExecutionFill({
 } = {}) {
   if (typeof updateAggressiveTradingAccounting !== "function") {
     return toResult({
-      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.ACCOUNTING_WORKFLOW_UNAVAILABLE, message: "REASON: Aggressive accounting workflow is unavailable for an Aggressive-owned fill" }),
+      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.ACCOUNTING_WORKFLOW_UNAVAILABLE,
+message: "REASON: Aggressive accounting workflow is unavailable for an Aggressive-owned fill" }),
     })
   }
   let allocations = []
   if (fill.side === "SELL") {
     if (typeof resolveAggressiveSellFillAllocations !== "function") {
       return toResult({
-        error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_ALLOCATION_CAPABILITY_UNAVAILABLE, message: "REASON: Aggressive SELL accounting requires the strategy allocation capability" }),
+        error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_ALLOCATION_CAPABILITY_UNAVAILABLE,
+message: "REASON: Aggressive SELL accounting requires the strategy allocation capability" }),
       })
     }
     try {

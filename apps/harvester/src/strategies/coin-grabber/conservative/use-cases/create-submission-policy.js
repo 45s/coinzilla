@@ -4,7 +4,8 @@ import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createConservativeStrategyError, CONSERVATIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function defer({ symbol, reason, explanation, details = {} } = {}) {
   if (typeof explanation !== "string" || !explanation.startsWith("REASON: ")) {
-    throw createConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.SUBMISSION_BLOCKER_EXPLANATION_MISSING, message: "A Conservative submission blocker requires a human-readable REASON explanation." })
+    throw createConservativeStrategyError({ code: CONSERVATIVE_STRATEGY_ERROR_CODES.SUBMISSION_BLOCKER_EXPLANATION_MISSING,
+message: "A Conservative submission blocker requires a human-readable REASON explanation." })
   }
   return {
     allowed: false,

@@ -43,7 +43,8 @@ function registerPendingOrderOwnership({ state, order, normalizedOwnership } = {
     clientOrderId: order.clientOrderId,
   })
   if (!registeredOwnership) {
-    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.PENDING_ORDER_OWNERSHIP_NOT_RETAINED, message: "Pending order registration did not retain its strategy ownership" })
+    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.PENDING_ORDER_OWNERSHIP_NOT_RETAINED,
+message: "Pending order registration did not retain its strategy ownership" })
   }
   return registeredOwnership
 }
@@ -65,7 +66,8 @@ async function persistPendingOrderIntent({
     return
   }
   const error = persisted.errors?.[0] ??
-    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE, message: "Order intent was not durably journaled; broker submission was not attempted" })
+    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE,
+message: "Order intent was not durably journaled; broker submission was not attempted" })
   await pause({
     symbol: order.market.symbol,
     reason: "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
@@ -131,13 +133,15 @@ function createAcknowledgedOrderLifecycleHandler({
         (item) => item.clientOrderId === order.clientOrderId,
       )
       if (!registered) {
-        throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.BROKER_ACKNOWLEDGED_ORDER_UNREGISTERED, message: "Broker acknowledged an unregistered Harvester order" })
+        throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.BROKER_ACKNOWLEDGED_ORDER_UNREGISTERED,
+message: "Broker acknowledged an unregistered Harvester order" })
       }
       state.registry = state.registry.attachAcknowledgedBrokerOrderId({ order }).registry
     } else {
       const update = state.registry.applyUpdate({ order })
       if (update.unknown) {
-        throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.BROKER_ACKNOWLEDGED_ORDER_UNREGISTERED, message: "Broker acknowledged an unregistered Harvester order" })
+        throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.BROKER_ACKNOWLEDGED_ORDER_UNREGISTERED,
+message: "Broker acknowledged an unregistered Harvester order" })
       }
       state.registry = update.registry
     }
@@ -165,7 +169,8 @@ function createAcknowledgedOrderLifecycleHandler({
     })
     const reconciliation = await reconcileFilledAcknowledgement({ order })
     if (!reconciliation.ok) {
-      throw reconciliation.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.FILLED_ACK_RECONCILIATION_FAILED, message: "FILLED acknowledgement reconciliation failed" })
+      throw reconciliation.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.FILLED_ACK_RECONCILIATION_FAILED,
+message: "FILLED acknowledgement reconciliation failed" })
     }
   }
 }
@@ -174,14 +179,16 @@ function getSubmissionEvidencePublicationError({ publication } = {}) {
   if (publication?.ok === true) {
     return undefined
   }
-  return publication?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.LIFECYCLE_EVIDENCE_PUBLICATION_FAILED, message: "Submission lifecycle evidence publication failed" })
+  return publication?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.LIFECYCLE_EVIDENCE_PUBLICATION_FAILED,
+message: "Submission lifecycle evidence publication failed" })
 }
 
 function getSubmissionEvidenceFlushError({ flushed } = {}) {
   if (flushed?.ok === true && flushed?.durable === true) {
     return undefined
   }
-  return flushed?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.LIFECYCLE_EVIDENCE_NOT_DURABLE, message: "Submission lifecycle evidence was not durably journaled" })
+  return flushed?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.LIFECYCLE_EVIDENCE_NOT_DURABLE,
+message: "Submission lifecycle evidence was not durably journaled" })
 }
 
 async function persistSubmissionEvidence({ eventPublisher, publication } = {}) {
@@ -190,7 +197,8 @@ async function persistSubmissionEvidence({ eventPublisher, publication } = {}) {
     return publicationError
   }
   if (typeof eventPublisher?.flushWrites !== "function") {
-    return createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_JOURNAL_FLUSH_CAPABILITY_MISSING, message: "Submission lifecycle evidence requires a write-only durable Journal flush capability" })
+    return createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_JOURNAL_FLUSH_CAPABILITY_MISSING,
+message: "Submission lifecycle evidence requires a write-only durable Journal flush capability" })
   }
   try {
     return getSubmissionEvidenceFlushError({
@@ -225,14 +233,16 @@ function getRecoverySellDeferralPublicationError({ publication } = {}) {
   if (publication?.ok === true) {
     return undefined
   }
-  return publication?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.RECOVERY_SELL_DEFERRAL_EVIDENCE_PUBLICATION_FAILED, message: "REASON: Recovery SELL deferral evidence publication failed." })
+  return publication?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.RECOVERY_SELL_DEFERRAL_EVIDENCE_PUBLICATION_FAILED,
+message: "REASON: Recovery SELL deferral evidence publication failed." })
 }
 
 function getRecoverySellDeferralFlushError({ flushed } = {}) {
   if (flushed?.ok === true && flushed?.durable === true) {
     return undefined
   }
-  return flushed?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.RECOVERY_SELL_DEFERRAL_EVIDENCE_NOT_DURABLE, message: "REASON: Recovery SELL deferral evidence was not durably journaled." })
+  return flushed?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.RECOVERY_SELL_DEFERRAL_EVIDENCE_NOT_DURABLE,
+message: "REASON: Recovery SELL deferral evidence was not durably journaled." })
 }
 
 async function persistRecoverySellDeferralEvidence({ eventPublisher, publication } = {}) {
@@ -241,7 +251,8 @@ async function persistRecoverySellDeferralEvidence({ eventPublisher, publication
     return publicationError
   }
   if (typeof eventPublisher?.flushWrites !== "function") {
-    return createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_JOURNAL_FLUSH_CAPABILITY_MISSING, message: "REASON: Recovery SELL deferral evidence requires a write-only durable Journal flush capability." })
+    return createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_JOURNAL_FLUSH_CAPABILITY_MISSING,
+message: "REASON: Recovery SELL deferral evidence requires a write-only durable Journal flush capability." })
   }
   try {
     return getRecoverySellDeferralFlushError({
@@ -258,7 +269,8 @@ function removeDeferredPendingOrder({ state, order, registered } = {}) {
   }
   const removal = state.registry.removePending({ clientOrderId: order.clientOrderId })
   if (!removal.removed) {
-    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DEFERRED_PENDING_ORDER_REMOVAL_FORBIDDEN, message: "Cannot remove a pending order deferred before broker submission" })
+    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DEFERRED_PENDING_ORDER_REMOVAL_FORBIDDEN,
+message: "Cannot remove a pending order deferred before broker submission" })
   }
   state.registry = removal.registry
 }
@@ -274,7 +286,8 @@ function resolveDeferredSubmissionIntentError({ reason, error, errors } = {}) {
     return undefined
   }
   return error ?? errors?.[0] ??
-    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_INTENT_NOT_CONFIRMED, message: "Durable order-submission intent was not confirmed" })
+    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_INTENT_NOT_CONFIRMED,
+message: "Durable order-submission intent was not confirmed" })
 }
 
 async function pauseDeferredSubmission({ pause, order, reason, explanation, error } = {}) {
@@ -340,7 +353,8 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
 
 function resolveValidationFailureError({ error, errors } = {}) {
   return error ?? errors?.[0] ??
-    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.VALIDATION_FAILURE_DETAIL_MISSING, message: "Conservative order validation failed without an error detail." })
+    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.VALIDATION_FAILURE_DETAIL_MISSING,
+message: "Conservative order validation failed without an error detail." })
 }
 
 function getConservativeValidationFailureSymbol({ order } = {}) {
@@ -359,7 +373,8 @@ function removeRejectedConservativePendingOrder({ state, order, logger, symbol }
   const ownership = state.registry.getOwnership({ clientOrderId: order.clientOrderId })
   const removal = state.registry.removePending({ clientOrderId: order.clientOrderId })
   if (!removal.removed) {
-    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.REJECTED_PENDING_ORDER_RELEASE_FAILED, message: "Conservative rejected submission could not release its pending order registration." })
+    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.REJECTED_PENDING_ORDER_RELEASE_FAILED,
+message: "Conservative rejected submission could not release its pending order registration." })
   }
   state.registry = removal.registry
   state.deferredEvaluations.add(symbol)
@@ -417,7 +432,8 @@ async function pauseConservativeValidationFailure({
     error: validationError,
   })
   if (result?.ok === false) {
-    throw result.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.VALIDATION_FAILURE_PAUSE_NOT_CONFIRMED, message: "Conservative validation-failure pause was not confirmed." })
+    throw result.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.VALIDATION_FAILURE_PAUSE_NOT_CONFIRMED,
+message: "Conservative validation-failure pause was not confirmed." })
   }
   return result
 }
@@ -544,7 +560,8 @@ function handleDefiniteSubmissionRejection({
 }) {
   const removal = state.registry.removePending({ clientOrderId: order.clientOrderId })
   if (!removal.removed) {
-    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DEFINITE_REJECTION_PENDING_ORDER_REMOVAL_FORBIDDEN, message: "Cannot remove a definitively rejected pending order" })
+    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DEFINITE_REJECTION_PENDING_ORDER_REMOVAL_FORBIDDEN,
+message: "Cannot remove a definitively rejected pending order" })
   }
   state.registry = removal.registry
   logOrderLifecycle({
@@ -570,7 +587,8 @@ async function handleUnknownSubmissionFailure({
 }) {
   const unknownResult = state.registry.markUnknown({ clientOrderId: order.clientOrderId })
   if (!unknownResult.ok) {
-    throw unknownResult.errors[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.UNKNOWN_SUBMISSION_OUTCOME_NOT_RETAINED, message: "Unable to retain an uncertain submission as UNKNOWN" })
+    throw unknownResult.errors[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.UNKNOWN_SUBMISSION_OUTCOME_NOT_RETAINED,
+message: "Unable to retain an uncertain submission as UNKNOWN" })
   }
   state.registry = unknownResult.data.registry
   const unknownOrder = state.registry.getOrder({ clientOrderId: order.clientOrderId }) ??

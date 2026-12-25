@@ -16,9 +16,13 @@ const ALLOWED_CODES = Object.values(CONSERVATIVE_STRATEGY_ERROR_CODES)
 /** A typed failure owned by the Conservative strategy bounded context. */
 export class ConservativeStrategyError extends SystemCustomError {
   constructor({ code, message, context = {}, cause } = {}) {
-    ensure.oneOf({ value: code, values: ALLOWED_CODES, name: "code" })
-    ensure.nonEmptyString({ value: message, name: "message" })
-    ensure.plainObject({ value: context, name: "context" })
+    ensure.oneOf({ value: code,
+values: ALLOWED_CODES,
+name: "code" })
+    ensure.nonEmptyString({ value: message,
+name: "message" })
+    ensure.plainObject({ value: context,
+name: "context" })
     super(message, {
       code,
       context,

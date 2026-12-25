@@ -94,10 +94,14 @@ test("reports duplicate Conservative recovery fill identity as a typed domain fa
     strategyId: StrategyId.COIN_GRABBER,
   }]]) }
   const record = createFillRecord()
-  projector.projectRecord({ record, projectionState, strategyState })
+  projector.projectRecord({ record,
+projectionState,
+strategyState })
 
   assert.throws(
-    () => projector.projectRecord({ record, projectionState, strategyState }),
+    () => projector.projectRecord({ record,
+projectionState,
+strategyState }),
     (error) => error instanceof ConservativeStrategyError &&
       error.code === CONSERVATIVE_STRATEGY_ERROR_CODES.RECOVERY_FILL_IDENTITY_DUPLICATE &&
       error.context.fillId === "fill:conservative-1",
