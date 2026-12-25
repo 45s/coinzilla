@@ -102,6 +102,9 @@ function createGraphEventScenarioContext({ order, ownership, events, portfolio, 
       canonicalOrdersByBrokerId: new Map([[order.brokerOrderId, order]]),
       fillHistoryByOrder: new Map(),
     },
+    store: {
+      getRecords: () => [],
+    },
     submissions: [{
       strategyId: ownership.strategyId,
       side: order.side,
