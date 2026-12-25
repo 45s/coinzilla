@@ -5,7 +5,7 @@ import { validateRecoverySellerScenarioRegistry } from "./validate-registry.js"
 function createRuntimeScenario({ subcaseId }) {
   return {
     id: "RS-RUNTIME-GRAPH-002",
-    family: "RS-RUNTIME",
+    family: "LPR-RUNTIME",
     name: "Concurrent strategy graph",
     priority: "P1",
     authority: ["owner-approved graph contract"],
