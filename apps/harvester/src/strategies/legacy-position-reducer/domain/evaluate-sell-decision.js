@@ -206,7 +206,7 @@ function getFailureExplanation({ error, operation }) {
 function createHumanReadableReason(explanation) {
   const value = typeof explanation === "string" ? explanation.trim() : ""
   if (!value) {
-    throw new TypeError("LPR decision requires a human-readable REASON explanation")
+    throw new LegacyPositionReducerTransitionError({ message: "LPR decision requires a human-readable REASON explanation", code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_DECISION_EXPLANATION_MISSING, stage: "LPR_SELL_POLICY_EVALUATION", operation: "createHumanReadableReason" })
   }
   return value.startsWith("REASON: ") ? value : `REASON: ${value}`
 }
