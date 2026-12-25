@@ -1,9 +1,13 @@
 import { isLegacyPositionReducerStrategyId } from "../../../shared/domain/strategy-ids.js"
 
-function defer({ symbol, reason, details = {} } = {}) {
+function defer({ symbol, reason, explanation, details = {} } = {}) {
+  if (typeof explanation !== "string" || !explanation.startsWith("REASON: ")) {
+    throw new TypeError("LPR submission deferrals require an explanatory REASON")
+  }
   return {
     allowed: false,
     reason,
+    explanation,
     details: {
       symbol,
       ...details,
@@ -11,10 +15,10 @@ function defer({ symbol, reason, details = {} } = {}) {
   }
 }
 
-const LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS = Object.freeze({
-  BUY_GATE_ACTIVE: "RECOVERY_SELLER_STOP_BUY_GATE_ACTIVE",
-  PERSISTENCE_UNVERIFIED: "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED",
-  RECOVERY_SELL_ONLY: "RECOVERY_SELLER_STOP_RECOVERY_SELL_ONLY",
+const LPR_STOP_ADMISSION_REASONS = Object.freeze({
+  BUY_GATE_ACTIVE: "LPR_STOP_BUY_GATE_ACTIVE",
+  PERSISTENCE_UNVERIFIED: "LPR_STOP_PERSISTENCE_UNVERIFIED",
+  RECOVERY_SELL_ONLY: "LPR_STOP_RECOVERY_SELL_ONLY",
 })
 
 function readLegacyPositionReducerStopAdmissionState(dependencies) {
@@ -36,10 +40,18 @@ function getLegacyPositionReducerStopSubmissionBlocker({
   }
   const { sellAdmissionBlocked, buyAdmissionBlocked } =
     readLegacyPositionReducerStopAdmissionState(dependencies)
+  const gateDetails = {
+    orderSide: order.side,
+    purpose,
+    sellAdmissionBlocked,
+    buyAdmissionBlocked,
+  }
   if (sellAdmissionBlocked === true) {
     return defer({
       symbol,
-      reason: LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
+      reason: LPR_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
+      explanation: "REASON: LPR submission deferred because the durable STOP latch is pending; SELL admission remains closed until the STOP fact is confirmed.",
+      details: gateDetails,
     })
   }
   if (buyAdmissionBlocked !== true) {
@@ -48,19 +60,26 @@ function getLegacyPositionReducerStopSubmissionBlocker({
   if (sellAdmissionBlocked !== false) {
     return defer({
       symbol,
-      reason: LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
+      reason: LPR_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
+      explanation: "REASON: LPR submission deferred because SELL admission is not explicitly confirmed as open; the STOP gate fails closed until the durable state is verified.",
+      details: gateDetails,
     })
   }
   let reason
+  let explanation
   if (order.side === "BUY") {
-    reason = LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
+    reason = LPR_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
+    explanation = "REASON: LPR BUY skipped because the durable STOP BUY-admission gate is active; new quote spending is blocked while eligible recovery SELL remains allowed."
   } else if (order.side === "SELL" && purpose !== "RECOVERY_SELL") {
-    reason = LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
+    reason = LPR_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
+    explanation = `REASON: LPR SELL skipped because STOP permits only orders with purpose RECOVERY_SELL; received purpose ${purpose ?? "undefined"}.`
   }
   return reason
     ? defer({
       symbol,
       reason,
+      explanation,
+      details: gateDetails,
     })
     : null
 }
@@ -78,13 +97,23 @@ function getLegacyPositionReducerShutdownSubmissionBlocker({
   if (order.side === "BUY") {
     return defer({
       symbol,
-      reason: "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE",
+      reason: "LPR_SHUTDOWN_BUY_GATE_ACTIVE",
+      explanation: "REASON: LPR BUY blocked because the shutdown BUY-admission gate is active.",
+      details: {
+        orderSide: order.side,
+        shutdownRecoverySubmission,
+      },
     })
   }
   if (!shutdownRecoverySubmission) {
     return defer({
       symbol,
-      reason: "CONSERVATIVE_SHUTDOWN_RECOVERY_SELL_ONLY",
+      reason: "LPR_SHUTDOWN_RECOVERY_SELL_ONLY",
+      explanation: "REASON: LPR SELL blocked during shutdown because the submission is not an authorized recovery SELL.",
+      details: {
+        orderSide: order.side,
+        shutdownRecoverySubmission,
+      },
     })
   }
   return null
