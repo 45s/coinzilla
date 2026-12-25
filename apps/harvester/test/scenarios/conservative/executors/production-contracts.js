@@ -266,23 +266,33 @@ function createValidScenarioAppConfig() {
   }
 }
 
-export async function executeConservativeConfigurationScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
+function createConservativeConfigurationFacts() {
   const pairs = {
-    BASEQUOTE: { enabled: true,
-  tradingEnvironment: "testnet" },
-  BASEUSDT: { enabled: true,
-  tradingEnvironment: "live" },
-  BASEFDUSD: { enabled: true,
-  tradingEnvironment: "both" },
+    BASEQUOTE: {
+      enabled: true,
+      tradingEnvironment: "testnet",
+    },
+    BASEUSDT: {
+      enabled: true,
+      tradingEnvironment: "live",
+    },
+    BASEFDUSD: {
+      enabled: true,
+      tradingEnvironment: "both",
+    },
   }
-  const testnet = selectPairsForTradingMode({ pairs,
-  tradingMode: "testnet" })
-  const live = selectPairsForTradingMode({ pairs,
-  tradingMode: "live" })
-  const runtime = resolveRuntimeConfig({ tradingMode: "testnet",
-  environment: "scenario" })
+  const testnet = selectPairsForTradingMode({
+    pairs,
+    tradingMode: "testnet",
+  })
+  const live = selectPairsForTradingMode({
+    pairs,
+    tradingMode: "live",
+  })
+  const runtime = resolveRuntimeConfig({
+    tradingMode: "testnet",
+    environment: "scenario",
+  })
   const validConfig = createValidScenarioAppConfig()
   const validConfigAccepted = validateAppConfig({
     config: validConfig,
@@ -299,34 +309,37 @@ export async function executeConservativeConfigurationScenario({ runId,
   } catch {
     invalidConfigRejected = true
   }
-  const actual = {
+  return {
     testnetSymbols: Object.keys(testnet).sort(),
-  liveSymbols: Object.keys(live).sort(),
-  runtimeMode: runtime.tradingMode,
+    liveSymbols: Object.keys(live).sort(),
+    runtimeMode: runtime.tradingMode,
     validConfigAccepted,
     invalidConfigRejected,
   }
+}
+
+export async function executeConservativeConfigurationScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const actual = createConservativeConfigurationFacts()
   const expected = {
-    testnetSymbols: ["BASEFDUSD",
-      "BASEQUOTE"],
-  liveSymbols: ["BASEFDUSD",
-    "BASEUSDT"],
-  runtimeMode: "testnet",
-  validConfigAccepted: true,
-  invalidConfigRejected: true,
+    testnetSymbols: ["BASEFDUSD", "BASEQUOTE"],
+    liveSymbols: ["BASEFDUSD", "BASEUSDT"],
+    runtimeMode: "testnet",
+    validConfigAccepted: true,
+    invalidConfigRejected: true,
   }
   return result({
     runId,
-  output: { configuration: actual },
-  assertions: [assertion({
-      name: "production configuration validation rejects invalid pair economics and filters pairs by trading environment",
-      actual,
-      expected,
-    })],
-  trace: [
-      { source: "validateAppConfig",
-        validConfigAccepted,
-        invalidConfigRejected },
+    output: { configuration: actual },
+    assertions: [
+      assertion({
+        name: "production configuration validation rejects invalid pair economics and filters pairs by trading environment",
+        actual,
+        expected,
+      }),
+    ],
+    trace: [
+      { source: "validateAppConfig", validConfigAccepted: actual.validConfigAccepted, invalidConfigRejected: actual.invalidConfigRejected },
       { source: "selectPairsForTradingMode" },
       { source: "resolveRuntimeConfig" },
     ],
