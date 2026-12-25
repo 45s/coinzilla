@@ -22,21 +22,8 @@ maxLength: MAX_FACT_ID_LENGTH })
   const factType = requireNonEmptyString({ value: fact.factType,
 field: "factType",
 maxLength: 64 })
-  if (!FACT_TYPES.includes(factType) || factType === "LEDGER_INITIALIZED") {
+  if ((!FACT_TYPES.includes(factType) && strategyFactValidators?.supports?.(factType) !== true) || factType === "LEDGER_INITIALIZED") {
     throw new TypeError(`Operational State record type is not allowlisted: ${  factType}`)
-  }
-  if (factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED") {
-    throw new TypeError(
-      "Historical Recovery Seller reconciliation facts are read-only; new writes must use the canonical Legacy Position Reducer fact type",
-    )
-  }
-  if (factType === "SAFETY_BLOCKER_RAISED" &&
-      (fact.data?.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
-        (fact.data?.producer === undefined &&
-          fact.data?.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"))) {
-    throw new TypeError(
-      "Historical Recovery Seller STOP blocker facts are read-only; new writes must use the canonical Legacy Position Reducer producer/reason pair",
-    )
   }
   return {
     factId,
@@ -53,6 +40,7 @@ data: validateFactData({
       runtimeSessionId,
       validateStrategySubmissionOwnership,
       strategyFactValidators,
+      operation: "append",
     }),
   }
 }
@@ -62,6 +50,7 @@ function assertOperationalStateRecordEnvelope({
   schemaVersion,
   expectedSequence,
   index,
+  strategyFactValidators,
 }) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new TypeError("Operational State record must be an object")
@@ -100,7 +89,7 @@ maxLength: MAX_FACT_ID_LENGTH,
 field: "record.factType",
 maxLength: 64,
   })
-  if (!FACT_TYPES.includes(record.factType)) {
+  if (!FACT_TYPES.includes(record.factType) && strategyFactValidators?.supports?.(record.factType) !== true) {
     throw new Error(`Operational State record type is not allowlisted: ${record.factType}`)
   }
   requireNonEmptyString({
@@ -153,6 +142,7 @@ function assertOperationalStateRecordPayloadIntegrity({ record, index, schemaVer
     runtimeSessionId: record.runtimeSessionId,
     validateStrategySubmissionOwnership,
     strategyFactValidators,
+    operation: "read",
   })
   if (index === 0 && record.data.schemaVersion !== schemaVersion) {
     throw new Error("Operational State Store genesis schema version does not match the stream schema")
@@ -168,6 +158,7 @@ export function validateFactRecord({ record, schemaVersion, expectedSequence, pr
     schemaVersion,
     expectedSequence,
     index,
+    strategyFactValidators,
   })
   assertOperationalStateRecordSequenceIntegrity({
     record,

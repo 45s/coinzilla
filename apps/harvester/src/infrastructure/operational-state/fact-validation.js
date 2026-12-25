@@ -34,10 +34,6 @@ export const FACT_TYPES = Object.freeze([
   "ORDER_CANCELLATION_INTENT",
   "ORDER_CANCELLATION_OUTCOME",
   "EXECUTION_FILL_APPLIED",
-  "RECOVERY_CYCLE_COMPLETED",
-  "RECOVERY_CYCLE_NOT_COMPLETED",
-  "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
-  "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
   "OPERATOR_MARKET_PAUSED",
   "OPERATOR_MARKET_RESUMED",
   "OPERATOR_ALL_BUYS_PAUSED",
@@ -78,7 +74,7 @@ const FACT_DATA_VALIDATORS = Object.freeze({
   MARKET_HISTORY_COVERAGE_CONFIRMED: validateMarketHistoryCoverageConfirmedFact,
 })
 
-export function validateFactData({ factType, data, factId, runtimeSessionId, validateStrategySubmissionOwnership, strategyFactValidators }) {
+export function validateFactData({ factType, data, factId, runtimeSessionId, validateStrategySubmissionOwnership, strategyFactValidators, operation = "read" }) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new TypeError("Operational State record data must be a plain object")
   }
@@ -88,24 +84,24 @@ export function validateFactData({ factType, data, factId, runtimeSessionId, val
     throw new RangeError(`Operational State record data exceeds the ${  MAX_FACT_DATA_BYTES  } byte limit`)
   }
   const validator = FACT_DATA_VALIDATORS[factType]
-  if (validator) {
-    validator({
-      factType,
-      canonicalData,
-      factId,
-      runtimeSessionId,
-      validateStrategySubmissionOwnership,
-    })
+  const strategyValidatorAvailable = strategyFactValidators?.supports?.(factType) === true
+  if (!validator && !strategyValidatorAvailable) {
+    throw new TypeError("Operational State validation requires the composed strategy fact validator registry")
   }
-  if (!validator) {
-    if (typeof strategyFactValidators?.validate !== "function") {
-      throw new TypeError("Operational State validation requires the composed strategy fact validator registry")
-    }
+  validator?.({
+    factType,
+    canonicalData,
+    factId,
+    runtimeSessionId,
+    validateStrategySubmissionOwnership,
+  })
+  if (strategyValidatorAvailable) {
     strategyFactValidators.validate({
       factType,
       canonicalData,
       factId,
       runtimeSessionId,
+      operation,
     })
   }
   return canonicalData
