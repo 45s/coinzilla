@@ -22,7 +22,7 @@ Follow the repository-wide [scenario ownership and scenario-runner contract](../
 
 ## HSR versus DSR execution eligibility
 
-The shared HSR acceptance suite runs production-runtime contracts only: the canonical `LPR-RUNTIME` family, the historical `RS-001` authorization/custody family that has an approved HSR executor, and registered Conservative production scenarios. DSR-only application/domain families (including policy/accounting scenarios whose executor returns a domain result rather than a production-runtime result) remain DSR coverage and must not be forced through HSR. Every new HSR scenario must have an executor that starts or exercises the actual production runtime and returns independent business assertions; a DSR executor is not an HSR substitute.
+The shared HSR acceptance suite runs production-runtime contracts only: the canonical `LPR-RUNTIME` family, the historical `RS-001` authorization/custody family that has an approved HSR executor, the `RS-005-016` full BUY-to-recovery-SELL-to-next-BUY production cycle, and registered Conservative production scenarios. DSR-only application/domain families (including policy/accounting scenarios whose executor returns a domain result rather than a production-runtime result) remain DSR coverage and must not be forced through HSR. Every new HSR scenario must have an executor that starts or exercises the actual production runtime and returns independent business assertions; a DSR executor is not an HSR substitute.
 
 ## Runtime diagnostic visibility
 
