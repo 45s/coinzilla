@@ -4074,6 +4074,11 @@
           "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
           "name": "fails closed when Aggressive SELL allocation capability is missing",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.test.js",
+          "name": "fails closed when Aggressive terminal SELL reconciliation lacks grid or inventory-basis state",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -4569,6 +4574,11 @@
         {
           "path": "src/strategies/coin-grabber/aggressive/domain/strategy-error.test.js",
           "name": "creates cause-free Aggressive errors and rejects invalid diagnostic data",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.test.js",
+          "name": "fails closed when Aggressive terminal SELL reconciliation lacks grid or inventory-basis state",
           "kind": "failure"
         }
       ],
