@@ -1472,7 +1472,7 @@ test("rejects malformed restored legacy Fill identity records", () => {
     }),
     {
       name: "TypeError",
-      message: "Legacy Position Reducer legacy Fill identity history is invalid",
+      message: "LPR fill identity history is invalid",
     },
     "Malformed restored Fill identity records must fail closed instead of recursing or being accepted.",
   )
