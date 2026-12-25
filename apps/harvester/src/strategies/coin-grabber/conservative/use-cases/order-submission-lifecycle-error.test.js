@@ -31,17 +31,27 @@ test("creates cause-free Conservative lifecycle errors and rejects invalid diagn
   assert.equal(error.cause, undefined, "Cause-free lifecycle errors must not fabricate an underlying cause.")
   assert.deepEqual(error.context, {}, "Lifecycle errors without context must expose an empty safe context.")
   assert.throws(
-    () => new ConservativeOrderSubmissionLifecycleError({ code: "INVALID", message: "invalid" }),
+    () => new ConservativeOrderSubmissionLifecycleError({
+      code: "INVALID",
+      message: "invalid",
+    }),
     /one of/,
     "Conservative lifecycle errors must reject codes outside their owned error-code catalogue.",
   )
   assert.throws(
-    () => new ConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE, message: "" }),
+    () => new ConservativeOrderSubmissionLifecycleError({
+      code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE,
+      message: "",
+    }),
     /non-empty/,
     "Conservative lifecycle errors must reject an empty diagnostic message.",
   )
   assert.throws(
-    () => new ConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE, message: "invalid", context: [] }),
+    () => new ConservativeOrderSubmissionLifecycleError({
+      code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE,
+      message: "invalid",
+      context: [],
+    }),
     /context must be an object/,
     "Conservative lifecycle errors must reject non-object diagnostic context.",
   )
