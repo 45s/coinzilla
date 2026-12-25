@@ -3301,7 +3301,7 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.test.js",
-          "name": "LPR STOP fails closed when SELL persistence is unverified",
+          "name": "LPR STOP fails closed while durable SELL admission is unverified",
           "kind": "failure"
         },
         {
