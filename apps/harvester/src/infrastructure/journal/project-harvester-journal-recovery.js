@@ -191,7 +191,6 @@ field: "type" })
   const ownership = requireJournalOrderOwnership({
     data,
     validateStrategySubmissionOwnership,
-    isStrategyManagedSellOrder,
   })
   return {
     clientOrderId,
@@ -398,6 +397,7 @@ const SAFETY_BLOCKER_EVENTS = new Set([
 function createProjectionState({ validateStrategySubmissionOwnership, isStrategyManagedSellOrder } = {}) {
   return {
     validateStrategySubmissionOwnership,
+    isStrategyManagedSellOrder,
     ordersByClientId: new Map(),
     clientIdByBrokerId: new Map(),
     fillsById: new Map(),

@@ -13,7 +13,6 @@ import {
   resolveRuntimeConfig,
   validateAppConfig,
 } from "../../../../src/infrastructure/config/app-config.js"
-import { selectConservativePairsForTradingMode as selectPairsForTradingMode } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { createHarvesterStrategyConfigValidators } from "../../../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
@@ -34,10 +33,12 @@ import {
   createConservativeSubmissionPolicy,
   evaluateConservativeStrategy,
   RecoveryLedger,
+  selectConservativePairsForTradingMode as selectPairsForTradingMode,
 } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { createHarvesterJournalReplayAdapters } from "../../../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
   records,
@@ -283,12 +284,18 @@ export async function executeConservativeConfigurationScenario({ runId,
   const runtime = resolveRuntimeConfig({ tradingMode: "testnet",
   environment: "scenario" })
   const validConfig = createValidScenarioAppConfig()
-  const validConfigAccepted = validateAppConfig({ config: validConfig, strategyConfigValidators }) === validConfig
+  const validConfigAccepted = validateAppConfig({
+    config: validConfig,
+    strategyConfigValidators,
+  }) === validConfig
   const invalidConfig = createValidScenarioAppConfig()
   invalidConfig.strategies.CG_coinGrabber.pairs.BASEQUOTE.minProfit = 0
   let invalidConfigRejected = false
   try {
-    validateAppConfig({ config: invalidConfig, strategyConfigValidators })
+    validateAppConfig({
+      config: invalidConfig,
+      strategyConfigValidators,
+    })
   } catch {
     invalidConfigRejected = true
   }
