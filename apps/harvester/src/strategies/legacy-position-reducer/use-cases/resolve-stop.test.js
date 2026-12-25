@@ -236,5 +236,5 @@ test("does not clear STOP when the Operational State Store cannot durably record
   assert.match(result.errors[0].message, /durable store unavailable/)
 })
 
-test("retains the historical Recovery Seller STOP resolver as an explicit compatibility alias", () => {
+test("retains the historical LPR STOP resolver as an explicit compatibility alias", () => {
 })
