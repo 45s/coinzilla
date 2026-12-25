@@ -5,7 +5,7 @@ import { scenario } from "./scenario.js"
 
 test("RS-RUNTIME-SELL-DISPATCH-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR", async () => {
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 
