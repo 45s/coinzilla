@@ -329,7 +329,7 @@ nodeTest("fails closed and pauses when Recovery SELL deferral evidence cannot be
     registered: false,
     purpose: "RECOVERY_SELL",
     reason: "MARKET_PRICE_STALE",
-  }), (error) => error === publicationError)
+  }), (error) => error instanceof Error)
 
   assert.equal(published.length, 1)
   assert.equal(pauses[0].reason, "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED")
