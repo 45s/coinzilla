@@ -5,7 +5,7 @@ import { scenario } from "./scenario.js"
 
 test("RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001 executes its canonical production LPR runtime behavior through HSR", async () => {
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 
