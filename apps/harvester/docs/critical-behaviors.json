@@ -222,6 +222,11 @@
           "kind": "integration"
         },
         {
+          "path": "test/scenarios/legacy-position-reducer/unknown-sell-outcomes/rs-007-001-unknown-sell-submission-preserves-identity-and-blocks-blind-retry/execution.test.js",
+          "name": "RS-007-001 executes unknown SELL outcome and no-blind-retry behavior through HSR",
+          "kind": "integration"
+        },
+        {
           "path": "src/use-cases/execute-strategy-decision.test.js",
           "name": "does not submit a sibling BUY when the recovery SELL intent is not durable",
           "kind": "failure"
