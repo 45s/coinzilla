@@ -301,7 +301,10 @@ test("classifies canonical LPR STOP blocker provenance and requires structured r
   assert.throws(
     () => projector.validateSafetyBlockerResolution({
       raisedBlocker: canonical,
-      resolution: { resolution: "OPERATOR_ACTION", resolvedBy: "operator:ops:action-12345678" },
+      resolution: {
+        resolution: "OPERATOR_ACTION",
+        resolvedBy: "operator:ops:action-12345678",
+      },
     }),
     /structured OS-account action metadata/,
   )
@@ -329,19 +332,28 @@ test("classifies historical, ambiguous and unrelated STOP blocker provenance", (
   assert.throws(
     () => projector.validateSafetyBlockerResolution({
       raisedBlocker: historical,
-      resolution: { resolution: "OPERATOR_ACTION", resolvedBy: "not-an-operator-action" },
+      resolution: {
+        resolution: "OPERATOR_ACTION",
+        resolvedBy: "not-an-operator-action",
+      },
     }),
     /dedicated operator-action identity/,
   )
   assert.throws(
     () => projector.validateSafetyBlockerResolution({
-      raisedBlocker: { ...historical, producer: "UNKNOWN_PRODUCER" },
+      raisedBlocker: {
+        ...historical,
+        producer: "UNKNOWN_PRODUCER",
+      },
       resolution: { resolution: "OPERATOR_ACTION", resolvedBy: "operator:ops:action-12345678" },
     }),
     /ambiguous producer provenance/,
   )
   assert.equal(projector.ownsSafetyBlocker({
-    raisedBlocker: { reason: "UNRELATED", producer: "OTHER" },
+    raisedBlocker: {
+      reason: "UNRELATED",
+      producer: "OTHER",
+    },
   }), false)
   assert.equal(projector.validateSafetyBlockerResolution({
     raisedBlocker: { reason: "UNRELATED", producer: "OTHER" },
