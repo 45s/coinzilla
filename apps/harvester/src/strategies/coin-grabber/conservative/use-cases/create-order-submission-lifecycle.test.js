@@ -97,7 +97,10 @@ function createLifecycle({ state = createState(), publishDurableIntent, pause, e
     pause: pause ?? (async () => undefined),
     eventPublisher: eventPublisher ?? {
       publish: async () => ({ ok: true }),
-      flushWrites: async () => ({ ok: true, durable: true }),
+      flushWrites: async () => ({
+        ok: true,
+        durable: true,
+      }),
     },
     reconcileFilledAcknowledgement: async () => ({
       ok: true,
@@ -220,7 +223,10 @@ nodeTest("rejects LPR ownership on a Conservative recovery SELL before registrat
     state,
     publishDurableIntent: async () => {
       intentCalls += 1
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
   })
   const order = createPendingSellOrder()
