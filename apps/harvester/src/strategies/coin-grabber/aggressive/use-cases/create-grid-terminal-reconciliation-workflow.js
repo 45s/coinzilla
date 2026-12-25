@@ -362,6 +362,15 @@ function createAggressiveGridSellReplayResult({ gridState, existing } = {}) {
   }
 }
 
+function assertAggressiveGridSellTerminalStateAvailable({ gridState, inventoryBasisLedger }) {
+  if (!gridState || !inventoryBasisLedger) {
+    throw createAggressiveStrategyError({
+      code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_TERMINAL_RECONCILIATION_INVALID,
+      message: "REASON: Aggressive grid SELL terminal reconciliation requires initialized grid and inventory basis state",
+    })
+  }
+}
+
 function reconcileAggressiveGridSellTerminalState({
   state,
   order,
@@ -376,10 +385,7 @@ function reconcileAggressiveGridSellTerminalState({
   const gridStates = getAggressiveGridStates({ state })
   const gridState = gridStates.get(order.market.id)
   const inventoryBasisLedger = getAggressiveInventoryBasisLedgers({ state }).get(order.market.id)
-  if (!gridState || !inventoryBasisLedger) {
-    throw createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_TERMINAL_RECONCILIATION_INVALID,
-message: "REASON: Aggressive grid SELL terminal reconciliation requires initialized grid and inventory basis state" })
-  }
+  assertAggressiveGridSellTerminalStateAvailable({ gridState, inventoryBasisLedger })
   const replay = resolveAggressiveGridTerminalOrderReplay({
     state,
     order,

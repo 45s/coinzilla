@@ -68,6 +68,35 @@ message: "Aggressive grid terminal fill history was not reconciled" }),
   return result
 }
 
+function resolveAggressiveExecutionFillAllocations({
+  fill,
+  ownership,
+  resolveAggressiveSellFillAllocations,
+}) {
+  if (fill.side !== "SELL") {
+    return []
+  }
+  if (typeof resolveAggressiveSellFillAllocations !== "function") {
+    throw createAggressiveStrategyError({
+      code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_ALLOCATION_CAPABILITY_UNAVAILABLE,
+      message: "REASON: Aggressive SELL accounting requires the strategy allocation capability",
+    })
+  }
+  try {
+    return resolveAggressiveSellFillAllocations({
+      fill,
+      inventoryLotId: ownership?.inventoryLotId,
+    })
+  } catch (error) {
+    throw createAggressiveStrategyError({
+      code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_FILL_ALLOCATION_FAILED,
+      message: `REASON: Aggressive SELL fill allocation failed for ${fill?.clientOrderId ?? "unknown fill"}. Detail: ${error?.message ?? "unknown error"}`,
+      context: { clientOrderId: fill?.clientOrderId ?? null },
+      cause: error,
+    })
+  }
+}
+
 async function applyAggressiveExecutionFill({
   updateAggressiveTradingAccounting,
   resolveAggressiveSellFillAllocations,
@@ -79,33 +108,21 @@ async function applyAggressiveExecutionFill({
 } = {}) {
   if (typeof updateAggressiveTradingAccounting !== "function") {
     return toResult({
-      error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.ACCOUNTING_WORKFLOW_UNAVAILABLE,
-message: "REASON: Aggressive accounting workflow is unavailable for an Aggressive-owned fill" }),
+      error: createAggressiveStrategyError({
+        code: AGGRESSIVE_STRATEGY_ERROR_CODES.ACCOUNTING_WORKFLOW_UNAVAILABLE,
+        message: "REASON: Aggressive accounting workflow is unavailable for an Aggressive-owned fill",
+      }),
     })
   }
-  let allocations = []
-  if (fill.side === "SELL") {
-    if (typeof resolveAggressiveSellFillAllocations !== "function") {
-      return toResult({
-        error: createAggressiveStrategyError({ code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_ALLOCATION_CAPABILITY_UNAVAILABLE,
-message: "REASON: Aggressive SELL accounting requires the strategy allocation capability" }),
-      })
-    }
-    try {
-      allocations = resolveAggressiveSellFillAllocations({
-        fill,
-        inventoryLotId: ownership?.inventoryLotId,
-      })
-    } catch (error) {
-      return toResult({
-        error: createAggressiveStrategyError({
-          code: AGGRESSIVE_STRATEGY_ERROR_CODES.SELL_FILL_ALLOCATION_FAILED,
-          message: `REASON: Aggressive SELL fill allocation failed for ${fill?.clientOrderId ?? "unknown fill"}. Detail: ${error?.message ?? "unknown error"}`,
-          context: { clientOrderId: fill?.clientOrderId ?? null },
-          cause: error,
-        }),
-      })
-    }
+  let allocations
+  try {
+    allocations = resolveAggressiveExecutionFillAllocations({
+      fill,
+      ownership,
+      resolveAggressiveSellFillAllocations,
+    })
+  } catch (error) {
+    return toResult({ error })
   }
   const accounting = await updateAggressiveTradingAccounting({
     fill,

@@ -1819,6 +1819,72 @@ function isScenarioOrderSubmitted({ order }) {
 }
 
 // Track the Legacy Position Reducer BUY setup separately from the concurrent Conservative BUY.
+function hasMatchingGraphPortfolioFillIds({ brokerFillIds, portfolioAppliedFillIds }) {
+  return new Set(brokerFillIds).size === brokerFillIds.length &&
+    new Set(portfolioAppliedFillIds).size === portfolioAppliedFillIds.length &&
+    brokerFillIds.length === portfolioAppliedFillIds.length &&
+    brokerFillIds.every((fillId) => portfolioAppliedFillIds.includes(fillId))
+}
+
+function hasMatchingGraphPortfolioFillOwnership({ harvester, portfolio, brokerFills }) {
+  return brokerFills.every((fill) => {
+    const appliedFill = portfolio.appliedFillFingerprints.find((item) => item.id === fill.id)
+    const ownership = harvester.getOrderOwnership({
+      clientOrderId: fill.clientOrderId,
+      brokerOrderId: fill.brokerOrderId,
+    })
+    return appliedFill !== undefined &&
+      ownership?.strategyId === appliedFill.strategyId &&
+      ownership?.positionId === appliedFill.positionId
+  })
+}
+
+function areGraphPortfolioPositionsNonNegative({ positions }) {
+  return positions.every((position) =>
+    compareDecimal({
+      left: position.quantity.amount,
+      right: "0",
+    }) >= 0 &&
+    compareDecimal({
+      left: position.spent.amount,
+      right: "0",
+    }) >= 0)
+}
+
+function createGraphSellOrderOwnership({ harvester, scenarioContext }) {
+  const sellSubmission = scenarioContext.submissions
+    .filter((submission) => submission.side === "SELL")
+    .at(-1)
+  const sellOrder = sellSubmission?.acknowledgedOrder
+  if (!sellOrder) {
+    return null
+  }
+  const ownership = harvester.getOrderOwnership({
+    clientOrderId: sellOrder.clientOrderId,
+    brokerOrderId: sellOrder.brokerOrderId,
+  })
+  if (!ownership) {
+    return null
+  }
+  return Object.freeze({
+    strategyId: ownership.strategyId ?? null,
+    purpose: ownership.purpose ?? null,
+    positionIdPresent: typeof ownership.positionId === "string" && Boolean(ownership.positionId.trim()),
+    cycleIdPresent: typeof ownership.cycleId === "string" && Boolean(ownership.cycleId.trim()),
+  })
+}
+
+function createGraphLprTerminalReconciliationFacts({ scenarioContext }) {
+  return Object.freeze(scenarioContext.store.getRecords()
+    .filter((record) => record.factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED")
+    .map(({ data }) => Object.freeze({
+      terminalStatus: data.terminalStatus ?? null,
+      accountingApplied: data.accountingApplied === true,
+      eligible: data.eligible === true,
+      appliedFillCount: Array.isArray(data.appliedFillIds) ? data.appliedFillIds.length : 0,
+    })))
+}
+
 function createLegacyPositionReducerGraphPortfolioEvidence({ harvester, scenarioContext }) {
   const portfolio = harvester?.portfolio
   if (!portfolio ||
@@ -1831,64 +1897,23 @@ function createLegacyPositionReducerGraphPortfolioEvidence({ harvester, scenario
   const brokerFills = [...scenarioContext.brokerState.fillHistoryByOrder.values()].flat()
   const brokerFillIds = brokerFills.map((fill) => fill.id)
   const portfolioAppliedFillIds = [...portfolio.appliedFillIds]
-  const portfolioFillIdsMatchBrokerHistory =
-    new Set(brokerFillIds).size === brokerFillIds.length &&
-    new Set(portfolioAppliedFillIds).size === portfolioAppliedFillIds.length &&
-    brokerFillIds.length === portfolioAppliedFillIds.length &&
-    brokerFillIds.every((fillId) => portfolioAppliedFillIds.includes(fillId))
-  const portfolioFillOwnershipMatchesBrokerOrders = brokerFills.every((fill) => {
-    const appliedFill = portfolio.appliedFillFingerprints.find((item) => item.id === fill.id)
-    const ownership = harvester.getOrderOwnership({
-      clientOrderId: fill.clientOrderId,
-      brokerOrderId: fill.brokerOrderId,
-    })
-    return appliedFill !== undefined &&
-      ownership?.strategyId === appliedFill.strategyId &&
-      ownership?.positionId === appliedFill.positionId
-  })
   const positions = portfolio.positions.map((position) => position.value)
-  const sellSubmission = scenarioContext.submissions
-    .filter((submission) => submission.side === "SELL")
-    .at(-1)
-  const sellOrder = sellSubmission?.acknowledgedOrder
-  const sellOwnership = sellOrder
-    ? harvester.getOrderOwnership({
-      clientOrderId: sellOrder.clientOrderId,
-      brokerOrderId: sellOrder.brokerOrderId,
-    })
-    : null
-  const reconciliationFacts = scenarioContext.store.getRecords().filter((record) =>
-    record.factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED")
-  const portfolioPositionsAreNonNegative = positions.every((position) =>
-    compareDecimal({
-      left: position.quantity.amount,
-      right: "0",
-    }) >= 0 &&
-    compareDecimal({
-      left: position.spent.amount,
-      right: "0",
-    }) >= 0)
   return Object.freeze({
     positions: Object.freeze(positions),
-    brokerFillIds: Object.freeze([...brokerFillIds]),
+    brokerFillIds: Object.freeze(brokerFillIds),
     portfolioAppliedFillIds: Object.freeze(portfolioAppliedFillIds),
-    portfolioFillIdsMatchBrokerHistory,
-    portfolioFillOwnershipMatchesBrokerOrders,
-    portfolioPositionsAreNonNegative,
-    sellOrderOwnership: sellOwnership
-      ? Object.freeze({
-        strategyId: sellOwnership.strategyId ?? null,
-        purpose: sellOwnership.purpose ?? null,
-        positionIdPresent: typeof sellOwnership.positionId === "string" && Boolean(sellOwnership.positionId.trim()),
-        cycleIdPresent: typeof sellOwnership.cycleId === "string" && Boolean(sellOwnership.cycleId.trim()),
-      })
-      : null,
-    lprTerminalReconciliationFacts: Object.freeze(reconciliationFacts.map(({ data }) => Object.freeze({
-      terminalStatus: data.terminalStatus ?? null,
-      accountingApplied: data.accountingApplied === true,
-      eligible: data.eligible === true,
-      appliedFillCount: Array.isArray(data.appliedFillIds) ? data.appliedFillIds.length : 0,
-    }))),
+    portfolioFillIdsMatchBrokerHistory: hasMatchingGraphPortfolioFillIds({
+      brokerFillIds,
+      portfolioAppliedFillIds,
+    }),
+    portfolioFillOwnershipMatchesBrokerOrders: hasMatchingGraphPortfolioFillOwnership({
+      harvester,
+      portfolio,
+      brokerFills,
+    }),
+    portfolioPositionsAreNonNegative: areGraphPortfolioPositionsNonNegative({ positions }),
+    sellOrderOwnership: createGraphSellOrderOwnership({ harvester, scenarioContext }),
+    lprTerminalReconciliationFacts: createGraphLprTerminalReconciliationFacts({ scenarioContext }),
   })
 }
 

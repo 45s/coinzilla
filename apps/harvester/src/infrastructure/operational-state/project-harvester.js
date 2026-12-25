@@ -248,27 +248,7 @@ context: { clientOrderId: data.clientOrderId } })
   }]
 }
 
-function mapOrderCancellationOutcomeFact({ data,
-  orderIntents,
-  cancellationIntents }) {
-  const intent = orderIntents.get(data.clientOrderId)
-  const cancellationIntent = cancellationIntents.get(data.clientOrderId)
-  if (!intent || !cancellationIntent) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_WITHOUT_INTENT",
-message: `Durable cancellation outcome has no preceding submission and cancellation intent: ${data.clientOrderId}`,
-context: { clientOrderId: data.clientOrderId } })
-  }
-  assertIntentMatches({
-    intent,
-    data,
-    fields: ["providerInstanceId", "providerType", "accountId", "marketId", "venue", "symbol", "baseAssetId", "quoteAssetId", "side"],
-    context: "Durable cancellation outcome",
-  })
-  if (cancellationIntent.reason !== data.reason || cancellationIntent.brokerOrderId !== data.brokerOrderId) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_MISMATCH",
-message: "Durable cancellation outcome conflicts with its exact cancellation intent" })
-  }
-  cancellationIntents.delete(data.clientOrderId)
+function mapOrderCancellationOutcomeEvent({ data, intent }) {
   if (data.outcome === "CANCELED") {
     return [{
       name: EVENT.CANCELLED,
@@ -292,9 +272,11 @@ message: "Durable cancellation outcome conflicts with its exact cancellation int
   }
   const outcome = CANCELLATION_FAILURE_OUTCOMES.get(data.outcome)
   if (!outcome) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_UNSUPPORTED",
-message: `Unsupported durable cancellation outcome: ${data.outcome}`,
-context: { outcome: data.outcome } })
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_UNSUPPORTED",
+      message: `Unsupported durable cancellation outcome: ${data.outcome}`,
+      context: { outcome: data.outcome },
+    })
   }
   return [{
     name: EVENT.CANCEL_FAILED,
@@ -311,6 +293,32 @@ context: { outcome: data.outcome } })
       outcome,
     },
   }]
+}
+
+function mapOrderCancellationOutcomeFact({ data, orderIntents, cancellationIntents }) {
+  const intent = orderIntents.get(data.clientOrderId)
+  const cancellationIntent = cancellationIntents.get(data.clientOrderId)
+  if (!intent || !cancellationIntent) {
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_WITHOUT_INTENT",
+      message: `Durable cancellation outcome has no preceding submission and cancellation intent: ${data.clientOrderId}`,
+      context: { clientOrderId: data.clientOrderId },
+    })
+  }
+  assertIntentMatches({
+    intent,
+    data,
+    fields: ["providerInstanceId", "providerType", "accountId", "marketId", "venue", "symbol", "baseAssetId", "quoteAssetId", "side"],
+    context: "Durable cancellation outcome",
+  })
+  if (cancellationIntent.reason !== data.reason || cancellationIntent.brokerOrderId !== data.brokerOrderId) {
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_CANCELLATION_OUTCOME_MISMATCH",
+      message: "Durable cancellation outcome conflicts with its exact cancellation intent",
+    })
+  }
+  cancellationIntents.delete(data.clientOrderId)
+  return mapOrderCancellationOutcomeEvent({ data, intent })
 }
 
 function mapExecutionFillFact({ data,

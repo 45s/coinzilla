@@ -57,13 +57,7 @@ message: "Operational State recorded-at timestamp is not canonical ISO-8601" })
   }
 }
 
-function assertOperationalStateRecordEnvelope({
-  record,
-  schemaVersion,
-  expectedSequence,
-  index,
-  strategyFactValidators,
-}) {
+function assertOperationalStateRecordEnvelopeShape({ record, schemaVersion }) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new TypeError("Operational State record must be an object")
   }
@@ -80,41 +74,61 @@ function assertOperationalStateRecordEnvelope({
     "sequence",
   ]
   if (canonicalStringifyOperationalStateValue(Object.keys(record).sort()) !== canonicalStringifyOperationalStateValue(expectedKeys)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_ENVELOPE_FIELDS_INVALID",
-message: "Operational State record contains missing or unknown envelope fields" })
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_ENVELOPE_FIELDS_INVALID",
+      message: "Operational State record contains missing or unknown envelope fields",
+    })
   }
   if (record.formatVersion !== FORMAT_VERSION || record.schemaVersion !== schemaVersion) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_SCHEMA_UNSUPPORTED",
-message: "Operational State record format/schema version is unsupported" })
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_SCHEMA_UNSUPPORTED",
+      message: "Operational State record format/schema version is unsupported",
+    })
   }
+}
+
+function assertOperationalStateRecordEnvelope({
+  record,
+  schemaVersion,
+  expectedSequence,
+  index,
+  strategyFactValidators,
+}) {
+  assertOperationalStateRecordEnvelopeShape({ record, schemaVersion })
   if (typeof record.sequence !== "string" || !SEQUENCE_PATTERN.test(record.sequence)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_INVALID",
-message: "Operational State record sequence must be a canonical base-10 string" })
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_INVALID",
+      message: "Operational State record sequence must be a canonical base-10 string",
+    })
   }
   if (record.sequence !== expectedSequence) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_GAP",
-message: `Operational State record sequence gap or reordering at record ${index}`,
-context: { index } })
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_SEQUENCE_GAP",
+      message: `Operational State record sequence gap or reordering at record ${index}`,
+      context: { index },
+    })
   }
   requireNonEmptyString({
     value: record.factId,
-field: "record.factId",
-maxLength: MAX_FACT_ID_LENGTH,
+    field: "record.factId",
+    maxLength: MAX_FACT_ID_LENGTH,
   })
   requireNonEmptyString({
     value: record.factType,
-field: "record.factType",
-maxLength: 64,
+    field: "record.factType",
+    maxLength: 64,
   })
   if (!FACT_TYPES.includes(record.factType) && strategyFactValidators?.supports?.(record.factType) !== true) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_FACT_TYPE_NOT_ALLOWLISTED",
-message: `Operational State record type is not allowlisted: ${record.factType}`,
-context: { factType: record.factType } })
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_FACT_TYPE_NOT_ALLOWLISTED",
+      message: `Operational State record type is not allowlisted: ${record.factType}`,
+      context: { factType: record.factType },
+    })
   }
   requireNonEmptyString({
     value: record.runtimeSessionId,
-field: "record.runtimeSessionId",
-maxLength: MAX_RUNTIME_SESSION_ID_LENGTH,
+    field: "record.runtimeSessionId",
+    maxLength: MAX_RUNTIME_SESSION_ID_LENGTH,
   })
   const recordedAt = requireNonEmptyString({
     value: record.recordedAt,
