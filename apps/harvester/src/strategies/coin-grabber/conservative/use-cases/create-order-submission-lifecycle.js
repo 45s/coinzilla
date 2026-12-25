@@ -332,6 +332,7 @@ function createOrderValidationFailureHandler({
       const failurePublication = await publishSubmissionFailure({
         eventPublisher,
         order: registeredOrder,
+        ownership,
         outcome: "REJECTED",
         error: validationError,
         reasonCode: reasonCode ?? validationError?.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
@@ -400,6 +401,7 @@ function createSubmissionLifecycleCallbacks({
 function publishSubmissionFailure({
   eventPublisher,
   order,
+  ownership,
   outcome,
   error,
   reasonCode,
@@ -419,6 +421,7 @@ function publishSubmissionFailure({
     eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED,
     dataResult: mapOrderSubmissionFailedData({
       order,
+      ownership,
       outcome,
       error,
       reasonCode: resolvedReasonCode,
@@ -497,12 +500,16 @@ function createSubmissionFailureCallbacks({
         error: submissionError,
       })
       const ownership = state.registry.getOwnership({ clientOrderId: order.clientOrderId })
-      publishSubmissionFailure({
+      const failurePublication = await publishSubmissionFailure({
         eventPublisher,
         order,
+        ownership,
         outcome: classification.definiteRejection ? "REJECTED" : outcome,
         error: submissionError,
       })
+      if (failurePublication?.ok === false) {
+        throw failurePublication.errors?.[0] ?? new Error("Conservative submission failure was not durably recorded.")
+      }
       if (classification.definiteRejection) {
         handleDefiniteSubmissionRejection({
           state,
