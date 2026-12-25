@@ -519,7 +519,7 @@ async function handleUnknownSubmissionFailure({
   })
 }
 
-function createSubmissionFailureCallbacks({
+async function handleConservativeSubmissionFailure({
   state,
   pause,
   eventPublisher,
@@ -527,61 +527,71 @@ function createSubmissionFailureCallbacks({
   pairs,
   getCurrentMarketMetadata,
   refreshMarketMetadata,
+  order,
+  error,
+  errors,
+  outcome,
 } = {}) {
-  return {
-    onSubmissionFailure: async ({ order, error, errors, outcome }) => {
-      const submissionError = error ?? errors?.[0]
-      const classification = classifySubmissionFailure({
+  const submissionError = error ?? errors?.[0]
+  const classification = classifySubmissionFailure({
+    order,
+    error: submissionError,
+  })
+  const ownership = state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+  })
+  const failurePublication = await publishSubmissionFailure({
+    eventPublisher,
+    order,
+    ownership,
+    outcome: classification.definiteRejection ? "REJECTED" : outcome,
+    error: submissionError,
+  })
+  const failurePersistenceError = await persistSubmissionEvidence({
+    eventPublisher,
+    publication: failurePublication,
+  })
+  if (failurePersistenceError) {
+    throw failurePersistenceError
+  }
+  if (classification.definiteRejection) {
+    handleDefiniteSubmissionRejection({
+      state,
+      order,
+      ownership,
+      logger,
+      definitePostOnlyRejection: classification.definitePostOnlyRejection,
+    })
+    if (classification.definiteFilterRejection) {
+      await refreshFiltersAfterDefiniteBrokerRejection({
         order,
-        error: submissionError,
-      })
-      const ownership = state.registry.getOwnership({ clientOrderId: order.clientOrderId })
-      const failurePublication = await publishSubmissionFailure({
-        eventPublisher,
-        order,
-        ownership,
-        outcome: classification.definiteRejection ? "REJECTED" : outcome,
-        error: submissionError,
-      })
-      const failurePersistenceError = await persistSubmissionEvidence({
-        eventPublisher,
-        publication: failurePublication,
-      })
-      if (failurePersistenceError) {
-        throw failurePersistenceError
-      }
-      if (classification.definiteRejection) {
-        handleDefiniteSubmissionRejection({
-          state,
-          order,
-          ownership,
-          logger,
-          definitePostOnlyRejection: classification.definitePostOnlyRejection,
-        })
-        if (classification.definiteFilterRejection) {
-          await refreshFiltersAfterDefiniteBrokerRejection({
-            order,
-            pairs,
-            getCurrentMarketMetadata,
-            refreshMarketMetadata,
-            pause,
-          })
-        }
-        return
-      }
-      await handleUnknownSubmissionFailure({
-        state,
-        order,
-        outcome,
-        submissionError,
-        ownership,
-        logger,
+        pairs,
+        getCurrentMarketMetadata,
+        refreshMarketMetadata,
         pause,
       })
-    },
+    }
+    return
   }
+  await handleUnknownSubmissionFailure({
+    state,
+    order,
+    outcome,
+    submissionError,
+    ownership,
+    logger,
+    pause,
+  })
 }
 
+function createSubmissionFailureCallbacks(dependencies = {}) {
+  return {
+    onSubmissionFailure: (input) => handleConservativeSubmissionFailure({
+      ...dependencies,
+      ...input,
+    }),
+  }
+}
 
 function publishSubmissionDeferral({
   eventPublisher,
