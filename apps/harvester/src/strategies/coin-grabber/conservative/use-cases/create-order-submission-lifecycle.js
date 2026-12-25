@@ -15,6 +15,7 @@ import {
 import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
 
+import { createConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./errors/conservative-order-submission-lifecycle-error.js"
 function resolvePendingOrderOwnership({ order, purpose, ownership } = {}) {
   const resolvedPurpose = ownership?.purpose ?? purpose ??
     (order.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL")
@@ -42,7 +43,7 @@ function registerPendingOrderOwnership({ state, order, normalizedOwnership } = {
     clientOrderId: order.clientOrderId,
   })
   if (!registeredOwnership) {
-    throw new Error("Pending order registration did not retain its strategy ownership")
+    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.PENDING_ORDER_OWNERSHIP_NOT_RETAINED, message: "Pending order registration did not retain its strategy ownership" })
   }
   return registeredOwnership
 }
@@ -130,13 +131,13 @@ function createAcknowledgedOrderLifecycleHandler({
         (item) => item.clientOrderId === order.clientOrderId,
       )
       if (!registered) {
-        throw new Error("Broker acknowledged an unregistered Harvester order")
+        throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.BROKER_ACKNOWLEDGED_ORDER_UNREGISTERED, message: "Broker acknowledged an unregistered Harvester order" })
       }
       state.registry = state.registry.attachAcknowledgedBrokerOrderId({ order }).registry
     } else {
       const update = state.registry.applyUpdate({ order })
       if (update.unknown) {
-        throw new Error("Broker acknowledged an unregistered Harvester order")
+        throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.BROKER_ACKNOWLEDGED_ORDER_UNREGISTERED, message: "Broker acknowledged an unregistered Harvester order" })
       }
       state.registry = update.registry
     }
@@ -257,7 +258,7 @@ function removeDeferredPendingOrder({ state, order, registered } = {}) {
   }
   const removal = state.registry.removePending({ clientOrderId: order.clientOrderId })
   if (!removal.removed) {
-    throw new Error("Cannot remove a pending order deferred before broker submission")
+    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DEFERRED_PENDING_ORDER_REMOVAL_FORBIDDEN, message: "Cannot remove a pending order deferred before broker submission" })
   }
   state.registry = removal.registry
 }
@@ -339,7 +340,7 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
 
 function resolveValidationFailureError({ error, errors } = {}) {
   return error ?? errors?.[0] ??
-    new Error("Conservative order validation failed without an error detail.")
+    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.VALIDATION_FAILURE_DETAIL_MISSING, message: "Conservative order validation failed without an error detail." })
 }
 
 function getConservativeValidationFailureSymbol({ order } = {}) {
@@ -358,7 +359,7 @@ function removeRejectedConservativePendingOrder({ state, order, logger, symbol }
   const ownership = state.registry.getOwnership({ clientOrderId: order.clientOrderId })
   const removal = state.registry.removePending({ clientOrderId: order.clientOrderId })
   if (!removal.removed) {
-    throw new Error("Conservative rejected submission could not release its pending order registration.")
+    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.REJECTED_PENDING_ORDER_RELEASE_FAILED, message: "Conservative rejected submission could not release its pending order registration." })
   }
   state.registry = removal.registry
   state.deferredEvaluations.add(symbol)
@@ -543,7 +544,7 @@ function handleDefiniteSubmissionRejection({
 }) {
   const removal = state.registry.removePending({ clientOrderId: order.clientOrderId })
   if (!removal.removed) {
-    throw new Error("Cannot remove a definitively rejected pending order")
+    throw createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DEFINITE_REJECTION_PENDING_ORDER_REMOVAL_FORBIDDEN, message: "Cannot remove a definitively rejected pending order" })
   }
   state.registry = removal.registry
   logOrderLifecycle({
