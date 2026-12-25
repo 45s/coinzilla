@@ -286,13 +286,21 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
         explanation,
       })
       : {}
-    removeDeferredPendingOrder({ state, order, registered })
+    removeDeferredPendingOrder({
+      state,
+      order,
+      registered,
+    })
     state.deferredEvaluations.add(order.market.symbol)
     const persistenceError = await persistDeferredSubmissionEvidence({
       eventPublisher,
       publicationResult,
     })
-    const intentError = resolveDeferredSubmissionIntentError({ reason, error, errors })
+    const intentError = resolveDeferredSubmissionIntentError({
+      reason,
+      error,
+      errors,
+    })
     await pauseDeferredSubmission({
       pause,
       order,
@@ -331,8 +339,16 @@ function removeRejectedConservativePendingOrder({ state, order, logger, symbol }
   }
   state.registry = removal.registry
   state.deferredEvaluations.add(symbol)
-  logOrderLifecycle({ logger, order: registeredOrder, ownership, status: "REJECTED" })
-  return { registeredOrder, ownership }
+  logOrderLifecycle({
+    logger,
+    order: registeredOrder,
+    ownership,
+    status: "REJECTED",
+  })
+  return {
+    registeredOrder,
+    ownership,
+  }
 }
 
 function resolveConservativeValidationReason({ reasonCode, validationError, stage } = {}) {
@@ -341,8 +357,7 @@ function resolveConservativeValidationReason({ reasonCode, validationError, stag
       ? "SUBMISSION_INTENT_VALIDATION_FAILED"
       : "STRATEGY_ORDER_VALIDATION_FAILED",
     reasonCode: reasonCode ?? validationError?.code ?? "STRATEGY_ORDER_VALIDATION_FAILED",
-    explanation: "REASON: Conservative order submission rejected because validation failed: " +
-      (validationError?.message ?? "no validation detail was provided") + ". No broker request was attempted.",
+    explanation: `REASON: Conservative order submission rejected because validation failed: ${validationError?.message ?? "no validation detail was provided"}. No broker request was attempted.`,
   }
 }
 
@@ -356,12 +371,12 @@ async function persistConservativeValidationRejection({
     outcome: "REJECTED",
     error: validationError,
     reasonCode: reasonCode ?? validationError?.code ?? "SUBMISSION_INTENT_VALIDATION_FAILED",
-    explanation: explanation ?? ("REASON: Conservative " + order.side +
-      " submission rejected because validation failed: " +
-      (validationError?.message ?? "no validation detail was provided") +
-      ". No broker request was attempted."),
+    explanation: explanation ?? `REASON: Conservative ${order.side} submission rejected because validation failed: ${validationError?.message ?? "no validation detail was provided"}. No broker request was attempted.`,
   })
-  const persistenceError = await persistSubmissionEvidence({ eventPublisher, publication })
+  const persistenceError = await persistSubmissionEvidence({
+    eventPublisher,
+    publication,
+  })
   if (persistenceError) {
     throw persistenceError
   }
@@ -370,7 +385,13 @@ async function persistConservativeValidationRejection({
 async function pauseConservativeValidationFailure({
   pause, symbol, reason, reasonCode, explanation, validationError,
 } = {}) {
-  const result = await pause({ symbol, reason, reasonCode, explanation, error: validationError })
+  const result = await pause({
+    symbol,
+    reason,
+    reasonCode,
+    explanation,
+    error: validationError,
+  })
   if (result?.ok === false) {
     throw result.errors?.[0] ?? new Error("Conservative validation-failure pause was not confirmed.")
   }
@@ -380,22 +401,38 @@ async function pauseConservativeValidationFailure({
 function createOrderValidationFailureHandler({ state, pause, eventPublisher, logger } = {}) {
   return async ({ order, error, errors, stage, reasonCode, explanation } = {}) => {
     const validationError = resolveValidationFailureError({ error, errors })
-    const classification = classifySubmissionFailure({ order, error: validationError })
+    const classification = classifySubmissionFailure({
+      order,
+      error: validationError,
+    })
     if (classification.definiteFilterRejection) {
       return
     }
     const symbol = getConservativeValidationFailureSymbol({ order })
-    const removed = removeRejectedConservativePendingOrder({ state, order, logger, symbol })
+    const removed = removeRejectedConservativePendingOrder({
+      state,
+      order,
+      logger,
+      symbol,
+    })
     if (removed) {
       await persistConservativeValidationRejection({
         eventPublisher, order, registeredOrder: removed.registeredOrder, ownership: removed.ownership,
         validationError, reasonCode, explanation,
       })
     }
-    const reason = resolveConservativeValidationReason({ reasonCode, validationError, stage })
+    const reason = resolveConservativeValidationReason({
+      reasonCode,
+      validationError,
+      stage,
+    })
     await pauseConservativeValidationFailure({
-      pause, symbol, reason: reason.reason, reasonCode: reason.reasonCode,
-      explanation: explanation ?? reason.explanation, validationError,
+      pause,
+      symbol,
+      reason: reason.reason,
+      reasonCode: reason.reasonCode,
+      explanation: explanation ?? reason.explanation,
+      validationError,
     })
   }
 }
