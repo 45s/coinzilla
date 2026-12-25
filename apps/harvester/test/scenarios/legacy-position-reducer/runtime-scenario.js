@@ -2895,7 +2895,7 @@ function resolveRuntimeScenarioInput({ scenarioId, input, signal }) {
     throw new Error("Scenario worker was cancelled")
   }
   const scenario = legacyPositionReducerScenarioRegistry.find((item) =>
-    item.id === scenarioId && ["RS-RUNTIME", "RS-007"].includes(item.family))
+    item.id === scenarioId && ["LPR-RUNTIME", "RS-RUNTIME", "RS-007"].includes(item.family))
   if (!scenario) {
     throw new TypeError(`Unsupported production Legacy Position Reducer runtime scenario: ${scenarioId}`)
   }
