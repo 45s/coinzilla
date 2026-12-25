@@ -341,7 +341,7 @@ test("persists a Conservative BUY with CG Position ownership and its explicit du
 })
 
 
-test("persists a Recovery Seller recovery SELL intent with its independent Position and cycle ownership", async (t) => {
+test("persists an LPR-owned recovery SELL intent with its Position and cycle identity and cycle ownership", async (t) => {
   const operationalStateStore = await createStore(t)
   const recoverySellOrder = new CanonicalOrder({
     clientOrderId: "h-0123456789abcdef012345-rs-sell-intent",
