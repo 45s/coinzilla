@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { validateAppConfig } from "../../domain/app-config.js"
+import { validateAppConfig } from "./app-config.js"
 import { resolvePairSpecifications } from "./token-specifications.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
 

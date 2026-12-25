@@ -5,12 +5,12 @@ import {
   resolveRuntimeConfig,
   validateAppConfig,
 } from "./app-config.js"
-import { EXTERNAL_ORDERS_POLICIES } from "./external-orders-policy.js"
-import { TRADING_ENVIRONMENTS } from "./trading-environment.js"
-import { StrategyId } from "../shared/domain/strategy-ids.js"
-import { OPERATOR_CONTROL_CONFIG } from "../../config/operator-control.js"
-import { appConfig } from "../../config/index.js"
-import { loadAppConfig } from "../infrastructure/config/load-app-config.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
+import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { OPERATOR_CONTROL_CONFIG } from "../../../config/operator-control.js"
+import { appConfig } from "../../../config/index.js"
+import { loadAppConfig } from "./load-app-config.js"
 
 const createAppConfig = () => ({
   strategies: {
