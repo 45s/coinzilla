@@ -320,14 +320,14 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
       error,
       errors,
     })
+    let pauseReason = reason
+    if (!intentError && persistenceError) {
+      pauseReason = "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED"
+    }
     await pauseDeferredSubmission({
       pause,
       order,
-      reason: intentError
-        ? reason
-        : persistenceError
-          ? "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED"
-          : reason,
+      reason: pauseReason,
       explanation,
       error: intentError ?? persistenceError,
     })
