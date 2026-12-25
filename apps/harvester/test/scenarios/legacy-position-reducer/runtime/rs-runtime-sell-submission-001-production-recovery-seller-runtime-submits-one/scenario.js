@@ -79,14 +79,14 @@ export const scenario = defineScenario({
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js",
-        title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
+        title: "LPR DSR adapter executes the canonical runtime definition through the shared executor contract",
       },
       evidence: null,
     }],
     implementation: ["apps/harvester/test/scenarios/legacy-position-reducer/executors/production-harvester-runtime.js"],
     test: {
       file: "apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js",
-      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
+      title: "LPR DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
