@@ -131,9 +131,16 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
       ...(executionCase.execution === undefined ? {} : { execution: executionCase.execution }),
     })
     const result = await host.runner.waitForRun(accepted.runId)
-    assert.equal(result.output?.passed, true,
-      `Production business behavior must satisfy its independent oracle for ${registration.strategyId}/${scenario.id}/${executionCase.id}: ${JSON.stringify(result.output?.assertions)}`)
-    const actualBusinessState = result.output.businessState ?? result.output.output
+    const graphEvidence = result.output?.history?.at(-1)?.evidence
+    const executionEvidence = graphEvidence ?? result.output
+    if (graphEvidence) {
+      assert.equal(result.output.status, "COMPLETED",
+        `Production graph must reach its terminal node for ${registration.strategyId}/${scenario.id}/${executionCase.id}: ${JSON.stringify(result.output.diagnostics)}`)
+    } else {
+      assert.equal(result.output?.passed, true,
+        `Production business behavior must satisfy its independent oracle for ${registration.strategyId}/${scenario.id}/${executionCase.id}: ${JSON.stringify(result.output?.assertions)}`)
+    }
+    const actualBusinessState = executionEvidence.businessState ?? executionEvidence.output
     const expectedBusinessState = executionCase.expectedThen
     const hasExplicitThen = businessContract.expectedState === undefined ||
       expectedBusinessState !== businessContract.expectedState
@@ -144,9 +151,9 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
       }), true,
       `Actual production business state must match the canonical Then facts for ${registration.strategyId}/${scenario.id}/${executionCase.id}. Expected: ${JSON.stringify(expectedBusinessState)}. Actual: ${JSON.stringify(actualBusinessState)}.`)
     }
-    assert.ok(Array.isArray(result.output.assertions) && result.output.assertions.length > 0,
+    assert.ok(Array.isArray(executionEvidence.assertions) && executionEvidence.assertions.length > 0,
       `Business scenario ${registration.strategyId}/${scenario.id}/${executionCase.id} must include independent named business assertions.`)
-    assert.ok(result.output.assertions.every((assertion) =>
+    assert.ok(executionEvidence.assertions.every((assertion) =>
       assertion.passed === true &&
       typeof assertion.name === "string" &&
       assertion.name.trim().length > 0 &&
@@ -168,6 +175,7 @@ test("HSR explicitly selects every required LPR, Conservative and Aggressive pro
     "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001",
     "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
     "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001",
+    "RS-RUNTIME-FULL-CYCLE-001",
   ]
 
   for (const scenarioId of requiredIds) {

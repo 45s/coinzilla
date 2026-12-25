@@ -4900,6 +4900,11 @@
           "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
           "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
           "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+          "name": "HSR executes every eligible canonical production-runtime scenario and verifies its expected outcome",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -5203,6 +5208,11 @@
         {
           "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
           "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+          "name": "HSR executes every eligible canonical production-runtime scenario and verifies its expected outcome",
           "kind": "integration"
         }
       ],
