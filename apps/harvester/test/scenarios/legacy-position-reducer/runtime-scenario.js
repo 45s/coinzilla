@@ -176,8 +176,10 @@ function createRuntimeScenarioStore({
   failTerminalReconciliationPersistence = false,
 } = {}) {
   const records = []
+  const appendAttempts = new Map()
   return {
     append: async (fact) => {
+      appendAttempts.set(fact.factType, (appendAttempts.get(fact.factType) ?? 0) + 1)
       if (failTerminalReconciliationPersistence &&
           fact.factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED") {
         return toResult({
@@ -193,7 +195,7 @@ function createRuntimeScenarioStore({
       if (failSubmissionIntentPersistence && fact.factType === "ORDER_SUBMISSION_INTENT") {
         return {
           ok: false,
-          errors: [new Error("Simulated SELL submission-intent persistence failure")],
+          errors: [new TypeError("Simulated SELL submission-intent persistence failure")],
         }
       }
       if (failStopPersistence && fact.factType === "SAFETY_BLOCKER_RAISED") {
@@ -217,6 +219,7 @@ function createRuntimeScenarioStore({
       },
     }),
     getRecords: () => [...records],
+    getAppendAttemptCount: (factType) => appendAttempts.get(factType) ?? 0,
   }
 }
 
@@ -1757,6 +1760,9 @@ function createRuntimeScenarioOutput({
     action,
     submitted: data.submitted === true,
     submissionRejected,
+    submissionIntentAppendAttemptCount: runtime.operationalStateStore.getAppendAttemptCount("ORDER_SUBMISSION_INTENT"),
+    submissionIntentRetryCount: Math.max(0, runtime.operationalStateStore.getAppendAttemptCount("ORDER_SUBMISSION_INTENT") - 1),
+    buyAdmissionBlockReason: runtime.stopWorkflow.getBuyAdmissionBlockReason(),
     stopFactAppended: runtime.operationalStateStore.getRecords().some((fact) =>
       fact.factType === "SAFETY_BLOCKER_RAISED"),
     buyAdmissionBlocked: runtime.stopWorkflow.isBuyAdmissionBlocked(),
@@ -1865,6 +1871,10 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     reservationMatchesSubmittedOrder: reservationClientOrderId ===
       output.submittedOrders[0]?.clientOrderId,
     submissionIntentPersistenceFailed: !hasSubmissionIntent,
+    submissionIntentAppendAttemptCount: output.submissionIntentAppendAttemptCount,
+    submissionIntentRetryCount: output.submissionIntentRetryCount,
+    submissionFailureReasonHasHumanReadablePrefix: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true,
+    submissionFailureReasonIncludesFailureDetail: output.buyAdmissionBlockReason?.includes("Simulated SELL submission-intent persistence failure") === true,
     ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
       output,
       hasSubmissionIntent,
@@ -2468,6 +2478,22 @@ function createSubmissionIntentPersistenceFailureAssertions({
       name: "no broker acknowledgement is fabricated after intent persistence failure",
       actual: output.submittedOrders.length,
       expected: expected.submittedOrderCount,
+    }),
+    createAssertion({
+      name: "durable intent persistence failure is attempted exactly once and is never retried",
+      actual: output.submissionIntentAppendAttemptCount,
+      expected: expected.submissionIntentAppendAttemptCount,
+    }),
+    createAssertion({
+      name: "durable intent persistence failure does not retry with a new or duplicate client-order identity",
+      actual: output.submissionIntentRetryCount,
+      expected: expected.submissionIntentRetryCount,
+    }),
+    createAssertion({
+      name: "the STOP exposes the actual persistence failure as a human-readable REASON",
+      actual: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true &&
+        output.buyAdmissionBlockReason.includes("Simulated SELL submission-intent persistence failure"),
+      expected: expected.submissionFailureReasonValid,
     }),
     createAssertion({
       name: "unresolved SELL submission latches the run-local account STOP",
