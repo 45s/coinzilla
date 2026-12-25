@@ -563,6 +563,7 @@ export async function configureHarvesterLogging({
     sessionPaths,
     errorBuffer,
     createConsoleRecordPresentation,
+    strategyLogMarkers,
   })
   return Object.freeze({
     directory,
@@ -577,10 +578,11 @@ export async function configureHarvesterLogging({
   })
 }
 
-function writeOrderLifecycleRecord({ output, color, timestamp, level, method, data } = {}) {
+function writeOrderLifecycleRecord({ output, color, timestamp, level, method, data, strategyLogMarkers } = {}) {
   const line = formatOrderLifecycleConsoleLine({
     timestamp,
     data,
+    strategyLogMarkers,
   })
   output.write(`${formatConsoleLine({
     line,
@@ -777,6 +779,7 @@ function writeSpecialConsoleRecord({
   level,
   method,
   data,
+  strategyLogMarkers,
 } = {}) {
   if (presentation.shutdownPresentation) {
     output.write(`${formatConsoleLine({
@@ -813,7 +816,7 @@ function writeSpecialConsoleRecord({
   return false
 }
 
-function writeConsoleTransportEntry({ entry, output, color, state, createConsoleRecordPresentation = createDefaultConsoleRecordPresentation } = {}) {
+function writeConsoleTransportEntry({ entry, output, color, state, createConsoleRecordPresentation = createDefaultConsoleRecordPresentation, strategyLogMarkers } = {}) {
   const {
     timestamp,
     level,
@@ -846,6 +849,7 @@ function writeConsoleTransportEntry({ entry, output, color, state, createConsole
     level,
     method,
     data,
+    strategyLogMarkers,
   })) {
     return
   }
@@ -857,6 +861,7 @@ function writeConsoleTransportEntry({ entry, output, color, state, createConsole
     method,
     summary: presentation.summary,
     strategyId: data?.strategyId,
+    strategyLogMarkers,
   })
 }
 
