@@ -1426,7 +1426,7 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
-          "name": "uses the default Conservative ownership scope for a pending recovery SELL",
+          "name": "marks a pending Conservative recovery SELL through its explicit ownership adapter",
           "kind": "normal"
         },
         {
