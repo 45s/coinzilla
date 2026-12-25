@@ -963,26 +963,14 @@ async function cancelOpenRecoverySellOrder({ context, order, symbol, strategyId,
   })
 }
 
-async function processRecoverySellCancellation({
+async function processResolvedRecoverySellCancellation({
   context,
-  order,
+  currentOrder,
   symbol,
   strategyId,
-  allowUnknownOrderReconciliation,
   shouldCompleteFilledRecoverySell,
   ensureStrategyRecoverySellState,
 }) {
-  const resolution = await resolveRecoverySellOrderBeforeCancellation({
-    context,
-    order,
-    symbol,
-    strategyId,
-    allowUnknownOrderReconciliation,
-  })
-  if (resolution?.ok !== true) {
-    return resolution
-  }
-  const { order: currentOrder } = resolution.data
   if (currentOrder.status === "PENDING") {
     if (shouldCompleteFilledRecoverySell?.({ strategyId }) === true) {
       ensureStrategyRecoverySellState?.({
@@ -1027,6 +1015,35 @@ async function processRecoverySellCancellation({
   return cancelOpenRecoverySellOrder({
     context,
     order: currentOrder,
+    symbol,
+    strategyId,
+    shouldCompleteFilledRecoverySell,
+    ensureStrategyRecoverySellState,
+  })
+}
+
+async function processRecoverySellCancellation({
+  context,
+  order,
+  symbol,
+  strategyId,
+  allowUnknownOrderReconciliation,
+  shouldCompleteFilledRecoverySell,
+  ensureStrategyRecoverySellState,
+}) {
+  const resolution = await resolveRecoverySellOrderBeforeCancellation({
+    context,
+    order,
+    symbol,
+    strategyId,
+    allowUnknownOrderReconciliation,
+  })
+  if (resolution?.ok !== true) {
+    return resolution
+  }
+  return processResolvedRecoverySellCancellation({
+    context,
+    currentOrder: resolution.data.order,
     symbol,
     strategyId,
     shouldCompleteFilledRecoverySell,

@@ -3312,6 +3312,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
           "name": "returns an Operational State Store read exception when restoring LPR STOP",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.test.js",
+          "name": "recognizes canonical and historical STOP facts only at the LPR compatibility boundary",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -10581,6 +10586,21 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "45b6eff752bc5bfcbb0fe09237c8c913b20400bf",
+      "baselineSource": "Initial explicit coverage floor for the new strategy-owned STOP policy boundary; regression cases cover canonical, historical, ambiguous and unsupported producer facts."
     }
   ],
   "runtimeScope": {
