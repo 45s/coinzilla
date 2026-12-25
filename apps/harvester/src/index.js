@@ -170,6 +170,13 @@ function resolveLedgerSynchronizationFactory({ start } = {}) {
   return createLedgerSynchronization
 }
 
+function createProviderAdapterFactories({ options } = {}) {
+  return {
+    binance: createBinanceBrokerAdapter,
+    ...(options.providerAdapterFactories ?? {}),
+  }
+}
+
 function createMainDependencies({ options }) {
   const {
     start = startHarvester,
@@ -224,10 +231,7 @@ function createMainDependencies({ options }) {
       start,
       override: startApiOverride,
     }),
-    providerAdapterFactories: {
-      binance: createBinanceBrokerAdapter,
-      ...(options.providerAdapterFactories ?? {}),
-    },
+    providerAdapterFactories: createProviderAdapterFactories({ options }),
     processIdentity,
   }
 }

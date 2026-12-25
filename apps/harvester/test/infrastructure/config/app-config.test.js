@@ -5,7 +5,7 @@ import { NOTIFICATIONS_TG_PROFILES } from '../../../config/notifications-tg-prof
 import { validateAppConfig } from '../../../src/infrastructure/config/app-config.js';
 import { createHarvesterStrategyConfigValidators } from '../../../src/shared/bootstrap/create-harvester-strategy-config-validators.js';
 const strategyConfigValidators = createHarvesterStrategyConfigValidators();
-const validateConfig = (config) => validateAppConfig(config, { strategyConfigValidators });
+const validateConfig = (config) => validateAppConfig({ config, strategyConfigValidators });
 const validConfig = structuredClone(appConfig);
 const strategy = (config) => config.strategies.CG_coinGrabber;
 const marketPrecision = {

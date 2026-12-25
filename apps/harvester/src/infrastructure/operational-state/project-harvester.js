@@ -45,15 +45,6 @@ function requireRecord({ record,
   return record
 }
 
-function requireSafeSequence({ sequence,
-  factId }) {
-  const numericSequence = Number(sequence)
-  if (!Number.isSafeInteger(numericSequence) || numericSequence < 0 || String(numericSequence) !== sequence) {
-    throw new RangeError(`Operational State record ${  factId  } exceeds the safe recovery sequence range`)
-  }
-  return numericSequence
-}
-
 function makeEventRecord({ sessionId,
   lineNumber,
   name,

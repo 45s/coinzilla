@@ -45,6 +45,10 @@ data: validateFactData({
   }
 }
 
+function assertCanonicalRecordedAt(recordedAt) {
+  assertCanonicalRecordedAt(recordedAt)
+}
+
 function assertOperationalStateRecordEnvelope({
   record,
   schemaVersion,

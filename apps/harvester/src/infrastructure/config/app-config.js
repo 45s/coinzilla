@@ -1,6 +1,6 @@
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { ConfigValidationError } from "../../domain/configuration/config-validation-error.js"
-import { fail, requireBoolean, requireNumber, requireRecord } from "../../domain/configuration/config-validation.js"
+import { fail, requireBoolean, requireRecord } from "../../domain/configuration/config-validation.js"
 
 export { ConfigValidationError }
 
@@ -272,7 +272,7 @@ function validateExecutionRouting(config) {
   }
 }
 
-export function validateAppConfig(config, { strategyConfigValidators } = {}) {
+export function validateAppConfig({ config, strategyConfigValidators } = {}) {
   requireRecord({ value: config,
 path: "root" })
 
