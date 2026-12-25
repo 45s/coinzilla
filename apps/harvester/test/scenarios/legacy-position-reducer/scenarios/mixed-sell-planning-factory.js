@@ -739,7 +739,7 @@ export function withHsrExecution(definition) {
     ...definition,
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({}),
-    execution: { executorId: "recovery-seller.mixed-sell-planning" },
+    execution: { executorId: "legacy-position-reducer.mixed-sell-planning" },
     executable: definition.status !== "BLOCKED" && definition.status !== "UNSUPPORTED",
     executionStatus: definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
       ? "BLOCKED"
