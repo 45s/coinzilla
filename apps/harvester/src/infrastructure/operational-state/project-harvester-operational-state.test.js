@@ -3,6 +3,7 @@ import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
 import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
@@ -585,6 +586,8 @@ function createCompletedRecoveryCycleOrderFacts() {
     price: "100",
     quantity: "0.4",
     purpose: "RECOVERY_SELL",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
   }, "order-submission-intent:harvester-recovery-sell-1")
   const sellOutcome = record(6, "ORDER_SUBMISSION_OUTCOME", {
     clientOrderId: "harvester-recovery-sell-1",
@@ -599,6 +602,8 @@ function createCompletedRecoveryCycleOrderFacts() {
     quantity: "0.4",
     executedQuantity: "0.4",
     purpose: "RECOVERY_SELL",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
     outcome: "ACKNOWLEDGED",
     brokerOrderId: "broker-recovery-sell-1",
     status: "FILLED",
@@ -614,6 +619,9 @@ function createCompletedRecoveryCycleOrderFacts() {
     baseAssetId: "asset:BTC",
     quoteAssetId: "asset:USDT",
     side: "SELL",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "conservative-position-1",
+    purpose: "RECOVERY_SELL",
     price: "100",
     quantity: "0.4",
     quoteQuantity: "40",
