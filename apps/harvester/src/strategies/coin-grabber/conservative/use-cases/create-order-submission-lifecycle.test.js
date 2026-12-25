@@ -313,7 +313,10 @@ nodeTest("fails closed and pauses when Recovery SELL deferral evidence is invali
         published.push(event)
         return { ok: true }
       },
-      flushWrites: async () => ({ ok: true, durable: true }),
+      flushWrites: async () => ({
+        ok: true,
+        durable: true,
+      }),
     },
   })
 
@@ -334,7 +337,10 @@ nodeTest("fails closed when Recovery SELL deferral evidence cannot be durably fl
     pause: async (input) => pauses.push(input),
     eventPublisher: {
       publish: async () => ({ ok: true }),
-      flushWrites: async () => ({ ok: true, durable: false }),
+      flushWrites: async () => ({
+        ok: true,
+        durable: false,
+      }),
     },
   })
 
@@ -397,9 +403,18 @@ nodeTest("reconciles a FILLED broker acknowledgement after attaching its broker 
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "0.5", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "10", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: "10", asset: baseAsset }),
+    limitPrice: new Money({
+      amount: "0.5",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "10",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "10",
+      asset: baseAsset,
+    }),
     status: "FILLED",
     createdAt: 1,
   })
@@ -435,7 +450,10 @@ nodeTest("applies a non-FILLED broker acknowledgement without running fill recon
     type: "LIMIT_MAKER",
     limitPrice: new Money({ amount: "0.5", asset: quoteAsset }),
     originalQuantity: new Quantity({ amount: "10", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: "0", asset: baseAsset }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
     status: "OPEN",
     createdAt: 1,
   })
@@ -540,7 +558,10 @@ nodeTest("releases a registered order and fails closed when deferral evidence is
 
 nodeTest("removes a definitively rejected post-only order and defers its market", async () => {
   const state = createState()
-  state.books.set("ADAUSDT", { bestBidPrice: "0.49", bestAskPrice: "0.50" })
+  state.books.set("ADAUSDT", {
+    bestBidPrice: "0.49",
+    bestAskPrice: "0.50",
+  })
   const lifecycle = createLifecycle({ state })
   const order = createPendingBuyOrder()
   await lifecycle.onPendingOrder({
@@ -597,7 +618,7 @@ nodeTest("propagates UNKNOWN registry failure instead of releasing uncertain sub
     order,
     purpose: "CONSERVATIVE_BUY",
   })
-  const registry = state.registry
+  const { registry } = state
   const failure = new Error("UNKNOWN ownership could not be retained")
   state.registry = {
     getOwnership: (...args) => registry.getOwnership(...args),
