@@ -355,31 +355,31 @@ function createRuntimeStopStateDiagnostic(snapshot) {
 
 function resolveRuntimeBuyAdmissionBlockedReason(snapshot) {
   if (snapshot.buyAdmissionBlockedReason) {
-    return snapshot.buyAdmissionBlockedReason
+    return ensureLprReasonPrefix(snapshot.buyAdmissionBlockedReason)
   }
   if (snapshot.stopState?.decision?.explanation) {
-    return snapshot.stopState.decision.explanation
+    return ensureLprReasonPrefix(snapshot.stopState.decision.explanation)
   }
   if (snapshot.buyAdmissionBlocked && snapshot.stopState?.status === "STOPPED") {
-    return "The durable LPR STOP state blocks new BUY spending."
+    return "REASON: The durable LPR STOP state blocks new BUY spending."
   }
   return snapshot.buyAdmissionBlocked
-    ? "BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
+    ? "REASON: BUY admission is blocked, but the LPR STOP workflow did not provide a reason."
     : null
 }
 
 function resolveRuntimeSellAdmissionBlockedReason(snapshot) {
   if (snapshot.sellAdmissionBlockedReason) {
-    return snapshot.sellAdmissionBlockedReason
+    return ensureLprReasonPrefix(snapshot.sellAdmissionBlockedReason)
   }
   if (snapshot.stopState?.decision?.explanation) {
-    return snapshot.stopState.decision.explanation
+    return ensureLprReasonPrefix(snapshot.stopState.decision.explanation)
   }
   if (snapshot.sellAdmissionBlocked && snapshot.stopState?.status === "STOPPED") {
-    return "The durable LPR STOP state has not verified SELL admission."
+    return "REASON: The durable LPR STOP state has not verified SELL admission."
   }
   return snapshot.sellAdmissionBlocked
-    ? "SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
+    ? "REASON: SELL admission is blocked, but the LPR STOP workflow did not provide a reason."
     : null
 }
 
@@ -417,7 +417,7 @@ function createRuntimeSnapshotAdmissionReason(snapshot) {
   if (buyBlocked && sellBlocked) {
     return {
       reasonCode: "BUY_AND_SELL_ADMISSION_BLOCKED",
-      reason: `BUY admission is blocked: ${buyReason} SELL admission is blocked: ${sellReason}`,
+      reason: "REASON: BUY admission is blocked: " + buyReason + " SELL admission is blocked: " + sellReason,
     }
   }
   if (buyBlocked) {
