@@ -740,7 +740,6 @@ A source audit found the remaining gap after merged #2196/#2234: provider adapte
 
 The provider adapter resolves current side-specific bounds from authoritative reference-price evidence and uses only an average-price window matching the active constraint when no reference price is set. No last-price approximation is used for non-zero windows. Provider-registry, broker adapter, and production HSR runtime coverage exercise optional capability forwarding and an in-range profitable SELL (floor `2.039` adjusted to permitted `2.041`); LPR unit coverage also proves a no-intersection condition defers before durable intent, reservation, and broker submission. No LIVE/TESTNET writes are authorized. Keep #2195 open until exact-head CI and scenario execution pass.
 
-
 ## P0 LPR durable submission-intent failure — issue #2263 / PR #2264 (2026-12-25)
 
 The LPR production submitter's pre-reservation intent barrier now has an HSR regression that injects a native `TypeError` from the Operational State Store append. The intent use case classifies failures at the owning boundary: validation errors are `VALIDATION`; errors returned/thrown by append are `PERSISTENCE`, wrapped in an owner-specific `SystemCustomError` with the original error preserved as `cause`. It no longer infers validation from `instanceof TypeError`.
