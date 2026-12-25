@@ -1,11 +1,27 @@
 import { toResult } from "@coinzilla/utils"
 
+function createAggressiveTerminalFailureError({ order, error } = {}) {
+  const detail = error instanceof Error ? error.message : String(error ?? "unknown error")
+  if (detail.startsWith("REASON: ")) {
+    return error
+  }
+  return new Error(
+    `REASON: Aggressive terminal order reconciliation failed for ${order?.clientOrderId ?? "unknown order"}. Detail: ${detail}`,
+    { cause: error },
+  )
+}
+
 function pauseForAggressiveTerminalFailure({ pause, order, reason, error } = {}) {
+  const reasonError = createAggressiveTerminalFailureError({
+    order,
+    error,
+  })
   return pause({
     symbol: order.market.symbol,
     reason,
-    error,
-  }).then(() => toResult({ error }))
+    explanation: reasonError.message,
+    error: reasonError,
+  }).then(() => toResult({ error: reasonError }))
 }
 
 async function reconcileAggressiveTerminalOrder({
@@ -74,7 +90,12 @@ async function applyAggressiveExecutionFill({
         inventoryLotId: ownership?.inventoryLotId,
       })
     } catch (error) {
-      return toResult({ error })
+      return toResult({
+        error: new Error(
+          `REASON: Aggressive SELL fill allocation failed for ${fill?.clientOrderId ?? "unknown fill"}. Detail: ${error?.message ?? "unknown error"}`,
+          { cause: error },
+        ),
+      })
     }
   }
   const accounting = await updateAggressiveTradingAccounting({
@@ -117,7 +138,6 @@ export function createAggressiveOrderEventAdapter({
         side: "BUY",
         purpose: "GRID_BUY",
         reason: "AGGRESSIVE_GRID_BUY_TERMINAL_RECONCILIATION_FAILED",
-        explanation: `REASON: Aggressive grid BUY terminal reconciliation failed; broker order ownership and fill history must be reconciled before further execution. Detail: ${error.message}`,
       })
       if (buyResult !== undefined) {
         return buyResult
@@ -128,7 +148,6 @@ export function createAggressiveOrderEventAdapter({
         side: "SELL",
         purpose: "GRID_SELL",
         reason: "AGGRESSIVE_GRID_SELL_TERMINAL_RECONCILIATION_FAILED",
-        explanation: `REASON: Aggressive grid SELL terminal reconciliation failed; originating BUY inventory and broker fill history must be reconciled before further execution. Detail: ${error.message}`,
       })
     },
   })
