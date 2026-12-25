@@ -614,7 +614,7 @@ function createAggressiveDecision({
       buyPlanState,
       sellPlanState,
     }),
-    reason: getAggressiveDecisionReason({
+    reason: "REASON: " + getAggressiveDecisionReason({
       blockers,
       buyPlanState,
       sellPlanState,
