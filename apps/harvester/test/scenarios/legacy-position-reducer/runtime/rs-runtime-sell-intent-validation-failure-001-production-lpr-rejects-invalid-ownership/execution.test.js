@@ -16,6 +16,7 @@ test("RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical produ
   )
   assert.equal(result.output.submissionIntentCallbackCount, 1)
   assert.equal(result.output.submissionIntentFailureClass, "VALIDATION")
+  assert.equal(result.output.submissionIntentRetrySafe, false)
   assert.equal(result.output.submissionIntentValidationFailureCount, 1)
   assert.equal(result.output.submissionIntentAppendAttemptCount, 0)
   assert.equal(result.output.submissionIntentRetryCount, 0)
