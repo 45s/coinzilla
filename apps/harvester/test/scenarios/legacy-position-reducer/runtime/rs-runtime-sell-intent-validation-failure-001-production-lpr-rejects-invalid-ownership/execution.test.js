@@ -14,15 +14,15 @@ test("RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical produ
     true,
     `The real production runtime must satisfy the canonical scenario outcome: ${JSON.stringify(result.output?.assertions)}`,
   )
-  assert.equal(result.output.submissionIntentCallbackCount, 1)
-  assert.equal(result.output.submissionIntentFailureClass, "VALIDATION")
-  assert.equal(result.output.submissionIntentRetrySafe, false)
-  assert.equal(result.output.submissionIntentValidationFailureCount, 1)
-  assert.equal(result.output.submissionIntentAppendAttemptCount, 0)
-  assert.equal(result.output.submissionIntentRetryCount, 0)
-  assert.equal(result.output.brokerSubmissionCallCount, 0)
-  assert.equal(result.output.reservationRetained, false)
-  assert.match(result.output.buyAdmissionBlockReason, /^REASON: /)
+  assert.equal(result.output.output.submissionIntentCallbackCount, 1)
+  assert.equal(result.output.output.submissionIntentFailureClass, "VALIDATION")
+  assert.equal(result.output.output.submissionIntentRetrySafe, false)
+  assert.equal(result.output.output.submissionIntentValidationFailureCount, 1)
+  assert.equal(result.output.output.submissionIntentAppendAttemptCount, 0)
+  assert.equal(result.output.output.submissionIntentRetryCount, 0)
+  assert.equal(result.output.output.brokerSubmissionCallCount, 0)
+  assert.equal(result.output.output.reservationRetained, false)
+  assert.match(result.output.output.buyAdmissionBlockReason, /^REASON: /)
   assert.match(result.output.buyAdmissionBlockReason, /must not contain an LPR cycleId/)
   assert.deepEqual(
     result.output.expected,
