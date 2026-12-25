@@ -709,6 +709,9 @@ function handleTradingOperationalFact({ record,
   if (record.factType === "ORDER_SUBMISSION_INTENT" && !handledByStrategy) {
     state.orderIntents.set(record.data.clientOrderId, record.data)
   }
+  if (record.factType === "ORDER_SUBMISSION_INTENT" && !handledByStrategy) {
+    state.orderIntents.set(record.data.clientOrderId, record.data)
+  }
   if (record.factType === "EXECUTION_FILL_APPLIED" && !handledByStrategy) {
     throw new Error(`Execution fill has no registered strategy projection owner: ${record.data.clientOrderId ?? record.data.fillId}`)
   }

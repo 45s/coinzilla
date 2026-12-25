@@ -534,6 +534,10 @@ function createLegacyPositionReducerProjection({ strategyState } = {}) {
   }
 }
 
+export function isLegacyPositionReducerOrder({ order } = {}) {
+  return isLegacyPositionReducerStrategyId(order?.strategyId)
+}
+
 export function createLegacyPositionReducerOperationalStateProjector() {
   return Object.freeze({
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,

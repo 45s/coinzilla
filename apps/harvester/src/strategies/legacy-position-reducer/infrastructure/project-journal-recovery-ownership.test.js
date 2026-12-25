@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { isLegacyPositionReducerOrder } from "../index.js"
 import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutPolicy } from "../../../infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
@@ -8,6 +9,7 @@ const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwn
 const projectHarvesterJournalRecovery = (options = {}) =>
   projectHarvesterJournalRecoveryWithoutPolicy({
     validateStrategySubmissionOwnership,
+    isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
     ...options,
   })
 

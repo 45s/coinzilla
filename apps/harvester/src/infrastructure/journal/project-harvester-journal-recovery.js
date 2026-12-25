@@ -1,5 +1,5 @@
 import { addDecimal, assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 const EVENT = Object.freeze({
   STARTED: "harvester.started",
@@ -191,6 +191,7 @@ field: "type" })
   const ownership = requireJournalOrderOwnership({
     data,
     validateStrategySubmissionOwnership,
+    isStrategyManagedSellOrder,
   })
   return {
     clientOrderId,
@@ -394,7 +395,7 @@ const SAFETY_BLOCKER_EVENTS = new Set([
   EVENT.EXECUTION_ACCOUNTING_FAILED,
 ])
 
-function createProjectionState({ validateStrategySubmissionOwnership } = {}) {
+function createProjectionState({ validateStrategySubmissionOwnership, isStrategyManagedSellOrder } = {}) {
   return {
     validateStrategySubmissionOwnership,
     ordersByClientId: new Map(),
@@ -1098,7 +1099,7 @@ sequence })
   }
   if (
     order.side === "SELL" &&
-    order.strategyId !== StrategyId.LEGACY_POSITION_REDUCER &&
+    state.isStrategyManagedSellOrder?.({ order }) !== true &&
     compareDecimal({
       left: cumulativeFillQuantity,
       right: order.quantity,
@@ -1500,12 +1501,15 @@ reason }))
  * This does not open the trading gate: every projected order still requires
  * canonical exchange reconciliation before it can be restored as actionable.
  */
-export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership } = {}) {
+export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership, isStrategyManagedSellOrder } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Harvester Journal recovery records must be an array")
     }
-    const state = createProjectionState({ validateStrategySubmissionOwnership })
+    const state = createProjectionState({
+      validateStrategySubmissionOwnership,
+      isStrategyManagedSellOrder,
+    })
     for (const [sequence, record] of records.entries()) {
       processJournalRecoveryRecord({ record,
 sequence,

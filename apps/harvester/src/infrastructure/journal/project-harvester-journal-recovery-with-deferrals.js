@@ -111,11 +111,12 @@ function projectDeferredSubmissions({ records } = {}) {
   return Object.freeze(deferredSubmissions)
 }
 
-export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership } = {}) {
+export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership, isStrategyManagedSellOrder } = {}) {
   if (!Array.isArray(records)) {
     return projectHarvesterJournalRecoveryCore({
       records,
       validateStrategySubmissionOwnership,
+      isStrategyManagedSellOrder,
     })
   }
   try {

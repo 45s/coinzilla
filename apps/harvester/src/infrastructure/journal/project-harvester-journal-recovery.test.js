@@ -13,11 +13,13 @@ import {
 } from "../../application/events/lifecycle-event-dtos.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { RecoveryLedger, updateTradingAccounting } from "../../strategies/coin-grabber/conservative/index.js"
+import { isLegacyPositionReducerOrder } from "../../strategies/legacy-position-reducer/index.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const projectHarvesterJournalRecovery = (options = {}) =>
   projectHarvesterJournalRecoveryWithoutPolicy({
     validateStrategySubmissionOwnership,
+    isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
     ...options,
   })
 const restoreHarvesterJournalState = (options = {}) =>
