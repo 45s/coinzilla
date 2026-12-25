@@ -106,7 +106,7 @@ export const legacyPositionReducerScenarioRegistry = Object.freeze([
 // Compatibility export for historical HSR registry consumers; the registry contains only canonical LPR scenarios.
 export const recoverySellerScenarioRegistry = legacyPositionReducerScenarioRegistry
 
- // Bounded aliases for historical HSR and DSR imports; all aliases resolve to canonical LPR scenario definitions.
+// Bounded aliases for historical HSR and DSR imports; all aliases resolve to canonical LPR scenario definitions.
 export const recoverySellerBuyAccountingScenarios = legacyPositionReducerBuyAccountingScenarios
 export const recoverySellerProductionBuyFillScenarios = legacyPositionReducerProductionBuyFillScenarios
 export const recoverySellerMixedSellFillAccountingScenarios = legacyPositionReducerMixedSellFillAccountingScenarios
