@@ -789,6 +789,7 @@ test("explains the actual blocker for every no-action aggressive decision", () =
   })
 
   assert.match(decision.reason, /grid state/i,
+  assert.match(decision.reason, /^REASON: /)
     "A no-action Aggressive decision must explain that its grid state is unavailable.")
   assert.equal(decision.reasonCode, "AGGRESSIVE_GRID_STATE_REQUIRED",
     "The stable blocker identity must remain separate from the human-readable reason.")
