@@ -1805,6 +1805,36 @@ function createRuntimeScenarioSubmittedAction({ submittedAction }) {
   }
 }
 
+function createRuntimeScenarioSubmissionFailureReasonFacts({
+  buyAdmissionBlockReason,
+  submissionTrace,
+} = {}) {
+  const stopReason = buyAdmissionBlockReason ?? ""
+  const submissionTraceReasons = (submissionTrace ?? []).flatMap(({
+    reason,
+    explanation,
+    error,
+  }) => [
+    reason,
+    explanation,
+    error?.message,
+  ].filter((value) => typeof value === "string"))
+  const includesPersistenceFailureDetail = stopReason.includes("Simulated SELL submission-intent persistence failure") ||
+    submissionTraceReasons.some((reason) => reason.includes("Simulated SELL submission-intent persistence failure"))
+  const includesValidationFailureDetail = stopReason.includes("must not contain an LPR cycleId") ||
+    submissionTraceReasons.some((reason) => reason.includes("must not contain an LPR cycleId"))
+  const includesUnknownOutcomeDetail = stopReason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") ||
+    submissionTraceReasons.some((reason) => reason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION"))
+  return {
+    submissionFailureReasonHasHumanReadablePrefix: stopReason.startsWith("REASON: "),
+    submissionFailureReasonIncludesFailureDetail: includesPersistenceFailureDetail,
+    submissionFailureReasonIncludesValidationDetail: includesValidationFailureDetail,
+    submissionFailureReasonIncludesUnknownOutcome: includesUnknownOutcomeDetail,
+    submissionFailureReasonValid: stopReason.startsWith("REASON: ") &&
+      (includesPersistenceFailureDetail || includesValidationFailureDetail),
+  }
+}
+
 function createRuntimeScenarioOutput({
   runtime,
   data,
@@ -1827,6 +1857,12 @@ function createRuntimeScenarioOutput({
     clientOrderId: reservation.clientOrderId,
     cycleId: reservation.cycleId,
   } : null
+  const buyAdmissionBlockReason = runtime.stopWorkflow.getBuyAdmissionBlockReason()
+  const submissionTrace = runtime.getSubmissionTrace?.() ?? []
+  const submissionFailureReasonFacts = createRuntimeScenarioSubmissionFailureReasonFacts({
+    buyAdmissionBlockReason,
+    submissionTrace,
+  })
   return {
     decision: data.decision ?? null,
     action,
@@ -1838,7 +1874,7 @@ function createRuntimeScenarioOutput({
     submissionIntentValidationFailureCount: runtime.getSubmissionIntentValidationFailureCount(),
     submissionIntentFailureClass: runtime.getSubmissionIntentFailureClass(),
     submissionIntentRetrySafe: runtime.getSubmissionIntentRetrySafe(),
-    buyAdmissionBlockReason: runtime.stopWorkflow.getBuyAdmissionBlockReason(),
+    buyAdmissionBlockReason,
     stopFactAppended: runtime.operationalStateStore.getRecords().some((fact) =>
       fact.factType === "SAFETY_BLOCKER_RAISED"),
     buyAdmissionBlocked: runtime.stopWorkflow.isBuyAdmissionBlocked(),
@@ -1851,7 +1887,8 @@ function createRuntimeScenarioOutput({
     filterRefreshCalls: runtime.getFilterRefreshCalls?.() ?? [],
     submittedOrders,
     reservedSellCycle,
-    submissionTrace: runtime.getSubmissionTrace?.() ?? [],
+    submissionTrace,
+    ...submissionFailureReasonFacts,
     simulationFacts: runtime.operationalStateStore.getRecords().map((fact) => ({
       factId: fact.factId,
       factType: fact.factType,
@@ -1936,18 +1973,6 @@ function createRuntimeScenarioSubmissionIntentBusinessFacts({
   output,
   hasSubmissionIntent,
 } = {}) {
-  const stopReason = output.buyAdmissionBlockReason ?? ""
-  const submissionTraceReasons = (output.submissionTrace ?? []).flatMap(({ reason, explanation, error }) => [
-    reason,
-    explanation,
-    error?.message,
-  ].filter((value) => typeof value === "string"))
-  const includesPersistenceFailureDetail = stopReason.includes("Simulated SELL submission-intent persistence failure") ||
-    submissionTraceReasons.some((reason) => reason.includes("Simulated SELL submission-intent persistence failure"))
-  const includesValidationFailureDetail = stopReason.includes("must not contain an LPR cycleId") ||
-    submissionTraceReasons.some((reason) => reason.includes("must not contain an LPR cycleId"))
-  const includesUnknownOutcomeDetail = stopReason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION") ||
-    submissionTraceReasons.some((reason) => reason.includes("SELL_SUBMISSION_REQUIRES_RECONCILIATION"))
   return {
     submissionIntentPersistenceFailed: !hasSubmissionIntent &&
       output.submissionIntentAppendAttemptCount > 0,
@@ -1958,12 +1983,11 @@ function createRuntimeScenarioSubmissionIntentBusinessFacts({
     submissionIntentValidationFailureCount: output.submissionIntentValidationFailureCount,
     submissionIntentFailureClass: output.submissionIntentFailureClass,
     submissionIntentRetrySafe: output.submissionIntentRetrySafe,
-    submissionFailureReasonHasHumanReadablePrefix: stopReason.startsWith("REASON: "),
-    submissionFailureReasonIncludesFailureDetail: includesPersistenceFailureDetail,
-    submissionFailureReasonIncludesValidationDetail: includesValidationFailureDetail,
-    submissionFailureReasonIncludesUnknownOutcome: includesUnknownOutcomeDetail,
-    submissionFailureReasonValid: stopReason.startsWith("REASON: ") &&
-      (includesPersistenceFailureDetail || includesValidationFailureDetail),
+    submissionFailureReasonHasHumanReadablePrefix: output.submissionFailureReasonHasHumanReadablePrefix,
+    submissionFailureReasonIncludesFailureDetail: output.submissionFailureReasonIncludesFailureDetail,
+    submissionFailureReasonIncludesValidationDetail: output.submissionFailureReasonIncludesValidationDetail,
+    submissionFailureReasonIncludesUnknownOutcome: output.submissionFailureReasonIncludesUnknownOutcome,
+    submissionFailureReasonValid: output.submissionFailureReasonValid,
   }
 }
 
