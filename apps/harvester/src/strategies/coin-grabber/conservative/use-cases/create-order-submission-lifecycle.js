@@ -65,7 +65,7 @@ async function persistPendingOrderIntent({
     return
   }
   const error = persisted.errors?.[0] ??
-    new Error("Order intent was not durably journaled; broker submission was not attempted")
+    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.ORDER_INTENT_NOT_DURABLE, message: "Order intent was not durably journaled; broker submission was not attempted" })
   await pause({
     symbol: order.market.symbol,
     reason: "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
@@ -165,7 +165,7 @@ function createAcknowledgedOrderLifecycleHandler({
     })
     const reconciliation = await reconcileFilledAcknowledgement({ order })
     if (!reconciliation.ok) {
-      throw reconciliation.errors?.[0] ?? new Error("FILLED acknowledgement reconciliation failed")
+      throw reconciliation.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.FILLED_ACK_RECONCILIATION_FAILED, message: "FILLED acknowledgement reconciliation failed" })
     }
   }
 }
@@ -174,14 +174,14 @@ function getSubmissionEvidencePublicationError({ publication } = {}) {
   if (publication?.ok === true) {
     return undefined
   }
-  return publication?.errors?.[0] ?? new Error("Submission lifecycle evidence publication failed")
+  return publication?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.LIFECYCLE_EVIDENCE_PUBLICATION_FAILED, message: "Submission lifecycle evidence publication failed" })
 }
 
 function getSubmissionEvidenceFlushError({ flushed } = {}) {
   if (flushed?.ok === true && flushed?.durable === true) {
     return undefined
   }
-  return flushed?.errors?.[0] ?? new Error("Submission lifecycle evidence was not durably journaled")
+  return flushed?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.LIFECYCLE_EVIDENCE_NOT_DURABLE, message: "Submission lifecycle evidence was not durably journaled" })
 }
 
 async function persistSubmissionEvidence({ eventPublisher, publication } = {}) {
@@ -190,7 +190,7 @@ async function persistSubmissionEvidence({ eventPublisher, publication } = {}) {
     return publicationError
   }
   if (typeof eventPublisher?.flushWrites !== "function") {
-    return new TypeError("Submission lifecycle evidence requires a write-only durable Journal flush capability")
+    return createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_JOURNAL_FLUSH_CAPABILITY_MISSING, message: "Submission lifecycle evidence requires a write-only durable Journal flush capability" })
   }
   try {
     return getSubmissionEvidenceFlushError({
@@ -225,14 +225,14 @@ function getRecoverySellDeferralPublicationError({ publication } = {}) {
   if (publication?.ok === true) {
     return undefined
   }
-  return publication?.errors?.[0] ?? new Error("REASON: Recovery SELL deferral evidence publication failed.")
+  return publication?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.RECOVERY_SELL_DEFERRAL_EVIDENCE_PUBLICATION_FAILED, message: "REASON: Recovery SELL deferral evidence publication failed." })
 }
 
 function getRecoverySellDeferralFlushError({ flushed } = {}) {
   if (flushed?.ok === true && flushed?.durable === true) {
     return undefined
   }
-  return flushed?.errors?.[0] ?? new Error("REASON: Recovery SELL deferral evidence was not durably journaled.")
+  return flushed?.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.RECOVERY_SELL_DEFERRAL_EVIDENCE_NOT_DURABLE, message: "REASON: Recovery SELL deferral evidence was not durably journaled." })
 }
 
 async function persistRecoverySellDeferralEvidence({ eventPublisher, publication } = {}) {
@@ -241,7 +241,7 @@ async function persistRecoverySellDeferralEvidence({ eventPublisher, publication
     return publicationError
   }
   if (typeof eventPublisher?.flushWrites !== "function") {
-    return new TypeError("REASON: Recovery SELL deferral evidence requires a write-only durable Journal flush capability.")
+    return createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_JOURNAL_FLUSH_CAPABILITY_MISSING, message: "REASON: Recovery SELL deferral evidence requires a write-only durable Journal flush capability." })
   }
   try {
     return getRecoverySellDeferralFlushError({
@@ -274,7 +274,7 @@ function resolveDeferredSubmissionIntentError({ reason, error, errors } = {}) {
     return undefined
   }
   return error ?? errors?.[0] ??
-    new Error("Durable order-submission intent was not confirmed")
+    createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.DURABLE_INTENT_NOT_CONFIRMED, message: "Durable order-submission intent was not confirmed" })
 }
 
 async function pauseDeferredSubmission({ pause, order, reason, explanation, error } = {}) {
@@ -417,7 +417,7 @@ async function pauseConservativeValidationFailure({
     error: validationError,
   })
   if (result?.ok === false) {
-    throw result.errors?.[0] ?? new Error("Conservative validation-failure pause was not confirmed.")
+    throw result.errors?.[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.VALIDATION_FAILURE_PAUSE_NOT_CONFIRMED, message: "Conservative validation-failure pause was not confirmed." })
   }
   return result
 }
@@ -570,7 +570,7 @@ async function handleUnknownSubmissionFailure({
 }) {
   const unknownResult = state.registry.markUnknown({ clientOrderId: order.clientOrderId })
   if (!unknownResult.ok) {
-    throw unknownResult.errors[0] ?? new Error("Unable to retain an uncertain submission as UNKNOWN")
+    throw unknownResult.errors[0] ?? createConservativeOrderSubmissionLifecycleError({ code: CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES.UNKNOWN_SUBMISSION_OUTCOME_NOT_RETAINED, message: "Unable to retain an uncertain submission as UNKNOWN" })
   }
   state.registry = unknownResult.data.registry
   const unknownOrder = state.registry.getOrder({ clientOrderId: order.clientOrderId }) ??
