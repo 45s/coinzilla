@@ -103,6 +103,40 @@ test("records the canonical immutable order intent and requires a durable append
   }, "The fact must preserve canonical market/order identities, exact decimal strings, and strategy purpose.")
 })
 
+test("persists Aggressive originating inventory-lot ownership in the durable intent", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const aggressiveSellOrder = new CanonicalOrder({
+    clientOrderId: "h-0123456789abcdef012345-2",
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
+    market,
+    side: "SELL",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "0.101", asset: quoteAsset }),
+    originalQuantity: new Quantity({ amount: "10", asset: baseAsset }),
+    executedQuantity: new Quantity({ amount: "0", asset: baseAsset }),
+    status: "PENDING",
+  })
+  const result = await recordOrderSubmissionIntent({
+    operationalStateStore,
+    order: aggressiveSellOrder,
+    purpose: "GRID_SELL",
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      positionId: "aggressive-position-1",
+      purpose: "GRID_SELL",
+      inventoryLotId: "aggressive-lot-1",
+    },
+    validateStrategySubmissionOwnership,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.data.record.data.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
+  assert.equal(result.data.record.data.positionId, "aggressive-position-1")
+  assert.equal(result.data.record.data.inventoryLotId, "aggressive-lot-1")
+})
+
 test("fails closed for strategy-owned intents when the composed ownership validator is absent", async (t) => {
   const operationalStateStore = await createStore(t)
   const result = await recordOrderSubmissionIntent({
