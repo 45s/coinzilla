@@ -1,0 +1,55 @@
+name: Temporary Harvester ESLint Autofix
+
+on:
+  push:
+    branches:
+      - "refactor/harvester-ddd-boundaries-2263"
+
+permissions:
+  contents: write
+
+jobs:
+  autofix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 12.11.2
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.x
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Apply supported ESLint autofixes to PR JavaScript files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin develop
+          mapfile -d '' changed_files < <(git diff --name-only -z --diff-filter=ACMR origin/develop...HEAD -- '*.js' '*.mjs' '*.cjs')
+          if (( ${#changed_files[@]} == 0 )); then
+            echo "No changed JavaScript files."
+            exit 0
+          fi
+          set +e
+          pnpm exec eslint --fix "${changed_files[@]}"
+          eslint_status=$?
+          set -e
+          echo "ESLint status after supported autofixes: ${eslint_status}"
+          git add -- "${changed_files[@]}"
+          if git diff --cached --quiet; then
+            echo "ESLint autofix produced no source changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "style(harvester): apply required ESLint formatting"
+          git push origin HEAD:refactor/harvester-ddd-boundaries-2263
