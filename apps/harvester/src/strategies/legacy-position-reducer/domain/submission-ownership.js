@@ -13,6 +13,15 @@ function requireIdentifier({ value, field } = {}) {
 }
 
 export function validateLegacyPositionReducerSubmissionOwnership({ order, purpose, ownership } = {}) {
+  if (ownership === null || typeof ownership !== "object" || Array.isArray(ownership)) {
+    throw new TypeError("LPR submission requires explicit strategy, Position and cycle ownership")
+  }
+  if (ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
+    throw new TypeError(`LPR submission ownership strategyId must be ${StrategyId.LEGACY_POSITION_REDUCER}; received ${ownership.strategyId ?? "missing"}`)
+  }
+  if (ownership.purpose !== purpose) {
+    throw new TypeError(`LPR submission ownership purpose must match ${purpose}; received ${ownership.purpose ?? "missing"}`)
+  }
   const expectedSide = PURPOSE_SIDES[purpose]
   if (!expectedSide || order?.side !== expectedSide) {
     throw new TypeError("Legacy Position Reducer submission purpose must match its canonical order side")
