@@ -291,7 +291,7 @@ test("fails closed for cause-not-fixed and incomplete account audit", async () =
   }))
   assert.equal(incomplete.ok, false)
   assert.equal(incomplete.errors[0] instanceof AccountBlockerResolutionError, true)
-  assert.equal(incomplete.errors[0].code, ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.RECONCILIATION_INCOMPLETE)
+  assert.equal(incomplete.errors[0].code, ACCOUNT_BLOCKER_RESOLUTION_ERROR_CODES.RECONCILIATION_DISCREPANCIES)
   assert.equal(store.records.length, 6)
 })
 
