@@ -1,5 +1,5 @@
 import { CanonicalOrder } from "@coinzilla/entities"
-import { toResult } from "@coinzilla/utils"
+import { SystemCustomError, toResult } from "@coinzilla/utils"
 
 function assertCanonicalSubmissionOrder(order) {
   if (!(order instanceof CanonicalOrder)) {
@@ -119,6 +119,25 @@ function validateSubmissionIntent({
   })
 }
 
+class OrderSubmissionIntentFailureError extends SystemCustomError {
+  constructor({ cause, code, failureClass, retrySafe, outcomeUnknown } = {}) {
+    super(cause.message, {
+      code,
+      context: {
+        failureClass,
+        retrySafe,
+        outcomeUnknown,
+        causeName: cause.name,
+        causeCode: cause.code ?? null,
+      },
+      cause,
+    })
+    this.failureClass = failureClass
+    this.retrySafe = retrySafe
+    this.outcomeUnknown = outcomeUnknown
+  }
+}
+
 function createClassifiedSubmissionIntentError({
   error,
   code,
@@ -129,21 +148,13 @@ function createClassifiedSubmissionIntentError({
   const cause = error instanceof Error
     ? error
     : new Error(String(error ?? "Unknown submission-intent failure."))
-  const classified = cause instanceof TypeError
-    ? new TypeError(cause.message, {
-      cause,
-    })
-    : new Error(cause.message, {
-      cause,
-    })
-  classified.name = cause.name
-  classified.code = code
-  classified.failureClass = failureClass
-  classified.retrySafe = retrySafe
-  if (outcomeUnknown) {
-    classified.outcomeUnknown = true
-  }
-  return classified
+  return new OrderSubmissionIntentFailureError({
+    cause,
+    code,
+    failureClass,
+    retrySafe,
+    outcomeUnknown,
+  })
 }
 
 function createValidationFailure(error) {
@@ -208,11 +219,6 @@ export async function recordOrderSubmissionIntent({
     const error = result?.errors?.[0] ?? new Error(
       "Durable order submission intent was not confirmed.",
     )
-    if (error instanceof TypeError) {
-      return toResult({
-        error: createValidationFailure(error),
-      })
-    }
     return toResult({
       error: createPersistenceFailure(error),
     })
