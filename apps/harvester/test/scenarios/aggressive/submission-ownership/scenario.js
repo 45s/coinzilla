@@ -2,11 +2,12 @@ export const aggressiveSubmissionOwnershipScenario = Object.freeze({
   id: "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001",
   name: "Aggressive grid BUY and SELL ownership remain isolated under the shared strategy submission contract",
   layer: "APPLICATION",
-  status: "ACTIVE",
+  status: "PARTIAL",
   executionStatus: "EXECUTABLE",
   executable: true,
   inputSchema: Object.freeze({
     type: "object",
+    required: Object.freeze([]),
     properties: Object.freeze({}),
     additionalProperties: false,
   }),
