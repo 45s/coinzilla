@@ -10,7 +10,15 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { addDecimal, compareDecimal, multiplyDecimal, percentageToRate, subtractDecimal, SystemCustomError, toResult } from "@coinzilla/utils"
+import {
+  addDecimal,
+  compareDecimal,
+  multiplyDecimal,
+  percentageToRate,
+  subtractDecimal,
+  SystemCustomError,
+  toResult,
+} from "@coinzilla/utils"
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 import { AccountSnapshot } from "../../../src/domain/account/account-snapshot.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
