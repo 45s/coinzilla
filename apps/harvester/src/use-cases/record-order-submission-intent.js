@@ -18,6 +18,11 @@ function validateSubmissionIntent({ order, purpose, ownership, validateStrategyS
       ownership,
     })
     : undefined
+  if (purpose !== null &&
+      (!normalizedOwnership || typeof normalizedOwnership !== "object" ||
+       normalizedOwnership.purpose !== purpose)) {
+    throw new TypeError("Strategy-owned submission intent requires normalized ownership matching its purpose.")
+  }
   if (normalizedOwnership === undefined && ownership !== undefined) {
     throw new TypeError("Unowned submission intent cannot persist strategy ownership without the composed validator.")
   }
