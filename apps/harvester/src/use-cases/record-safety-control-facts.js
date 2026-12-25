@@ -119,9 +119,9 @@ function validateSafetyBlockerScopeAndSymbol({ scope, symbol }) {
   }
 }
 
-function validateSafetyBlockerProducer({ producer, validateProducerReason }) {
+function validateSafetyBlockerProducer({ producer, reason, validateProducerReason }) {
   if (typeof validateProducerReason === "function") {
-    validateProducerReason({ producer })
+    validateProducerReason({ producer, reason })
     return
   }
   if (producer !== undefined && producer !== "USER_DATA_EVENT_HANDLER") {
