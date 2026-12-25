@@ -11,8 +11,16 @@ import { createLegacyPositionReducerBrokerExecutionDiagnostic } from "./create-b
 import { createLegacyPositionReducerSubmissionRejectionHandler } from "./create-submission-rejection-handler.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
+  const explanation = details.explanation ??
+    (typeof details.reason === "string" && details.reason.startsWith("REASON: ")
+      ? details.reason
+      : undefined)
   logger?.warn?.({
     ...details,
+    ...(explanation ? {
+      reason: explanation,
+      explanation,
+    } : {}),
     message: `LPR_ORDER_TRACE reservation.${stage}`,
   })
 }
@@ -57,7 +65,9 @@ function traceUnresolvedSubmissionRequest({
     symbol: input.symbol ?? input.order?.market?.symbol,
     order: input.order,
     outcome: input.outcome ?? "UNKNOWN",
-    reason: input.reason ?? null,
+    reason: input.explanation ?? input.reason ?? null,
+    explanation: input.explanation ??
+      `REASON: LPR submission outcome is unresolved because ${input.reason ?? input.outcome ?? "the broker outcome could not be confirmed"}; the original order identity remains reserved.`,
   })
 }
 
@@ -733,7 +743,8 @@ function createSubmissionHandlerResult({
 function getSubmissionExecutionReason({ result } = {}) {
   const data = result?.data
   const error = result?.errors?.[0]
-  return data?.reason ?? data?.reasonCode ?? error?.code ?? result?.error?.code ?? null
+  return data?.explanation ?? data?.decision?.reason ??
+    (error?.message ? `REASON: LPR submission failed: ${error.message}` : null)
 }
 
 function createSubmissionExecutionErrorDiagnostic({ result } = {}) {
@@ -754,6 +765,7 @@ function createSubmissionExecutionDiagnostic({ result } = {}) {
     submittedOrders: Array.isArray(data?.submittedOrders) ? data.submittedOrders.length : 0,
     deferred: data?.deferred === true,
     reason: getSubmissionExecutionReason({ result }),
+    reasonCode: data?.reasonCode ?? result?.errors?.[0]?.code ?? null,
     error: createSubmissionExecutionErrorDiagnostic({ result }),
   }
 }
