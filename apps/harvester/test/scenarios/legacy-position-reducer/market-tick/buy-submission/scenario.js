@@ -1,8 +1,8 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
-export const recoverySellerGraphMarketTickScenario = defineScenario({
+export const legacyPositionReducerGraphMarketTickScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-001",
-  family: "RS-RUNTIME",
+  family: "LPR-RUNTIME",
   name: "LPR initial BUY",
   nextScenarioId: "RS-RUNTIME-GRAPH-003",
   nextScenarioIds: ["RS-RUNTIME-GRAPH-004"],
@@ -114,7 +114,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick/buy-submission/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick",
+    title: "LPR-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick",
   },
   status: "PARTIAL",
   evidence: null,
