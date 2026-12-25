@@ -16,8 +16,6 @@ const EVENT = Object.freeze({
   CANCELLED: "order.cancelled",
   CANCEL_FAILED: "order.cancel_failed",
   FILL_APPLIED: "execution.fill_applied",
-  RECOVERY_COMPLETED: "recovery.cycle_completed",
-  RECOVERY_NOT_COMPLETED: "recovery.cycle_not_completed",
   STRATEGY_PAUSED: "strategy.paused",
   EXECUTION_ACCOUNTING_FAILED: "execution.accounting_failed",
 })
