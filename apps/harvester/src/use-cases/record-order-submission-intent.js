@@ -50,6 +50,9 @@ function validateSubmissionIntent({ order, purpose, ownership, validateStrategyS
       strategyId: normalizedOwnership.strategyId,
       positionId: normalizedOwnership.positionId,
       ...(normalizedOwnership.cycleId ? { cycleId: normalizedOwnership.cycleId } : {}),
+      ...(normalizedOwnership.inventoryLotId
+        ? { inventoryLotId: normalizedOwnership.inventoryLotId }
+        : {}),
     } : {}),
   }
 }
