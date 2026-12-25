@@ -342,3 +342,121 @@ nodeTest("does not mutate Conservative replacement state for an LPR-owned pendin
   assert.equal(result.data.deferred, true)
   assert.equal(context.state.replacementIntents, undefined)
 })
+
+function createLegacyPositionReducerRecoveryCancellationFixture({ status } = {}) {
+  const ownership = {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+    purpose: "RECOVERY_SELL",
+  }
+  const order = {
+    clientOrderId: "lpr-recovery-sell-1",
+    market: {
+      id: "ada-market",
+      symbol: "ADAUSDT",
+    },
+    side: "SELL",
+    status,
+    originalQuantity: {
+      amount: "10",
+    },
+    executedQuantity: {
+      amount: status === "FILLED" ? "10" : "0",
+    },
+  }
+  const registry = {
+    getActiveOrders: () => [order],
+    getOwnership: () => ownership,
+    applyUpdate: () => ({
+      registry,
+      unknown: false,
+      stale: false,
+    }),
+  }
+  const state = { registry }
+  const calls = {
+    terminalReconciliations: [],
+    pauses: [],
+    cancellationFailures: [],
+  }
+  const context = {
+    state,
+    dependencies: {
+      broker: {},
+      logger: {},
+      completeRecoveryCycle: async () => {
+        throw new Error("Conservative cycle completion must not run for LPR orders")
+      },
+      eventPublisher: {},
+    },
+    ensureCancellationEligible: async () => ({ ok: true }),
+    publishDurableIntent: async () => ({ ok: true }),
+    cancelOrderWithOperationalState: async () => ({ ok: true, data: order }),
+    markCancellationUnknown: async () => ({ ok: true }),
+    markCancellationFailure: async () => ({ ok: true }),
+    publishOrderCancelFailed: (input) => calls.cancellationFailures.push(input),
+    publishOrderCancelled: () => undefined,
+    reconcileTerminalOrderFills: async (input) => {
+      calls.terminalReconciliations.push(input)
+      return { ok: true }
+    },
+    reconcileOwnedOrderFills: async () => ({ ok: true, data: { order } }),
+    assertReconciledSellExecution: () => ({ ok: true }),
+    publishRecoveryCycleNotCompleted: () => undefined,
+    pause: async (input) => calls.pauses.push(input),
+    pairs: {
+      ADAUSDT: { enabled: true },
+    },
+  }
+
+  createConservativeEngineRecoverySubmissionContext({ context })
+  return {
+    context,
+    order,
+    state,
+    calls,
+  }
+}
+
+nodeTest("does not complete a Conservative recovery cycle for an LPR FILLED recovery SELL", async () => {
+  const { context, order, state, calls } =
+    createLegacyPositionReducerRecoveryCancellationFixture({ status: "FILLED" })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.data, {
+    filled: true,
+    canceled: false,
+    terminalReconciled: true,
+  })
+  assert.equal(calls.terminalReconciliations.length, 1)
+  assert.equal(state.completedOrderTransitions.has(order.clientOrderId), true)
+  assert.equal(calls.cancellationFailures[0].outcome, "ALREADY_FILLED")
+})
+
+nodeTest("does not mark an LPR PENDING recovery SELL in the Conservative replacement workflow", async () => {
+  const { context, order, state } =
+    createLegacyPositionReducerRecoveryCancellationFixture({ status: "PENDING" })
+
+  const result = await context.cancelAndReconcileRecoverySells({
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "lpr-position-1",
+    cycleId: "lpr-cycle-1",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.equal(result.data.reason, "RECOVERY_SELL_PENDING_ACKNOWLEDGEMENT")
+  assert.equal(state.completedOrderTransitions, undefined)
+  assert.equal(order.status, "PENDING")
+})
