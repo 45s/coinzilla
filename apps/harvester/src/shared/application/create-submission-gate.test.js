@@ -960,3 +960,102 @@ test("fails closed when submission ownership contains an unsupported strategy id
 
   assert.equal(result.reason, "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE")
 })
+
+test("blocks BUY submissions when the operator pauses all markets", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.operatorAllBuysPaused = true
+  dependencies.canTrade = () => true
+  dependencies.isStopping = () => false
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "STANDING_BUY",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "OPERATOR_ALL_BUYS_PAUSED")
+})
+
+test("blocks submissions when trading is disabled outside shutdown recovery", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.canTrade = () => false
+  dependencies.isStopping = () => false
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "SELL" }),
+    purpose: "STANDING_SELL",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "TRADING_DISABLED")
+})
+
+test("blocks submissions when the current market price is unavailable", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.prices.delete("DOGEUSDT")
+  dependencies.canTrade = () => true
+  dependencies.isStopping = () => false
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "SELL" }),
+    purpose: "STANDING_SELL",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "MARKET_PRICE_UNAVAILABLE")
+})
+
+test("fails closed when volatility data retrieval throws", () => {
+  const dependencies = createVolatilityProtectedDependencies()
+  dependencies.getVolatilityData = () => {
+    throw new Error("volatility store unavailable")
+  }
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "STANDING_BUY",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "VOLATILITY_DATA_UNAVAILABLE")
+})
+
+test("uses the default normal volatility-protection state when no state was persisted", () => {
+  const dependencies = createVolatilityProtectedDependencies()
+  dependencies.state.volatilityProtection.delete("DOGEUSDT")
+  dependencies.getVolatilityData = () => ({
+    ok: true,
+    data: {
+      status: {
+        isReady: true,
+        isFresh: true,
+      },
+      metrics: {
+        volatilityRatio: "0",
+      },
+    },
+  })
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "SELL" }),
+    purpose: "STANDING_SELL",
+  })
+
+  assert.deepEqual(result, { allowed: true })
+})
+
+test("fails closed when the configured strategy identity is unsupported", () => {
+  const dependencies = createDependencies()
+  dependencies.strategyId = "UNSUPPORTED_STRATEGY"
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "STANDING_BUY",
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE")
+})
