@@ -179,10 +179,7 @@ function createConservativeRecoveryCycleActiveBlocker({ snapshot, symbol } = {})
   return defer({
     symbol,
     reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
-    explanation: "REASON: Conservative BUY skipped because recovery accounting still contains unresolved inventory or basis " +
-      "(activeQuantity=" + activeQuantity + ", positionSpent=" + positionSpent +
-      ", ledgerBuyCost=" + ledgerBuyCost + ", netSellProceeds=" + netSellProceeds +
-      "); the previous recovery cycle is not complete.",
+    explanation: `REASON: Conservative BUY skipped because recovery accounting still contains unresolved inventory or basis (activeQuantity=${activeQuantity}, positionSpent=${positionSpent}, ledgerBuyCost=${ledgerBuyCost}, netSellProceeds=${netSellProceeds}); the previous recovery cycle is not complete.`,
     details: {
       ...(snapshot.position?.positionId ? { positionId: snapshot.position.positionId } : {}),
       activeQuantity,
