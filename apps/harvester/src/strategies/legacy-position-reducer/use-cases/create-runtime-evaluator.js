@@ -4,12 +4,21 @@ import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
+function ensureLprReasonPrefix(reason) {
+  if (typeof reason !== "string" || !reason.trim()) {
+    return reason
+  }
+  return reason.startsWith("REASON: ") ? reason : "REASON: " + reason
+}
+
 function traceLprOrder({ logger, event } = {}) {
+  const reason = ensureLprReasonPrefix(event?.reason)
   emitSafeOrderDiagnostic({
     logger,
     record: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       ...event,
+      ...(reason ? { reason, explanation: reason } : {}),
     },
     level: "debug",
   })
@@ -653,18 +662,18 @@ function resolveRuntimeTransitionReasonCode({ decision, result } = {}) {
 
 function resolveRuntimeTransitionReason({ decision, result } = {}) {
   if (decision?.explanation) {
-    return decision.explanation
+    return ensureLprReasonPrefix(decision.explanation)
   }
   if (decision?.reason) {
-    return decision.reason
+    return ensureLprReasonPrefix(decision.reason)
   }
   if (result?.data?.reason) {
-    return result.data.reason
+    return ensureLprReasonPrefix(result.data.reason)
   }
   if (result?.errors?.[0]?.message) {
-    return result.errors[0].message
+    return ensureLprReasonPrefix(result.errors[0].message)
   }
-  return "The LPR transition returned without a human-readable decision reason."
+  return "REASON: The LPR transition returned without a human-readable decision reason."
 }
 
 function createRuntimeTransitionResultDiagnostic({ symbol, result } = {}) {
