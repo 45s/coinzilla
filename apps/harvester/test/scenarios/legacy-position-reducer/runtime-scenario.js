@@ -1875,6 +1875,8 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     submissionIntentRetryCount: output.submissionIntentRetryCount,
     submissionFailureReasonHasHumanReadablePrefix: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true,
     submissionFailureReasonIncludesFailureDetail: output.buyAdmissionBlockReason?.includes("Simulated SELL submission-intent persistence failure") === true,
+    submissionFailureReasonValid: output.buyAdmissionBlockReason?.startsWith("REASON: ") === true &&
+      output.buyAdmissionBlockReason.includes("Simulated SELL submission-intent persistence failure"),
     ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
       output,
       hasSubmissionIntent,
