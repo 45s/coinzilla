@@ -404,31 +404,6 @@ function createOperationalProjectionState({ strategyProjectors = [] } = {}) {
 
 
 
-function createOperationalProjectionState({ createLegacyPositionReducerAccountingError } = {}) {
-  return {
-    createLegacyPositionReducerAccountingError,
-    configurationBaselines: new Map(),
-    sessions: new Map(),
-    seenFactIds: new Set(),
-    strategyPauses: new Map(),
-    activeBlockers: new Map(),
-    marketHistoryCoverage: [],
-    marketHistoryCoverageBySymbol: new Map(),
-    orderIntents: new Map(),
-    cancellationIntents: new Map(),
-    legacyPositionReducerOrdersByCycle: new Map(),
-    legacyPositionReducerFillsByCycle: new Map(),
-    reconciledLegacyPositionReducerSellOrderClientIds: new Set(),
-    legacyPositionReducerMixedSellReconciliations: [],
-    cycleFillIdsByMarket: new Map(),
-    orderSubmissionOutcomes: [],
-    orderCancellationOutcomes: [],
-    recoveryCycleCompletedFacts: [],
-    recoveryCycleNotCompletedFacts: [],
-    previousSequence: -1n,
-  }
-}
-
 function handleConfigurationBaselineFact({ record, state }) {
   const { fingerprint, strategyName, markets, schemaVersion } = record.data
   if (
@@ -581,103 +556,6 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution, s
 }
 
 
-function validateStructuredLegacyPositionReducerStopResolution({
-        raisedBlocker,
-        resolution,
-      }) {
-  const validOperator = typeof resolution.operatorId === "string" &&
-    /^[A-Za-z0-9][A-Za-z0-9._@-]{2,127}$/.test(resolution.operatorId) &&
-    resolution.operatorAuthMethod === "OS_ACCOUNT"
-  const validAction = typeof resolution.actionId === "string" &&
-    /^[A-Za-z0-9][A-Za-z0-9._:@-]{7,127}$/.test(resolution.actionId) &&
-    resolution.resolvedBy === `operator:${resolution.operatorId}:${resolution.actionId}`
-  const validReason = typeof resolution.resolutionReason === "string" &&
-    resolution.resolutionReason.trim() === resolution.resolutionReason &&
-    resolution.resolutionReason.length >= 8 &&
-    resolution.resolutionReason.length <= 512 &&
-    !resolution.resolutionReason.split("").some((character) => {
-      const code = character.charCodeAt(0)
-      return code < 32 || code === 127
-    })
-  const validBlockerSet = Array.isArray(resolution.actionBlockerIds) &&
-    resolution.actionBlockerIds.length === 1 &&
-    resolution.actionBlockerIds[0] === raisedBlocker.blockerId
-  if (!validOperator || !validAction || !validReason || !validBlockerSet) {
-    throw new Error("Legacy Position Reducer STOP resolution requires structured authenticated OS-account action metadata")
-  }
-}
-
-function validateLegacyPositionReducerStopResolution(resolution) {
-  const validLegacyActor = typeof resolution.resolvedBy === "string" &&
-    /^operator:[A-Za-z0-9][A-Za-z0-9._@-]{2,127}:[A-Za-z0-9][A-Za-z0-9._:@-]{7,127}$/.test(resolution.resolvedBy)
-  if (!validLegacyActor) {
-    throw new Error("Legacy Position Reducer STOP resolution requires its dedicated operator-action identity")
-  }
-}
-
-function classifyLegacyPositionReducerStopBlocker({ raisedBlocker }) {
-  if (raisedBlocker.reason === "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION") {
-    return raisedBlocker.producer === "LEGACY_POSITION_REDUCER_STOP_WORKFLOW"
-      ? "CANONICAL"
-      : "AMBIGUOUS"
-  }
-  if (raisedBlocker.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION") {
-    return raisedBlocker.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
-      raisedBlocker.producer === undefined
-      ? "HISTORICAL"
-      : "AMBIGUOUS"
-  }
-  return "OTHER"
-}
-
-function validateLegacyPositionReducerStopResolutionOwnership({
-  raisedBlocker,
-  resolution,
-  blockerKind,
-}) {
-  if (resolution.resolution !== "OPERATOR_ACTION") {
-    throw new Error("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
-  }
-  const hasOperatorMetadata = hasStructuredOperatorActionMetadata(resolution)
-  if (blockerKind === "CANONICAL" && !hasOperatorMetadata) {
-    throw new Error("Canonical Legacy Position Reducer STOP resolution requires structured OS-account action metadata")
-  }
-  if (hasOperatorMetadata) {
-    validateStructuredLegacyPositionReducerStopResolution({
-      raisedBlocker,
-      resolution,
-    })
-  } else {
-    validateLegacyPositionReducerStopResolution(resolution)
-  }
-}
-
-function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution }) {
-  const blockerKind = classifyLegacyPositionReducerStopBlocker({ raisedBlocker })
-  if (blockerKind === "AMBIGUOUS") {
-    throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance and must remain blocking")
-  }
-  if (blockerKind !== "OTHER") {
-    validateLegacyPositionReducerStopResolutionOwnership({
-      raisedBlocker,
-      resolution,
-      blockerKind,
-    })
-    return
-  }
-  if (raisedBlocker.scope === "ACCOUNT") {
-    if (raisedBlocker.producer !== "USER_DATA_EVENT_HANDLER" ||
-        resolution.resolution !== "OPERATOR_ACTION" ||
-        !hasStructuredOperatorActionMetadata(resolution)) {
-      throw new Error("Account-wide user-data blockers require structured operator-action resolution metadata")
-    }
-    return
-  }
-  if (resolution.resolution === "OPERATOR_ACTION") {
-    throw new Error("Operator-action resolution is restricted to account-wide user-data blockers and Legacy Position Reducer STOP")
-  }
-}
-
 function handleSafetyBlockerResolvedFact({ record, state, strategyProjectors = [] }) {
   requireKnownOperationalSession({
     record,
@@ -810,126 +688,6 @@ function handleTradingOperationalFact({ record, state, strategyProjectors = [] }
 
 
 
-function projectSubmissionOutcomeFact({
-      record,
-      state,
-    }) {
-  updateLegacyPositionReducerOrderFromFact({
-    record,
-    state,
-    fields: ["marketId", "symbol", "side", "purpose", "strategyId", "positionId", "cycleId"],
-    context: "Legacy Position Reducer durable submission outcome",
-    patch: (currentRecord) => ({
-      brokerOrderId: currentRecord.data.brokerOrderId ?? null,
-      submissionOutcome: currentRecord.data.outcome,
-      status: currentRecord.data.status ?? currentRecord.data.outcome,
-      outcomeSequence: currentRecord.sequence,
-    }),
-  })
-  state.orderSubmissionOutcomes.push(Object.freeze({
-    ...record.data,
-    factId: record.factId,
-    sequence: record.sequence,
-  }))
-}
-
-function projectCancellationOutcomeFact({
-      record,
-      state,
-    }) {
-  updateLegacyPositionReducerOrderFromFact({
-    record,
-    state,
-    fields: ["marketId", "symbol", "side"],
-    context: "Legacy Position Reducer durable cancellation outcome",
-    patch: (currentRecord) => ({
-      status: currentRecord.data.status,
-      cancellationOutcome: currentRecord.data.outcome,
-      cancellationSequence: currentRecord.sequence,
-    }),
-  })
-  state.orderCancellationOutcomes.push(Object.freeze({
-    ...record.data,
-    factId: record.factId,
-    sequence: record.sequence,
-  }))
-}
-
-function projectExecutionFillFact({
-      record,
-      state,
-    }) {
-  const intent = record.data.clientOrderId == null
-    ? undefined
-    : state.orderIntents.get(record.data.clientOrderId)
-  projectLegacyPositionReducerExecutionFill({
-    record,
-    state,
-    intent,
-  })
-  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
-    projectConservativeRecoveryFillBoundary({
-      record,
-      state,
-    })
-  }
-}
-
-function handleTradingOperationalFact({ record, state }) {
-  const session = requireActiveOperationalSession({
-    record,
-    state,
-    context: `Durable trading fact ${record.factType}`,
-  })
-  if (!TRADING_FACT_TYPES.has(record.factType)) {
-    throw new Error(`Unsupported Operational State Store projection type: ${record.factType}`)
-  }
-  if (record.factType === "ORDER_SUBMISSION_INTENT" &&
-      isLegacyPositionReducerStrategyId(record.data.strategyId)) {
-    projectLegacyPositionReducerSubmissionIntent({
-      record,
-      state,
-    })
-  }
-  if (record.factType === "ORDER_SUBMISSION_OUTCOME") {
-    projectSubmissionOutcomeFact({
-      record,
-      state,
-    })
-  }
-  if (record.factType === "ORDER_CANCELLATION_OUTCOME") {
-    projectCancellationOutcomeFact({
-      record,
-      state,
-    })
-  }
-  if (record.factType === "EXECUTION_FILL_APPLIED") {
-    projectExecutionFillFact({
-      record,
-      state,
-    })
-  }
-  if (
-    record.factType === "RECOVERY_CYCLE_COMPLETED" ||
-    record.factType === "RECOVERY_CYCLE_NOT_COMPLETED"
-  ) {
-    projectRecoveryCycleOutcome({
-      record,
-      state,
-    })
-  }
-  if (
-    record.factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED" ||
-    record.factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
-  ) {
-    projectLegacyPositionReducerMixedSellReconciledFact({
-      record,
-      state,
-    })
-  }
-  session.facts.push(record)
-}
-
 const FACT_RECORD_HANDLERS = Object.freeze({
   CONFIGURATION_BASELINE: handleConfigurationBaselineFact,
   PROCESS_STARTED: handleProcessStartedFact,
@@ -1057,8 +815,6 @@ function emitLatestSessionState({ session, latestSession, state, emit }) {
 }
 
 function createSessionSyntheticRecords({ session, latestSession, state, strategyProjectors = [] }) {
-
-function createSessionSyntheticRecords({ session, latestSession, state }) {
   const syntheticRecords = []
   let lineNumber = 0
   const emit = ({ name, data }) => {
