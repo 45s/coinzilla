@@ -8,6 +8,14 @@ created: 2026-11-14
 
 # Legacy Position Reducer (LPR) — Domain Specification
 
+## Canonical strategy identity and order terminology
+
+- **LPR / Legacy Position Reducer is the sole canonical strategy identity.**
+- **Recovery Seller** is a deprecated historical name and identifier for LPR. It is not, and must never be modeled as, a separate strategy.
+- **Recovery SELL** (RECOVERY_SELL) is an order purpose, not a strategy. Conservative, Aggressive, and LPR may each produce recovery SELL orders; ownership always identifies the actual producing strategy.
+- Current runtime decisions, ownership metadata, logs, telemetry, and new persisted records use canonical strategy IDs. Historical RS, RS_recoverySeller, recovery-seller, and historical STOP producer identifiers are normalized only at explicit compatibility boundaries.
+- A compatibility alias must never change the owner of an order or allow one strategy to submit another strategy's order.
+
 **Status: DRAFT domain contract —** LPR-3 pure policy and LPR-4 shared-engine runtime composition are implemented in PR #1515, including production dispatch, engine-owned order submission, account-wide quote/base authorization, terminal mixed-SELL reconciliation and durable STOP composition. `LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE` is `true` after scoped LPR-5 offline lifecycle/concurrency/failure acceptance. PR #1696 completes legacy single-provider routing, LPR-only startup and the deduplicated CG/LPR market-data union. LPR is enabled by default through `LEGACY_POSITION_REDUCER_CONFIG.enabled = true`. LINEAUSDT is enabled with `tradingEnvironment: TESTNET`; the shared per-market selector excludes it from LIVE. A separately approved bounded TESTNET session is still required before exchange operations. Restart/replay and third-asset commission valuation are deferred from this initial runtime acceptance.
 
 **Authority:** This draft becomes the canonical LPR contract after formal acceptance. Until then it records the agreed direction, hard safety invariants, accounting boundaries, and remaining implementation requirements. It does not amend the [Conservative Domain Specification](./CONSERVATIVE_DOMAIN_SPECIFICATION.md).
