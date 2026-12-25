@@ -99,7 +99,10 @@ function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
     markPendingRecoverySell: markPendingRecoverySellForStrategy,
   })
   return (options = {}) => workflow({
-    context: createRecoverySellCancellationContext({ context, dependencies }),
+    context: createRecoverySellCancellationContext({
+      context,
+      dependencies,
+    }),
     ...options,
   })
 }
