@@ -46,30 +46,25 @@ function assertSafetyNotificationDelivery({ safetyAlerts, notificationsSent }) {
   assert.equal(notificationsSent.length, 2, "Both safety alerts must produce Telegram notifications.");
 }
 
-test("durably journals a blocked multi-symbol open-orders Telegram safety alert", async () => {
+async function createDurableJournalFixture() {
   const directory = await mkdtemp(path.join(tmpdir(), "harvester-telegram-journal-"))
   const eventBus = new EventBus()
-  const journal = new Journal({
-    eventBus,
-    directory,
-  })
+  const journal = new Journal({ eventBus, directory })
+  let journalStarted = false
+  let notifications
+  let safetyAlertSubscription
   const notificationsSent = []
   const safetyAlerts = []
-  let notifications
-  let journalStarted = false
-  let safetyAlertSubscription
 
   try {
     const started = await journal.start()
     assert.equal(started.ok, true, "The real Journal must start before the notification bridge is exercised.")
     journalStarted = true
-
     safetyAlertSubscription = eventBus.subscribe({
       name: "account.safety_alert",
       handler: (event) => safetyAlerts.push(event),
     })
     assert.equal(safetyAlertSubscription.ok, true, "The test must observe the derived account safety alert.")
-
     notifications = await subscribeHarvesterTelegramNotifications({
       eventBus,
       notifier: {
@@ -83,52 +78,67 @@ test("durably journals a blocked multi-symbol open-orders Telegram safety alert"
       },
       logger: { error() {} },
     })
-
-    const { published, subscriptionFailurePublished } = publishSafetyAlertEvents(eventBus);
-    assert.equal(published.ok, true, "The account-wide open-orders audit event must be accepted by EventBus.");
-    assert.equal(subscriptionFailurePublished.ok, true, "A market-independent subscription failure must be accepted by EventBus.");
-
-    const drained = await eventBus.flush()
-    assert.equal(drained.ok, true, "The original audit and its derived Telegram safety alert must finish delivery.")
-
-    const flushed = await journal.flush()
-    assert.equal(
-      flushed.ok,
-      true,
-      `The Journal must accept and durably flush the multi-symbol safety alert instead of rejecting an undefined symbol: ${ 
-        flushed.errors?.[0]?.message ?? "unknown Journal failure"}`,
-    )
-    assert.equal(flushed.durable, true, "A successful startup audit flush must confirm durable Journal persistence.")
-
-    assertSafetyNotificationDelivery({ safetyAlerts,
-notificationsSent });
-
-    await notifications.close()
-    notifications = null
-    safetyAlertSubscription.subscription.unsubscribe()
-    safetyAlertSubscription = null
-    const closed = await journal.close()
-    journalStarted = false
-    assert.equal(closed.ok, true, "The Journal must close cleanly after the durable safety alert is recorded.")
-    const busClosed = await eventBus.close()
-    assert.equal(busClosed.ok, true, "The EventBus must close after the Journal has unsubscribed.")
-  } finally {
-    if (notifications) {
-      await notifications.close()
+    return {
+      directory,
+      eventBus,
+      journal,
+      notifications,
+      safetyAlertSubscription,
+      notificationsSent,
+      safetyAlerts,
     }
+  } catch (error) {
+    await notifications?.close()
     safetyAlertSubscription?.subscription?.unsubscribe()
     if (journalStarted) {
       await journal.close()
     }
     await eventBus.close()
-    await rm(directory, { recursive: true,
-force: true })
+    await rm(directory, { recursive: true, force: true })
+    throw error
+  }
+}
+
+async function verifyDurableJournalFixture(fixture) {
+  const { published, subscriptionFailurePublished } = publishSafetyAlertEvents(fixture.eventBus)
+  assert.equal(published.ok, true, "The account-wide open-orders audit event must be accepted by EventBus.")
+  assert.equal(subscriptionFailurePublished.ok, true, "A market-independent subscription failure must be accepted by EventBus.")
+  const drained = await fixture.eventBus.flush()
+  assert.equal(drained.ok, true, "The original audit and its derived Telegram safety alert must finish delivery.")
+  const flushed = await fixture.journal.flush()
+  assert.equal(
+    flushed.ok,
+    true,
+    `The Journal must accept and durably flush the multi-symbol safety alert: ${flushed.errors?.[0]?.message ?? "unknown Journal failure"}`,
+  )
+  assert.equal(flushed.durable, true, "A successful startup audit flush must confirm durable Journal persistence.")
+  assertSafetyNotificationDelivery({
+    safetyAlerts: fixture.safetyAlerts,
+    notificationsSent: fixture.notificationsSent,
+  })
+}
+
+async function closeDurableJournalFixture(fixture) {
+  await fixture.notifications.close()
+  fixture.safetyAlertSubscription.subscription.unsubscribe()
+  const closed = await fixture.journal.close()
+  assert.equal(closed.ok, true, "The Journal must close cleanly after the durable safety alert is recorded.")
+  const busClosed = await fixture.eventBus.close()
+  assert.equal(busClosed.ok, true, "The EventBus must close after the Journal has unsubscribed.")
+  await rm(fixture.directory, { recursive: true, force: true })
+}
+
+test("durably journals a blocked multi-symbol open-orders Telegram safety alert", async () => {
+  const fixture = await createDurableJournalFixture()
+  try {
+    await verifyDurableJournalFixture(fixture)
+  } finally {
+    await closeDurableJournalFixture(fixture)
   }
 })
 
 
-function createStrategyOwnershipLifecycleEvents() {
-  return [
+const STRATEGY_OWNERSHIP_LIFECYCLE_EVENTS = [
     {
       name: HARVESTER_EVENT_NAMES.ORDER_SUBMITTED,
       data: {
@@ -198,11 +208,10 @@ function createStrategyOwnershipLifecycleEvents() {
         },
       },
     },
-  ]
-}
+]
 
 function publishStrategyOwnershipLifecycleEvents(eventBus) {
-  for (const event of createStrategyOwnershipLifecycleEvents()) {
+  for (const event of STRATEGY_OWNERSHIP_LIFECYCLE_EVENTS) {
     const result = eventBus.publish({
       ...event,
       source: HARVESTER_EVENT_SOURCE,

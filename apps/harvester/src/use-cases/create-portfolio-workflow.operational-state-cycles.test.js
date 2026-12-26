@@ -1,12 +1,3 @@
-function isRecoveryCyclePublicationFailure(record) {
-  if (record.code !== "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED") {
-    return false
-  }
-  return record.errors?.some((error) =>
-    error.message === "notification transport unavailable",
-  ) === true
-}
-
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import assert from "node:assert/strict"
 import test from "node:test"
@@ -19,6 +10,15 @@ import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/creat
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+
+function isRecoveryCyclePublicationFailure(record) {
+  if (record.code !== "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED") {
+    return false
+  }
+  return record.errors?.some((error) =>
+    error.message === "notification transport unavailable",
+  ) === true
+}
 
 const baseAsset = new Asset({ id: "binance:DOGE",
 code: "DOGE" })

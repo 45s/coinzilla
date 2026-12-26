@@ -19,7 +19,10 @@ const CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES = Object.freeze([
           strategyId: "legacy-position-reducer",
           side: "BUY",
           symbol: "ARBUSDT",
-          fill: { price: "0.1079", quantity: "100" },
+          fill: {
+            price: "0.1079",
+            quantity: "100",
+          },
         },
       },
       expected: "✔️ [LPR] FILL RECEIVED · ARB/USDT @ 0.1079 × 100",
@@ -58,7 +61,7 @@ const CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES = Object.freeze([
       },
       expected: "🟢 [STRATEGY UNRESOLVED] BUY LINK/USDT ORDER SUBMITTED @ 7.898 × 2",
     },
-  ]])
+  ])
 
 const ACTIVE_OPERATIONAL_NOTIFICATION_EXAMPLES = Object.freeze([
     { event: { name: "bot.started",
@@ -123,7 +126,7 @@ fill: { price: "14.5",
 quantity: "1",
 tradeId: "sell-fill" } } },
 expectedMessage: "💸 [STRATEGY UNRESOLVED] FILL RECEIVED · LINK/USDT @ 14.5 × 1\n#sell-fill" },
-  ]])
+  ])
 
 import test from "node:test"
 import assert from "node:assert/strict"
