@@ -112,6 +112,19 @@ function createMarketSafetyFailureDiagnostic({
 }
 
 
+function createFailureDiagnosticIdentity({ error }) {
+  const cause = error.cause ?? error
+  return {
+    failureCode: cause.code ?? error.code ?? null,
+    failureName: cause.name ?? error.name ?? "Error",
+    failureReason: typeof cause.reason === "string" ? cause.reason : null,
+    retryable: typeof cause.retryable === "boolean" ? cause.retryable : null,
+    timeoutMs: Number.isFinite(cause.timeoutMs) ? cause.timeoutMs : null,
+    safetyFailureCode: error.code ?? null,
+  }
+}
+
+
 function emitMarketSafetyAuditFailureDiagnostic({
   logger,
   symbol,
@@ -119,11 +132,16 @@ function emitMarketSafetyAuditFailureDiagnostic({
   shutdownCorrelationId,
 } = {}) {
   try {
-    logger?.debug?.(createMarketSafetyFailureDiagnostic({
+    logger?.debug?.({
+      message: "Conservative market shutdown safety audit failed",
+      diagnosticArea: "CONSERVATIVE_SHUTDOWN",
+      diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED",
+      shutdownCorrelationId: shutdownCorrelationId ?? null,
+      shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
+      strategyId: StrategyId.COIN_GRABBER,
       symbol,
-      error,
-      shutdownCorrelationId,
-    }))
+      ...createFailureDiagnosticIdentity({ error }),
+    })
   } catch {
     // Shutdown diagnostics are best-effort and cannot change the safety decision.
   }
