@@ -201,6 +201,68 @@ tradeId: data.tradeId },
  * notification vocabulary. Harvester owns message formatting and policy;
  * Notifiers owns bounded queueing, transport and delivery.
  */
+function createPolicyFilteredNotificationEventBus({ eventBus, policy } = {}) {
+  return Object.freeze({
+    subscribe: ({ name, handler }) => eventBus.subscribe({
+      name,
+      handler: async (event) => {
+        if (!policy.shouldNotify({ name: event.name, data: event.data })) {
+          return
+        }
+        await handler(event)
+      },
+    }),
+  })
+}
+
+function subscribeHarvesterEventMappings({ eventBus, policy, subscriptions } = {}) {
+  for (const [eventName, mapEvent] of Object.entries(EVENT_MAPPINGS)) {
+    const result = eventBus.subscribe({
+      name: eventName,
+      handler: (event) => {
+        const mapped = mapEvent(event)
+        if (!mapped || !policy.shouldNotify(mapped)) {
+          return
+        }
+        const publishResult = eventBus.publish({
+          name: mapped.name,
+          source: HARVESTER_EVENT_SOURCE,
+          data: mapped.data,
+        })
+        if (publishResult?.ok !== true) {
+          throw publishResult?.errors?.[0] ?? new Error("Unable to publish Telegram notification event")
+        }
+      },
+    })
+    if (result?.ok !== true || typeof result.subscription?.unsubscribe !== "function") {
+      throw result?.errors?.[0] ?? new Error("Unable to subscribe Harvester Telegram event bridge")
+    }
+    subscriptions.push(result.subscription)
+  }
+}
+
+async function closeTelegramSubscriptions({ subscriptions, notificationSubscriber } = {}) {
+  const errors = []
+  for (const subscription of subscriptions) {
+    try {
+      const result = subscription.unsubscribe()
+      if (result?.ok === false) {
+        errors.push(new Error("Unable to unsubscribe Harvester Telegram event bridge"))
+      }
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  try {
+    await notificationSubscriber.close()
+  } catch (error) {
+    errors.push(error)
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, "Telegram notification shutdown was incomplete")
+  }
+}
+
 export async function subscribeHarvesterTelegramNotifications({
   eventBus,
   notifier,
@@ -208,18 +270,8 @@ export async function subscribeHarvesterTelegramNotifications({
   telegramConfig,
 } = {}) {
   const policy = resolveTelegramNotificationPolicy({ telegramConfig })
-  const notificationEventBus = Object.freeze({
-    subscribe: ({ name, handler }) => eventBus.subscribe({
-      name,
-      handler: async (event) => {
-        if (!policy.shouldNotify({ name: event.name,
-data: event.data })) {return}
-        await handler(event)
-      },
-    }),
-  })
   const notificationSubscriber = subscribeTelegramNotifications({
-    eventBus: notificationEventBus,
+    eventBus: createPolicyFilteredNotificationEventBus({ eventBus, policy }),
     notifier,
     logger,
     eventNames: policy.eventNames,
@@ -228,55 +280,23 @@ data: event.data })) {return}
   const subscriptions = []
 
   try {
-    for (const [eventName, mapEvent] of Object.entries(EVENT_MAPPINGS)) {
-      const result = eventBus.subscribe({
-        name: eventName,
-        handler: (event) => {
-          const mapped = mapEvent(event)
-          if (!mapped || !policy.shouldNotify(mapped)) {return}
-          const publishResult = eventBus.publish({
-            name: mapped.name,
-            source: HARVESTER_EVENT_SOURCE,
-            data: mapped.data,
-          })
-          if (publishResult?.ok !== true) {
-            throw publishResult?.errors?.[0] ?? new Error("Unable to publish Telegram notification event")
-          }
-        },
-      })
-      if (result?.ok !== true || typeof result.subscription?.unsubscribe !== "function") {
-        throw result?.errors?.[0] ?? new Error("Unable to subscribe Harvester Telegram event bridge")
-      }
-      subscriptions.push(result.subscription)
-    }
+    subscribeHarvesterEventMappings({ eventBus, policy, subscriptions })
   } catch (error) {
-    for (const subscription of subscriptions) {subscription.unsubscribe()}
+    for (const subscription of subscriptions) {
+      subscription.unsubscribe()
+    }
     try {
       await notificationSubscriber.close()
     } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], "Telegram subscription setup and cleanup failed", { cause: cleanupError })
+      throw new AggregateError([error, cleanupError], "Telegram subscription setup and cleanup failed", {
+        cause: cleanupError,
+      })
     }
     throw error
   }
 
   return Object.freeze({
-    close: async () => {
-      const errors = []
-      for (const subscription of subscriptions) {
-        try {
-          const result = subscription.unsubscribe()
-          if (result?.ok === false) {errors.push(new Error("Unable to unsubscribe Harvester Telegram event bridge"))}
-        } catch (error) {
-          errors.push(error)
-        }
-      }
-      try {
-        await notificationSubscriber.close()
-      } catch (error) {
-        errors.push(error)
-      }
-      if (errors.length > 0) {throw new AggregateError(errors, "Telegram notification shutdown was incomplete")}
-    },
+    close: () => closeTelegramSubscriptions({ subscriptions, notificationSubscriber }),
     getDiagnostics: notificationSubscriber.getDiagnostics,
     supportedEventNames: HARVESTER_TELEGRAM_NOTIFICATION_EVENTS,
   })

@@ -701,6 +701,53 @@ function writeCataloguedDiagnosticRecord({
   }
 }
 
+function writePortfolioStatsConsoleRecord({ output, color, level, method, time, strategyPrefix, summary }) {
+  const line = createPortfolioStatsConsoleLine({
+    time,
+    strategyPrefix,
+    details: summary.details ?? {},
+  })
+  output.write(`${formatConsoleLine({
+    line,
+    level,
+    method,
+    color,
+  })  }\n`)
+}
+
+function writeBoundedStandardConsoleRecord({
+  output,
+  color,
+  level,
+  method,
+  time,
+  strategyPrefix,
+  levelLabel,
+  summaryMessage,
+  details,
+}) {
+  const plainPrefix = `${time} ${strategyPrefix}${levelLabel}${summaryMessage}`
+  const serializedDetails = Object.keys(details ?? {}).length > 0
+    ? ` ${JSON.stringify(details)}`
+    : ""
+  const availableDetailsLength = Math.max(0, MAX_CONSOLE_LINE_LENGTH - plainPrefix.length - 1)
+  const suffix = serializedDetails.length > availableDetailsLength
+    ? availableDetailsLength > 3
+      ? `${serializedDetails.slice(0, availableDetailsLength - 3)}...`
+      : ""
+    : serializedDetails
+  const plainLine = `${plainPrefix}${suffix}`
+  const boundedLine = plainLine.length > MAX_CONSOLE_LINE_LENGTH
+    ? `${plainLine.slice(0, MAX_CONSOLE_LINE_LENGTH - 3)}...`
+    : plainLine
+  output.write(`${formatConsoleLine({
+    line: boundedLine,
+    level,
+    method,
+    color,
+  })  }\n`)
+}
+
 function writeStandardConsoleRecord({
   output,
   color,
@@ -731,41 +778,28 @@ function writeStandardConsoleRecord({
   const summaryMessage = formatStartupConsoleMessage(summary.message)
 
   if (summaryMessage === "Portfolio Stats") {
-    const line = createPortfolioStatsConsoleLine({
-      time,
-      strategyPrefix,
-      details: summary.details ?? {},
-    })
-    output.write(`${formatConsoleLine({
-      line,
+    writePortfolioStatsConsoleRecord({
+      output,
+      color,
       level,
       method,
-      color,
-    })  }\n`)
+      time,
+      strategyPrefix,
+      summary,
+    })
     return
   }
-
-  const plainPrefix = `${time} ${strategyPrefix}${levelLabel}${summaryMessage}`
-  const serializedDetails = Object.keys(summary.details ?? {}).length > 0
-    ? ` ${JSON.stringify(summary.details)}`
-    : ""
-  const availableDetailsLength = Math.max(0, MAX_CONSOLE_LINE_LENGTH - plainPrefix.length - 1)
-  let suffix = serializedDetails
-  if (serializedDetails.length > availableDetailsLength) {
-    suffix = availableDetailsLength > 3
-      ? `${serializedDetails.slice(0, availableDetailsLength - 3)}...`
-      : ""
-  }
-  const plainLine = `${plainPrefix}${suffix}`
-  const boundedLine = plainLine.length > MAX_CONSOLE_LINE_LENGTH
-    ? `${plainLine.slice(0, MAX_CONSOLE_LINE_LENGTH - 3)}...`
-    : plainLine
-  output.write(`${formatConsoleLine({
-    line: boundedLine,
+  writeBoundedStandardConsoleRecord({
+    output,
+    color,
     level,
     method,
-    color,
-  })  }\n`)
+    time,
+    strategyPrefix,
+    levelLabel,
+    summaryMessage,
+    details: summary.details,
+  })
 }
 
 function writeSuppressedConsoleRecord({ output, color, timestamp, count } = {}) {

@@ -229,6 +229,36 @@ async function completeEligibleRecoveryCycle({
   return undefined
 }
 
+function createRecoveryCyclePublicationDiagnostic({ marketId, sellOrder, errors, error } = {}) {
+  return {
+    message: "Recovery cycle completion event publication failed",
+    code: "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED",
+    symbol: sellOrder?.market?.symbol,
+    marketId,
+    ...(errors === undefined ? {} : {
+      errors: errors.map((item) => ({
+        name: item?.name,
+        message: item?.message ?? String(item),
+      })),
+    }),
+    ...(error === undefined ? {} : {
+      error: {
+        name: error?.name,
+        message: error?.message ?? String(error),
+      },
+    }),
+  }
+}
+
+function logRecoveryCyclePublicationFailure({ logger, marketId, sellOrder, errors, error } = {}) {
+  logger?.warn?.(createRecoveryCyclePublicationDiagnostic({
+    marketId,
+    sellOrder,
+    errors,
+    error,
+  }))
+}
+
 async function publishRecoveryCycleCompleted({
   callback,
   logger,
@@ -248,27 +278,19 @@ async function publishRecoveryCycleCompleted({
       minProfit,
     })
     if (result?.ok === false) {
-      logger?.warn?.({
-        message: "Recovery cycle completion event publication failed",
-        code: "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED",
-        symbol: sellOrder?.market?.symbol,
+      logRecoveryCyclePublicationFailure({
+        logger,
         marketId,
-        errors: (result.errors ?? []).map((error) => ({
-          name: error?.name,
-          message: error?.message ?? String(error),
-        })),
+        sellOrder,
+        errors: result.errors ?? [],
       })
     }
   } catch (error) {
-    logger?.warn?.({
-      message: "Recovery cycle completion event publication failed",
-      code: "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED",
-      symbol: sellOrder?.market?.symbol,
+    logRecoveryCyclePublicationFailure({
+      logger,
       marketId,
-      error: {
-        name: error?.name,
-        message: error?.message ?? String(error),
-      },
+      sellOrder,
+      error,
     })
   }
 }
