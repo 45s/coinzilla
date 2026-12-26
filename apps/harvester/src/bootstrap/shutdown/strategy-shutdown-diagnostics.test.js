@@ -22,12 +22,12 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
     safetySnapshot: [{
       strategyId: "legacy-position-reducer",
       status: "BLOCKED",
-      blockers: Array.from({ length: 20 }, (_, index) => ({
-        code: "BLOCKER_" + index,
+      blockers: [...Array(20).keys()].map((index) => ({
+        code: `BLOCKER_${index}`,
         message: "b".repeat(400),
       })),
-      orders: Array.from({ length: 20 }, (_, index) => ({
-        symbol: "PAIR" + index,
+      orders: [...Array(20).keys()].map((index) => ({
+        symbol: `PAIR${index}`,
         side: "SELL",
       })),
     }],
