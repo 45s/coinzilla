@@ -49,7 +49,10 @@ function assertSafetyNotificationDelivery({ safetyAlerts, notificationsSent }) {
 async function createDurableJournalFixture() {
   const directory = await mkdtemp(path.join(tmpdir(), "harvester-telegram-journal-"))
   const eventBus = new EventBus()
-  const journal = new Journal({ eventBus, directory })
+  const journal = new Journal({
+    eventBus,
+    directory,
+  })
   let journalStarted = false
   let notifications
   let safetyAlertSubscription
@@ -94,7 +97,10 @@ async function createDurableJournalFixture() {
       await journal.close()
     }
     await eventBus.close()
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
     throw error
   }
 }
@@ -125,7 +131,10 @@ async function closeDurableJournalFixture(fixture) {
   assert.equal(closed.ok, true, "The Journal must close cleanly after the durable safety alert is recorded.")
   const busClosed = await fixture.eventBus.close()
   assert.equal(busClosed.ok, true, "The EventBus must close after the Journal has unsubscribed.")
-  await rm(fixture.directory, { recursive: true, force: true })
+  await rm(fixture.directory, {
+    recursive: true,
+    force: true,
+  })
 }
 
 test("durably journals a blocked multi-symbol open-orders Telegram safety alert", async () => {
