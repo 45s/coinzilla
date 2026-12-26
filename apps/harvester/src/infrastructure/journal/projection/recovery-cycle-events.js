@@ -1,13 +1,6 @@
 import { addDecimal, assertDecimalString, compareDecimal } from "@coinzilla/utils"
-import { requireString, requireDecimal } from "./projection-primitives.js"
+import { requireString, requireDecimal, requireObject } from "./projection-primitives.js"
 
-
-function requireObject({ value, field }) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError(`${field  } must be an object`)
-  }
-  return value
-}
 
 
 function requireSignedDecimal({ value, field }) {
