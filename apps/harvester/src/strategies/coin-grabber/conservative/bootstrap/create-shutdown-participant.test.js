@@ -621,7 +621,7 @@ function assertMarketPriceRefreshTimeoutBlockers({ error } = {}) {
   )
   assert.ok(hasBlockerContaining({
     blockers,
-    fragment: "timeoutMs=5000",
+    fragment: "timeoutMs=600000",
   }))
   assert.ok(hasBlockerContaining({
     blockers,
@@ -896,7 +896,7 @@ test("waits for a fresh market-price event before retrying shutdown recovery inp
   engine.waitForFreshMarketPrice = async ({ symbol,
     timeoutMs } = {}) => {
     calls.push(`wait-price:${symbol}`)
-    assert.equal(timeoutMs, 5000, "The wait must use the established five-second market-price freshness bound.")
+    assert.equal(timeoutMs, 600_000, "The fresh-price event wait must use the full default strategy participant deadline.")
     return {
       symbol,
       price: "0.123",
@@ -1733,13 +1733,13 @@ test("retries a timed-out fresh-price wait on the next bounded safety pass", asy
     }
     return { ok: true }
   }
-  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => {
+  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
     refreshAttempts += 1
     calls.push(`wait-price:${symbol}:${refreshAttempts}`)
     if (refreshAttempts === 1) {
       throw Object.assign(new Error("No fresh market-price event arrived before the first deadline"), {
         code: "MARKET_PRICE_REFRESH_TIMEOUT",
-        timeoutMs: 5000,
+        timeoutMs,
       })
     }
     freshPriceAvailable = true
@@ -1795,7 +1795,7 @@ test("refreshes stale price evidence returned by the final recovery SELL coverag
   }
   engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
     calls.push(`wait-price:${symbol}`)
-    assert.equal(timeoutMs, 5000, "A stale final coverage audit must wait for the established bounded market-data freshness interval.")
+    assert.equal(timeoutMs, 600_000, "A stale final coverage audit must wait within the strategy participant deadline.")
     return {
       symbol,
       price: "0.125",
@@ -1905,7 +1905,7 @@ test("retries a timed-out fresh-price wait from the final coverage audit within 
       },
     }
   }
-  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => {
+  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
     refreshAttempts += 1
     calls.push(`wait-price:${symbol}:${refreshAttempts}`)
     if (refreshAttempts === 1) {
@@ -1913,7 +1913,7 @@ test("retries a timed-out fresh-price wait from the final coverage audit within 
         new Error("No fresh price event arrived before the coverage refresh deadline"),
         {
           code: "MARKET_PRICE_REFRESH_TIMEOUT",
-          timeoutMs: 5000,
+          timeoutMs,
         },
       )
     }
