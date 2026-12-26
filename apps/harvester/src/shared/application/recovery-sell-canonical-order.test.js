@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { CanonicalOrder } from "@coinzilla/entities"
 import { recoverySellFailure, rejectUnknownRecoverySellOrder, fetchCanonicalRecoverySellOrder, isMatchingCanonicalRecoverySellOrder, applyCanonicalRecoverySellOrder, reconcileUnknownRecoverySellOrder, canReconcileUnknownRecoverySell } from "./recovery-sell-canonical-order.js"
-import { fixture } from "./recovery-sell-test-fixtures.js"
+import { fixture } from "../../../test/fixtures/recovery-sell-test-fixtures.js"
 
 test("matches only canonical identity, market, side and non-UNKNOWN status", () => {
   const f = fixture()

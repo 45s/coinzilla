@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { applyRecoverySellCancellation } from "./recovery-sell-cancellation-application.js"
-import { fixture } from "./recovery-sell-test-fixtures.js"
+import { fixture } from "../../../test/fixtures/recovery-sell-test-fixtures.js"
 
 function cancelFixture(status = "CANCELED", executedQuantity = "0") {
   const f = fixture(status)

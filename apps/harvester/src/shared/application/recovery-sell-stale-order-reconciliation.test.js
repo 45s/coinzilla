@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { resolveRecoverySellCancellationOrder } from "./recovery-sell-stale-order-reconciliation.js"
-import { fixture } from "./recovery-sell-test-fixtures.js"
+import { fixture } from "../../../test/fixtures/recovery-sell-test-fixtures.js"
 
 test("applies a current cancellation update without canonical lookup", async () => {
   const f = fixture("CANCELED")
