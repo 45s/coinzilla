@@ -6073,7 +6073,11 @@
         "src/use-cases/synchronize-account-history/index.js",
         "src/use-cases/synchronize-account-history/wait-before-request.js",
         "src/use-cases/trading-history/queries.js",
-        "src/use-cases/trading-history/query-error.js"
+        "src/use-cases/trading-history/query-error.js",
+        "src/infrastructure/http/trading-history-api.js",
+        "src/infrastructure/http/trading-history-api-http.js",
+        "src/infrastructure/http/trading-history-api-failure-logging.js",
+        "src/infrastructure/http/trading-history-api-ledger-routes.js"
       ],
       "tests": [
         {
