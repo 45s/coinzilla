@@ -2,6 +2,19 @@ import { SystemCustomError } from "@coinzilla/utils"
 
 export const FACTS_FILE_NAME = "facts.jsonl"
 export const MANIFEST_FILE_NAME = "manifest.jsonl"
+export const supportsPosixModeBits = process.platform !== "win32"
+
+export async function syncOperationalStateDirectory({ store, directory }) {
+  if (!supportsPosixModeBits) {
+    return
+  }
+  const handle = await store.fileSystem.open(directory, "r")
+  try {
+    await handle.sync()
+  } finally {
+    await handle.close()
+  }
+}
 
 export class OperationalStateStoreError extends SystemCustomError {
   constructor({ message, code, context = {}, cause } = {}) {
@@ -16,7 +29,7 @@ export class OperationalStateStoreError extends SystemCustomError {
   }
 }
 
-export function createOperationalStateStoreError(message, code, cause) {
+export function createOperationalStateStoreError({ message, code, cause } = {}) {
   return new OperationalStateStoreError({
     message,
     code,
