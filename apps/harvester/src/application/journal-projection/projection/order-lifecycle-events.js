@@ -275,38 +275,7 @@ function registerCancellationBrokerIdentity({
 }
 
 
-export function handleCancelRequestedEvent({
-     data,
-    name,
-    sequence,
-    state 
-  }) {
-  const clientOrderId = requireString({
-     value: data.clientOrderId,
-    field: "clientOrderId" 
-  })
-  const order = requireProjectedOrder({
-     state,
-    clientOrderId,
-    eventName: name 
-  })
-  if (order.submissionOutcome === "REJECTED") {
-    throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
-      message: `Cancellation intent references a definitively rejected submission: ${clientOrderId}`,
-    })
-  }
-  if (order.cancellationState !== "NONE") {
-    throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
-      message: `Cancellation intent cannot be retried or duplicated before prior cancellation resolution: ${clientOrderId}`,
-    })
-  }
-  registerCancellationBrokerIdentity({
-     data,
-    order,
-    state 
-  })
+function validateCancellationIntentFacts({ data, order }) {
   assertJournalOrderFieldsMatch({
     data,
     order,
@@ -320,12 +289,12 @@ export function handleCancelRequestedEvent({
     })
   }
   const executedQuantity = requireDecimal({
-     value: data.executedQuantity,
-    field: "executedQuantity" 
+    value: data.executedQuantity,
+    field: "executedQuantity",
   })
   if (compareDecimal({
-     left: executedQuantity,
-    right: order.quantity 
+    left: executedQuantity,
+    right: order.quantity,
   }) > 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
@@ -333,22 +302,55 @@ export function handleCancelRequestedEvent({
     })
   }
   if (compareDecimal({
-     left: executedQuantity,
-    right: order.cumulativeFillQuantity 
+    left: executedQuantity,
+    right: order.cumulativeFillQuantity,
   }) < 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
       message: "Cancellation intent executed quantity is behind journaled fills",
     })
   }
+  return executedQuantity
+}
+
+
+function recordCancellationIntent({ data, sequence, executedQuantity, order }) {
   order.cancellationState = "REQUESTED"
   order.cancellationReason = requireString({
-     value: data.reason,
-    field: "cancellation reason" 
+    value: data.reason,
+    field: "cancellation reason",
   })
   order.cancellationSequence = sequence
   order.cancellationExecutedQuantity = executedQuantity
   order.requiresExchangeReconciliation = true
+}
+
+
+export function handleCancelRequestedEvent({ data, name, sequence, state }) {
+  const clientOrderId = requireString({
+    value: data.clientOrderId,
+    field: "clientOrderId",
+  })
+  const order = requireProjectedOrder({
+    state,
+    clientOrderId,
+    eventName: name,
+  })
+  if (order.submissionOutcome === "REJECTED") {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Cancellation intent references a definitively rejected submission: ${clientOrderId}`,
+    })
+  }
+  if (order.cancellationState !== "NONE") {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Cancellation intent cannot be retried or duplicated before prior cancellation resolution: ${clientOrderId}`,
+    })
+  }
+  registerCancellationBrokerIdentity({ data, order, state })
+  const executedQuantity = validateCancellationIntentFacts({ data, order })
+  recordCancellationIntent({ data, sequence, executedQuantity, order })
 }
 
 
