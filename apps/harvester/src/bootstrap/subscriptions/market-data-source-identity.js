@@ -22,6 +22,11 @@ function resolveMarketDataIdentityField({
   return resolved
 }
 
+function assertExpectedAccountIdentity({ accountId, expectedAccountId, symbol }) {
+  assertExpectedAccountIdentity({ accountId, expectedAccountId, symbol })
+}
+
+
 export function resolveMarketDataSourceIdentity({
   broker,
   expectedProviderInstanceId,
