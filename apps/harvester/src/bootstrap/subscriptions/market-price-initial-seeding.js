@@ -1,6 +1,7 @@
 import { createMarketPrice } from "../../domain/market-price.js"
 import { toResult } from "@coinzilla/utils"
-import { logSystem } from "./market-data-logging.js"
+import { attachMarketDataSourceIdentity } from "./market-data-source-identity.js"
+import { resolveMarketDataBroker } from "./market-data-routing.js"
 import { logMarketPriceEvaluation, recordStrategyMarketEvent } from "./market-data-health.js"
 
 async function getInitialMarketPriceEvent({ broker,
