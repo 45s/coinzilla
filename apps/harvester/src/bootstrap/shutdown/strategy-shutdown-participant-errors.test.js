@@ -45,3 +45,41 @@ test("creates a blocker with strategy identity, status, reason and safety snapsh
   assert.equal(blocker.safetySnapshot, snapshot)
   assert.equal(blocker.markets, snapshot.markets)
 })
+
+
+test("returns no snapshot when a participant does not expose one", () => {
+  assert.equal(getParticipantSnapshot({}), undefined)
+})
+
+test("classifies safety-unproven reasons as blocked and summarizes nested causes", () => {
+  const nested = Object.assign(new Error("nested failure"), {
+    code: "NESTED_FAILURE",
+    blockers: ["ORDER_UNKNOWN"],
+  })
+  const cause = Object.assign(new Error("participant failed"), {
+    errors: [nested],
+  })
+  const blocker = createStrategyBlocker({
+    participant: {
+      strategyId: "legacy-position-reducer",
+      getSafetySnapshot: () => ({ status: "BLOCKED" }),
+    },
+    error: Object.assign(new Error("safety unproven"), { cause }),
+    reason: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+  })
+
+  assert.equal(blocker.status, "BLOCKED")
+  assert.equal(blocker.cause.message, "participant failed")
+  assert.equal(blocker.cause.errors[0].code, "NESTED_FAILURE")
+  assert.deepEqual(blocker.cause.errors[0].blockers, ["ORDER_UNKNOWN"])
+})
+
+test("classifies ordinary participant failures as failed", () => {
+  const blocker = createStrategyBlocker({
+    participant: {},
+    error: new Error("ordinary failure"),
+  })
+  assert.equal(blocker.status, "FAILED")
+  assert.equal(blocker.strategyId, "UNKNOWN_STRATEGY")
+  assert.deepEqual(blocker.markets, [])
+})
