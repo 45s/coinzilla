@@ -81,9 +81,13 @@ test("rejects invalid completion profit, quantity, dust and preceding SELL evide
       brokerOrderId: "broker-1",
       outcome: "BLOCKED" }), /blocked non-completion/],
   ]
-  for (const [data, state, expected] of cases) assert.throws(() => handleRecoveryCompletedEvent({ data,
-    sequence: 12,
-    state }), expected)
+  for (const [data, state, expected] of cases) {
+    assert.throws(() => handleRecoveryCompletedEvent({
+      data,
+      sequence: 12,
+      state,
+    }), expected)
+  }
 })
 
 test("records valid residual and profit-target non-completion evaluations", () => {
@@ -117,7 +121,14 @@ test("rejects invalid non-completion reasons and stale SELL identity", () => {
     [nonCompletion({ sellOrderClientId: "other" }), /does not match the latest fully filled SELL/],
     [nonCompletion(), /already has a terminal BLOCKED outcome/],
   ]
-  for (const [data, expected] of cases) assert.throws(() => handleRecoveryNotCompletedEvent({ data,
-    sequence: 21,
-    state: completedState() }), expected)
+  for (const [data, expected] of cases) {
+    const order = data.outcome === "BLOCKED"
+      ? { clientOrderId: "sell-1", brokerOrderId: "broker-1", outcome: "BLOCKED" }
+      : undefined
+    assert.throws(() => handleRecoveryNotCompletedEvent({
+      data,
+      sequence: 21,
+      state: completedState(order),
+    }), expected)
+  }
 })
