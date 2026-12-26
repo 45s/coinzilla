@@ -1,5 +1,4 @@
-export const DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS = 120_000
-const MAX_STRATEGY_SHUTDOWN_SAFETY_PROOF_ATTEMPTS = 2
+export const DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS = 600_000
 
 const MAX_SHUTDOWN_DIAGNOSTIC_MARKETS = 50
 const MAX_SHUTDOWN_DIAGNOSTIC_BLOCKERS = 10
@@ -428,17 +427,6 @@ function createParticipantResultError({ participant,
   return error
 }
 
-function createSafetyReevaluationLimitError({ participant,
-  attempts } = {}) {
-  const error = new Error("Strategy shutdown safety evidence remained invalidated after bounded re-evaluation")
-  error.code = `SHUTDOWN_SAFETY_REEVALUATION_LIMIT_EXCEEDED:${MAX_STRATEGY_SHUTDOWN_SAFETY_PROOF_ATTEMPTS}`
-  error.status = "BLOCKED"
-  error.operation = "isSafeToShutdown"
-  error.strategyId = participant.strategyId
-  error.safetyProofAttempts = attempts
-  return error
-}
-
 function createParticipantWaitPromise({
   participant,
   participantController,
@@ -466,6 +454,8 @@ function createParticipantWaitPromise({
   try {
     operation = participant.waitUntilSafe({
       signal: participantController.signal,
+      timeoutMs,
+      now,
     })
   } catch (reason) {
     operation = Promise.reject(reason)
@@ -598,18 +588,20 @@ async function waitForParticipantSafetyProof({
   activeParticipantWaits,
   timeoutMs,
   now,
+  startedAt,
   timeoutPromise,
   abortPromise,
   timeoutState,
   abortState,
 } = {}) {
-  let safetyProofAttempts = 0
+  const deadlineAt = startedAt + timeoutMs
   while (true) {
+    const remainingTimeoutMs = Math.max(1, deadlineAt - now())
     const participantPromise = createParticipantWaitPromise({
       participant,
       participantController,
       activeParticipantWaits,
-      timeoutMs,
+      timeoutMs: remainingTimeoutMs,
       now,
     })
     const outcome = await Promise.race([
@@ -623,15 +615,8 @@ async function waitForParticipantSafetyProof({
       abortState,
       participant,
     })
-    safetyProofAttempts += 1
     if (isParticipantSafeToShutdown(participant)) {
       return result
-    }
-    if (safetyProofAttempts >= MAX_STRATEGY_SHUTDOWN_SAFETY_PROOF_ATTEMPTS) {
-      throw createSafetyReevaluationLimitError({
-        participant,
-        attempts: safetyProofAttempts,
-      })
     }
   }
 }
@@ -676,6 +661,7 @@ async function awaitParticipantSafetyProof(options = {}) {
     activeParticipantWaits: options.activeParticipantWaits,
     timeoutMs: options.timeoutMs,
     now: options.now,
+    startedAt: options.startedAt,
     timeoutPromise: options.timeoutPromise,
     abortPromise: options.abortPromise,
     timeoutState: options.timeoutState,

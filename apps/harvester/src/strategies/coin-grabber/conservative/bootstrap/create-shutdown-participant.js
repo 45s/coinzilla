@@ -1,7 +1,7 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { MARKET_DATA_MAX_AGE_MS } from "../../../../domain/market/is-market-data-fresh.js"
 
-const MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES = 2
+const CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS = 600_000
+const MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL = 2
 
 function getRecoveryErrorReason(error) {
   if (typeof error?.reason === "string") {
@@ -31,7 +31,7 @@ function createRecoveryPriceRefreshFailure({ symbol,
       {
         code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
         reason,
-        timeoutMs: error?.timeoutMs ?? MARKET_DATA_MAX_AGE_MS,
+        timeoutMs: error?.timeoutMs ?? CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS,
         retryable: error?.code === "MARKET_PRICE_REFRESH_TIMEOUT",
         cause: error,
       },
@@ -630,7 +630,8 @@ async function reconcileOwnedOrders({
 
 async function reconcileRecoverySellsWithFreshPrice({ engine,
   symbol,
-  signal } = {}) {
+  signal,
+  getPriceRefreshTimeoutMs = () => CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS } = {}) {
   const result = await engine.reconcileRecoverySellsForShutdown({
     symbols: [symbol],
   })
@@ -647,7 +648,7 @@ async function reconcileRecoverySellsWithFreshPrice({ engine,
   try {
     await engine.waitForFreshMarketPrice({
       symbol,
-      timeoutMs: MARKET_DATA_MAX_AGE_MS,
+      timeoutMs: getPriceRefreshTimeoutMs(),
       signal,
     })
   } catch (error) {
@@ -677,6 +678,7 @@ async function reconcileRecoverySells({
   drainUserDataEvents,
   signal,
   stageDiagnostics,
+  getPriceRefreshTimeoutMs,
 } = {}) {
   if (blockers.length > 0) {
     return
@@ -690,6 +692,7 @@ async function reconcileRecoverySells({
       engine,
       symbol,
       signal,
+      getPriceRefreshTimeoutMs,
     }),
   })
   blockers.push(...recoveryBlockers)
@@ -1000,7 +1003,7 @@ function createRecoveryCoveragePriceRefreshFailure({ symbol, error } = {}) {
     {
       code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
       reason,
-      timeoutMs: error?.timeoutMs ?? MARKET_DATA_MAX_AGE_MS,
+      timeoutMs: error?.timeoutMs ?? CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS,
       retryable: error?.code === "MARKET_PRICE_REFRESH_TIMEOUT",
       cause: error,
     },
@@ -1024,6 +1027,7 @@ async function refreshStaleRecoveryCoveragePrice({
   symbol,
   coverageResult,
   signal,
+  getPriceRefreshTimeoutMs,
 } = {}) {
   const stalePriceFinding = getStaleRecoveryCoveragePriceFinding({
     coverageResult,
@@ -1036,7 +1040,7 @@ async function refreshStaleRecoveryCoveragePrice({
     await awaitWithShutdownSignal({
       operation: () => engine.waitForFreshMarketPrice({
         symbol,
-        timeoutMs: MARKET_DATA_MAX_AGE_MS,
+        timeoutMs: getPriceRefreshTimeoutMs(),
         signal,
       }),
       signal,
@@ -1062,6 +1066,7 @@ async function auditRecoverySellCoverageStability({
   drainUserDataEvents,
   signal,
   stageDiagnostics,
+  getPriceRefreshTimeoutMs,
 } = {}) {
   const currentBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
     engine,
@@ -1077,6 +1082,7 @@ async function auditRecoverySellCoverageStability({
       symbol,
       coverageResult,
       signal,
+      getPriceRefreshTimeoutMs,
     })
   }
   if (!isSellAuditCovered(coverageResult)) {
@@ -1099,6 +1105,7 @@ async function auditRecoverySellCoverage({
   drainUserDataEvents,
   signal,
   stageDiagnostics,
+  getPriceRefreshTimeoutMs,
 } = {}) {
   const stage = "RECOVERY_SELL_COVERAGE"
   updateStageDiagnostics({
@@ -1123,6 +1130,7 @@ async function auditRecoverySellCoverage({
         drainUserDataEvents,
         signal,
         stageDiagnostics,
+        getPriceRefreshTimeoutMs,
       }),
       signal,
     })
@@ -1364,6 +1372,7 @@ async function reconcileAndAuditMarketOrders({
   drainUserDataEvents,
   signal,
   stageDiagnostics,
+  getPriceRefreshTimeoutMs,
 } = {}) {
   await reconcileOwnedOrders({
     engine,
@@ -1382,6 +1391,7 @@ async function reconcileAndAuditMarketOrders({
     drainUserDataEvents,
     signal,
     stageDiagnostics,
+    getPriceRefreshTimeoutMs,
   })
   return auditRecoverySellCoverage({
     engine,
@@ -1390,6 +1400,7 @@ async function reconcileAndAuditMarketOrders({
     drainUserDataEvents,
     signal,
     stageDiagnostics,
+    getPriceRefreshTimeoutMs,
   })
 }
 
@@ -1403,6 +1414,7 @@ async function secureMarket({
   initialDrainBlockers,
   signal,
   stageDiagnostics,
+  getPriceRefreshTimeoutMs,
 } = {}) {
   const blockers = [...initialDrainBlockers]
   const reconciliationBlockers = [...initialDrainBlockers]
@@ -1414,6 +1426,7 @@ async function secureMarket({
     drainUserDataEvents,
     signal,
     stageDiagnostics,
+    getPriceRefreshTimeoutMs,
   })
   const journal = await flushJournal({
     eventPublisher,
@@ -1457,6 +1470,7 @@ const RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES = Object.freeze([
   "RECOVERY_SELL_COVERAGE:",
   "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
   "LATE_MARKET_PRICE_INVALIDATED_RECOVERY_COVERAGE",
+  "LATE_MARKET_PRICE_EVIDENCE",
 ])
 
 const RETRYABLE_CONSERVATIVE_SHUTDOWN_DERIVED_BLOCKERS = Object.freeze([
@@ -1538,6 +1552,7 @@ async function secureUnsafeMarket({
   initialDrainBlockers,
   signal,
   stageDiagnostics,
+  getPriceRefreshTimeoutMs,
 } = {}) {
   try {
     throwIfShutdownAborted(signal)
@@ -1551,6 +1566,7 @@ async function secureUnsafeMarket({
       initialDrainBlockers,
       signal,
       stageDiagnostics,
+      getPriceRefreshTimeoutMs,
     })
     return {
       symbol,
@@ -1582,6 +1598,7 @@ async function secureUnsafeMarkets({
   forceAllMarkets = false,
   signal,
   stageDiagnostics,
+  getPriceRefreshTimeoutMs,
 } = {}) {
   const unsafeMarkets = initialDrainBlockers.length > 0 || forceAllMarkets
     ? snapshot.markets
@@ -1596,6 +1613,7 @@ async function secureUnsafeMarkets({
     initialDrainBlockers,
     signal,
     stageDiagnostics,
+    getPriceRefreshTimeoutMs,
   })))
   const failedMarkets = results
     .filter(({ result }) => result.ok !== true)
@@ -1616,7 +1634,7 @@ function createSafetyReevaluationLimitFailures({ snapshot } = {}) {
     .map(({ symbol }) => ({
       symbol,
       blockers: [
-        `SHUTDOWN_SAFETY_REEVALUATION_LIMIT_EXCEEDED:${MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES}`,
+        `SHUTDOWN_SAFETY_REEVALUATION_LIMIT_EXCEEDED:${MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL}`,
       ],
     }))
 }
@@ -1657,6 +1675,7 @@ async function waitForConservativeMarkets({
   logger,
   signal,
   stageDiagnostics = new Map(),
+  getPriceRefreshTimeoutMs = () => CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS,
 } = {}) {
   const {
     initialCancellationBlockers,
@@ -1669,7 +1688,10 @@ async function waitForConservativeMarkets({
   })
   let snapshot = engine.getShutdownSafetySnapshot()
   let failedMarkets = []
-  for (let pass = 0; pass < MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES; pass += 1) {
+  const maxPasses = signal
+    ? Number.POSITIVE_INFINITY
+    : MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
+  for (let pass = 0; pass < maxPasses; pass += 1) {
     throwIfShutdownAborted(signal)
     const result = await secureUnsafeMarkets({
       engine,
@@ -1682,6 +1704,7 @@ async function waitForConservativeMarkets({
       forceAllMarkets: initialCancellationBlockers.length > 0 && pass === 0,
       signal,
       stageDiagnostics,
+      getPriceRefreshTimeoutMs,
     })
     ;({ snapshot,
       failedMarkets } = result)
@@ -1716,8 +1739,15 @@ function createWaitUntilSafe({
   getShutdownBlockers,
   logger,
   stageDiagnostics,
+  now = Date.now,
 } = {}) {
-  return async function waitUntilSafe({ signal } = {}) {
+  return async function waitUntilSafe({
+    signal,
+    timeoutMs = CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS,
+    now: participantNow = now,
+  } = {}) {
+    const deadlineAt = participantNow() + timeoutMs
+    const getPriceRefreshTimeoutMs = () => Math.max(1, deadlineAt - participantNow())
     if (typeof engine.waitForShutdownGate === "function") {
       const stage = "WAIT_FOR_SHUTDOWN_GATE"
       updateStageDiagnostics({
@@ -1759,6 +1789,7 @@ function createWaitUntilSafe({
       logger,
       signal,
       stageDiagnostics,
+      getPriceRefreshTimeoutMs,
     })
   }
 }
@@ -1805,6 +1836,7 @@ export function createConservativeShutdownParticipant({
   getShutdownBlockers = () => [],
   logger,
   shutdownCorrelationId,
+  now = Date.now,
 } = {}) {
   if (!engine) {
     throw new TypeError("Conservative shutdown participant requires its trading engine")
@@ -1823,6 +1855,7 @@ export function createConservativeShutdownParticipant({
       getShutdownBlockers,
       logger,
       stageDiagnostics,
+      now,
     }),
     isSafeToShutdown: () => engine.getShutdownSafetySnapshot().markets
       .every((market) => market.status === "SAFE_TO_SHUTDOWN"),
