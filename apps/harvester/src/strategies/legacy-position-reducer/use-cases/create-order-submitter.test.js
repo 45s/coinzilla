@@ -154,9 +154,28 @@ function createDurableFactCallback({ durableFacts, type, callback } = {}) {
 }
 
 function assertLprSubmissionNotification({ publishedEvents } = {}) {
-  assertLprSubmissionNotification({ publishedEvents })
+  assert.equal(publishedEvents.length, 1,
+    "One broker-acknowledged LPR order must publish exactly one outbound submission lifecycle event.")
+  const [submissionEvent] = publishedEvents
+  assert.equal(submissionEvent.name, "order.submitted",
+    "LPR acknowledgement must publish the canonical order.submitted event consumed by Telegram.")
+  assert.equal(submissionEvent.source, "harvester",
+    "The LPR submission lifecycle event must use the canonical Harvester event source.")
+  assert.deepEqual(submissionEvent.data.ownership, {
+    strategyId: "legacy-position-reducer",
+    positionId: "rs-position-1",
+    purpose: "RECOVERY_BUY",
+    cycleId: "rs-cycle-1",
+  }, "The outbound submission event must carry the exact registered LPR order ownership.")
+  assert.equal(submissionEvent.data.brokerOrderId, "broker-rs-1",
+    "The outbound submission event must identify the broker-acknowledged order.")
+  assert.equal(submissionEvent.data.side, "BUY",
+    "The outbound submission event must preserve the acknowledged order side.")
+  assert.equal(submissionEvent.data.price, "1.999",
+    "The outbound submission event must preserve the acknowledged limit price.")
+  assert.equal(submissionEvent.data.quantity, "5",
+    "The outbound submission event must preserve the acknowledged original quantity.")
 }
-
 function createSubmitter({
   sharedState,
   broker,
@@ -333,27 +352,7 @@ test("submits one LPR order through the shared executor and registers immutable 
     },
     "The acknowledged LPR order must retain its immutable strategy and Position ownership.",
   )
-  assert.equal(publishedEvents.length, 1,
-    "One broker-acknowledged LPR order must publish exactly one outbound submission lifecycle event.")
-  const [submissionEvent] = publishedEvents
-  assert.equal(submissionEvent.name, "order.submitted",
-    "LPR acknowledgement must publish the canonical order.submitted event consumed by Telegram.")
-  assert.equal(submissionEvent.source, "harvester",
-    "The LPR submission lifecycle event must use the canonical Harvester event source.")
-  assert.deepEqual(submissionEvent.data.ownership, {
-    strategyId: "legacy-position-reducer",
-    positionId: "rs-position-1",
-    purpose: "RECOVERY_BUY",
-    cycleId: "rs-cycle-1",
-  }, "The outbound submission event must carry the exact registered LPR order ownership.")
-  assert.equal(submissionEvent.data.brokerOrderId, "broker-rs-1",
-    "The outbound submission event must identify the broker-acknowledged order.")
-  assert.equal(submissionEvent.data.side, "BUY",
-    "The outbound submission event must preserve the acknowledged order side.")
-  assert.equal(submissionEvent.data.price, "1.999",
-    "The outbound submission event must preserve the acknowledged limit price.")
-  assert.equal(submissionEvent.data.quantity, "5",
-    "The outbound submission event must preserve the acknowledged original quantity.")
+  assertLprSubmissionNotification({ publishedEvents })
 })
 
 test("shared volatility gate defers an LPR BUY before broker submission", async () => {
