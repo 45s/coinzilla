@@ -90,6 +90,39 @@ right: mapped.minimumNotional
 }
 
 
+function assertRecoveryCompletionProfit({ minProfit, realizedNetProfit }) {
+  if (compareDecimal({
+    left: minProfit,
+    right: "0.01",
+  }) < 0) {
+    throw new RangeError("Recovery-cycle minProfit must be at least 0.01")
+  }
+  if (compareDecimal({
+    left: realizedNetProfit,
+    right: minProfit,
+  }) < 0) {
+    throw new RangeError("Recovery-cycle realizedNetProfit does not meet minProfit")
+  }
+}
+
+
+function assertRecoveryCompletionFreeQuantity({ freeQuantity, keepQuantity, dust }) {
+  const expectedFreeQuantity = addDecimal({
+    left: keepQuantity,
+    right: dust?.quantity ?? "0",
+  })
+  if (compareDecimal({
+    left: freeQuantity,
+    right: expectedFreeQuantity,
+  }) !== 0) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "Recovery-cycle freeQuantity must equal keepQuantity plus validated dust",
+    })
+  }
+}
+
+
 function readRecoveryCompletionDetails({ data }) {
   const symbol = requireString({
     value: data.symbol,
@@ -116,34 +149,16 @@ function readRecoveryCompletionDetails({ data }) {
     value: data.realizedNetProfit,
     field: "realizedNetProfit",
   })
-  if (compareDecimal({
-    left: minProfit,
-    right: "0.01",
-  }) < 0) {
-    throw new RangeError("Recovery-cycle minProfit must be at least 0.01")
-  }
-  if (compareDecimal({
-    left: realizedNetProfit,
-    right: minProfit,
-  }) < 0) {
-    throw new RangeError("Recovery-cycle realizedNetProfit does not meet minProfit")
-  }
-  const dust = requireRecoveryDust({
-     value: data.dust 
+  assertRecoveryCompletionProfit({
+    minProfit,
+    realizedNetProfit,
   })
-  const expectedFreeQuantity = addDecimal({
-    left: keepQuantity,
-    right: dust?.quantity ?? "0",
+  const dust = requireRecoveryDust({ value: data.dust })
+  assertRecoveryCompletionFreeQuantity({
+    freeQuantity,
+    keepQuantity,
+    dust,
   })
-  if (compareDecimal({
-    left: freeQuantity,
-    right: expectedFreeQuantity,
-  }) !== 0) {
-    throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
-      message: "Recovery-cycle freeQuantity must equal keepQuantity plus validated dust",
-    })
-  }
   return {
      symbol,
     marketId,
