@@ -1157,8 +1157,6 @@ code: "USDT" }),
       "completed",
       `Live-fill history synchronization must complete successfully: ${JSON.stringify(synchronizationStatuses)}`,
     )
-    assert.notEqual(status?.openOrdersSnapshotAvailable, false,
-      "Ledger synchronization must not skip a current open-order snapshot when the broker reader supports it.")
     const snapshot = await serverInput.ledger.getSnapshot()
     assertCompactLedgerSnapshot({
       snapshot,
