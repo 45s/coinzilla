@@ -200,33 +200,15 @@ next: intent })
 }
 
 
-export function handleCancelRequestedEvent({ data, name, sequence, state }) {
-  const clientOrderId = requireString({ value: data.clientOrderId,
-field: "clientOrderId" })
-  const order = requireProjectedOrder({ state,
-clientOrderId,
-eventName: name })
-  if (order.submissionOutcome === "REJECTED") {
-    throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
-      message: `Cancellation intent references a definitively rejected submission: ${clientOrderId}`,
-    })
-  }
-  if (order.cancellationState !== "NONE") {
-    throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
-      message: `Cancellation intent cannot be retried or duplicated before prior cancellation resolution: ${clientOrderId}`,
-    })
-  }
-  const brokerOrderId = requireString({ value: data.brokerOrderId,
-field: "brokerOrderId" })
+function registerCancellationBrokerIdentity({ data, order, state }) {
+  const brokerOrderId = requireString({ value: data.brokerOrderId, field: "brokerOrderId" })
   if (order.brokerOrderId === undefined) {
     const existingOwner = state.clientIdByBrokerId.get(brokerOrderId)
     if (existingOwner && existingOwner !== order.clientOrderId) {
       throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
-      message: "Cancellation intent brokerOrderId is already owned by another clientOrderId",
-    })
+        code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+        message: "Cancellation intent brokerOrderId is already owned by another clientOrderId",
+      })
     }
     order.brokerOrderId = brokerOrderId
     order.submissionOutcome = "ACKNOWLEDGED"
@@ -239,6 +221,25 @@ field: "brokerOrderId" })
       message: "Cancellation intent brokerOrderId conflicts with submission acknowledgement",
     })
   }
+}
+
+
+export function handleCancelRequestedEvent({ data, name, sequence, state }) {
+  const clientOrderId = requireString({ value: data.clientOrderId, field: "clientOrderId" })
+  const order = requireProjectedOrder({ state, clientOrderId, eventName: name })
+  if (order.submissionOutcome === "REJECTED") {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Cancellation intent references a definitively rejected submission: ${clientOrderId}`,
+    })
+  }
+  if (order.cancellationState !== "NONE") {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Cancellation intent cannot be retried or duplicated before prior cancellation resolution: ${clientOrderId}`,
+    })
+  }
+  registerCancellationBrokerIdentity({ data, order, state })
   assertJournalOrderFieldsMatch({
     data,
     order,
@@ -251,25 +252,21 @@ field: "brokerOrderId" })
       message: "Cancellation intent must record an active order status",
     })
   }
-  const executedQuantity = requireDecimal({ value: data.executedQuantity,
-field: "executedQuantity" })
-  if (compareDecimal({ left: executedQuantity,
-right: order.quantity }) > 0) {
+  const executedQuantity = requireDecimal({ value: data.executedQuantity, field: "executedQuantity" })
+  if (compareDecimal({ left: executedQuantity, right: order.quantity }) > 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
       message: "Cancellation intent executed quantity exceeds original order quantity",
     })
   }
-  if (compareDecimal({ left: executedQuantity,
-right: order.cumulativeFillQuantity }) < 0) {
+  if (compareDecimal({ left: executedQuantity, right: order.cumulativeFillQuantity }) < 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
       message: "Cancellation intent executed quantity is behind journaled fills",
     })
   }
   order.cancellationState = "REQUESTED"
-  order.cancellationReason = requireString({ value: data.reason,
-field: "cancellation reason" })
+  order.cancellationReason = requireString({ value: data.reason, field: "cancellation reason" })
   order.cancellationSequence = sequence
   order.cancellationExecutedQuantity = executedQuantity
   order.requiresExchangeReconciliation = true
