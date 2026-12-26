@@ -315,3 +315,50 @@ test("records an abort at the market-safety boundary", async () => {
   assert.equal(stageDiagnostics.get("BTCUSDT").operationStatus, "ABORTED",
     "The market-safety stage must record the cancellation as ABORTED.")
 })
+
+
+test("normalizes scalar market blockers into the typed error context", () => {
+  const error = createMarketSafetyError({
+    symbol: "ETHUSDT",
+    blockers: "ACCOUNT_SAFETY_HALT",
+  })
+  assert.equal(error.context.blockers, "ACCOUNT_SAFETY_HALT")
+  assert.equal(error.context.blockerCount, 1)
+})
+
+test("uses a typed wrapper identity when an audit failure has no cause and no logger", async () => {
+  const result = await secureMarket(dependencies({
+    logger: undefined,
+    engine: engine({
+      auditShutdownSafety: async () => ({
+        ok: false,
+        errors: [],
+      }),
+    }),
+  }))
+  assert.equal(result.ok, false)
+  assert.match(result.blockers[0], /safety assessment failed/)
+})
+
+test("preserves an already typed Conservative audit failure", async () => {
+  const cause = new ConservativeStrategyError({
+    message: "typed audit failure",
+    code: CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_AUDIT_FAILED,
+  })
+  const logged = []
+  const result = await secureMarket(dependencies({
+    logger: {
+      error: (entry) => logged.push(entry),
+      debug() {},
+      info() {},
+    },
+    engine: engine({
+      auditShutdownSafety: async () => ({
+        ok: false,
+        errors: [cause],
+      }),
+    }),
+  }))
+  assert.equal(result.ok, false)
+  assert.equal(logged[0].error, cause)
+})
