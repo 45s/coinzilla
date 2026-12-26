@@ -1,4 +1,4 @@
-import { safeIdentity, isTimestamp, ageMs } from "./readiness-report-primitives.js"
+import { createCheck, safeIdentity, isTimestamp, ageMs } from "./readiness-report-primitives.js"
 
 export function createMarketCheck(options = {}) {
   return createCheck({

@@ -1,17 +1,7 @@
+import { freezeValue } from "./readiness-report-primitives.js"
 import { createMarketVolatilityCheck } from "./create-market-volatility-checks.js"
 import { createDisabledMarketReport, createMarketRouteCheck, createMarketPriceCheck, createMarketBookCheck, createMarketMetadataCheck, createMarketEngineSafetyCheck, createMarketDataHealthCheck } from "./create-market-stream-checks.js"
 
-
-function freezeValue(value) {
-  if (Array.isArray(value)) {
-    return Object.freeze(value.map(freezeValue))
-  }
-  if (value && typeof value === "object") {
-    const entries = Object.entries(value).map(([key, entry]) => [key, freezeValue(entry)])
-    return Object.freeze(Object.fromEntries(entries))
-  }
-  return value
-}
 
 
 function getBookRequired({ market, input, runtime } = {}) {
