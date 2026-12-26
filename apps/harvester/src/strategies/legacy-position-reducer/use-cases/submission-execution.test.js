@@ -12,7 +12,12 @@ test("rejects a malformed LPR action with a typed domain failure before executio
   const submit = createLegacyPositionReducerSubmissionHandler({
     execute: async () => {
       executionCalls += 1
-      return { ok: true, data: { submittedOrders: [] } }
+      return {
+        ok: true,
+        data: {
+          submittedOrders: [],
+        },
+      }
     },
   })
 
@@ -27,7 +32,11 @@ test("rejects a malformed LPR action with a typed domain failure before executio
         positionId: "position-1",
         cycleId: "cycle-1",
       },
-      marketMetadata: { market: { symbol: "ZROUSDT" } },
+      marketMetadata: {
+        market: {
+          symbol: "ZROUSDT",
+        },
+      },
     }),
     (error) => error instanceof LegacyPositionReducerTransitionError &&
       error.code === LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_ACTION_INVALID,

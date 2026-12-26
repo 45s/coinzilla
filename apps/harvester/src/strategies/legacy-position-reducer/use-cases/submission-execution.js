@@ -21,7 +21,9 @@ function isValidLegacyPositionReducerAction({ action } = {}) {
 
 function createInvalidLegacyPositionReducerActionError({ action } = {}) {
   return new LegacyPositionReducerTransitionError({
-    message: "Legacy Position Reducer order action requires matching side, purpose, Position and cycle ownership",
+    message: action && typeof action === "object" && !Array.isArray(action)
+      ? "Legacy Position Reducer order action requires matching side, purpose, Position and cycle ownership"
+      : "Legacy Position Reducer submission requires one policy order action",
     code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_ACTION_INVALID,
     symbol: action?.symbol,
     stage: "LPR_SUBMISSION_ACTION_VALIDATION",
