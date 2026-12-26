@@ -16,24 +16,39 @@ const intent = (overrides = {}) => ({ clientOrderId: "client-1",
   ...overrides })
 const state = () => ({ ordersByClientId: new Map(),
   clientIdByBrokerId: new Map() })
-const request = (s, data = intent()) => handleSubmissionRequestedEvent({ data: { ...data,
-  status: "PENDING" },
-  sequence: 1,
-  state: s })
-const acknowledge = (s, data = intent()) => handleSubmittedEvent({ data: { ...data,
-  brokerOrderId: "broker-1",
-  status: "NEW" },
-  name: "order.submitted",
-  state: s })
-const cancel = (s, data = {}) => handleCancelRequestedEvent({ data: { ...intent(),
-  brokerOrderId: "broker-1",
-  status: "OPEN",
-  executedQuantity: "0",
-  reason: "USER_REQUESTED",
-  ...data },
-  name: "order.cancel_requested",
-  sequence: 2,
-  state: s })
+const request = (...args) => {
+  const [s, data = intent()] = args
+  return handleSubmissionRequestedEvent({
+    data: { ...data,
+      status: "PENDING" },
+    sequence: 1,
+    state: s,
+  })
+}
+const acknowledge = (...args) => {
+  const [s, data = intent()] = args
+  return handleSubmittedEvent({
+    data: { ...data,
+      brokerOrderId: "broker-1",
+      status: "NEW" },
+    name: "order.submitted",
+    state: s,
+  })
+}
+const cancel = (...args) => {
+  const [s, data = {}] = args
+  return handleCancelRequestedEvent({
+    data: { ...intent(),
+      brokerOrderId: "broker-1",
+      status: "OPEN",
+      executedQuantity: "0",
+      reason: "USER_REQUESTED",
+      ...data },
+    name: "order.cancel_requested",
+    sequence: 2,
+    state: s,
+  })
+}
 
 test("records idempotent submission intents and rejects conflicting or unresolved duplicates", () => {
   const s = state()

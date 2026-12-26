@@ -12,7 +12,7 @@ function response() {
   return { destroyed: false,
     writableEnded: false,
     tradingHistoryOrigin: "http://localhost:4200",
-    writeHead(status, headers) { this.status = status; this.headers = headers },
+    writeHead(...args) { const [status, headers] = args; this.status = status; this.headers = headers },
     end(body) { this.body = body } }
 }
 

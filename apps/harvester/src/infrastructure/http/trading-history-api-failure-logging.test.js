@@ -5,7 +5,7 @@ import { logRequestFailure,
 
 test("rate limits repeated request failures and reports route recovery with suppression counts", () => {
   const originalNow = Date.now
-  let now = 1_000
+  const now = 1_000
   Date.now = () => now
   try {
     const errors = []
