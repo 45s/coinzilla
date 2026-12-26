@@ -211,7 +211,7 @@ test("shares one ten-minute deadline across participant proof, final sweep and r
     },
     {
       phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
-      timeoutMs: 80_000,
+      timeoutMs: 400_000,
     },
   ], "The final participant re-proof must not receive a fresh ten-minute budget after the shared deadline expires.")
 })
