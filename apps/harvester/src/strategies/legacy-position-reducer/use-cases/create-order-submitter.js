@@ -1,4 +1,7 @@
 import { toResult } from "@coinzilla/utils"
+import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
+import { mapOrderSubmittedData } from "../../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../../application/events/publish-lifecycle-event.js"
 import { createLprOrderTraceLogger } from "../application/logging/create-lpr-order-trace-logger.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
@@ -517,8 +520,21 @@ function validateSubmitterOptions({
   }
 }
 
+function createAcknowledgedOrderCallback({ executionCallbacks, eventPublisher } = {}) {
+  return async ({ order, ownership } = {}) => {
+    const result = await executionCallbacks.onAcknowledgedOrder({ order, ownership })
+    publishLifecycleEvent({
+      eventPublisher,
+      eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMITTED,
+      dataResult: mapOrderSubmittedData({ order, ownership }),
+    })
+    return result
+  }
+}
+
 function createLegacyPositionReducerExecutor({
   broker,
+  eventPublisher,
   logger,
   diagnosticLogger = logger,
   legacyPositionReducerAccountingWorkflow,
@@ -548,6 +564,10 @@ function createLegacyPositionReducerExecutor({
     }),
     onSubmissionRejection: createLegacyPositionReducerSubmissionRejectionHandler(),
     ...executionCallbacks,
+    onAcknowledgedOrder: createAcknowledgedOrderCallback({
+      executionCallbacks,
+      eventPublisher,
+    }),
     onPendingOrder: createPendingOrderCallback({
       executionCallbacks,
       onSellReserved,
@@ -1012,6 +1032,7 @@ function createLegacyPositionReducerSubmissionHandler({ execute, broker, onSellR
  */
 export function createLegacyPositionReducerOrderSubmitter({
   broker,
+  eventPublisher,
   logger,
   legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
@@ -1040,6 +1061,7 @@ export function createLegacyPositionReducerOrderSubmitter({
   })
   const execute = createLegacyPositionReducerExecutor({
     broker,
+    eventPublisher,
     logger: traceLogger,
     diagnosticLogger: traceLogger,
     legacyPositionReducerAccountingWorkflow,
