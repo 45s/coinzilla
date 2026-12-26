@@ -3,7 +3,8 @@ import { assertAccountSnapshotCoversMarkets } from "../../domain/account/assert-
 import { calculateAccountSnapshotBaselines } from "../../domain/account/calculate-account-snapshot-baselines.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
-import { withRecoveryFailure, logSystem, persistAccountSnapshotAudit, flushAccountSnapshotAudit } from "./audit-persistence.js"
+import { withRecoveryFailure, logSystem, createAccountSnapshotAuditPayload, persistAccountSnapshotAudit, flushAccountSnapshotAudit } from "./audit-persistence.js"
+import { getConfiguredAccountAssetCodes } from "./commission-baseline.js"
 
 
 
