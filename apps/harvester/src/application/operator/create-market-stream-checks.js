@@ -1,6 +1,11 @@
 import { safeIdentity, isTimestamp, ageMs } from "./readiness-report-primitives.js"
-import { createMarketCheck } from "./market-readiness-primitives.js"
 
+export function createMarketCheck(options = {}) {
+  return createCheck({
+    ...options,
+    scope: "MARKET",
+  })
+}
 
 function identitiesMatch({ expected, actual } = {}) {
   if (!expected || !actual) {

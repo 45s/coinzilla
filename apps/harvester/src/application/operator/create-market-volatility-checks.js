@@ -1,5 +1,5 @@
 import { isTimestamp, ageMs } from "./readiness-report-primitives.js"
-import { createMarketCheck } from "./market-readiness-primitives.js"
+import { createMarketCheck } from "./create-market-stream-checks.js"
 
 
 function getVolatilitySnapshotStatus(snapshot) {
