@@ -39,7 +39,10 @@ function assertDuplicateOperationalStateFactMatches({ existing, input }) {
     existing.factType !== input.factType ||
     canonicalStringifyOperationalStateValue(existing.data) !== canonicalStringifyOperationalStateValue(input.data)
   ) {
-    throw createOperationalStateStoreError({ message: "Operational State record ID was reused with a different payload", code: "DURABLE_FACT_ID_CONFLICT" })
+    throw createOperationalStateStoreError({
+      message: "Operational State record ID was reused with a different payload",
+      code: "DURABLE_FACT_ID_CONFLICT",
+    })
   }
 }
 
