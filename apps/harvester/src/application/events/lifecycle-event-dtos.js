@@ -1397,7 +1397,10 @@ export const mapFillAppliedData = (input = {}) =>
   mapData({
     input,
     operation: "Fill-applied event mapping",
-    mapper: ({ fill, ownership }) => mapFillAppliedFields({ fill, ownership }),
+    mapper: ({ fill, ownership }) => mapFillAppliedFields({
+      fill,
+      ownership,
+    }),
   })
 
 const requireExecutionOrderFacts = ({ order }) => {
@@ -1765,7 +1768,10 @@ export const mapRecoveryCycleCompletedData = (input = {}) =>
         marketId: requireString({ value: marketId,
           field: "marketId" }),
         ...(strategyId === undefined ? {} : {
-          strategyId: requireString({ value: strategyId, field: "strategyId" }),
+          strategyId: requireString({
+            value: strategyId,
+            field: "strategyId",
+          }),
         }),
         freeQuantity: mappedFreeQuantity,
         keepQuantity: mappedKeepQuantity,
