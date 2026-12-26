@@ -2187,7 +2187,15 @@ async function readActiveProcessLockEntry({ entry, lockDirectory, hostname, isPr
     filename,
     hostname,
   })
-  if (!isProcessAlive(owner.pid)) {
+  const hasProcessStartIdentity = Object.hasOwn(owner, "processStartedAt")
+  const processIdentity = {
+    pid: owner.pid,
+    expectedStartedAt: hasProcessStartIdentity
+      ? owner.processStartedAt
+      : owner.startedAt,
+    allowClockSkew: !hasProcessStartIdentity,
+  }
+  if (!isProcessAlive(processIdentity)) {
     return null
   }
   const lockNamespace = resolveHarvesterProcessLockNamespace(entry.name)
