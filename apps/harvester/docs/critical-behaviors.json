@@ -6718,7 +6718,12 @@
         "src/application/operator/create-market-readiness-report.js",
         "src/application/operator/create-readiness-report-summary.js",
         "src/application/operator/create-runtime-readiness-checks.js",
-        "src/application/operator/readiness-report-primitives.js"
+        "src/application/operator/readiness-report-primitives.js",
+        "src/bootstrap/subscriptions/market-data-logging.js",
+        "src/bootstrap/subscriptions/market-data-health.js",
+        "src/bootstrap/subscriptions/market-price-intake.js",
+        "src/bootstrap/subscriptions/market-data-subscriptions.js",
+        "src/bootstrap/subscriptions/market-price-initial-seeding.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -12111,6 +12116,42 @@
     },
     {
       "path": "src/infrastructure/operational-state/map-operational-state-fact.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-health.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-price-intake.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-subscriptions.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-price-initial-seeding.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
