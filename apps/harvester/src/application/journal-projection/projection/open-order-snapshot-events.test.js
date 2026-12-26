@@ -4,17 +4,32 @@ import { handleOpenOrderSnapshotEvent } from "./open-order-snapshot-events.js"
 
 function createInput() {
   return {
-    data: { phase: "OPENING", observedAt: 100, readiness: "READY", orderCount: 0, orders: [], blockReasons: [] },
+    data: { phase: "OPENING",
+      observedAt: 100,
+      readiness: "READY",
+      orderCount: 0,
+      orders: [],
+      blockReasons: [] },
     fileName: "session.jsonl",
-    session: { started: false, stoppedOutcome: undefined, hasTradingActivity: false },
-    state: { openOrderSnapshots: [], ordersByClientId: new Map() },
+    session: { started: false,
+      stoppedOutcome: undefined,
+      hasTradingActivity: false },
+    state: { openOrderSnapshots: [],
+      ordersByClientId: new Map() },
   }
 }
 
 function createOrder(overrides = {}) {
   return {
-    clientOrderId: "client-1", brokerOrderId: "broker-1", symbol: "BTCUSDT", side: "BUY",
-    type: "LIMIT", quantity: "1", executedQuantity: "0", status: "NEW", ...overrides,
+    clientOrderId: "client-1",
+    brokerOrderId: "broker-1",
+    symbol: "BTCUSDT",
+    side: "BUY",
+    type: "LIMIT",
+    quantity: "1",
+    executedQuantity: "0",
+    status: "NEW",
+    ...overrides,
   }
 }
 
@@ -36,7 +51,8 @@ test("projects RECONCILED orders only when every immutable ownership field match
   input.data.orders = [order]
   input.data.orderCount = 1
   input.state.ordersByClientId.set(order.clientOrderId, {
-    ...order, cumulativeFillQuantity: "0",
+    ...order,
+    cumulativeFillQuantity: "0",
   })
   handleOpenOrderSnapshotEvent(input)
   assert.equal(input.state.openOrderSnapshots[0].orders[0].brokerOrderId, "broker-1")

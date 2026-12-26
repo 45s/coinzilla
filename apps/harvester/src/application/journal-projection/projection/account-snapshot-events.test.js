@@ -8,12 +8,18 @@ function createInput() {
       phase: "OPENING",
       sourceTime: 100,
       auditStatus: "COMPLETE",
-      balances: [{ asset: "USDT", free: "2", locked: "1", total: "3" }],
+      balances: [{ asset: "USDT",
+        free: "2",
+        locked: "1",
+        total: "3" }],
       auditReasons: [],
     },
     fileName: "session.jsonl",
     sequence: 1,
-    session: { started: false, tradingEnabled: false, hasTradingActivity: false, closingSnapshotCount: 0 },
+    session: { started: false,
+      tradingEnabled: false,
+      hasTradingActivity: false,
+      closingSnapshotCount: 0 },
     state: { accountSnapshots: [] },
   }
 }
@@ -23,7 +29,10 @@ test("projects a validated opening account snapshot", () => {
   handleAccountSnapshotEvent(input)
   assert.equal(input.state.accountSnapshots.length, 1)
   assert.deepEqual(input.state.accountSnapshots[0].balances[0], {
-    asset: "USDT", free: "2", locked: "1", total: "3",
+    asset: "USDT",
+    free: "2",
+    locked: "1",
+    total: "3",
   })
 })
 
