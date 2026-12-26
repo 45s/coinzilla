@@ -50,7 +50,10 @@ test("matches only canonical Recovery SELL identity", () => {
   }
   assert.equal(isMatchingCanonicalRecoverySellOrder({
     canonicalOrder: f.order,
-    order: { ...f.ownedOrder, brokerOrderId: "different" },
+    order: {
+      ...f.ownedOrder,
+      brokerOrderId: "different",
+    },
   }), false, "A canonical broker ID that differs from the acknowledged identity must be rejected.")
 })
 
