@@ -14,7 +14,10 @@ test("market-data delivery health records each unique enabled strategy route", (
       symbol: "BTCUSDT",
       strategyId: StrategyId.COIN_GRABBER,
     },
-    { symbol: "BTCUSDT", strategyId: StrategyId.COIN_GRABBER },
+    {
+      symbol: "BTCUSDT",
+      strategyId: StrategyId.COIN_GRABBER,
+    },
     {
       symbol: "ETHUSDT",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
