@@ -53,6 +53,7 @@ Historical Recovery Seller IDs are normalized to canonical LPR only at the exist
 
 Ownership must come from the actual order/cycle:
 
+- Submission and cancellation use the canonical `order.submitted` / `order.cancelled` event names directly; the bridge must not republish either event under its own source name.
 - Submission and cancellation notifications use the `ownership.strategyId` carried by the acknowledged order lifecycle fact.
 - Applied-fill and execution-accounting-failure facts carry the ownership resolved from the OrderRegistry for that exact broker/client order identity. The Journal recovery projector validates this provenance against the registered order.
 - Recovery completion is emitted by the Conservative recovery-cycle use case through an injected `onRecoveryCycleCompleted` output port, after the durable completion fact and Portfolio/RecoveryLedger reset. Bootstrap maps the canonical Conservative owner into `RECOVERY_CYCLE_COMPLETED`; notification publication failure is diagnostic-only and cannot undo the completed cycle.
