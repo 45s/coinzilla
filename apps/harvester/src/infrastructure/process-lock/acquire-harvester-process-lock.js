@@ -164,7 +164,10 @@ function isSameLockOwner({ currentOwner, existingOwner }) {
   return hasValidLockOwnerToken(existingOwner)
     && typeof existingOwner?.hostname === "string"
     && currentOwner?.token === existingOwner.token
-    && hasMatchingLockOwnerIdentity({ currentOwner, existingOwner })
+    && hasMatchingLockOwnerIdentity({
+      currentOwner,
+      existingOwner,
+    })
 }
 
 function createLockRelease({ lockPath, token }) {
