@@ -8,8 +8,6 @@ on:
       - "package.json"
       - ".github/workflows/root-process-supervision.yml"
   push:
-    branches:
-      - develop
     paths:
       - "scripts/run-apps.js"
       - "scripts/lib/process/**"
