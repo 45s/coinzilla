@@ -435,48 +435,51 @@ test("re-runs participant safety when a late fill invalidates a previously compl
 })
 
 
-test("bounds repeated successful safety proofs when the marker remains invalidated", async () => {
-  let timeoutCallback
+test("continues serialized safety reproofs beyond the former two-attempt cap until the marker is safe", async () => {
   let waitCalls = 0
+  let currentTime = 0
+  const observedTimeouts = []
+  let observedClock
+  let safe = false
   const coordinator = createStrategyShutdownCoordinator({
     timeoutMs: 1000,
-    setTimeoutFn: (callback) => {
-      timeoutCallback = callback
-      return "fake-deadline"
-    },
+    now: () => currentTime,
+    setTimeoutFn: () => "fake-deadline",
     clearTimeoutFn: () => {},
     participants: [{
       strategyId: "CONSERVATIVE",
       beginShutdown() {},
-      waitUntilSafe: async () => {
+      waitUntilSafe: async ({ timeoutMs, now } = {}) => {
         waitCalls += 1
+        observedTimeouts.push(timeoutMs)
+        observedClock = now
+        currentTime += 100
         if (waitCalls === 4) {
-          timeoutCallback()
+          safe = true
         }
         return { ok: true }
       },
-      isSafeToShutdown: () => false,
+      isSafeToShutdown: () => safe,
       getSafetySnapshot: () => ({
         markets: [{
           symbol: "DOGEUSDT",
-          blockers: ["LATE_ORDER_EXECUTION_EVIDENCE"],
+          blockers: safe ? [] : ["LATE_MARKET_PRICE_EVIDENCE"],
         }],
       }),
     }],
   })
 
-  await assert.rejects(
-    coordinator.waitUntilSafe(),
-    (error) => {
-      assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN", "Repeated invalidation must fail the shared safety barrier.")
-      const [blocker] = error.shutdownDiagnostics.strategyBlockers
-      assert.equal(blocker.reason, "SHUTDOWN_SAFETY_REEVALUATION_LIMIT_EXCEEDED:2", "The blocker must expose the bounded reproof limit.")
-      assert.equal(blocker.status, "BLOCKED", "Exhausting the reproof limit must remain an explicit unsafe outcome.")
-      return true
-    },
-    "A participant that repeatedly returns without a safe marker must not loop until an arbitrary external timeout.",
+  const result = await coordinator.waitUntilSafe()
+
+  assert.equal(result.ok, true, "The shared shutdown barrier must succeed once the participant publishes a safe marker.")
+  assert.equal(waitCalls, 4, "The coordinator must keep re-proving after repeated late evidence until the participant is safe.")
+  assert.deepEqual(
+    observedTimeouts,
+    [1000, 900, 800, 700],
+    "Every serialized reproof must receive only the remaining shared shutdown deadline, never a reset full timeout.",
   )
-  assert.equal(waitCalls, 2, "The coordinator must allow only two complete safety proofs before failing closed.")
+  assert.equal(safe, true, "The fourth authoritative proof must leave the participant's live safety predicate true.")
+  assert.equal(observedClock(), currentTime, "The participant must use the coordinator's clock for its deadline calculations.")
 })
 
 
@@ -1009,4 +1012,50 @@ test("guards against reentrant safety waits before the participant operation is 
   })
   assert.equal((await nestedWait).ok, true)
   assert.equal(timeoutCalls, 2)
+})
+
+
+test("bounds repeated completed-but-unsafe safety proofs by the shared deadline", async () => {
+  let timeoutCallback
+  let waitCalls = 0
+  const coordinator = createStrategyShutdownCoordinator({
+    timeoutMs: 1000,
+    now: () => 0,
+    setTimeoutFn: (callback) => {
+      timeoutCallback = callback
+      return "fake-deadline"
+    },
+    clearTimeoutFn: () => {},
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: async () => {
+        waitCalls += 1
+        if (waitCalls === 4) {
+          timeoutCallback()
+        }
+        return { ok: true }
+      },
+      isSafeToShutdown: () => false,
+      getSafetySnapshot: () => ({
+        markets: [{
+          symbol: "DOGEUSDT",
+          blockers: ["LATE_MARKET_PRICE_EVIDENCE"],
+        }],
+      }),
+    }],
+  })
+
+  await assert.rejects(
+    coordinator.waitUntilSafe(),
+    (error) => {
+      assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN", "The coordinator must preserve its fail-closed aggregate error.")
+      const [blocker] = error.strategyBlockers
+      assert.equal(blocker.reason, "STRATEGY_SHUTDOWN_PARTICIPANT_TIMED_OUT", "The shared deadline, not a proof-count limit, must terminate repeated reproofs.")
+      assert.equal(blocker.status, "TIMED_OUT", "The exhausted shared deadline must remain distinguishable from a hard safety blocker.")
+      return true
+    },
+    "A participant that remains unsafe must not keep the shutdown coordinator alive beyond its shared deadline.",
+  )
+  assert.equal(waitCalls, 4, "The coordinator must continue serialized reproofs until the shared deadline actually expires.")
 })

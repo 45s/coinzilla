@@ -2890,7 +2890,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
+        "src/use-cases/create-market-price-transition-handler.js"
       ],
       "tests": [
         {
@@ -2950,7 +2951,7 @@
         },
         {
           "path": "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.test.js",
-          "name": "bounds repeated successful safety proofs when the marker remains invalidated",
+          "name": "continues serialized safety reproofs beyond the former two-attempt cap until the marker is safe",
           "kind": "failure"
         },
         {
@@ -3252,6 +3253,51 @@
           "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
           "name": "preserves a covered active owned Recovery SELL during final shutdown proof",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "retries an accepted late market-price invalidation through a complete safety proof",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "uses a shutdown proof deadline, not the five-second freshness age, for a fresh-price wait",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-market-price-transition-handler.test.js",
+          "name": "invalidates a safe shutdown marker when a later accepted price arrives",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-market-price-transition-handler.test.js",
+          "name": "resolves a fresh-price waiter only after an accepted market stream event",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-market-price-transition-handler.test.js",
+          "name": "fails a fresh-price wait with a specific timeout and removes the waiter",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-market-price-transition-handler.test.js",
+          "name": "cancels a fresh-price wait when its shutdown signal is aborted",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "reduces subsequent fresh-price waits to the remaining shutdown deadline",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.test.js",
+          "name": "bounds repeated completed-but-unsafe safety proofs by the shared deadline",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "shares one ten-minute deadline across participant proof, final sweep and re-proof",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -3260,7 +3306,8 @@
         "Acquire process ownership before starting Journal/runtime; release it only after shutdown and cleanup are confirmed.",
         "Gate BUY, cancel only current-process owned BUYs, reconcile fills/cancellations and prove recovery SELL coverage; if proof or CLOSING durability fails, retain required services and fail closed.",
         "Bound EventBus flush, notification close, observability cleanup, logger close and lock release; retain process ownership on any failure/timeout, and retry pending operations without overlap.",
-        "Every started provider runtime must return ok:true and status:STOPPED before the aggregate runtime may report STOPPED; active account locks remain held until outer cleanup. The aggregate durable PROCESS_STOPPED acknowledgement is true only when every started provider confirms it. When the Operational State Store is absent, the outer handler must pass the enabled Journal-backed STOPPED barrier; if an enabled store's PROCESS_STOPPED append fails or times out, shutdown is incomplete. Release the final process-lock group only after all required cleanup and logger-close stages succeed."
+        "Every started provider runtime must return ok:true and status:STOPPED before the aggregate runtime may report STOPPED; active account locks remain held until outer cleanup. The aggregate durable PROCESS_STOPPED acknowledgement is true only when every started provider confirms it. When the Operational State Store is absent, the outer handler must pass the enabled Journal-backed STOPPED barrier; if an enabled store's PROCESS_STOPPED append fails or times out, shutdown is incomplete. Release the final process-lock group only after all required cleanup and logger-close stages succeed.",
+        "Production shutdown always uses the strategy coordinator's shared AbortSignal/deadline. A stale or unavailable market price waits for a newly accepted fresh market event within the remaining bounded participant deadline; the five-second freshness age is not reused as the event-arrival timeout. Late accepted market-price evidence invalidates the affected safe marker and triggers serialized authoritative reproof until the shared deadline; production reproof has no fixed pass-count cap. Direct uncoordinated participant calls remain fail-closed and are not the runtime shutdown path."
       ]
     },
     {

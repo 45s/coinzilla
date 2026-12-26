@@ -156,7 +156,7 @@ function createRetryShutdownFixture() {
   }
 }
 
-test("shares one 120-second deadline across participant proof, final sweep and re-proof", async () => {
+test("shares one ten-minute deadline across participant proof, final sweep and re-proof", async () => {
   let currentTime = 0
   const context = createContext()
   const phases = []
@@ -167,13 +167,13 @@ test("shares one 120-second deadline across participant proof, final sweep and r
       timeoutMs,
     })
     if (phases.filter(({ phase }) => phase === "participant").length === 1) {
-      currentTime += 40_000
+      currentTime += 200_000
     }
     return { ok: true }
   }
   context.tradingEngine.cancelOwnedBuysForShutdown = async () => ({ ok: true })
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
-    currentTime += 80_000
+    currentTime += 400_000
     return { ok: true }
   }
   context.failureRecorder.runPhaseSafely = async ({ phase, operation, timeoutMs }) => {
@@ -203,17 +203,17 @@ test("shares one 120-second deadline across participant proof, final sweep and r
   assert.deepEqual(phases, [
     {
       phase: "STRATEGY_SHUTDOWN_SAFETY",
-      timeoutMs: 120_000,
+      timeoutMs: 600_000,
     },
     {
       phase: "participant",
-      timeoutMs: 120_000,
+      timeoutMs: 600_000,
     },
     {
       phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
-      timeoutMs: 80_000,
+      timeoutMs: 400_000,
     },
-  ], "The final participant re-proof must not receive a fresh 120-second budget after the shared deadline expires.")
+  ], "The final participant re-proof must not receive a fresh ten-minute budget after the shared deadline expires.")
 })
 
 test("does not skip owned-order terminality when strategy trading is disabled", async () => {

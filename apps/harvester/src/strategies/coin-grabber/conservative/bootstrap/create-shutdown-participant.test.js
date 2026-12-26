@@ -292,7 +292,10 @@ function createFakeEngine({ calls = [],
 
 function createParticipant({ engine,
   calls = [],
-  eventPublisher } = {}) {
+  eventPublisher,
+  getShutdownBlockers = () => [],
+  now = Date.now,
+} = {}) {
   return createConservativeShutdownParticipant({
     engine,
     eventPublisher: eventPublisher ?? {
@@ -304,6 +307,8 @@ function createParticipant({ engine,
     drainUserDataEvents: async () => {
       calls.push("user-data-drain")
     },
+    getShutdownBlockers,
+    now,
     logger: {
       info() {},
       error() {},
@@ -616,7 +621,7 @@ function assertMarketPriceRefreshTimeoutBlockers({ error } = {}) {
   )
   assert.ok(hasBlockerContaining({
     blockers,
-    fragment: "timeoutMs=5000",
+    fragment: "timeoutMs=",
   }))
   assert.ok(hasBlockerContaining({
     blockers,
@@ -891,7 +896,7 @@ test("waits for a fresh market-price event before retrying shutdown recovery inp
   engine.waitForFreshMarketPrice = async ({ symbol,
     timeoutMs } = {}) => {
     calls.push(`wait-price:${symbol}`)
-    assert.equal(timeoutMs, 5000, "The wait must use the established five-second market-price freshness bound.")
+    assert.ok(timeoutMs > 0 && timeoutMs <= 600_000, "The fresh-price event wait must use only the remaining strategy participant deadline.")
     return {
       symbol,
       price: "0.123",
@@ -1728,13 +1733,13 @@ test("retries a timed-out fresh-price wait on the next bounded safety pass", asy
     }
     return { ok: true }
   }
-  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => {
+  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
     refreshAttempts += 1
     calls.push(`wait-price:${symbol}:${refreshAttempts}`)
     if (refreshAttempts === 1) {
       throw Object.assign(new Error("No fresh market-price event arrived before the first deadline"), {
         code: "MARKET_PRICE_REFRESH_TIMEOUT",
-        timeoutMs: 5000,
+        timeoutMs,
       })
     }
     freshPriceAvailable = true
@@ -1790,7 +1795,7 @@ test("refreshes stale price evidence returned by the final recovery SELL coverag
   }
   engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
     calls.push(`wait-price:${symbol}`)
-    assert.equal(timeoutMs, 5000, "A stale final coverage audit must wait for the established bounded market-data freshness interval.")
+    assert.ok(timeoutMs > 0 && timeoutMs <= 600_000, "A stale final coverage audit must wait within the remaining strategy participant deadline.")
     return {
       symbol,
       price: "0.125",
@@ -1900,7 +1905,7 @@ test("retries a timed-out fresh-price wait from the final coverage audit within 
       },
     }
   }
-  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => {
+  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
     refreshAttempts += 1
     calls.push(`wait-price:${symbol}:${refreshAttempts}`)
     if (refreshAttempts === 1) {
@@ -1908,7 +1913,7 @@ test("retries a timed-out fresh-price wait from the final coverage audit within 
         new Error("No fresh price event arrived before the coverage refresh deadline"),
         {
           code: "MARKET_PRICE_REFRESH_TIMEOUT",
-          timeoutMs: 5000,
+          timeoutMs,
         },
       )
     }
@@ -2044,4 +2049,151 @@ test("retries when a late BUY fill invalidates coverage immediately before the s
   assert.equal(safetyAuditAttempts, 2, "The late-BUY coverage blocker must trigger exactly one fresh safety pass.")
   assert.equal(calls.filter((call) => call.startsWith("coverage:DOGEUSDT")).length, 2, "The retry must obtain new Recovery SELL coverage after the late BUY evidence is reconciled.")
   assert.equal(participant.isSafeToShutdown(), true, "The market may become safe only after the second pass re-proves coverage and publishes a matching safety marker.")
+})
+
+
+test("retries an accepted late market-price invalidation through a complete safety proof", async () => {
+  const calls = []
+  let latePriceEvidencePending = true
+  let safetyAuditAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+    onAudit: () => {
+      safetyAuditAttempts += 1
+      if (safetyAuditAttempts === 1) {
+        latePriceEvidencePending = false
+      }
+    },
+  })
+  const participant = createParticipant({
+    engine,
+    calls,
+    getShutdownBlockers: () => latePriceEvidencePending
+      ? ["LATE_MARKET_PRICE_EVIDENCE"]
+      : [],
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(safetyAuditAttempts, 2, "A late accepted price must trigger a new authoritative safety audit.")
+  assert.equal(
+    calls.filter((call) => call === "coverage:DOGEUSDT").length,
+    2,
+    "The retry must obtain new Recovery SELL coverage instead of reusing the invalidated proof.",
+  )
+  assert.equal(participant.isSafeToShutdown(), true, "The market may become safe only after the new proof succeeds.")
+})
+
+test("uses a shutdown proof deadline, not the five-second freshness age, for a fresh-price wait", async () => {
+  const calls = []
+  let observedTimeoutMs
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  let recoveryAttempts = 0
+  engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
+    recoveryAttempts += 1
+    calls.push(`recovery:${symbols[0]}`)
+    if (recoveryAttempts === 1) {
+      return {
+        ok: false,
+        errors: [Object.assign(
+          new Error("Shutdown recovery input is stale: STALE_MARKET_PRICE"),
+          {
+            code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+            reason: "STALE_MARKET_PRICE",
+          },
+        )],
+      }
+    }
+    return { ok: true }
+  }
+  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
+    observedTimeoutMs = timeoutMs
+    calls.push(`wait-price:${symbol}`)
+    return {
+      symbol,
+      price: "0.05027",
+      timestamp: 10_005,
+    }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+    now: () => 1_000,
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(
+    observedTimeoutMs,
+    600_000,
+    "The fresh-price event wait must use the full bounded participant deadline, independently of the five-second market-price freshness age.",
+  )
+  assert.equal(participant.isSafeToShutdown(), true, "The market must become safe only after the fresh price has been reconciled and coverage has been re-proven.")
+})
+
+
+test("reduces subsequent fresh-price waits to the remaining shutdown deadline", async () => {
+  const calls = []
+  let currentTime = 1_000
+  let recoveryAttempts = 0
+  const observedTimeouts = []
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
+    recoveryAttempts += 1
+    calls.push(`recovery:${symbols[0]}`)
+    if (recoveryAttempts <= 2) {
+      return {
+        ok: false,
+        errors: [Object.assign(
+          new Error("Shutdown recovery input is stale: STALE_MARKET_PRICE"),
+          {
+            code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+            reason: "STALE_MARKET_PRICE",
+          },
+        )],
+      }
+    }
+    return { ok: true }
+  }
+  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
+    observedTimeouts.push(timeoutMs)
+    calls.push(`wait-price:${symbol}`)
+    if (observedTimeouts.length === 1) {
+      currentTime += 10_000
+      throw Object.assign(new Error("Fresh market price did not arrive before the wait deadline"), {
+        code: "MARKET_PRICE_REFRESH_TIMEOUT",
+        timeoutMs,
+      })
+    }
+    return {
+      symbol,
+      price: "0.05027",
+      timestamp: currentTime,
+    }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+    now: () => currentTime,
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.deepEqual(
+    observedTimeouts,
+    [600_000, 590_000],
+    "Each retry must use only the remaining participant deadline rather than restarting the full fresh-price wait budget.",
+  )
+  assert.equal(recoveryAttempts, 3, "The successful fresh-price event must trigger a new authoritative recovery reconciliation.")
+  assert.equal(participant.isSafeToShutdown(), true, "The market must become safe only after the final reconciliation and coverage proof succeed.")
 })
