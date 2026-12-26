@@ -1,4 +1,4 @@
-import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { StrategyId } from "../../../../../shared/domain/strategy-ids.js"
 import { awaitWithShutdownSignal, throwIfShutdownAborted, getRecoveryErrorReason, runStage } from "./stage-execution.js"
 import { drainUserData } from "./user-data-drain.js"
 import { CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS } from "./shutdown-limits.js"

@@ -1,4 +1,4 @@
-import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { StrategyId } from "../../../../../shared/domain/strategy-ids.js"
 import { awaitWithShutdownSignal, getAbortStageStatus, throwIfShutdownAborted, createStageBlocker, updateStageDiagnostics, getStageBlockerDetails } from "./stage-execution.js"
 import { refreshStaleRecoveryCoveragePrice } from "./recovery-sell-reconciliation.js"
 
