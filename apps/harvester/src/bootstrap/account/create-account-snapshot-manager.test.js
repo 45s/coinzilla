@@ -1254,3 +1254,23 @@ test("rejects a non-function additional tracked quote cash-flow provider", () =>
     /getAdditionalTrackedQuoteCashFlow to be a function/,
   )
 })
+
+
+test("exposes immutable readiness snapshots before any account audit has completed", () => {
+  const manager = createAccountSnapshotManager({
+    broker: {},
+    eventPublisher: {},
+    marketMetadata: new Map(),
+    getPortfolio: () => [],
+    getTradingEngine: () => ({}),
+    getRecoveredState: () => ({}),
+    getHasCanonicalOwnershipReconciliation: () => true,
+  })
+  assert.deepEqual(manager.getReadinessSnapshot(), {
+    preflight: { completed: false, durable: false, sourceTime: null, balanceCount: 0 },
+    openOrders: { completed: false, durable: false, phase: null, observedAt: null, orderCount: null, readiness: "UNKNOWN", blockReasons: [], unownedSymbols: [], preflight: null },
+    currentAccount: { sourceTime: null, balanceCount: null },
+  })
+  assert.equal(manager.hasUnownedOpenOrdersForSymbol({ symbol: "BTCUSDT" }), false)
+  assert.equal(manager.hasUnownedOpenOrdersForSymbol({}), false)
+})

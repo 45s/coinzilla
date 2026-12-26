@@ -421,3 +421,10 @@ test("treats a non-array market snapshot as an empty market list", () => {
 
   assert.deepEqual(report.markets, [])
 })
+
+
+test("uses the runtime clock fallback when the caller supplies no observation timestamp", () => {
+  const before = Date.now()
+  const report = createHarvesterReadinessReport({ runtime: {}, markets: [], readinessInputs: {} })
+  assert.ok(report.observedAt >= before)
+})
