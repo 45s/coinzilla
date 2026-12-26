@@ -218,7 +218,10 @@ test("includes a credential-redacted error message when live-fill history synchr
     accounts: [account],
     synchronization: {
       async start() {
-        throw new TypeError("Broker history reader is missing getCanonicalOrder; apiKey=super-secret-value")
+        throw new TypeError(
+          "Broker history reader is missing getCanonicalOrder; apiKey=super-secret-value",
+          { cause: new Error("Underlying broker adapter failure; token=another-secret-value") },
+        )
       },
     },
     logger: captured.logger,
@@ -230,7 +233,10 @@ test("includes a credential-redacted error message when live-fill history synchr
   assert.equal(captured.records.error[0].errorName, "TypeError")
   assert.equal(captured.records.error[0].errorMessage,
     "Broker history reader is missing getCanonicalOrder; apiKey=[REDACTED]",
-    "Live-fill synchronization failures must retain actionable, credential-redacted details.")
+    "Live-fill synchronization failures must retain actionable, credential-redacted messages.")
+  assert.equal(captured.records.error[0].errorCauseMessage,
+    "Underlying broker adapter failure; token=[REDACTED]",
+    "Live-fill synchronization failures must retain credential-redacted cause details.")
 })
 
 test("rejects an EventBus subscription without a usable unsubscribe handle", () => {

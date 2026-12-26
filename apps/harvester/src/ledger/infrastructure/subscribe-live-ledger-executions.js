@@ -66,6 +66,7 @@ function createLiveHistorySyncFailure({ logger, details, error } = {}) {
       ...details,
       errorName: diagnostic.name ?? error?.name ?? "Error",
       errorMessage: diagnostic.message ?? "Broker-history synchronization failed without an error message.",
+      errorCauseMessage: diagnostic.cause?.message ?? null,
       errorCode: code,
     },
   })
