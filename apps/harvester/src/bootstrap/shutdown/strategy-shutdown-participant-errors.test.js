@@ -7,7 +7,10 @@ import {
 } from "./strategy-shutdown-participant-errors.js"
 
 test("captures a strategy participant safety snapshot", () => {
-  const snapshot = Object.freeze({ status: "SAFE", markets: [] })
+  const snapshot = Object.freeze({
+    status: "SAFE",
+    markets: [],
+  })
   assert.equal(getParticipantSnapshot({ getSafetySnapshot: () => snapshot }), snapshot)
 })
 
