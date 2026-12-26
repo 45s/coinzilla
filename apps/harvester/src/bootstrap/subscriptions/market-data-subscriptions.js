@@ -1,3 +1,12 @@
+function logSystem({ logger,
+  ...data }) {
+  if (typeof logger?.system === "function") {
+    logger.system(data)
+    return
+  }
+  logger?.info?.(data)
+}
+
 import { toResult } from "@coinzilla/utils"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
@@ -7,7 +16,6 @@ import {
 } from "../../application/events/lifecycle-event-dtos.js"
 import { getMarketDataRouteIdentity, resolveMarketDataBroker } from "./market-data-routing.js"
 import { createBookTickerHandler, createMarketPriceHandler } from "./market-price-intake.js"
-import { logSystem } from "./market-data-logging.js"
 
 function publishSubscriptionFailure({ eventPublisher,
   brokerName,
