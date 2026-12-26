@@ -531,3 +531,5 @@ The earlier PR #2149 snapshot recorded 82 canonical scenario definitions. PR #21
 All 102 scenarios are discovered by the shared registry and HSR test discovery; 101 are executable and one is explicitly blocked pending separate production proof. The Windows and public DSR acceptance tests execute all 101 eligible scenarios and verify the latest 100 retained history records according to the runner's bounded 100-record policy. This does not promote RS-004 or the broader #1780 matrix to VERIFIED.
 
 - **Operational State projection:** `project-harvester-operational-state.test.js` verifies the coordinator and its fact-projection boundary, including invalid committed envelopes; synthetic session-record behavior remains covered through the same public projection contract.
+
+- **Process shutdown:** `harvester-process-shutdown.test.js` and `harvester-process-shutdown-process-hold.test.js` cover the public shutdown coordinator, separated stopped-event publication, post-stop cleanup and process-hold behavior.

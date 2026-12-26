@@ -1343,3 +1343,8 @@ The shared application coordinator owns cancellation ordering and lifecycle comp
 ### Operational State projection responsibilities
 
 `project-harvester.js` is the public projection coordinator. Fact validation/state transitions live in `project-harvester-facts.js`; deterministic synthetic Journal record generation from projected sessions lives in `project-harvester-session-records.js`. Neither module restores trading state or bypasses exchange reconciliation.
+
+
+### Harvester process shutdown responsibilities
+
+`harvester-process-shutdown.js` coordinates runtime stop and the overall shutdown attempt. `harvester-shutdown-events.js` owns the final stopped-event prerequisite/publication contract; `harvester-shutdown-cleanup.js` owns post-stop delivery, observability and process-lock cleanup. All three preserve the existing ordered, fail-closed shutdown lifecycle.
