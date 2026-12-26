@@ -1,6 +1,6 @@
 ## Current-source DDD follow-up — [#2263](https://github.com/45s/coinzilla/issues/2263)
 
-**Status: IN PROGRESS — exact-head verification.** The current-source audit
+**Status: IMPLEMENTED — merged in PR #2264 on 2026-12-25.** The current-source audit
 confirmed and fixed a strategy-ownership leak in
 `src/domain/recovery/recovered-account-balance-audit.js`: account-wide Portfolio
 aggregation now iterates all Position owners instead of enumerating selected
@@ -10,9 +10,7 @@ configuration validation, LPR STOP fact interpretation, and Conservative
 Recovery SELL cycle completion behind strategy-owned validators/capabilities;
 generic Operational State projection now delegates to strategy projectors
 composed at bootstrap. Architecture fitness tests cover strategy-neutral
-generic infrastructure and shared cancellation orchestration. Exact-head CI is
-still running; the audit remains open until all package, coverage, architecture,
-and repository-quality checks pass. No exchange operations are authorized or
+generic infrastructure and shared cancellation orchestration. The merged PR's exact-head package tests, coverage, architecture, and repository-quality checks passed. This records the completed baseline; the follow-up responsibility decomposition is tracked separately in [#2276](https://github.com/45s/coinzilla/issues/2276). No exchange operations are authorized or
 performed.
 
 ### Confirmed findings and disposition
