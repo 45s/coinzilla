@@ -41,8 +41,8 @@ test("separates Conservative-owned, other-strategy and unverified market orders"
   const state = createState({
     orders: [owned, other, unknown],
     ownershipByClientOrderId: new Map([
-    ["owned", { strategyId: StrategyId.COIN_GRABBER }],
-    ["other", { strategyId: StrategyId.LEGACY_POSITION_REDUCER }],
+      ["owned", { strategyId: StrategyId.COIN_GRABBER }],
+      ["other", { strategyId: StrategyId.LEGACY_POSITION_REDUCER }],
     ]),
   })
 
@@ -50,11 +50,11 @@ test("separates Conservative-owned, other-strategy and unverified market orders"
     state,
     symbol: "BTCUSDT",
   })
-  assert.deepEqual(evidence.conservativeOwnedOrders, [owned])
-  assert.deepEqual(evidence.otherStrategyOrderFacts.map(({ order }) => order), [other])
-  assert.deepEqual(evidence.ownershipUnverifiedOrders.map(({ order }) => order), [unknown])
-  assert.deepEqual(evidence.activeConservativeOwnedOrders, [owned])
-  assert.deepEqual(evidence.ownershipUnverifiedActiveOrders.map(({ order }) => order), [unknown])
+  assert.deepEqual(evidence.conservativeOwnedOrders, [owned], "Conservative evidence must contain only orders attributed to Conservative.")
+  assert.deepEqual(evidence.otherStrategyOrderFacts.map(({ order }) => order), [other], "Other strategy orders must remain separately attributable.")
+  assert.deepEqual(evidence.ownershipUnverifiedOrders, [unknown], "Orders without ownership evidence must remain explicitly unverified.")
+  assert.deepEqual(evidence.activeConservativeOwnedOrders, [owned], "Active Conservative orders must preserve their original order identity.")
+  assert.deepEqual(evidence.ownershipUnverifiedActiveOrders, [unknown], "Active orders without ownership evidence must remain visible for shutdown safety.")
 })
 
 test("returns undefined when order ownership lookup fails", () => {
@@ -62,7 +62,7 @@ test("returns undefined when order ownership lookup fails", () => {
     state: { registry: { getOwnership: () => { throw new Error("lookup failed") } } },
     order: { clientOrderId: "owned" },
   })
-  assert.equal(ownership, undefined)
+  assert.equal(ownership, undefined, "A failed ownership lookup must not invent strategy attribution.")
 })
 
 test("creates a stable buy evidence signature independent of registry order", () => {
@@ -96,5 +96,5 @@ test("creates a stable buy evidence signature independent of registry order", ()
     }),
     symbol: "BTCUSDT",
   })
-  assert.equal(a, b)
+  assert.equal(a, b, "Equivalent BUY evidence must produce the same signature regardless of registry insertion order.")
 })
