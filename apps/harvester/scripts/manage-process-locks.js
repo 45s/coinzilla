@@ -19,7 +19,8 @@ const HELP = [
   "  --remove-stale  Remove only same-host locks whose PID is absent or was reused.",
   "  --help          Show this help.",
   "Ambiguous, foreign-host, unreadable, and live owners are never removed.",
-].join("\n")
+].join("
+")
 
 function parseArguments(args) {
   const parsed = {
@@ -78,13 +79,21 @@ async function inspectLockOwner({ filename, lockPath, hostname }) {
   } catch (error) {
     return {
       owner: null,
-      blocked: createBlockedRecord({\n        filename,\n        owner: undefined,\n        reason: error.message,\n      }),
+      blocked: createBlockedRecord({
+        filename,
+        owner: undefined,
+        reason: error.message,
+      }),
     }
   }
   if (owner.hostname.toLowerCase() !== hostname.toLowerCase()) {
     return {
       owner: null,
-      blocked: createBlockedRecord({\n        filename,\n        owner,\n        reason: "foreign host",\n      }),
+      blocked: createBlockedRecord({
+        filename,
+        owner,
+        reason: "foreign host",
+      }),
     }
   }
   return {
@@ -135,7 +144,9 @@ async function removeStaleLock({
       pid: owner.pid,
       host: owner.hostname,
       status: removed ? "REMOVED" : "RETAINED",
-      reason: removed\n        ? undefined\n        : "owner changed or could not be proven stale",
+      reason: removed
+        ? undefined
+        : "owner changed or could not be proven stale",
     }
   } catch (error) {
     return {
@@ -220,12 +231,27 @@ async function readLockDirectory({ lockDirectory, writeOutput, writeError }) {
     .sort()
 }
 
-async function writeLockResults({ locks, lockDirectory, removeStale, writeOutput }) {\n  writeOutput(JSON.stringify({\n    directory: lockDirectory,\n    mode: removeStale ? "remove-stale" : "inspect",\n    locks,\n  }, null, 2))\n  return locks.some((lock) => [\n    "BLOCKED",\n    "ACTIVE_OR_UNKNOWN",\n    "RETAINED",\n  ].includes(lock.status)) ? 2 : 0\n}\n\nexport async function runHarvesterProcessLockCommand({
+async function writeLockResults({ locks, lockDirectory, removeStale, writeOutput }) {
+  writeOutput(JSON.stringify({
+    directory: lockDirectory,
+    mode: removeStale ? "remove-stale" : "inspect",
+    locks,
+  }, null, 2))
+  return locks.some((lock) => [
+    "BLOCKED",
+    "ACTIVE_OR_UNKNOWN",
+    "RETAINED",
+  ].includes(lock.status)) ? 2 : 0
+}
+
+export async function runHarvesterProcessLockCommand({
   args = process.argv.slice(2),
   lockDirectory = DEFAULT_LOCK_DIRECTORY,
   hostname = os.hostname(),
-  writeOutput = (value) => process.stdout.write(`${value}\n`),
-  writeError = (value) => process.stderr.write(`${value}\n`),
+  writeOutput = (value) => process.stdout.write(`${value}
+`),
+  writeError = (value) => process.stderr.write(`${value}
+`),
   isProcessAlive = isHarvesterProcessAlive,
   reclaimStaleLock = reclaimStaleHarvesterProcessLockIfUnchanged,
 } = {}) {
