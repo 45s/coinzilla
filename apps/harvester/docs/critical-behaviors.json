@@ -2967,7 +2967,9 @@
         "src/bootstrap/shutdown/strategy-shutdown-participants.js",
         "src/infrastructure/process/shutdown-step-execution.js",
         "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
-        "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js"
+        "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js"
       ],
       "tests": [
         {
@@ -6356,7 +6358,9 @@
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
         "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
-        "src/bootstrap/shutdown/strategy-shutdown-participants.js"
+        "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js"
       ],
       "integrationRequired": true,
       "tests": [
