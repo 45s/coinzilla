@@ -60,7 +60,7 @@ export function fixture(status = "OPEN") {
   const calls = []
   const context = {
     state: { registry,
-      completedOrderTransitions: new Map() },
+      completedOrderTransitions: new Set() },
     broker: { getCanonicalOrder: async () => ({ ok: true,
       data: order }) },
     publishOrderCancelFailed: (event) => calls.push(["failed", event]),
