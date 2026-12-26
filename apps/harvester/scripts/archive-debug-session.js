@@ -414,7 +414,7 @@ function hasExactStoppedRuntimeIdentity({ identity, processId, recoveryCheckpoin
 function confirmsStoppedRuntimeProcess({ processId, activeProcessOwner, isProcessAlive } = {}) {
   return activeProcessOwner === null
     && typeof isProcessAlive === "function"
-    && !isProcessAlive(processId)
+    && !isProcessIdAlive(processId, isProcessAlive)
 }
 
 function hasBothCompletionRecordsAbsent(missingFieldWarnings) {
@@ -2188,6 +2188,16 @@ function createProcessIdentityProbe(isProcessAlive) {
   return ({ pid }) => isProcessAlive(pid)
 }
 
+function isProcessIdAlive(processId, isProcessAlive) {
+  if (isProcessAlive === isHarvesterProcessAlive) {
+    return isProcessAlive({
+      pid: processId,
+      expectedStartedAt: null,
+    })
+  }
+  return isProcessAlive(processId)
+}
+
 async function readActiveProcessLockEntry({ entry, lockDirectory, hostname, isProcessAlive } = {}) {
   const filename = path.join(lockDirectory, entry.name)
   const owner = await readHarvesterProcessLockOwner({
@@ -2345,7 +2355,7 @@ async function assertStoppedProcessSnapshotStillStopped({ processId, lockDirecto
     lockDirectory,
     isProcessAlive,
   })
-  if (activeProcessOwner || isProcessAlive(processId)) {
+  if (activeProcessOwner || isProcessIdAlive(processId, isProcessAlive)) {
     throw new Error(
       `Cannot publish stopped-process snapshot: PID ${processId} or another Harvester process is active during collection.`,
     )
@@ -2495,7 +2505,7 @@ async function assertActiveSnapshotOwnershipStable({
     initialOwner: activeProcessOwner,
     currentOwner,
   })
-  const processStillAlive = isProcessAlive(activeProcessOwner.pid)
+  const processStillAlive = isProcessIdAlive(activeProcessOwner.pid, isProcessAlive)
   if (lockOwnershipUnchanged && processStillAlive) {
     return
   }
