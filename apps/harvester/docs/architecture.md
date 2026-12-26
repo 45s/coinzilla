@@ -1333,3 +1333,8 @@ The bootstrap account snapshot manager remains the lifecycle composition entry p
 ## Strategy decision execution responsibility boundaries
 
 The public `use-cases/execute-strategy-decision.js` remains the strategy-neutral application use-case entry point. Its implementation is separated into execution-context validation, durable submission outcome persistence, submission deferral, submission-intent preparation/registration, broker-outcome classification, and broker order placement. The use-case composes these responsibilities; strategy policy remains supplied through the execution context, and durable-intent-before-broker ordering, idempotency, ownership validation, failure classification and acknowledgement checks remain unchanged.
+
+
+### Shared Recovery SELL cancellation ownership
+
+The shared application coordinator owns cancellation ordering and lifecycle composition. Canonical broker/client/market identity checks, UNKNOWN-order canonical lookup, and strategy-ownership eligibility are isolated in `src/shared/application/recovery-sell-order-reconciliation.js`; strategy-specific authorization and terminal completion remain injected by the owning strategy. The extracted module does not own strategy policy or financial accounting.
