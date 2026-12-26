@@ -25,14 +25,22 @@ test("matches only canonical Recovery SELL identity", () => {
   }
   const mismatches = [
     {},
-    createCanonicalOrder({ clientOrderId: "other",
-    market: f.market }),
-    createCanonicalOrder({ brokerOrderId: "other",
-    market: f.market }),
-    createCanonicalOrder({ side: "BUY",
-    market: f.market }),
-    createCanonicalOrder({ status: "UNKNOWN",
-    market: f.market }),
+    createCanonicalOrder({
+     clientOrderId: "other",
+    market: f.market 
+  }),
+    createCanonicalOrder({
+     brokerOrderId: "other",
+    market: f.market 
+  }),
+    createCanonicalOrder({
+     side: "BUY",
+    market: f.market 
+  }),
+    createCanonicalOrder({
+     status: "UNKNOWN",
+    market: f.market 
+  }),
   ]
   for (const canonicalOrder of mismatches) {
     assert.equal(isMatchingCanonicalRecoverySellOrder({
@@ -51,8 +59,10 @@ test("looks up canonical orders by broker or client identity and handles unavail
   const calls = []
   f.context.broker.getCanonicalOrder = async (args) => {
     calls.push(args)
-    return { ok: true,
-      data: f.order }
+    return {
+     ok: true,
+      data: f.order 
+  }
   }
   await fetchCanonicalRecoverySellOrder({
     context: f.context,
@@ -60,9 +70,11 @@ test("looks up canonical orders by broker or client identity and handles unavail
       brokerOrderId: "broker-1" },
     symbol: "ADAUSDT",
   })
-  await fetchCanonicalRecoverySellOrder({ context: f.context,
+  await fetchCanonicalRecoverySellOrder({
+     context: f.context,
     order: f.ownedOrder,
-    symbol: "ADAUSDT" })
+    symbol: "ADAUSDT" 
+  })
   assert.equal(calls[0].orderId, "broker-1")
   assert.equal(calls[1].clientOrderId, "client-1")
   assert.equal((await fetchCanonicalRecoverySellOrder({
@@ -111,7 +123,9 @@ test("applies canonical updates and rejects missing registry, failed attachment 
     symbol: "ADAUSDT",
   })).ok, false)
   const unknown = fixture()
-  unknown.registry.applyUpdate = () => ({ unknown: true })
+  unknown.registry.applyUpdate = () => ({
+     unknown: true 
+  })
   assert.equal((await applyCanonicalRecoverySellOrder({
     context: unknown.context,
     order: unknown.ownedOrder,
@@ -130,8 +144,10 @@ test("reconciles UNKNOWN orders and validates strategy ownership and authoritati
   const mismatch = fixture()
   mismatch.context.broker.getCanonicalOrder = async () => ({
     ok: true,
-    data: createCanonicalOrder({ clientOrderId: "other",
-      market: mismatch.market }),
+    data: createCanonicalOrder({
+     clientOrderId: "other",
+      market: mismatch.market 
+  }),
   })
   assert.equal((await reconcileUnknownRecoverySellOrder({
     context: mismatch.context,
@@ -155,8 +171,10 @@ test("reconciles UNKNOWN orders and validates strategy ownership and authoritati
     order: f.ownedOrder,
     strategyId: "CG_coinGrabber",
   }), false)
-  assert.equal(canReconcileUnknownRecoverySell({ context: f.context,
-    order: f.ownedOrder }), false)
+  assert.equal(canReconcileUnknownRecoverySell({
+     context: f.context,
+    order: f.ownedOrder 
+  }), false)
   assert.equal(canReconcileUnknownRecoverySell({
     context: {},
     order: f.ownedOrder,
