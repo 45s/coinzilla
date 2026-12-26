@@ -25,10 +25,14 @@ test("matches only canonical Recovery SELL identity", () => {
   }
   const mismatches = [
     {},
-    createCanonicalOrder({ clientOrderId: "other", market: f.market }),
-    createCanonicalOrder({ brokerOrderId: "other", market: f.market }),
-    createCanonicalOrder({ side: "BUY", market: f.market }),
-    createCanonicalOrder({ status: "UNKNOWN", market: f.market }),
+    createCanonicalOrder({ clientOrderId: "other",
+    market: f.market }),
+    createCanonicalOrder({ brokerOrderId: "other",
+    market: f.market }),
+    createCanonicalOrder({ side: "BUY",
+    market: f.market }),
+    createCanonicalOrder({ status: "UNKNOWN",
+    market: f.market }),
   ]
   for (const canonicalOrder of mismatches) {
     assert.equal(isMatchingCanonicalRecoverySellOrder({
