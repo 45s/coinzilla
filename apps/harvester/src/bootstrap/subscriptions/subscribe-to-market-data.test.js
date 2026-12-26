@@ -69,6 +69,14 @@ function resolveFixtureSourceIdentity({
   }
 }
 
+function createFixtureSubscriptions() {
+  return {
+    subscriptions: [],
+    bookSubscriptions: [],
+    marketPriceIntake: new Map(),
+  }
+}
+
 const createFixture = ({
   tradingEnabled = false,
   pairs = { BTCUSDT: { enabled: true,
@@ -87,9 +95,11 @@ const createFixture = ({
 } = {}) => {
   const calls = []
   const events = []
-  const subscriptions = []
-  const bookSubscriptions = []
-  const marketPriceIntake = new Map()
+  const {
+    subscriptions,
+    bookSubscriptions,
+    marketPriceIntake,
+  } = createFixtureSubscriptions()
   const broker = createBrokerFixture({
     calls,
     sourceIdentity: resolveFixtureSourceIdentity({
