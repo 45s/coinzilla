@@ -43,12 +43,19 @@ const supervisor = createAppProcessSupervisor({
 })
 
 for (const name of selected) {
-  const launchCommand = resolveAppProcessCommand({
-    platform: process.platform,
-    nodeExecutable: process.execPath,
-    packageManagerScript: process.env.npm_execpath,
-    packageManagerArguments: commands[name],
-  })
+  let launchCommand
+  try {
+    launchCommand = resolveAppProcessCommand({
+      platform: process.platform,
+      nodeExecutable: process.execPath,
+      packageManagerScript: process.env.npm_execpath,
+      packageManagerArguments: commands[name],
+    })
+  } catch (error) {
+    process.stderr.write(`Unable to resolve ${name} launch command: ${error.message}\\n`)
+    process.exitCode = 1
+    break
+  }
   const child = spawn(launchCommand.command, launchCommand.args, {
     stdio: 'inherit',
     shell: launchCommand.shell,
