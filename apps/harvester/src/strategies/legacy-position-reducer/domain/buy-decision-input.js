@@ -13,7 +13,7 @@ function assertNonNegativeDecimal({ value, field }) {
   }
 }
 
-function assertPositiveDecimal({ value, field }) {
+export function assertPositiveDecimal({ value, field }) {
   assertDecimalString({
     value,
     field,
