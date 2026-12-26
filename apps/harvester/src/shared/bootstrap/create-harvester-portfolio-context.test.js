@@ -3,6 +3,7 @@ import test from "node:test"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createHarvesterPortfolioContext, createRecoveryCycleCompletedPublisher } from "./create-harvester-portfolio-context.js"
+import { assertStrategyPortfolioCapabilities } from "./create-strategy-portfolio-capabilities-factory.js"
 import { createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
 
 function createPortfolioContextFixture({ env = {}, logger = {}, startupOverrides = {} } = {}) {
@@ -281,4 +282,27 @@ test("publishes a canonical strategy-owned recovery completion lifecycle fact", 
   assert.equal(published[0].data.keepQuantity, "1")
   assert.equal(published[0].data.minProfit, "0.01")
   assert.equal(published[0].data.realizedNetProfit, "0.02")
+})
+
+test("validates the complete strategy-owned Portfolio capability inventory", () => {
+  const requiredCapabilities = [
+    "getRecoveryLedger",
+    "updateTradingAccounting",
+    "completeRecoveryCycle",
+    "updateAggressiveTradingAccounting",
+    "getAggressiveInventoryBasisLedger",
+    "getAggressiveGridState",
+    "transitionAggressiveGridState",
+    "reconcileAggressiveGridBuyOrderTerminal",
+    "reconcileAggressiveGridSellOrderTerminal",
+  ]
+  const portfolioWorkflow = Object.fromEntries(
+    requiredCapabilities.map((capability) => [capability, () => undefined]),
+  )
+
+  assert.doesNotThrow(() => assertStrategyPortfolioCapabilities({ portfolioWorkflow }))
+  assert.throws(
+    () => assertStrategyPortfolioCapabilities({ portfolioWorkflow: {} }),
+    /Harvester Portfolio composition is missing strategy capabilities: getRecoveryLedger/,
+  )
 })
