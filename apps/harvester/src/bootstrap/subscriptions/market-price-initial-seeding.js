@@ -1,8 +1,10 @@
 import { createMarketPrice } from "../../domain/market-price.js"
-import { SystemCustomError, toResult } from "@coinzilla/utils"
+import { SystemCustomError,
+  toResult } from "@coinzilla/utils"
 import { attachMarketDataSourceIdentity } from "./market-data-source-identity.js"
 import { resolveMarketDataBroker } from "./market-data-routing.js"
-import { logMarketPriceEvaluation, recordStrategyMarketEvent } from "./market-data-health.js"
+import { logMarketPriceEvaluation,
+  recordStrategyMarketEvent } from "./market-data-health.js"
 
 const MARKET_PRICE_SEED_ERROR_CODES = Object.freeze({
   INTAKE_STATE_MISSING: "HARVESTER_MARKET_PRICE_INTAKE_STATE_MISSING",
@@ -11,7 +13,10 @@ const MARKET_PRICE_SEED_ERROR_CODES = Object.freeze({
 })
 
 class MarketPriceSeedError extends SystemCustomError {
-  constructor({ message, code, symbol, cause } = {}) {
+  constructor({ message,
+    code,
+    symbol,
+    cause } = {}) {
     super(message, {
       code,
       context: { symbol },
@@ -22,7 +27,10 @@ class MarketPriceSeedError extends SystemCustomError {
 }
 
 
-async function getInitialMarketPriceEvent({ broker, sourceIdentity, symbol, now }) {
+async function getInitialMarketPriceEvent({ broker,
+  sourceIdentity,
+  symbol,
+  now }) {
   let result
   try {
     result = await broker.getPrices({ symbol })
@@ -39,7 +47,9 @@ async function getInitialMarketPriceEvent({ broker, sourceIdentity, symbol, now 
     })
   }
   const priceEvent = attachMarketDataSourceIdentity({
-    event: { symbol: result.data.symbol, price: result.data.price, timestamp: now() },
+    event: { symbol: result.data.symbol,
+      price: result.data.price,
+      timestamp: now() },
     sourceIdentity,
   })
   const marketPrice = createMarketPrice({ priceEvent })
@@ -53,10 +63,21 @@ async function getInitialMarketPriceEvent({ broker, sourceIdentity, symbol, now 
   return priceEvent
 }
 
-async function processInitialMarketPrice({ context, reportPriceError, symbol, pairConfig, priceEvent, intakeState }) {
-  recordStrategyMarketEvent({ executionRoutes: context.executionRoutes, symbol, intakeState, now: context.now })
+async function processInitialMarketPrice({ context,
+  reportPriceError,
+  symbol,
+  pairConfig,
+  priceEvent,
+  intakeState }) {
+  recordStrategyMarketEvent({ executionRoutes: context.executionRoutes,
+    symbol,
+    intakeState,
+    now: context.now })
   const startedAt = globalThis.performance?.now?.() ?? Date.now()
-  const processed = await context.processMarketPrice({ symbol, priceEvent, pairConfig, settings: context.settings })
+  const processed = await context.processMarketPrice({ symbol,
+    priceEvent,
+    pairConfig,
+    settings: context.settings })
   const durationMs = Math.max(0, Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt))
   logMarketPriceEvaluation({
     logger: context.logger,
@@ -70,13 +91,15 @@ async function processInitialMarketPrice({ context, reportPriceError, symbol, pa
     priceFresh: true,
   })
   if (!processed.ok) {
-    reportPriceError({ symbol, errors: processed.errors })
+    reportPriceError({ symbol,
+      errors: processed.errors })
     return
   }
   intakeState.initialPriceSeeded = true
 }
 
-function reportMissingMarketIntakeState({ context, symbol }) {
+function reportMissingMarketIntakeState({ context,
+  symbol }) {
   const error = new MarketPriceSeedError({
     message: `Missing market-price intake state for enabled pair ${symbol}`,
     code: MARKET_PRICE_SEED_ERROR_CODES.INTAKE_STATE_MISSING,
@@ -93,7 +116,12 @@ function reportMissingMarketIntakeState({ context, symbol }) {
   return false
 }
 
-async function seedMarketPair({ context, reportPriceError, symbol, pairConfig, intakeState, now }) {
+async function seedMarketPair({ context,
+  reportPriceError,
+  symbol,
+  pairConfig,
+  intakeState,
+  now }) {
   if (!intakeState.marketPriceSubscriptionReady) {
     return false
   }
@@ -104,9 +132,19 @@ async function seedMarketPair({ context, reportPriceError, symbol, pairConfig, i
     return true
   }
   try {
-    const { broker, sourceIdentity } = resolveMarketDataBroker({ context, symbol })
-    const priceEvent = await getInitialMarketPriceEvent({ broker, sourceIdentity, symbol, now })
-    await processInitialMarketPrice({ context, reportPriceError, symbol, pairConfig, priceEvent, intakeState })
+    const { broker,
+      sourceIdentity } = resolveMarketDataBroker({ context,
+      symbol })
+    const priceEvent = await getInitialMarketPriceEvent({ broker,
+      sourceIdentity,
+      symbol,
+      now })
+    await processInitialMarketPrice({ context,
+      reportPriceError,
+      symbol,
+      pairConfig,
+      priceEvent,
+      intakeState })
     return true
   } catch (error) {
     context.logger.error?.({
@@ -122,8 +160,11 @@ async function seedMarketPair({ context, reportPriceError, symbol, pairConfig, i
   }
 }
 
-export async function seedMissingInitialPrices({ context, reportPriceError }) {
-  const { pairs, marketPriceIntake, now } = context
+export async function seedMissingInitialPrices({ context,
+  reportPriceError }) {
+  const { pairs,
+    marketPriceIntake,
+    now } = context
   const failedSymbols = []
   for (const [symbol, pairConfig] of Object.entries(pairs)) {
     if (!pairConfig.enabled) {
@@ -131,8 +172,14 @@ export async function seedMissingInitialPrices({ context, reportPriceError }) {
     }
     const intakeState = marketPriceIntake.get(symbol)
     const seeded = intakeState
-      ? await seedMarketPair({ context, reportPriceError, symbol, pairConfig, intakeState, now })
-      : reportMissingMarketIntakeState({ context, symbol })
+      ? await seedMarketPair({ context,
+        reportPriceError,
+        symbol,
+        pairConfig,
+        intakeState,
+        now })
+      : reportMissingMarketIntakeState({ context,
+        symbol })
     if (!seeded) {
       failedSymbols.push(symbol)
     }
