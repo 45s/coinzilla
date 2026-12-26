@@ -2962,7 +2962,8 @@
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
         "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
-        "src/bootstrap/shutdown/strategy-shutdown-participants.js"
+        "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+        "src/infrastructure/process/shutdown-step-execution.js"
       ],
       "tests": [
         {
@@ -12184,6 +12185,15 @@
     },
     {
       "path": "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/process/shutdown-step-execution.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
