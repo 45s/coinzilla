@@ -252,7 +252,10 @@ test("publishes a canonical strategy-owned recovery completion lifecycle fact", 
     eventPublisher: {
       publish(event) {
         published.push(event)
-        return { ok: true, data: { accepted: true } }
+        return {
+          ok: true,
+          data: { accepted: true },
+        }
       },
     },
   })

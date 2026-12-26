@@ -1221,9 +1221,18 @@ test("renders canonical strategy labels immediately after their log icons for th
     color: false,
   })
   const cases = [
-    { strategyId: "CG_coinGrabber", marker: "🟡 [CG]" },
-    { strategyId: "GC-aggressive", marker: "🟠 [GC-A]" },
-    { strategyId: "legacy-position-reducer", marker: "🟣 [LPR]" },
+    {
+      strategyId: "CG_coinGrabber",
+      marker: "🟡 [CG]",
+    },
+    {
+      strategyId: "GC-aggressive",
+      marker: "🟠 [GC-A]",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      marker: "🟣 [LPR]",
+    },
   ]
 
   for (const { strategyId } of cases) {

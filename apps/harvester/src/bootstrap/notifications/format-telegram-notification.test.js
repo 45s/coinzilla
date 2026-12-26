@@ -363,35 +363,59 @@ test("places the canonical strategy label immediately after each trading notific
     {
       event: {
         name: "order.submitted",
-        data: { strategyId: "CG_coinGrabber", side: "BUY", symbol: "LINKUSDT", price: "7.898", quantity: "2" },
+        data: {
+          strategyId: "CG_coinGrabber",
+          side: "BUY",
+          symbol: "LINKUSDT",
+          price: "7.898",
+          quantity: "2",
+        },
       },
       expected: "🟢 [CG] BUY LINK/USDT ORDER SUBMITTED @ 7.898 × 2",
     },
     {
       event: {
         name: "fill.received",
-        data: { strategyId: "legacy-position-reducer", side: "BUY", symbol: "ARBUSDT", fill: { price: "0.1079", quantity: "100" } },
+        data: {
+          strategyId: "legacy-position-reducer",
+          side: "BUY",
+          symbol: "ARBUSDT",
+          fill: { price: "0.1079", quantity: "100" },
+        },
       },
       expected: "✔️ [LPR] FILL RECEIVED · ARB/USDT @ 0.1079 × 100",
     },
     {
       event: {
         name: "order.failed",
-        data: { strategyId: "GC-aggressive", side: "SELL", symbol: "DOGEUSDT", message: "rejected" },
+        data: {
+          strategyId: "GC-aggressive",
+          side: "SELL",
+          symbol: "DOGEUSDT",
+          message: "rejected",
+        },
       },
       expected: "❌ [GC-A] SELL DOGE/USDT FAILED · rejected",
     },
     {
       event: {
         name: "bot.recovery_completed",
-        data: { strategyId: "CG_coinGrabber", message: "DOGEUSDT recovery completed; net profit 0.03134; retained quantity 2" },
+        data: {
+          strategyId: "CG_coinGrabber",
+          message: "DOGEUSDT recovery completed; net profit 0.03134; retained quantity 2",
+        },
       },
       expected: "💰 [CG] BOT RECOVERY COMPLETED · DOGEUSDT recovery completed; net profit 0.03134; retained quantity 2",
     },
     {
       event: {
         name: "order.submitted",
-        data: { side: "BUY", symbol: "LINKUSDT", price: "7.898", quantity: "2" },
+        data: {
+          side: "BUY",
+          symbol: "LINKUSDT",
+          price: "7.898",
+          quantity: "2",
+        },
       },
       expected: "🟢 [STRATEGY UNRESOLVED] BUY LINK/USDT ORDER SUBMITTED @ 7.898 × 2",
     },
