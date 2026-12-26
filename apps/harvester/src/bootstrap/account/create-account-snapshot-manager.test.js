@@ -1308,3 +1308,15 @@ test("exposes immutable readiness snapshots before any account audit has complet
   assert.equal(manager.hasUnownedOpenOrdersForSymbol({ symbol: "BTCUSDT" }), false)
   assert.equal(manager.hasUnownedOpenOrdersForSymbol({}), false)
 })
+
+
+test("publishes the closing open-orders audit through the paired durable lifecycle boundary", async () => {
+  const fixture = createFixture({ openOrders: [] })
+  const orders = await fixture.manager.publishClosingOpenOrdersSnapshot({
+    ownershipReconciled: true,
+  })
+  assert.deepEqual(orders, [], "The closing snapshot must return the exact broker open-order collection.")
+  assert.equal(fixture.publishedEvents.length, 1, "The closing snapshot must publish one account-wide open-orders event.")
+  assert.equal(fixture.publishedEvents[0].data.phase, "CLOSING", "The closing audit must retain its lifecycle phase.")
+  assert.equal(fixture.getFlushCount(), 1, "The closing audit must be durably flushed before shutdown advances.")
+})
