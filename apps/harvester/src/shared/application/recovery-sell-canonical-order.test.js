@@ -14,27 +14,32 @@ import {
 
 test("matches only canonical Recovery SELL identity", () => {
   const f = fixture()
-  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: f.order,
-    order: f.ownedOrder }), true)
-  for (const canonicalOrder of [
+  assert.equal(isMatchingCanonicalRecoverySellOrder({
+    canonicalOrder: f.order,
+    order: f.ownedOrder,
+  }), true, "The canonical SELL must match its original client and market identity.")
+
+  const orderWithCanonicalBrokerIdentity = {
+    ...f.ownedOrder,
+    brokerOrderId: "broker-1",
+  }
+  const mismatches = [
     {},
-    createCanonicalOrder({ clientOrderId: "other",
-      market: f.market }),
-    createCanonicalOrder({ brokerOrderId: "other",
-      market: f.market }),
-    createCanonicalOrder({ side: "BUY",
-      market: f.market }),
-    createCanonicalOrder({ status: "UNKNOWN",
-      market: f.market }),
-  ]) {
-    assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder,
-      order: f.ownedOrder }), false)
+    createCanonicalOrder({ clientOrderId: "other", market: f.market }),
+    createCanonicalOrder({ brokerOrderId: "other", market: f.market }),
+    createCanonicalOrder({ side: "BUY", market: f.market }),
+    createCanonicalOrder({ status: "UNKNOWN", market: f.market }),
+  ]
+  for (const canonicalOrder of mismatches) {
+    assert.equal(isMatchingCanonicalRecoverySellOrder({
+      canonicalOrder,
+      order: orderWithCanonicalBrokerIdentity,
+    }), false, "A wrong client, broker, side, or unresolved status must not match the owned SELL.")
   }
   assert.equal(isMatchingCanonicalRecoverySellOrder({
     canonicalOrder: f.order,
-    order: { ...f.ownedOrder,
-      brokerOrderId: "different" },
-  }), false)
+    order: { ...f.ownedOrder, brokerOrderId: "different" },
+  }), false, "A canonical broker ID that differs from the acknowledged identity must be rejected.")
 })
 
 test("looks up canonical orders by broker or client identity and handles unavailable or thrown lookup", async () => {

@@ -1,10 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Asset,
-    CanonicalOrder,
-    Market,
-    Money,
-    Quantity } from "@coinzilla/entities"
+import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
 import {
   canReconcileUnknownRecoverySell,
   fetchCanonicalRecoverySellOrder,
@@ -13,6 +9,8 @@ import {
 } from "./recovery-sell-canonical-order.js"
 import { resolveRecoverySellCancellationOrder } from "./recovery-sell-stale-order-reconciliation.js"
 import { applyRecoverySellCancellation } from "./recovery-sell-cancellation-application.js"
+import { RecoverySellCancellationError,
+  RECOVERY_SELL_CANCELLATION_ERROR_CODES } from "../domain/orders/recovery-sell-cancellation-error.js"
 
 function createOrder({ status = "OPEN",
     clientOrderId = "client-1",
@@ -66,62 +64,39 @@ function createContext({ order = createOrder(),
     publishOrderCancelled: (event) => calls.push(["cancelled", event]),
     pause: async (event) => calls.push(["pause", event]),
   }
-  return { context,
-    registry,
-    calls }
+  return { context, registry, calls }
 }
 
-test("matches only canonical SELL orders with the same client,
-    broker and market identity",
-    () => {
+test("matches only canonical SELL orders with the same client, broker and market identity", () => {
   const order = createOrder()
-  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: order,
-    order }),
-    true)
-  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: createOrder({ side: "BUY" }),
-    order }),
-    false)
-  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: createOrder({ status: "UNKNOWN" }),
-    order }),
-    false)
-  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: createOrder({ clientOrderId: "other" }),
-    order }),
-    false)
-  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: createOrder({ brokerOrderId: "other" }),
-    order }),
-    false)
-  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: null,
-    order }),
-    false)
+  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: order, order }), true)
+  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: createOrder({ side: "BUY" }), order }), false)
+  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: createOrder({ status: "UNKNOWN" }), order }), false)
+  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: createOrder({ clientOrderId: "other" }), order }), false)
+  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: createOrder({ brokerOrderId: "other" }), order }), false)
+  assert.equal(isMatchingCanonicalRecoverySellOrder({ canonicalOrder: null, order }), false)
 })
 
-test("allows UNKNOWN reconciliation only for matching strategy ownership and available capabilities",
-    () => {
+test("allows UNKNOWN reconciliation only for matching strategy ownership and available capabilities", () => {
   const order = createOrder()
   const { context } = createContext({ order })
-  assert.equal(canReconcileUnknownRecoverySell({ context,
-    order,
+  assert.equal(canReconcileUnknownRecoverySell({ context, order,
     strategyId: "legacy-position-reducer" }), true)
-  assert.equal(canReconcileUnknownRecoverySell({ context,
-    order,
+  assert.equal(canReconcileUnknownRecoverySell({ context, order,
     strategyId: "coin-grabber" }), false)
-  assert.equal(canReconcileUnknownRecoverySell({ context,
-    order,
+  assert.equal(canReconcileUnknownRecoverySell({ context, order,
     allowUnknownOrderReconciliation: () => true }), true)
-  assert.equal(canReconcileUnknownRecoverySell({ context,
-    order,
+  assert.equal(canReconcileUnknownRecoverySell({ context, order,
     allowUnknownOrderReconciliation: () => false }), false)
   assert.equal(canReconcileUnknownRecoverySell({ context,
     order: {},
     strategyId: undefined }), false)
   context.broker = {}
-  assert.equal(canReconcileUnknownRecoverySell({ context,
-    order,
+  assert.equal(canReconcileUnknownRecoverySell({ context, order,
     strategyId: "legacy-position-reducer" }), false)
 })
 
-test("looks up canonical order by broker identity first and falls back to client correlation",
-    async () => {
+test("looks up canonical order by broker identity first and falls back to client correlation", async () => {
   const order = createOrder()
   const { context } = createContext({ order })
   const identifiers = []
@@ -130,11 +105,9 @@ test("looks up canonical order by broker identity first and falls back to client
     return { ok: true,
     data: order }
   }
-  await fetchCanonicalRecoverySellOrder({ context,
-    order,
+  await fetchCanonicalRecoverySellOrder({ context, order,
     symbol: "ADAUSDT" })
-  assert.deepEqual(identifiers[0],
-    { symbol: "ADAUSDT",
+  assert.deepEqual(identifiers[0], { symbol: "ADAUSDT",
     orderId: "broker-1" })
   const pending = {
     clientOrderId: order.clientOrderId,
@@ -146,29 +119,24 @@ test("looks up canonical order by broker identity first and falls back to client
   await fetchCanonicalRecoverySellOrder({ context,
     order: pending,
     symbol: "ADAUSDT" })
-  assert.deepEqual(identifiers[1],
-    { symbol: "ADAUSDT",
+  assert.deepEqual(identifiers[1], { symbol: "ADAUSDT",
     clientOrderId: "client-1" })
 })
 
-test("returns an explicit failed lookup when broker lookup is unavailable or throws",
-    async () => {
+test("returns an explicit failed lookup when broker lookup is unavailable or throws", async () => {
   const order = createOrder()
   const { context } = createContext({ order })
   context.broker = {}
-  assert.equal((await fetchCanonicalRecoverySellOrder({ context,
-    order,
+  assert.equal((await fetchCanonicalRecoverySellOrder({ context, order,
     symbol: "ADAUSDT" })).ok, false)
   context.broker.getCanonicalOrder = async () => { throw new Error("provider unavailable") }
-  const failed = await fetchCanonicalRecoverySellOrder({ context,
-    order,
+  const failed = await fetchCanonicalRecoverySellOrder({ context, order,
     symbol: "ADAUSDT" })
   assert.equal(failed.ok, false)
   assert.match(failed.errors[0].message, /provider unavailable/)
 })
 
-test("reconciles an UNKNOWN order from authoritative canonical broker state",
-    async () => {
+test("reconciles an UNKNOWN order from authoritative canonical broker state", async () => {
   const canonicalOrder = createOrder()
   const unknownOrder = {
     clientOrderId: canonicalOrder.clientOrderId,
@@ -177,8 +145,7 @@ test("reconciles an UNKNOWN order from authoritative canonical broker state",
     side: canonicalOrder.side,
     status: "UNKNOWN",
   }
-  const { context,
-    registry } = createContext({ order: canonicalOrder,
+  const { context, registry } = createContext({ order: canonicalOrder,
     registeredOrder: unknownOrder })
   const result = await reconcileUnknownRecoverySellOrder({ context,
     order: unknownOrder,
@@ -188,26 +155,21 @@ test("reconciles an UNKNOWN order from authoritative canonical broker state",
   assert.equal(context.state.registry, registry)
 })
 
-test("fails closed when canonical UNKNOWN reconciliation cannot prove matching identity",
-    async () => {
+test("fails closed when canonical UNKNOWN reconciliation cannot prove matching identity", async () => {
   const order = createOrder()
-  const { context,
-    calls } = createContext({ order })
+  const { context, calls } = createContext({ order })
   context.broker.getCanonicalOrder = async () => ({ ok: true,
     data: createOrder({ clientOrderId: "different" }) })
-  const result = await reconcileUnknownRecoverySellOrder({ context,
-    order,
+  const result = await reconcileUnknownRecoverySellOrder({ context, order,
     symbol: "ADAUSDT" })
   assert.equal(result.ok, false)
   assert.equal(calls.some(([kind]) => kind === "failed"), true)
   assert.equal(calls.some(([kind]) => kind === "pause"), true)
 })
 
-test("accepts an acknowledged cancellation only after terminal fill reconciliation",
-    async () => {
+test("accepts an acknowledged cancellation only after terminal fill reconciliation", async () => {
   const canceledOrder = createOrder({ status: "CANCELED" })
-  const { context,
-    calls } = createContext({ order: canceledOrder })
+  const { context, calls } = createContext({ order: canceledOrder })
   const result = await applyRecoverySellCancellation({
     context,
     order: canceledOrder,
@@ -220,11 +182,9 @@ test("accepts an acknowledged cancellation only after terminal fill reconciliati
   assert.equal(calls.some(([kind]) => kind === "cancelled"), true)
 })
 
-test("rejects an acknowledged cancellation that has not reached a terminal state",
-    async () => {
+test("rejects an acknowledged cancellation that has not reached a terminal state", async () => {
   const openOrder = createOrder()
-  const { context,
-    calls } = createContext({ order: openOrder })
+  const { context, calls } = createContext({ order: openOrder })
   const result = await applyRecoverySellCancellation({
     context,
     order: openOrder,
@@ -236,8 +196,7 @@ test("rejects an acknowledged cancellation that has not reached a terminal state
   assert.equal(calls.some(([kind]) => kind === "pause"), true)
 })
 
-test("uses the latest registered terminal order when a cancellation response is stale",
-    async () => {
+test("uses the latest registered terminal order when a cancellation response is stale", async () => {
   const canceledOrder = createOrder({ status: "CANCELED" })
   const { context } = createContext({
     order: canceledOrder,

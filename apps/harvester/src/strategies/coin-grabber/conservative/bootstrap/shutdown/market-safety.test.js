@@ -1,15 +1,18 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { ConservativeStrategyError,
-  CONSERVATIVE_STRATEGY_ERROR_CODES } from "../../domain/strategy-error.js"
-import { createMarketSafetyError,
-  secureMarket } from "./market-safety.js"
+import {
+  ConservativeStrategyError,
+  CONSERVATIVE_STRATEGY_ERROR_CODES,
+} from "../../domain/strategy-error.js"
+import { createMarketSafetyError, secureMarket } from "./market-safety.js"
 
 function diagnostics() {
   const value = new Map()
   value.startedAt = new Map()
   value.shutdownCorrelationId = "shutdown-1"
-  value.logger = { debug() {} }
+  value.logger = {
+    debug() {},
+  }
   return value
 }
 
@@ -18,15 +21,27 @@ function engine(overrides = {}) {
     reconcileOwnedOrders: async () => ({ ok: true }),
     cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
     reconcileRecoverySellsForShutdown: async () => ({ ok: true }),
-    auditShutdownRecoverySellCoverage: async () => ({ ok: true,
-      data: { covered: true,
-      findings: [] } }),
+    auditShutdownRecoverySellCoverage: async () => ({
+      ok: true,
+      data: {
+        covered: true,
+        findings: [],
+      },
+    }),
     getOrders: () => [],
     getOrderOwnership: () => undefined,
-    auditShutdownSafety: async ({ externalBlockers }) => ({ ok: true,
-      data: { revision: 1,
-      markets: [{ symbol: "BTCUSDT",
-      blockers: externalBlockers }] } }),
+    auditShutdownSafety: async ({ externalBlockers }) => ({
+      ok: true,
+      data: {
+        revision: 1,
+        markets: [
+          {
+            symbol: "BTCUSDT",
+            blockers: externalBlockers,
+          },
+        ],
+      },
+    }),
     ...overrides,
   }
 }
@@ -34,13 +49,19 @@ function engine(overrides = {}) {
 function dependencies(overrides = {}) {
   return {
     engine: engine(),
-    eventPublisher: { flush: async () => ({ ok: true,
-      durable: true }) },
+    eventPublisher: {
+      flush: async () => ({
+        ok: true,
+        durable: true,
+      }),
+    },
     drainUserDataEvents: async () => ({ ok: true }),
     getShutdownBlockers: () => [],
-    logger: { info() {},
+    logger: {
+      info() {},
       error() {},
-      debug() {} },
+      debug() {},
+    },
     symbol: "BTCUSDT",
     initialDrainBlockers: [],
     stageDiagnostics: diagnostics(),
@@ -48,80 +69,139 @@ function dependencies(overrides = {}) {
   }
 }
 
-test("uses the Conservative typed error for unproven market shutdown safety", () => {
-  const error = createMarketSafetyError({ symbol: "BTCUSDT",
-    blockers: ["OPEN_ORDER_UNKNOWN"] })
-  assert.ok(error instanceof ConservativeStrategyError)
-  assert.equal(error.code, CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_UNPROVEN)
-  assert.deepEqual(error.context, {
+function snapshot(revision, blockers) {
+  return {
+    revision,
+    markets: [
+      {
+        symbol: "BTCUSDT",
+        blockers,
+      },
+    ],
+  }
+}
+
+test("uses the Conservative typed error and preserves structured blockers", () => {
+  const error = createMarketSafetyError({
     symbol: "BTCUSDT",
     blockers: ["OPEN_ORDER_UNKNOWN"],
   })
+  assert.ok(error instanceof ConservativeStrategyError,
+    "An unproven Conservative shutdown must use its owning typed error.")
+  assert.equal(error.code, CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_UNPROVEN,
+    "The shutdown-safety error must expose its stable failure code.")
+  assert.deepEqual(error.context, {
+    symbol: "BTCUSDT",
+    blockers: ["OPEN_ORDER_UNKNOWN"],
+  }, "The typed error must preserve the affected market and blocker list.")
 })
 
-test("secures a market only after order, recovery, coverage, Journal and safety evidence succeed", async () => {
+test("secures a market only after every shutdown safety stage succeeds", async () => {
   const result = await secureMarket(dependencies())
-  assert.deepEqual(result, { ok: true,
-    blockers: [] })
+  assert.deepEqual(result, {
+    ok: true,
+    blockers: [],
+  }, "A market is secured only after reconciliation, durable Journal flush and safety audit succeed.")
 })
 
 test("keeps the market blocked when safety evidence is absent or contains blockers", async () => {
-  const missing = await secureMarket(dependencies({ engine: engine({ auditShutdownSafety: async () => ({ ok: true,
-    data: { revision: 2,
-    markets: [] } }) }) }))
-  assert.deepEqual(missing, { ok: false,
-    blockers: ["MARKET_SAFETY_MARKER_MISSING"] })
-  const blocked = await secureMarket(dependencies({ engine: engine({ auditShutdownSafety: async () => ({ ok: true,
-    data: { revision: 3,
-    markets: [{ symbol: "BTCUSDT",
-    blockers: ["OPEN_ORDER_UNKNOWN"] }] } }) }) }))
-  assert.deepEqual(blocked, { ok: false,
-    blockers: ["OPEN_ORDER_UNKNOWN"] })
+  const missing = await secureMarket(dependencies({
+    engine: engine({
+      auditShutdownSafety: async () => ({
+        ok: true,
+        data: {
+          revision: 2,
+          markets: [],
+        },
+      }),
+    }),
+  }))
+  assert.deepEqual(missing, {
+    ok: false,
+    blockers: ["MARKET_SAFETY_MARKER_MISSING"],
+  }, "Missing market safety evidence must keep the market blocked.")
+
+  const blocked = await secureMarket(dependencies({
+    engine: engine({
+      auditShutdownSafety: async () => ({
+        ok: true,
+        data: snapshot(3, ["OPEN_ORDER_UNKNOWN"]),
+      }),
+    }),
+  }))
+  assert.deepEqual(blocked, {
+    ok: false,
+    blockers: ["OPEN_ORDER_UNKNOWN"],
+  }, "An explicit safety blocker must prevent shutdown completion.")
 })
 
-test("records audit failures and converts thrown external blocker inspection into safety evidence", async () => {
-  const errors = []
-  const failed = await secureMarket(dependencies({
-    logger: { error: (entry) => errors.push(entry),
+test("converts a failed safety audit to a typed error while retaining its cause", async () => {
+  const cause = new Error("audit failed")
+  const logged = []
+  const result = await secureMarket(dependencies({
+    logger: {
+      error: (entry) => logged.push(entry),
       debug() {},
-      info() {} },
-    engine: engine({ auditShutdownSafety: async () => ({ ok: false,
-      errors: [new Error("audit failed")] }) }),
+      info() {},
+    },
+    engine: engine({
+      auditShutdownSafety: async () => ({
+        ok: false,
+        errors: [cause],
+      }),
+    }),
   }))
-  assert.equal(failed.ok, false)
-  assert.equal(errors.length, 1)
-  const external = await secureMarket(dependencies({
-    getShutdownBlockers: () => { throw new Error("blocker inspection failed") },
-    engine: engine({ auditShutdownSafety: async ({ externalBlockers }) => ({ ok: true,
-      data: { revision: 4,
-      markets: [{ symbol: "BTCUSDT",
-      blockers: externalBlockers }] } }) }),
-  }))
-  assert.equal(external.ok, false)
-  assert.match(external.blockers[0], /SHUTDOWN_BLOCKER_INSPECTION/)
+  assert.equal(result.ok, false,
+    "A failed safety audit must not mark the market as safe.")
+  assert.ok(logged[0].error instanceof ConservativeStrategyError,
+    "A Conservative audit failure must be represented by its domain error.")
+  assert.equal(logged[0].error.code, CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_AUDIT_FAILED,
+    "The audit failure must have a stable Conservative-specific code.")
+  assert.equal(logged[0].error.cause, cause,
+    "The typed audit failure must retain the original audit cause.")
 })
 
+test("turns thrown external blocker inspection into fail-closed safety evidence", async () => {
+  const result = await secureMarket(dependencies({
+    getShutdownBlockers: () => {
+      throw new Error("blocker inspection failed")
+    },
+    engine: engine({
+      auditShutdownSafety: async ({ externalBlockers }) => ({
+        ok: true,
+        data: snapshot(4, externalBlockers),
+      }),
+    }),
+  }))
+  assert.equal(result.ok, false,
+    "A failure to inspect external blockers must never allow market shutdown.")
+  assert.match(result.blockers[0], /SHUTDOWN_BLOCKER_INSPECTION/,
+    "The blocker must identify the failed external safety inspection.")
+})
 
-test("passes scalar external blockers through the existing safety audit", async () => {
+test("normalizes scalar external blockers before the safety audit", async () => {
   let observedBlockers
   const result = await secureMarket(dependencies({
     getShutdownBlockers: () => "ACCOUNT_SAFETY_HALT",
     engine: engine({
       auditShutdownSafety: async ({ externalBlockers }) => {
         observedBlockers = externalBlockers
-        return { ok: true,
-          data: { revision: 5,
-          markets: [{ symbol: "BTCUSDT",
-          blockers: externalBlockers }] } }
+        return {
+          ok: true,
+          data: snapshot(5, externalBlockers),
+        }
       },
     }),
   }))
-  assert.deepEqual(observedBlockers, ["ACCOUNT_SAFETY_HALT"])
-  assert.deepEqual(result, { ok: false,
-    blockers: ["ACCOUNT_SAFETY_HALT"] })
+  assert.deepEqual(observedBlockers, ["ACCOUNT_SAFETY_HALT"],
+    "A scalar blocker must be normalized to the audit's blocker-array contract.")
+  assert.deepEqual(result, {
+    ok: false,
+    blockers: ["ACCOUNT_SAFETY_HALT"],
+  }, "The normalized account blocker must remain a shutdown blocker.")
 })
 
-test("aborts before the safety audit when shutdown is already canceled", async () => {
+test("does not request a safety audit after shutdown has already been canceled", async () => {
   const controller = new AbortController()
   controller.abort(new Error("shutdown deadline elapsed"))
   let safetyAuditCalls = 0
@@ -131,23 +211,25 @@ test("aborts before the safety audit when shutdown is already canceled", async (
       engine: engine({
         auditShutdownSafety: async () => {
           safetyAuditCalls += 1
-          return { ok: true,
-            data: { revision: 6,
-            markets: [{ symbol: "BTCUSDT",
-            blockers: [] }] } }
+          return {
+            ok: true,
+            data: snapshot(6, []),
+          }
         },
       }),
     })),
     /shutdown deadline elapsed/,
+    "A canceled shutdown must propagate its cancellation reason.",
   )
   assert.equal(safetyAuditCalls, 0,
     "A canceled shutdown must not request a new safety marker after its deadline.")
 })
 
-
 test("contains diagnostic sink failures without changing market safety", async () => {
   const logger = {
-    debug() { throw new Error("diagnostic sink unavailable") },
+    debug() {
+      throw new Error("diagnostic sink unavailable")
+    },
     error() {},
     info() {},
   }
@@ -160,27 +242,23 @@ test("contains diagnostic sink failures without changing market safety", async (
       }),
     }),
   }))
-  assert.equal(auditFailure.ok, false)
+  assert.equal(auditFailure.ok, false,
+    "A diagnostic sink failure must not turn an audit failure into a successful shutdown.")
 
   const blocked = await secureMarket(dependencies({
     logger,
     engine: engine({
       auditShutdownSafety: async () => ({
         ok: true,
-        data: {
-          revision: 7,
-          markets: [{
-            symbol: "BTCUSDT",
-            blockers: ["OPEN_ORDER_UNKNOWN"],
-          }],
-        },
+        data: snapshot(7, ["OPEN_ORDER_UNKNOWN"]),
       }),
     }),
   }))
-  assert.equal(blocked.ok, false)
+  assert.equal(blocked.ok, false,
+    "A diagnostic sink failure must not hide an explicit market blocker.")
 })
 
-test("records aborts at the market-safety boundary", async () => {
+test("records an abort at the market-safety boundary", async () => {
   const abortError = new Error("safety assessment aborted")
   const signal = {
     aborted: false,
@@ -197,9 +275,13 @@ test("records aborts at the market-safety boundary", async () => {
     },
   }
   await assert.rejects(
-    secureMarket(dependencies({ signal,
-      stageDiagnostics })),
+    secureMarket(dependencies({
+      signal,
+      stageDiagnostics,
+    })),
     abortError,
+    "An abort between Journal flush and safety assessment must propagate unchanged.",
   )
-  assert.equal(stageDiagnostics.get("BTCUSDT").operationStatus, "ABORTED")
+  assert.equal(stageDiagnostics.get("BTCUSDT").operationStatus, "ABORTED",
+    "The market-safety stage must record the cancellation as ABORTED.")
 })

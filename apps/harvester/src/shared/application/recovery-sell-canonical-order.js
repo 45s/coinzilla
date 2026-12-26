@@ -70,8 +70,18 @@ export async function fetchCanonicalRecoverySellOrder({ context,
       symbol,
       ...identifier,
     })
-  } catch (error) {
-    return toResult({ error })
+  } catch (cause) {
+    return toResult({
+      error: new RecoverySellCancellationError({
+        message: `Authoritative Recovery SELL lookup failed for ${symbol}: ${cause.message}`,
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "getCanonicalOrder",
+        cause,
+      }),
+    })
   }
 }
 
@@ -89,7 +99,7 @@ export function isMatchingCanonicalRecoverySellOrder({ canonicalOrder,
     canonicalOrder.status !== "UNKNOWN"
 }
 
-function attachCanonicalRecoverySellBrokerIdentity({ context,
+async function attachCanonicalRecoverySellBrokerIdentity({ context,
   order,
   canonicalOrder,
   symbol,
@@ -134,7 +144,7 @@ function attachCanonicalRecoverySellBrokerIdentity({ context,
   return undefined
 }
 
-function ensureCanonicalRecoverySellRegistry({ context,
+async function ensureCanonicalRecoverySellRegistry({ context,
   order,
   canonicalOrder,
   symbol } = {}) {
@@ -159,7 +169,7 @@ function ensureCanonicalRecoverySellRegistry({ context,
     })
   }
   if (!registeredOrder.brokerOrderId && canonicalOrder.brokerOrderId) {
-    const attachmentResult = attachCanonicalRecoverySellBrokerIdentity({
+    const attachmentResult = await attachCanonicalRecoverySellBrokerIdentity({
       context,
       order,
       canonicalOrder,
@@ -182,7 +192,7 @@ function resolveAppliedCanonicalRecoverySellOrder({ context,
   canonicalOrder,
   symbol,
   update }) {
-  if (update?.unknown === true) {
+  if (update?.unknown === true || (update?.stale !== true && !update?.registry)) {
     return rejectUnknownRecoverySellOrder({
       context,
       order,
@@ -227,11 +237,11 @@ function resolveAppliedCanonicalRecoverySellOrder({ context,
   })
 }
 
-export function applyCanonicalRecoverySellOrder({ context,
+export async function applyCanonicalRecoverySellOrder({ context,
   order,
   canonicalOrder,
   symbol } = {}) {
-  const registryResult = ensureCanonicalRecoverySellRegistry({
+  const registryResult = await ensureCanonicalRecoverySellRegistry({
     context,
     order,
     canonicalOrder,
@@ -246,12 +256,20 @@ export function applyCanonicalRecoverySellOrder({ context,
     update = registry.applyUpdate({
       order: canonicalOrder,
     })
-  } catch (error) {
+  } catch (cause) {
     return rejectUnknownRecoverySellOrder({
       context,
       order,
       symbol,
-      error,
+      error: new RecoverySellCancellationError({
+        message: `Canonical Recovery SELL registry update failed: ${cause.message}`,
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UPDATE_FAILED,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "applyCanonicalRecoverySellOrder",
+        cause,
+      }),
     })
   }
   return resolveAppliedCanonicalRecoverySellOrder({
