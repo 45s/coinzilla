@@ -605,6 +605,12 @@ test("Harvester production file-size policy does not leak into other workspaces 
     source,
     fileName: "apps/harvester/src/oversized-fixture.test.js",
   });
-  assert.equal(hasRule({ messages: unrelatedMessages, ruleId: "max-lines" }), false);
-  assert.equal(hasRule({ messages: testMessages, ruleId: "max-lines" }), false);
+  assert.equal(hasRule({
+    messages: unrelatedMessages,
+    ruleId: "max-lines",
+  }), false);
+  assert.equal(hasRule({
+    messages: testMessages,
+    ruleId: "max-lines",
+  }), false);
 });

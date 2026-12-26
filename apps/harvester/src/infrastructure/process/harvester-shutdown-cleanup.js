@@ -8,11 +8,11 @@ import {
   summarizeShutdownError,
 } from "./shutdown-step-execution.js"
 
-const DEFAULT_SHUTDOWN_CLEANUP_TIMEOUT_MS = 5_000
+export const DEFAULT_SHUTDOWN_CLEANUP_TIMEOUT_MS = 5_000
 
-const DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS = 30_000
+export const DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS = 30_000
 
-const logSystem = ({ logger,
+export const logSystem = ({ logger,
   message } = {}) => {
   const record = { message }
   if (typeof logger?.system === "function") {

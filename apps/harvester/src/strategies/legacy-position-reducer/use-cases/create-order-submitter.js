@@ -11,6 +11,7 @@ import {
   createUnresolvedSubmissionCallback,
 } from "./submission-reservation.js"
 import { createLegacyPositionReducerSubmissionHandler } from "./submission-execution.js"
+import { createLegacyPositionReducerSubmissionRejectionHandler } from "./create-submission-rejection-handler.js"
 import { createLegacyPositionReducerBrokerExecutionDiagnostic } from "./create-broker-execution-diagnostic.js"
 
 function validateSubmitterOptions({

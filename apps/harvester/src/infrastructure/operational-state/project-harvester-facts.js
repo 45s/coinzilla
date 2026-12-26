@@ -3,7 +3,6 @@
  * This module owns fact semantics; synthetic journal formatting is separate.
  */
 import { createOperationalStateIntegrityError } from "./operational-state-integrity-error.js"
-import { EVENT, mapFact } from "./map-operational-state-fact.js"
 
 function requireRecord({ record,
   index }) {
