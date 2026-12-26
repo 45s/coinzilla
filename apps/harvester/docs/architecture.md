@@ -52,6 +52,7 @@ The short strategy labels are presentation metadata, not strategy identities. Th
 Historical Recovery Seller IDs are normalized to canonical LPR only at the existing identity boundary; the display label never replaces or mutates the persisted `strategyId`.
 
 Ownership must come from the actual order/cycle:
+
 - Submission and cancellation notifications use the `ownership.strategyId` carried by the acknowledged order lifecycle fact.
 - Applied-fill and execution-accounting-failure facts carry the ownership resolved from the OrderRegistry for that exact broker/client order identity. The Journal recovery projector validates this provenance against the registered order.
 - Recovery completion is emitted by the Conservative recovery-cycle use case through an injected `onRecoveryCycleCompleted` output port, after the durable completion fact and Portfolio/RecoveryLedger reset. Bootstrap maps the canonical Conservative owner into `RECOVERY_CYCLE_COMPLETED`; notification publication failure is diagnostic-only and cannot undo the completed cycle.
