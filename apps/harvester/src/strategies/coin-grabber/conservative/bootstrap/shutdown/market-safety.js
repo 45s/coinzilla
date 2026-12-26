@@ -42,7 +42,8 @@ export function createMarketSafetyError({ symbol,
     code: CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_UNPROVEN,
     context: {
       symbol,
-      blockers: resolvedBlockers,
+      blockers: resolvedBlockers.join("|"),
+      blockerCount: resolvedBlockers.length,
     },
   })
 }
