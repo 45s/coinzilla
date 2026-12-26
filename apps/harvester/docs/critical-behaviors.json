@@ -3615,15 +3615,15 @@
         "src/shared/application/restore-harvester-journal-state.js",
         "src/use-cases/audit-recovered-account-state.js",
         "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.js",
-        "src/infrastructure/journal/projection/projection-primitives.js",
-        "src/infrastructure/journal/projection/event-contracts.js",
-        "src/infrastructure/journal/projection/session-lifecycle.js",
-        "src/infrastructure/journal/projection/account-snapshot-events.js",
-        "src/infrastructure/journal/projection/open-order-snapshot-events.js",
-        "src/infrastructure/journal/projection/order-lifecycle-events.js",
-        "src/infrastructure/journal/projection/fill-events.js",
-        "src/infrastructure/journal/projection/recovery-cycle-events.js",
-        "src/infrastructure/journal/projection/strategy-safety-events.js",
+        "src/application/journal-projection/projection/projection-primitives.js",
+        "src/application/journal-projection/projection/event-contracts.js",
+        "src/application/journal-projection/projection/session-lifecycle.js",
+        "src/application/journal-projection/projection/account-snapshot-events.js",
+        "src/application/journal-projection/projection/open-order-snapshot-events.js",
+        "src/application/journal-projection/projection/order-lifecycle-events.js",
+        "src/application/journal-projection/projection/fill-events.js",
+        "src/application/journal-projection/projection/recovery-cycle-events.js",
+        "src/application/journal-projection/projection/strategy-safety-events.js",
         "src/application/journal-projection/project-harvester-journal-recovery.js"
       ],
       "integrationRequired": true,
@@ -11846,7 +11846,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/projection-primitives.js",
+      "path": "src/application/journal-projection/projection/projection-primitives.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11855,7 +11855,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/event-contracts.js",
+      "path": "src/application/journal-projection/projection/event-contracts.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11864,7 +11864,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/session-lifecycle.js",
+      "path": "src/application/journal-projection/projection/session-lifecycle.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11873,7 +11873,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/account-snapshot-events.js",
+      "path": "src/application/journal-projection/projection/account-snapshot-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11882,7 +11882,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/open-order-snapshot-events.js",
+      "path": "src/application/journal-projection/projection/open-order-snapshot-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11891,7 +11891,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/order-lifecycle-events.js",
+      "path": "src/application/journal-projection/projection/order-lifecycle-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11900,7 +11900,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/fill-events.js",
+      "path": "src/application/journal-projection/projection/fill-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11909,7 +11909,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/recovery-cycle-events.js",
+      "path": "src/application/journal-projection/projection/recovery-cycle-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11918,7 +11918,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/projection/strategy-safety-events.js",
+      "path": "src/application/journal-projection/projection/strategy-safety-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
