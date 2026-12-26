@@ -1,8 +1,8 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { awaitWithShutdownSignal, throwIfShutdownAborted, updateStageDiagnostics, runStage } from "./stage-execution.js"
-import { drainUserData } from "./user-data-drain.js"
-import { CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS, MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL } from "./shutdown-limits.js"
-import { createMarketSafetyError, secureMarket } from "./market-safety.js"
+import { awaitWithShutdownSignal, throwIfShutdownAborted, updateStageDiagnostics, runStage } from "./shutdown/stage-execution.js"
+import { drainUserData } from "./shutdown/user-data-drain.js"
+import { CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS, MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL } from "./shutdown/shutdown-limits.js"
+import { createMarketSafetyError, secureMarket } from "./shutdown/market-safety.js"
 
 
 export function createMarketFailure({ symbol,
