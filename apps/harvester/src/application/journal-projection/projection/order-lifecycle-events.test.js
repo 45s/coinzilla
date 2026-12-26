@@ -95,10 +95,12 @@ test("records definite and ambiguous submission failures and rejects unsupported
     name: "order.submission_failed",
     state: unknown })
   assert.equal(unknown.ordersByClientId.get("client-1").requiresExchangeReconciliation, true)
+  const invalid = state()
+  request(invalid)
   assert.throws(() => handleSubmissionFailedEvent({ data: { ...intent(),
     outcome: "OTHER" },
     name: "order.submission_failed",
-    state: state() }), /Invalid order submission outcome/)
+    state: invalid }), /Invalid order submission outcome/)
 })
 
 test("records cancellation intent, confirmation and unconfirmed outcomes", () => {
