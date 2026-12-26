@@ -78,3 +78,13 @@ test("rejects mismatched ticker symbols and preserves process-market failures", 
   assert.equal(rejected.intake.initialPriceSeeded, undefined)
   assert.equal(reports.length, 1)
 })
+
+
+test("uses a typed error when strict startup cannot find enabled-market intake state", async () => {
+  const { context } = fixture({ marketPriceIntake: new Map(), allowPartialMarketData: false })
+  await assert.rejects(
+    seedMissingInitialPrices({ context, reportPriceError() {} }),
+    (error) => error.name === "MarketPriceSeedError" &&
+      error.code === "HARVESTER_MARKET_PRICE_INTAKE_STATE_MISSING",
+  )
+})

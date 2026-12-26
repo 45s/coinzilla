@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { SystemCustomError } from "@coinzilla/utils"
+import { createStrategyShutdownError, createParticipantResultError } from "./strategy-shutdown-participant-errors.js"
 
 import {
   createStrategyBlocker,
@@ -82,4 +84,31 @@ test("classifies ordinary participant failures as failed", () => {
   assert.equal(blocker.status, "FAILED")
   assert.equal(blocker.strategyId, "UNKNOWN_STRATEGY")
   assert.deepEqual(blocker.markets, [])
+})
+
+
+test("uses typed shutdown errors with bounded scalar diagnostics and preserved causes", () => {
+  const strategyBlockers = [{ strategyId: "coin-grabber-conservative" }]
+  const aggregate = createStrategyShutdownError({
+    message: "strategy shutdown incomplete",
+    code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+    strategyBlockers,
+    pendingOperations: [],
+    shutdownRequestedAt: 100,
+    now: () => 125,
+  })
+  assert.ok(aggregate instanceof SystemCustomError)
+  assert.equal(aggregate.name, "StrategyShutdownError")
+  assert.equal(aggregate.context.strategyBlockerCount, 1)
+  assert.equal(aggregate.shutdownDiagnostics.elapsedMs, 25)
+  assert.equal(aggregate.strategyBlockers, strategyBlockers)
+
+  const cause = new Error("participant failure")
+  const participantError = createParticipantResultError({
+    participant: { strategyId: "coin-grabber-conservative" },
+    result: { errors: [cause] },
+  })
+  assert.ok(participantError instanceof SystemCustomError)
+  assert.equal(participantError.cause, cause)
+  assert.equal(participantError.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
 })
