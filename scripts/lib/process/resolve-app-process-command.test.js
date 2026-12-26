@@ -123,7 +123,7 @@ test("pnpm script exposes a direct executable path for Windows root launches", {
   )
   assert.match(
     process.env.npm_execpath,
-    /\\.(?:cjs|mjs|js|exe)$/i,
+    /\.(?:cjs|mjs|js|exe)$/i,
     "npm_execpath must identify a directly executable pnpm binary or JavaScript CLI rather than a Windows batch wrapper.",
   )
   assert.doesNotMatch(
