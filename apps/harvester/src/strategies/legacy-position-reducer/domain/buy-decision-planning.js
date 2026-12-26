@@ -7,7 +7,7 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { calculateInitialBuyPrice } from "../../../shared/domain/initial-buy-price.js"
-import { validateBuyDecisionInput } from "./buy-decision-input.js"
+import { assertPositiveDecimal, validateBuyDecisionInput } from "./buy-decision-input.js"
 import { createStopResult } from "./buy-decision-cycle.js"
 import {
   applyLegacyPositionReducerLifecycleTransition,
