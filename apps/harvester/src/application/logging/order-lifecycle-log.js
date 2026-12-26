@@ -25,19 +25,33 @@ function getLifecycleDetail({ order, status, executedQuantity, remainingQuantity
   return undefined
 }
 
-export function createOrderLifecycleLogData({
-  order,
-  ownership,
-  status,
-  detail,
-} = {}) {
+function validateOrderLifecycleLogInput({ order, status } = {}) {
   if (!order || typeof order !== "object") {
     throw new TypeError("Order lifecycle logging requires a canonical order")
   }
   if (typeof status !== "string" || !status.trim()) {
     throw new TypeError("Order lifecycle logging requires a lifecycle status")
   }
+}
 
+function getStrategyOwnershipLogFields({ ownership } = {}) {
+  return {
+    strategyId: ownership?.strategyId ?? null,
+    strategyOwnershipStatus: ownership?.strategyId ? "RESOLVED" : "UNRESOLVED",
+  }
+}
+
+function getLifecycleDetailFields({ lifecycleDetail } = {}) {
+  return lifecycleDetail ? { detail: lifecycleDetail } : {}
+}
+
+export function createOrderLifecycleLogData({
+  order,
+  ownership,
+  status,
+  detail,
+} = {}) {
+  validateOrderLifecycleLogInput({ order, status })
   const quantity = order.originalQuantity?.amount ?? "0"
   const executedQuantity = order.executedQuantity?.amount ?? "0"
   const remainingQuantity = subtractDecimal({
@@ -55,8 +69,7 @@ export function createOrderLifecycleLogData({
   return Object.freeze({
     message: "Order lifecycle",
     orderLifecycle: true,
-    strategyId: ownership?.strategyId ?? null,
-    strategyOwnershipStatus: ownership?.strategyId ? "RESOLVED" : "UNRESOLVED",
+    ...getStrategyOwnershipLogFields({ ownership }),
     lifecycleStatus: status,
     orderStatus: order.status,
     brokerOrderId: order.brokerOrderId,
@@ -67,30 +80,24 @@ export function createOrderLifecycleLogData({
     executedQuantity,
     remainingQuantity,
     price: order.limitPrice?.amount,
-    ...(lifecycleDetail ? { detail: lifecycleDetail } : {}),
+    ...getLifecycleDetailFields({ lifecycleDetail }),
   })
 }
 
-export function getOrderLifecycleStatus({ order, previousOrder } = {}) {
-  if (!order || typeof order.status !== "string") {
-    return undefined
-  }
+function hasOrderLifecycleChanged({ order, previousOrder } = {}) {
+  const previousExecuted = previousOrder.executedQuantity?.amount ?? "0"
+  const currentExecuted = order.executedQuantity?.amount ?? "0"
+  const executedChanged = compareDecimal({
+    left: previousExecuted,
+    right: currentExecuted,
+  }) !== 0
+  const statusChanged = previousOrder.status !== order.status
+  const brokerOrderIdChanged = previousOrder.brokerOrderId !== order.brokerOrderId
+  return statusChanged || executedChanged || brokerOrderIdChanged
+}
 
-  if (previousOrder) {
-    const previousExecuted = previousOrder.executedQuantity?.amount ?? "0"
-    const currentExecuted = order.executedQuantity?.amount ?? "0"
-    const executedChanged = compareDecimal({
-      left: previousExecuted,
-      right: currentExecuted,
-    }) !== 0
-    const statusChanged = previousOrder.status !== order.status
-    const brokerOrderIdChanged = previousOrder.brokerOrderId !== order.brokerOrderId
-    if (!statusChanged && !executedChanged && !brokerOrderIdChanged) {
-      return undefined
-    }
-  }
-
-  switch (order.status) {
+function mapOrderStatusToLifecycleStatus(status) {
+  switch (status) {
     case "OPEN":
       return "ACCEPTED"
     case "PARTIALLY_FILLED":
@@ -108,6 +115,16 @@ export function getOrderLifecycleStatus({ order, previousOrder } = {}) {
     default:
       return undefined
   }
+}
+
+export function getOrderLifecycleStatus({ order, previousOrder } = {}) {
+  if (!order || typeof order.status !== "string") {
+    return undefined
+  }
+  if (previousOrder && !hasOrderLifecycleChanged({ order, previousOrder })) {
+    return undefined
+  }
+  return mapOrderStatusToLifecycleStatus(order.status)
 }
 
 export function logOrderLifecycle({

@@ -1,3 +1,12 @@
+function isRecoveryCyclePublicationFailure(record) {
+  if (record.code !== "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED") {
+    return false
+  }
+  return record.errors?.some((error) =>
+    error.message === "notification transport unavailable",
+  ) === true
+}
+
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import assert from "node:assert/strict"
 import test from "node:test"
@@ -356,10 +365,7 @@ test("keeps a completed recovery cycle successful when notification publication 
   assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).spent.amount, "0")
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0")
   assert.ok(
-    loggerCalls.some((record) =>
-      record.code === "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED" &&
-      record.errors?.some(({ message }) => message === "notification transport unavailable"),
-    ),
+    loggerCalls.some(isRecoveryCyclePublicationFailure),
     "A failed completion notification must be visible as a bounded diagnostic.",
   )
 })
