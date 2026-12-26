@@ -1820,7 +1820,11 @@
       "sourceModules": [
         "src/bootstrap/start-harvester.js",
         "src/use-cases/create-user-data-event-transition.js",
-        "src/infrastructure/brokers/binance-broker-adapter.js"
+        "src/infrastructure/brokers/binance-broker-adapter.js",
+        "src/bootstrap/user-data/create-exchange-account-monitor-observer.js",
+        "src/bootstrap/user-data/create-user-data-observation-handler.js",
+        "src/bootstrap/user-data/create-user-data-recovery-handler.js",
+        "src/bootstrap/user-data/create-user-data-status-handler.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1848,6 +1852,21 @@
           "path": "src/bootstrap/user-data/create-user-data-recovery-handler.test.js",
           "name": "does not drain queued user-data events after recovery is superseded during the open-orders audit",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/user-data/create-exchange-account-monitor-observer.test.js",
+          "name": "notifies registered dashboard listeners after the existing user-data observer",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/user-data/create-exchange-account-monitor-observer.test.js",
+          "name": "contains dashboard listener failures without rejecting the user-data observer",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/user-data/create-user-data-observation-handler.test.js",
+          "name": "records only non-authoritative observation metadata without touching execution state",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -1883,7 +1902,9 @@
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
-        "src/infrastructure/operational-state/operational-state-integrity-error.js"
+        "src/infrastructure/operational-state/operational-state-integrity-error.js",
+        "src/use-cases/record-configuration-baseline.js",
+        "src/use-cases/record-process-started.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2066,6 +2087,16 @@
           "path": "src/infrastructure/operational-state/operational-state-integrity-error.test.js",
           "name": "creates cause-free integrity errors and validates their diagnostic contract",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/record-process-boundaries.test.js",
+          "name": "records a deterministic non-secret configuration fingerprint and market set",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/record-process-boundaries.test.js",
+          "name": "rejects malformed process-boundary and configuration-baseline facts",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -2084,7 +2115,8 @@
         "src/domain/orders/allocate-order-commitments.js",
         "src/bootstrap/start-harvester.js",
         "src/shared/bootstrap/create-harvester-trading-engine.js",
-        "src/use-cases/strategy-account-balance-context.js"
+        "src/use-cases/strategy-account-balance-context.js",
+        "src/use-cases/strategy-order-commitments.js"
       ],
       "invariants": [
         "Allocate pair actions against shared account-level free quote/base after existing commitments, applying only snapshot-relative commitment changes.",
@@ -2131,7 +2163,9 @@
       "sourceModules": [
         "src/shared/bootstrap/create-harvester-trading-engine.js",
         "src/use-cases/submission-failure-handling.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.js",
+        "src/use-cases/create-market-metadata-cache.js",
+        "src/use-cases/market-metadata-refresh-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -5964,7 +5998,14 @@
         "src/ledger/infrastructure/ledger-execution-repository.js",
         "src/ledger/infrastructure/ledger-position-repository.js",
         "src/ledger/infrastructure/prepare-ledger-persistence.js",
-        "src/ledger/infrastructure/subscribe-live-ledger-executions.js"
+        "src/ledger/infrastructure/subscribe-live-ledger-executions.js",
+        "src/ledger/application/ports/ledger-execution-query-repository.js",
+        "src/ledger/infrastructure/resolve-ledger-sqlite-filename.js",
+        "src/use-cases/synchronize-account-history/constants.js",
+        "src/use-cases/synchronize-account-history/index.js",
+        "src/use-cases/synchronize-account-history/wait-before-request.js",
+        "src/use-cases/trading-history/queries.js",
+        "src/use-cases/trading-history/query-error.js"
       ],
       "tests": [
         {
@@ -6191,6 +6232,41 @@
           "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
           "name": "maps fill commissions with and without quote valuation",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/application/ports/ledger-persistence-ports.test.js",
+          "name": "validates all application-owned Ledger repository contracts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/application/ports/ledger-persistence-ports.test.js",
+          "name": "rejects incomplete Ledger adapters at the application boundary",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/resolve-ledger-sqlite-filename.test.js",
+          "name": "places the Ledger SQLite file beside the environment-specific trading-history database",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/resolve-ledger-sqlite-filename.test.js",
+          "name": "rejects TESTNET and LIVE Ledger paths that alias the same filesystem file",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "paginates configured-market order and trade history and persists exchange provenance",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/trading-history/queries.test.js",
+          "name": "creates transport-independent trading-history query operations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/trading-history/queries.test.js",
+          "name": "rejects unsupported filters, invalid sides, and out-of-range pagination with stable query errors",
+          "kind": "failure"
         }
       ]
     },
@@ -6563,7 +6639,9 @@
         "src/strategies/coin-grabber/conservative/domain/strategy.js",
         "src/strategies/coin-grabber/aggressive/domain/strategy.js",
         "src/application/events/lifecycle-event-dtos.js",
-        "src/use-cases/publish-strategy-decision.js"
+        "src/use-cases/publish-strategy-decision.js",
+        "src/use-cases/create-candle-history-service.js",
+        "src/use-cases/operator-control/read-operator-state.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -6685,6 +6763,26 @@
         {
           "path": "src/use-cases/publish-strategy-decision.test.js",
           "name": "fails closed when recovery decision publication is still pending",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-candle-history-service.test.js",
+          "name": "filters a forming historical candle and calculates ATR, NATR and the previous-60-observation ratio",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-candle-history-service.test.js",
+          "name": "rejects discontinuous historical data instead of calculating indicators across a missing candle",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/operator-control/read-operator-state.test.js",
+          "name": "returns market snapshots with global readiness blockers without mutating engine data",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/operator-control/read-operator-state.test.js",
+          "name": "rejects an unauthorized query before reading runtime or engine state",
           "kind": "failure"
         }
       ]
@@ -6814,6 +6912,32 @@
         "Each strategy validator owns its settings, pair constraints, and strategy-specific configuration errors.",
         "Missing strategy validators, malformed strategy configuration, and unsupported values fail before runtime composition."
       ]
+    },
+    {
+      "id": "TRADING_SESSION_PROVENANCE",
+      "title": "Trading-session provenance is normalized and persisted through the application repository port",
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "invariants": [
+        "Trading-session build provenance is normalized and restricted to the explicit allowlist before persistence.",
+        "The trading-session use case validates the repository boundary and delegates persistence without depending on a concrete storage or transport implementation.",
+        "Malformed provenance is rejected before the repository receives a write."
+      ],
+      "sourceModules": [
+        "src/use-cases/create-trading-session.js"
+      ],
+      "tests": [
+        {
+          "path": "src/use-cases/create-trading-session.test.js",
+          "name": "persists only normalized allowlisted build provenance through the trading-session use case",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-trading-session.test.js",
+          "name": "rejects malformed provenance before the repository receives a write",
+          "kind": "failure"
+        }
+      ]
     }
   ],
   "coverageBaseline": {
@@ -6829,7 +6953,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: strategy.js 95.05/89.61/100; inventory-basis.js 90.76/71.11/96.97; sell-plan.js 100/100/100; resolve-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline. The nine modules added to the critical behavior inventory by PR #2208 use measured provenance: seven modules present in develop were baselined from exact develop source SHA be421c1df40e08cf435724968a5198aa0e060c08 in Test Coverage workflow run 50535174132 (Harvester job 155930318932): create-harvester-readiness-report.js 96.82/92.17/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 91.12/77.36/90; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 92.05/72/100; relational-migrations.js 95.28/84.38/100; create-startup-exchange-history-synchronizer.js 100/87.88/100. The start-harvester/readiness.js module exists in develop but was not emitted in that develop coverage report, so it is explicitly initialized as a newly enforced critical module with an 80/80/80 floor. create-strategy-health-report.js is new in PR #2208 and uses the same 80/80/80 initial floor. Exact-head coverage refreshes latestObserved; these floors are not lowered to accommodate implementation coverage. Latest implementation measurements were captured on PR head ab4527940adca2623e17399ff77a16c05c697280 in Test Coverage workflow run 50574762791 (Harvester job 156054661685): create-harvester-readiness-report.js 97.53/93.07/100; create-strategy-health-report.js 95.52/87.02/97.22; create-startup-exchange-history-synchronizer.js 100/90.91/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 90.96/79.91/92.86; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 93.18/77.78/100; relational-migrations.js 95.40/84.85/100. start-harvester/readiness.js was not emitted as a coverage row and retains its explicit 80/80/80 initial floor; it is not represented as having a measured latestObserved value. The three additional ledger-history modules introduced into the critical inventory by PR #2207 (ledger-history-cursor-repository.js, ledger-store-coordinator.js, and account-history-synchronization-error.js) are initialized as new critical modules with the required 80/80/80 floors; exact-head coverage will populate latestObserved without lowering those floors. The six additional persistence modules enrolled by PR #2207 (execution and order-history ports, execution repository, compact position repository, Ledger persistence preparation and live-execution subscription) also start with explicit 80/80/80 floors; exact-head coverage must satisfy those floors rather than weakening them."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: strategy.js 95.05/89.61/100; inventory-basis.js 90.76/71.11/96.97; sell-plan.js 100/100/100; resolve-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline. The nine modules added to the critical behavior inventory by PR #2208 use measured provenance: seven modules present in develop were baselined from exact develop source SHA be421c1df40e08cf435724968a5198aa0e060c08 in Test Coverage workflow run 50535174132 (Harvester job 155930318932): create-harvester-readiness-report.js 96.82/92.17/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 91.12/77.36/90; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 92.05/72/100; relational-migrations.js 95.28/84.38/100; create-startup-exchange-history-synchronizer.js 100/87.88/100. The start-harvester/readiness.js module exists in develop but was not emitted in that develop coverage report, so it is explicitly initialized as a newly enforced critical module with an 80/80/80 floor. create-strategy-health-report.js is new in PR #2208 and uses the same 80/80/80 initial floor. Exact-head coverage refreshes latestObserved; these floors are not lowered to accommodate implementation coverage. Latest implementation measurements were captured on PR head ab4527940adca2623e17399ff77a16c05c697280 in Test Coverage workflow run 50574762791 (Harvester job 156054661685): create-harvester-readiness-report.js 97.53/93.07/100; create-strategy-health-report.js 95.52/87.02/97.22; create-startup-exchange-history-synchronizer.js 100/90.91/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 90.96/79.91/92.86; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 93.18/77.78/100; relational-migrations.js 95.40/84.85/100. start-harvester/readiness.js was not emitted as a coverage row and retains its explicit 80/80/80 initial floor; it is not represented as having a measured latestObserved value. The three additional ledger-history modules introduced into the critical inventory by PR #2207 (ledger-history-cursor-repository.js, ledger-store-coordinator.js, and account-history-synchronization-error.js) are initialized as new critical modules with the required 80/80/80 floors; exact-head coverage will populate latestObserved without lowering those floors. The six additional persistence modules enrolled by PR #2207 (execution and order-history ports, execution repository, compact position repository, Ledger persistence preparation and live-execution subscription) also start with explicit 80/80/80 floors; exact-head coverage must satisfy those floors rather than weakening them. The 19 additional production modules identified by release PR #2273 were measured on exact develop source SHA ed88143345fad52fbd65158af1730306ed939142 in Test Coverage workflow run 51901942820 (Harvester job 160467208874). Their per-module measured baselines, latest observations and five-point policy floors are recorded individually in moduleCoverage; no floor is below the measured-baseline policy. The new TRADING_SESSION_PROVENANCE behavior is enrolled with its two focused use-case tests."
   },
   "moduleCoverage": [
     {
@@ -7455,6 +7579,24 @@
       }
     },
     {
+      "path": "src/bootstrap/user-data/create-exchange-account-monitor-observer.js",
+      "baseline": {
+        "lines": 93.94,
+        "branches": 75,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.94,
+        "branches": 75,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/bootstrap/user-data/create-user-data-event-handler.js",
       "baseline": {
         "lines": 91.58,
@@ -7470,6 +7612,60 @@
         "lines": 91.58,
         "branches": 85.23,
         "functions": 91.43
+      }
+    },
+    {
+      "path": "src/bootstrap/user-data/create-user-data-observation-handler.js",
+      "baseline": {
+        "lines": 84.44,
+        "branches": 42.86,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 40,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 84.44,
+        "branches": 42.86,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/user-data/create-user-data-recovery-handler.js",
+      "baseline": {
+        "lines": 92.04,
+        "branches": 89.47,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 92.04,
+        "branches": 89.47,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/user-data/create-user-data-status-handler.js",
+      "baseline": {
+        "lines": 92.59,
+        "branches": 89.7,
+        "functions": 96.97
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 92.59,
+        "branches": 89.7,
+        "functions": 96.97
       }
     },
     {
@@ -7833,6 +8029,15 @@
       }
     },
     {
+      "path": "src/infrastructure/operational-state/operational-state-integrity-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/infrastructure/operational-state/project-harvester.js",
       "baseline": {
         "lines": 81.97,
@@ -7977,6 +8182,24 @@
       }
     },
     {
+      "path": "src/ledger/application/ports/ledger-execution-query-repository.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/ledger/application/ports/ledger-execution-repository.js",
       "baselineStatus": "new",
       "minimum": {
@@ -8055,6 +8278,24 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/resolve-ledger-sqlite-filename.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 96.15,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 96.15,
+        "functions": 100
       }
     },
     {
@@ -8250,6 +8491,15 @@
       }
     },
     {
+      "path": "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/shared/bootstrap/create-harvester-order-event-adapters.js",
       "baselineStatus": "new",
       "minimum": {
@@ -8284,6 +8534,15 @@
         "lines": 95,
         "branches": 90,
         "functions": 95
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-strategy-config-validators.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -8568,6 +8827,15 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/aggressive/domain/strategy-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/aggressive/domain/strategy.js",
       "baseline": {
         "lines": 95.05,
@@ -8605,6 +8873,24 @@
         "lines": 95,
         "branches": 95,
         "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -8919,6 +9205,15 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/domain/strategy-policy.js",
       "baseline": {
         "lines": 84.62,
@@ -8994,6 +9289,24 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js",
       "baseline": {
         "lines": 96.48,
@@ -9025,6 +9338,15 @@
       },
       "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-acknowledged-fill-reconciliation-workflow.js",
@@ -9489,6 +9811,15 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
       "baselineStatus": "new",
       "minimum": {
@@ -9896,6 +10227,21 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "45b6eff752bc5bfcbb0fe09237c8c913b20400bf",
+      "baselineSource": "Initial explicit coverage floor for the new strategy-owned STOP policy boundary; regression cases cover canonical, historical, ambiguous and unsupported producer facts."
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
       "baseline": {
         "lines": 0,
@@ -9949,6 +10295,24 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -10598,6 +10962,42 @@
       }
     },
     {
+      "path": "src/use-cases/create-candle-history-service.js",
+      "baseline": {
+        "lines": 93.92,
+        "branches": 94.82,
+        "functions": 95.92
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.92,
+        "branches": 94.82,
+        "functions": 95.92
+      }
+    },
+    {
+      "path": "src/use-cases/create-market-metadata-cache.js",
+      "baseline": {
+        "lines": 91.4,
+        "branches": 81.82,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 91.4,
+        "branches": 81.82,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/use-cases/create-market-price-transition-handler.js",
       "baseline": {
         "lines": 96.11,
@@ -10629,6 +11029,24 @@
       }
     },
     {
+      "path": "src/use-cases/create-trading-session.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/use-cases/create-user-data-event-transition.js",
       "baseline": {
         "lines": 83.37,
@@ -10644,6 +11062,24 @@
         "lines": 83.88,
         "branches": 90.91,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/errors/account-blocker-resolution-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/errors/strategy-decision-execution-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -10689,6 +11125,42 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/market-metadata-refresh-error.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/operator-control/read-operator-state.js",
+      "baseline": {
+        "lines": 86.77,
+        "branches": 75.76,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 86.77,
+        "branches": 75.76,
+        "functions": 100
       }
     },
     {
@@ -10764,6 +11236,24 @@
       }
     },
     {
+      "path": "src/use-cases/record-configuration-baseline.js",
+      "baseline": {
+        "lines": 83.05,
+        "branches": 57.14,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 55,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 83.05,
+        "branches": 57.14,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/use-cases/record-order-submission-intent.js",
       "baseline": {
         "lines": 91.74,
@@ -10790,6 +11280,24 @@
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/use-cases/record-process-started.js",
+      "baseline": {
+        "lines": 78.26,
+        "branches": 32,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 75,
+        "branches": 30,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 78.26,
+        "branches": 32,
+        "functions": 100
+      }
     },
     {
       "path": "src/use-cases/record-safety-control-facts.js",
@@ -10886,6 +11394,24 @@
       }
     },
     {
+      "path": "src/use-cases/strategy-order-commitments.js",
+      "baseline": {
+        "lines": 98.33,
+        "branches": 87.5,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 98.33,
+        "branches": 87.5,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/use-cases/submission-failure-handling.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10901,6 +11427,24 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/constants.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       }
     },
     {
@@ -10940,6 +11484,24 @@
       }
     },
     {
+      "path": "src/use-cases/synchronize-account-history/index.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/use-cases/synchronize-account-history/sync-acc-history.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10967,153 +11529,57 @@
       }
     },
     {
-      "path": "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
+      "path": "src/use-cases/synchronize-account-history/wait-before-request.js",
       "baseline": {
-        "lines": 90,
-        "branches": 85,
-        "functions": 95
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 90,
-        "branches": 85,
+        "lines": 95,
+        "branches": 95,
         "functions": 95
       },
-      "baselineRevision": "45b6eff752bc5bfcbb0fe09237c8c913b20400bf",
-      "baselineSource": "Initial explicit coverage floor for the new strategy-owned STOP policy boundary; regression cases cover canonical, historical, ambiguous and unsupported producer facts."
-    },
-    {
-      "path": "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       }
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-strategy-config-validators.js",
-      "baselineStatus": "new",
+      "path": "src/use-cases/trading-history/queries.js",
+      "baseline": {
+        "lines": 81.85,
+        "branches": 83.33,
+        "functions": 89.47
+      },
       "minimum": {
         "lines": 80,
         "branches": 80,
-        "functions": 80
+        "functions": 85
+      },
+      "latestObserved": {
+        "lines": 81.85,
+        "branches": 83.33,
+        "functions": 89.47
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
-      "baselineStatus": "new",
+      "path": "src/use-cases/trading-history/query-error.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
       "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/operational-state/operational-state-integrity-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/strategy-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/use-cases/errors/account-blocker-resolution-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/use-cases/errors/strategy-decision-execution-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       }
     }
   ],
