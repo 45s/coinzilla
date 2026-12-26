@@ -15,22 +15,33 @@ test("rejects an LPR SELL without its original allocation plan using a typed dom
     executionCallbacks: {
       onPendingOrder: async () => {
         registrationCalls += 1
-        return { ok: true }
+        return {
+          ok: true,
+        }
       },
     },
     onSellReserved: async () => {
       reservationCalls += 1
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
     persistBeforeSellReservation: async () => {
       intentCalls += 1
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
   })
 
   await assert.rejects(
     onPendingOrder({
-      order: { side: "SELL", clientOrderId: "sell-1" },
+      order: {
+        side: "SELL",
+        clientOrderId: "sell-1",
+      },
       ownership: {
         strategyId: "legacy-position-reducer",
         positionId: "position-1",

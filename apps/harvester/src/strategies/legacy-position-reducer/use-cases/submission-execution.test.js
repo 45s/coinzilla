@@ -18,7 +18,9 @@ test("rejects a malformed LPR action with a typed domain failure before executio
 
   await assert.rejects(
     submit({
-      lifecycleDecision: { outcome: "SUBMIT" },
+      lifecycleDecision: {
+        outcome: "SUBMIT",
+      },
       action: {
         side: "BUY",
         purpose: "RECOVERY_SELL",
