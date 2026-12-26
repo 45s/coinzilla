@@ -238,7 +238,9 @@ export function hasConflictingSubmissionOwnership({ candidate, registeredOwnersh
     return false
   }
   return ["strategyId", "positionId", "purpose", "cycleId"].some((field) =>
-    candidate[field] !== undefined && candidate[field] !== registeredOwnership[field])
+    candidate[field] !== undefined &&
+    registeredOwnership[field] !== undefined &&
+    candidate[field] !== registeredOwnership[field])
 }
 
 
