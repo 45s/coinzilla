@@ -71,7 +71,7 @@ test("rejects non-durable flushes and accepts durable opening and closing barrie
     durable: false,
     errors: [new Error("not durable")] }) },
     phase: "OPENING",
-    monotonicNow: () => 10 }), (error) => error.recoveryFailure?.stage === "AUDIT_UNCLASSIFIED")
+    monotonicNow: () => 10 }), (error) => error.recoveryFailure?.stage === "ACCOUNT_SNAPSHOT_AUDIT_FLUSH_UNCLASSIFIED")
   await flushAccountSnapshotAudit({ eventPublisher: { flush: async () => ({ ok: true,
     durable: true }) },
     phase: "OPENING",

@@ -60,7 +60,7 @@ test("rejects invalid account snapshot metadata and accounting invariants", () =
   const cases = [
     ["invalid phase", (x) => { x.data.phase = "UNKNOWN" }, /phase is invalid/],
     ["recovery before session start", (x) => { x.data.phase = "RECOVERY" }, /requires a started/],
-    ["preflight after activity", (x) => { x.session.started = true }, /must precede trading activity/],
+    ["preflight after activity", (x) => { x.data.phase = "PREFLIGHT"; x.session.started = true }, /must precede trading activity/],
     ["invalid audit status", (x) => { x.data.auditStatus = "UNKNOWN" }, /auditStatus is invalid/],
     ["negative source time", (x) => { x.data.sourceTime = -1 }, /non-negative safe integer/],
     ["backwards source time", (x) => { x.session.lastAccountSnapshotSourceTime = 101 }, /moved backwards/],
