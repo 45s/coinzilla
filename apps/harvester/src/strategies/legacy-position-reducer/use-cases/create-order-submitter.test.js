@@ -152,7 +152,10 @@ function createDurableFactCallback({
     return callback
   }
   return async (fact) => {
-    durableFacts.push({ type, fact })
+    durableFacts.push({
+      type,
+      fact,
+    })
     return {
       ok: true,
       data: {
