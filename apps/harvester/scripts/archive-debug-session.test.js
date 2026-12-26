@@ -267,6 +267,7 @@ function archiveDependencies({ fixture, overrides = {}, expectedIdentityStatus =
   return {
     packageDirectory: fixture.packageDirectory,
     lockDirectory: fixture.lockDirectory,
+    isProcessAlive: fixture.isProcessAlive,
     env: {
       TRADING_MODE: "testnet",
       OPERATIONAL_STATE_DIRECTORY: path.join(fixture.packageDirectory, "recovery-facts"),
@@ -475,6 +476,7 @@ async function prepareActiveRuntimeFixture({ fixture } = {}) {
   await writeFile(factsPath, jsonLines(facts), "utf8")
   const processStartedAt = readHarvesterProcessStartedAt(process.pid)
   assert.ok(processStartedAt, "The active archive fixture requires a trustworthy OS process-start timestamp.")
+  fixture.isProcessAlive = (processId) => processId === process.pid
   const lockOwner = {
     pid: process.pid,
     hostname: os.hostname(),
