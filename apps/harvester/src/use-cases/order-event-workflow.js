@@ -91,10 +91,10 @@ function createProviderAttributedFillHistoryBroker({ broker, state, ordersByBrok
 }
 
 function resolveStrategyOrderEventAdapter({ dependencies, ownership } = {}) {
-  if (!ownership?.strategyId) {
-    return null
+  if (ownership?.strategyId) {
+    return dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
   }
-  return dependencies.strategyOrderEventAdapters?.[ownership.strategyId] ?? null
+  return dependencies.defaultOrderEventAdapter
 }
 
 function createTerminalOrderReconciler({

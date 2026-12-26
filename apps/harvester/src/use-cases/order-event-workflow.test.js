@@ -1115,7 +1115,8 @@ test("reports a stale cancellation after FILLED as an informational ignored even
   assert.equal(systemLogs.length, 1, "The contradictory exchange observation must remain visible as one system diagnostic.")
   assert.equal(systemLogs[0].lifecycleStatus, "STALE_CANCEL_IGNORED")
   assert.equal(systemLogs[0].orderStatus, "FILLED", "The diagnostic must name the current reconciled state.")
-  assert.equal(systemLogs[0].strategyId, undefined, "A system diagnostic must not impersonate a strategy event.")
+  assert.equal(systemLogs[0].strategyId, null, "A system diagnostic must not impersonate a strategy event.")
+  assert.equal(systemLogs[0].strategyOwnershipStatus, "UNRESOLVED")
 })
 
 
@@ -2671,7 +2672,7 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
   )
 })
 
-test("fails closed and emits ORDER_STRATEGY_OWNERSHIP_UNRESOLVED when a fill has no registered strategy owner", async () => {
+test("logs unresolved fill ownership without changing the existing legacy accounting fallback", async () => {
   const order = makeOrder()
   const fill = makeFill()
   const loggerCalls = []
@@ -2689,23 +2690,20 @@ test("fails closed and emits ORDER_STRATEGY_OWNERSHIP_UNRESOLVED when a fill has
     fill,
   })
 
-  assert.equal(result.ok, false, "A fill without registered strategy ownership must never fall through to the default strategy adapter.")
-  assert.equal(calls.accounting.length, 0, "Unowned fills must not mutate Conservative accounting.")
-  assert.equal(calls.pauses[0]?.reason, "EXECUTION_ACCOUNTING_FAILED", "Unresolved ownership must fail closed for the affected market.")
+  assert.equal(result.ok, true, "Presentation attribution must not change legacy accounting-adapter behavior.")
   assert.ok(
     loggerCalls.some((record) =>
       record.message === "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED" &&
       record.strategyOwnershipStatus === "UNRESOLVED" &&
       record.strategyId === null,
     ),
-    "The exact unresolved ownership diagnostic must be emitted without assigning a fallback strategy.",
+    "Unresolved ownership must be explicit without inventing a strategy identity.",
   )
   assert.ok(
-    calls.published.some((event) => event.name === HARVESTER_EVENT_NAMES.EXECUTION_ACCOUNTING_FAILED),
-    "The lifecycle event must retain the accounting failure for diagnostics and notification.",
+    calls.published.some((event) => event.name === HARVESTER_EVENT_NAMES.FILL_APPLIED),
+    "A successfully accounted legacy fill must retain its normal lifecycle publication.",
   )
 })
-
 test("publishes applied fill lifecycle facts with the exact strategy owner registered for the order", async () => {
   const cases = [
     {
@@ -2739,13 +2737,19 @@ test("publishes applied fill lifecycle facts with the exact strategy owner regis
       ...(ownership.strategyId === StrategyId.LEGACY_POSITION_REDUCER
         ? {
           updateLegacyPositionReducerAccounting: async () => toResult({
-            data: { applied: true, duplicate: false },
+            data: {
+              applied: true,
+              duplicate: false,
+            },
           }),
         }
         : {}),
     })
 
-    const result = await workflow.processExecutionFillTransition({ order, fill })
+    const result = await workflow.processExecutionFillTransition({
+      order,
+      fill,
+    })
     assert.equal(result.ok, true, `${ownership.strategyId} must apply its own registered fill.`)
 
     const fillEvent = calls.published.find(({ name }) =>
