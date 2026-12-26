@@ -2,15 +2,20 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterRuntimeResult } from "./create-harvester-runtime-result.js"
 
-function createRuntimeResources({ accountSnapshot, tradingEngine } = {}) {
+function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrders = true } = {}) {
+  const broker = {
+    getCanonicalOrderHistory: () => ["orders"],
+    getCanonicalOrder: () => ["order"],
+    getFills: () => ["fills"],
+    getPrices: () => ["prices"],
+    getAccountSnapshot: () => accountSnapshot,
+    getOpenOrders: () => ["open-order"],
+  }
+  if (!includeOpenOrders) {
+    delete broker.getOpenOrders
+  }
   return {
-    broker: {
-      getCanonicalOrderHistory: () => ["orders"],
-      getFills: () => ["fills"],
-      getPrices: () => ["prices"],
-      getAccountSnapshot: () => accountSnapshot,
-      getOpenOrders: () => ["open-order"],
-    },
+    broker,
     tradingEngine,
     userDataState: {
       ready: false,
@@ -82,12 +87,14 @@ function createRuntimeFixture({
     data: { started: true },
   }),
   tradingEngine,
+  includeOpenOrders,
 } = {}) {
   const accountSnapshot = { balances: [] }
   const portfolioValue = { id: "portfolio" }
   const resources = createRuntimeResources({
     accountSnapshot,
     tradingEngine,
+    includeOpenOrders,
   })
   let startupCompletions = 0
   const runtime = createHarvesterRuntimeResult({
@@ -146,7 +153,11 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   assert.equal(runtime.portfolio, portfolioValue, "The Portfolio getter must delegate to the account workflow")
   assert.equal(runtime.getExchangeAccountSnapshot(), accountSnapshot, "Account snapshots must come from the composed broker")
   assert.equal(runtime.refreshAccountSnapshot(), accountSnapshot, "Refresh must delegate to the account snapshot manager")
-  assert.deepEqual(runtime.getBrokerHistoryReader().getCanonicalOrderHistory(), ["orders"], "History reads must delegate to the broker port")
+  const historyReader = runtime.getBrokerHistoryReader()
+  assert.deepEqual(historyReader.getCanonicalOrderHistory(), ["orders"], "Order-history reads must delegate to the broker port")
+  assert.deepEqual(historyReader.getCanonicalOrder(), ["order"], "Canonical order lookup must be exposed to Ledger history synchronization")
+  assert.deepEqual(historyReader.getOpenOrders(), ["open-order"], "Supported current open-order snapshots must be exposed to Ledger synchronization")
+  assert.deepEqual(historyReader.getFills(), ["fills"], "Fill-history reads must delegate to the broker port")
   assert.deepEqual(runtime.getVolatilityData({ symbol: "BTCUSDT" }), { symbol: "BTCUSDT" }, "Volatility reads must delegate to candle history")
   assert.equal(runtime.stop(), "stopped", "Runtime stop must preserve the composed shutdown function")
 
@@ -155,6 +166,15 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   assert.equal(listeners.has(listener), true, "The listener must be registered with the account update stream")
   unsubscribe()
   assert.equal(listeners.has(listener), false, "The returned unsubscribe callback must remove the listener")
+})
+
+test("does not advertise an optional open-order reader when the broker does not support it", () => {
+  const fixture = createRuntimeFixture({
+    includeOpenOrders: false,
+  })
+
+  assert.equal(typeof fixture.runtime.getBrokerHistoryReader().getOpenOrders, "undefined",
+    "Optional open-order capability must only be exposed when the underlying broker implements it.")
 })
 
 test("completes startup only after market-data startup succeeds", async () => {
