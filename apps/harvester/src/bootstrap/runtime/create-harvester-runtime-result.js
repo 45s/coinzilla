@@ -24,6 +24,10 @@ function createBrokerHistoryReaderDescriptor({ resources, value } = {}) {
   return {
     getBrokerHistoryReader: value(() => Object.freeze({
       getCanonicalOrderHistory: (input) => resources.broker.getCanonicalOrderHistory(input),
+      getCanonicalOrder: (input) => resources.broker.getCanonicalOrder(input),
+      ...(typeof resources.broker.getOpenOrders === "function" ? {
+        getOpenOrders: (input) => resources.broker.getOpenOrders(input),
+      } : {}),
       getFills: (input) => resources.broker.getFills(input),
       getPrices: (input) => resources.broker.getPrices(input),
     })),
