@@ -12,7 +12,7 @@ import {
   createManifestCheckpoint,
   validateFactInput,
 } from "./record-validation.js"
-import { createOperationalStateStoreError, FACTS_FILE_NAME, MANIFEST_FILE_NAME } from "./file-store-shared.js"
+import { createOperationalStateStoreError } from "./file-store-shared.js"
 
 async function synchronizeOperationalStateBeforeAppend({ syncStreams, writeState }) {
   try {
@@ -39,7 +39,7 @@ function assertDuplicateOperationalStateFactMatches({ existing, input }) {
     existing.factType !== input.factType ||
     canonicalStringifyOperationalStateValue(existing.data) !== canonicalStringifyOperationalStateValue(input.data)
   ) {
-    throw createOperationalStateStoreError("Operational State record ID was reused with a different payload", "DURABLE_FACT_ID_CONFLICT")
+    throw createOperationalStateStoreError({ message: "Operational State record ID was reused with a different payload", code: "DURABLE_FACT_ID_CONFLICT" })
   }
 }
 
