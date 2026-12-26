@@ -784,3 +784,5 @@ The shutdown participant coordinator now emits StrategyShutdownError (a SystemCu
 
 
 The critical-coverage regression pass adds direct tests for canonical Recovery SELL identity/UNKNOWN reconciliation, terminal cancellation application, stale cancellation responses, market-safety external blockers and abort behavior, submission-deferral explanation/metadata outcomes, and journal cancellation failures that omit redundant broker identity. These tests exercise existing fail-closed behavior and leave all coverage floors unchanged.
+
+The account snapshot manager's previously uncovered CLOSING open-orders publication facade now has a direct regression test proving the CLOSING phase is preserved and the audit is durably flushed before shutdown advances.
