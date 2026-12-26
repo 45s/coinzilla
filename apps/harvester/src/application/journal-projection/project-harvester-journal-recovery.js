@@ -1,14 +1,40 @@
-import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "./journal-projection-error.js"
-import { compareDecimal, toResult } from "@coinzilla/utils"
+import {
+     JournalProjectionError,
+    JOURNAL_PROJECTION_ERROR_CODES 
+  } from "./journal-projection-error.js"
+import {
+     compareDecimal,
+    toResult 
+  } from "@coinzilla/utils"
 import { EVENT } from "./projection/event-contracts.js"
-import { handleSessionLifecycleEvent, createProjectionState, getOrCreateProjectionSession } from "./projection/session-lifecycle.js"
+import {
+     handleSessionLifecycleEvent,
+    createProjectionState,
+    getOrCreateProjectionSession 
+  } from "./projection/session-lifecycle.js"
 import { handleAccountSnapshotEvent } from "./projection/account-snapshot-events.js"
 import { handleOpenOrderSnapshotEvent } from "./projection/open-order-snapshot-events.js"
-import { handleSubmissionRequestedEvent, handleSubmittedEvent, handleSubmissionFailedEvent, handleCancelRequestedEvent, handleCancelledEvent, handleCancelFailedEvent } from "./projection/order-lifecycle-events.js"
+import {
+     handleSubmissionRequestedEvent,
+    handleSubmittedEvent,
+    handleSubmissionFailedEvent,
+    handleCancelRequestedEvent,
+    handleCancelledEvent,
+    handleCancelFailedEvent 
+  } from "./projection/order-lifecycle-events.js"
 import { handleFillAppliedEvent } from "./projection/fill-events.js"
-import { handleRecoveryCompletedEvent, handleRecoveryNotCompletedEvent } from "./projection/recovery-cycle-events.js"
-import { handleStrategyPausedEvent, handleExecutionSafetyEvent } from "./projection/strategy-safety-events.js"
-import { requireString, requireObject } from "./projection/projection-primitives.js"
+import {
+     handleRecoveryCompletedEvent,
+    handleRecoveryNotCompletedEvent 
+  } from "./projection/recovery-cycle-events.js"
+import {
+     handleStrategyPausedEvent,
+    handleExecutionSafetyEvent 
+  } from "./projection/strategy-safety-events.js"
+import {
+     requireString,
+    requireObject 
+  } from "./projection/projection-primitives.js"
 
 
 // Explicitly non-authoritative telemetry/lifecycle diagnostics. Canonical order,
@@ -80,7 +106,10 @@ const JOURNAL_EVENT_HANDLERS = Object.freeze({
 })
 
 
-function isIgnoredJournalRecoveryEvent({ name, payload }) {
+function isIgnoredJournalRecoveryEvent({
+     name,
+    payload 
+  }) {
   if (Object.values(EVENT).includes(name)) {
     return false
   }
@@ -97,30 +126,52 @@ function isIgnoredJournalRecoveryEvent({ name, payload }) {
 }
 
 
-function processJournalRecoveryRecord({ record, sequence, state }) {
-  const payload = requireObject({ value: record?.payload, field: "Journal record payload" })
+function processJournalRecoveryRecord({
+     record,
+    sequence,
+    state 
+  }) {
+  const payload = requireObject({
+     value: record?.payload,
+    field: "Journal record payload" 
+  })
   const { name } = payload
   if (typeof name !== "string") {
     throw new TypeError("Journal event name must be a string")
   }
-  if (isIgnoredJournalRecoveryEvent({ name, payload })) {
+  if (isIgnoredJournalRecoveryEvent({
+     name,
+    payload 
+  })) {
     return
   }
 
-  const data = requireObject({ value: payload.data, field: `${name} data` })
-  const { fileName: recordFileName } = record.position ?? {}
+  const data = requireObject({
+     value: payload.data,
+    field: `${name} data` 
+  })
+  const {
+     fileName: recordFileName 
+  } = record.position ?? {}
   const fileName = requireString({
     value: recordFileName,
     field: "Journal record position.fileName",
   })
-  const session = getOrCreateProjectionSession({ state, fileName })
+  const session = getOrCreateProjectionSession({
+     state,
+    fileName 
+  })
   if (session.stoppedOutcome !== undefined) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
       message: "Journal session contains recognized events after harvester.stopped",
     })
   }
-  if (handleSessionLifecycleEvent({ name, data, session })) {
+  if (handleSessionLifecycleEvent({
+     name,
+    data,
+    session 
+  })) {
     return
   }
   if (session.closingSnapshotCount > 0) {
@@ -134,11 +185,23 @@ function processJournalRecoveryRecord({ record, sequence, state }) {
   }
   const handler = JOURNAL_EVENT_HANDLERS[name]
   if (handler) {
-    handler({ data, name, fileName, sequence, session, state })
+    handler({
+     data,
+    name,
+    fileName,
+    sequence,
+    session,
+    state 
+  })
     return
   }
   if (SAFETY_BLOCKER_EVENTS.has(name)) {
-    handleExecutionSafetyEvent({ data, name, sequence, state })
+    handleExecutionSafetyEvent({
+     data,
+    name,
+    sequence,
+    state 
+  })
   }
 }
 
@@ -173,14 +236,19 @@ function createJournalRecoveryProjectionData({ state }) {
         right: order.cumulativeFillQuantity,
       }) !== 0,
   }))
-  const fills = [...state.fillsById.values()].map(({ fill, sequence }) => Object.freeze({
+  const fills = [...state.fillsById.values()].map(({
+     fill,
+    sequence 
+  }) => Object.freeze({
     ...fill,
     sequence,
     commissions: Object.freeze(fill.commissions.map((commission) => Object.freeze({ ...commission }))),
   }))
   const recoveryCycles = state.cycles.map((cycle) => Object.freeze({ ...cycle }))
-  const pausedMarkets = [...state.pausedMarkets].map(([symbol, reason]) => Object.freeze({ symbol,
-reason }))
+  const pausedMarkets = [...state.pausedMarkets].map(([symbol, reason]) => Object.freeze({
+     symbol,
+reason 
+  }))
   const requiresExchangeReconciliation = orders.some((order) => order.requiresExchangeReconciliation) ||
     fills.length > 0 || recoveryCycles.length > 0 ||
     sessions.some((session) => session.tradingEnabled || session.uncleanTradingShutdown)
@@ -205,7 +273,11 @@ reason }))
  * This does not open the trading gate: every projected order still requires
  * canonical exchange reconciliation before it can be restored as actionable.
  */
-export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership, isStrategyManagedSellOrder } = {}) {
+export function projectHarvesterJournalRecovery({
+     records,
+    validateStrategySubmissionOwnership,
+    isStrategyManagedSellOrder 
+  } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Harvester Journal recovery records must be an array")
@@ -215,12 +287,16 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
       isStrategyManagedSellOrder,
     })
     for (const [sequence, record] of records.entries()) {
-      processJournalRecoveryRecord({ record,
+      processJournalRecoveryRecord({
+     record,
 sequence,
-state })
+state 
+  })
     }
     assertFullyFilledSellOutcomesResolved({ state })
-    return toResult({ data: createJournalRecoveryProjectionData({ state }) })
+    return toResult({
+     data: createJournalRecoveryProjectionData({ state }) 
+  })
   } catch (error) {
     return toResult({ error })
   }
