@@ -3675,7 +3675,8 @@
         "src/application/journal-projection/projection/fill-events.js",
         "src/application/journal-projection/projection/recovery-cycle-events.js",
         "src/application/journal-projection/projection/strategy-safety-events.js",
-        "src/application/journal-projection/project-harvester-journal-recovery.js"
+        "src/application/journal-projection/project-harvester-journal-recovery.js",
+        "src/application/journal-projection/journal-projection-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -12530,6 +12531,15 @@
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/journal-projection-error.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
