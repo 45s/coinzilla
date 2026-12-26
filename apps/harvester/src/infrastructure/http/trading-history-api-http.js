@@ -1,24 +1,7 @@
 import { SystemCustomError } from "@coinzilla/utils"
 import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
 
-const API_PREFIX = "/api/v1/trading"
-const METADATA_ROUTE = `${API_PREFIX}/metadata`
-const LEDGER_ROUTE = `${API_PREFIX}/ledger`
-const LEDGER_SYNC_ROUTE = `${LEDGER_ROUTE}/sync`
-const LEDGER_REBUILD_ROUTE = `${LEDGER_ROUTE}/rebuild`
-const LEDGER_SYNC_STATUS_ROUTE = `${LEDGER_ROUTE}/sync-status`
-const LEDGER_STORAGE_STATUS_ROUTE = `${LEDGER_ROUTE}/storage-status`
-const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
-const DEFAULT_HOST = "127.0.0.1"
-const DEFAULT_PORT = 4201
-const MAX_HEADER_SIZE = 8_192
-const REQUEST_TIMEOUT_MS = 5_000
-const HEADERS_TIMEOUT_MS = 6_000
-const KEEP_ALIVE_TIMEOUT_MS = 5_000
-const REQUEST_FAILURE_LOG_INTERVAL_MS = 60_000
-const MAX_RETAINED_REQUEST_FAILURES = 1_000
-const requestFailureLogStates = new WeakMap()
-const defaultRequestFailureLogState = new Map()
+export const API_PREFIX = "/api/v1/trading"
 
 const ORDER_FILTERS = new Set([
   "symbol",
@@ -50,7 +33,7 @@ const COMMISSION_FILTERS = new Set([
   "strategyId",
 ])
 
-const LIST_ROUTES = Object.freeze({
+export const LIST_ROUTES = Object.freeze({
   [`${API_PREFIX}/orders`]: Object.freeze({
     method: "listOrders",
     allowedFilters: ORDER_FILTERS,
@@ -65,7 +48,7 @@ const LIST_ROUTES = Object.freeze({
   }),
 })
 
-const REQUIRED_QUERY_METHODS = Object.freeze([
+export const REQUIRED_QUERY_METHODS = Object.freeze([
   "getSummary",
   "listOrders",
   "getOrder",

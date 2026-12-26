@@ -6,9 +6,6 @@ import { handleTradingConsoleRequest } from "../../trading-console/infrastructur
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { isYoutubeManagerRequest } from "../../youtube-manager/infrastructure/http/create-youtube-manager-server.js"
 import {
-} from "../database/safe-database-provider-diagnostics.js"
-
-import {
   API_PREFIX,
   LIST_ROUTES,
   REQUIRED_QUERY_METHODS,
