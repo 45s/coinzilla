@@ -495,6 +495,29 @@ nodeTest("rejects LPR submission composition without a durable STOP failure hand
   )
 })
 
+nodeTest("passes the Harvester EventPublisher into the production LPR submitter", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const submitterOptions = []
+  fixture.context.dependencies.createLegacyPositionReducerOrderSubmitter = (options) => {
+    submitterOptions.push(options)
+    return async () => ({ ok: true })
+  }
+
+  createConservativeEngineSubmissionContext({
+    context: fixture.context,
+    isPostOnlyOrderCrossing: () => false,
+    latchLegacyPositionReducerSubmissionFailure: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+
+  assert.equal(submitterOptions.length, 1,
+    "The production LPR submission context must compose exactly one strategy submitter.")
+  assert.equal(submitterOptions[0].eventPublisher, fixture.context.dependencies.eventPublisher,
+    "The production LPR submitter must receive the same Harvester EventPublisher used by the process.")
+})
+
 nodeTest("composes the durable LPR submitter and latches the supplied STOP workflow when SELL reservation fails", async () => {
   const fixture = createLegacyPositionReducerSubmissionContextFixture()
   const latched = []

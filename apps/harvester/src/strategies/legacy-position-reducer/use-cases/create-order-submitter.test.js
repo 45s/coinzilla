@@ -143,6 +143,52 @@ function createSubmitterResult([submit, workflow, durableFacts]) {
   }
 }
 
+function createDurableFactCallback({
+  durableFacts,
+  type,
+  callback,
+} = {}) {
+  if (callback) {
+    return callback
+  }
+  return async (fact) => {
+    durableFacts.push({
+      type,
+      fact,
+    })
+    return {
+      ok: true,
+      data: {
+        durable: true,
+      },
+    }
+  }
+}
+
+function assertLprSubmissionNotification({ publishedEvents } = {}) {
+  assert.equal(publishedEvents.length, 1,
+    "One broker-acknowledged LPR order must publish exactly one outbound submission lifecycle event.")
+  const [submissionEvent] = publishedEvents
+  assert.equal(submissionEvent.name, "order.submitted",
+    "LPR acknowledgement must publish the canonical order.submitted event consumed by Telegram.")
+  assert.equal(submissionEvent.source, "harvester",
+    "The LPR submission lifecycle event must use the canonical Harvester event source.")
+  assert.deepEqual(submissionEvent.data.ownership, {
+    strategyId: "legacy-position-reducer",
+    positionId: "rs-position-1",
+    purpose: "RECOVERY_BUY",
+    cycleId: "rs-cycle-1",
+  }, "The outbound submission event must carry the exact registered LPR order ownership.")
+  assert.equal(submissionEvent.data.brokerOrderId, "broker-rs-1",
+    "The outbound submission event must identify the broker-acknowledged order.")
+  assert.equal(submissionEvent.data.side, "BUY",
+    "The outbound submission event must preserve the acknowledged order side.")
+  assert.equal(submissionEvent.data.price, "1.999",
+    "The outbound submission event must preserve the acknowledged limit price.")
+  assert.equal(submissionEvent.data.quantity, "5",
+    "The outbound submission event must preserve the acknowledged original quantity.")
+}
+
 function createSubmitter({
   sharedState,
   broker,
@@ -151,6 +197,7 @@ function createSubmitter({
   onSellReserved,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
+  eventPublisher,
   canSubmit = () => true,
   logger,
   debugLprSellOrder = true,
@@ -164,25 +211,15 @@ function createSubmitter({
     broker,
     logger,
     legacyPositionReducerAccountingWorkflow: workflow,
-    onDurableSubmissionIntent: onDurableSubmissionIntent ?? (async (fact) => {
-      durableFacts.push({
-        type: "INTENT",
-        fact,
-      })
-      return {
-        ok: true,
-        data: { durable: true },
-      }
+    onDurableSubmissionIntent: createDurableFactCallback({
+      durableFacts,
+      type: "INTENT",
+      callback: onDurableSubmissionIntent,
     }),
-    onDurableSubmissionOutcome: onDurableSubmissionOutcome ?? (async (fact) => {
-      durableFacts.push({
-        type: "OUTCOME",
-        fact,
-      })
-      return {
-        ok: true,
-        data: { durable: true },
-      }
+    onDurableSubmissionOutcome: createDurableFactCallback({
+      durableFacts,
+      type: "OUTCOME",
+      callback: onDurableSubmissionOutcome,
     }),
     onUnresolvedSubmission: onUnresolvedSubmission ?? (async (fact) => {
       unresolved.push(fact)
@@ -192,6 +229,7 @@ function createSubmitter({
       }
     }),
     onSellReserved,
+    eventPublisher,
     onOrderValidationFailure: async () => ({
       ok: true,
       data: { refreshed: true },
@@ -271,9 +309,31 @@ function assertNoPhantomSellOrder({ sharedState, placeOrderCalls } = {}) {
   assert.equal(placeOrderCalls, 0)
 }
 
+function assertLprSubmissionResult({
+  result,
+  pendingWasRegisteredBeforeBroker,
+  durableFacts,
+  unresolved,
+  workflow,
+} = {}) {
+  assert.equal(result.ok, true, "The broker-acknowledged LPR submission must succeed.")
+  assert.equal(result.data.submitted, true, "The LPR submitter must report the acknowledged order as submitted.")
+  assert.equal(pendingWasRegisteredBeforeBroker, true, "LPR ownership must be registered before broker placement.")
+  assert.equal(durableFacts.length, 2, "LPR submission intent and acknowledgement outcome must both be durable.")
+  assert.equal(unresolved.length, 0, "A confirmed broker acknowledgement must not latch unresolved submission.")
+  assert.equal(workflow.getActiveOrders().length, 1, "The acknowledged LPR order must remain registered as active.")
+}
+
 test("submits one LPR order through the shared executor and registers immutable LPR ownership", async () => {
   const sharedState = createSharedState()
   const unresolved = []
+  const publishedEvents = []
+  const eventPublisher = {
+    publish(event) {
+      publishedEvents.push(event)
+      return { ok: true }
+    },
+  }
   let pendingWasRegisteredBeforeBroker = false
   const broker = createBroker({
     onPlaceOrder: ({ order }) => {
@@ -287,6 +347,7 @@ test("submits one LPR order through the shared executor and registers immutable 
     sharedState,
     broker,
     unresolved,
+    eventPublisher,
   })
 
   const result = await submit({
@@ -298,12 +359,13 @@ test("submits one LPR order through the shared executor and registers immutable 
     marketMetadata,
   })
 
-  assert.equal(result.ok, true)
-  assert.equal(result.data.submitted, true)
-  assert.equal(pendingWasRegisteredBeforeBroker, true)
-  assert.equal(durableFacts.length, 2)
-  assert.equal(unresolved.length, 0)
-  assert.equal(workflow.getActiveOrders().length, 1)
+  assertLprSubmissionResult({
+    result,
+    pendingWasRegisteredBeforeBroker,
+    durableFacts,
+    unresolved,
+    workflow,
+  })
   const [submittedOrder] = result.data.submittedOrders
   assert.deepEqual(
     workflow.getOrderRegistry().getOwnership({
@@ -317,7 +379,9 @@ test("submits one LPR order through the shared executor and registers immutable 
       cycleId: "rs-cycle-1",
       brokerOrderId: "broker-rs-1",
     },
+    "The acknowledged LPR order must retain its immutable strategy and Position ownership.",
   )
+  assertLprSubmissionNotification({ publishedEvents })
 })
 
 test("shared volatility gate defers an LPR BUY before broker submission", async () => {
