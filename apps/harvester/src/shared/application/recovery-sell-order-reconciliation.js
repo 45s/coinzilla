@@ -156,7 +156,7 @@ async function reconcileStaleRecoverySellCancellation({ context,
   })
 }
 
-async function resolveRecoverySellCancellationOrder({ context,
+export async function resolveRecoverySellCancellationOrder({ context,
   order,
   canceledOrder,
   symbol }) {
@@ -447,7 +447,7 @@ function applyCanonicalRecoverySellOrder({ context,
   })
 }
 
-async function reconcileUnknownRecoverySellOrder({ context,
+export async function reconcileUnknownRecoverySellOrder({ context,
   order,
   symbol } = {}) {
   const lookup = await fetchCanonicalRecoverySellOrder({

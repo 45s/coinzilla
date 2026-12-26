@@ -95,11 +95,7 @@ const createFixture = ({
 } = {}) => {
   const calls = []
   const events = []
-  const {
-    subscriptions,
-    bookSubscriptions,
-    marketPriceIntake,
-  } = createFixtureSubscriptions()
+  const { subscriptions, bookSubscriptions, marketPriceIntake } = createFixtureSubscriptions()
   const broker = createBrokerFixture({
     calls,
     sourceIdentity: resolveFixtureSourceIdentity({
