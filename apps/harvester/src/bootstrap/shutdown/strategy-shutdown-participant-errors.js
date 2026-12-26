@@ -1,3 +1,12 @@
+import { SystemCustomError } from "@coinzilla/utils"
+
+class StrategyShutdownError extends SystemCustomError {
+  constructor({ message, code, context = {}, cause } = {}) {
+    super(message, { code, context, ...(cause === undefined ? {} : { cause }) })
+    this.name = "StrategyShutdownError"
+  }
+}
+
 export function getParticipantSnapshot(participant) {
   if (typeof participant.getSafetySnapshot !== "function") {
     return undefined
@@ -24,8 +33,14 @@ export function createStrategyShutdownError({
   shutdownRequestedAt,
   now,
 } = {}) {
-  const error = new Error(message)
-  error.code = code
+  const error = new StrategyShutdownError({
+    message,
+    code,
+    context: {
+      strategyBlockerCount: strategyBlockers.length,
+      pendingOperationCount: pendingOperations.length,
+    },
+  })
   error.strategyBlockers = strategyBlockers
   error.shutdownDiagnostics = Object.freeze({
     shutdownRequestedAt,
@@ -124,8 +139,15 @@ export function createParticipantTimeoutError({ participant,
   timeoutMs,
   now,
   startedAt } = {}) {
-  const error = new Error("Strategy shutdown participant exceeded its safety deadline")
-  error.code = "STRATEGY_SHUTDOWN_PARTICIPANT_TIMED_OUT"
+  const error = new StrategyShutdownError({
+    message: "Strategy shutdown participant exceeded its safety deadline",
+    code: "STRATEGY_SHUTDOWN_PARTICIPANT_TIMED_OUT",
+    context: {
+      strategyId: participant.strategyId,
+      timeoutMs,
+      elapsedMs: Math.max(0, now() - startedAt),
+    },
+  })
   error.status = "TIMED_OUT"
   error.operation = "waitUntilSafe"
   error.pendingOperation = true
@@ -138,8 +160,15 @@ export function createParticipantTimeoutError({ participant,
 export function createPendingParticipantWaitError({ participant,
   pending,
   now } = {}) {
-  const error = new Error("A previous strategy shutdown participant safety operation is still pending")
-  error.code = "STRATEGY_SHUTDOWN_PARTICIPANT_STILL_RUNNING"
+  const error = new StrategyShutdownError({
+    message: "A previous strategy shutdown participant safety operation is still pending",
+    code: "STRATEGY_SHUTDOWN_PARTICIPANT_STILL_RUNNING",
+    context: {
+      strategyId: participant.strategyId,
+      timeoutMs: pending.timeoutMs,
+      elapsedMs: Math.max(0, now() - pending.startedAt),
+    },
+  })
   error.status = "PENDING"
   error.operation = "waitUntilSafe"
   error.pendingOperation = true
@@ -152,11 +181,12 @@ export function createPendingParticipantWaitError({ participant,
 export function createParticipantResultError({ participant,
   result } = {}) {
   const cause = result?.errors?.[0]
-  const error = new Error(
-    cause?.message ?? "Strategy shutdown participant did not confirm safe shutdown",
-    cause ? { cause } : undefined,
-  )
-  error.code = "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN"
+  const error = new StrategyShutdownError({
+    message: cause?.message ?? "Strategy shutdown participant did not confirm safe shutdown",
+    code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+    context: { strategyId: participant.strategyId },
+    cause,
+  })
   error.status = "BLOCKED"
   error.operation = "waitUntilSafe"
   error.strategyId = participant.strategyId
