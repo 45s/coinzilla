@@ -78,7 +78,7 @@ function validateStaleRecoverySellCanonicalLookup({ context,
   return { canonicalOrder }
 }
 
-function resolveStaleRecoverySellCancellationLookup({ context,
+async function resolveStaleRecoverySellCancellationLookup({ context,
   order,
   symbol,
   lookup }) {
@@ -91,7 +91,7 @@ function resolveStaleRecoverySellCancellationLookup({ context,
   if (canonicalResult.result) {
     return canonicalResult.result
   }
-  const reconciliation = applyCanonicalRecoverySellOrder({
+  const reconciliation = await applyCanonicalRecoverySellOrder({
     context,
     order,
     canonicalOrder: canonicalResult.canonicalOrder,
