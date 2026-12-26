@@ -25,7 +25,10 @@ test("turns a failed participant snapshot into safe diagnostic evidence", () => 
 })
 
 test("creates a blocker with strategy identity, status, reason and safety snapshot", () => {
-  const snapshot = { status: "BLOCKED", markets: [{ symbol: "BTCUSDT" }] }
+  const snapshot = {
+    status: "BLOCKED",
+    markets: [{ symbol: "BTCUSDT" }],
+  }
   const blocker = createStrategyBlocker({
     participant: {
       strategyId: "legacy-position-reducer",
