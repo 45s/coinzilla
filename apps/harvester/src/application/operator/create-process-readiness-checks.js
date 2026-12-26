@@ -321,11 +321,30 @@ export function createStartupFailureCheck({ startupFailure, observedAt } = {}) {
 
 export function createProcessReadinessChecks({ runtime, inputs, observedAt } = {}) {
   return [
-    createRuntimeLifecycleCheck({ runtime, observedAt }),
-    createConfigurationCheck({ runtime, inputs, observedAt }),
-    createBrokerConnectionCheck({ inputs, runtime, observedAt }),
-    createBrokerCapabilitiesCheck({ inputs, runtime, observedAt }),
-    createProcessRestorationCheck({ inputs, runtime, observedAt }),
+    createRuntimeLifecycleCheck({
+      runtime,
+      observedAt,
+    }),
+    createConfigurationCheck({
+      runtime,
+      inputs,
+      observedAt,
+    }),
+    createBrokerConnectionCheck({
+      inputs,
+      runtime,
+      observedAt,
+    }),
+    createBrokerCapabilitiesCheck({
+      inputs,
+      runtime,
+      observedAt,
+    }),
+    createProcessRestorationCheck({
+      inputs,
+      runtime,
+      observedAt,
+    }),
   ]
 }
 
