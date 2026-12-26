@@ -264,7 +264,11 @@ export async function runHarvesterProcessLockCommand({
     return 0
   }
 
-  const filenames = await readLockDirectory({ lockDirectory, writeOutput, writeError })
+  const filenames = await readLockDirectory({
+    lockDirectory,
+    writeOutput,
+    writeError,
+  })
   if (filenames === null) {
     return 0
   }
