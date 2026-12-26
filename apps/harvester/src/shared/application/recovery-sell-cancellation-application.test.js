@@ -52,7 +52,8 @@ test("completes FILLED cancellation races with or without an injected completion
     strategyId: "RS_recoverySeller" })
   assert.equal(result.data.filled, true)
   assert.equal(f.context.state.completedOrderTransitions.has("client-1"), true)
-  const custom = cancelFixture({ status: "FILLED", executedQuantity: "10" })
+  const custom = cancelFixture({ status: "FILLED",
+    executedQuantity: "10" })
   const completed = await applyRecoverySellCancellation({ context: custom.context,
     order: custom.ownedOrder,
     canceledOrder: custom.order,
@@ -69,7 +70,8 @@ test("fails closed for non-terminal and unreconciled cancellation outcomes", asy
     order: open.ownedOrder,
     canceledOrder: open.order,
     symbol: "ADAUSDT" })).ok, false)
-  const failed = cancelFixture({ status: "CANCELED", executedQuantity: "2" })
+  const failed = cancelFixture({ status: "CANCELED",
+    executedQuantity: "2" })
   failed.context.reconcileTerminalOrderFills = async () => ({ ok: false,
     errors: [new Error("fills unavailable")] })
   assert.equal((await applyRecoverySellCancellation({ context: failed.context,

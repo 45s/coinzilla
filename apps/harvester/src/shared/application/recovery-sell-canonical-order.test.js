@@ -7,7 +7,8 @@ import { recoverySellFailure,
   applyCanonicalRecoverySellOrder,
   reconcileUnknownRecoverySellOrder,
   canReconcileUnknownRecoverySell } from "./recovery-sell-canonical-order.js"
-import { createCanonicalOrder, fixture } from "../../../test/fixtures/recovery-sell-test-fixtures.js"
+import { createCanonicalOrder,
+  fixture } from "../../../test/fixtures/recovery-sell-test-fixtures.js"
 
 test("matches only canonical identity, market, side and non-UNKNOWN status", () => {
   const f = fixture()
