@@ -6730,7 +6730,9 @@
         "src/bootstrap/subscriptions/market-price-intake.js",
         "src/bootstrap/subscriptions/market-data-subscriptions.js",
         "src/bootstrap/subscriptions/market-price-initial-seeding.js",
-        "src/bootstrap/subscriptions/market-data-routing.js"
+        "src/bootstrap/subscriptions/market-data-routing.js",
+        "src/bootstrap/subscriptions/market-data-source-identity.js",
+        "src/bootstrap/subscriptions/strategy-evaluation.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
