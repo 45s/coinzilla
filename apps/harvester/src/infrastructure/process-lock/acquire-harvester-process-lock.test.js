@@ -108,6 +108,7 @@ test("acquires an exclusive lock and releases it idempotently", async () => {
       pid: 101,
       hostname: "test-host",
       startedAt: "2026-11-05T00:00:00.000Z",
+      processStartedAt: null,
       token: "owner-token",
     })
     assert.equal(acquired.ok, true, "Process-lock safety regression: expected acquired.ok to equal true.")
