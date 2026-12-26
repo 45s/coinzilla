@@ -75,6 +75,7 @@ export function resolveMarketDataBroker({
   })
   const sourceIdentity = resolveMarketDataSourceIdentity({
     broker,
+    symbol,
     ...expectedIdentity,
   })
   assertConfiguredMarketDataSourceIdentity({
