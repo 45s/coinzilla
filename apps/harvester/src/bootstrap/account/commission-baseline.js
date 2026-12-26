@@ -1,7 +1,6 @@
 import { AccountSnapshot } from "../../domain/account/account-snapshot.js"
 import { withRecoveryFailure } from "./audit-persistence.js"
 import { publishAccountSnapshot } from "./snapshot.js"
-import { getConfiguredAccountAssetCodes } from "./account-assets.js"
 
 
 function validateCommissionAssetIdentity({ assetId, assetCode }) {
