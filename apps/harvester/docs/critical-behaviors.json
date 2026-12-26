@@ -5612,7 +5612,10 @@
         "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js",
         "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js",
         "src/strategies/legacy-position-reducer/use-cases/unknown-sell-reconciliation-policy.js",
-        "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.js"
+        "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-input.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-cycle.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-planning.js"
       ],
       "integrationRequired": true,
       "tests": [
