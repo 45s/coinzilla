@@ -87,7 +87,14 @@ function formatRejectedOrderLifecycleConsoleLine({
   ].filter(Boolean).join(" ")
 }
 
-function resolveStrategyLogMarker({ strategyId, strategyLogMarkers = {} } = {}) {
+function resolveStrategyLogMarker({
+  strategyId,
+  strategyOwnershipStatus,
+  strategyLogMarkers = {},
+} = {}) {
+  if (strategyOwnershipStatus === "UNRESOLVED") {
+    return strategyLogMarkers.UNRESOLVED
+  }
   try {
     return strategyLogMarkers[normalizeStrategyId({ strategyId })]
   } catch {
@@ -104,6 +111,7 @@ function formatOrderLifecycleConsoleLine({ timestamp, data, strategyLogMarkers }
   })
   const strategy = resolveStrategyLogMarker({
     strategyId: data.strategyId,
+    strategyOwnershipStatus: data.strategyOwnershipStatus,
     strategyLogMarkers,
   })
   const status = String(
@@ -693,42 +701,34 @@ function writeCataloguedDiagnosticRecord({
   }
 }
 
-function writeStandardConsoleRecord({ output, color, timestamp, level, method, summary, strategyId, strategyLogMarkers } = {}) {
-  const time = new Date(timestamp).toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
+function writePortfolioStatsConsoleRecord({ output, color, level, method, time, strategyPrefix, summary }) {
+  const line = createPortfolioStatsConsoleLine({
+    time,
+    strategyPrefix,
+    details: summary.details ?? {},
   })
-  const normalizedMethod = String(method ?? level).toLowerCase()
-  const levelLabel = normalizedMethod === "info" || normalizedMethod === "system"
-    ? ""
-    : `${normalizedMethod.toUpperCase()} `
-  const strategyMarker = resolveStrategyLogMarker({
-    strategyId,
-    strategyLogMarkers,
-  })
-  const strategyPrefix = strategyMarker ? `${strategyMarker} ` : ""
-  const summaryMessage = formatStartupConsoleMessage(summary.message)
+  output.write(`${formatConsoleLine({
+    line,
+    level,
+    method,
+    color,
+  })  }\n`)
+}
 
-  if (summaryMessage === "Portfolio Stats") {
-    const line = createPortfolioStatsConsoleLine({
-      time,
-      strategyPrefix,
-      details: summary.details ?? {},
-    })
-    output.write(`${formatConsoleLine({
-      line,
-      level,
-      method,
-      color,
-    })  }\n`)
-    return
-  }
-
+function writeBoundedStandardConsoleRecord({
+  output,
+  color,
+  level,
+  method,
+  time,
+  strategyPrefix,
+  levelLabel,
+  summaryMessage,
+  details,
+}) {
   const plainPrefix = `${time} ${strategyPrefix}${levelLabel}${summaryMessage}`
-  const serializedDetails = Object.keys(summary.details ?? {}).length > 0
-    ? ` ${JSON.stringify(summary.details)}`
+  const serializedDetails = Object.keys(details ?? {}).length > 0
+    ? ` ${JSON.stringify(details)}`
     : ""
   const availableDetailsLength = Math.max(0, MAX_CONSOLE_LINE_LENGTH - plainPrefix.length - 1)
   let suffix = serializedDetails
@@ -747,6 +747,60 @@ function writeStandardConsoleRecord({ output, color, timestamp, level, method, s
     method,
     color,
   })  }\n`)
+}
+
+function writeStandardConsoleRecord({
+  output,
+  color,
+  timestamp,
+  level,
+  method,
+  summary,
+  strategyId,
+  strategyOwnershipStatus,
+  strategyLogMarkers,
+} = {}) {
+  const time = new Date(timestamp).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  })
+  const normalizedMethod = String(method ?? level).toLowerCase()
+  const levelLabel = normalizedMethod === "info" || normalizedMethod === "system"
+    ? ""
+    : `${normalizedMethod.toUpperCase()} `
+  const strategyMarker = resolveStrategyLogMarker({
+    strategyId,
+    strategyOwnershipStatus,
+    strategyLogMarkers,
+  })
+  const strategyPrefix = strategyMarker ? `${strategyMarker} ` : ""
+  const summaryMessage = formatStartupConsoleMessage(summary.message)
+
+  if (summaryMessage === "Portfolio Stats") {
+    writePortfolioStatsConsoleRecord({
+      output,
+      color,
+      level,
+      method,
+      time,
+      strategyPrefix,
+      summary,
+    })
+    return
+  }
+  writeBoundedStandardConsoleRecord({
+    output,
+    color,
+    level,
+    method,
+    time,
+    strategyPrefix,
+    levelLabel,
+    summaryMessage,
+    details: summary.details,
+  })
 }
 
 function writeSuppressedConsoleRecord({ output, color, timestamp, count } = {}) {
@@ -874,6 +928,7 @@ function writeConsoleTransportEntry({
     method,
     summary: presentation.summary,
     strategyId: data?.strategyId,
+    strategyOwnershipStatus: data?.strategyOwnershipStatus,
     strategyLogMarkers,
   })
 }

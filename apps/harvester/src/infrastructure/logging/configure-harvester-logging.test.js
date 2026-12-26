@@ -214,12 +214,12 @@ test("renders Portfolio Stats as a concise readable summary instead of JSON", ()
   const line = written.trim()
   assert.match(
     line,
-    /^12:00:00 🟡 CG PORTFOLIO/,
+    /^12:00:00 🟡 \[CG\] PORTFOLIO/,
     "Console timestamps must use the same compact 24-hour local-time format as order lifecycle records.",
   )
   assert.match(
     line,
-    /🟡 CG PORTFOLIO DOGEUSDT: amount: 3\.4 \| earned: 3\.4 \| spent: 0 \| net: 0\.020$/,
+    /🟡 \[CG\] PORTFOLIO DOGEUSDT: amount: 3\.4 \| earned: 3\.4 \| spent: 0 \| net: 0\.020$/,
     "The operator console must show total coins, retained coins earned from completed cycles, current-cycle spent value, and cumulative net quote cash flow.",
   )
   assert.doesNotMatch(
@@ -814,12 +814,12 @@ function assertStrategyOrderLifecycleLines(written) {
   assert.ok(lines.every((line) => line.length < 130))
   assert.equal(
     lines[0],
-    "19:14:52 🟡 CG SUBMITTED #pending ZROUSDT SELL 4.98 @ 1.393 h-325e71ba16494aeb875e6e-3",
+    "19:14:52 🟡 [CG] SUBMITTED #pending ZROUSDT SELL 4.98 @ 1.393 h-325e71ba16494aeb875e6e-3",
   )
   assert.doesNotMatch(lines[0], /\| Client:|Client order ID:/)
   assert.equal(
     lines[1],
-    "19:14:53 🟣 LPR CANCELLED #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Cancelled: 29.90",
+    "19:14:53 🟣 [LPR] CANCELLED #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Cancelled: 29.90",
   )
 }
 
@@ -866,7 +866,7 @@ test("prints strategy markers with one separator and omits the decorative SYS ma
 
   assert.match(
     written,
-    /🟡 CG Market price evaluated/,
+    /🟡 \[CG\] Market price evaluated/,
     "Strategy-owned records must show the icon and strategy label separated by exactly one space.",
   )
   assert.match(
@@ -912,8 +912,8 @@ test("does not suppress identical messages from different strategies", () => {
     })
   }
   assert.equal((written.match(/Strategy transition evaluated/g) ?? []).length, 2)
-  assert.match(written, /🟡 CG Strategy transition evaluated/)
-  assert.match(written, /🟣 LPR Strategy transition evaluated/)
+  assert.match(written, /🟡 \[CG\] Strategy transition evaluated/)
+  assert.match(written, /🟣 \[LPR\] Strategy transition evaluated/)
   output.destroy()
 })
 
@@ -978,7 +978,7 @@ test("renders recovery SELL cancellation requests in the requested compact conso
 
   assert.equal(
     written.trim(),
-    '04:30:15 🟡 CG recovery SELL cancellation requested: DOGEUSDT {"reasonCode":"BUY_FILLED_RECALCULATE_RECOVERY_SELL","REASON":"BUY filled; recalculate recovery SELL."}',
+    '04:30:15 🟡 [CG] recovery SELL cancellation requested: DOGEUSDT {"reasonCode":"BUY_FILLED_RECALCULATE_RECOVERY_SELL","REASON":"BUY filled; recalculate recovery SELL."}',
     "the recovery SELL cancellation console line must match the requested concise operator format",
   )
   output.destroy()
@@ -1011,7 +1011,7 @@ test("compacts rejected lifecycle lines and retains the rejection reason", () =>
   })
   assert.match(
     written,
-    /🟡 CG REJECTED LINKUSDT BUY 2 @ 9\.244 \| Insufficient quote balance/,
+    /🟡 \[CG\] REJECTED LINKUSDT BUY 2 @ 9\.244 \| Insufficient quote balance/,
     "A rejection summary must retain the strategy, market, exact order facts, and actionable rejection reason.",
   )
   assert.doesNotMatch(
@@ -1208,3 +1208,89 @@ test("completes a DEV-runner identity with the child process ID", async () => {
     })
   }
 })
+
+ 
+test("renders canonical strategy labels immediately after their log icons for the same symbol", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => {
+    written += chunk.toString()
+  })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+  const cases = [
+    {
+      strategyId: "CG_coinGrabber",
+      marker: "🟡 [CG]",
+    },
+    {
+      strategyId: "GC-aggressive",
+      marker: "🟠 [GC-A]",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      marker: "🟣 [LPR]",
+    },
+  ]
+
+  for (const { strategyId } of cases) {
+    transport.write({
+      timestamp: "2026-12-26T00:00:00.000Z",
+      level: "info",
+      data: {
+        orderLifecycle: true,
+        strategyId,
+        lifecycleStatus: "FILLED",
+        brokerOrderId: `broker-${strategyId}`,
+        symbol: "DOGEUSDT",
+        side: "SELL",
+        quantity: "1",
+        price: "0.1",
+      },
+    })
+  }
+
+  const lines = written.trim().split("\n")
+  assert.equal(lines.length, cases.length)
+  for (const { marker } of cases) {
+    assert.ok(
+      lines.some((line) => line.includes(`${marker} FILLED`)),
+      `The console must render ${marker} immediately after its strategy icon without inferring ownership from DOGEUSDT.`,
+    )
+  }
+  output.destroy()
+})
+
+test("renders an explicit unresolved strategy marker for unowned order lifecycle logs", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => {
+    written += chunk.toString()
+  })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+
+  transport.write({
+    timestamp: "2026-12-26T00:00:00.000Z",
+    level: "info",
+    data: {
+      orderLifecycle: true,
+      strategyId: null,
+      strategyOwnershipStatus: "UNRESOLVED",
+      lifecycleStatus: "CANCELLED",
+      brokerOrderId: "broker-unowned",
+      symbol: "ARBUSDT",
+      side: "SELL",
+      quantity: "1",
+      price: "0.1",
+    },
+  })
+
+  assert.match(written, /⚪ \[STRATEGY UNRESOLVED\] CANCELLED/)
+  output.destroy()
+})
+

@@ -1,3 +1,6 @@
+import { defaultLogger } from "@coinzilla/utils"
+import { StrategyId } from "../domain/strategy-ids.js"
+import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "../../strategies/coin-grabber/aggressive/index.js"
 import { createPortfolioCapabilities as createConservativePortfolioCapabilities } from "../../strategies/coin-grabber/conservative/index.js"
 
@@ -12,28 +15,36 @@ export function createStrategyPortfolioCapabilitiesFactory({ startup } = {}) {
     onOperationalStateExecutionFill,
     onOperationalStateRecoveryCycleCompleted,
     onOperationalStateRecoveryCycleNotCompleted,
-  }) => ({
-    ...createConservativePortfolioCapabilities({
-      state,
-      enqueueTransition,
-      collectThirdAssetCommissions,
-      captureThirdAssetCommissionBaselines,
-      evaluateStrategy,
-      logger,
-      onCommissionAsset: startup.onCommissionAsset,
-      onOperationalStateExecutionFill,
-      onOperationalStateRecoveryCycleCompleted,
-      onOperationalStateRecoveryCycleNotCompleted,
-    }),
-    ...createAggressivePortfolioCapabilities({
-      state,
-      enqueueTransition,
-      collectThirdAssetCommissions,
-      captureThirdAssetCommissionBaselines,
-      logger,
-      onCommissionAsset: startup.onCommissionAsset,
-    }),
-  })
+    onRecoveryCycleCompleted,
+  }) => {
+    const aggressiveLogger = createStrategyLogger({
+      logger: startup?.logger ?? defaultLogger,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
+    return {
+      ...createConservativePortfolioCapabilities({
+        state,
+        enqueueTransition,
+        collectThirdAssetCommissions,
+        captureThirdAssetCommissionBaselines,
+        evaluateStrategy,
+        logger,
+        onCommissionAsset: startup.onCommissionAsset,
+        onOperationalStateExecutionFill,
+        onOperationalStateRecoveryCycleCompleted,
+        onOperationalStateRecoveryCycleNotCompleted,
+        onRecoveryCycleCompleted,
+      }),
+      ...createAggressivePortfolioCapabilities({
+        state,
+        enqueueTransition,
+        collectThirdAssetCommissions,
+        captureThirdAssetCommissionBaselines,
+        logger: aggressiveLogger,
+        onCommissionAsset: startup.onCommissionAsset,
+      }),
+    }
+  }
 }
 
 export function assertStrategyPortfolioCapabilities({ portfolioWorkflow } = {}) {

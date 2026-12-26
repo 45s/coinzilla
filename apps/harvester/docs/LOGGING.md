@@ -488,3 +488,19 @@ LPR trace records to WARN for terminal visibility; it does not enable or
 suppress trace emission, and it never changes trading behavior. Unrelated
 application records retain their original severity. The traces are evidence
 for diagnosis only and never authorize, block, or otherwise influence trading.
+
+## Strategy labels and ownership
+
+Terminal strategy markers and Telegram notification labels come from the same bootstrap-owned strategy metadata registry:
+
+- `🟡 [CG]` / `[CG]` — canonical `CG_coinGrabber`.
+- `🟠 [GC-A]` / `[GC-A]` — canonical `GC-aggressive`.
+- `🟣 [LPR]` / `[LPR]` — canonical `legacy-position-reducer`.
+
+Keep canonical `strategyId` as structured lifecycle/log data. The short label is display-only; historical LPR aliases resolve to the canonical LPR metadata and must never be persisted as a new strategy identity. The generic console transport consumes the injected marker map and must not hardcode strategy IDs.
+
+Order lifecycle logs and Telegram notifications must use the owner registered for the actual broker/client order. Applied fills carry the registry-resolved owner into their lifecycle DTO, and Journal replay validates it against the original order. When ownership is absent, the order-event workflow emits the exact `ORDER_STRATEGY_OWNERSHIP_UNRESOLVED` diagnostic with `strategyId: null`. The display layer renders `[STRATEGY UNRESOLVED]` and never guesses from symbol or active strategy. Existing legacy accounting-adapter fallback behavior is preserved; notification attribution does not change accounting policy. A strategy logger must preserve that explicit unresolved identity rather than replacing it with its wrapper's default strategy.
+
+Recovery completion is a strategy-owned output port from the Conservative recovery-cycle workflow. It publishes `RECOVERY_CYCLE_COMPLETED` only after the durable cycle fact and Portfolio/RecoveryLedger reset. The event carries canonical `CG_coinGrabber`; a failed notification publication emits `RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED` and does not roll back the completed cycle.
+
+Aggressive portfolio diagnostics use an Aggressive-scoped strategy logger, not the Conservative logger supplied to the shared Portfolio composition. LPR diagnostics retain their canonical LPR logger. Never infer attribution from symbol, enabled strategy configuration, or order purpose.

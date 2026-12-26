@@ -11,6 +11,15 @@ import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 
+function isRecoveryCyclePublicationFailure(record) {
+  if (record.code !== "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED") {
+    return false
+  }
+  return record.errors?.some((error) =>
+    error.message === "notification transport unavailable",
+  ) === true
+}
+
 const baseAsset = new Asset({ id: "binance:DOGE",
 code: "DOGE" })
 const quoteAsset = new Asset({ id: "binance:USDT",
@@ -120,6 +129,7 @@ test("records a deterministic completed-cycle fact with its fill boundary and ex
 
 test("commits the cycle fact before publishing the reset Portfolio and RecoveryLedger", async () => {
   let observed = false
+  let recoveryEventPublished = false
   const workflow = createConservativePortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
@@ -135,6 +145,19 @@ test("commits the cycle fact before publishing the reset Portfolio and RecoveryL
       return { ok: true,
 data: { durable: true } }
     },
+    onRecoveryCycleCompleted: async ({ marketId: completedMarketId, sellOrder: completedSellOrder, completion, minProfit }) => {
+      recoveryEventPublished = true
+      assert.equal(completedMarketId, market.id)
+      assert.equal(completedSellOrder.brokerOrderId, sellOrder.brokerOrderId)
+      assert.equal(completion.eligible, true)
+      assert.equal(minProfit, "5")
+      assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).spent.amount, "0")
+      assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0")
+      return {
+        ok: true,
+        data: { published: true },
+      }
+    },
   })
 
   const result = await workflow.completeRecoveryCycle({
@@ -146,6 +169,7 @@ data: { durable: true } }
 
   assert.equal(result.ok, true, result.errors?.[0]?.message)
   assert.equal(observed, true)
+  assert.equal(recoveryEventPublished, true, "The completed-cycle notification port must run after the durable fact and state reset.")
   assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).spent.amount, "0")
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0")
 })
@@ -308,3 +332,41 @@ test("completes and durably restores a recovery cycle with exchange-constrained 
   assert.deepEqual(completedFact.data.appliedFillIds, [fixture.dustBuyFill.id, fixture.dustSellFill.id], "The durable completion fact must bind the exact BUY and SELL fills already applied to accounting.")
   assert.equal(completedFact.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId, "The durable completion fact must retain the terminal SELL broker identity.")
 })
+
+test("keeps a completed recovery cycle successful when notification publication fails", async () => {
+  const loggerCalls = []
+  const workflow = createConservativePortfolioWorkflow({
+    evaluateStrategy: () => ({ actions: [] }),
+    logger: {
+      warn(record) {
+        loggerCalls.push(record)
+      },
+    },
+    initialPortfolio,
+    initialRecoveryLedgers: new Map([[market.id, initialLedger]]),
+    onOperationalStateRecoveryCycleCompleted: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onRecoveryCycleCompleted: async () => ({
+      ok: false,
+      errors: [new Error("notification transport unavailable")],
+    }),
+  })
+
+  const result = await workflow.completeRecoveryCycle({
+    marketId: market.id,
+    keepQuantity: "1",
+    minProfit: "5",
+    sellOrder,
+  })
+
+  assert.equal(result.ok, true, "A best-effort notification failure must not undo an already durable completed cycle.")
+  assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).spent.amount, "0")
+  assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0")
+  assert.ok(
+    loggerCalls.some(isRecoveryCyclePublicationFailure),
+    "A failed completion notification must be visible as a bounded diagnostic.",
+  )
+})
+

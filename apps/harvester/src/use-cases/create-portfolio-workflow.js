@@ -108,6 +108,7 @@ function createPortfolioWorkflowState({
 function validatePortfolioWorkflowCallbacks({
   onOperationalStateExecutionFill,
   onOperationalStateRecoveryCycleCompleted,
+  onRecoveryCycleCompleted,
   createPortfolioCapabilities,
 } = {}) {
   if (createPortfolioCapabilities !== undefined && typeof createPortfolioCapabilities !== "function") {
@@ -118,6 +119,9 @@ function validatePortfolioWorkflowCallbacks({
   }
   if (onOperationalStateRecoveryCycleCompleted !== undefined && typeof onOperationalStateRecoveryCycleCompleted !== "function") {
     throw new TypeError("onOperationalStateRecoveryCycleCompleted must be a function")
+  }
+  if (onRecoveryCycleCompleted !== undefined && typeof onRecoveryCycleCompleted !== "function") {
+    throw new TypeError("onRecoveryCycleCompleted must be a function")
   }
 }
 
@@ -173,6 +177,7 @@ export const createPortfolioWorkflow = (input = {}) => {
     onCommissionAsset: input.onCommissionAsset,
     onOperationalStateExecutionFill: input.onOperationalStateExecutionFill,
     onOperationalStateRecoveryCycleCompleted: input.onOperationalStateRecoveryCycleCompleted,
+    onRecoveryCycleCompleted: input.onRecoveryCycleCompleted,
     onOperationalStateRecoveryCycleNotCompleted: input.onOperationalStateRecoveryCycleNotCompleted,
   })
   if (portfolioCapabilities !== undefined &&

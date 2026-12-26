@@ -63,6 +63,7 @@ export function createPortfolioCapabilities({
   onOperationalStateExecutionFill,
   onOperationalStateRecoveryCycleCompleted,
   onOperationalStateRecoveryCycleNotCompleted,
+  onRecoveryCycleCompleted,
 } = {}) {
   if (!state || typeof state !== "object" || !(state.recoveryLedgers instanceof Map)) {
     throw new TypeError("Conservative Portfolio capabilities require account RecoveryLedger state")
@@ -93,6 +94,7 @@ export function createPortfolioCapabilities({
       logger,
       onOperationalStateRecoveryCycleCompleted,
       onOperationalStateRecoveryCycleNotCompleted,
+      onRecoveryCycleCompleted,
     }),
   }
 }
