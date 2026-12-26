@@ -479,7 +479,7 @@ async function prepareActiveRuntimeFixture({ fixture } = {}) {
   const lockOwner = {
     pid: process.pid,
     hostname: os.hostname(),
-    startedAt: new Date().toISOString(),
+    startedAt: identity.startedAt,
     processStartedAt,
     token: "active-test-lock-token",
   }
