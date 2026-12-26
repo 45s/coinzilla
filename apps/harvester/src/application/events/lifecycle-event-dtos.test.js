@@ -2244,7 +2244,7 @@ test("maps account open-order snapshots without optional order price or client I
       symbol: "BTCUSDT",
       side: "BUY",
       type: "LIMIT",
-      quantity: "1",
+      originalQuantity: "1",
       executedQuantity: "0",
       status: "OPEN",
     }],
