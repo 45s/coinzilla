@@ -18,7 +18,6 @@ import path from "node:path"
 import test from "node:test"
 import { gzipSync, gunzipSync } from "node:zlib"
 import { createHarvesterArchiveDirectoryName } from "./archive-metadata.js"
-import { readHarvesterProcessStartedAt } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
 import {
   assertSourceFileStable,
   copyFileRange,
@@ -474,8 +473,8 @@ async function prepareActiveRuntimeFixture({ fixture } = {}) {
   const facts = (await readFile(factsPath, "utf8")).trim().split("\n").map((line) => JSON.parse(line))
   facts[0].data.processIdentity.processId = process.pid
   await writeFile(factsPath, jsonLines(facts), "utf8")
-  const processStartedAt = readHarvesterProcessStartedAt(process.pid)
-  assert.ok(processStartedAt, "The active archive fixture requires a trustworthy OS process-start timestamp.")
+  const processStartedAt = facts[0].data.processIdentity.startedAt
+  assert.ok(processStartedAt, "The active archive fixture requires durable process-start evidence.")
   fixture.isProcessAlive = (processId) => processId === process.pid
   const lockOwner = {
     pid: process.pid,
