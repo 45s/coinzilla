@@ -111,16 +111,15 @@ test("acquires an exclusive lock and releases it idempotently", async () => {
       pid: process.pid,
       hostname: "test-host",
       startedAt: "2026-11-05T00:00:00.000Z",
-      processStartedAt: readHarvesterProcessStartedAt(process.pid),
       token: "owner-token",
     })
     assert.equal(acquired.ok, true, "Process-lock safety regression: expected acquired.ok to equal true.")
     const owner = JSON.parse(await readFile(acquired.lockPath, "utf8"))
     assert.deepEqual(owner, {
-      pid: 101,
+      pid: process.pid,
       hostname: "test-host",
       startedAt: "2026-11-05T00:00:00.000Z",
-      processStartedAt: null,
+      processStartedAt: readHarvesterProcessStartedAt(process.pid),
       token: "owner-token",
     }, "Process-lock safety regression: expected persisted owner metadata to match the current process identity.")
 
