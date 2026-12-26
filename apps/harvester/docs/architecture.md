@@ -245,7 +245,7 @@ Telegram is an optional outbound observer composed at the process boundary. The 
 
 Profiles are `minimal`, `trader`, `verbose`, and `custom`. Per-event overrides merge with the chosen profile; `markets: []` means all markets. Critical startup, broker-disconnect, order-failure, pair-pause, recovery-failure, account-safety, blocked user-data readiness, and confirmed readiness-restoration alerts cannot be disabled and bypass market filters. The stable Harvester lifecycle vocabulary includes `user_data.readiness_changed`; transitions are validated by the dedicated `user-data-readiness-event-dto.js` application event mapper before publication. A recovered user-data transport remains explicitly BLOCKED until authoritative application reconciliation and broker-wide acknowledgement complete. `recoveryFailed` and `executionNormalizationFailed` statuses alert even if the broker omits the recovery-required flag; `rpcError` and `terminated` alerts require an explicit recovery-required flag, while retry-progress and diagnostic-only RPC errors are suppressed. Blocked recovery-cycle outcomes alert; expected sell-through continuation does not. Telegram bot token and chat ID remain environment-only secrets.
 
-The table below is the canonical icon contract for **producer-backed outbound Telegram notifications**. It describes the message actually formatted after the Harvester event bridge maps a source event; it is not a list of every formatter key. Order-failure icons use the bridge's explicit `operation` and `side` fields. Account-safety icons use the mapped alert `category`, because several distinct source events share the `account.safety_alert` notification name.
+The table below is the canonical icon contract for **producer-backed outbound Telegram notifications**. It describes the message actually formatted from each producer-backed event, whether the canonical event is consumed directly or mapped by the Harvester event bridge; it is not a list of every formatter key. Order-failure icons use the bridge's explicit `operation` and `side` fields. Account-safety icons use the mapped alert `category`, because several distinct source events share the `account.safety_alert` notification name.
 
 | Active Telegram notification | Producer-backed condition | Icon |
 | --- | --- | :---: |
@@ -262,6 +262,7 @@ The table below is the canonical icon contract for **producer-backed outbound Te
 | User-data stream terminated | `account.safety_alert` · `user-data-stream-terminated` | 🚨 |
 | Execution normalization failed | `account.safety_alert` · `user-data-execution-normalization-failed` | 🚨 |
 | User-data stream error | `account.safety_alert` · `user-data-stream-error` | 🚨 |
+| Order submitted — BUY / SELL | `order.submitted` | 🟢 / 🔴 |
 | Order submission failed — BUY / SELL | `order.failed` · `operation=submission` | ❌ / ❌ |
 | Order cancellation failed — BUY / SELL | `order.failed` · `operation=cancellation` | 🚫 / ⛔ |
 | Fill received — BUY / SELL | `fill.received` | ✔️ / 💸 |
