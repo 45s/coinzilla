@@ -80,44 +80,47 @@ const JOURNAL_EVENT_HANDLERS = Object.freeze({
 })
 
 
+function isIgnoredJournalRecoveryEvent({ name, payload }) {
+  if (Object.values(EVENT).includes(name)) {
+    return false
+  }
+  if (
+    (payload.source === "harvester" || payload.source === undefined) &&
+    !IGNORABLE_HARVESTER_EVENTS.has(name)
+  ) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
+      message: `unknown Harvester recovery event: ${name}`,
+    })
+  }
+  return true
+}
+
+
 function processJournalRecoveryRecord({ record, sequence, state }) {
-  const payload = requireObject({ value: record?.payload,
-field: "Journal record payload" })
+  const payload = requireObject({ value: record?.payload, field: "Journal record payload" })
   const { name } = payload
   if (typeof name !== "string") {
     throw new TypeError("Journal event name must be a string")
   }
-  if (!Object.values(EVENT).includes(name)) {
-    if (
-      (payload.source === "harvester" || payload.source === undefined) &&
-      !IGNORABLE_HARVESTER_EVENTS.has(name)
-    ) {
-      throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
-      message: `unknown Harvester recovery event: ${name}`,
-    })
-    }
+  if (isIgnoredJournalRecoveryEvent({ name, payload })) {
     return
   }
 
-  const data = requireObject({ value: payload.data,
-field: `${name} data` })
+  const data = requireObject({ value: payload.data, field: `${name} data` })
   const { fileName: recordFileName } = record.position ?? {}
   const fileName = requireString({
     value: recordFileName,
     field: "Journal record position.fileName",
   })
-  const session = getOrCreateProjectionSession({ state,
-fileName })
+  const session = getOrCreateProjectionSession({ state, fileName })
   if (session.stoppedOutcome !== undefined) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
       message: "Journal session contains recognized events after harvester.stopped",
     })
   }
-  if (handleSessionLifecycleEvent({ name,
-data,
-session })) {
+  if (handleSessionLifecycleEvent({ name, data, session })) {
     return
   }
   if (session.closingSnapshotCount > 0) {
@@ -131,19 +134,11 @@ session })) {
   }
   const handler = JOURNAL_EVENT_HANDLERS[name]
   if (handler) {
-    handler({ data,
-name,
-fileName,
-sequence,
-session,
-state })
+    handler({ data, name, fileName, sequence, session, state })
     return
   }
   if (SAFETY_BLOCKER_EVENTS.has(name)) {
-    handleExecutionSafetyEvent({ data,
-name,
-sequence,
-state })
+    handleExecutionSafetyEvent({ data, name, sequence, state })
   }
 }
 
