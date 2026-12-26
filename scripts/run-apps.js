@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createAppProcessSupervisor } from './lib/process/create-app-process-supervisor.js'
+import { resolveAppProcessCommand } from './lib/process/resolve-app-process-command.js'
 
 const commands = {
   server: ['--filter', '@coinzilla/harvester', 'dev'],
@@ -24,7 +25,6 @@ if (!selected.every((name) => Object.hasOwn(commands, name))) {
   process.exit(1)
 }
 
-const packageManager = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
 const children = new Map()
 const supervisor = createAppProcessSupervisor({
   children,
@@ -43,9 +43,15 @@ const supervisor = createAppProcessSupervisor({
 })
 
 for (const name of selected) {
-  const child = spawn(packageManager, commands[name], {
+  const launchCommand = resolveAppProcessCommand({
+    platform: process.platform,
+    nodeExecutable: process.execPath,
+    packageManagerScript: process.env.npm_execpath,
+    packageManagerArguments: commands[name],
+  })
+  const child = spawn(launchCommand.command, launchCommand.args, {
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    shell: launchCommand.shell,
   })
 
   children.set(name, child)
