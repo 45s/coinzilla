@@ -1,6 +1,6 @@
 import { normalizeStrategyId, StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
-const UNRESOLVED_BUY_STATUSES = new Set([
+export const UNRESOLVED_BUY_STATUSES = new Set([
   "PENDING",
   "PENDING_SUBMISSION",
   "SUBMISSION_UNKNOWN",
@@ -14,7 +14,7 @@ const UNRESOLVED_BUY_STATUSES = new Set([
 ])
 
 
-const UNRESOLVED_SELL_STATUSES = new Set([
+export const UNRESOLVED_SELL_STATUSES = new Set([
   "PENDING",
   "PENDING_SUBMISSION",
   "SUBMISSION_UNKNOWN",
@@ -23,7 +23,7 @@ const UNRESOLVED_SELL_STATUSES = new Set([
   "CANCEL_UNKNOWN",
 ])
 
-function getOrderOwnership({ state, order } = {}) {
+export function getOrderOwnership({ state, order } = {}) {
   try {
     return state.registry.getOwnership?.({
       clientOrderId: order.clientOrderId,
@@ -34,7 +34,7 @@ function getOrderOwnership({ state, order } = {}) {
   }
 }
 
-function getMarketOrderOwnershipEvidence({ state, symbol } = {}) {
+export function getMarketOrderOwnershipEvidence({ state, symbol } = {}) {
   const marketOrders = state.registry.orders.filter((order) => order.market?.symbol === symbol)
   const orderFacts = marketOrders.map((order) => ({
     order,
@@ -83,7 +83,7 @@ function getMarketOrderOwnershipEvidence({ state, symbol } = {}) {
   }
 }
 
-function getBuyEvidenceSignatureFromState({ state, symbol } = {}) {
+export function getBuyEvidenceSignatureFromState({ state, symbol } = {}) {
   if (!Array.isArray(state.registry?.orders)) {
     return null
   }
