@@ -10,11 +10,9 @@ import {
   validateFactRecord,
   validateManifestCheckpoint,
 } from "./record-validation.js"
-import { FACTS_FILE_NAME, MANIFEST_FILE_NAME } from "./file-store-shared.js"
+import { FACTS_FILE_NAME, MANIFEST_FILE_NAME, supportsPosixModeBits, syncOperationalStateDirectory } from "./file-store-shared.js"
 
 const operationQueues = new Map()
-const supportsPosixModeBits = process.platform !== "win32"
-
 
 export function createOperationalStateStoreContext({
   directory,
