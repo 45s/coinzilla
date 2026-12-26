@@ -214,12 +214,12 @@ test("renders Portfolio Stats as a concise readable summary instead of JSON", ()
   const line = written.trim()
   assert.match(
     line,
-    /^12:00:00 🟡 \\[CG\\] PORTFOLIO/,
+    /^12:00:00 🟡 \[CG\] PORTFOLIO/,
     "Console timestamps must use the same compact 24-hour local-time format as order lifecycle records.",
   )
   assert.match(
     line,
-    /🟡 [CG] PORTFOLIO DOGEUSDT: amount: 3\.4 \| earned: 3\.4 \| spent: 0 \| net: 0\.020$/,
+    /🟡 \[CG\] PORTFOLIO DOGEUSDT: amount: 3\.4 \| earned: 3\.4 \| spent: 0 \| net: 0\.020$/,
     "The operator console must show total coins, retained coins earned from completed cycles, current-cycle spent value, and cumulative net quote cash flow.",
   )
   assert.doesNotMatch(
@@ -866,7 +866,7 @@ test("prints strategy markers with one separator and omits the decorative SYS ma
 
   assert.match(
     written,
-    /🟡 [CG] Market price evaluated/,
+    /🟡 \[CG\] Market price evaluated/,
     "Strategy-owned records must show the icon and strategy label separated by exactly one space.",
   )
   assert.match(
@@ -912,8 +912,8 @@ test("does not suppress identical messages from different strategies", () => {
     })
   }
   assert.equal((written.match(/Strategy transition evaluated/g) ?? []).length, 2)
-  assert.match(written, /🟡 [CG] Strategy transition evaluated/)
-  assert.match(written, /🟣 [LPR] Strategy transition evaluated/)
+  assert.match(written, /🟡 \[CG\] Strategy transition evaluated/)
+  assert.match(written, /🟣 \[LPR\] Strategy transition evaluated/)
   output.destroy()
 })
 
@@ -1011,7 +1011,7 @@ test("compacts rejected lifecycle lines and retains the rejection reason", () =>
   })
   assert.match(
     written,
-    /🟡 [CG] REJECTED LINKUSDT BUY 2 @ 9\.244 \| Insufficient quote balance/,
+    /🟡 \[CG\] REJECTED LINKUSDT BUY 2 @ 9\.244 \| Insufficient quote balance/,
     "A rejection summary must retain the strategy, market, exact order facts, and actionable rejection reason.",
   )
   assert.doesNotMatch(

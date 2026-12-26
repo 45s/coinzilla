@@ -83,29 +83,6 @@ error: data.error },
 reason: data.reason,
 strategyId: data.strategyId },
   }),
-  [HARVESTER_EVENT_NAMES.ORDER_SUBMITTED]: ({ data }) => ({
-    name: "order.submitted",
-    data: {
-      strategyId: data.ownership?.strategyId,
-      symbol: data.symbol,
-      side: data.side,
-      price: data.price,
-      quantity: data.quantity,
-      brokerOrderId: data.brokerOrderId,
-      clientOrderId: data.clientOrderId,
-    },
-  }),
-  [HARVESTER_EVENT_NAMES.ORDER_CANCELLED]: ({ data }) => ({
-    name: "order.cancelled",
-    data: {
-      strategyId: data.ownership?.strategyId,
-      symbol: data.symbol,
-      side: data.side,
-      executedQuantity: data.executedQuantity,
-      brokerOrderId: data.brokerOrderId,
-      clientOrderId: data.clientOrderId,
-    },
-  }),
   [HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED]: ({ data }) => ({
     name: "order.failed",
     data: {

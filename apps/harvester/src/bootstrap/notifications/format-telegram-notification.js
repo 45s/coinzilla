@@ -116,7 +116,9 @@ function accountSafetyIcon(category) {
 }
 
 function strategyLabel(data) {
-  return getStrategyNotificationLabel({ strategyId: data.strategyId }) ?? "[STRATEGY UNRESOLVED]"
+  return getStrategyNotificationLabel({
+    strategyId: data.strategyId ?? data.ownership?.strategyId,
+  }) ?? "[STRATEGY UNRESOLVED]"
 }
 
 function optionalStrategyLabel(data) {
