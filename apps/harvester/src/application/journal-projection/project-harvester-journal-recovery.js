@@ -126,40 +126,19 @@ function isIgnoredJournalRecoveryEvent({
 }
 
 
-function processJournalRecoveryRecord({
-     record,
-    sequence,
-    state 
-  }) {
-  const payload = requireObject({
-     value: record?.payload,
-    field: "Journal record payload" 
-  })
-  const { name } = payload
-  if (typeof name !== "string") {
-    throw new TypeError("Journal event name must be a string")
-  }
-  if (isIgnoredJournalRecoveryEvent({
-     name,
-    payload 
-  })) {
-    return
-  }
-
+function prepareJournalRecoveryRecord({ record, payload, name, state }) {
   const data = requireObject({
-     value: payload.data,
-    field: `${name} data` 
+    value: payload.data,
+    field: `${name} data`,
   })
-  const {
-     fileName: recordFileName 
-  } = record.position ?? {}
+  const { fileName: recordFileName } = record.position ?? {}
   const fileName = requireString({
     value: recordFileName,
     field: "Journal record position.fileName",
   })
   const session = getOrCreateProjectionSession({
-     state,
-    fileName 
+    state,
+    fileName,
   })
   if (session.stoppedOutcome !== undefined) {
     throw new JournalProjectionError({
@@ -167,12 +146,8 @@ function processJournalRecoveryRecord({
       message: "Journal session contains recognized events after harvester.stopped",
     })
   }
-  if (handleSessionLifecycleEvent({
-     name,
-    data,
-    session 
-  })) {
-    return
+  if (handleSessionLifecycleEvent({ name, data, session })) {
+    return undefined
   }
   if (session.closingSnapshotCount > 0) {
     throw new JournalProjectionError({
@@ -183,25 +158,54 @@ function processJournalRecoveryRecord({
   if (TRADING_ACTIVITY_EVENTS.has(name)) {
     session.hasTradingActivity = true
   }
+  return { data, fileName, session }
+}
+
+
+function dispatchJournalRecoveryEvent({ data, name, fileName, sequence, session, state }) {
   const handler = JOURNAL_EVENT_HANDLERS[name]
   if (handler) {
     handler({
-     data,
-    name,
-    fileName,
-    sequence,
-    session,
-    state 
-  })
+      data,
+      name,
+      fileName,
+      sequence,
+      session,
+      state,
+    })
     return
   }
   if (SAFETY_BLOCKER_EVENTS.has(name)) {
     handleExecutionSafetyEvent({
-     data,
-    name,
-    sequence,
-    state 
+      data,
+      name,
+      sequence,
+      state,
+    })
+  }
+}
+
+
+function processJournalRecoveryRecord({ record, sequence, state }) {
+  const payload = requireObject({
+    value: record?.payload,
+    field: "Journal record payload",
   })
+  const { name } = payload
+  if (typeof name !== "string") {
+    throw new TypeError("Journal event name must be a string")
+  }
+  if (isIgnoredJournalRecoveryEvent({ name, payload })) {
+    return
+  }
+  const context = prepareJournalRecoveryRecord({ record, payload, name, state })
+  if (context) {
+    dispatchJournalRecoveryEvent({
+      ...context,
+      name,
+      sequence,
+      state,
+    })
   }
 }
 
