@@ -193,10 +193,15 @@ function isStaleLockOwner({ existingOwner, hostname, checkProcessAlive }) {
     existingOwner.hostname.toLowerCase() === hostname.toLowerCase()
   const validPid = Number.isSafeInteger(existingOwner?.pid) && existingOwner.pid > 0
   const validToken = typeof existingOwner?.token === "string" && existingOwner.token.trim() !== ""
-  const validStartTime = typeof existingOwner?.startedAt === "string" && existingOwner.startedAt.trim() !== ""
+  const hasProcessStartIdentity = Object.hasOwn(existingOwner ?? {}, "processStartedAt")
+  const expectedStartedAt = hasProcessStartIdentity
+    ? existingOwner.processStartedAt
+    : existingOwner?.startedAt
+  const validStartTime = typeof expectedStartedAt === "string" && Number.isFinite(Date.parse(expectedStartedAt))
   return sameHost && validPid && validToken && validStartTime && checkProcessAlive({
     pid: existingOwner.pid,
-    expectedStartedAt: existingOwner.startedAt,
+    expectedStartedAt,
+    allowClockSkew: !hasProcessStartIdentity,
   }) === false
 }
 
