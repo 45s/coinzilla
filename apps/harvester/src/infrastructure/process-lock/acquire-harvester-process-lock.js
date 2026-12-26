@@ -22,11 +22,11 @@ export function readHarvesterProcessStartedAt(pid) {
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        `$process = Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}' -ErrorAction Stop; if ($null -ne $process) { $process.CreationDate.ToUniversalTime().ToString('o') }`,
+        `$process = Get-Process -Id ${pid} -ErrorAction Stop; if ($null -ne $process) { $process.StartTime.ToUniversalTime().ToString('o') }`,
       ], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
-        timeout: 3000,
+        timeout: 5000,
       }).trim()
       const timestamp = Date.parse(output)
       return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null
