@@ -772,21 +772,37 @@ test("creates a reconciliation decision from a known owned order without requiri
   assert.equal(result.decision.orderIdentity.brokerOrderId, undefined)
 })
 
-test("fails closed when a closed cycle has no authoritative active-order result", () => {
-  const cycleState = {
-    ...createLegacyPositionReducerCycleState({
-      cycleId: "rs-cycle-1",
-      positionId: "rs-position-1",
-    }),
-    status: "CLOSED",
-  }
+test("blocks another BUY until a distinct cycle follows a closed profitable SELL", () => {
+  const accumulatingCycleState = createLegacyPositionReducerCycleState({
+    cycleId: "rs-cycle-1",
+    positionId: "rs-position-1",
+  })
+  const submittedCycleState = recordLegacyPositionReducerCycleSellSubmission({
+    state: accumulatingCycleState,
+    orderIdentity: {
+      clientOrderId: "rs-sell-1",
+    },
+  })
+  const closedCycleState = reconcileLegacyPositionReducerCycleSell({
+    state: submittedCycleState,
+    orderIdentity: {
+      clientOrderId: "rs-sell-1",
+    },
+    terminalOrderStatus: "FILLED",
+    reconciliationComplete: true,
+    profitabilityEligible: true,
+  })
   const result = getExistingOrderResult({
     stopState: createLegacyPositionReducerStopState(),
     activeOrders: [],
     marketPrice,
-    cycleState,
+    cycleState: closedCycleState,
   })
 
-  assert.equal(result.stopState.status, "STOPPED")
-  assert.equal(result.decision.outcome, "BLOCK")
+  assert.equal(result.stopState.status, "CLEAR",
+    "A valid closed cycle must not latch an unexpected global STOP.")
+  assert.equal(result.decision.outcome, "BLOCK",
+    "A closed cycle must block a new BUY until the next cycle is explicitly created.")
+  assert.equal(result.decision.reasonCode, "CYCLE_CLOSED",
+    "The normal closed-cycle gate must retain its stable reason code.")
 })

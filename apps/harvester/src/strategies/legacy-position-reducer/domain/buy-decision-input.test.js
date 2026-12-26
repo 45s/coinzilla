@@ -75,12 +75,32 @@ test("allows absent or unsupported optional exchange constraints", () => {
 })
 
 test("rejects ambiguous, unavailable and malformed required exchange rules", () => {
+  const duplicateConstraints = [...constraints, constraints[0]]
+  const unavailableConstraints = constraints.map((rule) => {
+    if (rule.type !== "MIN_NOTIONAL") {
+      return rule
+    }
+    return {
+      ...rule,
+      status: "UNSUPPORTED",
+    }
+  })
+  const malformedConstraints = constraints.map((rule) => {
+    if (rule.type !== "MIN_NOTIONAL") {
+      return rule
+    }
+    return {
+      ...rule,
+      value: {},
+    }
+  })
+
   assert.throws(
     () => validate({
       marketMetadata: {
         ...marketMetadata,
         tradingRules: {
-          constraints: [...constraints, constraints[0]],
+          constraints: duplicateConstraints,
         },
       },
     }),
@@ -91,9 +111,7 @@ test("rejects ambiguous, unavailable and malformed required exchange rules", () 
       marketMetadata: {
         ...marketMetadata,
         tradingRules: {
-          constraints: constraints.map((rule) => rule.type === "MIN_NOTIONAL"
-            ? { ...rule, status: "UNSUPPORTED" }
-            : rule),
+          constraints: unavailableConstraints,
         },
       },
     }),
@@ -104,9 +122,7 @@ test("rejects ambiguous, unavailable and malformed required exchange rules", () 
       marketMetadata: {
         ...marketMetadata,
         tradingRules: {
-          constraints: constraints.map((rule) => rule.type === "MIN_NOTIONAL"
-            ? { ...rule, value: {} }
-            : rule),
+          constraints: malformedConstraints,
         },
       },
     }),
@@ -117,7 +133,13 @@ test("rejects ambiguous, unavailable and malformed required exchange rules", () 
 test("rejects malformed position, market, pair and canonical market snapshots", () => {
   assert.throws(
     () => validate({
-      cycleState: { ...createLegacyPositionReducerCycleState(), positionId: "" },
+      cycleState: {
+        ...createLegacyPositionReducerCycleState({
+          cycleId: "rs-cycle-1",
+          positionId: "rs-position-1",
+        }),
+        positionId: "",
+      },
     }),
     /stable positionId/,
   )

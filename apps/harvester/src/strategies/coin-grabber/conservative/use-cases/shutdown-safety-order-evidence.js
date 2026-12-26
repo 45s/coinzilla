@@ -52,8 +52,10 @@ export function getMarketOrderOwnershipEvidence({ state, symbol } = {}) {
     .map(({ order }) => order)
   const otherStrategyOrderFacts = orderFacts.filter(({ ownership }) =>
     typeof ownership?.strategyId === "string" && !isConservativeOwned({ ownership }))
-  const ownershipUnverifiedOrders = orderFacts.filter(({ ownership }) =>
-    typeof ownership?.strategyId !== "string" || !ownership.strategyId.trim())
+  const ownershipUnverifiedOrders = orderFacts
+    .filter(({ ownership }) =>
+      typeof ownership?.strategyId !== "string" || !ownership.strategyId.trim())
+    .map(({ order }) => order)
   const activeMarketOrders = state.registry.getActiveOrders()
     .filter((order) => order.market?.symbol === symbol)
   const activeOrderFacts = activeMarketOrders.map((order) => ({

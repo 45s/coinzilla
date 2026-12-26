@@ -12,8 +12,16 @@ function createState() {
       getActiveOrders: () => [],
       getOwnership: () => undefined,
     },
-    prices: new Map([["BTCUSDT", { price: "100", timestamp: 123 }]]),
-    marketPriceEventIds: new Map([["BTCUSDT", "current-event"]]),
+    prices: new Map([[
+      "BTCUSDT",
+      {
+        price: "100",
+        timestamp: 123,
+      },
+    ]]),
+    marketPriceEventIds: new Map([
+      ["BTCUSDT", "current-event"],
+    ]),
     strategySafetyPauseStatuses: new Map([["BTCUSDT", {
       reason: "ORDER_SUBMISSION_UNKNOWN",
       status: "INCOMPLETE",
@@ -26,7 +34,9 @@ function createState() {
     durablePausedMarkets: new Set(["BTCUSDT"]),
     operatorPausedMarkets: new Set(["BTCUSDT"]),
     recoveryManagedPausedMarkets: new Set(),
-    replacementIntents: new Map([["BTCUSDT", true]]),
+    replacementIntents: new Map([
+      ["BTCUSDT", true],
+    ]),
     trailingBuyRepriceIntents: new Map(),
     shutdownRecoveryReplanSymbols: new Set(),
     completedRecoverySellSymbols: new Set(),
@@ -60,7 +70,12 @@ test("projects bounded market, pause, order, coverage and external blocker diagn
         buyEvidenceSignature: getBuyEvidenceSignatureFromState({ state, symbol }),
       },
     },
-    externalBlockers: ["BROKER_UNAVAILABLE", { code: "JOURNAL_NOT_DURABLE" }],
+    externalBlockers: [
+      "BROKER_UNAVAILABLE",
+      {
+        code: "JOURNAL_NOT_DURABLE",
+      },
+    ],
   })
 
   assert.deepEqual(result.safetyInputs, {
