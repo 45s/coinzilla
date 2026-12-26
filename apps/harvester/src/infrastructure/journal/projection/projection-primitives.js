@@ -86,3 +86,11 @@ export function assertJournalOrderFieldsMatch({ data, order, fields, message }) 
     throw new Error(message)
   }
 }
+
+
+export function requireObject({ value, field }) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(`${field} must be an object`)
+  }
+  return value
+}
