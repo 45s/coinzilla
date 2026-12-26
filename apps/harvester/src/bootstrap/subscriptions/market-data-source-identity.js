@@ -56,12 +56,6 @@ export function resolveMarketDataSourceIdentity({
     allowedValues: ["live", "testnet"],
   })
   const accountId = broker.accountId ?? expectedAccountId ?? null
-  if (
-    expectedAccountId !== undefined &&
-    accountId !== expectedAccountId
-  ) {
-    throw new Error("Market-data route account identity does not match the selected provider")
-  }
   if (accountId !== null && (typeof accountId !== "string" || !accountId.trim())) {
     throw new TypeError("Market-data broker accountId must be a non-empty string or null")
   }
