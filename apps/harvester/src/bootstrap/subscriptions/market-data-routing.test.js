@@ -1,5 +1,9 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import {
+  MarketDataRoutingError,
+  MARKET_DATA_ROUTING_ERROR_CODES,
+} from "./market-data-routing-error.js"
 
 import {
   getMarketDataRouteIdentity,
@@ -68,7 +72,9 @@ test("market-data routing rejects a broker that violates configured account iden
       context,
       symbol: "BTCUSDT",
     }),
-    /account identity/,
+    (error) => error instanceof MarketDataRoutingError &&
+      error.code === MARKET_DATA_ROUTING_ERROR_CODES.SOURCE_IDENTITY_MISMATCH,
+    "A configured account identity mismatch must use its stable routing error.",
   )
 })
 
@@ -95,8 +101,15 @@ test("market-data route identity reflects the selected provider rather than the 
 
 
 test("rejects missing market-data brokers and falls back to configured route identity", () => {
-  assert.throws(() => resolveMarketDataBroker({ context: {},
-    symbol: "BTCUSDT" }), /No market-data broker/)
+  assert.throws(
+    () => resolveMarketDataBroker({
+      context: {},
+      symbol: "BTCUSDT",
+    }),
+    (error) => error instanceof MarketDataRoutingError &&
+      error.code === MARKET_DATA_ROUTING_ERROR_CODES.BROKER_UNAVAILABLE,
+    "A missing market-data broker must use its stable routing error.",
+  )
   const identity = getMarketDataRouteIdentity({
     context: {
       marketDataSources: { BTCUSDT: "binance-secondary" },

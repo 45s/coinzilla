@@ -1,3 +1,7 @@
+import {
+  MarketDataRoutingError,
+  MARKET_DATA_ROUTING_ERROR_CODES,
+} from "./market-data-routing-error.js"
 import { resolveMarketDataSourceIdentity } from "./market-data-source-identity.js"
 
 function assertConfiguredMarketDataSourceIdentity({
@@ -13,7 +17,15 @@ function assertConfiguredMarketDataSourceIdentity({
     sourceIdentity.accountId !== configuredIdentity.accountId ||
     sourceIdentity.environment !== configuredIdentity.environment
   ) {
-    throw new Error(`Market-data source identity for ${symbol} does not match its configured account/environment`)
+    throw new MarketDataRoutingError({
+      code: MARKET_DATA_ROUTING_ERROR_CODES.SOURCE_IDENTITY_MISMATCH,
+      message: `Market-data source identity for ${symbol} does not match its configured account/environment`,
+      symbol,
+      context: {
+        accountId: configuredIdentity.accountId,
+        environment: configuredIdentity.environment,
+      },
+    })
   }
 }
 
@@ -49,7 +61,11 @@ export function resolveMarketDataBroker({
     symbol,
   })
   if (!broker || typeof broker !== "object") {
-    throw new TypeError(`No market-data broker is available for ${symbol}`)
+    throw new MarketDataRoutingError({
+      code: MARKET_DATA_ROUTING_ERROR_CODES.BROKER_UNAVAILABLE,
+      message: `No market-data broker is available for ${symbol}`,
+      symbol,
+    })
   }
   const configuredIdentity = context.marketDataProviderIdentities?.[symbol]
   const expectedIdentity = resolveExpectedMarketDataIdentity({

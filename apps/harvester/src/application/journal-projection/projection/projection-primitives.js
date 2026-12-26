@@ -41,7 +41,14 @@ export function requireJournalOrderOwnership({ data, validateStrategySubmissionO
   let normalized
   if (purpose !== null || ownership !== undefined) {
     if (typeof validateStrategySubmissionOwnership !== "function") {
-      throw new TypeError("Journal order and fill ownership requires an injected strategy validator")
+      throw new JournalProjectionError({
+        code: JOURNAL_PROJECTION_ERROR_CODES.INVARIANT_VIOLATION,
+        message: "Journal order and fill ownership requires an injected strategy validator",
+        context: {
+          purpose,
+          clientOrderId: data.clientOrderId,
+        },
+      })
     }
     normalized = validateStrategySubmissionOwnership({
       order: {

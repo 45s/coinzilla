@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
+  RecoverySellCancellationError,
+  RECOVERY_SELL_CANCELLATION_ERROR_CODES,
+} from "../domain/orders/recovery-sell-cancellation-error.js"
+import {
      Asset,
     CanonicalOrder,
     Market,
@@ -227,14 +231,20 @@ test("returns an explicit failed lookup when broker lookup is unavailable or thr
     order,
     symbol: "ADAUSDT" 
   })).ok, false)
-  context.broker.getCanonicalOrder = async () => { throw new Error("provider unavailable") }
+  const providerFailure = new Error("provider unavailable")
+  context.broker.getCanonicalOrder = async () => { throw providerFailure }
   const failed = await fetchCanonicalRecoverySellOrder({
-     context,
+    context,
     order,
-    symbol: "ADAUSDT" 
+    symbol: "ADAUSDT",
   })
   assert.equal(failed.ok, false)
-  assert.match(failed.errors[0].message, /provider unavailable/)
+  assert.ok(failed.errors[0] instanceof RecoverySellCancellationError,
+    "Thrown broker lookup failures must use the Recovery SELL error contract.")
+  assert.equal(failed.errors[0].code, RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
+    "Thrown broker lookup failures must expose a stable failure code.")
+  assert.equal(failed.errors[0].cause, providerFailure,
+    "The typed lookup failure must preserve its original provider cause.")
 })
 
 test("reconciles an UNKNOWN order from authoritative canonical broker state", async () => {
