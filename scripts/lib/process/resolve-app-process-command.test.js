@@ -132,3 +132,16 @@ test("pnpm script exposes a direct executable path for Windows root launches", {
     "pnpm must not expose a batch wrapper as the executable used by the root process supervisor.",
   )
 })
+
+test("rejects Windows batch-file package-manager shims", () => {
+  assert.throws(
+    () => resolveAppProcessCommand({
+      platform: "win32",
+      nodeExecutable: "C:\\Program Files\\nodejs\\node.exe",
+      packageManagerPath: "C:\\Users\\operator\\pnpm.bat",
+      packageManagerArguments: ["--filter", "@coinzilla/harvester", "dev"],
+    }),
+    /batch|direct executable|JavaScript CLI/i,
+    "The root launcher must reject .bat shims as well as .cmd shims.",
+  )
+})
