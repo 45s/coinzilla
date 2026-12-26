@@ -9,6 +9,7 @@ import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import {
   createBlockedRecord,
   createRecord,
+  notify,
   snapshot,
   transitionRun,
 } from "./run-records.js"
@@ -20,7 +21,10 @@ import {
   scheduleQueuedRuns,
   startExecution,
 } from "./execution-lifecycle.js"
-import { SCENARIO_RUN_STATUS } from "../../domain/scenario-runner/run-status.js"
+import {
+  SCENARIO_RUN_STATUS,
+  TERMINAL_SCENARIO_RUN_STATUSES,
+} from "../../domain/scenario-runner/run-status.js"
 
 const TERMINAL = new Set(TERMINAL_SCENARIO_RUN_STATUSES)
 
