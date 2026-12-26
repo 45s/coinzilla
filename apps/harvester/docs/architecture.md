@@ -1324,3 +1324,8 @@ The public `application/operator/create-harvester-readiness-report.js` remains t
 ## Journal recovery projection ownership
 
 The public `infrastructure/journal/project-harvester-journal-recovery.js` entry point composes event handlers from the `infrastructure/journal/projection/` modules. Event contracts and shared validation/ownership primitives are separated from session lifecycle, account snapshots, open-order snapshots, order lifecycle, fills, recovery cycles and strategy-safety events. Each handler remains a deterministic projection of the existing journal event contract; event ordering, ownership validation, exact-decimal accounting, duplicate-fill handling and projection result semantics remain unchanged.
+
+
+## Conservative shutdown responsibility boundaries
+
+The Conservative shutdown participant remains the strategy-owned composition entry point. Its internal workflow is separated into stage execution/diagnostics, user-data draining, Journal durability flushing, recovery-sell reconciliation, recovery-sell coverage proof, and market-safety assessment. Shared shutdown limits are explicit. Dependencies flow toward these focused capabilities; the participant coordinates them without moving policy into shared strategy code or changing shutdown ordering, retry rules, cancellation behavior, durability barriers, or safety proofs.

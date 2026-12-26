@@ -1,0 +1,343 @@
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { awaitWithShutdownSignal, getAbortStageStatus, throwIfShutdownAborted, createStageBlocker, updateStageDiagnostics } from "./stage-execution.js"
+import { flushJournal } from "./journal-flush.js"
+import { reconcileOwnedOrders, reconcileRecoverySells } from "./recovery-sell-reconciliation.js"
+import { auditRecoverySellCoverage } from "./recovery-sell-coverage.js"
+
+
+function getExternalBlockers({ getShutdownBlockers,
+  symbol } = {}) {
+  try {
+    const blockers = getShutdownBlockers({ symbol })
+    return (Array.isArray(blockers) ? blockers : [blockers])
+      .filter((blocker) => blocker !== undefined && blocker !== null && blocker !== "")
+  } catch (error) {
+    return [createStageBlocker({
+      stage: "SHUTDOWN_BLOCKER_INSPECTION",
+      error,
+    })]
+  }
+}
+
+
+function getMarketBlockers({ snapshot,
+  symbol } = {}) {
+  const market = snapshot.markets.find((entry) => entry.symbol === symbol)
+  return market?.blockers ?? ["MARKET_SAFETY_MARKER_MISSING"]
+}
+
+
+export function createMarketSafetyError({ symbol,
+  blockers } = {}) {
+  const error = new Error(
+    `Conservative shutdown safety is not proven for ${symbol}: ${blockers.join(", ")}`,
+  )
+  error.code = "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN"
+  error.symbol = symbol
+  error.blockers = blockers
+  return error
+}
+
+
+function emitMarketSafetyAuditFailureDiagnostic({
+  logger,
+  symbol,
+  error,
+  shutdownCorrelationId,
+} = {}) {
+  try {
+    logger?.debug?.({
+      message: "Conservative market shutdown safety audit failed",
+      diagnosticArea: "CONSERVATIVE_SHUTDOWN",
+      diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED",
+      shutdownCorrelationId: shutdownCorrelationId ?? null,
+      shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol,
+      failureCode: error.code ?? null,
+      failureName: error.name ?? "Error",
+      failureReason: typeof error.reason === "string" ? error.reason : null,
+      retryable: typeof error.retryable === "boolean" ? error.retryable : null,
+      timeoutMs: Number.isFinite(error.timeoutMs) ? error.timeoutMs : null,
+      causeCode: typeof error.cause?.code === "string" ? error.cause.code : null,
+    })
+  } catch {
+    // Shutdown diagnostics are best-effort and cannot change the safety decision.
+  }
+}
+
+
+function emitMarketSafetyUnprovenDiagnostic({
+  logger,
+  symbol,
+  blockers,
+  safety,
+  marketSnapshot,
+  shutdownCorrelationId,
+} = {}) {
+  try {
+    logger?.debug?.({
+      message: "Conservative market shutdown safety evidence",
+      diagnosticArea: "CONSERVATIVE_SHUTDOWN",
+      diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN",
+      shutdownCorrelationId: shutdownCorrelationId ?? null,
+      shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol,
+      blockers,
+      shutdownSafetyRevision: safety.data.revision,
+      marketRevision: marketSnapshot?.revision ?? null,
+      marketSafetyDiagnostics: marketSnapshot?.diagnostics ?? null,
+    })
+  } catch {
+    // Shutdown diagnostics are best-effort and cannot change the safety decision.
+  }
+}
+
+
+function createMarketSafetyAuditFailureResult({
+  safety,
+  symbol,
+  logger,
+  shutdownCorrelationId,
+} = {}) {
+  const error = safety?.errors?.[0] ?? new Error("Conservative market safety assessment failed")
+  emitMarketSafetyAuditFailureDiagnostic({
+    logger,
+    symbol,
+    error,
+    shutdownCorrelationId,
+  })
+  logger?.error?.({
+    message: "Conservative market shutdown safety assessment failed",
+    strategyId: StrategyId.COIN_GRABBER,
+    symbol,
+    error,
+  })
+  return {
+    ok: false,
+    blockers: [error.message],
+  }
+}
+
+
+function createMarketSafetyUnprovenResult({
+  safety,
+  symbol,
+  logger,
+  marketSnapshot,
+  marketBlockers,
+  shutdownCorrelationId,
+} = {}) {
+  emitMarketSafetyUnprovenDiagnostic({
+    logger,
+    symbol,
+    blockers: marketBlockers,
+    safety,
+    marketSnapshot,
+    shutdownCorrelationId,
+  })
+  logger?.error?.({
+    message: "Conservative market is not safe to shut down",
+    strategyId: StrategyId.COIN_GRABBER,
+    symbol,
+    blockers: marketBlockers,
+    shutdownSafetyRevision: safety.data.revision,
+  })
+  return {
+    ok: false,
+    blockers: marketBlockers,
+  }
+}
+
+
+function createMarketSafetyResult({
+  safety,
+  symbol,
+  logger,
+  shutdownCorrelationId,
+} = {}) {
+  if (safety?.ok !== true) {
+    return createMarketSafetyAuditFailureResult({
+      safety,
+      symbol,
+      logger,
+      shutdownCorrelationId,
+    })
+  }
+  const marketSnapshot = safety.data.markets.find((market) => market.symbol === symbol)
+  const marketBlockers = getMarketBlockers({
+    snapshot: safety.data,
+    symbol,
+  })
+  if (marketBlockers.length > 0) {
+    return createMarketSafetyUnprovenResult({
+      safety,
+      symbol,
+      logger,
+      marketSnapshot,
+      marketBlockers,
+      shutdownCorrelationId,
+    })
+  }
+  logger?.info?.({
+    message: "Conservative market is safe to shut down",
+    strategyId: StrategyId.COIN_GRABBER,
+    symbol,
+    shutdownSafetyRevision: safety.data.revision,
+  })
+  return {
+    ok: true,
+    blockers: [],
+  }
+}
+
+
+async function assessMarketSafety({
+  engine,
+  symbol,
+  blockers,
+  reconciliationComplete,
+  journalDurable,
+  coverageResult,
+  getShutdownBlockers,
+  logger,
+  signal,
+  stageDiagnostics,
+} = {}) {
+  const stage = "SHUTDOWN_SAFETY_AUDIT"
+  updateStageDiagnostics({
+    stageDiagnostics,
+    symbol,
+    stage,
+    status: "STARTED",
+  })
+  try {
+    throwIfShutdownAborted(signal)
+  } catch (error) {
+    updateStageDiagnostics({
+      stageDiagnostics,
+      symbol,
+      stage,
+      status: getAbortStageStatus(signal),
+      error,
+    })
+    throw error
+  }
+  blockers.push(...getExternalBlockers({
+    getShutdownBlockers,
+    symbol,
+  }))
+  const safety = await awaitWithShutdownSignal({
+    operation: () => engine.auditShutdownSafety({
+      symbol,
+      reconciliationComplete,
+      journalDurable,
+      coverageResult,
+      externalBlockers: blockers,
+    }),
+    signal,
+  })
+  throwIfShutdownAborted(signal)
+  updateStageDiagnostics({
+    stageDiagnostics,
+    symbol,
+    stage,
+    status: safety?.ok === true ? "COMPLETED" : "FAILED",
+    error: safety?.errors?.[0],
+  })
+  return createMarketSafetyResult({
+    safety,
+    symbol,
+    logger,
+    shutdownCorrelationId: stageDiagnostics.shutdownCorrelationId,
+  })
+}
+
+
+async function reconcileAndAuditMarketOrders({
+  engine,
+  symbol,
+  blockers,
+  reconciliationBlockers,
+  drainUserDataEvents,
+  signal,
+  stageDiagnostics,
+  getPriceRefreshTimeoutMs,
+} = {}) {
+  await reconcileOwnedOrders({
+    engine,
+    symbol,
+    blockers,
+    reconciliationBlockers,
+    drainUserDataEvents,
+    signal,
+    stageDiagnostics,
+  })
+  await reconcileRecoverySells({
+    engine,
+    symbol,
+    blockers,
+    reconciliationBlockers,
+    drainUserDataEvents,
+    signal,
+    stageDiagnostics,
+    getPriceRefreshTimeoutMs,
+  })
+  return auditRecoverySellCoverage({
+    engine,
+    symbol,
+    blockers,
+    drainUserDataEvents,
+    signal,
+    stageDiagnostics,
+    getPriceRefreshTimeoutMs,
+  })
+}
+
+
+export async function secureMarket({
+  engine,
+  eventPublisher,
+  drainUserDataEvents,
+  getShutdownBlockers,
+  logger,
+  symbol,
+  initialDrainBlockers,
+  signal,
+  stageDiagnostics,
+  getPriceRefreshTimeoutMs,
+} = {}) {
+  const blockers = [...initialDrainBlockers]
+  const reconciliationBlockers = [...initialDrainBlockers]
+  const coverageResult = await reconcileAndAuditMarketOrders({
+    engine,
+    symbol,
+    blockers,
+    reconciliationBlockers,
+    drainUserDataEvents,
+    signal,
+    stageDiagnostics,
+    getPriceRefreshTimeoutMs,
+  })
+  const journal = await flushJournal({
+    eventPublisher,
+    signal,
+    symbol,
+    stageDiagnostics,
+  })
+  blockers.push(...journal.blockers)
+
+  return assessMarketSafety({
+    engine,
+    symbol,
+    blockers,
+    reconciliationComplete: reconciliationBlockers.length === 0,
+    journalDurable: journal.durable,
+    coverageResult,
+    getShutdownBlockers,
+    logger,
+    signal,
+    stageDiagnostics,
+  })
+}
