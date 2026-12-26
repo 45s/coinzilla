@@ -20,7 +20,6 @@ import {
   reconcileUnknownRecoverySellOrder,
   rejectUnknownRecoverySellOrder,
 } from "./recovery-sell-canonical-order.js"
-import { resolveRecoverySellCancellationOrder } from "./recovery-sell-stale-order-reconciliation.js"
 
 async function resolveRecoverySellOrderBeforeCancellation({
   context,

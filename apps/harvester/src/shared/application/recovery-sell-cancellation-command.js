@@ -6,7 +6,6 @@ import {
   RECOVERY_SELL_CANCELLATION_ERROR_CODES,
   RecoverySellCancellationError,
 } from "../domain/orders/recovery-sell-cancellation-error.js"
-import { toResult } from "@coinzilla/utils"
 import { withFailure } from "../../use-cases/recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapOrderCancellationRequestedData } from "../../application/events/lifecycle-event-dtos.js"

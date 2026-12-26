@@ -32,7 +32,7 @@ Follow the repository [task workflow](../../docs/engineering/TASK_WORKFLOWS.md) 
 
 ## Implementation quality
 
-Follow the canonical [ENGINEERING_STANDARDS.md](../../ENGINEERING_STANDARDS.md) and [Modularity Standard](../../docs/engineering/MODULARITY_STANDARD.md). This file records only Harvester-specific constraints.
+Follow the canonical [ENGINEERING_STANDARDS.md](../../ENGINEERING_STANDARDS.md) and [Modularity Standard](../../docs/engineering/MODULARITY_STANDARD.md). This file records only Harvester-specific constraints. New/changed Harvester production JavaScript must also pass the Harvester-scoped strict changed-file ESLint rule: at most 600 counted lines per module (blank/comment lines excluded); tests are excluded from this file-size rule. Split distinct responsibilities instead of adding suppressions or weakening thresholds.
 
 ## Scenario source-of-truth and DSR launchability — mandatory
 

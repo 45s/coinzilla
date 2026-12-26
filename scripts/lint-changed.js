@@ -23,6 +23,17 @@ const strictRules = {
   "max-nested-callbacks": ["error", 2],
 };
 
+const harvesterStrictRules = {
+  "max-lines": [
+    "error",
+    {
+      max: 600,
+      skipBlankLines: true,
+      skipComments: true,
+    },
+  ],
+};
+
 function runGit({ cwd, args }) {
   const result = runGitCommand({
     cwd,
@@ -166,7 +177,7 @@ export async function getChangedFiles({ cwd, baseRef, headRef }) {
 }
 
 /**
- * Extend the canonical root flat configuration with only approved strict thresholds.
+ * Extend canonical workspace rules with strict changed-file and Harvester module-size policies.
  *
  * @param {{ cwd?: string }} input
  * @returns {ESLint}
@@ -177,6 +188,11 @@ export function createStrictESLint({ cwd = repositoryRoot } = {}) {
     overrideConfig: [
       {
         rules: strictRules,
+      },
+      {
+        files: ["apps/harvester/**/*.{js,mjs,cjs}"],
+        ignores: ["**/*.test.js", "**/*.spec.js"],
+        rules: harvesterStrictRules,
       },
     ],
   });

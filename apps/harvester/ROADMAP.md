@@ -769,3 +769,5 @@ The HSR required-scenario inventory is explicit for the complete production LPR 
 The Operational State projector is now split into a fact-state transition module and a synthetic-session-record module; the coordinator remains a thin composition boundary. The new fact boundary has direct malformed-envelope regression coverage and critical coverage enrollment.
 
 Process shutdown is now decomposed into the runtime coordinator, stopped-event publisher, and ordered post-stop cleanup module; existing shutdown lifecycle tests remain the behavior contract and new modules are enrolled in critical coverage.
+
+The strict changed-file ESLint policy now adds a Harvester-only 600-counted-line ceiling for production JavaScript, while leaving test-suite files and unrelated workspaces unchanged. New and changed source modules are expected to be decomposed by responsibility and pass with zero warnings.
