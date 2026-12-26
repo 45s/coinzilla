@@ -19,7 +19,12 @@ import {
   sendQueryResult,
 } from "./trading-history-api-http.js"
 import { logRequestFailure, logRequestRecovery } from "./trading-history-api-failure-logging.js"
-import { LEDGER_ROUTE, handleLedgerRequest } from "./trading-history-api-ledger-routes.js"
+import {
+  LEDGER_ROUTE,
+  LEDGER_SYNC_ROUTE,
+  LEDGER_REBUILD_ROUTE,
+  handleLedgerRequest,
+} from "./trading-history-api-ledger-routes.js"
 
 const METADATA_ROUTE = `${API_PREFIX}/metadata`
 const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
