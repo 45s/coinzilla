@@ -5,13 +5,13 @@ import { resolveAppProcessCommand } from "./resolve-app-process-command.js"
 
 test("invokes the pnpm JavaScript CLI directly on Windows", () => {
   const nodeExecutable = "C:\\Program Files\\nodejs\\node.exe"
-  const packageManagerScript = "C:\\Users\\operator\\AppData\\Local\\pnpm\\pnpm.cjs"
+  const packageManagerPath = "C:\\Users\\operator\\AppData\\Local\\pnpm\\pnpm.cjs"
   const packageManagerArguments = ["--filter", "@coinzilla/harvester", "dev"]
 
   const command = resolveAppProcessCommand({
     platform: "win32",
     nodeExecutable,
-    packageManagerScript,
+    packageManagerPath,
     packageManagerArguments,
   })
 
@@ -22,7 +22,7 @@ test("invokes the pnpm JavaScript CLI directly on Windows", () => {
   )
   assert.deepEqual(
     command.args,
-    [packageManagerScript, ...packageManagerArguments],
+    [packageManagerPath, ...packageManagerArguments],
     "The pnpm CLI path must precede the original workspace arguments without changing their order or values.",
   )
   assert.equal(
@@ -39,7 +39,7 @@ test("invokes the native pnpm executable directly on Windows", () => {
   const command = resolveAppProcessCommand({
     platform: "win32",
     nodeExecutable: "C:\\Program Files\\nodejs\\node.exe",
-    packageManagerScript: packageManagerExecutable,
+    packageManagerPath: packageManagerExecutable,
     packageManagerArguments,
   })
 
@@ -65,7 +65,7 @@ test("rejects Windows batch-script package-manager shims", () => {
     () => resolveAppProcessCommand({
       platform: "win32",
       nodeExecutable: "C:\\Program Files\\nodejs\\node.exe",
-      packageManagerScript: "C:\\Users\\operator\\pnpm.cmd",
+      packageManagerPath: "C:\\Users\\operator\\pnpm.cmd",
       packageManagerArguments: ["--filter", "@coinzilla/harvester", "dev"],
     }),
     /batch|direct executable|JavaScript CLI/i,
@@ -78,7 +78,7 @@ test("fails explicitly when Windows has no pnpm JavaScript CLI path", () => {
     () => resolveAppProcessCommand({
       platform: "win32",
       nodeExecutable: "node.exe",
-      packageManagerScript: undefined,
+      packageManagerPath: undefined,
       packageManagerArguments: ["--filter", "@coinzilla/harvester", "dev"],
     }),
     /npm_execpath/,
@@ -92,7 +92,7 @@ test("keeps POSIX app launches on pnpm without a shell wrapper", () => {
   const command = resolveAppProcessCommand({
     platform: "linux",
     nodeExecutable: "/usr/bin/node",
-    packageManagerScript: "/usr/local/lib/node_modules/pnpm/bin/pnpm.cjs",
+    packageManagerPath: "/usr/local/lib/node_modules/pnpm/bin/pnpm.cjs",
     packageManagerArguments,
   })
 
@@ -128,7 +128,7 @@ test("pnpm script exposes a direct executable path for Windows root launches", {
   )
   assert.doesNotMatch(
     process.env.npm_execpath,
-    /\\.(?:cmd|bat)$/i,
+    /\.(?:cmd|bat)$/i,
     "pnpm must not expose a batch wrapper as the executable used by the root process supervisor.",
   )
 })
