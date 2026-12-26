@@ -771,3 +771,5 @@ The Operational State projector is now split into a fact-state transition module
 Process shutdown is now decomposed into the runtime coordinator, stopped-event publisher, and ordered post-stop cleanup module; existing shutdown lifecycle tests remain the behavior contract and new modules are enrolled in critical coverage.
 
 The strict changed-file ESLint policy now adds a Harvester-only 600-counted-line ceiling for production JavaScript, while leaving test-suite files and unrelated workspaces unchanged. New and changed source modules are expected to be decomposed by responsibility and pass with zero warnings.
+
+Legacy Position Reducer order submission is decomposed into durable intent/reservation callbacks and execution/diagnostics, with the existing public submitter remaining the composition root. Critical coverage floors are enrolled for both responsibilities.

@@ -533,3 +533,5 @@ All 102 scenarios are discovered by the shared registry and HSR test discovery; 
 - **Operational State projection:** `project-harvester-operational-state.test.js` verifies the coordinator and its fact-projection boundary, including invalid committed envelopes; synthetic session-record behavior remains covered through the same public projection contract.
 
 - **Process shutdown:** `harvester-process-shutdown.test.js` and `harvester-process-shutdown-process-hold.test.js` cover the public shutdown coordinator, separated stopped-event publication, post-stop cleanup and process-hold behavior.
+
+- **Legacy Position Reducer submission:** `create-order-submitter.test.js` exercises the public composition, durable intent/reservation callbacks and broker execution/diagnostic boundary; the extracted modules remain strategy-local and are covered by that suite.

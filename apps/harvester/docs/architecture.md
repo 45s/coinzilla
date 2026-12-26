@@ -1348,3 +1348,8 @@ The shared application coordinator owns cancellation ordering and lifecycle comp
 ### Harvester process shutdown responsibilities
 
 `harvester-process-shutdown.js` coordinates runtime stop and the overall shutdown attempt. `harvester-shutdown-events.js` owns the final stopped-event prerequisite/publication contract; `harvester-shutdown-cleanup.js` owns post-stop delivery, observability and process-lock cleanup. All three preserve the existing ordered, fail-closed shutdown lifecycle.
+
+
+### Legacy Position Reducer order submission responsibilities
+
+`create-order-submitter.js` composes the LPR submission port. Durable submission intent, pending SELL reservation, unresolved outcomes and failure callbacks are owned by `submission-reservation.js`; action validation, broker execution, price-bound resolution and execution diagnostics are owned by `submission-execution.js`. Both remain strategy-local and do not move policy or accounting into shared application code.
