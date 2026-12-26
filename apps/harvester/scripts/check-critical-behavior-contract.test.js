@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import test from "node:test"
 
@@ -77,4 +78,40 @@ test("changed-file discovery propagates Git failures instead of treating them as
     (error) => error === failure,
     "a failed Git diff must remain a failed policy check rather than silently skipping changed files",
   )
+})
+
+test("every release-critical production module has a behavior owner and coverage policy", () => {
+  const contract = JSON.parse(readFileSync(new URL("../docs/critical-behaviors.json", import.meta.url), "utf8"))
+  const requiredModules = [
+    "src/bootstrap/user-data/create-exchange-account-monitor-observer.js",
+    "src/bootstrap/user-data/create-user-data-observation-handler.js",
+    "src/bootstrap/user-data/create-user-data-recovery-handler.js",
+    "src/bootstrap/user-data/create-user-data-status-handler.js",
+    "src/ledger/application/ports/ledger-execution-query-repository.js",
+    "src/ledger/infrastructure/resolve-ledger-sqlite-filename.js",
+    "src/use-cases/create-candle-history-service.js",
+    "src/use-cases/create-market-metadata-cache.js",
+    "src/use-cases/create-trading-session.js",
+    "src/use-cases/market-metadata-refresh-error.js",
+    "src/use-cases/operator-control/read-operator-state.js",
+    "src/use-cases/record-configuration-baseline.js",
+    "src/use-cases/record-process-started.js",
+    "src/use-cases/strategy-order-commitments.js",
+    "src/use-cases/synchronize-account-history/constants.js",
+    "src/use-cases/synchronize-account-history/index.js",
+    "src/use-cases/synchronize-account-history/wait-before-request.js",
+    "src/use-cases/trading-history/queries.js",
+    "src/use-cases/trading-history/query-error.js",
+  ]
+
+  for (const sourcePath of requiredModules) {
+    assert.ok(
+      contract.behaviors.some((behavior) => behavior.sourceModules.includes(sourcePath)),
+      `Critical production module ${sourcePath} must have an explicit behavior owner.`,
+    )
+    assert.ok(
+      contract.moduleCoverage.some((entry) => entry.path === sourcePath),
+      `Critical production module ${sourcePath} must have an explicit coverage policy.`,
+    )
+  }
 })
