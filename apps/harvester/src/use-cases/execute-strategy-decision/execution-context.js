@@ -4,7 +4,6 @@ import { toResult } from "@coinzilla/utils"
 import { createPendingCanonicalOrder } from "../../domain/orders/create-pending-canonical-order.js"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../../domain/orders/provider-provenance.js"
 import { validateOrderAgainstTradingRules } from "../../domain/orders/validate-order-against-trading-rules.js"
-import { makeExecuteStrategyDecision } from "./../execute-strategy-decision.js"
 
 export function traceExecutionDiagnostic({ context, stage, ...details } = {}) {
   try {
