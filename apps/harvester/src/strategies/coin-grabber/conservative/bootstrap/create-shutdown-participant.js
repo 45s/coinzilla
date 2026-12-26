@@ -1728,6 +1728,42 @@ async function waitForConservativeMarkets({
   })
 }
 
+async function waitForShutdownGate({ engine, signal, stageDiagnostics } = {}) {
+  if (typeof engine.waitForShutdownGate !== "function") {
+    return
+  }
+  const stage = "WAIT_FOR_SHUTDOWN_GATE"
+  updateStageDiagnostics({
+    stageDiagnostics,
+    symbol: "*",
+    stage,
+    status: "STARTED",
+  })
+  try {
+    throwIfShutdownAborted(signal)
+    await awaitWithShutdownSignal({
+      operation: () => engine.waitForShutdownGate(),
+      signal,
+    })
+    throwIfShutdownAborted(signal)
+    updateStageDiagnostics({
+      stageDiagnostics,
+      symbol: "*",
+      stage,
+      status: "COMPLETED",
+    })
+  } catch (error) {
+    updateStageDiagnostics({
+      stageDiagnostics,
+      symbol: "*",
+      stage,
+      status: signal?.aborted ? "ABORTED" : "FAILED",
+      error: signal?.reason ?? error,
+    })
+    throw error
+  }
+}
+
 /**
  * Conservative owns BUY cancellation, fill/commission reconciliation and
  * recovery SELL coverage. The application coordinator only waits for this proof.
@@ -1748,38 +1784,7 @@ function createWaitUntilSafe({
   } = {}) {
     const deadlineAt = participantNow() + timeoutMs
     const getPriceRefreshTimeoutMs = () => Math.max(1, deadlineAt - participantNow())
-    if (typeof engine.waitForShutdownGate === "function") {
-      const stage = "WAIT_FOR_SHUTDOWN_GATE"
-      updateStageDiagnostics({
-        stageDiagnostics,
-        symbol: "*",
-        stage,
-        status: "STARTED",
-      })
-      try {
-        throwIfShutdownAborted(signal)
-        await awaitWithShutdownSignal({
-          operation: () => engine.waitForShutdownGate(),
-          signal,
-        })
-        throwIfShutdownAborted(signal)
-        updateStageDiagnostics({
-          stageDiagnostics,
-          symbol: "*",
-          stage,
-          status: "COMPLETED",
-        })
-      } catch (error) {
-        updateStageDiagnostics({
-          stageDiagnostics,
-          symbol: "*",
-          stage,
-          status: signal?.aborted ? "ABORTED" : "FAILED",
-          error: signal?.reason ?? error,
-        })
-        throw error
-      }
-    }
+    await waitForShutdownGate({ engine, signal, stageDiagnostics })
     throwIfShutdownAborted(signal)
     return waitForConservativeMarkets({
       engine,
