@@ -306,6 +306,7 @@ function createLegacyPositionReducerSubmission({ context, dependencies, latchSub
   }
   context.submitLegacyPositionReducerOrder = createOrderSubmitter({
     broker: dependencies.broker,
+    eventPublisher: dependencies.eventPublisher,
     legacyPositionReducerAccountingWorkflow: dependencies.legacyPositionReducerWorkflow,
     onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
     onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,

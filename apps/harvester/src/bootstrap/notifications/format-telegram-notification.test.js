@@ -14,6 +14,22 @@ const CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES = Object.freeze([
     },
     {
       event: {
+        name: "order.submitted",
+        data: {
+          ownership: {
+            strategyId: "legacy-position-reducer",
+          },
+          side: "BUY",
+          symbol: "ARBUSDT",
+          price: "0.1082",
+          quantity: "100",
+          brokerOrderId: "290705",
+        },
+      },
+      expected: "🟢 [LPR] BUY ARB/USDT ORDER SUBMITTED @ 0.1082 × 100\n#290705",
+    },
+    {
+      event: {
         name: "fill.received",
         data: {
           strategyId: "legacy-position-reducer",
