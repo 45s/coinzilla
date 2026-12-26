@@ -1314,3 +1314,8 @@ Startup order/trade history synchronization uses a provider/account/environment/
 ## Lifecycle event DTO ownership
 
 The stable `application/events/lifecycle-event-dtos.js` module is a public compatibility facade only. Mapper implementations are grouped by event responsibility under `application/events/lifecycle-event-dtos/`: runtime lifecycle, strategy decision and recovery evidence, order lifecycle, execution evidence, recovery-cycle, account-audit, and market-evidence events. Shared validation, exact-decimal normalization, provider provenance and safe error mapping live in `validation-primitives.js`. Consumers continue importing the same named exports from the facade; event names, DTO shapes, validation, redaction and failure semantics are unchanged. Keep new mappers in the module that owns their event contract rather than expanding the facade or creating one mapper per file.
+
+
+## Startup readiness report module ownership
+
+The public `application/operator/create-harvester-readiness-report.js` remains the read-only report composition boundary. Its implementation is divided by responsibility: process/runtime checks, account preflight/open-order/safety/user-data checks, market stream checks, volatility checks, market readiness assembly, and report summary/facts. Shared readiness primitives contain immutable projection, timestamp, identity and check construction only. These modules consume existing snapshots and do not authorize trading, restore process state, perform broker I/O, or replace the existing user-data and market submission gates.
