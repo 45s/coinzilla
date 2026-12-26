@@ -95,11 +95,10 @@ function snapshot({
   }
 }
 
-test("uses the Conservative typed error and preserves structured blockers", () => {
+test("uses the Conservative typed error and preserves blockers in scalar-safe context", () => {
   const error = createMarketSafetyError({
     symbol: "BTCUSDT",
-    blockers: "OPEN_ORDER_UNKNOWN",
-    blockerCount: 1,
+    blockers: ["OPEN_ORDER_UNKNOWN"],
   })
   assert.ok(error instanceof ConservativeStrategyError,
     "An unproven Conservative shutdown must use its owning typed error.")
@@ -107,8 +106,9 @@ test("uses the Conservative typed error and preserves structured blockers", () =
     "The shutdown-safety error must expose its stable failure code.")
   assert.deepEqual(error.context, {
     symbol: "BTCUSDT",
-    blockers: ["OPEN_ORDER_UNKNOWN"],
-  }, "The typed error must preserve the affected market and blocker list.")
+    blockers: "OPEN_ORDER_UNKNOWN",
+    blockerCount: 1,
+  }, "The typed error must preserve blocker identity using supported scalar context values.")
 })
 
 test("secures a market only after every shutdown safety stage succeeds", async () => {
