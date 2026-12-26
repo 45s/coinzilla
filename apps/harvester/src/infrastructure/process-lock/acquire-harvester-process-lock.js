@@ -293,7 +293,7 @@ token: owner.token }),
  * Acquire an exclusive same-host Harvester trading-process lock.
  * A lock is reclaimed only when it belongs to this host and its recorded PID
  * is demonstrably absent. Unknown, remote-host, and permission-denied owners fail closed.
- * @param {{ directory: string, lockFileName?: string, pid?: number, hostname?: string, startedAt?: string, token?: string, isProcessAlive?: (identity: { pid: number, expectedStartedAt: string }) => boolean }} input
+ * @param {{ directory: string, lockFileName?: string, pid?: number, hostname?: string, startedAt?: string, token?: string, isProcessAlive?: (identity: { pid: number, expectedStartedAt: string, allowClockSkew: boolean }) => boolean }} input
  */
 export async function acquireHarvesterProcessLock({
   directory,
