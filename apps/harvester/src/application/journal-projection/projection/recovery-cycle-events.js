@@ -121,6 +121,59 @@ right: expectedFreeQuantity }) !== 0) {
 }
 
 
+function validateContinueSellThroughReason({ reason, realizedNetProfit, activeQuantity, keepQuantity, minProfit }) {
+  if (!["RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH", "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY"].includes(reason)) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "CONTINUE_SELL_THROUGH has an unsupported reason",
+    })
+  }
+  if (compareDecimal({ left: activeQuantity, right: keepQuantity }) <= 0) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "CONTINUE_SELL_THROUGH requires active inventory above keepQuantity",
+    })
+  }
+  if (
+    reason === "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY" &&
+    compareDecimal({ left: realizedNetProfit, right: minProfit }) >= 0
+  ) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "Profit-target continuation requires realized profit below minProfit",
+    })
+  }
+  if (
+    reason === "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH" &&
+    compareDecimal({ left: realizedNetProfit, right: minProfit }) < 0
+  ) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "Residual sell-through requires realized profit to meet minProfit",
+    })
+  }
+}
+
+
+function validateBlockedRecoveryCycleReason({ reason, realizedNetProfit, minProfit }) {
+  if (["RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH", "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY"].includes(reason)) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "BLOCKED cannot use a residual sell-through reason",
+    })
+  }
+  if (
+    reason === "RECOVERY_SELL_FAILED_MIN_PROFIT" &&
+    compareDecimal({ left: realizedNetProfit, right: minProfit }) >= 0
+  ) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "RECOVERY_SELL_FAILED_MIN_PROFIT requires realized profit below minProfit",
+    })
+  }
+}
+
+
 function validateRecoveryCycleNonCompletionReason({
   outcome,
   reason,
@@ -130,57 +183,10 @@ function validateRecoveryCycleNonCompletionReason({
   minProfit,
 }) {
   if (outcome === "CONTINUE_SELL_THROUGH") {
-    if (!["RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH", "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY"].includes(reason)) {
-      throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
-      message: "CONTINUE_SELL_THROUGH has an unsupported reason",
-    })
-    }
-    if (compareDecimal({ left: activeQuantity,
-right: keepQuantity }) <= 0) {
-      throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
-      message: "CONTINUE_SELL_THROUGH requires active inventory above keepQuantity",
-    })
-    }
-    if (
-      reason === "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY" &&
-      compareDecimal({ left: realizedNetProfit,
-right: minProfit }) >= 0
-    ) {
-      throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
-      message: "Profit-target continuation requires realized profit below minProfit",
-    })
-    }
-    if (
-      reason === "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH" &&
-      compareDecimal({ left: realizedNetProfit,
-right: minProfit }) < 0
-    ) {
-      throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
-      message: "Residual sell-through requires realized profit to meet minProfit",
-    })
-    }
+    validateContinueSellThroughReason({ reason, realizedNetProfit, activeQuantity, keepQuantity, minProfit })
     return
   }
-  if (["RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH", "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY"].includes(reason)) {
-    throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
-      message: "BLOCKED cannot use a residual sell-through reason",
-    })
-  }
-  if (
-    reason === "RECOVERY_SELL_FAILED_MIN_PROFIT" &&
-    compareDecimal({ left: realizedNetProfit,
-right: minProfit }) >= 0
-  ) {
-    throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
-      message: "RECOVERY_SELL_FAILED_MIN_PROFIT requires realized profit below minProfit",
-    })
-  }
+  validateBlockedRecoveryCycleReason({ reason, realizedNetProfit, minProfit })
 }
 
 
