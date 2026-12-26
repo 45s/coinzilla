@@ -36,15 +36,15 @@ function getMarketBlockers({ snapshot,
 
 export function createMarketSafetyError({ symbol,
   blockers } = {}) {
-  const error = new ConservativeStrategyError({
-    message: `Conservative shutdown safety is not proven for ${symbol}: ${blockers.join(", ")}`,
+  const resolvedBlockers = Array.isArray(blockers) ? blockers : [blockers]
+  return new ConservativeStrategyError({
+    message: `Conservative shutdown safety is not proven for ${symbol}: ${resolvedBlockers.join(", ")}`,
     code: CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_UNPROVEN,
-    context: { symbol,
-      blockers: blockers.join(", ") },
+    context: {
+      symbol,
+      blockers: resolvedBlockers,
+    },
   })
-  error.symbol = symbol
-  error.blockers = blockers
-  return error
 }
 
 
@@ -110,7 +110,15 @@ function createMarketSafetyAuditFailureResult({
   logger,
   shutdownCorrelationId,
 } = {}) {
-  const error = safety?.errors?.[0] ?? new Error("Conservative market safety assessment failed")
+  const cause = safety?.errors?.[0]
+  const error = cause instanceof ConservativeStrategyError
+    ? cause
+    : new ConservativeStrategyError({
+      message: `Conservative market safety assessment failed for ${symbol}${cause?.message ? `: ${cause.message}` : ""}`,
+      code: CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_AUDIT_FAILED,
+      context: { symbol },
+      ...(cause === undefined ? {} : { cause }),
+    })
   emitMarketSafetyAuditFailureDiagnostic({
     logger,
     symbol,

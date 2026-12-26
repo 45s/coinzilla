@@ -53,8 +53,10 @@ test("uses the Conservative typed error for unproven market shutdown safety", ()
     blockers: ["OPEN_ORDER_UNKNOWN"] })
   assert.ok(error instanceof ConservativeStrategyError)
   assert.equal(error.code, CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_UNPROVEN)
-  assert.deepEqual(error.context, { symbol: "BTCUSDT",
-    blockers: "OPEN_ORDER_UNKNOWN" })
+  assert.deepEqual(error.context, {
+    symbol: "BTCUSDT",
+    blockers: ["OPEN_ORDER_UNKNOWN"],
+  })
 })
 
 test("secures a market only after order, recovery, coverage, Journal and safety evidence succeed", async () => {
@@ -143,7 +145,7 @@ test("aborts before the safety audit when shutdown is already canceled", async (
 })
 
 
-test("contains diagnostic sink failures and records aborts at the market-safety boundary", async () => {
+test("contains diagnostic sink failures without changing market safety", async () => {
   const logger = {
     debug() { throw new Error("diagnostic sink unavailable") },
     error() {},
@@ -152,24 +154,33 @@ test("contains diagnostic sink failures and records aborts at the market-safety 
   const auditFailure = await secureMarket(dependencies({
     logger,
     engine: engine({
-      auditShutdownSafety: async () => ({ ok: false,
-        errors: [new Error("audit failed")] }),
+      auditShutdownSafety: async () => ({
+        ok: false,
+        errors: [new Error("audit failed")],
+      }),
     }),
   }))
   assert.equal(auditFailure.ok, false)
+
   const blocked = await secureMarket(dependencies({
     logger,
     engine: engine({
       auditShutdownSafety: async () => ({
         ok: true,
-        data: { revision: 7,
-          markets: [{ symbol: "BTCUSDT",
-          blockers: ["OPEN_ORDER_UNKNOWN"] }] },
+        data: {
+          revision: 7,
+          markets: [{
+            symbol: "BTCUSDT",
+            blockers: ["OPEN_ORDER_UNKNOWN"],
+          }],
+        },
       }),
     }),
   }))
   assert.equal(blocked.ok, false)
+})
 
+test("records aborts at the market-safety boundary", async () => {
   const abortError = new Error("safety assessment aborted")
   const signal = {
     aborted: false,

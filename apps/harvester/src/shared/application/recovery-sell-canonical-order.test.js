@@ -71,12 +71,12 @@ test("looks up canonical orders by broker or client identity and handles unavail
 
 test("applies canonical updates and rejects missing registry, failed attachment and update exceptions", async () => {
   const f = fixture()
-  assert.equal(applyCanonicalRecoverySellOrder({
+  assert.equal((await applyCanonicalRecoverySellOrder({
     context: f.context,
     order: f.ownedOrder,
     canonicalOrder: f.order,
     symbol: "ADAUSDT",
-  }).ok, true)
+  })).ok, true)
   const missing = fixture()
   missing.registry.getOrder = () => undefined
   assert.equal((await applyCanonicalRecoverySellOrder({

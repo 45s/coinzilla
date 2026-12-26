@@ -99,12 +99,20 @@ function attachCanonicalRecoverySellBrokerIdentity({ context,
     attachment = registry.attachAcknowledgedBrokerOrderId({
       order: canonicalOrder,
     })
-  } catch (error) {
+  } catch (cause) {
     return rejectUnknownRecoverySellOrder({
       context,
       order,
       symbol,
-      error,
+      error: new RecoverySellCancellationError({
+        message: `Canonical Recovery SELL broker identity attachment failed: ${cause.message}`,
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.BROKER_ID_ATTACHMENT_FAILED,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "attachCanonicalBrokerOrderId",
+        cause,
+      }),
     })
   }
   if (!attachment?.registry) {

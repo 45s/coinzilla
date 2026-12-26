@@ -1,4 +1,5 @@
-import { ensure, SystemCustomError } from "@coinzilla/utils"
+import { ensure,
+  SystemCustomError } from "@coinzilla/utils"
 
 export const CONSERVATIVE_STRATEGY_ERROR_CODES = Object.freeze({
   RECOVERY_FILL_IDENTITY_DUPLICATE: "HARVESTER_CONSERVATIVE_RECOVERY_FILL_IDENTITY_DUPLICATE",
@@ -16,7 +17,10 @@ const ALLOWED_CODES = Object.values(CONSERVATIVE_STRATEGY_ERROR_CODES)
 
 /** A typed failure owned by the Conservative strategy bounded context. */
 export class ConservativeStrategyError extends SystemCustomError {
-  constructor({ code, message, context = {}, cause } = {}) {
+  constructor({ code,
+    message,
+    context = {},
+    cause } = {}) {
     ensure.oneOf({ value: code,
 values: ALLOWED_CODES,
 name: "code" })
@@ -33,7 +37,10 @@ name: "context" })
   }
 }
 
-export function createConservativeStrategyError({ code, message, context = {}, cause } = {}) {
+export function createConservativeStrategyError({ code,
+  message,
+  context = {},
+  cause } = {}) {
   return new ConservativeStrategyError({
     code,
     message,

@@ -82,7 +82,13 @@ test("looks up canonical order by broker identity first and falls back to client
   }
   await fetchCanonicalRecoverySellOrder({ context, order, symbol: "ADAUSDT" })
   assert.deepEqual(identifiers[0], { symbol: "ADAUSDT", orderId: "broker-1" })
-  const pending = { ...order, brokerOrderId: undefined }
+  const pending = {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: undefined,
+    market: order.market,
+    side: order.side,
+    status: "UNKNOWN",
+  }
   await fetchCanonicalRecoverySellOrder({ context, order: pending, symbol: "ADAUSDT" })
   assert.deepEqual(identifiers[1], { symbol: "ADAUSDT", clientOrderId: "client-1" })
 })
@@ -100,7 +106,13 @@ test("returns an explicit failed lookup when broker lookup is unavailable or thr
 
 test("reconciles an UNKNOWN order from authoritative canonical broker state", async () => {
   const canonicalOrder = createOrder()
-  const unknownOrder = { ...canonicalOrder, brokerOrderId: undefined }
+  const unknownOrder = {
+    clientOrderId: canonicalOrder.clientOrderId,
+    brokerOrderId: undefined,
+    market: canonicalOrder.market,
+    side: canonicalOrder.side,
+    status: "UNKNOWN",
+  }
   const { context, registry } = createContext({ order: canonicalOrder, registeredOrder: unknownOrder })
   const result = await reconcileUnknownRecoverySellOrder({ context, order: unknownOrder, symbol: "ADAUSDT" })
   assert.equal(result.ok, true)

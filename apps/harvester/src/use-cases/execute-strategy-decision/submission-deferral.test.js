@@ -108,7 +108,7 @@ test("preserves already-prefixed explanations and derives validation and unknown
   assert.equal(validation.data.failureClass, "VALIDATION")
   assert.equal(validation.data.retrySafe, true)
   assert.equal(validation.data.outcomeUnknown, true)
-  assert.equal(events.length, 2)
+  assert.equal(events.length, 3)
 })
 
 test("returns the original durable-intent error after recording a successful durable rejection outcome", async () => {
