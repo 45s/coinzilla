@@ -64,12 +64,18 @@ function emitMarketSafetyAuditFailureDiagnostic({
       shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
       strategyId: StrategyId.COIN_GRABBER,
       symbol,
-      failureCode: error.code ?? null,
-      failureName: error.name ?? "Error",
-      failureReason: typeof error.reason === "string" ? error.reason : null,
-      retryable: typeof error.retryable === "boolean" ? error.retryable : null,
-      timeoutMs: Number.isFinite(error.timeoutMs) ? error.timeoutMs : null,
-      causeCode: typeof error.cause?.code === "string" ? error.cause.code : null,
+      failureCode: error.cause?.code ?? error.code ?? null,
+      failureName: error.cause?.name ?? error.name ?? "Error",
+      failureReason: typeof error.cause?.reason === "string"
+        ? error.cause.reason
+        : typeof error.reason === "string" ? error.reason : null,
+      retryable: typeof error.cause?.retryable === "boolean"
+        ? error.cause.retryable
+        : typeof error.retryable === "boolean" ? error.retryable : null,
+      timeoutMs: Number.isFinite(error.cause?.timeoutMs)
+        ? error.cause.timeoutMs
+        : Number.isFinite(error.timeoutMs) ? error.timeoutMs : null,
+      safetyFailureCode: error.code ?? null,
     })
   } catch {
     // Shutdown diagnostics are best-effort and cannot change the safety decision.
