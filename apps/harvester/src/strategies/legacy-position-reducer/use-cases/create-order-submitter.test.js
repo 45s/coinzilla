@@ -155,7 +155,9 @@ function createDurableFactCallback({
     durableFacts.push({ type, fact })
     return {
       ok: true,
-      data: { durable: true },
+      data: {
+        durable: true,
+      },
     }
   }
 }

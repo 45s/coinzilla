@@ -524,12 +524,18 @@ function createAcknowledgedOrderCallback({
   executionCallbacks,
   eventPublisher,
 } = {}) {
-  return async ({ order, ownership } = {}) => {
+  return async ({
+    order,
+    ownership,
+  } = {}) => {
     const result = await executionCallbacks.onAcknowledgedOrder({ order, ownership })
     publishLifecycleEvent({
       eventPublisher,
       eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMITTED,
-      dataResult: mapOrderSubmittedData({ order, ownership }),
+      dataResult: mapOrderSubmittedData({
+        order,
+        ownership,
+      }),
     })
     return result
   }
