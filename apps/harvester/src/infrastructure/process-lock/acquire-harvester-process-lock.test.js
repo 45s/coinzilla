@@ -117,6 +117,7 @@ test("acquires an exclusive lock and releases it idempotently", async () => {
       pid: 101,
       hostname: "test-host",
       startedAt: "2026-11-05T00:00:00.000Z",
+      processStartedAt: null,
       token: "owner-token",
     }, "Process-lock safety regression: expected owner to deeply equal {\n      pid: 101,\n      hostname: \"test-host\",\n      startedAt: \"2026-11-05T00:00:00.000Z\",\n      token: \"owner-token\",\n    }.")
 
