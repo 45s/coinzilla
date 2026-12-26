@@ -52,7 +52,7 @@ for (const name of selected) {
       packageManagerArguments: commands[name],
     })
   } catch (error) {
-    process.stderr.write(`Unable to resolve ${name} launch command: ${error.message}\\n`)
+    process.stderr.write(`Unable to resolve ${name} launch command: ${error.message}\n`)
     process.exitCode = 1
     break
   }
