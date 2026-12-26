@@ -1,7 +1,7 @@
 import { lstat, readFile, readdir } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import { isDirectExecution, printCliIdentity } from "../../../scripts/cli-identity.js"
 import {
   isHarvesterProcessAlive,
@@ -317,7 +317,7 @@ export async function runHarvesterProcessLockCli({
   identityStdout = process.stdout,
   ...commandOptions
 } = {}) {
-  const writeError = commandOptions.writeError ?? ((value) => process.stderr.write(`${value}\\n`))
+  const writeError = commandOptions.writeError ?? ((value) => process.stderr.write(`${value}\n`))
   try {
     printIdentity({
       packageRoot: PACKAGE_ROOT,
