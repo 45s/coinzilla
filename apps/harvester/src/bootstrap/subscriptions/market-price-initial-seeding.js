@@ -1,8 +1,21 @@
 import { createMarketPrice } from "../../domain/market-price.js"
-import { toResult } from "@coinzilla/utils"
+import { SystemCustomError, toResult } from "@coinzilla/utils"
 import { attachMarketDataSourceIdentity } from "./market-data-source-identity.js"
 import { resolveMarketDataBroker } from "./market-data-routing.js"
 import { logMarketPriceEvaluation, recordStrategyMarketEvent } from "./market-data-health.js"
+
+const MARKET_PRICE_SEED_ERROR_CODES = Object.freeze({
+  INTAKE_STATE_MISSING: "HARVESTER_MARKET_PRICE_INTAKE_STATE_MISSING",
+  INITIAL_PRICE_UNAVAILABLE: "HARVESTER_INITIAL_MARKET_PRICE_UNAVAILABLE",
+  INITIAL_PRICE_SYMBOL_MISMATCH: "HARVESTER_INITIAL_MARKET_PRICE_SYMBOL_MISMATCH",
+})
+
+class MarketPriceSeedError extends SystemCustomError {
+  constructor({ message, code, symbol, cause } = {}) {
+    super(message, { code, context: { symbol }, ...(cause === undefined ? {} : { cause }) })
+    this.name = "MarketPriceSeedError"
+  }
+}
 
 async function getInitialMarketPriceEvent({ broker,
   sourceIdentity,
@@ -16,7 +29,12 @@ async function getInitialMarketPriceEvent({ broker,
   }
   if (!result?.ok || !result.data) {
     const details = result?.errors?.map((error) => error?.message ?? String(error)).join("; ")
-    throw new Error(`Unable to load initial market price for ${symbol}${details ? `: ${details}` : ""}`)
+    throw new MarketPriceSeedError({
+      message: `Unable to load initial market price for ${symbol}${details ? `: ${details}` : ""}`,
+      code: MARKET_PRICE_SEED_ERROR_CODES.INITIAL_PRICE_UNAVAILABLE,
+      symbol,
+      cause: result?.errors?.[0],
+    })
   }
   const priceEvent = attachMarketDataSourceIdentity({
     event: {
@@ -28,7 +46,11 @@ async function getInitialMarketPriceEvent({ broker,
   })
   const marketPrice = createMarketPrice({ priceEvent })
   if (marketPrice.symbol !== symbol) {
-    throw new Error(`Initial ticker price symbol does not match enabled market ${symbol}`)
+    throw new MarketPriceSeedError({
+      message: `Initial ticker price symbol does not match enabled market ${symbol}`,
+      code: MARKET_PRICE_SEED_ERROR_CODES.INITIAL_PRICE_SYMBOL_MISMATCH,
+      symbol,
+    })
   }
   return priceEvent
 }
@@ -85,7 +107,21 @@ export async function seedMissingInitialPrices({ context,
     }
     const intakeState = marketPriceIntake.get(symbol)
     if (!intakeState) {
-      throw new Error(`Missing market-price intake state for enabled pair ${symbol}`)
+      const error = new MarketPriceSeedError({
+        message: `Missing market-price intake state for enabled pair ${symbol}`,
+        code: MARKET_PRICE_SEED_ERROR_CODES.INTAKE_STATE_MISSING,
+        symbol,
+      })
+      if (!context.allowPartialMarketData) {
+        throw error
+      }
+      failedSymbols.push(symbol)
+      context.logger.error?.({
+        message: "Initial market-price seed cannot start without market intake state; execution route remains blocked",
+        symbol,
+        error,
+      })
+      continue
     }
     if (!intakeState.marketPriceSubscriptionReady) {
       failedSymbols.push(symbol)
