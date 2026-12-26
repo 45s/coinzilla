@@ -266,6 +266,7 @@ function archiveDependencies({ fixture, overrides = {}, expectedIdentityStatus =
   return {
     packageDirectory: fixture.packageDirectory,
     lockDirectory: fixture.lockDirectory,
+    isProcessAlive: fixture.isProcessAlive,
     env: {
       TRADING_MODE: "testnet",
       OPERATIONAL_STATE_DIRECTORY: path.join(fixture.packageDirectory, "recovery-facts"),
@@ -472,10 +473,14 @@ async function prepareActiveRuntimeFixture({ fixture } = {}) {
   const facts = (await readFile(factsPath, "utf8")).trim().split("\n").map((line) => JSON.parse(line))
   facts[0].data.processIdentity.processId = process.pid
   await writeFile(factsPath, jsonLines(facts), "utf8")
+  const processStartedAt = facts[0].data.processIdentity.startedAt
+  assert.ok(processStartedAt, "The active archive fixture requires durable process-start evidence.")
+  fixture.isProcessAlive = (processId) => processId === process.pid
   const lockOwner = {
     pid: process.pid,
     hostname: os.hostname(),
     startedAt: identity.startedAt,
+    processStartedAt,
     token: "active-test-lock-token",
   }
   const lockFingerprint = "a".repeat(64)

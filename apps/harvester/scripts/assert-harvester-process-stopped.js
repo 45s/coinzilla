@@ -72,6 +72,13 @@ async function readLockOwner({ lockPath } = {}) {
   }
 }
 
+function createProcessIdentityProbe(isProcessAlive) {
+  if (isProcessAlive === isHarvesterProcessAlive) {
+    return isProcessAlive
+  }
+  return ({ pid }) => isProcessAlive(pid)
+}
+
 async function inspectHarvesterProcessLock({ lockPath, hostname, isProcessAlive } = {}) {
   let lockStats
   try {
@@ -132,12 +139,13 @@ export async function assertHarvesterProcessStopped({
     throw new TypeError("isProcessAlive must be a function")
   }
 
+  const processIdentityProbe = createProcessIdentityProbe(isProcessAlive)
   const lockPaths = await listHarvesterProcessLockPaths({ lockDirectory })
   for (const lockPath of lockPaths) {
     await inspectHarvesterProcessLock({
       lockPath,
       hostname,
-      isProcessAlive,
+      isProcessAlive: processIdentityProbe,
     })
   }
 }

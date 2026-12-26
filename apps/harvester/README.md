@@ -323,6 +323,20 @@ See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) for the required PREFLIGH
 
 ### Trading process ownership
 
+Inspect process-lock owners without modifying lock files:
+
+```bash
+pnpm --filter @coinzilla/harvester process-locks
+```
+
+Remove only confirmed stale same-host locks after PID-reuse checks:
+
+```bash
+pnpm --filter @coinzilla/harvester process-locks:clean
+```
+
+The cleanup command never terminates a process or deletes Journal/trading data. Ambiguous and active owners remain protected; see [the detailed lock cleanup safety contract](./docs/JOURNAL_OPERATIONS.md#trading-process-lock-inspection-and-cleanup).
+
 The broker-wide and Harvester process locks live under `~/.coinzilla/harvester/process-locks/`; Journal's own hidden writer lock stays with its active session directory. Acquisition/release order and stale-owner rules are defined in [Journal Operations](./docs/JOURNAL_OPERATIONS.md#trading-process-ownership-locks).
 
 ### Optional Telegram notifications

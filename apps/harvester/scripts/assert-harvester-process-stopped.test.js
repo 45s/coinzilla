@@ -5,7 +5,10 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
-import { isHarvesterProcessAlive } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
+import {
+  isHarvesterProcessAlive,
+  readHarvesterProcessStartedAt,
+} from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
 
 const CURRENT_HOST = os.hostname()
 const STARTED_AT = "2026-11-24T17:12:22.255Z"
@@ -295,12 +298,19 @@ test("evaluates every lock file and reclaims only the confirmed stale owners", a
 
 test("uses the operating-system process probe without treating inspection errors as dead owners", () => {
   assert.equal(
-    isHarvesterProcessAlive(process.pid),
+    isHarvesterProcessAlive({
+      pid: process.pid,
+      expectedStartedAt: readHarvesterProcessStartedAt(process.pid),
+    }),
     true,
     "The current process must be classified as alive by the platform process probe.",
   )
   assert.equal(
-    isHarvesterProcessAlive(2_000_000_000),
+    isHarvesterProcessAlive({
+      pid: 2_000_000_000,
+      expectedStartedAt: STARTED_AT,
+      allowClockSkew: true,
+    }),
     false,
     "An impossible process ID must be classified as absent when the OS returns ESRCH.",
   )

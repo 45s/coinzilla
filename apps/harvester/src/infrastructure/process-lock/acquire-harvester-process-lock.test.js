@@ -4,7 +4,10 @@ import { writeFileSync } from "node:fs"
 import { mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { acquireHarvesterProcessLock } from "./acquire-harvester-process-lock.js"
+import {
+  acquireHarvesterProcessLock,
+  readHarvesterProcessStartedAt,
+} from "./acquire-harvester-process-lock.js"
 
 const createTempDirectory = () => mkdtemp(path.join(os.tmpdir(), "harvester-process-lock-"))
 
@@ -105,7 +108,7 @@ test("acquires an exclusive lock and releases it idempotently", async () => {
   try {
     const acquired = await acquireHarvesterProcessLock({
       directory,
-      pid: 101,
+      pid: process.pid,
       hostname: "test-host",
       startedAt: "2026-11-05T00:00:00.000Z",
       token: "owner-token",
@@ -113,11 +116,12 @@ test("acquires an exclusive lock and releases it idempotently", async () => {
     assert.equal(acquired.ok, true, "Process-lock safety regression: expected acquired.ok to equal true.")
     const owner = JSON.parse(await readFile(acquired.lockPath, "utf8"))
     assert.deepEqual(owner, {
-      pid: 101,
+      pid: process.pid,
       hostname: "test-host",
       startedAt: "2026-11-05T00:00:00.000Z",
+      processStartedAt: readHarvesterProcessStartedAt(process.pid),
       token: "owner-token",
-    }, "Process-lock safety regression: expected owner to deeply equal {\n      pid: 101,\n      hostname: \"test-host\",\n      startedAt: \"2026-11-05T00:00:00.000Z\",\n      token: \"owner-token\",\n    }.")
+    }, "Process-lock safety regression: expected persisted owner metadata to match the current process identity.")
 
     assert.deepEqual(await acquired.release(), { ok: true,
 released: true }, "Process-lock safety regression: expected await acquired.release() to deeply equal { ok: true,\nreleased: true }.")
@@ -220,6 +224,7 @@ test("reclaims a same-host lock only when its recorded process is confirmed dead
       pid: 456789,
       hostname: os.hostname(),
       startedAt: "2026-11-05T00:00:00.000Z",
+      processStartedAt: "2026-11-04T23:59:00.000Z",
       token: "dead-owner-token",
     }))
 
@@ -228,7 +233,12 @@ test("reclaims a same-host lock only when its recorded process is confirmed dead
       pid: 987,
       hostname: os.hostname(),
       token: "new-owner-token",
-      isProcessAlive: () => false,
+      isProcessAlive: ({ pid, expectedStartedAt, allowClockSkew }) => {
+        assert.equal(pid, 456789, "Stale-owner detection must inspect the PID stored in the lock.")
+        assert.equal(expectedStartedAt, "2026-11-04T23:59:00.000Z", "Stale-owner detection must use the persisted OS process creation timestamp.")
+        assert.equal(allowClockSkew, false, "New lock records must use exact process identity matching.")
+        return false
+      },
     })
 
     assert.equal(result.ok, true, "Process-lock safety regression: expected result.ok to equal true.")
