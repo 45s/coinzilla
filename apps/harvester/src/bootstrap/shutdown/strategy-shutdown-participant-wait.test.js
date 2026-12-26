@@ -29,7 +29,10 @@ test("fails closed when a participant does not prove safety", async () => {
     waitForParticipantWithDeadline(createOptions({
       participant: {
         strategyId: "legacy-position-reducer",
-        waitUntilSafe: async () => ({ ok: false, errors: [new Error("open order remains")] }),
+        waitUntilSafe: async () => ({
+          ok: false,
+          errors: [new Error("open order remains")],
+        }),
         isSafeToShutdown: () => false,
       },
     })),
