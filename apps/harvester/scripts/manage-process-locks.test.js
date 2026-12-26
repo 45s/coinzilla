@@ -3,7 +3,10 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
-import { runHarvesterProcessLockCommand } from "./manage-process-locks.js"
+import {
+  runHarvesterProcessLockCli,
+  runHarvesterProcessLockCommand,
+} from "./manage-process-locks.js"
 
 async function createLockFixture({
   testContext,
@@ -126,4 +129,25 @@ test("retains live, foreign-host and malformed locks", async (testContext) => {
       "Unsafe lock candidates must remain untouched.",
     )
   }
+})
+
+
+test("prints source identity before a side-effect-free --version exit", async () => {
+  const identityCalls = []
+  const output = []
+  const errors = []
+  const exitCode = await runHarvesterProcessLockCli({
+    args: ["--version"],
+    lockDirectory: path.join(os.tmpdir(), "harvester-process-lock-version-must-not-inspect"),
+    printIdentity: (identity) => identityCalls.push(identity),
+    identityStdout: { write: (value) => output.push(value) },
+    writeOutput: () => assert.fail("The --version path must not inspect or print lock data."),
+    writeError: (value) => errors.push(value),
+  })
+
+  assert.equal(exitCode, 0, "The side-effect-free version command must succeed.")
+  assert.equal(identityCalls.length, 1, "The command must print exactly one source identity banner.")
+  assert.equal(identityCalls[0].scriptName, "harvester:process-locks")
+  assert.deepEqual(output, [], "The injected identity printer owns banner output.")
+  assert.deepEqual(errors, [], "A successful version command must not report errors.")
 })

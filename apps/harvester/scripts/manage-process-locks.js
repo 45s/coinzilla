@@ -1,12 +1,17 @@
 import { lstat, readFile, readdir } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { isDirectExecution, printCliIdentity } from "../../../scripts/cli-identity.js"
 import {
   isHarvesterProcessAlive,
   reclaimStaleHarvesterProcessLockIfUnchanged,
 } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
 
+const SCRIPT_DIRECTORY = path.dirname(fileURLToPath(import.meta.url))
+const PACKAGE_ROOT = path.resolve(SCRIPT_DIRECTORY, "..")
+const REPOSITORY_ROOT = path.resolve(PACKAGE_ROOT, "../..")
+const CLI_SCRIPT_NAME = "harvester:process-locks"
 const DEFAULT_LOCK_DIRECTORY = path.join(
   os.homedir(),
   ".coinzilla",
@@ -18,6 +23,7 @@ const HELP = [
   "  (default)       Inspect lock owners without changing files.",
   "  --remove-stale  Remove only same-host locks whose PID is absent or was reused.",
   "  --help          Show this help.",
+  "  --version       Print source identity without inspecting locks.",
   "Ambiguous, foreign-host, unreadable, and live owners are never removed.",
 ].join("\n")
 
@@ -25,9 +31,12 @@ function parseArguments(args) {
   const parsed = {
     removeStale: false,
     help: false,
+    version: false,
   }
   for (const argument of args) {
-    if (argument === "--remove-stale" && !parsed.removeStale) {
+    if (argument === "--version" && args.length === 1) {
+      parsed.version = true
+    } else if (argument === "--remove-stale" && !parsed.removeStale) {
       parsed.removeStale = true
     } else if (argument === "--help" && !parsed.help) {
       parsed.help = true
@@ -263,6 +272,9 @@ export async function runHarvesterProcessLockCommand({
     writeError(error.message)
     return 1
   }
+  if (options.version) {
+    return 0
+  }
   if (options.help) {
     writeOutput(HELP)
     return 0
@@ -299,6 +311,31 @@ export async function runHarvesterProcessLockCommand({
   })
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  process.exitCode = await runHarvesterProcessLockCommand()
+export async function runHarvesterProcessLockCli({
+  args = process.argv.slice(2),
+  printIdentity = printCliIdentity,
+  identityStdout = process.stdout,
+  ...commandOptions
+} = {}) {
+  const writeError = commandOptions.writeError ?? ((value) => process.stderr.write(`${value}\\n`))
+  try {
+    printIdentity({
+      packageRoot: PACKAGE_ROOT,
+      repositoryRoot: REPOSITORY_ROOT,
+      scriptName: CLI_SCRIPT_NAME,
+      stdout: identityStdout,
+    })
+    return await runHarvesterProcessLockCommand({
+      args,
+      ...commandOptions,
+      writeError,
+    })
+  } catch (error) {
+    writeError(error.message)
+    return 1
+  }
+}
+
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
+  process.exitCode = await runHarvesterProcessLockCli()
 }
