@@ -26,7 +26,7 @@ const CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES = Object.freeze([
           brokerOrderId: "290705",
         },
       },
-      expected: "🟢 [LPR] BUY ARB/USDT ORDER SUBMITTED @ 0.1082 × 100\\n#290705",
+      expected: "🟢 [LPR] BUY ARB/USDT ORDER SUBMITTED @ 0.1082 × 100\n#290705",
     },
     {
       event: {
