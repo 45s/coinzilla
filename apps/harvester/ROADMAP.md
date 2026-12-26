@@ -1,5 +1,10 @@
 # Harvester roadmap
 
+## Issue #2265 — strategy attribution in notifications and runtime logs (PR #2266)
+
+**Status: IN PROGRESS — exact-head CI and production-flow verification.** This task adds one bootstrap-owned presentation registry for `[CG]`, `[GC-A]`, and `[LPR]` across Telegram and terminal logs while preserving canonical structured strategy identity. Submission/cancellation/fill ownership comes from the registered order; recovery completion is emitted from the Conservative recovery-cycle output port only after durable completion and Portfolio/RecoveryLedger reset. Missing ownership is explicit and never falls back to the symbol's active strategy or a default adapter. Generic transports remain strategy-neutral, and Aggressive receives its own strategy logger. The change does not alter trading decisions, order sizing/pricing, broker I/O, or accounting. Keep this task open until exact-head Harvester targeted tests, unit tests, coverage, strict lint/architecture fitness, and required repository CI pass.
+
+
 ## Issue #2263 — remaining Harvester DDD ownership and boundary gaps
 
 **Status: IN PROGRESS — exact-head verification.** The current-source audit

@@ -91,10 +91,10 @@ function createProviderAttributedFillHistoryBroker({ broker, state, ordersByBrok
 }
 
 function resolveStrategyOrderEventAdapter({ dependencies, ownership } = {}) {
-  if (ownership?.strategyId) {
-    return dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
+  if (!ownership?.strategyId) {
+    return null
   }
-  return dependencies.defaultOrderEventAdapter
+  return dependencies.strategyOrderEventAdapters?.[ownership.strategyId] ?? null
 }
 
 function createTerminalOrderReconciler({
@@ -201,6 +201,7 @@ function createReconcileTerminalOrderFillsTransition({
 }
 function createProcessExecutionFillTransition({
   state,
+  logger,
   eventPublisher,
   strategyOrderEventAdapters,
   defaultOrderEventAdapter,
@@ -209,6 +210,7 @@ function createProcessExecutionFillTransition({
 }) {
   const dependencies = {
     state,
+    logger,
     eventPublisher,
     strategyOrderEventAdapters,
     defaultOrderEventAdapter,
@@ -295,6 +297,7 @@ export function makeOrderEventWorkflow(options = {}) {
   const {
     state,
     broker,
+    logger,
     eventPublisher,
     strategyOrderEventAdapters,
     defaultOrderEventAdapter,
@@ -312,6 +315,7 @@ export function makeOrderEventWorkflow(options = {}) {
   })
   const processExecutionFillTransition = createProcessExecutionFillTransition({
     state,
+    logger,
     eventPublisher,
     strategyOrderEventAdapters,
     defaultOrderEventAdapter,
@@ -500,7 +504,7 @@ async function pauseForInvalidExecutionFill({
   })
 }
 
-async function handleExecutionAccountingFailure({ accounting, order, fill, pause, eventPublisher }) {
+async function handleExecutionAccountingFailure({ accounting, order, fill, ownership, pause, eventPublisher }) {
   const error = accounting?.errors?.[0] ?? new Error("Execution accounting failed")
   publishLifecycleEvent({
     eventPublisher,
@@ -508,6 +512,7 @@ async function handleExecutionAccountingFailure({ accounting, order, fill, pause
     dataResult: mapExecutionAccountingFailedData({
       order,
       fill,
+      ownership,
       error,
     }),
   })
@@ -527,6 +532,7 @@ async function handleExecutionAccountingFailure({ accounting, order, fill, pause
 function publishExecutionFillOutcome({
     accounting,
     fill,
+    ownership,
     eventPublisher,
   }) {
   if (accounting.data?.applied === true) {
@@ -535,6 +541,7 @@ function publishExecutionFillOutcome({
       eventName: HARVESTER_EVENT_NAMES.FILL_APPLIED,
       dataResult: mapFillAppliedData({
         fill,
+        ownership,
       }),
     })
   } else if (accounting.data?.duplicate === true) {
@@ -543,6 +550,7 @@ function publishExecutionFillOutcome({
       eventName: HARVESTER_EVENT_NAMES.EXECUTION_DUPLICATE_FILL,
       dataResult: mapDuplicateFillData({
         fill,
+        ownership,
       }),
     })
   }
@@ -611,6 +619,20 @@ async function applyValidatedExecutionFill({ dependencies, order, fill }) {
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
+  if (!ownership?.strategyId) {
+    dependencies.logger?.error?.({
+      message: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
+      code: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
+      stage: "FILL_STRATEGY_OWNERSHIP_RESOLUTION",
+      strategyId: null,
+      strategyOwnershipStatus: "UNRESOLVED",
+      symbol: order.market.symbol,
+      side: order.side,
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId ?? null,
+      tradeId: fill.tradeId,
+    })
+  }
   const accounting = await applyStrategyExecutionFill({
     dependencies,
     order,
@@ -629,6 +651,7 @@ async function applyValidatedExecutionFill({ dependencies, order, fill }) {
       accounting,
       order,
       fill,
+      ownership,
       pause,
       eventPublisher,
     })
@@ -636,6 +659,7 @@ async function applyValidatedExecutionFill({ dependencies, order, fill }) {
   publishExecutionFillOutcome({
     accounting,
     fill,
+    ownership,
     eventPublisher,
   })
   return toResult({

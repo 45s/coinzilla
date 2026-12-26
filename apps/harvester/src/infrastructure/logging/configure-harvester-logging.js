@@ -87,7 +87,14 @@ function formatRejectedOrderLifecycleConsoleLine({
   ].filter(Boolean).join(" ")
 }
 
-function resolveStrategyLogMarker({ strategyId, strategyLogMarkers = {} } = {}) {
+function resolveStrategyLogMarker({
+  strategyId,
+  strategyOwnershipStatus,
+  strategyLogMarkers = {},
+} = {}) {
+  if (strategyOwnershipStatus === "UNRESOLVED") {
+    return strategyLogMarkers.UNRESOLVED
+  }
   try {
     return strategyLogMarkers[normalizeStrategyId({ strategyId })]
   } catch {
@@ -104,6 +111,7 @@ function formatOrderLifecycleConsoleLine({ timestamp, data, strategyLogMarkers }
   })
   const strategy = resolveStrategyLogMarker({
     strategyId: data.strategyId,
+    strategyOwnershipStatus: data.strategyOwnershipStatus,
     strategyLogMarkers,
   })
   const status = String(
@@ -693,7 +701,17 @@ function writeCataloguedDiagnosticRecord({
   }
 }
 
-function writeStandardConsoleRecord({ output, color, timestamp, level, method, summary, strategyId, strategyLogMarkers } = {}) {
+function writeStandardConsoleRecord({
+  output,
+  color,
+  timestamp,
+  level,
+  method,
+  summary,
+  strategyId,
+  strategyOwnershipStatus,
+  strategyLogMarkers,
+} = {}) {
   const time = new Date(timestamp).toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
@@ -706,6 +724,7 @@ function writeStandardConsoleRecord({ output, color, timestamp, level, method, s
     : `${normalizedMethod.toUpperCase()} `
   const strategyMarker = resolveStrategyLogMarker({
     strategyId,
+    strategyOwnershipStatus,
     strategyLogMarkers,
   })
   const strategyPrefix = strategyMarker ? `${strategyMarker} ` : ""
@@ -874,6 +893,7 @@ function writeConsoleTransportEntry({
     method,
     summary: presentation.summary,
     strategyId: data?.strategyId,
+    strategyOwnershipStatus: data?.strategyOwnershipStatus,
     strategyLogMarkers,
   })
 }

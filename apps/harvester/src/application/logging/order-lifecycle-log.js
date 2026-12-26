@@ -55,7 +55,8 @@ export function createOrderLifecycleLogData({
   return Object.freeze({
     message: "Order lifecycle",
     orderLifecycle: true,
-    ...(ownership?.strategyId ? { strategyId: ownership.strategyId } : {}),
+    strategyId: ownership?.strategyId ?? null,
+    strategyOwnershipStatus: ownership?.strategyId ? "RESOLVED" : "UNRESOLVED",
     lifecycleStatus: status,
     orderStatus: order.status,
     brokerOrderId: order.brokerOrderId,

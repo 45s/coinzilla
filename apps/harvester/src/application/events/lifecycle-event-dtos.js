@@ -1382,13 +1382,14 @@ function mapFillExecutionData({ fill }) {
   }
 }
 
-function mapFillAppliedFields({ fill }) {
+function mapFillAppliedFields({ fill, ownership }) {
   if (!(fill instanceof Fill)) {
     throw new TypeError("fill must be a canonical Fill")
   }
   return {
     ...mapFillIdentityData({ fill }),
     ...mapFillExecutionData({ fill }),
+    ...(ownership === undefined ? {} : mapOrderHistoryOwnership({ ownership })),
   }
 }
 
@@ -1396,7 +1397,7 @@ export const mapFillAppliedData = (input = {}) =>
   mapData({
     input,
     operation: "Fill-applied event mapping",
-    mapper: ({ fill }) => mapFillAppliedFields({ fill }),
+    mapper: ({ fill, ownership }) => mapFillAppliedFields({ fill, ownership }),
   })
 
 const requireExecutionOrderFacts = ({ order }) => {
@@ -1561,9 +1562,10 @@ export const mapExecutionAccountingFailedData = (input = {}) =>
   mapData({
     input,
     operation: "Execution-accounting-failed event mapping",
-    mapper: ({ order, fill, error }) => ({
+    mapper: ({ order, fill, ownership, error }) => ({
       ...requireExecutionOrderFacts({ order }),
       ...requireExecutionFillFacts({ fill }),
+      ...(ownership === undefined ? {} : mapOrderHistoryOwnership({ ownership })),
       error: safeError({ error }),
     }),
   })
@@ -1735,7 +1737,7 @@ export const mapRecoveryCycleCompletedData = (input = {}) =>
   mapData({
     input,
     operation: "Recovery-cycle-completed event mapping",
-    mapper: ({ symbol, marketId, freeQuantity, keepQuantity, minProfit, realizedNetProfit, dust }) => {
+    mapper: ({ strategyId, symbol, marketId, freeQuantity, keepQuantity, minProfit, realizedNetProfit, dust }) => {
       const mappedKeepQuantity = requireDecimalString({ value: keepQuantity,
         field: "keepQuantity" })
       const mappedMinProfit = requireDecimalString({ value: minProfit,
@@ -1762,6 +1764,9 @@ export const mapRecoveryCycleCompletedData = (input = {}) =>
           field: "symbol" }),
         marketId: requireString({ value: marketId,
           field: "marketId" }),
+        ...(strategyId === undefined ? {} : {
+          strategyId: requireString({ value: strategyId, field: "strategyId" }),
+        }),
         freeQuantity: mappedFreeQuantity,
         keepQuantity: mappedKeepQuantity,
         minProfit: mappedMinProfit,

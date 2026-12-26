@@ -1,6 +1,9 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
+import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
+import { mapRecoveryCycleCompletedData } from "../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import {
   assertStrategyPortfolioCapabilities,
@@ -106,6 +109,27 @@ function configureLegacyPositionReducerDiagnosticLogger({ startup } = {}) {
   })
 }
 
+export function createRecoveryCycleCompletedPublisher({ eventPublisher } = {}) {
+  if (typeof eventPublisher?.publish !== "function") {
+    return undefined
+  }
+  return ({ marketId, sellOrder, completion, minProfit } = {}) =>
+    publishLifecycleEvent({
+      eventPublisher,
+      eventName: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_COMPLETED,
+      dataResult: mapRecoveryCycleCompletedData({
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: sellOrder?.market?.symbol,
+        marketId,
+        freeQuantity: completion?.freeQuantity,
+        keepQuantity: completion?.keepQuantity,
+        minProfit,
+        realizedNetProfit: completion?.realizedNetProfit,
+        ...(completion?.dust == null ? {} : { dust: completion.dust }),
+      }),
+    })
+}
+
 export function createHarvesterPortfolioContext({ startup } = {}) {
   configureLegacyPositionReducerDiagnosticLogger({ startup })
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
@@ -145,6 +169,9 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
       onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
       onOperationalStateRecoveryCycleCompleted: startup.onOperationalStateRecoveryCycleCompleted,
       onOperationalStateRecoveryCycleNotCompleted: startup.onOperationalStateRecoveryCycleNotCompleted,
+      onRecoveryCycleCompleted: createRecoveryCycleCompletedPublisher({
+        eventPublisher: startup.eventPublisher,
+      }),
     }),
     recoveredState: accountRuntime.state,
     marketMetadata: accountRuntime.marketMetadata,

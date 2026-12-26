@@ -6,6 +6,7 @@ import path from "node:path"
 import { EventBus } from "@coinzilla/event-bus"
 import { Journal } from "@coinzilla/journal"
 import { subscribeHarvesterTelegramNotifications } from "../src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js"
+import { HARVESTER_EVENT_NAMES, HARVESTER_EVENT_SOURCE } from "../src/application/events/event-names.js"
 
 function publishSafetyAlertEvents(eventBus) {
   const published = eventBus.publish({
@@ -122,5 +123,130 @@ notificationsSent });
     await eventBus.close()
     await rm(directory, { recursive: true,
 force: true })
+  }
+})
+
+
+test("preserves actual strategy ownership in Telegram order, fill, cancellation and recovery notifications", async () => {
+  const eventBus = new EventBus()
+  const notificationsSent = []
+  const notifications = await subscribeHarvesterTelegramNotifications({
+    eventBus,
+    notifier: {
+      async sendMessage(message) {
+        notificationsSent.push(message)
+      },
+    },
+    telegramConfig: {
+      enabled: true,
+      profile: "trader",
+    },
+    logger: { error() {} },
+  })
+
+  try {
+    const publishedEvents = [
+      {
+        name: HARVESTER_EVENT_NAMES.ORDER_SUBMITTED,
+        data: {
+          clientOrderId: "cg-buy-client",
+          brokerOrderId: "cg-buy-broker",
+          symbol: "ARBUSDT",
+          side: "BUY",
+          price: "0.1079",
+          quantity: "100",
+          ownership: {
+            strategyId: "CG_coinGrabber",
+            positionId: "position:cg:arb",
+            purpose: "CONSERVATIVE_BUY",
+          },
+        },
+      },
+      {
+        name: HARVESTER_EVENT_NAMES.ORDER_CANCELLED,
+        data: {
+          clientOrderId: "aggressive-sell-client",
+          brokerOrderId: "aggressive-sell-broker",
+          symbol: "ARBUSDT",
+          side: "SELL",
+          executedQuantity: "25",
+          ownership: {
+            strategyId: "GC-aggressive",
+            positionId: "position:aggressive:arb",
+            purpose: "AGGRESSIVE_SELL",
+          },
+        },
+      },
+      {
+        name: HARVESTER_EVENT_NAMES.FILL_APPLIED,
+        data: {
+          fillId: "lpr-fill-1",
+          tradeId: "lpr-trade-1",
+          clientOrderId: "lpr-buy-client",
+          brokerOrderId: "lpr-buy-broker",
+          symbol: "ARBUSDT",
+          side: "BUY",
+          price: "0.1079",
+          quantity: "100",
+          strategyId: "legacy-position-reducer",
+          positionId: "position:lpr:arb",
+          purpose: "LPR_BUY",
+        },
+      },
+      {
+        name: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_COMPLETED,
+        data: {
+          strategyId: "CG_coinGrabber",
+          symbol: "ARBUSDT",
+          realizedNetProfit: "0.03134",
+          freeQuantity: "2",
+        },
+      },
+      {
+        name: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED,
+        data: {
+          clientOrderId: "unowned-buy-client",
+          symbol: "ARBUSDT",
+          side: "BUY",
+          outcome: "REJECTED",
+          error: { name: "Error", message: "rejected" },
+        },
+      },
+    ]
+
+    for (const event of publishedEvents) {
+      const result = eventBus.publish({
+        ...event,
+        source: HARVESTER_EVENT_SOURCE,
+      })
+      assert.equal(result.ok, true, `Event ${event.name} must be accepted by EventBus.`)
+    }
+
+    const flushed = await eventBus.flush()
+    assert.equal(flushed.ok, true, "Every mapped event and Telegram delivery must finish before assertions.")
+
+    assert.ok(
+      notificationsSent.some((message) => message.includes("🟢 [CG] BUY ARB/USDT ORDER SUBMITTED @ 0.1079 × 100")),
+      "BUY submission must display the strategy that registered the order.",
+    )
+    assert.ok(
+      notificationsSent.some((message) => message.includes("✖️ [GC-A] SELL ARB/USDT ORDER CANCELLED · Filled 25")),
+      "Cancellation must display the original order owner, not the currently active strategy for ARBUSDT.",
+    )
+    assert.ok(
+      notificationsSent.some((message) => message.includes("✔️ [LPR] FILL RECEIVED · ARB/USDT @ 0.1079 × 100")),
+      "Fill notification must retain the strategy identity persisted with its original order.",
+    )
+    assert.ok(
+      notificationsSent.some((message) => message.includes("💰 [CG] BOT RECOVERY COMPLETED · ARBUSDT recovery completed; net profit 0.03134; retained quantity 2")),
+      "Recovery completion must display the owner of the completed recovery cycle.",
+    )
+    assert.ok(
+      notificationsSent.some((message) => message.includes("❌ [STRATEGY UNRESOLVED] BUY ARB/USDT FAILED · rejected")),
+      "A failed order without trustworthy ownership must be explicit and must never be assigned by symbol.",
+    )
+  } finally {
+    await notifications.close()
+    await eventBus.close()
   }
 })

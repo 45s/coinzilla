@@ -139,3 +139,26 @@ test("preserves a valid canonical strategy owner already present on an order dia
     "A valid OrderRegistry strategy owner must take precedence over the enclosing workflow's default strategy marker.",
   )
 })
+
+test("preserves explicitly unresolved order ownership instead of applying the logger's default strategy", () => {
+  const calls = []
+  const logger = {
+    error(data) {
+      calls.push(data)
+    },
+  }
+  const strategyLogger = createStrategyLogger({
+    logger,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+
+  strategyLogger.error({
+    message: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
+    strategyId: null,
+    strategyOwnershipStatus: "UNRESOLVED",
+  })
+
+  assert.equal(calls[0].strategyId, null)
+  assert.equal(calls[0].strategyOwnershipStatus, "UNRESOLVED")
+})
+

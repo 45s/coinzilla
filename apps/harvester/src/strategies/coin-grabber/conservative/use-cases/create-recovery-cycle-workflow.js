@@ -186,6 +186,7 @@ async function completeEligibleRecoveryCycle({
   minProfit,
   logger,
   onOperationalStateRecoveryCycleCompleted,
+  onRecoveryCycleCompleted,
 }) {
   const staged = stageRecoveryCycleState({
     state,
@@ -214,10 +215,62 @@ async function completeEligibleRecoveryCycle({
     staged })
   state.portfolio = staged.nextPortfolio
   state.recoveryLedgers = staged.nextRecoveryLedgers
+  await publishRecoveryCycleCompleted({
+    callback: onRecoveryCycleCompleted,
+    logger,
+    marketId,
+    sellOrder,
+    completion,
+    minProfit,
+  })
   logRecoveryCycleStats({ logger, 
     position, 
     nextPosition: staged.nextPosition })
   return undefined
+}
+
+async function publishRecoveryCycleCompleted({
+  callback,
+  logger,
+  marketId,
+  sellOrder,
+  completion,
+  minProfit,
+} = {}) {
+  if (typeof callback !== "function") {
+    return
+  }
+  try {
+    const result = await callback({
+      marketId,
+      sellOrder,
+      completion,
+      minProfit,
+    })
+    if (result?.ok === false) {
+      logger?.warn?.({
+        message: "Recovery cycle completion event publication failed",
+        code: "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED",
+        symbol: sellOrder?.market?.symbol,
+        marketId,
+        errors: (result.errors ?? []).map((error) => ({
+          name: error?.name,
+          message: error?.message ?? String(error),
+        })),
+      })
+    }
+  } catch (error) {
+    logger?.warn?.({
+      message: "Recovery cycle completion event publication failed",
+      code: "RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED",
+      symbol: sellOrder?.market?.symbol,
+      marketId,
+      error: {
+        name: error?.name,
+        message: error?.message ?? String(error),
+      },
+    })
+  }
 }
 
 async function recordIneligibleRecoveryCycle({
@@ -261,6 +314,7 @@ async function recordRecoveryCycleEvaluation({
   logger,
   onOperationalStateRecoveryCycleCompleted,
   onOperationalStateRecoveryCycleNotCompleted,
+  onRecoveryCycleCompleted,
 }) {
   if (completion.eligible) {
     return completeEligibleRecoveryCycle({
@@ -273,6 +327,7 @@ async function recordRecoveryCycleEvaluation({
       minProfit,
       logger,
       onOperationalStateRecoveryCycleCompleted,
+      onRecoveryCycleCompleted,
     })
   }
   return recordIneligibleRecoveryCycle({
@@ -348,6 +403,7 @@ function createRecoveryCycleOperation({
   logger,
   onOperationalStateRecoveryCycleCompleted,
   onOperationalStateRecoveryCycleNotCompleted,
+  onRecoveryCycleCompleted,
 } = {}) {
   return (input = {}) => enqueueTransition(() => runCompleteRecoveryCycle({
     ...input,
@@ -355,6 +411,7 @@ function createRecoveryCycleOperation({
     logger,
     onOperationalStateRecoveryCycleCompleted,
     onOperationalStateRecoveryCycleNotCompleted,
+    onRecoveryCycleCompleted,
   }))
 }
 
@@ -365,6 +422,7 @@ export function createRecoveryCycleWorkflow({
   logger,
   onOperationalStateRecoveryCycleCompleted,
   onOperationalStateRecoveryCycleNotCompleted,
+  onRecoveryCycleCompleted,
 } = {}) {
   if (!state || typeof state !== "object") {
     throw new TypeError("Conservative recovery-cycle workflow requires account state")
@@ -379,6 +437,7 @@ export function createRecoveryCycleWorkflow({
       logger,
       onOperationalStateRecoveryCycleCompleted,
       onOperationalStateRecoveryCycleNotCompleted,
+      onRecoveryCycleCompleted,
     }),
   }
 }

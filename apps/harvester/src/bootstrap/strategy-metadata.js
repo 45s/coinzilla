@@ -4,15 +4,18 @@ import { StrategyId, normalizeStrategyId } from "../shared/domain/strategy-ids.j
 export const strategyMetadataById = Object.freeze({
   [StrategyId.COIN_GRABBER]: Object.freeze({
     displayName: "Coin Grabber",
-    logMarker: "🟡 CG",
+    notificationLabel: "[CG]",
+    logMarker: "🟡 [CG]",
   }),
   [StrategyId.COIN_GRABBER_AGGRESSIVE]: Object.freeze({
     displayName: "Coin Grabber Aggressive",
-    logMarker: "🟠 GC-A",
+    notificationLabel: "[GC-A]",
+    logMarker: "🟠 [GC-A]",
   }),
   [StrategyId.LEGACY_POSITION_REDUCER]: Object.freeze({
     displayName: "Legacy Position Reducer",
-    logMarker: "🟣 LPR",
+    notificationLabel: "[LPR]",
+    logMarker: "🟣 [LPR]",
   }),
 })
 
@@ -29,11 +32,22 @@ export function getStrategyDisplayName({ strategyId } = {}) {
   }
 }
 
-export const strategyLogMarkers = Object.freeze(
-  Object.fromEntries(
+/** Resolve the short presentation label without changing canonical ownership facts. */
+export function getStrategyNotificationLabel({ strategyId } = {}) {
+  try {
+    const canonicalStrategyId = normalizeStrategyId({ strategyId })
+    return strategyMetadataById[canonicalStrategyId]?.notificationLabel ?? null
+  } catch {
+    return null
+  }
+}
+
+export const strategyLogMarkers = Object.freeze({
+  ...Object.fromEntries(
     Object.entries(strategyMetadataById).map(([strategyId, strategyMetadata]) => [
       strategyId,
       strategyMetadata.logMarker,
     ]),
   ),
-)
+  UNRESOLVED: "⚪ [STRATEGY UNRESOLVED]",
+})

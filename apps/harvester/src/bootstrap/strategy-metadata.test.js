@@ -1,21 +1,24 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
-import { getStrategyDisplayName, strategyMetadataById, strategyLogMarkers } from "./strategy-metadata.js"
+import { getStrategyDisplayName, getStrategyNotificationLabel, strategyMetadataById, strategyLogMarkers } from "./strategy-metadata.js"
 import { appConfig } from "../../config/index.js"
 
 const expectedStrategyMetadata = Object.freeze({
   [StrategyId.COIN_GRABBER]: Object.freeze({
     displayName: "Coin Grabber",
-    logMarker: "🟡 CG",
+    notificationLabel: "[CG]",
+    logMarker: "🟡 [CG]",
   }),
   [StrategyId.COIN_GRABBER_AGGRESSIVE]: Object.freeze({
     displayName: "Coin Grabber Aggressive",
-    logMarker: "🟠 GC-A",
+    notificationLabel: "[GC-A]",
+    logMarker: "🟠 [GC-A]",
   }),
   [StrategyId.LEGACY_POSITION_REDUCER]: Object.freeze({
     displayName: "Legacy Position Reducer",
-    logMarker: "🟣 LPR",
+    notificationLabel: "[LPR]",
+    logMarker: "🟣 [LPR]",
   }),
 })
 
@@ -53,12 +56,15 @@ test("strategy metadata and derived log markers are immutable", () => {
 })
 
 test("strategy log markers are derived from canonical strategy metadata", () => {
-  const expectedLogMarkers = Object.fromEntries(
-    Object.entries(expectedStrategyMetadata).map(([strategyId, metadata]) => [
-      strategyId,
-      metadata.logMarker,
-    ]),
-  )
+  const expectedLogMarkers = {
+    ...Object.fromEntries(
+      Object.entries(expectedStrategyMetadata).map(([strategyId, metadata]) => [
+        strategyId,
+        metadata.logMarker,
+      ]),
+    ),
+    UNRESOLVED: "⚪ [STRATEGY UNRESOLVED]",
+  }
   assert.deepEqual(
     strategyLogMarkers,
     expectedLogMarkers,
@@ -80,3 +86,12 @@ test("resolves canonical and historical LPR display names without changing store
   assert.equal(getStrategyDisplayName({ strategyId: "recovery-seller" }), "Legacy Position Reducer")
   assert.equal(getStrategyDisplayName({ strategyId: "unknown-strategy" }), null)
 })
+
+test("resolves canonical strategy labels and historical LPR aliases without changing ownership", () => {
+  assert.equal(getStrategyNotificationLabel({ strategyId: StrategyId.COIN_GRABBER }), "[CG]")
+  assert.equal(getStrategyNotificationLabel({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE }), "[GC-A]")
+  assert.equal(getStrategyNotificationLabel({ strategyId: StrategyId.LEGACY_POSITION_REDUCER }), "[LPR]")
+  assert.equal(getStrategyNotificationLabel({ strategyId: "RS_recoverySeller" }), "[LPR]")
+  assert.equal(getStrategyNotificationLabel({ strategyId: "unknown-strategy" }), null)
+})
+

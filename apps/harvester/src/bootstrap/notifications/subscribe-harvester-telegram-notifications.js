@@ -80,13 +80,38 @@ error: data.error },
   [HARVESTER_EVENT_NAMES.STRATEGY_PAUSED]: ({ data }) => ({
     name: "bot.pair_paused",
     data: { symbol: data.symbol,
-reason: data.reason },
+reason: data.reason,
+strategyId: data.strategyId },
+  }),
+  [HARVESTER_EVENT_NAMES.ORDER_SUBMITTED]: ({ data }) => ({
+    name: "order.submitted",
+    data: {
+      strategyId: data.ownership?.strategyId,
+      symbol: data.symbol,
+      side: data.side,
+      price: data.price,
+      quantity: data.quantity,
+      brokerOrderId: data.brokerOrderId,
+      clientOrderId: data.clientOrderId,
+    },
+  }),
+  [HARVESTER_EVENT_NAMES.ORDER_CANCELLED]: ({ data }) => ({
+    name: "order.cancelled",
+    data: {
+      strategyId: data.ownership?.strategyId,
+      symbol: data.symbol,
+      side: data.side,
+      executedQuantity: data.executedQuantity,
+      brokerOrderId: data.brokerOrderId,
+      clientOrderId: data.clientOrderId,
+    },
   }),
   [HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED]: ({ data }) => ({
     name: "order.failed",
     data: {
       symbol: data.symbol,
       side: data.side,
+      strategyId: data.ownership?.strategyId,
       operation: "submission",
       outcome: data.outcome,
       error: data.error,
@@ -97,6 +122,7 @@ reason: data.reason },
     data: {
       symbol: data.symbol,
       side: data.side,
+      strategyId: data.ownership?.strategyId,
       operation: "cancellation",
       outcome: data.outcome,
       error: data.error,
@@ -105,6 +131,7 @@ reason: data.reason },
   [HARVESTER_EVENT_NAMES.FILL_APPLIED]: ({ data }) => ({
     name: "fill.received",
     data: {
+      strategyId: data.strategyId,
       symbol: data.symbol,
       side: data.side,
       fill: { price: data.price,
@@ -115,6 +142,7 @@ tradeId: data.tradeId },
   [HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_COMPLETED]: ({ data }) => ({
     name: "bot.recovery_completed",
     data: {
+      strategyId: data.strategyId,
       message: `${data.symbol  } recovery completed; net profit ${  data.realizedNetProfit 
         }; retained quantity ${  data.freeQuantity}`,
     },
@@ -125,6 +153,7 @@ tradeId: data.tradeId },
       name: "account.safety_alert",
       data: {
         symbol: data.symbol,
+        strategyId: data.strategyId,
         category: "recovery-cycle-blocked",
         message: `Recovery cycle blocked: ${data.reason}; realized net profit ${data.realizedNetProfit}; active quantity ${data.activeQuantity}`,
       },
@@ -132,7 +161,10 @@ tradeId: data.tradeId },
   },
   [HARVESTER_EVENT_NAMES.EXECUTION_ACCOUNTING_FAILED]: ({ data }) => ({
     name: "bot.recovery_failed",
-    data: { message: `${data.symbol  } execution accounting failed: ${  data.error?.message}` },
+    data: {
+      strategyId: data.strategyId,
+      message: `${data.symbol  } execution accounting failed: ${  data.error?.message}`,
+    },
   }),
   [HARVESTER_EVENT_NAMES.EXECUTION_UNOWNED_ORDER]: ({ data }) => ({
     name: "account.safety_alert",
