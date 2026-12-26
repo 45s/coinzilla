@@ -163,3 +163,52 @@ test("records an unconfirmed cancellation without repeating broker identity", ()
   assert.equal(pending.ordersByClientId.get("client-1").requiresExchangeReconciliation, true,
     "An unconfirmed cancellation must continue requiring authoritative exchange reconciliation.")
 })
+
+
+test("rejects contradictory terminal and broker evidence in cancellation transitions", () => {
+  const status = state()
+  assert.throws(() => handleSubmissionRequestedEvent({
+    data: { ...intent(),
+      status: "NEW" },
+    sequence: 1,
+    state: status,
+  }), /must record PENDING/)
+
+  const changedAck = state()
+  request(changedAck)
+  changedAck.ordersByClientId.get("client-1").brokerOrderId = "old-broker"
+  assert.throws(() => acknowledge(changedAck), /changed brokerOrderId/)
+
+  const rejectedAck = state()
+  request(rejectedAck)
+  acknowledge(rejectedAck)
+  assert.throws(() => handleSubmissionFailedEvent({
+    data: { ...intent(),
+      outcome: "REJECTED" },
+    name: "order.submission_failed",
+    state: rejectedAck,
+  }), /Acknowledged order cannot later/)
+
+  const brokerCollision = state()
+  request(brokerCollision)
+  brokerCollision.clientIdByBrokerId.set("broker-1", "other-client")
+  assert.throws(() => cancel(brokerCollision), /already owned by another/)
+
+  const overQuantity = state()
+  request(overQuantity)
+  acknowledge(overQuantity)
+  assert.throws(() => cancel(overQuantity, { executedQuantity: "2" }), /exceeds original order quantity/)
+
+  const failedCancellation = state()
+  request(failedCancellation)
+  failedCancellation.ordersByClientId.get("client-1").cancellationState = "REQUESTED"
+  failedCancellation.clientIdByBrokerId.set("broker-1", "other-client")
+  assert.throws(() => handleCancelFailedEvent({
+    data: { ...intent(),
+      brokerOrderId: "broker-1",
+      outcome: "UNCONFIRMED" },
+    name: "order.cancel_failed",
+    sequence: 4,
+    state: failedCancellation,
+  }), /already owned by another/)
+})

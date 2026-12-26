@@ -107,12 +107,16 @@ test("passes scalar external blockers through the existing safety audit", async 
     engine: engine({
       auditShutdownSafety: async ({ externalBlockers }) => {
         observedBlockers = externalBlockers
-        return { ok: true, data: { revision: 5, markets: [{ symbol: "BTCUSDT", blockers: externalBlockers }] } }
+        return { ok: true,
+          data: { revision: 5,
+          markets: [{ symbol: "BTCUSDT",
+          blockers: externalBlockers }] } }
       },
     }),
   }))
   assert.deepEqual(observedBlockers, ["ACCOUNT_SAFETY_HALT"])
-  assert.deepEqual(result, { ok: false, blockers: ["ACCOUNT_SAFETY_HALT"] })
+  assert.deepEqual(result, { ok: false,
+    blockers: ["ACCOUNT_SAFETY_HALT"] })
 })
 
 test("aborts before the safety audit when shutdown is already canceled", async () => {
@@ -125,7 +129,10 @@ test("aborts before the safety audit when shutdown is already canceled", async (
       engine: engine({
         auditShutdownSafety: async () => {
           safetyAuditCalls += 1
-          return { ok: true, data: { revision: 6, markets: [{ symbol: "BTCUSDT", blockers: [] }] } }
+          return { ok: true,
+            data: { revision: 6,
+            markets: [{ symbol: "BTCUSDT",
+            blockers: [] }] } }
         },
       }),
     })),
@@ -133,4 +140,55 @@ test("aborts before the safety audit when shutdown is already canceled", async (
   )
   assert.equal(safetyAuditCalls, 0,
     "A canceled shutdown must not request a new safety marker after its deadline.")
+})
+
+
+test("contains diagnostic sink failures and records aborts at the market-safety boundary", async () => {
+  const logger = {
+    debug() { throw new Error("diagnostic sink unavailable") },
+    error() {},
+    info() {},
+  }
+  const auditFailure = await secureMarket(dependencies({
+    logger,
+    engine: engine({
+      auditShutdownSafety: async () => ({ ok: false,
+        errors: [new Error("audit failed")] }),
+    }),
+  }))
+  assert.equal(auditFailure.ok, false)
+  const blocked = await secureMarket(dependencies({
+    logger,
+    engine: engine({
+      auditShutdownSafety: async () => ({
+        ok: true,
+        data: { revision: 7,
+          markets: [{ symbol: "BTCUSDT",
+          blockers: ["OPEN_ORDER_UNKNOWN"] }] },
+      }),
+    }),
+  }))
+  assert.equal(blocked.ok, false)
+
+  const abortError = new Error("safety assessment aborted")
+  const signal = {
+    aborted: false,
+    reason: abortError,
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const stageDiagnostics = diagnostics()
+  stageDiagnostics.logger = {
+    debug(entry) {
+      if (entry.shutdownStage === "JOURNAL_FLUSH" && entry.stageStatus === "COMPLETED") {
+        signal.aborted = true
+      }
+    },
+  }
+  await assert.rejects(
+    secureMarket(dependencies({ signal,
+      stageDiagnostics })),
+    abortError,
+  )
+  assert.equal(stageDiagnostics.get("BTCUSDT").operationStatus, "ABORTED")
 })

@@ -85,19 +85,24 @@ test("preserves already-prefixed explanations and derives validation and unknown
   const prefixed = await deferUnregisteredSubmission({
     context: ctx,
     candidate,
-    deferral: { reason: "CUSTOM", explanation: "REASON: already explained" },
+    deferral: { reason: "CUSTOM",
+      explanation: "REASON: already explained" },
   })
   assert.equal(prefixed.data.explanation, "REASON: already explained")
   const plain = await deferUnregisteredSubmission({
     context: ctx,
     candidate,
-    deferral: { reason: "CUSTOM", explanation: "plain explanation" },
+    deferral: { reason: "CUSTOM",
+      explanation: "plain explanation" },
   })
   assert.equal(plain.data.explanation, "REASON: plain explanation")
   const validation = await deferRegisteredSubmission({
     context: ctx,
     candidate,
-    errors: [{ failureClass: "VALIDATION", retrySafe: true, outcomeUnknown: true, message: "invalid" }],
+    errors: [{ failureClass: "VALIDATION",
+      retrySafe: true,
+      outcomeUnknown: true,
+      message: "invalid" }],
     reason: "CUSTOM",
   })
   assert.equal(validation.data.failureClass, "VALIDATION")
@@ -113,10 +118,22 @@ test("returns the original durable-intent error after recording a successful dur
   const result = await deferAfterDurableSubmissionIntent({
     context: ctx,
     candidate,
-    deferral: { reason: "SUBMISSION_GATE_ERROR", explanation: "REASON: gate closed" },
+    deferral: { reason: "SUBMISSION_GATE_ERROR",
+      explanation: "REASON: gate closed" },
     error: expected,
   })
   assert.equal(result.ok, false)
   assert.equal(result.errors[0], expected)
   assert.equal(deferredEvent.explanation, "REASON: gate closed")
+})
+
+
+test("explains uncertain durable-intent commits without authorizing a broker retry", async () => {
+  const result = await deferUnregisteredSubmission({
+    context: context(),
+    candidate,
+    deferral: { reason: "DURABLE_SUBMISSION_INTENT_COMMIT_UNKNOWN" },
+  })
+  assert.match(result.data.explanation, /outcome is uncertain/)
+  assert.match(result.data.explanation, /must not be retried/)
 })
