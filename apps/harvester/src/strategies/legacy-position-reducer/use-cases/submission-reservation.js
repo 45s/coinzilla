@@ -188,11 +188,11 @@ function assertLegacyPositionReducerSellPlan(input) {
       symbol: input.symbol ?? input.order?.market?.symbol,
       stage: "LPR_SELL_CYCLE_RESERVATION",
       operation: "assertLegacyPositionReducerSellPlan",
-      context: {
-        clientOrderId: input.order?.clientOrderId,
-        positionId: input.ownership?.positionId,
-        cycleId: input.ownership?.cycleId,
-      },
+      context: Object.fromEntries([
+        ["clientOrderId", input.order?.clientOrderId],
+        ["positionId", input.ownership?.positionId],
+        ["cycleId", input.ownership?.cycleId],
+      ].filter(([, value]) => value !== undefined)),
     })
   }
 }

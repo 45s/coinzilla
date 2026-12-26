@@ -776,7 +776,6 @@ The strict changed-file ESLint policy now adds a Harvester-only 600-counted-line
 
 Legacy Position Reducer order submission is decomposed into durable intent/reservation callbacks and execution/diagnostics, with the existing public submitter remaining the composition root. Critical coverage floors are enrolled for both responsibilities.
 
-
 ## PR #2276 exact-head verification corrections — 2026-12-26
 
 The DDD modularity refactor adds directly colocated unit tests for the LPR submission-execution and submission-reservation modules. LPR-owned action/purpose/Position/cycle validation, missing mixed-SELL allocation evidence, and unconfirmed definite-rejection cleanup now use the existing `LegacyPositionReducerTransitionError` contract with stable codes and safe order/Position/cycle context. Generic factory argument type checks remain native `TypeError` preconditions. Conservative shutdown evidence tests assert the public order-array shape, and the architecture document's repeated blank lines are normalized. These changes preserve submission ordering, reservation barriers, rejection handling, and trading policy.
