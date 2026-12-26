@@ -106,7 +106,7 @@ test("preserves structured journal flush failures", async () => {
     },
     stageDiagnostics: new Map(),
   })
-  assert.deepEqual(result.blockers, ["JOURNAL_IO_FAILURE"])
+  assert.deepEqual(result.blockers, ["JOURNAL_FLUSH:JOURNAL_IO_FAILURE"])
 })
 
 test("converts thrown journal flush failures into blockers", async () => {

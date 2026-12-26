@@ -52,9 +52,9 @@ test("separates Conservative-owned, other-strategy and unverified market orders"
   })
   assert.deepEqual(evidence.conservativeOwnedOrders, [owned])
   assert.deepEqual(evidence.otherStrategyOrderFacts.map(({ order }) => order), [other])
-  assert.deepEqual(evidence.ownershipUnverifiedOrders, [unknown])
+  assert.deepEqual(evidence.ownershipUnverifiedOrders.map(({ order }) => order), [unknown])
   assert.deepEqual(evidence.activeConservativeOwnedOrders, [owned])
-  assert.deepEqual(evidence.ownershipUnverifiedActiveOrders, [unknown])
+  assert.deepEqual(evidence.ownershipUnverifiedActiveOrders.map(({ order }) => order), [unknown])
 })
 
 test("returns undefined when order ownership lookup fails", () => {

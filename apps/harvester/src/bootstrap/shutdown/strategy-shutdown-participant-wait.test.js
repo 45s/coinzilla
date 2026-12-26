@@ -66,11 +66,12 @@ test("aborts before starting a participant safety operation", async () => {
 
 test("times out an unconfirmed participant and retains its pending operation", async () => {
   const activeParticipantWaits = new Map()
+  let triggerTimeout
   const result = waitForParticipantWithDeadline(createOptions({
     activeParticipantWaits,
     timeoutMs: 1,
     setTimeoutFn: (callback) => {
-      callback()
+      triggerTimeout = callback
       return 1
     },
     participant: {
@@ -79,6 +80,7 @@ test("times out an unconfirmed participant and retains its pending operation", a
       isSafeToShutdown: () => false,
     },
   }))
+  triggerTimeout()
   await assert.rejects(
     result,
     (error) => error.code === "STRATEGY_SHUTDOWN_PARTICIPANT_TIMED_OUT" &&

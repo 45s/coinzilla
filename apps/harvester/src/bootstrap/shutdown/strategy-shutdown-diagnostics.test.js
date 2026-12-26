@@ -26,8 +26,8 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
         code: `BLOCKER_${index}`,
         message: "b".repeat(400),
       })),
-      orders: [...Array(20).keys()].map((index) => ({
-        symbol: `PAIR${index}`,
+      pendingOrders: [...Array(20).keys()].map((index) => ({
+        clientOrderId: `ORDER${index}`,
         side: "SELL",
       })),
     }],
@@ -35,9 +35,9 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
 
   assert.equal(record.elapsedMs, 50)
   assert.equal(record.failureCode.length, 100)
-  assert.equal(record.safetySnapshot[0].blockers.length, 10)
-  assert.equal(record.safetySnapshot[0].orders.length, 10)
-  assert.ok(record.safetySnapshot[0].blockers[0].message.length <= 240)
+  assert.equal(record.safetySnapshot.markets[0].blockers.length, 10)
+  assert.equal(record.safetySnapshot.markets[0].pendingOrders.length, 10)
+  assert.ok(record.safetySnapshot.markets[0].blockers[0].message.length <= 240)
 })
 
 test("strategy shutdown diagnostic logging is best-effort and cannot interrupt shutdown", () => {
