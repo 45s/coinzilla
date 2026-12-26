@@ -2,7 +2,7 @@ import { toResult } from "@coinzilla/utils"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { recordAccountOpenOrdersCaptured } from "../../use-cases/record-account-reconciliation-facts.js"
-import { withRecoveryFailure, logSystem, flushAccountSnapshotAudit } from "./audit-persistence.js"
+import { withRecoveryFailure } from "./audit-persistence.js"
 import { readAccountOpenOrders, classifyAccountOpenOrders, createOpenOrdersAuditPayload } from "./open-order-classification.js"
 
 
@@ -294,7 +294,7 @@ export async function publishClosingOpenOrdersSnapshot({ context, options }) {
 }
 
 
-export function createSerialOpenOrdersPublisher({ state, context }) {
+function createSerialOpenOrdersPublisher({ state, context }) {
   let openOrdersSnapshotTask = Promise.resolve()
   return (options = {}) => {
     const task = openOrdersSnapshotTask.then(async () => {

@@ -1,7 +1,7 @@
 import { performance } from "node:perf_hooks"
 import { refreshAccountSnapshot, publishAccountSnapshot } from "./snapshot.js"
 import { publishCommissionAssetBaseline } from "./commission-baseline.js"
-import { publishClosingOpenOrdersSnapshot, createSerialOpenOrdersPublisher, createExternalOrderReconciliation } from "./open-order-audit.js"
+import { publishClosingOpenOrdersSnapshot, createExternalOrderReconciliation } from "./open-order-audit.js"
 
 
 function createInitialAccountSnapshotManagerState() {
