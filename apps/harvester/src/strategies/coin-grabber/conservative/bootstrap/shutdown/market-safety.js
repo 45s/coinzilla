@@ -49,6 +49,69 @@ export function createMarketSafetyError({ symbol,
 }
 
 
+function getDiagnosticValue({ cause, error, key, isValid } = {}) {
+  const causeValue = cause?.[key]
+  if (isValid(causeValue)) return causeValue
+  const errorValue = error?.[key]
+  if (isValid(errorValue)) return errorValue
+  return null
+}
+
+
+function getFailureReason({ cause, error } = {}) {
+  return getDiagnosticValue({
+    cause,
+    error,
+    key: "reason",
+    isValid: (value) => typeof value === "string",
+  })
+}
+
+
+function getRetryable({ cause, error } = {}) {
+  return getDiagnosticValue({
+    cause,
+    error,
+    key: "retryable",
+    isValid: (value) => typeof value === "boolean",
+  })
+}
+
+
+function getTimeoutMs({ cause, error } = {}) {
+  return getDiagnosticValue({
+    cause,
+    error,
+    key: "timeoutMs",
+    isValid: Number.isFinite,
+  })
+}
+
+
+function createMarketSafetyFailureDiagnostic({
+  symbol,
+  error,
+  shutdownCorrelationId,
+} = {}) {
+  const cause = error.cause
+  return {
+    message: "Conservative market shutdown safety audit failed",
+    diagnosticArea: "CONSERVATIVE_SHUTDOWN",
+    diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED",
+    shutdownCorrelationId: shutdownCorrelationId ?? null,
+    shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
+    strategyId: StrategyId.COIN_GRABBER,
+    symbol,
+    failureCode: cause?.code ?? error.code ?? null,
+    failureName: cause?.name ?? error.name ?? "Error",
+    failureReason: getFailureReason({ cause, error }),
+    retryable: getRetryable({ cause, error }),
+    timeoutMs: getTimeoutMs({ cause, error }),
+    safetyFailureCode: error.code ?? null,
+  }
+}
+
+
 function emitMarketSafetyAuditFailureDiagnostic({
   logger,
   symbol,
@@ -56,27 +119,11 @@ function emitMarketSafetyAuditFailureDiagnostic({
   shutdownCorrelationId,
 } = {}) {
   try {
-    logger?.debug?.({
-      message: "Conservative market shutdown safety audit failed",
-      diagnosticArea: "CONSERVATIVE_SHUTDOWN",
-      diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED",
-      shutdownCorrelationId: shutdownCorrelationId ?? null,
-      shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
-      strategyId: StrategyId.COIN_GRABBER,
+    logger?.debug?.(createMarketSafetyFailureDiagnostic({
       symbol,
-      failureCode: error.cause?.code ?? error.code ?? null,
-      failureName: error.cause?.name ?? error.name ?? "Error",
-      failureReason: typeof error.cause?.reason === "string"
-        ? error.cause.reason
-        : typeof error.reason === "string" ? error.reason : null,
-      retryable: typeof error.cause?.retryable === "boolean"
-        ? error.cause.retryable
-        : typeof error.retryable === "boolean" ? error.retryable : null,
-      timeoutMs: Number.isFinite(error.cause?.timeoutMs)
-        ? error.cause.timeoutMs
-        : Number.isFinite(error.timeoutMs) ? error.timeoutMs : null,
-      safetyFailureCode: error.code ?? null,
-    })
+      error,
+      shutdownCorrelationId,
+    }))
   } catch {
     // Shutdown diagnostics are best-effort and cannot change the safety decision.
   }
