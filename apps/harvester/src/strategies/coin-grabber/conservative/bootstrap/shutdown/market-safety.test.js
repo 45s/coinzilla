@@ -98,3 +98,39 @@ test("records audit failures and converts thrown external blocker inspection int
   assert.equal(external.ok, false)
   assert.match(external.blockers[0], /SHUTDOWN_BLOCKER_INSPECTION/)
 })
+
+
+test("passes scalar external blockers through the existing safety audit", async () => {
+  let observedBlockers
+  const result = await secureMarket(dependencies({
+    getShutdownBlockers: () => "ACCOUNT_SAFETY_HALT",
+    engine: engine({
+      auditShutdownSafety: async ({ externalBlockers }) => {
+        observedBlockers = externalBlockers
+        return { ok: true, data: { revision: 5, markets: [{ symbol: "BTCUSDT", blockers: externalBlockers }] } }
+      },
+    }),
+  }))
+  assert.deepEqual(observedBlockers, ["ACCOUNT_SAFETY_HALT"])
+  assert.deepEqual(result, { ok: false, blockers: ["ACCOUNT_SAFETY_HALT"] })
+})
+
+test("aborts before the safety audit when shutdown is already canceled", async () => {
+  const controller = new AbortController()
+  controller.abort(new Error("shutdown deadline elapsed"))
+  let safetyAuditCalls = 0
+  await assert.rejects(
+    secureMarket(dependencies({
+      signal: controller.signal,
+      engine: engine({
+        auditShutdownSafety: async () => {
+          safetyAuditCalls += 1
+          return { ok: true, data: { revision: 6, markets: [{ symbol: "BTCUSDT", blockers: [] }] } }
+        },
+      }),
+    })),
+    /shutdown deadline elapsed/,
+  )
+  assert.equal(safetyAuditCalls, 0,
+    "A canceled shutdown must not request a new safety marker after its deadline.")
+})
