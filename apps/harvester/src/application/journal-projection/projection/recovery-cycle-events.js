@@ -90,64 +90,63 @@ right: mapped.minimumNotional
 }
 
 
-export function handleRecoveryCompletedEvent({
-     data,
-    sequence,
-    state 
-  }) {
+function readRecoveryCompletionDetails({ data }) {
   const symbol = requireString({
-     value: data.symbol,
-field: "symbol" 
+    value: data.symbol,
+    field: "symbol",
   })
   const marketId = requireString({
-     value: data.marketId,
-field: "marketId" 
+    value: data.marketId,
+    field: "marketId",
   })
   const freeQuantity = requireDecimal({
-     value: data.freeQuantity,
-field: "freeQuantity" 
+    value: data.freeQuantity,
+    field: "freeQuantity",
   })
   const keepQuantity = requireDecimal({
-     value: data.keepQuantity,
-field: "keepQuantity" 
+    value: data.keepQuantity,
+    field: "keepQuantity",
   })
   const minProfit = requireDecimal({
-     value: data.minProfit,
-field: "minProfit",
-positive: true 
+    value: data.minProfit,
+    field: "minProfit",
+    positive: true,
   })
   const realizedNetProfit = requireDecimal({
-     value: data.realizedNetProfit,
-field: "realizedNetProfit" 
+    value: data.realizedNetProfit,
+    field: "realizedNetProfit",
   })
   if (compareDecimal({
-     left: minProfit,
-right: "0.01" 
+    left: minProfit,
+    right: "0.01",
   }) < 0) {
     throw new RangeError("Recovery-cycle minProfit must be at least 0.01")
   }
   if (compareDecimal({
-     left: realizedNetProfit,
-right: minProfit 
+    left: realizedNetProfit,
+    right: minProfit,
   }) < 0) {
     throw new RangeError("Recovery-cycle realizedNetProfit does not meet minProfit")
   }
-  const dust = requireRecoveryDust({
-     value: data.dust 
-  })
+  const dust = requireRecoveryDust({ value: data.dust })
   const expectedFreeQuantity = addDecimal({
-     left: keepQuantity,
-right: dust?.quantity ?? "0" 
+    left: keepQuantity,
+    right: dust?.quantity ?? "0",
   })
   if (compareDecimal({
-     left: freeQuantity,
-right: expectedFreeQuantity 
+    left: freeQuantity,
+    right: expectedFreeQuantity,
   }) !== 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
       message: "Recovery-cycle freeQuantity must equal keepQuantity plus validated dust",
     })
   }
+  return { symbol, marketId, freeQuantity, keepQuantity, minProfit, realizedNetProfit, dust }
+}
+
+
+function requireCompletedRecoverySell({ symbol, state }) {
   const completedSellOrder = state.lastFullyFilledSellBySymbol.get(symbol)
   if (!completedSellOrder) {
     throw new JournalProjectionError({
@@ -161,19 +160,39 @@ right: expectedFreeQuantity
       message: `Recovery-cycle completion follows a blocked non-completion outcome for ${symbol}`,
     })
   }
+  return completedSellOrder
+}
+
+
+function recordRecoveryCycleCompletion({ details, completedSellOrder, sequence, state }) {
   state.cycles.push({
-    symbol,
-    marketId,
-    freeQuantity,
-    keepQuantity,
-    minProfit,
-    realizedNetProfit,
-    ...(dust === undefined ? {} : { dust }),
+    symbol: details.symbol,
+    marketId: details.marketId,
+    freeQuantity: details.freeQuantity,
+    keepQuantity: details.keepQuantity,
+    minProfit: details.minProfit,
+    realizedNetProfit: details.realizedNetProfit,
+    ...(details.dust === undefined ? {} : { dust: details.dust }),
     completedOrderClientId: completedSellOrder.clientOrderId,
     completedOrderBrokerOrderId: completedSellOrder.brokerOrderId,
     sequence,
   })
-  state.lastFullyFilledSellBySymbol.delete(symbol)
+  state.lastFullyFilledSellBySymbol.delete(details.symbol)
+}
+
+
+export function handleRecoveryCompletedEvent({ data, sequence, state }) {
+  const details = readRecoveryCompletionDetails({ data })
+  const completedSellOrder = requireCompletedRecoverySell({
+    symbol: details.symbol,
+    state,
+  })
+  recordRecoveryCycleCompletion({
+    details,
+    completedSellOrder,
+    sequence,
+    state,
+  })
 }
 
 
