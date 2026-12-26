@@ -92,7 +92,9 @@
     "src/application/operator/create-readiness-report-summary.js",
     "src/application/operator/create-runtime-readiness-checks.js",
     "src/application/operator/readiness-report-primitives.js",
-    "src/application/journal-projection/"
+    "src/application/journal-projection/",
+    "src/infrastructure/process/",
+    "src/bootstrap/subscriptions/"
   ],
   "behaviors": [
     {
@@ -6724,7 +6726,6 @@
         "src/application/operator/create-readiness-report-summary.js",
         "src/application/operator/create-runtime-readiness-checks.js",
         "src/application/operator/readiness-report-primitives.js",
-        "src/bootstrap/subscriptions/market-data-logging.js",
         "src/bootstrap/subscriptions/market-data-health.js",
         "src/bootstrap/subscriptions/market-price-intake.js",
         "src/bootstrap/subscriptions/market-data-subscriptions.js",
