@@ -21,26 +21,27 @@ test("rejects a malformed LPR action with a typed domain failure before executio
     },
   })
 
-  await assert.rejects(
-    submit({
-      lifecycleDecision: {
-        outcome: "SUBMIT",
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+    },
+    action: {
+      side: "BUY",
+      purpose: "RECOVERY_SELL",
+      positionId: "position-1",
+      cycleId: "cycle-1",
+    },
+    marketMetadata: {
+      market: {
+        symbol: "ZROUSDT",
       },
-      action: {
-        side: "BUY",
-        purpose: "RECOVERY_SELL",
-        positionId: "position-1",
-        cycleId: "cycle-1",
-      },
-      marketMetadata: {
-        market: {
-          symbol: "ZROUSDT",
-        },
-      },
-    }),
-    (error) => error instanceof LegacyPositionReducerTransitionError &&
-      error.code === LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_ACTION_INVALID,
-    "An LPR side/purpose mismatch must use the stable LPR domain error and stop before execution.",
-  )
+    },
+  })
+
+  assert.equal(result.ok, false, "An invalid LPR action must return a failed submission result.")
+  assert.ok(result.errors[0] instanceof LegacyPositionReducerTransitionError,
+    "An LPR-owned action contract failure must preserve its typed domain error.")
+  assert.equal(result.errors[0].code, LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_ACTION_INVALID,
+    "The action contract failure must expose its stable machine-readable code.")
   assert.equal(executionCalls, 0, "Invalid LPR action ownership must be rejected before the shared executor can run.")
 })
