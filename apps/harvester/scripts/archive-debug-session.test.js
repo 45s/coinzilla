@@ -18,6 +18,7 @@ import path from "node:path"
 import test from "node:test"
 import { gzipSync, gunzipSync } from "node:zlib"
 import { createHarvesterArchiveDirectoryName } from "./archive-metadata.js"
+import { readHarvesterProcessStartedAt } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
 import {
   assertSourceFileStable,
   copyFileRange,
@@ -476,6 +477,7 @@ async function prepareActiveRuntimeFixture({ fixture } = {}) {
     pid: process.pid,
     hostname: os.hostname(),
     startedAt: identity.startedAt,
+    processStartedAt: readHarvesterProcessStartedAt(process.pid),
     token: "active-test-lock-token",
   }
   const lockFingerprint = "a".repeat(64)
