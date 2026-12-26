@@ -2965,7 +2965,9 @@
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
         "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
         "src/bootstrap/shutdown/strategy-shutdown-participants.js",
-        "src/infrastructure/process/shutdown-step-execution.js"
+        "src/infrastructure/process/shutdown-step-execution.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js"
       ],
       "tests": [
         {
