@@ -1239,3 +1239,18 @@ test("captures separately tracked legacy quote proceeds in the shared snapshot c
   )
 })
 
+
+
+test("rejects a non-function additional tracked base quantity provider", () => {
+  assert.throws(
+    () => createAccountSnapshotManager({ getAdditionalTrackedBaseQuantity: null }),
+    /getAdditionalTrackedBaseQuantity to be a function/,
+  )
+})
+
+test("rejects a non-function additional tracked quote cash-flow provider", () => {
+  assert.throws(
+    () => createAccountSnapshotManager({ getAdditionalTrackedQuoteCashFlow: null }),
+    /getAdditionalTrackedQuoteCashFlow to be a function/,
+  )
+})

@@ -1,0 +1,292 @@
+
+export function getRecoveryErrorReason(error) {
+  if (typeof error?.reason === "string") {
+    return error.reason
+  }
+  const message = typeof error?.message === "string" ? error.message : ""
+  const separatorIndex = message.lastIndexOf(": ")
+  return separatorIndex >= 0 ? message.slice(separatorIndex + 2) : undefined
+}
+
+
+export function awaitWithShutdownSignal({ operation,
+  signal } = {}) {
+  throwIfShutdownAborted(signal)
+  const operationPromise = Promise.resolve().then(operation)
+  if (!signal) {
+    return operationPromise
+  }
+
+  let abortHandler
+  const abortPromise = new Promise((...callbacks) => {
+    const [, reject] = callbacks
+    abortHandler = () => reject(
+      signal.reason ?? new Error("Strategy shutdown participant operation was aborted"),
+    )
+    signal.addEventListener("abort",
+      abortHandler, { once: true })
+    if (signal.aborted) {
+      abortHandler()
+    }
+  })
+  return Promise.race([operationPromise, abortPromise])
+    .finally(() => signal.removeEventListener("abort", abortHandler))
+}
+
+
+export function getAbortStageStatus(signal) {
+  return signal?.reason?.code === "STRATEGY_SHUTDOWN_PARTICIPANT_TIMED_OUT"
+    ? "TIMED_OUT"
+    : "ABORTED"
+}
+
+
+export function throwIfShutdownAborted(signal) {
+  if (!signal?.aborted) {
+    return
+  }
+  if (signal.reason instanceof Error) {
+    throw signal.reason
+  }
+  throw Object.assign(
+    new Error("Conservative shutdown safety wait was aborted", {
+      cause: signal.reason,
+    }),
+    {
+      code: "SHUTDOWN_SAFETY_ABORTED",
+    },
+  )
+}
+
+
+export function getStageBlockerDetails(error) {
+  const details = []
+  const recoveryCodes = [
+    "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+    "SHUTDOWN_RECOVERY_COVERAGE_INCOMPLETE",
+  ]
+  const detail = recoveryCodes.includes(error?.code)
+    ? getRecoveryErrorReason(error)
+    : error?.reason
+  const timeoutMs = error?.timeoutMs ?? error?.cause?.timeoutMs
+  if (detail) {
+    details.push(detail)
+  }
+  if (Number.isSafeInteger(timeoutMs)) {
+    details.push(`timeoutMs=${timeoutMs}`)
+  }
+  if (typeof error?.retryable === "boolean") {
+    details.push(`retryable=${error.retryable}`)
+  }
+  return details
+}
+
+
+export function createStageBlocker({ stage,
+  error } = {}) {
+  const reason = error?.code ?? error?.message ?? "FAILED"
+  const details = getStageBlockerDetails(error)
+  return `${stage}:${reason}${details.length > 0 ? `:${details.join(":")}` : ""}`
+}
+
+
+function getStageOperationTiming({ stageDiagnostics,
+  symbol,
+  stage,
+  status } = {}) {
+  const operationKey = `${symbol}:${stage}`
+  if (status === "STARTED") {
+    const startedAt = Date.now()
+    stageDiagnostics.startedAt?.set(operationKey, startedAt)
+    return { durationMs: undefined }
+  }
+  const startedAt = stageDiagnostics.startedAt?.get(operationKey)
+  stageDiagnostics.startedAt?.delete(operationKey)
+  return {
+    durationMs: startedAt === undefined ? undefined : Math.max(0, Date.now() - startedAt),
+  }
+}
+
+
+function createStageErrorDetails(error) {
+  if (!error) {
+    return null
+  }
+  return Object.freeze({
+    name: error.name ?? "Error",
+    code: error.code ?? null,
+    message: error.message ?? String(error),
+    reason: typeof error.reason === "string" ? error.reason : null,
+    retryable: typeof error.retryable === "boolean" ? error.retryable : null,
+    timeoutMs: Number.isFinite(error.timeoutMs) ? error.timeoutMs : null,
+    causeCode: typeof error.cause?.code === "string" ? error.cause.code : null,
+  })
+}
+
+
+function updateStageState({ previous,
+  stage,
+  status,
+  errorDetails } = {}) {
+  const failed = ["FAILED", "BLOCKED", "ABORTED", "TIMED_OUT"].includes(status)
+  return Object.freeze({
+    lastSuccessfulStep: status === "COMPLETED"
+      ? stage
+      : previous.lastSuccessfulStep ?? null,
+    currentOperation: status === "COMPLETED" ? null : stage,
+    operationStatus: status,
+    lastError: failed ? errorDetails : null,
+  })
+}
+
+
+function emitConservativeStageDiagnostic({ stageDiagnostics,
+  symbol,
+  stage,
+  status,
+  timing,
+  error } = {}) {
+  try {
+    stageDiagnostics.logger?.debug?.({
+      message: "Conservative shutdown stage diagnostic",
+      diagnosticArea: "CONSERVATIVE_SHUTDOWN",
+      diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
+      shutdownCorrelationId: stageDiagnostics.shutdownCorrelationId ?? null,
+      symbol,
+      shutdownStage: stage,
+      stageStatus: status,
+      ...(timing.durationMs === undefined ? {} : { durationMs: timing.durationMs }),
+      ...(error ? {
+        failureCode: error.code ?? null,
+        failureName: error.name ?? "Error",
+        pendingOperation: error.pendingOperation === true,
+        ...(typeof error.reason === "string" ? { failureReason: error.reason } : {}),
+        ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
+        ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
+        ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
+      } : {}),
+    })
+  } catch {
+    // A diagnostic failure must not affect Conservative shutdown safety.
+  }
+}
+
+
+export function updateStageDiagnostics({ stageDiagnostics, symbol = "*",
+  stage,
+  status,
+  error } = {}) {
+  if (!(stageDiagnostics instanceof Map)) {
+    return
+  }
+  const previous = stageDiagnostics.get(symbol) ?? {}
+  const timing = getStageOperationTiming({ stageDiagnostics,
+    symbol,
+    stage,
+    status })
+  const errorDetails = createStageErrorDetails(error)
+  stageDiagnostics.set(symbol, updateStageState({
+    previous,
+    stage,
+    status,
+    errorDetails,
+  }))
+  emitConservativeStageDiagnostic({
+    stageDiagnostics,
+    symbol,
+    stage,
+    status,
+    timing,
+    error,
+  })
+}
+
+
+function resolveStageResult({ stage,
+  result,
+  symbol,
+  stageDiagnostics } = {}) {
+  if (result?.ok === true) {
+    updateStageDiagnostics({
+      stageDiagnostics,
+      symbol,
+      stage,
+      status: "COMPLETED",
+    })
+    return []
+  }
+  const errors = Array.isArray(result?.errors) ? result.errors : []
+  updateStageDiagnostics({
+    stageDiagnostics,
+    symbol,
+    stage,
+    status: "FAILED",
+    error: errors[0] ?? new Error(`${stage} returned an unsuccessful result`),
+  })
+  return errors.length > 0
+    ? errors.map((error) => createStageBlocker({
+      stage,
+      error,
+    }))
+    : [`${stage}:UNCONFIRMED`]
+}
+
+
+function resolveStageError({ stage,
+  error,
+  signal,
+  symbol,
+  stageDiagnostics } = {}) {
+  updateStageDiagnostics({
+    stageDiagnostics,
+    symbol,
+    stage,
+    status: signal?.aborted ? getAbortStageStatus(signal) : "FAILED",
+    error: signal?.reason ?? error,
+  })
+  if (signal?.aborted) {
+    throw signal.reason ?? error
+  }
+  return [createStageBlocker({
+    stage,
+    error,
+  })]
+}
+
+
+export async function runStage({
+  stage,
+  operation,
+  signal,
+  symbol = "*",
+  stageDiagnostics,
+} = {}) {
+  updateStageDiagnostics({
+    stageDiagnostics,
+    symbol,
+    stage,
+    status: "STARTED",
+  })
+  try {
+    throwIfShutdownAborted(signal)
+    const result = await awaitWithShutdownSignal({
+      operation,
+      signal,
+    })
+    throwIfShutdownAborted(signal)
+    return resolveStageResult({
+      stage,
+      result,
+      symbol,
+      stageDiagnostics,
+    })
+  } catch (error) {
+    return resolveStageError({
+      stage,
+      error,
+      signal,
+      symbol,
+      stageDiagnostics,
+    })
+  }
+}

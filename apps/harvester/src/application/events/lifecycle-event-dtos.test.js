@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { EventBus } from "@coinzilla/event-bus"
 import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { HARVESTER_EVENT_NAMES, HARVESTER_EVENT_SOURCE } from "./event-names.js"
+import { requireReasonCode } from "./lifecycle-event-dtos/strategy-decision-primitives.js"
 import {
   mapBrokerConnectedData,
   mapBrokerConnectionFailedData,
@@ -2221,3 +2222,77 @@ test("retains canonical strategy identity in recovery-cycle completion lifecycle
   assert.equal(result.data.strategyId, "CG_coinGrabber")
 })
 
+
+
+test("rejects unstable strategy decision reason codes", () => {
+  assert.throws(
+    () => requireReasonCode({
+      value: "lower-case reason",
+      field: "reason",
+    }),
+    /stable uppercase reason code/,
+  )
+})
+
+test("maps account open-order snapshots without optional order price or client ID", () => {
+  const result = mapAccountOpenOrdersCapturedData({
+    phase: "PREFLIGHT",
+    observedAt: 10,
+    readiness: "RECONCILED",
+    orders: [{
+      brokerOrderId: "broker-order-1",
+      symbol: "BTCUSDT",
+      side: "BUY",
+      type: "LIMIT",
+      originalQuantity: "1",
+      executedQuantity: "0",
+      status: "OPEN",
+    }],
+    blockReasons: [],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.orders[0].price, undefined)
+  assert.equal(result.data.orders[0].clientOrderId, undefined)
+})
+
+test("rejects invalid account open-order sides", () => {
+  const result = mapAccountOpenOrdersCapturedData({
+    phase: "PREFLIGHT",
+    observedAt: 10,
+    readiness: "BLOCKED",
+    orders: [{
+      brokerOrderId: "broker-order-1",
+      symbol: "BTCUSDT",
+      side: "HOLD",
+      type: "LIMIT",
+      quantity: "1",
+      executedQuantity: "0",
+      status: "OPEN",
+    }],
+    blockReasons: ["UNOWNED_ORDER"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /side must be BUY or SELL/)
+})
+
+test("maps incomplete account snapshots without an asset allow-list", () => {
+  const result = mapAccountSnapshotCapturedData({
+    phase: "OPENING",
+    snapshot: {
+      sourceTime: 10,
+      balances: [{
+        asset: { code: "BTC" },
+        free: { amount: "1" },
+        locked: { amount: "0" },
+      }],
+    },
+    auditStatus: "INCOMPLETE",
+    auditReasons: ["exchange balance evidence is incomplete"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.auditStatus, "INCOMPLETE")
+  assert.deepEqual(result.data.auditReasons, ["exchange balance evidence is incomplete"])
+})

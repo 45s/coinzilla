@@ -82,7 +82,24 @@
     "src/ledger/infrastructure/",
     "src/application/providers/",
     "src/bootstrap/config/resolve-harvester-options.js",
-    "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js"
+    "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
+    "src/application/events/lifecycle-event-dtos/",
+    "src/application/operator/create-account-readiness-checks.js",
+    "src/application/operator/create-process-readiness-checks.js",
+    "src/application/operator/create-market-stream-checks.js",
+    "src/application/operator/create-market-volatility-checks.js",
+    "src/application/operator/create-market-readiness-report.js",
+    "src/application/operator/create-readiness-report-summary.js",
+    "src/application/operator/create-runtime-readiness-checks.js",
+    "src/application/operator/readiness-report-primitives.js",
+    "src/application/journal-projection/",
+    "src/infrastructure/process/",
+    "src/bootstrap/subscriptions/",
+    "src/infrastructure/http/trading-history-api.js",
+    "src/infrastructure/http/trading-history-api-http.js",
+    "src/infrastructure/http/trading-history-api-failure-logging.js",
+    "src/infrastructure/http/trading-history-api-ledger-routes.js",
+    "src/infrastructure/http/trading-history-api-auxiliary-routes.js"
   ],
   "behaviors": [
     {
@@ -121,7 +138,13 @@
         "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.js",
         "src/use-cases/errors/strategy-decision-execution-error.js",
         "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
-        "src/use-cases/order-event-workflow.js"
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execute-strategy-decision/execution-context.js",
+        "src/use-cases/execute-strategy-decision/submission-outcome.js",
+        "src/use-cases/execute-strategy-decision/submission-deferral.js",
+        "src/use-cases/execute-strategy-decision/submission-intent.js",
+        "src/use-cases/execute-strategy-decision/broker-submission-outcomes.js",
+        "src/use-cases/execute-strategy-decision/broker-order-placement.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1080,7 +1103,11 @@
         "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
         "src/use-cases/create-market-price-transition-handler.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js",
-        "src/strategies/coin-grabber/conservative/domain/strategy-error.js"
+        "src/strategies/coin-grabber/conservative/domain/strategy-error.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1735,7 +1762,13 @@
         "src/bootstrap/providers/resolve-execution-symbols-by-provider.js",
         "src/bootstrap/providers/resolve-market-data-symbols-by-provider.js",
         "src/bootstrap/providers/resolve-binance-provider-identity.js",
-        "src/bootstrap/providers/resolve-provider-instances.js"
+        "src/bootstrap/providers/resolve-provider-instances.js",
+        "src/bootstrap/account/audit-persistence.js",
+        "src/bootstrap/account/snapshot.js",
+        "src/bootstrap/account/commission-baseline.js",
+        "src/bootstrap/account/open-order-classification.js",
+        "src/bootstrap/account/open-order-audit.js",
+        "src/bootstrap/account/account-assets.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1902,7 +1935,18 @@
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
-        "src/infrastructure/operational-state/operational-state-integrity-error.js"
+        "src/infrastructure/operational-state/operational-state-integrity-error.js",
+        "src/application/events/lifecycle-event-dtos/validation-primitives.js",
+        "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
+        "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
+        "src/application/events/lifecycle-event-dtos/strategy-decision-primitives.js",
+        "src/application/events/lifecycle-event-dtos/strategy-recovery-evidence.js",
+        "src/application/events/lifecycle-event-dtos/order-lifecycle-events.js",
+        "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
+        "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
+        "src/application/events/lifecycle-event-dtos/account-audit-events.js",
+        "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2286,7 +2330,13 @@
         "src/bootstrap/start-harvester.js",
         "src/bootstrap/shutdown/create-shutdown-coordinator.js",
         "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
-        "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js"
+        "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js",
+        "src/bootstrap/account/audit-persistence.js",
+        "src/bootstrap/account/snapshot.js",
+        "src/bootstrap/account/commission-baseline.js",
+        "src/bootstrap/account/open-order-classification.js",
+        "src/bootstrap/account/open-order-audit.js",
+        "src/bootstrap/account/account-assets.js"
       ],
       "tests": [
         {
@@ -2590,7 +2640,8 @@
         "src/use-cases/resolve-offline-user-data-account-blockers.js",
         "src/use-cases/resolve-user-data-account-blockers.helpers.js",
         "src/use-cases/resolve-user-data-account-blockers.js",
-        "src/use-cases/errors/account-blocker-resolution-error.js"
+        "src/use-cases/errors/account-blocker-resolution-error.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2913,7 +2964,21 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
         "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
-        "src/use-cases/create-market-price-transition-handler.js"
+        "src/use-cases/create-market-price-transition-handler.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/user-data-drain.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/journal-flush.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+        "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+        "src/infrastructure/process/shutdown-step-execution.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js"
       ],
       "tests": [
         {
@@ -3347,7 +3412,8 @@
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
         "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
-        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js"
+        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -3569,7 +3635,17 @@
         "src/infrastructure/journal/project-harvester-journal-recovery.js",
         "src/shared/application/restore-harvester-journal-state.js",
         "src/use-cases/audit-recovered-account-state.js",
-        "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.js"
+        "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.js",
+        "src/application/journal-projection/projection/projection-primitives.js",
+        "src/application/journal-projection/projection/event-contracts.js",
+        "src/application/journal-projection/projection/session-lifecycle.js",
+        "src/application/journal-projection/projection/account-snapshot-events.js",
+        "src/application/journal-projection/projection/open-order-snapshot-events.js",
+        "src/application/journal-projection/projection/order-lifecycle-events.js",
+        "src/application/journal-projection/projection/fill-events.js",
+        "src/application/journal-projection/projection/recovery-cycle-events.js",
+        "src/application/journal-projection/projection/strategy-safety-events.js",
+        "src/application/journal-projection/project-harvester-journal-recovery.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -4011,7 +4087,13 @@
         "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
         "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
         "src/use-cases/execute-strategy-decision.js",
-        "src/use-cases/order-event-workflow.js"
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execute-strategy-decision/execution-context.js",
+        "src/use-cases/execute-strategy-decision/submission-outcome.js",
+        "src/use-cases/execute-strategy-decision/submission-deferral.js",
+        "src/use-cases/execute-strategy-decision/submission-intent.js",
+        "src/use-cases/execute-strategy-decision/broker-submission-outcomes.js",
+        "src/use-cases/execute-strategy-decision/broker-order-placement.js"
       ],
       "tests": [
         {
@@ -5541,7 +5623,10 @@
         "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js",
         "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js",
         "src/strategies/legacy-position-reducer/use-cases/unknown-sell-reconciliation-policy.js",
-        "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.js"
+        "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-input.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-cycle.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-planning.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -5993,7 +6078,12 @@
         "src/use-cases/synchronize-account-history/index.js",
         "src/use-cases/synchronize-account-history/wait-before-request.js",
         "src/use-cases/trading-history/queries.js",
-        "src/use-cases/trading-history/query-error.js"
+        "src/use-cases/trading-history/query-error.js",
+        "src/infrastructure/http/trading-history-api.js",
+        "src/infrastructure/http/trading-history-api-http.js",
+        "src/infrastructure/http/trading-history-api-failure-logging.js",
+        "src/infrastructure/http/trading-history-api-ledger-routes.js",
+        "src/infrastructure/http/trading-history-api-auxiliary-routes.js"
       ],
       "tests": [
         {
@@ -6273,7 +6363,18 @@
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
         "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
         "src/use-cases/create-market-price-transition-handler.js",
-        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js"
+        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/user-data-drain.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/journal-flush.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+        "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6629,7 +6730,37 @@
         "src/application/events/lifecycle-event-dtos.js",
         "src/use-cases/publish-strategy-decision.js",
         "src/use-cases/create-candle-history-service.js",
-        "src/use-cases/operator-control/read-operator-state.js"
+        "src/use-cases/operator-control/read-operator-state.js",
+        "src/application/events/lifecycle-event-dtos/validation-primitives.js",
+        "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
+        "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
+        "src/application/events/lifecycle-event-dtos/strategy-decision-primitives.js",
+        "src/application/events/lifecycle-event-dtos/strategy-recovery-evidence.js",
+        "src/application/events/lifecycle-event-dtos/order-lifecycle-events.js",
+        "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
+        "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
+        "src/application/events/lifecycle-event-dtos/account-audit-events.js",
+        "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
+        "src/application/operator/create-account-readiness-checks.js",
+        "src/application/operator/create-process-readiness-checks.js",
+        "src/application/operator/create-market-stream-checks.js",
+        "src/application/operator/create-market-volatility-checks.js",
+        "src/application/operator/create-market-readiness-report.js",
+        "src/application/operator/create-readiness-report-summary.js",
+        "src/application/operator/create-runtime-readiness-checks.js",
+        "src/application/operator/readiness-report-primitives.js",
+        "src/bootstrap/subscriptions/market-data-health.js",
+        "src/bootstrap/subscriptions/market-price-intake.js",
+        "src/bootstrap/subscriptions/market-data-subscriptions.js",
+        "src/bootstrap/subscriptions/market-price-initial-seeding.js",
+        "src/bootstrap/subscriptions/market-data-routing.js",
+        "src/bootstrap/subscriptions/market-data-source-identity.js",
+        "src/bootstrap/subscriptions/strategy-evaluation.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
+        "src/bootstrap/subscriptions/market-data-logging.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -11595,6 +11726,681 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/validation-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-decision-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-recovery-evidence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/order-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/account-audit-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-account-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-process-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-market-stream-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-market-volatility-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-market-readiness-report.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-readiness-report-summary.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-runtime-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/readiness-report-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/projection-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/event-contracts.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/session-lifecycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/account-snapshot-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/open-order-snapshot-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/order-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/fill-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/recovery-cycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/strategy-safety-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/user-data-drain.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/journal-flush.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/audit-persistence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/snapshot.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/commission-baseline.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/open-order-classification.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/open-order-audit.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/execution-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-outcome.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-deferral.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-intent.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/broker-submission-outcomes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/broker-order-placement.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/project-harvester-journal-recovery.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/account-assets.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/map-operational-state-fact.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-health.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-price-intake.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-subscriptions.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-price-initial-seeding.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-routing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/process/shutdown-step-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-input.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-cycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-planning.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-http.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-failure-logging.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-ledger-routes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-source-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/strategy-evaluation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-logging.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     }
   ],
