@@ -23,7 +23,21 @@ function resolveMarketDataIdentityField({
 }
 
 function assertExpectedAccountIdentity({ accountId, expectedAccountId, symbol }) {
-  assertExpectedAccountIdentity({ accountId, expectedAccountId, symbol })
+  if (
+    expectedAccountId !== undefined &&
+    expectedAccountId !== null &&
+    accountId !== expectedAccountId
+  ) {
+    throw new MarketDataRoutingError({
+      code: MARKET_DATA_ROUTING_ERROR_CODES.SOURCE_IDENTITY_MISMATCH,
+      message: "Market-data route account identity does not match the selected provider",
+      symbol: symbol ?? "UNKNOWN",
+      context: {
+        expectedAccountId,
+        receivedAccountId: accountId,
+      },
+    })
+  }
 }
 
 
@@ -70,21 +84,11 @@ export function resolveMarketDataSourceIdentity({
   if (accountId !== null && (typeof accountId !== "string" || !accountId.trim())) {
     throw new TypeError("Market-data broker accountId must be a non-empty string or null")
   }
-  if (
-    expectedAccountId !== undefined &&
-    expectedAccountId !== null &&
-    accountId !== expectedAccountId
-  ) {
-    throw new MarketDataRoutingError({
-      code: MARKET_DATA_ROUTING_ERROR_CODES.SOURCE_IDENTITY_MISMATCH,
-      message: "Market-data route account identity does not match the selected provider",
-      symbol: symbol ?? "UNKNOWN",
-      context: {
-        expectedAccountId,
-        receivedAccountId: accountId,
-      },
-    })
-  }
+  assertExpectedAccountIdentity({
+    accountId,
+    expectedAccountId,
+    symbol,
+  })
   return Object.freeze({
     providerInstanceId,
     providerType,
