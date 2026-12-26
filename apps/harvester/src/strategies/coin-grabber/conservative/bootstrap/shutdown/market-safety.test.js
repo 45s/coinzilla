@@ -50,7 +50,7 @@ function dependencies(overrides = {}) {
 
 test("uses the Conservative typed error for unproven market shutdown safety", () => {
   const error = createMarketSafetyError({ symbol: "BTCUSDT",
-    blockers: ["OPEN_ORDER_UNKNOWN"] })
+    blockers: "OPEN_ORDER_UNKNOWN" })
   assert.ok(error instanceof ConservativeStrategyError)
   assert.equal(error.code, CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_UNPROVEN)
   assert.deepEqual(error.context, { symbol: "BTCUSDT",
