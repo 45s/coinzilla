@@ -89,7 +89,7 @@ export function assertJournalOrderFieldsMatch({ data, order, fields, message }) 
   })) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.INVARIANT_VIOLATION,
-      message: message,
+      message,
     })
   }
 }
