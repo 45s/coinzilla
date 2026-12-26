@@ -289,6 +289,7 @@ test("emits root launcher diagnostics for signal receipt, child exit, and failur
   supervisor.handleSignal("SIGINT")
   children.delete("server")
   supervisor.handleChildExit({
+    childName: "server",
     code: 1,
     signal: null,
   })
