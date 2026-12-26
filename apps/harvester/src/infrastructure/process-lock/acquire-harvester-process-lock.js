@@ -55,7 +55,8 @@ export function readHarvesterProcessStartedAt(pid) {
  * @param {object} options
  * @param {number} options.pid - Process ID recorded in the lock.
  * @param {string} options.expectedStartedAt - Persisted process start time, or legacy lock acquisition time.
- * @param {boolean} [options.allowClockSkew] - Use the conservative legacy timestamp allowance when no process identity was persisted.\n * @param {(pid: number) => string|null} [options.getProcessStartedAt] - Read-only OS process identity lookup.
+ * @param {boolean} [options.allowClockSkew] - Use the conservative legacy timestamp allowance when no process identity was persisted.
+ * @param {(pid: number) => string|null} [options.getProcessStartedAt] - Read-only OS process identity lookup.
  * @param {(pid: number) => unknown} [options.checkProcessExists] - PID existence probe; EPERM falls back to identity lookup.
  * @returns {boolean} False only when the process is absent or its PID belongs to a later process.
  */
