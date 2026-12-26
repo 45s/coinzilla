@@ -4,7 +4,8 @@ import {
   ConservativeStrategyError,
   CONSERVATIVE_STRATEGY_ERROR_CODES,
 } from "../../domain/strategy-error.js"
-import { createMarketSafetyError, secureMarket } from "./market-safety.js"
+import { createMarketSafetyError,
+    secureMarket } from "./market-safety.js"
 
 function diagnostics() {
   const value = new Map()
@@ -69,7 +70,7 @@ function dependencies(overrides = {}) {
   }
 }
 
-function snapshot(revision, blockers) {
+function snapshot({ revision, blockers }) {
   return {
     revision,
     markets: [
@@ -125,7 +126,7 @@ test("keeps the market blocked when safety evidence is absent or contains blocke
     engine: engine({
       auditShutdownSafety: async () => ({
         ok: true,
-        data: snapshot(3, ["OPEN_ORDER_UNKNOWN"]),
+        data: snapshot({ revision: 3, blockers: ["OPEN_ORDER_UNKNOWN"] }),
       }),
     }),
   }))
@@ -169,7 +170,7 @@ test("turns thrown external blocker inspection into fail-closed safety evidence"
     engine: engine({
       auditShutdownSafety: async ({ externalBlockers }) => ({
         ok: true,
-        data: snapshot(4, externalBlockers),
+        data: snapshot({ revision: 4, blockers: externalBlockers }),
       }),
     }),
   }))
@@ -188,7 +189,7 @@ test("normalizes scalar external blockers before the safety audit", async () => 
         observedBlockers = externalBlockers
         return {
           ok: true,
-          data: snapshot(5, externalBlockers),
+          data: snapshot({ revision: 5, blockers: externalBlockers }),
         }
       },
     }),
@@ -213,7 +214,7 @@ test("does not request a safety audit after shutdown has already been canceled",
           safetyAuditCalls += 1
           return {
             ok: true,
-            data: snapshot(6, []),
+            data: snapshot({ revision: 6, blockers: [] }),
           }
         },
       }),
@@ -250,7 +251,7 @@ test("contains diagnostic sink failures without changing market safety", async (
     engine: engine({
       auditShutdownSafety: async () => ({
         ok: true,
-        data: snapshot(7, ["OPEN_ORDER_UNKNOWN"]),
+        data: snapshot({ revision: 7, blockers: ["OPEN_ORDER_UNKNOWN"] }),
       }),
     }),
   }))
