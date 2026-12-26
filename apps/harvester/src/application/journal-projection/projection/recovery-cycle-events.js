@@ -1,30 +1,50 @@
-import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "../journal-projection-error.js"
-import { addDecimal, assertDecimalString, compareDecimal } from "@coinzilla/utils"
-import { requireString, requireDecimal, requireObject } from "./projection-primitives.js"
+import {
+     JournalProjectionError,
+    JOURNAL_PROJECTION_ERROR_CODES 
+  } from "../journal-projection-error.js"
+import {
+     addDecimal,
+    assertDecimalString,
+    compareDecimal 
+  } from "@coinzilla/utils"
+import {
+     requireString,
+    requireDecimal,
+    requireObject 
+  } from "./projection-primitives.js"
 
 
 
-function requireSignedDecimal({ value, field }) {
+function requireSignedDecimal({
+     value,
+    field 
+  }) {
   if (typeof value !== "string") {throw new TypeError(`${field  } must be an exact decimal string`)}
-  assertDecimalString({ value,
-field })
+  assertDecimalString({
+     value,
+field 
+  })
   return value
 }
 
 
 function requireRecoveryDust({ value }) {
   if (value === undefined) {return undefined}
-  const dust = requireObject({ value,
-field: "dust" })
+  const dust = requireObject({
+     value,
+field: "dust" 
+  })
   if (dust.status !== "EXCHANGE_CONSTRAINED_DUST") {throw new TypeError("dust.status must be EXCHANGE_CONSTRAINED_DUST")}
   if (!["MIN_QUANTITY", "MIN_NOTIONAL", "QUANTITY_INCREMENT"].includes(dust.reason)) {
     throw new TypeError("dust.reason must identify the limiting exchange filter")
   }
   const mapped = {
     status: "EXCHANGE_CONSTRAINED_DUST",
-    quantity: requireDecimal({ value: dust.quantity,
+    quantity: requireDecimal({
+     value: dust.quantity,
 field: "dust.quantity",
-positive: true }),
+positive: true 
+  }),
     reason: dust.reason,
   }
   const fields = {
@@ -33,24 +53,34 @@ positive: true }),
     QUANTITY_INCREMENT: ["quantityStepSize", "evaluatedQuantity"],
   }[dust.reason]
   for (const field of fields) {
-    mapped[field] = requireDecimal({ value: dust[field],
-field: `dust.${  field}` })
+    mapped[field] = requireDecimal({
+     value: dust[field],
+field: `dust.${  field}` 
+  })
     if (["minimumQuantity", "minimumNotional", "quantityStepSize"].includes(field) &&
-        compareDecimal({ left: mapped[field],
-right: "0" }) <= 0) {
+        compareDecimal({
+     left: mapped[field],
+right: "0" 
+  }) <= 0) {
       throw new RangeError(`dust.${  field  } must be positive`)
     }
   }
   if (dust.reason === "MIN_QUANTITY" &&
-      compareDecimal({ left: mapped.evaluatedQuantity,
-right: mapped.minimumQuantity }) >= 0) {
+      compareDecimal({
+     left: mapped.evaluatedQuantity,
+right: mapped.minimumQuantity 
+  }) >= 0) {
     throw new RangeError("dust MIN_QUANTITY evidence does not prove the quantity is below the minimum")
   }
   if (dust.reason === "MIN_NOTIONAL" &&
-      (compareDecimal({ left: mapped.evaluatedQuantity,
-right: mapped.minimumQuantity }) < 0 ||
-       compareDecimal({ left: mapped.evaluatedNotional,
-right: mapped.minimumNotional }) >= 0)) {
+      (compareDecimal({
+     left: mapped.evaluatedQuantity,
+right: mapped.minimumQuantity 
+  }) < 0 ||
+       compareDecimal({
+     left: mapped.evaluatedNotional,
+right: mapped.minimumNotional 
+  }) >= 0)) {
     throw new RangeError("dust MIN_NOTIONAL evidence does not prove the notional is below the minimum")
   }
   if (dust.reason === "QUANTITY_INCREMENT" && mapped.evaluatedQuantity !== "0") {
@@ -60,33 +90,59 @@ right: mapped.minimumNotional }) >= 0)) {
 }
 
 
-export function handleRecoveryCompletedEvent({ data, sequence, state }) {
-  const symbol = requireString({ value: data.symbol,
-field: "symbol" })
-  const marketId = requireString({ value: data.marketId,
-field: "marketId" })
-  const freeQuantity = requireDecimal({ value: data.freeQuantity,
-field: "freeQuantity" })
-  const keepQuantity = requireDecimal({ value: data.keepQuantity,
-field: "keepQuantity" })
-  const minProfit = requireDecimal({ value: data.minProfit,
+export function handleRecoveryCompletedEvent({
+     data,
+    sequence,
+    state 
+  }) {
+  const symbol = requireString({
+     value: data.symbol,
+field: "symbol" 
+  })
+  const marketId = requireString({
+     value: data.marketId,
+field: "marketId" 
+  })
+  const freeQuantity = requireDecimal({
+     value: data.freeQuantity,
+field: "freeQuantity" 
+  })
+  const keepQuantity = requireDecimal({
+     value: data.keepQuantity,
+field: "keepQuantity" 
+  })
+  const minProfit = requireDecimal({
+     value: data.minProfit,
 field: "minProfit",
-positive: true })
-  const realizedNetProfit = requireDecimal({ value: data.realizedNetProfit,
-field: "realizedNetProfit" })
-  if (compareDecimal({ left: minProfit,
-right: "0.01" }) < 0) {
+positive: true 
+  })
+  const realizedNetProfit = requireDecimal({
+     value: data.realizedNetProfit,
+field: "realizedNetProfit" 
+  })
+  if (compareDecimal({
+     left: minProfit,
+right: "0.01" 
+  }) < 0) {
     throw new RangeError("Recovery-cycle minProfit must be at least 0.01")
   }
-  if (compareDecimal({ left: realizedNetProfit,
-right: minProfit }) < 0) {
+  if (compareDecimal({
+     left: realizedNetProfit,
+right: minProfit 
+  }) < 0) {
     throw new RangeError("Recovery-cycle realizedNetProfit does not meet minProfit")
   }
-  const dust = requireRecoveryDust({ value: data.dust })
-  const expectedFreeQuantity = addDecimal({ left: keepQuantity,
-right: dust?.quantity ?? "0" })
-  if (compareDecimal({ left: freeQuantity,
-right: expectedFreeQuantity }) !== 0) {
+  const dust = requireRecoveryDust({
+     value: data.dust 
+  })
+  const expectedFreeQuantity = addDecimal({
+     left: keepQuantity,
+right: dust?.quantity ?? "0" 
+  })
+  if (compareDecimal({
+     left: freeQuantity,
+right: expectedFreeQuantity 
+  }) !== 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
       message: "Recovery-cycle freeQuantity must equal keepQuantity plus validated dust",
@@ -121,14 +177,23 @@ right: expectedFreeQuantity }) !== 0) {
 }
 
 
-function validateContinueSellThroughReason({ reason, realizedNetProfit, activeQuantity, keepQuantity, minProfit }) {
+function validateContinueSellThroughReason({
+     reason,
+    realizedNetProfit,
+    activeQuantity,
+    keepQuantity,
+    minProfit 
+  }) {
   if (!["RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH", "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY"].includes(reason)) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
       message: "CONTINUE_SELL_THROUGH has an unsupported reason",
     })
   }
-  if (compareDecimal({ left: activeQuantity, right: keepQuantity }) <= 0) {
+  if (compareDecimal({
+     left: activeQuantity,
+    right: keepQuantity 
+  }) <= 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
       message: "CONTINUE_SELL_THROUGH requires active inventory above keepQuantity",
@@ -136,7 +201,10 @@ function validateContinueSellThroughReason({ reason, realizedNetProfit, activeQu
   }
   if (
     reason === "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY" &&
-    compareDecimal({ left: realizedNetProfit, right: minProfit }) >= 0
+    compareDecimal({
+     left: realizedNetProfit,
+    right: minProfit 
+  }) >= 0
   ) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
@@ -145,7 +213,10 @@ function validateContinueSellThroughReason({ reason, realizedNetProfit, activeQu
   }
   if (
     reason === "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH" &&
-    compareDecimal({ left: realizedNetProfit, right: minProfit }) < 0
+    compareDecimal({
+     left: realizedNetProfit,
+    right: minProfit 
+  }) < 0
   ) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
@@ -155,7 +226,11 @@ function validateContinueSellThroughReason({ reason, realizedNetProfit, activeQu
 }
 
 
-function validateBlockedRecoveryCycleReason({ reason, realizedNetProfit, minProfit }) {
+function validateBlockedRecoveryCycleReason({
+     reason,
+    realizedNetProfit,
+    minProfit 
+  }) {
   if (["RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH", "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY"].includes(reason)) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
@@ -164,7 +239,10 @@ function validateBlockedRecoveryCycleReason({ reason, realizedNetProfit, minProf
   }
   if (
     reason === "RECOVERY_SELL_FAILED_MIN_PROFIT" &&
-    compareDecimal({ left: realizedNetProfit, right: minProfit }) >= 0
+    compareDecimal({
+     left: realizedNetProfit,
+    right: minProfit 
+  }) >= 0
   ) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
@@ -183,10 +261,20 @@ function validateRecoveryCycleNonCompletionReason({
   minProfit,
 }) {
   if (outcome === "CONTINUE_SELL_THROUGH") {
-    validateContinueSellThroughReason({ reason, realizedNetProfit, activeQuantity, keepQuantity, minProfit })
+    validateContinueSellThroughReason({
+     reason,
+    realizedNetProfit,
+    activeQuantity,
+    keepQuantity,
+    minProfit 
+  })
     return
   }
-  validateBlockedRecoveryCycleReason({ reason, realizedNetProfit, minProfit })
+  validateBlockedRecoveryCycleReason({
+     reason,
+    realizedNetProfit,
+    minProfit 
+  })
 }
 
 
@@ -264,7 +352,11 @@ function resolveRecoveryNonCompletionDetails({ data }) {
 }
 
 
-export function handleRecoveryNotCompletedEvent({ data, sequence, state }) {
+export function handleRecoveryNotCompletedEvent({
+     data,
+    sequence,
+    state 
+  }) {
   const details = resolveRecoveryNonCompletionDetails({ data })
   const pendingSell = state.lastFullyFilledSellBySymbol.get(details.symbol)
   if (
