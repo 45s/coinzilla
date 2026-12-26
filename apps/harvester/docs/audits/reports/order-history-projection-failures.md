@@ -8,11 +8,11 @@ created: 2026-11-23
 
 # Harvester order-history projection failure investigation
 
-**Tracking issue:** [#1789 — historical order-history projection failures](https://github.com/45s/coinzilla/issues/1789)  
-**Code baseline reviewed:** `45s/coinzilla@44ed6ce4dd32437e5343c2b1c43171f290f4836e` (`develop`)  
-**Immutable archive:** `45s/coinzilla-archive@f283c90db9143c74683ae5bf9c7bb52e09590d56`  
-**Archive directory:** `archives/2026-11-22T17-35-17Z_77213df6/`  
-**Archive creation:** `2026-11-22T17:35:17.954Z`
+- **Tracking issue:** [#1789 — historical order-history projection failures](https://github.com/45s/coinzilla/issues/1789)
+- **Code baseline reviewed:** `45s/coinzilla@44ed6ce4dd32437e5343c2b1c43171f290f4836e` (`develop`)
+- **Immutable archive:** `45s/coinzilla-archive@f283c90db9143c74683ae5bf9c7bb52e09590d56`
+- **Archive directory:** `archives/2026-11-22T17-35-17Z_77213df6/`
+- **Archive creation:** `2026-11-22T17:35:17.954Z`
 
 ## Executive result
 
@@ -188,7 +188,6 @@ Keep #1789 open until the following is resolved:
 - Unresolved: historical invalid field(s), exact input shape(s), number of distinct invalid source events, exact historical source stage/build, observer attribution, and operational impact.
 - No source-ledger or database backfill; no archive rewrite; no TESTNET/LIVE activity.
 
-
 ## 2026-11-23 follow-up: alternate retrieval attempts
 
 This follow-up records the next read-only retrieval attempts; it does not change the archive or the historical conclusions above.
@@ -222,7 +221,6 @@ git -C /path/to/coinzilla-archive show f283c90db9143c74683ae5bf9c7bb52e09590d56:
 Before analysis, calculate SHA-256 on each reconstructed original byte stream and require exact matches to the manifest hashes above. If exporting chunks, include byte offsets, preserve chunk order and bytes exactly, and verify the final concatenated file size and SHA-256. A partial export is not sufficient to claim integrity or to conclude that a missing event was absent.
 
 Until those exact bytes are supplied and verified, the historical invalid fields/input shapes, distinct invalid-record classes, historical projection stage/build, and operational impact remain unknown. Do not inspect the database dump; explicit owner authorization is still required.
-
 
 ## 2026-11-24 TESTNET archive follow-up — provider provenance loss confirmed
 
@@ -289,11 +287,9 @@ The current persistence composition creates a legacy order-history observer in `
 - The focused source correction and regression are implemented in draft PR #1832. The PR remains draft and must be reviewed/integrated only after #1826 is integrated, as required by the issue's integration order. No #1826 WebSocket files are changed.
 - No database dump was inspected; no exchange requests/writes, order cancellations, account mutations, restarts or archive rewrites were performed.
 
-
 ### Regression test — provider provenance on lifecycle updates
 
 A deterministic regression now seeds a real `OrderRegistry` with an accepted `OPEN` order carrying provider identity, then applies a `PARTIALLY_FILLED` update (executed quantity `0.5`) with the same client/broker order IDs, a matching canonical Fill, and no provider provenance on the incoming order. It asserts that the registry retains the original identity and that the published `order.updated` event carries all three provenance fields, with a field-specific failure message for each identity assertion. The fixture is offline and uses the existing canonical Order/Fill entities. RED was confirmed on test head `96665d9385334790be50c6ec4ad11c33b6f94bea` by Harvester Targeted Tests run `45466356240` (job `138702193913`): 18 passed, 1 failed. The sole failure was the intended assertion (`providerInstanceId`: actual `undefined`, expected `binanceTestnet`), after the valid fixture setup and registry identity assertion passed. The mapper correction is implemented in this PR; GREEN was confirmed on code head `00adf1b55f3d5a879991359de95295f570e8046d`. The exact workflow results are recorded in the GREEN verification checkpoint below.
-
 
 ### GREEN verification checkpoint — code head `00adf1b55f3d5a879991359de95295f570e8046d`
 
