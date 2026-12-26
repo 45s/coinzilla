@@ -362,3 +362,44 @@ test("preserves an already typed Conservative audit failure", async () => {
   assert.equal(result.ok, false)
   assert.equal(logged[0].error, cause)
 })
+
+
+test("filters empty external blocker entries before the safety audit", async () => {
+  let observedBlockers
+  const result = await secureMarket(dependencies({
+    getShutdownBlockers: () => [undefined, null, ""],
+    engine: engine({
+      auditShutdownSafety: async ({ externalBlockers }) => {
+        observedBlockers = externalBlockers
+        return {
+          ok: true,
+          data: snapshot({
+            revision: 8,
+            blockers: externalBlockers,
+          }),
+        }
+      },
+    }),
+  }))
+  assert.deepEqual(observedBlockers, [])
+  assert.deepEqual(result, { ok: true, blockers: [] })
+})
+
+test("does not require a diagnostic logger to preserve unproven shutdown safety", async () => {
+  const result = await secureMarket(dependencies({
+    logger: undefined,
+    engine: engine({
+      auditShutdownSafety: async () => ({
+        ok: true,
+        data: snapshot({
+          revision: 9,
+          blockers: ["OPEN_ORDER_UNKNOWN"],
+        }),
+      }),
+    }),
+  }))
+  assert.deepEqual(result, {
+    ok: false,
+    blockers: ["OPEN_ORDER_UNKNOWN"],
+  })
+})
