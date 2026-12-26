@@ -4,9 +4,6 @@ import { SystemCustomError } from "@coinzilla/utils"
 import {
   createStrategyShutdownError,
   createParticipantResultError,
-} from "./strategy-shutdown-participant-errors.js"
-
-import {
   createStrategyBlocker,
   getParticipantSnapshot,
 } from "./strategy-shutdown-participant-errors.js"
