@@ -354,27 +354,7 @@ export function handleCancelRequestedEvent({ data, name, sequence, state }) {
 }
 
 
-export function handleCancelledEvent({
-     data,
-    name,
-    sequence,
-    state 
-  }) {
-  const clientOrderId = requireString({
-     value: data.clientOrderId,
-field: "clientOrderId" 
-  })
-  const order = requireProjectedOrder({
-     state,
-clientOrderId,
-eventName: name 
-  })
-  if (order.cancellationState !== "REQUESTED") {
-    throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
-      message: "Confirmed cancellation has no preceding durable cancellation intent",
-    })
-  }
+function validateConfirmedCancellationFacts({ data, order }) {
   assertJournalOrderFieldsMatch({
     data,
     order,
@@ -388,12 +368,12 @@ eventName: name
     })
   }
   const executedQuantity = requireDecimal({
-     value: data.executedQuantity,
-field: "executedQuantity" 
+    value: data.executedQuantity,
+    field: "executedQuantity",
   })
   if (compareDecimal({
-     left: executedQuantity,
-right: order.quantity 
+    left: executedQuantity,
+    right: order.quantity,
   }) > 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
@@ -401,14 +381,35 @@ right: order.quantity
     })
   }
   if (compareDecimal({
-     left: executedQuantity,
-right: order.cumulativeFillQuantity 
+    left: executedQuantity,
+    right: order.cumulativeFillQuantity,
   }) < 0) {
     throw new JournalProjectionError({
       code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
       message: "Confirmed cancellation executed quantity is behind journaled fills",
     })
   }
+  return executedQuantity
+}
+
+
+export function handleCancelledEvent({ data, name, sequence, state }) {
+  const clientOrderId = requireString({
+    value: data.clientOrderId,
+    field: "clientOrderId",
+  })
+  const order = requireProjectedOrder({
+    state,
+    clientOrderId,
+    eventName: name,
+  })
+  if (order.cancellationState !== "REQUESTED") {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Confirmed cancellation has no preceding durable cancellation intent",
+    })
+  }
+  const executedQuantity = validateConfirmedCancellationFacts({ data, order })
   order.cancellationState = "CANCELED"
   order.cancellationSequence = sequence
   order.cancellationExecutedQuantity = executedQuantity
