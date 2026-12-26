@@ -77,3 +77,46 @@ test("handles absent, present and throwing post-registration gates", async () =>
     candidate })
   assert.equal(failed.ok, false)
 })
+
+
+test("preserves already-prefixed explanations and derives validation and unknown-outcome metadata", async () => {
+  const events = []
+  const ctx = context({ onSubmissionDeferred: async (event) => events.push(event) })
+  const prefixed = await deferUnregisteredSubmission({
+    context: ctx,
+    candidate,
+    deferral: { reason: "CUSTOM", explanation: "REASON: already explained" },
+  })
+  assert.equal(prefixed.data.explanation, "REASON: already explained")
+  const plain = await deferUnregisteredSubmission({
+    context: ctx,
+    candidate,
+    deferral: { reason: "CUSTOM", explanation: "plain explanation" },
+  })
+  assert.equal(plain.data.explanation, "REASON: plain explanation")
+  const validation = await deferRegisteredSubmission({
+    context: ctx,
+    candidate,
+    errors: [{ failureClass: "VALIDATION", retrySafe: true, outcomeUnknown: true, message: "invalid" }],
+    reason: "CUSTOM",
+  })
+  assert.equal(validation.data.failureClass, "VALIDATION")
+  assert.equal(validation.data.retrySafe, true)
+  assert.equal(validation.data.outcomeUnknown, true)
+  assert.equal(events.length, 2)
+})
+
+test("returns the original durable-intent error after recording a successful durable rejection outcome", async () => {
+  const expected = new Error("strategy rejected")
+  let deferredEvent
+  const ctx = context({ onSubmissionDeferred: async (event) => { deferredEvent = event } })
+  const result = await deferAfterDurableSubmissionIntent({
+    context: ctx,
+    candidate,
+    deferral: { reason: "SUBMISSION_GATE_ERROR", explanation: "REASON: gate closed" },
+    error: expected,
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], expected)
+  assert.equal(deferredEvent.explanation, "REASON: gate closed")
+})
