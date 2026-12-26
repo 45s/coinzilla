@@ -1,3 +1,4 @@
+import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "./journal-projection-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { EVENT } from "./projection/event-contracts.js"
 import { handleSessionLifecycleEvent, createProjectionState, getOrCreateProjectionSession } from "./projection/session-lifecycle.js"
@@ -91,7 +92,10 @@ field: "Journal record payload" })
       (payload.source === "harvester" || payload.source === undefined) &&
       !IGNORABLE_HARVESTER_EVENTS.has(name)
     ) {
-      throw new Error(`unknown Harvester recovery event: ${name}`)
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
+      message: `unknown Harvester recovery event: ${name}`,
+    })
     }
     return
   }
@@ -106,7 +110,10 @@ field: `${name} data` })
   const session = getOrCreateProjectionSession({ state,
 fileName })
   if (session.stoppedOutcome !== undefined) {
-    throw new Error("Journal session contains recognized events after harvester.stopped")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
+      message: "Journal session contains recognized events after harvester.stopped",
+    })
   }
   if (handleSessionLifecycleEvent({ name,
 data,
@@ -114,7 +121,10 @@ session })) {
     return
   }
   if (session.closingSnapshotCount > 0) {
-    throw new Error("Journal session contains recognized events after its closing account snapshot")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
+      message: "Journal session contains recognized events after its closing account snapshot",
+    })
   }
   if (TRADING_ACTIVITY_EVENTS.has(name)) {
     session.hasTradingActivity = true
@@ -141,7 +151,10 @@ state })
 function assertFullyFilledSellOutcomesResolved({ state }) {
   for (const [symbol, pendingSell] of state.lastFullyFilledSellBySymbol) {
     if (pendingSell.outcome === undefined) {
-      throw new Error(`fully filled SELL has no explicit recovery-cycle outcome for ${symbol}`)
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
+      message: `fully filled SELL has no explicit recovery-cycle outcome for ${symbol}`,
+    })
     }
   }
 }

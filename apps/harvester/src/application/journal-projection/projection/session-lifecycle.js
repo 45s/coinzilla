@@ -1,3 +1,4 @@
+import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "../journal-projection-error.js"
 import { requireString } from "./projection-primitives.js"
 import { EVENT } from "./event-contracts.js"
 
@@ -47,7 +48,10 @@ export function getOrCreateProjectionSession({ state, fileName }) {
 export function handleSessionLifecycleEvent({ name, data, session }) {
   if (name === EVENT.STARTED) {
     if (session.started) {
-      throw new Error("Journal session contains multiple started events")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.SESSION_LIFECYCLE_INVALID,
+      message: "Journal session contains multiple started events",
+    })
     }
     if (typeof data.tradingEnabled !== "boolean") {
       throw new TypeError("harvester.started tradingEnabled must be boolean")
@@ -63,7 +67,10 @@ export function handleSessionLifecycleEvent({ name, data, session }) {
   }
   if (name === EVENT.STOPPED) {
     if (!session.started) {
-      throw new Error("harvester.stopped has no preceding harvester.started event")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.SESSION_LIFECYCLE_INVALID,
+      message: "harvester.stopped has no preceding harvester.started event",
+    })
     }
     if (!["success", "failed"].includes(data.outcome)) {
       throw new TypeError("harvester.stopped outcome must be success or failed")

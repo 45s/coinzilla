@@ -1,3 +1,4 @@
+import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "../journal-projection-error.js"
 import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
 import { normalizeStrategyId } from "../../../shared/domain/strategy-ids.js"
 
@@ -67,7 +68,10 @@ export function normalizeJournalStrategyId(value) {
 export function requireProjectedOrder({ state, clientOrderId, eventName }) {
   const order = state.ordersByClientId.get(clientOrderId)
   if (!order) {
-    throw new Error(`${eventName} references an unknown clientOrderId ${clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.INVARIANT_VIOLATION,
+      message: `${eventName} references an unknown clientOrderId ${clientOrderId}`,
+    })
   }
   return order
 }
@@ -83,7 +87,10 @@ export function assertJournalOrderFieldsMatch({ data, order, fields, message }) 
       : order[field]
     return dataValue !== orderValue
   })) {
-    throw new Error(message)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.INVARIANT_VIOLATION,
+      message: message,
+    })
   }
 }
 

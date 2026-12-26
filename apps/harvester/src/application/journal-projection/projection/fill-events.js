@@ -1,3 +1,4 @@
+import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "../journal-projection-error.js"
 import { addDecimal, compareDecimal } from "@coinzilla/utils"
 import { requireString, requireDecimal, requireProjectedOrder, assertJournalOrderFieldsMatch, requireJournalOrderOwnership } from "./projection-primitives.js"
 import { EVENT, ORDER_SIDES } from "./event-contracts.js"
@@ -176,7 +177,10 @@ function assertAppliedFillProvenanceMatchesOrder({ fill, order } = {}) {
 function resolveFillOrder({ fill, state }) {
   const clientOrderId = fill.clientOrderId ?? state.clientIdByBrokerId.get(fill.brokerOrderId)
   if (!clientOrderId) {
-    throw new Error(`Applied fill cannot be assigned to a journaled Harvester order: ${fill.fillId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: `Applied fill cannot be assigned to a journaled Harvester order: ${fill.fillId}`,
+    })
   }
   const order = requireProjectedOrder({
     state,
@@ -188,12 +192,18 @@ function resolveFillOrder({ fill, state }) {
     order,
   })
   if (order.submissionOutcome === "REJECTED") {
-    throw new Error(`Applied fill references a definitively rejected submission: ${fill.fillId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: `Applied fill references a definitively rejected submission: ${fill.fillId}`,
+    })
   }
   if (order.brokerOrderId === undefined) {
     const existingOwner = state.clientIdByBrokerId.get(fill.brokerOrderId)
     if (existingOwner && existingOwner !== order.clientOrderId) {
-      throw new Error("Applied fill brokerOrderId is already owned by another clientOrderId")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: "Applied fill brokerOrderId is already owned by another clientOrderId",
+    })
     }
     order.brokerOrderId = fill.brokerOrderId
     order.submissionOutcome = "ACKNOWLEDGED"
@@ -202,10 +212,16 @@ function resolveFillOrder({ fill, state }) {
     state.clientIdByBrokerId.set(fill.brokerOrderId, order.clientOrderId)
   }
   if (order.brokerOrderId !== fill.brokerOrderId || order.symbol !== fill.symbol || order.side !== fill.side) {
-    throw new Error(`Applied fill identity conflicts with its journaled order: ${fill.fillId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: `Applied fill identity conflicts with its journaled order: ${fill.fillId}`,
+    })
   }
   if (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) {
-    throw new Error("Applied fill clientOrderId conflicts with its journaled order")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: "Applied fill clientOrderId conflicts with its journaled order",
+    })
   }
   return order
 }
@@ -215,12 +231,18 @@ function assertUniqueAppliedFill({ fill, fingerprint, state }) {
   const existing = state.fillsById.get(fill.fillId)
   if (existing) {
     if (existing.fingerprint !== fingerprint || fill.duplicate !== true) {
-      throw new Error(`Duplicate execution ID has conflicting or unmarked replay facts: ${fill.fillId}`)
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: `Duplicate execution ID has conflicting or unmarked replay facts: ${fill.fillId}`,
+    })
     }
     return false
   }
   if (fill.duplicate === true) {
-    throw new Error(`Duplicate fill marker has no original execution record: ${fill.fillId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: `Duplicate fill marker has no original execution record: ${fill.fillId}`,
+    })
   }
   return true
 }
@@ -230,7 +252,10 @@ function applyFillToProjection({ fill, fingerprint, order, sequence, state }) {
   const tradeKey = `${fill.symbol}:${fill.tradeId}`
   const existingTrade = state.tradeIdBySymbol.get(tradeKey)
   if (existingTrade && existingTrade !== fill.fillId) {
-    throw new Error(`Exchange trade ID maps to multiple execution IDs: ${tradeKey}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: `Exchange trade ID maps to multiple execution IDs: ${tradeKey}`,
+    })
   }
   const cumulativeFillQuantity = addDecimal({
     left: order.cumulativeFillQuantity,
@@ -238,7 +263,10 @@ function applyFillToProjection({ fill, fingerprint, order, sequence, state }) {
   })
   if (compareDecimal({ left: cumulativeFillQuantity,
 right: order.quantity }) > 0) {
-    throw new Error(`Journaled fills exceed original order quantity for ${order.clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: `Journaled fills exceed original order quantity for ${order.clientOrderId}`,
+    })
   }
   order.cumulativeFillQuantity = cumulativeFillQuantity
   order.fillIds.push(fill.fillId)
@@ -260,7 +288,10 @@ sequence })
   ) {
     const previousFullyFilledSell = state.lastFullyFilledSellBySymbol.get(order.symbol)
     if (previousFullyFilledSell && previousFullyFilledSell.outcome !== "CONTINUE_SELL_THROUGH") {
-      throw new Error(`Multiple fully filled Harvester SELL orders require an explicit continue-sell-through outcome for ${order.symbol}`)
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
+      message: `Multiple fully filled Harvester SELL orders require an explicit continue-sell-through outcome for ${order.symbol}`,
+    })
     }
     state.lastFullyFilledSellBySymbol.set(order.symbol, {
       clientOrderId: order.clientOrderId,

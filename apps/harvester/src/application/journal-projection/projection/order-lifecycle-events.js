@@ -1,3 +1,4 @@
+import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "../journal-projection-error.js"
 import { compareDecimal } from "@coinzilla/utils"
 import { requireString, requireDecimal, requireProjectedOrder, assertJournalOrderFieldsMatch, normalizeJournalStrategyId, requireJournalOrderOwnership } from "./projection-primitives.js"
 import { ORDER_SIDES } from "./event-contracts.js"
@@ -61,7 +62,10 @@ function assertSameIntent({ current, next }) {
       ? normalizeJournalStrategyId(next[field])
       : next[field]
     if (currentValue !== nextValue) {
-      throw new Error(`Journal order event changed immutable ${  field  } for ${  current.clientOrderId}`)
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Journal order event changed immutable ${  field  } for ${  current.clientOrderId}`,
+    })
     }
   }
 }
@@ -73,7 +77,10 @@ export function handleSubmissionRequestedEvent({ data, sequence, state }) {
     validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
   })
   if (data.status !== "PENDING") {
-    throw new Error("Submission intent must record PENDING status")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Submission intent must record PENDING status",
+    })
   }
   const existing = state.ordersByClientId.get(intent.clientOrderId)
   if (existing) {
@@ -82,13 +89,19 @@ next: intent })
     if (existing.submissionRequested) {
       return
     }
-    throw new Error(`Conflicting duplicate submission intent for ${intent.clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Conflicting duplicate submission intent for ${intent.clientOrderId}`,
+    })
   }
   const unresolvedCancellation = [...state.ordersByClientId.values()].find((order) =>
     order.symbol === intent.symbol && ["REQUESTED", "UNKNOWN"].includes(order.cancellationState)
   )
   if (unresolvedCancellation) {
-    throw new Error(`New order submission is journaled while a prior cancellation remains UNKNOWN for ${intent.symbol}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `New order submission is journaled while a prior cancellation remains UNKNOWN for ${intent.symbol}`,
+    })
   }
   state.ordersByClientId.set(intent.clientOrderId, {
     ...intent,
@@ -126,13 +139,22 @@ field: "brokerOrderId" })
 field: "status" })
   const existingOwner = state.clientIdByBrokerId.get(brokerOrderId)
   if (existingOwner && existingOwner !== order.clientOrderId) {
-    throw new Error(`Broker order ID is assigned to multiple Harvester client order IDs: ${brokerOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Broker order ID is assigned to multiple Harvester client order IDs: ${brokerOrderId}`,
+    })
   }
   if (order.brokerOrderId !== undefined && order.brokerOrderId !== brokerOrderId) {
-    throw new Error(`Journal acknowledgement changed brokerOrderId for ${order.clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Journal acknowledgement changed brokerOrderId for ${order.clientOrderId}`,
+    })
   }
   if (order.submissionOutcome === "REJECTED") {
-    throw new Error(`Rejected submission later received an acknowledgement for ${order.clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Rejected submission later received an acknowledgement for ${order.clientOrderId}`,
+    })
   }
   order.brokerOrderId = brokerOrderId
   order.submissionOutcome = "ACKNOWLEDGED"
@@ -166,7 +188,10 @@ next: intent })
     throw new TypeError("Invalid order submission outcome")
   }
   if (order.brokerOrderId !== undefined && data.outcome === "REJECTED") {
-    throw new Error("Acknowledged order cannot later have a definite submission rejection")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Acknowledged order cannot later have a definite submission rejection",
+    })
   }
   order.submissionOutcome = data.outcome
   order.recoveryStatus = data.outcome === "REJECTED" ? "REJECTED" : "UNKNOWN"
@@ -182,17 +207,26 @@ field: "clientOrderId" })
 clientOrderId,
 eventName: name })
   if (order.submissionOutcome === "REJECTED") {
-    throw new Error(`Cancellation intent references a definitively rejected submission: ${clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Cancellation intent references a definitively rejected submission: ${clientOrderId}`,
+    })
   }
   if (order.cancellationState !== "NONE") {
-    throw new Error(`Cancellation intent cannot be retried or duplicated before prior cancellation resolution: ${clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Cancellation intent cannot be retried or duplicated before prior cancellation resolution: ${clientOrderId}`,
+    })
   }
   const brokerOrderId = requireString({ value: data.brokerOrderId,
 field: "brokerOrderId" })
   if (order.brokerOrderId === undefined) {
     const existingOwner = state.clientIdByBrokerId.get(brokerOrderId)
     if (existingOwner && existingOwner !== order.clientOrderId) {
-      throw new Error("Cancellation intent brokerOrderId is already owned by another clientOrderId")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Cancellation intent brokerOrderId is already owned by another clientOrderId",
+    })
     }
     order.brokerOrderId = brokerOrderId
     order.submissionOutcome = "ACKNOWLEDGED"
@@ -200,7 +234,10 @@ field: "brokerOrderId" })
     order.recoveryStatus = "UNKNOWN"
     state.clientIdByBrokerId.set(brokerOrderId, order.clientOrderId)
   } else if (order.brokerOrderId !== brokerOrderId) {
-    throw new Error("Cancellation intent brokerOrderId conflicts with submission acknowledgement")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Cancellation intent brokerOrderId conflicts with submission acknowledgement",
+    })
   }
   assertJournalOrderFieldsMatch({
     data,
@@ -209,17 +246,26 @@ field: "brokerOrderId" })
     message: "Cancellation intent changed immutable order facts",
   })
   if (!["OPEN", "PARTIALLY_FILLED"].includes(data.status)) {
-    throw new Error("Cancellation intent must record an active order status")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Cancellation intent must record an active order status",
+    })
   }
   const executedQuantity = requireDecimal({ value: data.executedQuantity,
 field: "executedQuantity" })
   if (compareDecimal({ left: executedQuantity,
 right: order.quantity }) > 0) {
-    throw new Error("Cancellation intent executed quantity exceeds original order quantity")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Cancellation intent executed quantity exceeds original order quantity",
+    })
   }
   if (compareDecimal({ left: executedQuantity,
 right: order.cumulativeFillQuantity }) < 0) {
-    throw new Error("Cancellation intent executed quantity is behind journaled fills")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Cancellation intent executed quantity is behind journaled fills",
+    })
   }
   order.cancellationState = "REQUESTED"
   order.cancellationReason = requireString({ value: data.reason,
@@ -237,7 +283,10 @@ field: "clientOrderId" })
 clientOrderId,
 eventName: name })
   if (order.cancellationState !== "REQUESTED") {
-    throw new Error("Confirmed cancellation has no preceding durable cancellation intent")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Confirmed cancellation has no preceding durable cancellation intent",
+    })
   }
   assertJournalOrderFieldsMatch({
     data,
@@ -246,17 +295,26 @@ eventName: name })
     message: "Confirmed cancellation conflicts with the owned order identity",
   })
   if (data.status !== "CANCELED") {
-    throw new Error("Confirmed cancellation conflicts with the owned order identity")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Confirmed cancellation conflicts with the owned order identity",
+    })
   }
   const executedQuantity = requireDecimal({ value: data.executedQuantity,
 field: "executedQuantity" })
   if (compareDecimal({ left: executedQuantity,
 right: order.quantity }) > 0) {
-    throw new Error("Confirmed cancellation executed quantity exceeds original order quantity")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Confirmed cancellation executed quantity exceeds original order quantity",
+    })
   }
   if (compareDecimal({ left: executedQuantity,
 right: order.cumulativeFillQuantity }) < 0) {
-    throw new Error("Confirmed cancellation executed quantity is behind journaled fills")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Confirmed cancellation executed quantity is behind journaled fills",
+    })
   }
   order.cancellationState = "CANCELED"
   order.cancellationSequence = sequence
@@ -274,10 +332,16 @@ field: "clientOrderId" })
 clientOrderId,
 eventName: name })
   if (order.submissionOutcome === "REJECTED") {
-    throw new Error(`Cancellation failure references a definitively rejected submission: ${clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Cancellation failure references a definitively rejected submission: ${clientOrderId}`,
+    })
   }
   if (order.cancellationState !== "REQUESTED") {
-    throw new Error(`Cancellation failure has no preceding durable cancellation intent: ${clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: `Cancellation failure has no preceding durable cancellation intent: ${clientOrderId}`,
+    })
   }
   if (!CANCEL_OUTCOMES.has(data.outcome)) {
     throw new TypeError("Invalid order cancellation outcome")
@@ -294,14 +358,20 @@ field: "brokerOrderId" })
     if (order.brokerOrderId === undefined) {
       const existingOwner = state.clientIdByBrokerId.get(brokerOrderId)
       if (existingOwner && existingOwner !== order.clientOrderId) {
-        throw new Error("Cancellation failure brokerOrderId is already owned by another clientOrderId")
+        throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Cancellation failure brokerOrderId is already owned by another clientOrderId",
+    })
       }
       order.brokerOrderId = brokerOrderId
       order.submissionOutcome = "ACKNOWLEDGED"
       order.exchangeStatusHint = "UNKNOWN"
       state.clientIdByBrokerId.set(brokerOrderId, order.clientOrderId)
     } else if (order.brokerOrderId !== brokerOrderId) {
-      throw new Error("Cancellation failure changed brokerOrderId")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Cancellation failure changed brokerOrderId",
+    })
     }
   }
   order.cancellationState = "UNKNOWN"

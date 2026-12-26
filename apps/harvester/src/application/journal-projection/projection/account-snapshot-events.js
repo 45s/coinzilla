@@ -1,3 +1,4 @@
+import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "../journal-projection-error.js"
 import { addDecimal } from "@coinzilla/utils"
 import { requireString, requireDecimal } from "./projection-primitives.js"
 
@@ -15,7 +16,10 @@ field: `balances[${index}].locked` })
 field: `balances[${index}].total` })
     if (total !== addDecimal({ left: free,
 right: locked })) {
-      throw new Error(`Account snapshot total does not equal free plus locked for ${asset}`)
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: `Account snapshot total does not equal free plus locked for ${asset}`,
+    })
     }
     normalizedBalances.push(Object.freeze({ asset,
 free,
@@ -23,7 +27,10 @@ locked,
 total }))
   }
   if (new Set(normalizedBalances.map(({ asset }) => asset)).size !== normalizedBalances.length) {
-    throw new Error("Account snapshot contains duplicate asset balances")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: "Account snapshot contains duplicate asset balances",
+    })
   }
   return normalizedBalances
 }
@@ -44,10 +51,16 @@ function validateAccountSnapshotMetadata({ data, fileName, session }) {
     throw new TypeError("Account snapshot phase is invalid")
   }
   if (data.phase === "RECOVERY" && !session.started) {
-    throw new Error(`RECOVERY account snapshot requires a started Journal session ${fileName}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: `RECOVERY account snapshot requires a started Journal session ${fileName}`,
+    })
   }
   if (data.phase === "PREFLIGHT" && (session.started || session.hasTradingActivity)) {
-    throw new Error(`PREFLIGHT account snapshot must precede trading activity in Journal session ${fileName}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: `PREFLIGHT account snapshot must precede trading activity in Journal session ${fileName}`,
+    })
   }
   if (!["COMPLETE", "INCOMPLETE"].includes(data.auditStatus)) {
     throw new TypeError("Account snapshot auditStatus is invalid")
@@ -59,7 +72,10 @@ function validateAccountSnapshotMetadata({ data, fileName, session }) {
     session.lastAccountSnapshotSourceTime !== undefined &&
     data.sourceTime < session.lastAccountSnapshotSourceTime
   ) {
-    throw new Error(`Account snapshot sourceTime moved backwards within Journal session ${fileName}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: `Account snapshot sourceTime moved backwards within Journal session ${fileName}`,
+    })
   }
   session.lastAccountSnapshotSourceTime = data.sourceTime
   if (!Array.isArray(data.balances) || !Array.isArray(data.auditReasons)) {
@@ -70,10 +86,16 @@ function validateAccountSnapshotMetadata({ data, fileName, session }) {
 
 function validateAccountSnapshotAuditStatus({ auditStatus, auditReasons }) {
   if (auditStatus === "COMPLETE" && auditReasons.length > 0) {
-    throw new Error("COMPLETE account snapshot cannot contain audit reasons")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: "COMPLETE account snapshot cannot contain audit reasons",
+    })
   }
   if (auditStatus === "INCOMPLETE" && auditReasons.length === 0) {
-    throw new Error("INCOMPLETE account snapshot requires audit reasons")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: "INCOMPLETE account snapshot requires audit reasons",
+    })
   }
 }
 
@@ -98,11 +120,17 @@ auditReasons })
 
   if (data.phase === "CLOSING") {
     if (!session.started || !session.tradingEnabled) {
-      throw new Error("Closing account snapshot requires a started trading-enabled session")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: "Closing account snapshot requires a started trading-enabled session",
+    })
     }
     session.closingSnapshotCount += 1
     if (session.closingSnapshotCount > 1) {
-      throw new Error("Journal session contains multiple closing account snapshots")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ACCOUNT_SNAPSHOT_INVALID,
+      message: "Journal session contains multiple closing account snapshots",
+    })
     }
     session.hasCompleteClosingSnapshot = data.auditStatus === "COMPLETE" && auditReasons.length === 0
   }

@@ -1,3 +1,4 @@
+import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "../journal-projection-error.js"
 import { compareDecimal } from "@coinzilla/utils"
 import { requireString, requireDecimal } from "./projection-primitives.js"
 import { ORDER_SIDES } from "./event-contracts.js"
@@ -31,7 +32,10 @@ field: `orders[${index}].price`,
 positive: true })
   if (compareDecimal({ left: executedQuantity,
 right: quantity }) > 0) {
-    throw new Error("Open-order snapshot executed quantity exceeds original quantity")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: "Open-order snapshot executed quantity exceeds original quantity",
+    })
   }
   return Object.freeze({
     ...(order?.clientOrderId === undefined ? {} : {
@@ -61,7 +65,10 @@ index }))
   }
   const identities = normalizedOrders.map(({ symbol, brokerOrderId }) => `${symbol}:${brokerOrderId}`)
   if (new Set(identities).size !== identities.length) {
-    throw new Error("Open-order snapshot contains duplicate order identities")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: "Open-order snapshot contains duplicate order identities",
+    })
   }
   return normalizedOrders
 }
@@ -79,10 +86,16 @@ field: `blockReasons[${index}]` }))
 
 function assertReconciledOpenOrderMatchesOwnership({ order, state }) {
   if (order.status !== "NEW" && order.status !== "PARTIALLY_FILLED") {
-    throw new Error("RECONCILED open-order snapshot contains a non-active order")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: "RECONCILED open-order snapshot contains a non-active order",
+    })
   }
   if (typeof order.clientOrderId !== "string") {
-    throw new Error("RECONCILED open-order snapshot order is missing clientOrderId")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: "RECONCILED open-order snapshot order is missing clientOrderId",
+    })
   }
   const owned = state.ordersByClientId.get(order.clientOrderId)
   if (
@@ -100,33 +113,54 @@ right: order.executedQuantity }) !== 0 ||
       : order.price === undefined || compareDecimal({ left: owned.price,
 right: order.price }) !== 0)
   ) {
-    throw new Error(`RECONCILED open-order snapshot contradicts durable Harvester ownership for ${order.clientOrderId}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: `RECONCILED open-order snapshot contradicts durable Harvester ownership for ${order.clientOrderId}`,
+    })
   }
 }
 
 
 function validateOpenOrderSnapshotReadiness({ readiness, orders, blockReasons }) {
   if (readiness === "READY" && (orders.length > 0 || blockReasons.length > 0)) {
-    throw new Error("READY open-order snapshot requires no orders and no block reasons")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: "READY open-order snapshot requires no orders and no block reasons",
+    })
   }
   if (readiness === "RECONCILED" && (orders.length === 0 || blockReasons.length > 0)) {
-    throw new Error("RECONCILED open-order snapshot requires owned orders and no block reasons")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: "RECONCILED open-order snapshot requires owned orders and no block reasons",
+    })
   }
   if (readiness === "BLOCKED" && blockReasons.length === 0) {
-    throw new Error("BLOCKED open-order snapshot must contain block reasons")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: "BLOCKED open-order snapshot must contain block reasons",
+    })
   }
 }
 
 
 function validateOpenOrderSnapshotPhase({ phase, fileName, session }) {
   if (phase === "CLOSING" && (!session.started || session.stoppedOutcome !== undefined)) {
-    throw new Error(`CLOSING open-order snapshot requires a started Journal session that has not stopped ${fileName}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: `CLOSING open-order snapshot requires a started Journal session that has not stopped ${fileName}`,
+    })
   }
   if (phase === "RECOVERY" && !session.started) {
-    throw new Error(`RECOVERY open-order snapshot requires a started Journal session ${fileName}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: `RECOVERY open-order snapshot requires a started Journal session ${fileName}`,
+    })
   }
   if (phase === "PREFLIGHT" && (session.started || session.hasTradingActivity)) {
-    throw new Error(`PREFLIGHT open-order snapshot must precede trading activity in Journal session ${fileName}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: `PREFLIGHT open-order snapshot must precede trading activity in Journal session ${fileName}`,
+    })
   }
 }
 
@@ -144,7 +178,10 @@ function validateOpenOrderSnapshotMetadata({ data, fileName, session }) {
     throw new TypeError("Open-order snapshot observedAt must be a non-negative safe integer")
   }
   if (session.lastOpenOrdersObservedAt !== undefined && data.observedAt < session.lastOpenOrdersObservedAt) {
-    throw new Error(`Open-order snapshot observedAt moved backwards within Journal session ${fileName}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: `Open-order snapshot observedAt moved backwards within Journal session ${fileName}`,
+    })
   }
   session.lastOpenOrdersObservedAt = data.observedAt
   if (!["READY", "RECONCILED", "BLOCKED"].includes(data.readiness)) {
@@ -154,7 +191,10 @@ function validateOpenOrderSnapshotMetadata({ data, fileName, session }) {
     throw new TypeError("Open-order snapshot orders and blockReasons must be arrays")
   }
   if (data.orderCount !== data.orders.length) {
-    throw new Error("Open-order snapshot orderCount does not match orders")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.OPEN_ORDER_SNAPSHOT_INVALID,
+      message: "Open-order snapshot orderCount does not match orders",
+    })
   }
 }
 

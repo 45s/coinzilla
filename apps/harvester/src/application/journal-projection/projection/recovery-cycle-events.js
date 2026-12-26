@@ -1,3 +1,4 @@
+import { JournalProjectionError, JOURNAL_PROJECTION_ERROR_CODES } from "../journal-projection-error.js"
 import { addDecimal, assertDecimalString, compareDecimal } from "@coinzilla/utils"
 import { requireString, requireDecimal, requireObject } from "./projection-primitives.js"
 
@@ -86,14 +87,23 @@ right: minProfit }) < 0) {
 right: dust?.quantity ?? "0" })
   if (compareDecimal({ left: freeQuantity,
 right: expectedFreeQuantity }) !== 0) {
-    throw new Error("Recovery-cycle freeQuantity must equal keepQuantity plus validated dust")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "Recovery-cycle freeQuantity must equal keepQuantity plus validated dust",
+    })
   }
   const completedSellOrder = state.lastFullyFilledSellBySymbol.get(symbol)
   if (!completedSellOrder) {
-    throw new Error(`Recovery-cycle completion has no preceding fully filled Harvester SELL order for ${symbol}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: `Recovery-cycle completion has no preceding fully filled Harvester SELL order for ${symbol}`,
+    })
   }
   if (completedSellOrder.outcome === "BLOCKED") {
-    throw new Error(`Recovery-cycle completion follows a blocked non-completion outcome for ${symbol}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: `Recovery-cycle completion follows a blocked non-completion outcome for ${symbol}`,
+    })
   }
   state.cycles.push({
     symbol,
@@ -121,37 +131,55 @@ function validateRecoveryCycleNonCompletionReason({
 }) {
   if (outcome === "CONTINUE_SELL_THROUGH") {
     if (!["RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH", "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY"].includes(reason)) {
-      throw new Error("CONTINUE_SELL_THROUGH has an unsupported reason")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "CONTINUE_SELL_THROUGH has an unsupported reason",
+    })
     }
     if (compareDecimal({ left: activeQuantity,
 right: keepQuantity }) <= 0) {
-      throw new Error("CONTINUE_SELL_THROUGH requires active inventory above keepQuantity")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "CONTINUE_SELL_THROUGH requires active inventory above keepQuantity",
+    })
     }
     if (
       reason === "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY" &&
       compareDecimal({ left: realizedNetProfit,
 right: minProfit }) >= 0
     ) {
-      throw new Error("Profit-target continuation requires realized profit below minProfit")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "Profit-target continuation requires realized profit below minProfit",
+    })
     }
     if (
       reason === "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH" &&
       compareDecimal({ left: realizedNetProfit,
 right: minProfit }) < 0
     ) {
-      throw new Error("Residual sell-through requires realized profit to meet minProfit")
+      throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "Residual sell-through requires realized profit to meet minProfit",
+    })
     }
     return
   }
   if (["RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH", "RECOVERY_PROFIT_TARGET_NOT_MET_CONTINUE_RECOVERY"].includes(reason)) {
-    throw new Error("BLOCKED cannot use a residual sell-through reason")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "BLOCKED cannot use a residual sell-through reason",
+    })
   }
   if (
     reason === "RECOVERY_SELL_FAILED_MIN_PROFIT" &&
     compareDecimal({ left: realizedNetProfit,
 right: minProfit }) >= 0
   ) {
-    throw new Error("RECOVERY_SELL_FAILED_MIN_PROFIT requires realized profit below minProfit")
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: "RECOVERY_SELL_FAILED_MIN_PROFIT requires realized profit below minProfit",
+    })
   }
 }
 
@@ -238,10 +266,16 @@ export function handleRecoveryNotCompletedEvent({ data, sequence, state }) {
     pendingSell.clientOrderId !== details.sellOrderClientId ||
     pendingSell.brokerOrderId !== details.sellOrderBrokerOrderId
   ) {
-    throw new Error(`Recovery-cycle non-completion does not match the latest fully filled SELL order for ${details.symbol}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: `Recovery-cycle non-completion does not match the latest fully filled SELL order for ${details.symbol}`,
+    })
   }
   if (pendingSell.outcome === "BLOCKED") {
-    throw new Error(`Recovery-cycle SELL already has a terminal BLOCKED outcome for ${details.symbol}`)
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
+      message: `Recovery-cycle SELL already has a terminal BLOCKED outcome for ${details.symbol}`,
+    })
   }
   state.recoveryCycleEvaluations.push(Object.freeze({
     ...details,
