@@ -57,7 +57,7 @@ export const REQUIRED_QUERY_METHODS = Object.freeze([
   "listCommissions",
 ])
 
-class TradingHistoryApiRequestError extends SystemCustomError {
+export class TradingHistoryApiRequestError extends SystemCustomError {
   constructor({ message,
      code,
      status,
@@ -70,7 +70,7 @@ class TradingHistoryApiRequestError extends SystemCustomError {
   }
 }
 
-function createRequestError({ message,
+export function createRequestError({ message,
    code,
    status = 400,
    cause } = {}) {
@@ -82,7 +82,7 @@ function createRequestError({ message,
   })
 }
 
-function createResponseHeaders({ origin } = {}) {
+export function createResponseHeaders({ origin } = {}) {
   const headers = {
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
@@ -98,7 +98,7 @@ function createResponseHeaders({ origin } = {}) {
   return headers
 }
 
-function sendJson({ response,
+export function sendJson({ response,
    status,
    body } = {}) {
   if (response.destroyed || response.writableEnded) {
@@ -108,7 +108,7 @@ function sendJson({ response,
   response.end(JSON.stringify(body))
 }
 
-function sendApiError({ response,
+export function sendApiError({ response,
    status,
    code,
    message } = {}) {
@@ -148,7 +148,7 @@ function parseIntegerParameter({ searchParams,
   return value
 }
 
-function parseListQuery({ searchParams,
+export function parseListQuery({ searchParams,
    allowedFilters } = {}) {
   const filters = {}
   for (const key of searchParams.keys()) {
@@ -180,7 +180,7 @@ function parseListQuery({ searchParams,
   }
 }
 
-function decodeRecordId({ encodedId } = {}) {
+export function decodeRecordId({ encodedId } = {}) {
   try {
     const id = decodeURIComponent(encodedId)
     if (id.length === 0 || id.length > 512 || id.trim() !== id) {
@@ -196,7 +196,7 @@ function decodeRecordId({ encodedId } = {}) {
   }
 }
 
-function sendQueryResult({ response,
+export function sendQueryResult({ response,
    result,
    notFound = false } = {}) {
   if (result?.ok !== true) {
