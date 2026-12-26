@@ -9,6 +9,10 @@ import {
 } from "@coinzilla/entities"
 import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
 import {
+  canReconcileUnknownRecoverySell,
+  isMatchingCanonicalRecoverySellOrder,
+} from "./recovery-sell-order-reconciliation.js"
+import {
   completeConservativeFilledRecoverySell,
   markConservativeRecoverySellPending,
 } from "../../strategies/coin-grabber/conservative/index.js"
@@ -1280,5 +1284,92 @@ nodeTest("reconciles partial SELL fills and remaining quantity when cancellation
     ),
     true,
     "Partial execution must be reconciled before shutdown treats the cancellation as terminal.",
+  )
+})
+
+
+nodeTest("canonical Recovery SELL matching requires broker, client and market identity", () => {
+  const fixture = createUnknownRecoverySellerOrderFixture()
+  const order = {
+    clientOrderId: fixture.canonicalOpenOrder.clientOrderId,
+    brokerOrderId: fixture.canonicalOpenOrder.brokerOrderId,
+    market: fixture.market,
+  }
+
+  assert.equal(
+    isMatchingCanonicalRecoverySellOrder({
+      canonicalOrder: fixture.canonicalOpenOrder,
+      order,
+    }),
+    true,
+    "The authoritative canonical SELL with matching broker/client/market identity must be accepted.",
+  )
+  assert.equal(
+    isMatchingCanonicalRecoverySellOrder({
+      canonicalOrder: fixture.canonicalOpenOrder,
+      order: {
+        ...order,
+        brokerOrderId: "different-broker-order",
+      },
+    }),
+    false,
+    "A canonical order with a different broker identity must be rejected.",
+  )
+  assert.equal(
+    isMatchingCanonicalRecoverySellOrder({
+      canonicalOrder: fixture.canonicalOpenOrder,
+      order: {
+        ...order,
+        market: { id: "binance:OTHERUSDT" },
+      },
+    }),
+    false,
+    "A canonical order from another market must be rejected.",
+  )
+})
+
+nodeTest("UNKNOWN Recovery SELL reconciliation requires same-strategy ownership and canonical capabilities", () => {
+  const fixture = createUnknownRecoverySellerOrderFixture()
+  const context = {
+    broker: {
+      getCanonicalOrder: async () => ({ ok: true }),
+    },
+    reconcileOwnedOrderFills: async () => ({ ok: true }),
+    state: {
+      registry: {
+        getOwnership: () => fixture.ownership,
+      },
+    },
+  }
+
+  assert.equal(
+    canReconcileUnknownRecoverySell({
+      context,
+      order: fixture.unknownOrder,
+      strategyId: fixture.ownership.strategyId,
+    }),
+    true,
+    "Canonical reconciliation is allowed only when the registered order belongs to the selected strategy.",
+  )
+  assert.equal(
+    canReconcileUnknownRecoverySell({
+      context,
+      order: fixture.unknownOrder,
+      strategyId: "CG_coinGrabber",
+    }),
+    false,
+    "A different strategy must not reconcile this Recovery SELL.",
+  )
+  assert.equal(
+    canReconcileUnknownRecoverySell({
+      context: {
+        ...context,
+        broker: {},
+      },
+      order: fixture.unknownOrder,
+      strategyId: fixture.ownership.strategyId,
+    }),
+    false,
+    "UNKNOWN reconciliation must fail closed when canonical broker lookup is unavailable.",
   )
 })
