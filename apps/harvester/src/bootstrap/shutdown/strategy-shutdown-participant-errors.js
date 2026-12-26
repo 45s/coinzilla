@@ -16,7 +16,7 @@ export function getParticipantSnapshot(participant) {
   }
 }
 
-function createStrategyShutdownError({
+export function createStrategyShutdownError({
   message,
   code,
   strategyBlockers,
@@ -96,7 +96,7 @@ function getSafetySnapshotMarkets(safetySnapshot) {
   return safetySnapshot?.markets ?? []
 }
 
-function createStrategyBlocker({
+export function createStrategyBlocker({
   participant,
   error,
   reason,
@@ -120,7 +120,7 @@ function createStrategyBlocker({
     markets: getSafetySnapshotMarkets(safetySnapshot),
   })
 }
-function createParticipantTimeoutError({ participant,
+export function createParticipantTimeoutError({ participant,
   timeoutMs,
   now,
   startedAt } = {}) {
@@ -135,7 +135,7 @@ function createParticipantTimeoutError({ participant,
   return error
 }
 
-function createPendingParticipantWaitError({ participant,
+export function createPendingParticipantWaitError({ participant,
   pending,
   now } = {}) {
   const error = new Error("A previous strategy shutdown participant safety operation is still pending")
@@ -149,7 +149,7 @@ function createPendingParticipantWaitError({ participant,
   return error
 }
 
-function createParticipantResultError({ participant,
+export function createParticipantResultError({ participant,
   result } = {}) {
   const cause = result?.errors?.[0]
   const error = new Error(
