@@ -596,7 +596,7 @@ function getPendingParticipantOperations({ activeParticipantWaits,
   )
 }
 
-async function waitForStrategyShutdownParticipants({
+export async function waitForStrategyShutdownParticipants({
   participants,
   signal,
   timeoutMs,
