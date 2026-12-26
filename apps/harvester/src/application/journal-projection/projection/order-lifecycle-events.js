@@ -348,9 +348,21 @@ export function handleCancelRequestedEvent({ data, name, sequence, state }) {
       message: `Cancellation intent cannot be retried or duplicated before prior cancellation resolution: ${clientOrderId}`,
     })
   }
-  registerCancellationBrokerIdentity({ data, order, state })
-  const executedQuantity = validateCancellationIntentFacts({ data, order })
-  recordCancellationIntent({ data, sequence, executedQuantity, order })
+  registerCancellationBrokerIdentity({
+     data,
+    order,
+    state 
+  })
+  const executedQuantity = validateCancellationIntentFacts({
+     data,
+    order 
+  })
+  recordCancellationIntent({
+     data,
+    sequence,
+    executedQuantity,
+    order 
+  })
 }
 
 
@@ -409,7 +421,10 @@ export function handleCancelledEvent({ data, name, sequence, state }) {
       message: "Confirmed cancellation has no preceding durable cancellation intent",
     })
   }
-  const executedQuantity = validateConfirmedCancellationFacts({ data, order })
+  const executedQuantity = validateConfirmedCancellationFacts({
+     data,
+    order 
+  })
   order.cancellationState = "CANCELED"
   order.cancellationSequence = sequence
   order.cancellationExecutedQuantity = executedQuantity
@@ -479,7 +494,11 @@ export function handleCancelFailedEvent({ data, name, sequence, state }) {
     fields: ["providerInstanceId", "providerType", "accountId", "symbol", "side"],
     message: "Cancellation failure conflicts with the owned order identity",
   })
-  reconcileFailedCancellationBrokerIdentity({ data, order, state })
+  reconcileFailedCancellationBrokerIdentity({
+     data,
+    order,
+    state 
+  })
   order.cancellationState = "UNKNOWN"
   order.cancellationSequence = sequence
   order.recoveryStatus = "UNKNOWN"
