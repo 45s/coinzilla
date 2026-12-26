@@ -1934,7 +1934,8 @@
         "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
         "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
         "src/application/events/lifecycle-event-dtos/account-audit-events.js",
-        "src/application/events/lifecycle-event-dtos/market-evidence-events.js"
+        "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2628,7 +2629,8 @@
         "src/use-cases/resolve-offline-user-data-account-blockers.js",
         "src/use-cases/resolve-user-data-account-blockers.helpers.js",
         "src/use-cases/resolve-user-data-account-blockers.js",
-        "src/use-cases/errors/account-blocker-resolution-error.js"
+        "src/use-cases/errors/account-blocker-resolution-error.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3392,7 +3394,8 @@
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
         "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
-        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js"
+        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -12099,6 +12102,15 @@
     },
     {
       "path": "src/bootstrap/account/account-assets.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/map-operational-state-fact.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
