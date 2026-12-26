@@ -3,7 +3,8 @@ import test from "node:test"
 import { applyRecoverySellCancellation } from "./recovery-sell-cancellation-application.js"
 import { fixture } from "../../../test/fixtures/recovery-sell-test-fixtures.js"
 
-function cancelFixture(status = "CANCELED", executedQuantity = "0") {
+function cancelFixture({ status = "CANCELED",
+  executedQuantity = "0" } = {}) {
   const f = fixture(status)
   const order = { ...f.order,
     executedQuantity: { amount: executedQuantity },
@@ -17,7 +18,8 @@ function cancelFixture(status = "CANCELED", executedQuantity = "0") {
 }
 
 test("completes a partial non-FILLED terminal cancellation", async () => {
-  const f = cancelFixture("CANCELED", "2")
+  const f = cancelFixture({ status: "CANCELED",
+    executedQuantity: "2" })
   const result = await applyRecoverySellCancellation({ context: f.context,
     order: f.ownedOrder,
     canceledOrder: f.order,
@@ -28,7 +30,8 @@ test("completes a partial non-FILLED terminal cancellation", async () => {
 })
 
 test("rejects non-FILLED terminal orders that report the full original quantity", async () => {
-  const f = cancelFixture("CANCELED", "10")
+  const f = cancelFixture({ status: "CANCELED",
+    executedQuantity: "10" })
   const result = await applyRecoverySellCancellation({ context: f.context,
     order: f.ownedOrder,
     canceledOrder: f.order,
@@ -39,7 +42,8 @@ test("rejects non-FILLED terminal orders that report the full original quantity"
 })
 
 test("completes FILLED cancellation races with or without an injected completion use case", async () => {
-  const f = cancelFixture("FILLED", "10")
+  const f = cancelFixture({ status: "FILLED",
+    executedQuantity: "10" })
   const result = await applyRecoverySellCancellation({ context: f.context,
     order: f.ownedOrder,
     canceledOrder: f.order,
@@ -58,7 +62,8 @@ test("completes FILLED cancellation races with or without an injected completion
 })
 
 test("fails closed for non-terminal and unreconciled cancellation outcomes", async () => {
-  const open = cancelFixture("OPEN", "0")
+  const open = cancelFixture({ status: "OPEN",
+    executedQuantity: "0" })
   assert.equal((await applyRecoverySellCancellation({ context: open.context,
     order: open.ownedOrder,
     canceledOrder: open.order,
