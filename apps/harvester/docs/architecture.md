@@ -1329,3 +1329,8 @@ The public `infrastructure/journal/project-harvester-journal-recovery.js` entry 
 ## Conservative shutdown responsibility boundaries
 
 The Conservative shutdown participant remains the strategy-owned composition entry point. Its internal workflow is separated into stage execution/diagnostics, user-data draining, Journal durability flushing, recovery-sell reconciliation, recovery-sell coverage proof, and market-safety assessment. Shared shutdown limits are explicit. Dependencies flow toward these focused capabilities; the participant coordinates them without moving policy into shared strategy code or changing shutdown ordering, retry rules, cancellation behavior, durability barriers, or safety proofs.
+
+
+## Account snapshot manager responsibility boundaries
+
+The bootstrap account snapshot manager remains the lifecycle composition entry point. Balance snapshot acquisition/baselines, commission-asset baseline capture, account/open-order audit durability, open-order identity/classification, and open-order publication are separated into focused modules. The manager composes these capabilities while preserving the existing PREFLIGHT/RECOVERY/CLOSING audit barriers, exact account snapshot baselines, ownership classification, external-order observation and public manager contract.
