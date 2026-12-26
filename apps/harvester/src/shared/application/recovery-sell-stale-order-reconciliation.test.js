@@ -18,8 +18,11 @@ test("accepts current cancellation updates and the latest registered terminal st
   assert.equal(accepted.data.canceledOrder, current.order)
 
   const stale = fixture("CANCELED")
-  const latest = createCanonicalOrder({ status: "FILLED", market: stale.market })
-  stale.registry.applyUpdate = () => ({ registry: stale.registry, stale: true, unknown: false })
+  const latest = createCanonicalOrder({ status: "FILLED",
+    market: stale.market })
+  stale.registry.applyUpdate = () => ({ registry: stale.registry,
+    stale: true,
+    unknown: false })
   stale.registry.getOrder = () => latest
   const terminal = await resolveRecoverySellCancellationOrder({
     context: stale.context,
@@ -46,7 +49,9 @@ test("fails closed for unknown cancellation identity and failed canonical lookup
   let updateCount = 0
   failed.registry.applyUpdate = () => {
     updateCount += 1
-    return { registry: failed.registry, stale: true, unknown: false }
+    return { registry: failed.registry,
+      stale: true,
+      unknown: false }
   }
   failed.registry.getOrder = () => failed.ownedOrder
   failed.context.broker.getCanonicalOrder = async () => ({
@@ -68,8 +73,12 @@ test("reconciles stale responses to terminal canonical state and rejects mismatc
   reconciled.registry.applyUpdate = () => {
     updates += 1
     return updates === 1
-      ? { registry: reconciled.registry, stale: true, unknown: false }
-      : { registry: reconciled.registry, stale: false, unknown: false }
+      ? { registry: reconciled.registry,
+        stale: true,
+        unknown: false }
+      : { registry: reconciled.registry,
+        stale: false,
+        unknown: false }
   }
   reconciled.registry.getOrder = () => reconciled.ownedOrder
   const result = await resolveRecoverySellCancellationOrder({
@@ -87,13 +96,18 @@ test("reconciles stale responses to terminal canonical state and rejects mismatc
   mismatch.registry.applyUpdate = () => {
     mismatchUpdates += 1
     return mismatchUpdates === 1
-      ? { registry: mismatch.registry, stale: true, unknown: false }
-      : { registry: mismatch.registry, stale: false, unknown: false }
+      ? { registry: mismatch.registry,
+        stale: true,
+        unknown: false }
+      : { registry: mismatch.registry,
+        stale: false,
+        unknown: false }
   }
   mismatch.registry.getOrder = () => mismatch.ownedOrder
   mismatch.context.broker.getCanonicalOrder = async () => ({
     ok: true,
-    data: createCanonicalOrder({ clientOrderId: "other", market: mismatch.market }),
+    data: createCanonicalOrder({ clientOrderId: "other",
+      market: mismatch.market }),
   })
   assert.equal((await resolveRecoverySellCancellationOrder({
     context: mismatch.context,
@@ -107,8 +121,12 @@ test("reconciles stale responses to terminal canonical state and rejects mismatc
   nonTerminal.registry.applyUpdate = () => {
     nonTerminalUpdates += 1
     return nonTerminalUpdates === 1
-      ? { registry: nonTerminal.registry, stale: true, unknown: false }
-      : { registry: nonTerminal.registry, stale: false, unknown: false }
+      ? { registry: nonTerminal.registry,
+        stale: true,
+        unknown: false }
+      : { registry: nonTerminal.registry,
+        stale: false,
+        unknown: false }
   }
   nonTerminal.registry.getOrder = () => nonTerminal.ownedOrder
   assert.equal((await resolveRecoverySellCancellationOrder({

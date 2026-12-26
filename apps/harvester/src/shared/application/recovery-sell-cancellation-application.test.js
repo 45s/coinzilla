@@ -82,7 +82,8 @@ test("completes FILLED cancellation races with and without an injected completio
     order: injected.ownedOrder,
     canceledOrder: injected.order,
     symbol: "ADAUSDT",
-    completeFilledRecoverySell: async () => ({ ok: true, data: { completed: true } }),
+    completeFilledRecoverySell: async () => ({ ok: true,
+      data: { completed: true } }),
   })
   assert.deepEqual(completed.data, { completed: true })
 })
