@@ -10,14 +10,33 @@ import { traceLprOrder } from "./submission-reservation.js"
 
 function validateLegacyPositionReducerAction({ action } = {}) {
   if (!action || typeof action !== "object" || Array.isArray(action)) {
-    throw new TypeError("Legacy Position Reducer submission requires one policy order action")
+    throw new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer submission requires one policy order action",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_ACTION_INVALID,
+      symbol: action?.symbol,
+      stage: "LPR_SUBMISSION_ACTION_VALIDATION",
+      operation: "validateLegacyPositionReducerAction",
+    })
   }
   const expectedPurpose = action.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   if (!["BUY", "SELL"].includes(action.side) ||
       action.purpose !== expectedPurpose ||
       typeof action.positionId !== "string" || !action.positionId.trim() ||
       typeof action.cycleId !== "string" || !action.cycleId.trim()) {
-    throw new TypeError("Legacy Position Reducer order action requires matching side, purpose, Position and cycle ownership")
+    throw new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer order action requires matching side, purpose, Position and cycle ownership",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_ACTION_INVALID,
+      symbol: action.symbol,
+      stage: "LPR_SUBMISSION_ACTION_VALIDATION",
+      operation: "validateLegacyPositionReducerAction",
+      context: createDefinedLegacyPositionReducerErrorContext({
+        clientOrderId: action.clientOrderId,
+        positionId: action.positionId,
+        cycleId: action.cycleId,
+        side: action.side,
+        purpose: action.purpose,
+      }),
+    })
   }
   if (action.strategyId !== undefined && action.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
     throw new LegacyPositionReducerTransitionError({

@@ -1334,21 +1334,17 @@ The bootstrap account snapshot manager remains the lifecycle composition entry p
 
 The public `use-cases/execute-strategy-decision.js` remains the strategy-neutral application use-case entry point. Its implementation is separated into execution-context validation, durable submission outcome persistence, submission deferral, submission-intent preparation/registration, broker-outcome classification, and broker order placement. The use-case composes these responsibilities; strategy policy remains supplied through the execution context, and durable-intent-before-broker ordering, idempotency, ownership validation, failure classification and acknowledgement checks remain unchanged.
 
-
 ### Shared Recovery SELL cancellation ownership
 
 The shared application coordinator owns cancellation ordering and lifecycle composition. Durable intent/broker cancellation lives in `src/shared/application/recovery-sell-cancellation-command.js`, while acknowledged cancellation application and terminal lifecycle completion live in `src/shared/application/recovery-sell-cancellation-application.js`. Canonical broker/client/market identity checks, UNKNOWN-order canonical lookup, and strategy-ownership eligibility are isolated in `src/shared/application/recovery-sell-canonical-order.js` and `src/shared/application/recovery-sell-stale-order-reconciliation.js`; strategy-specific authorization and terminal completion remain injected by the owning strategy. The extracted module does not own strategy policy or financial accounting.
-
 
 ### Operational State projection responsibilities
 
 `project-harvester.js` is the public projection coordinator. Fact validation/state transitions live in `project-harvester-facts.js`; deterministic synthetic Journal record generation from projected sessions lives in `project-harvester-session-records.js`. Neither module restores trading state or bypasses exchange reconciliation.
 
-
 ### Harvester process shutdown responsibilities
 
 `harvester-process-shutdown.js` coordinates runtime stop and the overall shutdown attempt. `harvester-shutdown-events.js` owns the final stopped-event prerequisite/publication contract; `harvester-shutdown-cleanup.js` owns post-stop delivery, observability and process-lock cleanup. All three preserve the existing ordered, fail-closed shutdown lifecycle.
-
 
 ### Legacy Position Reducer order submission responsibilities
 

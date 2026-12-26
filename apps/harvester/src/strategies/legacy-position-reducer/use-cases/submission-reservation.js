@@ -182,7 +182,18 @@ export function createDurableSubmissionIntentCallbacks({ onDurableSubmissionInte
 
 function assertLegacyPositionReducerSellPlan(input) {
   if (!input.sellPlan || typeof input.sellPlan !== "object" || Array.isArray(input.sellPlan)) {
-    throw new TypeError("Legacy Position Reducer SELL submission requires its original mixed-SELL allocation plan")
+    throw new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer SELL submission requires its original mixed-SELL allocation plan",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_ALLOCATION_PLAN_INVALID,
+      symbol: input.symbol ?? input.order?.market?.symbol,
+      stage: "LPR_SELL_CYCLE_RESERVATION",
+      operation: "assertLegacyPositionReducerSellPlan",
+      context: {
+        clientOrderId: input.order?.clientOrderId,
+        positionId: input.ownership?.positionId,
+        cycleId: input.ownership?.cycleId,
+      },
+    })
   }
 }
 
@@ -428,7 +439,14 @@ export function createSubmissionFailureCallback({
       callbackResult,
     })
     const cleanupError = definiteLprSellFilterRejection && !recoverableLprSellRejection
-      ? callbackError ?? new Error("Definite LPR SELL rejection cleanup was not durably confirmed")
+      ? callbackError ?? new LegacyPositionReducerTransitionError({
+          message: "Definite Legacy Position Reducer SELL rejection cleanup was not durably confirmed",
+          code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_REJECTION_CLEANUP_NOT_DURABLE,
+          symbol: input.order?.market?.symbol,
+          stage: "LPR_SELL_REJECTION_CLEANUP",
+          operation: "onSubmissionFailure",
+          context: { clientOrderId: input.order?.clientOrderId },
+        })
       : callbackError
     if (!recoverableLprSellRejection || cleanupError) {
       await latchUnresolvedSubmission({
