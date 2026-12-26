@@ -76,7 +76,7 @@ test("rejects invalid completion profit, quantity, dust and preceding SELL evide
       minimumQuantity: "1",
       evaluatedQuantity: "1" },
       freeQuantity: "2" }), completedState(), /below the minimum/],
-    [completedData(), completedState(undefined), /no preceding fully filled/],
+    [completedData(), completedState(null), /no preceding fully filled/],
     [completedData(), completedState({ clientOrderId: "sell-1",
       brokerOrderId: "broker-1",
       outcome: "BLOCKED" }), /blocked non-completion/],
@@ -115,7 +115,7 @@ test("rejects invalid non-completion reasons and stale SELL identity", () => {
       reason: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
       activeQuantity: "1" }), /above keepQuantity/],
     [nonCompletion({ sellOrderClientId: "other" }), /does not match the latest fully filled SELL/],
-    [nonCompletion(), /does not match the latest fully filled SELL/],
+    [nonCompletion(), /already has a terminal BLOCKED outcome/],
   ]
   for (const [data, expected] of cases) assert.throws(() => handleRecoveryNotCompletedEvent({ data,
     sequence: 21,

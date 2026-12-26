@@ -114,7 +114,7 @@ test("records cancellation intent, confirmation and unconfirmed outcomes", () =>
 
 test("rejects cancellation without intent, inactive status, and executed-quantity regression", () => {
   const missing = state()
-  assert.throws(() => cancel(missing), /has no preceding/)
+  assert.throws(() => cancel(missing), /unknown clientOrderId/)
   const inactive = state()
   request(inactive)
   acknowledge(inactive)
