@@ -6,8 +6,6 @@ import {
   LIST_ROUTES,
   REQUIRED_QUERY_METHODS,
   TradingHistoryApiRequestError,
-  createRequestError,
-  createResponseHeaders,
   sendJson,
   sendApiError,
   parseListQuery,
@@ -17,12 +15,9 @@ import {
 import { logRequestFailure, logRequestRecovery } from "./trading-history-api-failure-logging.js"
 import {
   LEDGER_ROUTE,
-  LEDGER_SYNC_ROUTE,
-  LEDGER_REBUILD_ROUTE,
   handleLedgerRequest,
 } from "./trading-history-api-ledger-routes.js"
 const METADATA_ROUTE = `${API_PREFIX}/metadata`
-const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
 const DEFAULT_HOST = "127.0.0.1"
 const DEFAULT_PORT = 4201
 const MAX_HEADER_SIZE = 8_192
