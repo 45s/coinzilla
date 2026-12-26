@@ -1970,7 +1970,11 @@
         "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
         "src/infrastructure/operational-state/map-operational-state-fact.js",
         "src/infrastructure/operational-state/project-harvester-facts.js",
-        "src/infrastructure/operational-state/project-harvester-session-records.js"
+        "src/infrastructure/operational-state/project-harvester-session-records.js",
+        "src/infrastructure/operational-state/file-store-append.js",
+        "src/infrastructure/operational-state/file-store-context.js",
+        "src/infrastructure/operational-state/file-store-initialization.js",
+        "src/infrastructure/operational-state/file-store-shared.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -12550,6 +12554,42 @@
     },
     {
       "path": "src/bootstrap/subscriptions/market-data-routing-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/file-store-append.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/file-store-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/file-store-initialization.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/file-store-shared.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
