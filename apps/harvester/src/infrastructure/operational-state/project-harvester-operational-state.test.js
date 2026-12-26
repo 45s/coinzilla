@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
+import {
+  createOperationalProjectionState,
+  processOperationalStateRecord,
+} from "./project-harvester-facts.js"
 import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
@@ -997,4 +1001,19 @@ test("keeps LPR BUY fills out of the Conservative recovery-cycle fill boundary f
   assert.deepEqual(result.data.legacyPositionReducerLifecycle.appliedFillsByCycle[0].fills.map(({ fillId }) => fillId), [
     "rs-buy-fill-isolated",
   ])
+})
+
+
+test("fact projection rejects an invalid committed record envelope before projection", () => {
+  const state = createOperationalProjectionState()
+
+  assert.throws(
+    () => processOperationalStateRecord({
+      rawRecord: null,
+      index: 0,
+      state,
+    }),
+    (error) => error.code === "HARVESTER_OPERATIONAL_STATE_COMMITTED_ENVELOPE_INVALID",
+    "The fact projector must reject malformed committed envelopes with the stable integrity code.",
+  )
 })

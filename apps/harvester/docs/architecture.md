@@ -1338,3 +1338,8 @@ The public `use-cases/execute-strategy-decision.js` remains the strategy-neutral
 ### Shared Recovery SELL cancellation ownership
 
 The shared application coordinator owns cancellation ordering and lifecycle composition. Durable intent/broker cancellation lives in `src/shared/application/recovery-sell-cancellation-command.js`, while acknowledged cancellation application and terminal lifecycle completion live in `src/shared/application/recovery-sell-cancellation-application.js`. Canonical broker/client/market identity checks, UNKNOWN-order canonical lookup, and strategy-ownership eligibility are isolated in `src/shared/application/recovery-sell-canonical-order.js` and `src/shared/application/recovery-sell-stale-order-reconciliation.js`; strategy-specific authorization and terminal completion remain injected by the owning strategy. The extracted module does not own strategy policy or financial accounting.
+
+
+### Operational State projection responsibilities
+
+`project-harvester.js` is the public projection coordinator. Fact validation/state transitions live in `project-harvester-facts.js`; deterministic synthetic Journal record generation from projected sessions lives in `project-harvester-session-records.js`. Neither module restores trading state or bypasses exchange reconciliation.
