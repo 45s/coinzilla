@@ -221,6 +221,7 @@ test("reclaims a same-host lock only when its recorded process is confirmed dead
       pid: 456789,
       hostname: os.hostname(),
       startedAt: "2026-11-05T00:00:00.000Z",
+      processStartedAt: "2026-11-04T23:59:00.000Z",
       token: "dead-owner-token",
     }))
 
@@ -229,7 +230,12 @@ test("reclaims a same-host lock only when its recorded process is confirmed dead
       pid: 987,
       hostname: os.hostname(),
       token: "new-owner-token",
-      isProcessAlive: () => false,
+      isProcessAlive: ({ pid, expectedStartedAt, allowClockSkew }) => {
+        assert.equal(pid, 456789, "Stale-owner detection must inspect the PID stored in the lock.")
+        assert.equal(expectedStartedAt, "2026-11-04T23:59:00.000Z", "Stale-owner detection must use the persisted OS process creation timestamp.")
+        assert.equal(allowClockSkew, false, "New lock records must use exact process identity matching.")
+        return false
+      },
     })
 
     assert.equal(result.ok, true, "Process-lock safety regression: expected result.ok to equal true.")
