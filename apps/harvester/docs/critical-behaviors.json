@@ -1902,9 +1902,7 @@
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
-        "src/infrastructure/operational-state/operational-state-integrity-error.js",
-        "src/use-cases/record-configuration-baseline.js",
-        "src/use-cases/record-process-started.js"
+        "src/infrastructure/operational-state/operational-state-integrity-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2086,16 +2084,6 @@
         {
           "path": "src/infrastructure/operational-state/operational-state-integrity-error.test.js",
           "name": "creates cause-free integrity errors and validates their diagnostic contract",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/record-process-boundaries.test.js",
-          "name": "records a deterministic non-secret configuration fingerprint and market set",
-          "kind": "normal"
-        },
-        {
-          "path": "src/use-cases/record-process-boundaries.test.js",
-          "name": "rejects malformed process-boundary and configuration-baseline facts",
           "kind": "failure"
         }
       ],
@@ -6935,6 +6923,33 @@
         {
           "path": "src/use-cases/create-trading-session.test.js",
           "name": "rejects malformed provenance before the repository receives a write",
+          "kind": "failure"
+        }
+      ]
+    },
+    {
+      "id": "PROCESS_STARTUP_PROVENANCE",
+      "title": "Durable process-start identity and deterministic configuration baseline",
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "invariants": [
+        "The startup process identity is validated against the current Operational State Store runtime session before a PROCESS_STARTED fact is persisted.",
+        "The configuration baseline is a deterministic non-secret fingerprint of validated strategies and their enabled markets.",
+        "Malformed process identity or configuration baseline data is rejected before persistence, and an unconfirmed durable append is returned as a failure."
+      ],
+      "sourceModules": [
+        "src/use-cases/record-configuration-baseline.js",
+        "src/use-cases/record-process-started.js"
+      ],
+      "tests": [
+        {
+          "path": "src/use-cases/record-process-boundaries.test.js",
+          "name": "records a deterministic non-secret configuration fingerprint and market set",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/record-process-boundaries.test.js",
+          "name": "rejects malformed process-boundary and configuration-baseline facts",
           "kind": "failure"
         }
       ]
