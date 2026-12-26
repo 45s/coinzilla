@@ -1784,7 +1784,11 @@ function createWaitUntilSafe({
   } = {}) {
     const deadlineAt = participantNow() + timeoutMs
     const getPriceRefreshTimeoutMs = () => Math.max(1, deadlineAt - participantNow())
-    await waitForShutdownGate({ engine, signal, stageDiagnostics })
+    await waitForShutdownGate({
+      engine,
+      signal,
+      stageDiagnostics,
+    })
     throwIfShutdownAborted(signal)
     return waitForConservativeMarkets({
       engine,
