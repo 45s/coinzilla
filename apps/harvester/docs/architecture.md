@@ -1334,3 +1334,8 @@ The Conservative shutdown participant remains the strategy-owned composition ent
 ## Account snapshot manager responsibility boundaries
 
 The bootstrap account snapshot manager remains the lifecycle composition entry point. Balance snapshot acquisition/baselines, commission-asset baseline capture, account/open-order audit durability, open-order identity/classification, and open-order publication are separated into focused modules. The manager composes these capabilities while preserving the existing PREFLIGHT/RECOVERY/CLOSING audit barriers, exact account snapshot baselines, ownership classification, external-order observation and public manager contract.
+
+
+## Strategy decision execution responsibility boundaries
+
+The public `use-cases/execute-strategy-decision.js` remains the strategy-neutral application use-case entry point. Its implementation is separated into execution-context validation, durable submission outcome persistence, submission deferral, submission-intent preparation/registration, broker-outcome classification, and broker order placement. The use-case composes these responsibilities; strategy policy remains supplied through the execution context, and durable-intent-before-broker ordering, idempotency, ownership validation, failure classification and acknowledgement checks remain unchanged.
