@@ -1,0 +1,53 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { createBookTickerHandler, createMarketPriceErrorReporter, createMarketPriceHandler } from "./market-price-intake.js"
+
+const identity = { providerInstanceId: "binance-primary", providerType: "binance", accountId: "account-1", environment: "testnet" }
+const logger = { debug() {}, info() {}, warn() {}, error() {} }
+const state = () => ({ hasFreshWebSocketPrice: false, hasFreshWebSocketBook: false, initialPriceSeeded: true })
+
+test("routes expected post-only rejections to WARN and contains error-handler failures", () => {
+  const warnings = []
+  const errors = []
+  const report = createMarketPriceErrorReporter({ logger: { warn: (x) => warnings.push(x), error: (x) => errors.push(x) }, onMarketPriceError: () => { throw new Error("handler failed") } })
+  report({ symbol: "BTCUSDT", errors: [{ code: "POST_ONLY_WOULD_TAKE" }] })
+  report({ symbol: "BTCUSDT", errors: [new Error("unexpected")] })
+  assert.equal(warnings.length, 1)
+  assert.equal(errors.length, 1)
+})
+
+test("book handler skips stopping streams, accepts fresh books and contains failures", async () => {
+  const intakeState = state()
+  const stopped = createBookTickerHandler({ symbol: "BTCUSDT", sourceIdentity: identity, isStopped: () => true, processMarketBook: async () => ({ ok: true }), logger, intakeState })
+  assert.equal((await stopped({})).data.skipped, true)
+  const handler = createBookTickerHandler({ symbol: "BTCUSDT", sourceIdentity: identity, isStopped: () => false, processMarketBook: async () => ({ ok: true, data: {} }), logger, intakeState })
+  assert.equal((await handler({ bidPrice: "1" })).ok, true)
+  assert.equal(intakeState.hasFreshWebSocketBook, true)
+  const failed = createBookTickerHandler({ symbol: "BTCUSDT", sourceIdentity: identity, isStopped: () => false, processMarketBook: async () => { throw new Error("book failed") }, logger, intakeState })
+  assert.equal((await failed({})).ok, false)
+})
+
+test("price handler records fresh events, reports rejected results and catches thrown processors", async () => {
+  const intakeState = state()
+  const options = { symbol: "BTCUSDT", pairConfig: {}, settings: {}, isStopped: () => false, isMarketPriceFresh: () => true, processMarketPrice: async () => ({ ok: true, data: { decision: { action: "NO_ACTION" } } }), reportPriceError() {}, logger, intakeState, sourceIdentity: identity, executionRoutes: [], now: () => 100 }
+  const handler = createMarketPriceHandler(options)
+  assert.equal((await handler({ symbol: "BTCUSDT", price: "10", timestamp: 100 })).ok, true)
+  assert.equal(intakeState.hasFreshWebSocketPrice, true)
+  assert.equal(intakeState.initialPriceSeeded, false)
+  const reports = []
+  const rejected = createMarketPriceHandler({ ...options, intakeState: state(), isMarketPriceFresh: () => false, processMarketPrice: async () => ({ ok: false, errors: [new Error("rejected")] }), reportPriceError: (x) => reports.push(x) })
+  assert.equal((await rejected({ symbol: "BTCUSDT", price: "10", timestamp: 100 })).ok, false)
+  assert.equal(reports.length, 1)
+  const thrown = createMarketPriceHandler({ ...options, intakeState: state(), processMarketPrice: async () => { throw new Error("processor failed") }, reportPriceError: (x) => reports.push(x) })
+  assert.equal((await thrown({ symbol: "BTCUSDT", price: "10", timestamp: 100 })).ok, false)
+  assert.equal(reports.length, 2)
+})
+
+test("price handler skips stopping markets and tolerates malformed freshness evidence", async () => {
+  const intakeState = state()
+  const options = { symbol: "BTCUSDT", pairConfig: {}, settings: {}, isStopped: () => true, isMarketPriceFresh: () => true, processMarketPrice: async () => ({ ok: true, data: {} }), reportPriceError() {}, logger, intakeState, sourceIdentity: identity, executionRoutes: [], now: () => 100 }
+  assert.equal((await createMarketPriceHandler(options)({})).data.skipped, true)
+  const handler = createMarketPriceHandler({ ...options, isStopped: () => false, isMarketPriceFresh: () => { throw new Error("bad ticker") } })
+  assert.equal((await handler({ symbol: "BTCUSDT", price: "10", timestamp: 100 })).ok, true)
+  assert.equal(intakeState.hasFreshWebSocketPrice, false)
+})

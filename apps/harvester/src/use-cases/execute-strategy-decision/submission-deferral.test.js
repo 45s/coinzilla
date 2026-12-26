@@ -1,0 +1,44 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { deferAfterDurableSubmissionIntent, deferRegisteredSubmission, deferUnregisteredSubmission, hasConflictingSubmissionOwnership, createSubmissionCandidateWithRegisteredOwnership, handlePostRegistrationDeferral } from "./submission-deferral.js"
+
+const candidate = { pendingOrder: { clientOrderId: "client-1", side: "BUY" }, purpose: "CONSERVATIVE_BUY", ownership: { strategyId: "CG_coinGrabber", positionId: "position-1" } }
+function context(overrides = {}) {
+  return { onSubmissionDeferred: async () => {}, onSubmissionFailure: async () => {}, onDurableSubmissionOutcome: async () => ({ ok: true, data: { durable: true } }), getSubmissionDeferral: () => null, ...overrides }
+}
+
+test("records durable, registered and unregistered deferrals", async () => {
+  const ctx = context()
+  assert.equal((await deferAfterDurableSubmissionIntent({ context: ctx, candidate, deferral: { reason: "SUBMISSION_GATE_ERROR" } })).data.deferred, true)
+  assert.equal((await deferRegisteredSubmission({ context: ctx, candidate, errors: [], reason: "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED" })).data.deferred, true)
+  assert.equal((await deferUnregisteredSubmission({ context: ctx, candidate, deferral: { reason: "SUBMISSION_GATE_ERROR" } })).data.deferred, true)
+})
+
+test("handles durable outcome failure and deferral evidence publication failure", async () => {
+  let failures = 0
+  const failed = context({ onDurableSubmissionOutcome: async () => ({ ok: false, errors: [new Error("append failed")] }), onSubmissionFailure: async () => { failures += 1 } })
+  assert.equal((await deferAfterDurableSubmissionIntent({ context: failed, candidate, deferral: { reason: "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED" } })).ok, false)
+  assert.equal(failures, 1)
+  const evidence = context({ onSubmissionDeferred: async () => { throw new Error("publish failed") } })
+  const result = await deferRegisteredSubmission({ context: evidence, candidate, errors: [], reason: "SUBMISSION_GATE_ERROR" })
+  assert.equal(result.data.deferred, false)
+  assert.equal(result.errors[0].message, "publish failed")
+})
+
+test("detects ownership conflicts and preserves registered ownership", () => {
+  assert.equal(hasConflictingSubmissionOwnership({ candidate, registeredOwnership: candidate.ownership }), false)
+  assert.equal(hasConflictingSubmissionOwnership({ candidate: { ...candidate, strategyId: "OTHER" }, registeredOwnership: { strategyId: "CG_coinGrabber" } }), true)
+  assert.equal(hasConflictingSubmissionOwnership({}), false)
+  assert.equal(createSubmissionCandidateWithRegisteredOwnership({ candidate }).purpose, candidate.purpose)
+  const merged = createSubmissionCandidateWithRegisteredOwnership({ candidate: { pendingOrder: candidate.pendingOrder }, registeredOwnership: candidate.ownership })
+  assert.equal(merged.purpose, undefined)
+  assert.equal(merged.ownership, candidate.ownership)
+})
+
+test("handles absent, present and throwing post-registration gates", async () => {
+  assert.equal(await handlePostRegistrationDeferral({ context: context(), candidate }), null)
+  const deferred = await handlePostRegistrationDeferral({ context: context({ getSubmissionDeferral: () => ({ reason: "SUBMISSION_GATE_ERROR" }) }), candidate })
+  assert.equal(deferred.data.deferred, true)
+  const failed = await handlePostRegistrationDeferral({ context: context({ getSubmissionDeferral: () => { throw new Error("gate failed") } }), candidate })
+  assert.equal(failed.ok, false)
+})
