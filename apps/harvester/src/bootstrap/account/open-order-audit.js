@@ -2,7 +2,7 @@ import { toResult } from "@coinzilla/utils"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { recordAccountOpenOrdersCaptured } from "../../use-cases/record-account-reconciliation-facts.js"
-import { withRecoveryFailure } from "./audit-persistence.js"
+import { withRecoveryFailure, createAuditFlushError } from "./audit-persistence.js"
 import { readAccountOpenOrders, classifyAccountOpenOrders, createOpenOrdersAuditPayload } from "./open-order-classification.js"
 
 
