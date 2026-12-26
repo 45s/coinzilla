@@ -95,7 +95,8 @@ test("market-data route identity reflects the selected provider rather than the 
 
 
 test("rejects missing market-data brokers and falls back to configured route identity", () => {
-  assert.throws(() => resolveMarketDataBroker({ context: {}, symbol: "BTCUSDT" }), /No market-data broker/)
+  assert.throws(() => resolveMarketDataBroker({ context: {},
+    symbol: "BTCUSDT" }), /No market-data broker/)
   const identity = getMarketDataRouteIdentity({
     context: {
       marketDataSources: { BTCUSDT: "binance-secondary" },
@@ -104,8 +105,11 @@ test("rejects missing market-data brokers and falls back to configured route ide
     },
     symbol: "BTCUSDT",
   })
-  assert.deepEqual(identity, { providerInstanceId: "binance-secondary", brokerName: "binance" })
-  const { broker, sourceIdentity } = resolveMarketDataBroker({ context: { broker: createBroker() }, symbol: "BTCUSDT" })
+  assert.deepEqual(identity, { providerInstanceId: "binance-secondary",
+    brokerName: "binance" })
+  const { broker,
+    sourceIdentity } = resolveMarketDataBroker({ context: { broker: createBroker() },
+    symbol: "BTCUSDT" })
   assert.equal(broker.providerInstanceId, "binance-primary")
   assert.equal(sourceIdentity.environment, "testnet")
 })
