@@ -55,6 +55,26 @@ function createLiveFillDetails({ account, data } = {}) {
   }
 }
 
+function createLiveHistorySyncFailure({ logger, details, error } = {}) {
+  const diagnostic = describeProcessError(error)
+  const code = diagnostic.code ?? error?.code ?? "LEDGER_LIVE_HISTORY_SYNC_FAILED"
+  logLiveHistorySync({
+    logger,
+    level: "error",
+    details: {
+      message: "Live fill could not trigger broker-history synchronization.",
+      ...details,
+      errorName: diagnostic.name ?? error?.name ?? "Error",
+      errorMessage: diagnostic.message ?? "Broker-history synchronization failed without an error message.",
+      errorCode: code,
+    },
+  })
+  return {
+    status: "failed",
+    code,
+  }
+}
+
 async function startLiveHistorySynchronization({ account, data, synchronization, logger } = {}) {
   const details = createLiveFillDetails({
     account,
@@ -74,22 +94,11 @@ async function startLiveHistorySynchronization({ account, data, synchronization,
     })
     return result
   } catch (error) {
-    const diagnostic = describeProcessError(error)
-    logLiveHistorySync({
+    return createLiveHistorySyncFailure({
       logger,
-      level: "error",
-      details: {
-        message: "Live fill could not trigger broker-history synchronization.",
-        ...details,
-        errorName: diagnostic.name ?? error?.name ?? "Error",
-        errorMessage: diagnostic.message ?? "Broker-history synchronization failed without an error message.",
-        errorCode: diagnostic.code ?? error?.code ?? "LEDGER_LIVE_HISTORY_SYNC_FAILED",
-      },
+      details,
+      error,
     })
-    return {
-      status: "failed",
-      code: error?.code ?? "LEDGER_LIVE_HISTORY_SYNC_FAILED",
-    }
   }
 }
 
