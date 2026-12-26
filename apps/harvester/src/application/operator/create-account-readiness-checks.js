@@ -394,10 +394,26 @@ observedAt }),
 
 export function createAccountReadinessChecks({ runtime, inputs, observedAt } = {}) {
   return [
-    createAccountPreflightCheck({ inputs, runtime, observedAt }),
-    createOpenOrdersCheck({ inputs, runtime, observedAt }),
-    createAccountSafetyCheck({ inputs, runtime, observedAt }),
-    createUserDataCheck({ runtime, inputs, observedAt }),
+    createAccountPreflightCheck({
+      inputs,
+      runtime,
+      observedAt,
+    }),
+    createOpenOrdersCheck({
+      inputs,
+      runtime,
+      observedAt,
+    }),
+    createAccountSafetyCheck({
+      inputs,
+      runtime,
+      observedAt,
+    }),
+    createUserDataCheck({
+      runtime,
+      inputs,
+      observedAt,
+    }),
   ]
 }
 
