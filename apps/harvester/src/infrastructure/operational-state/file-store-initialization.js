@@ -11,7 +11,7 @@ import {
 import {
   createManifestCheckpoint,
 } from "./record-validation.js"
-import { createOperationalStateStoreError, FACTS_FILE_NAME, MANIFEST_FILE_NAME } from "./file-store-shared.js"
+import { createOperationalStateStoreError, FACTS_FILE_NAME, MANIFEST_FILE_NAME, supportsPosixModeBits, syncOperationalStateDirectory } from "./file-store-shared.js"
 
 async function writeOperationalStateGenesisFact({ store, genesisRecord, writeState }) {
   const logHandle = await store.fileSystem.open(store.logPath, "wx", 0o600)
@@ -58,20 +58,6 @@ async function collectMissingOperationalStateDirectories({ store }) {
     }
   }
   return missingDirectories
-}
-
-async function syncOperationalStateDirectory({ store, directory }) {
-  // Node.js cannot open directory handles on Windows. File contents are still
-  // fsynced individually; directory-entry fsync is available only on POSIX.
-  if (process.platform === "win32") {
-    return
-  }
-  const handle = await store.fileSystem.open(directory, "r")
-  try {
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
 }
 
 async function syncCreatedOperationalStateDirectoryEntries({ store, createdDirectories }) {
