@@ -1,3 +1,8 @@
+import {
+  MarketDataRoutingError,
+  MARKET_DATA_ROUTING_ERROR_CODES,
+} from "./market-data-routing-error.js"
+
 function resolveMarketDataIdentityField({
   value,
   expectedValue,
@@ -23,6 +28,7 @@ export function resolveMarketDataSourceIdentity({
   expectedProviderType,
   expectedAccountId,
   expectedEnvironment,
+  symbol,
 }) {
   const hasExpectedIdentity = [
     expectedProviderInstanceId,
@@ -58,6 +64,21 @@ export function resolveMarketDataSourceIdentity({
   const accountId = broker.accountId ?? expectedAccountId ?? null
   if (accountId !== null && (typeof accountId !== "string" || !accountId.trim())) {
     throw new TypeError("Market-data broker accountId must be a non-empty string or null")
+  }
+  if (
+    expectedAccountId !== undefined &&
+    expectedAccountId !== null &&
+    accountId !== expectedAccountId
+  ) {
+    throw new MarketDataRoutingError({
+      code: MARKET_DATA_ROUTING_ERROR_CODES.SOURCE_IDENTITY_MISMATCH,
+      message: "Market-data route account identity does not match the selected provider",
+      symbol: symbol ?? "UNKNOWN",
+      context: {
+        expectedAccountId,
+        receivedAccountId: accountId,
+      },
+    })
   }
   return Object.freeze({
     providerInstanceId,
