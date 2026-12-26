@@ -3293,6 +3293,11 @@
           "path": "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.test.js",
           "name": "bounds repeated completed-but-unsafe safety proofs by the shared deadline",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "shares one ten-minute deadline across participant proof, final sweep and re-proof",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
