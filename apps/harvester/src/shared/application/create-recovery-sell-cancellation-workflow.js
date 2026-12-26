@@ -22,8 +22,8 @@ import {
   reconcileUnknownRecoverySellOrder,
   recoverySellFailure,
   rejectUnknownRecoverySellOrder,
-  resolveRecoverySellCancellationOrder,
-} from "./recovery-sell-order-reconciliation.js"
+} from "./recovery-sell-canonical-order.js"
+import { resolveRecoverySellCancellationOrder } from "./recovery-sell-stale-order-reconciliation.js"
 
 async function prepareRecoverySellCancellation({ context,
   order,

@@ -1337,4 +1337,4 @@ The public `use-cases/execute-strategy-decision.js` remains the strategy-neutral
 
 ### Shared Recovery SELL cancellation ownership
 
-The shared application coordinator owns cancellation ordering and lifecycle composition. Canonical broker/client/market identity checks, UNKNOWN-order canonical lookup, and strategy-ownership eligibility are isolated in `src/shared/application/recovery-sell-order-reconciliation.js`; strategy-specific authorization and terminal completion remain injected by the owning strategy. The extracted module does not own strategy policy or financial accounting.
+The shared application coordinator owns cancellation ordering and lifecycle composition. Canonical broker/client/market identity checks, UNKNOWN-order canonical lookup, and strategy-ownership eligibility are isolated in `src/shared/application/recovery-sell-canonical-order.js` and `src/shared/application/recovery-sell-stale-order-reconciliation.js`; strategy-specific authorization and terminal completion remain injected by the owning strategy. The extracted module does not own strategy policy or financial accounting.

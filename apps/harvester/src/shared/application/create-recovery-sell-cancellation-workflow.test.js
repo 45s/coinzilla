@@ -11,7 +11,7 @@ import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-c
 import {
   canReconcileUnknownRecoverySell,
   isMatchingCanonicalRecoverySellOrder,
-} from "./recovery-sell-order-reconciliation.js"
+} from "./recovery-sell-canonical-order.js"
 import {
   completeConservativeFilledRecoverySell,
   markConservativeRecoverySellPending,
