@@ -1,5 +1,106 @@
 import { addDecimal } from "@coinzilla/utils"
-import { requireNonNegativeSafeInteger, requireString, mapData, mapArrayWithIndex, requireDecimalString } from "./validation-primitives.js"
+import { requireNonNegativeSafeInteger, requireString, mapArrayWithIndex, mapData, requireDecimalString } from "./validation-primitives.js"
+
+
+function requireOpenOrderSide({
+      order,
+      index,
+    }) {
+  if (order.side !== "BUY" && order.side !== "SELL") {
+    throw new TypeError(`orders[${index}].side must be BUY or SELL`)
+  }
+  return order.side
+}
+
+
+function mapOpenOrderIdentity({ order, index, symbol, brokerOrderId }) {
+  return {
+    ...(typeof order.clientOrderId === "string" && order.clientOrderId.trim()
+      ? { clientOrderId: order.clientOrderId.trim() }
+      : {}),
+    brokerOrderId: requireString({
+      value: brokerOrderId,
+      field: `orders[${index}].brokerOrderId`,
+    }),
+    symbol: requireString({
+      value: symbol,
+      field: `orders[${index}].symbol`,
+    }),
+    side: requireOpenOrderSide({
+      order,
+      index,
+    }),
+    type: requireString({
+      value: order.type,
+      field: `orders[${index}].type`,
+    }),
+  }
+}
+
+
+function mapOpenOrderQuantities({ order, index, price, quantity, executedQuantity }) {
+  return {
+    ...(price === undefined ? {} : {
+      price: requireDecimalString({
+        value: price,
+        field: `orders[${index}].price`,
+      }),
+    }),
+    quantity: requireDecimalString({
+      value: quantity,
+      field: `orders[${index}].quantity`,
+    }),
+    executedQuantity: requireDecimalString({
+      value: executedQuantity,
+      field: `orders[${index}].executedQuantity`,
+    }),
+    status: requireString({
+      value: order.status,
+      field: `orders[${index}].status`,
+    }),
+  }
+}
+
+
+/** Map the complete account-wide open-order snapshot; BLOCKED classifies audit ownership, not process startup readiness. */
+const mapAccountOpenOrder = ({ order, index }) => {
+  if (!order || typeof order !== "object") {
+    throw new TypeError(`orders[${index}] must be a normalized broker order`)
+  }
+  const symbol = order.market?.symbol ?? order.symbol
+  const brokerOrderId = order.brokerOrderId ?? order.id
+  const price = order.limitPrice?.amount ?? order.originalPrice
+  const quantity = order.originalQuantity?.amount ?? order.originalQuantity
+  const executedQuantity = order.executedQuantity?.amount ?? order.executedQuantity ?? "0"
+  return {
+    ...mapOpenOrderIdentity({
+      order,
+      index,
+      symbol,
+      brokerOrderId,
+    }),
+    ...mapOpenOrderQuantities({
+      order,
+      index,
+      price,
+      quantity,
+      executedQuantity,
+    }),
+  }
+}
+
+
+const assertAccountOpenOrdersReadiness = ({ readiness, mappedOrders, blockReasons }) => {
+  if (readiness === "READY" && (mappedOrders.length > 0 || blockReasons.length > 0)) {
+    throw new TypeError("READY open-order audit requires no open orders and no block reasons")
+  }
+  if (readiness === "RECONCILED" && (mappedOrders.length === 0 || blockReasons.length > 0)) {
+    throw new TypeError("RECONCILED open-order audit requires owned open orders and no block reasons")
+  }
+  if (readiness === "BLOCKED" && blockReasons.length === 0) {
+    throw new TypeError("BLOCKED open-order audit requires blockReasons")
+  }
+}
 
 
 export const mapAccountOpenOrdersCapturedData = (input = {}) =>
@@ -50,54 +151,6 @@ export const mapAccountOpenOrdersCapturedData = (input = {}) =>
         orderCount: mappedOrders.length,
         orders: mappedOrders,
         blockReasons: [...blockReasons],
-      }
-    },
-  })
-
-
-export const mapAccountSnapshotCapturedData = (input = {}) =>
-  mapData({
-    input,
-    operation: "Account-snapshot-captured event mapping",
-    mapper: ({
-      phase, snapshot, allowedAssetCodes, auditStatus = "COMPLETE", auditReasons = [],
-    }) => {
-      requireAccountSnapshotPhase({ phase })
-      requireAccountSnapshotAuditStatus({ auditStatus })
-      if (!snapshot || !Array.isArray(snapshot.balances)) {
-        throw new TypeError("snapshot must contain sourceTime and canonical balances")
-      }
-      const sourceTime = requireNonNegativeSafeInteger({
-        value: snapshot.sourceTime,
-        field: "snapshot.sourceTime",
-      })
-      requireAccountSnapshotAuditReasons({ auditReasons })
-      const selectedBalances = selectAccountSnapshotBalances({
-        snapshot,
-        allowedAssetCodes,
-      })
-      const balances = mapArrayWithIndex({
-        values: selectedBalances,
-        mapper: ({ value: balance, index }) => mapAccountSnapshotBalance({
-          balance,
-          index,
-        }),
-      }).sort((...balancePair) => {
-        const [left, right] = balancePair
-        return left.asset.localeCompare(right.asset)
-      })
-      assertUniqueAccountSnapshotBalances({ balances })
-      assertAccountSnapshotAuditStatus({
-        auditStatus,
-        auditReasons,
-      })
-      return {
-        phase,
-        auditStatus,
-        sourceTime,
-        assetCount: balances.length,
-        balances,
-        auditReasons: [...auditReasons],
       }
     },
   })
@@ -184,102 +237,49 @@ const assertAccountSnapshotAuditStatus = ({ auditStatus, auditReasons }) => {
 }
 
 
-/** Map the complete account-wide open-order snapshot; BLOCKED classifies audit ownership, not process startup readiness. */
-const mapAccountOpenOrder = ({ order, index }) => {
-  if (!order || typeof order !== "object") {
-    throw new TypeError(`orders[${index}] must be a normalized broker order`)
-  }
-  const symbol = order.market?.symbol ?? order.symbol
-  const brokerOrderId = order.brokerOrderId ?? order.id
-  const price = order.limitPrice?.amount ?? order.originalPrice
-  const quantity = order.originalQuantity?.amount ?? order.originalQuantity
-  const executedQuantity = order.executedQuantity?.amount ?? order.executedQuantity ?? "0"
-  return {
-    ...mapOpenOrderIdentity({
-      order,
-      index,
-      symbol,
-      brokerOrderId,
-    }),
-    ...mapOpenOrderQuantities({
-      order,
-      index,
-      price,
-      quantity,
-      executedQuantity,
-    }),
-  }
-}
-
-
-const assertAccountOpenOrdersReadiness = ({ readiness, mappedOrders, blockReasons }) => {
-  if (readiness === "READY" && (mappedOrders.length > 0 || blockReasons.length > 0)) {
-    throw new TypeError("READY open-order audit requires no open orders and no block reasons")
-  }
-  if (readiness === "RECONCILED" && (mappedOrders.length === 0 || blockReasons.length > 0)) {
-    throw new TypeError("RECONCILED open-order audit requires owned open orders and no block reasons")
-  }
-  if (readiness === "BLOCKED" && blockReasons.length === 0) {
-    throw new TypeError("BLOCKED open-order audit requires blockReasons")
-  }
-}
-
-
-function mapOpenOrderIdentity({ order, index, symbol, brokerOrderId }) {
-  return {
-    ...(typeof order.clientOrderId === "string" && order.clientOrderId.trim()
-      ? { clientOrderId: order.clientOrderId.trim() }
-      : {}),
-    brokerOrderId: requireString({
-      value: brokerOrderId,
-      field: `orders[${index}].brokerOrderId`,
-    }),
-    symbol: requireString({
-      value: symbol,
-      field: `orders[${index}].symbol`,
-    }),
-    side: requireOpenOrderSide({
-      order,
-      index,
-    }),
-    type: requireString({
-      value: order.type,
-      field: `orders[${index}].type`,
-    }),
-  }
-}
-
-
-function mapOpenOrderQuantities({ order, index, price, quantity, executedQuantity }) {
-  return {
-    ...(price === undefined ? {} : {
-      price: requireDecimalString({
-        value: price,
-        field: `orders[${index}].price`,
-      }),
-    }),
-    quantity: requireDecimalString({
-      value: quantity,
-      field: `orders[${index}].quantity`,
-    }),
-    executedQuantity: requireDecimalString({
-      value: executedQuantity,
-      field: `orders[${index}].executedQuantity`,
-    }),
-    status: requireString({
-      value: order.status,
-      field: `orders[${index}].status`,
-    }),
-  }
-}
-
-
-function requireOpenOrderSide({
-      order,
-      index,
-    }) {
-  if (order.side !== "BUY" && order.side !== "SELL") {
-    throw new TypeError(`orders[${index}].side must be BUY or SELL`)
-  }
-  return order.side
-}
+export const mapAccountSnapshotCapturedData = (input = {}) =>
+  mapData({
+    input,
+    operation: "Account-snapshot-captured event mapping",
+    mapper: ({
+      phase, snapshot, allowedAssetCodes, auditStatus = "COMPLETE", auditReasons = [],
+    }) => {
+      requireAccountSnapshotPhase({ phase })
+      requireAccountSnapshotAuditStatus({ auditStatus })
+      if (!snapshot || !Array.isArray(snapshot.balances)) {
+        throw new TypeError("snapshot must contain sourceTime and canonical balances")
+      }
+      const sourceTime = requireNonNegativeSafeInteger({
+        value: snapshot.sourceTime,
+        field: "snapshot.sourceTime",
+      })
+      requireAccountSnapshotAuditReasons({ auditReasons })
+      const selectedBalances = selectAccountSnapshotBalances({
+        snapshot,
+        allowedAssetCodes,
+      })
+      const balances = mapArrayWithIndex({
+        values: selectedBalances,
+        mapper: ({ value: balance, index }) => mapAccountSnapshotBalance({
+          balance,
+          index,
+        }),
+      }).sort((...balancePair) => {
+        const [left, right] = balancePair
+        return left.asset.localeCompare(right.asset)
+      })
+      assertUniqueAccountSnapshotBalances({ balances })
+      assertAccountSnapshotAuditStatus({
+        auditStatus,
+        auditReasons,
+      })
+      return {
+        phase,
+        auditStatus,
+        sourceTime,
+        assetCount: balances.length,
+        balances,
+        auditReasons: [...auditReasons],
+      }
+    },
+  })

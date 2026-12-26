@@ -1,6 +1,32 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { subtractDecimal } from "@coinzilla/utils"
-import { requireNonNegativeSafeInteger, requireString, safeError, mapData, requireDecimalString, mapProviderProvenance, requireExecutionOrderFacts, mapOrderHistoryOwnership } from "./validation-primitives.js"
+import { requireNonNegativeSafeInteger, requireString, mapProviderProvenance, safeError, mapData, requireDecimalString, requireExecutionOrderFacts, mapOrderHistoryOwnership } from "./validation-primitives.js"
+
+
+const requireOrderFacts = ({ order }) => {
+  if (!order || typeof order !== "object" || !order.market?.symbol) {
+    throw new TypeError("order must contain canonical market facts")
+  }
+  return {
+    clientOrderId: requireString({ value: order.clientOrderId,
+      field: "clientOrderId" }),
+    ...mapProviderProvenance({
+          value: order,
+          field: "order",
+        }),
+    symbol: requireString({ value: order.market.symbol,
+      field: "symbol" }),
+    side: order.side === "BUY" || order.side === "SELL"
+      ? order.side
+      : (() => { throw new TypeError("order.side must be BUY or SELL") })(),
+    type: requireString({ value: order.type,
+      field: "type" }),
+    price: requireDecimalString({ value: order.limitPrice?.amount,
+      field: "price" }),
+    quantity: requireDecimalString({ value: order.originalQuantity?.amount,
+      field: "quantity" }),
+  }
+}
 
 
 /** Map the local pending order immediately before broker submission. */
@@ -221,6 +247,66 @@ export const mapOrderCancelFailedData = (input = {}) =>
   })
 
 
+function requireOrderHistoryFacts({ order, ownership }) {
+  if (!(order instanceof CanonicalOrder)) {
+    throw new TypeError("order must be a canonical Harvester order")
+  }
+  const facts = {
+    ...requireExecutionOrderFacts({ order }),
+    type: requireString({
+      value: order.type,
+      field: "order.type",
+    }),
+    ...(order.limitPrice === undefined ? {} : {
+      price: requireDecimalString({
+        value: order.limitPrice.amount,
+        field: "order.limitPrice",
+      }),
+    }),
+    quantity: requireDecimalString({
+      value: order.originalQuantity.amount,
+      field: "order.originalQuantity",
+    }),
+    market: order.market.value,
+    originalQuantity: requireDecimalString({
+      value: order.originalQuantity.amount,
+      field: "order.originalQuantity",
+    }),
+    executedQuantity: requireDecimalString({
+      value: order.executedQuantity.amount,
+      field: "order.executedQuantity",
+    }),
+    remainingQuantity: requireDecimalString({
+      value: order.remainingQuantity?.amount ?? subtractDecimal({
+        left: order.originalQuantity.amount,
+        right: order.executedQuantity.amount,
+      }),
+      field: "order.remainingQuantity",
+    }),
+  }
+  if (order.limitPrice !== undefined) {
+    facts.price = requireDecimalString({
+      value: order.limitPrice.amount,
+      field: "order.limitPrice",
+    })
+  }
+  const timestampFields = ["createdAt", "acknowledgedAt", "updatedAt", "completedAt"]
+  for (const field of timestampFields) {
+    if (order[field] !== undefined) {
+      facts[field] = requireNonNegativeSafeInteger({
+        value: order[field],
+        field,
+      })
+    }
+  }
+  const mappedOwnership = mapOrderHistoryOwnership({ ownership })
+  if (mappedOwnership !== undefined) {
+    facts.ownership = mappedOwnership
+  }
+  return facts
+}
+
+
 /** Record an applied canonical order-state transition with exact cumulative quantities. */
 export const mapOrderUpdatedData = (input = {}) =>
   mapData({
@@ -299,89 +385,3 @@ export const mapOrderSubmissionDeferredData = (input = {}) =>
       return mapped
     },
   })
-
-
-const requireOrderFacts = ({ order }) => {
-  if (!order || typeof order !== "object" || !order.market?.symbol) {
-    throw new TypeError("order must contain canonical market facts")
-  }
-  return {
-    clientOrderId: requireString({ value: order.clientOrderId,
-      field: "clientOrderId" }),
-    ...mapProviderProvenance({
-          value: order,
-          field: "order",
-        }),
-    symbol: requireString({ value: order.market.symbol,
-      field: "symbol" }),
-    side: order.side === "BUY" || order.side === "SELL"
-      ? order.side
-      : (() => { throw new TypeError("order.side must be BUY or SELL") })(),
-    type: requireString({ value: order.type,
-      field: "type" }),
-    price: requireDecimalString({ value: order.limitPrice?.amount,
-      field: "price" }),
-    quantity: requireDecimalString({ value: order.originalQuantity?.amount,
-      field: "quantity" }),
-  }
-}
-
-
-function requireOrderHistoryFacts({ order, ownership }) {
-  if (!(order instanceof CanonicalOrder)) {
-    throw new TypeError("order must be a canonical Harvester order")
-  }
-  const facts = {
-    ...requireExecutionOrderFacts({ order }),
-    type: requireString({
-      value: order.type,
-      field: "order.type",
-    }),
-    ...(order.limitPrice === undefined ? {} : {
-      price: requireDecimalString({
-        value: order.limitPrice.amount,
-        field: "order.limitPrice",
-      }),
-    }),
-    quantity: requireDecimalString({
-      value: order.originalQuantity.amount,
-      field: "order.originalQuantity",
-    }),
-    market: order.market.value,
-    originalQuantity: requireDecimalString({
-      value: order.originalQuantity.amount,
-      field: "order.originalQuantity",
-    }),
-    executedQuantity: requireDecimalString({
-      value: order.executedQuantity.amount,
-      field: "order.executedQuantity",
-    }),
-    remainingQuantity: requireDecimalString({
-      value: order.remainingQuantity?.amount ?? subtractDecimal({
-        left: order.originalQuantity.amount,
-        right: order.executedQuantity.amount,
-      }),
-      field: "order.remainingQuantity",
-    }),
-  }
-  if (order.limitPrice !== undefined) {
-    facts.price = requireDecimalString({
-      value: order.limitPrice.amount,
-      field: "order.limitPrice",
-    })
-  }
-  const timestampFields = ["createdAt", "acknowledgedAt", "updatedAt", "completedAt"]
-  for (const field of timestampFields) {
-    if (order[field] !== undefined) {
-      facts[field] = requireNonNegativeSafeInteger({
-        value: order[field],
-        field,
-      })
-    }
-  }
-  const mappedOwnership = mapOrderHistoryOwnership({ ownership })
-  if (mappedOwnership !== undefined) {
-    facts.ownership = mappedOwnership
-  }
-  return facts
-}

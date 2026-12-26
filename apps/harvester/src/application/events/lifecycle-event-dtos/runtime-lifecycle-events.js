@@ -1,5 +1,118 @@
 import { assertObjectInput } from "@coinzilla/utils"
-import { requireNonNegativeSafeInteger, requireString, safeError, mapData, SECRET_ASSIGNMENT, BEARER_TOKEN, URL_CREDENTIALS, isSafeInteger, requireBoolean, mapArrayWithIndex } from "./validation-primitives.js"
+import { SECRET_ASSIGNMENT, BEARER_TOKEN, URL_CREDENTIALS, isSafeInteger, requireNonNegativeSafeInteger, requireString, requireBoolean, mapArrayWithIndex, safeError, mapData } from "./validation-primitives.js"
+
+
+const STRATEGY_MODES = Object.freeze(["read-only", "conservative", "aggressive"])
+
+const TRADING_MODES = Object.freeze(["testnet", "live"])
+
+const OUTCOMES = Object.freeze(["success", "failed"])
+
+
+const requireSafeInteger = ({ value, field }) => {
+  if (!isSafeInteger(value)) {throw new TypeError(`${field} must be a safe integer other than negative zero`)}
+  return value
+}
+
+
+const requireStrategyMode = ({ value }) => {
+  if (!STRATEGY_MODES.includes(value)) {
+    throw new TypeError("strategyMode must be read-only, conservative, or aggressive")
+  }
+  return value
+}
+
+
+const requireTradingMode = ({ value }) => {
+  if (!TRADING_MODES.includes(value)) {
+    throw new TypeError("tradingMode must be testnet or live")
+  }
+  return value
+}
+
+
+const requireConfigurationFingerprint = ({ value }) => {
+  if (typeof value !== "string" || !/^[a-f0-9]{64}$/.test(value)) {
+    throw new TypeError("configurationFingerprint must be a lowercase SHA-256 hex digest")
+  }
+  return value
+}
+
+
+const requireMarkets = ({ value }) => {
+  if (!Array.isArray(value)) {
+    throw new TypeError("enabledMarkets must be an array")
+  }
+  const markets = mapArrayWithIndex({
+    values: value,
+    mapper: ({ value: symbol, index }) => requireString({
+      value: symbol,
+      field: `enabledMarkets[${index}]`,
+    }),
+  })
+  if (new Set(markets).size !== markets.length) {
+    throw new TypeError("enabledMarkets must not contain duplicates")
+  }
+  return markets
+}
+
+
+const BUILD_METADATA_SOURCES = Object.freeze(["git", "environment", "unavailable"])
+
+const WORKING_TREE_STATES = Object.freeze(["clean", "dirty", "unknown"])
+
+
+const requireNullableBuildText = ({ value, field, maxLength }) => {
+  if (value === null) {return null}
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new TypeError(`${field} must be a non-empty string or null`)
+  }
+  return value.trim()
+    .replace(/[\r\n]+/g, " ")
+    .replace(SECRET_ASSIGNMENT, "$1$2[REDACTED]")
+    .replace(BEARER_TOKEN, "Bearer [REDACTED]")
+    .replace(URL_CREDENTIALS, "$1[REDACTED]@")
+    .slice(0, maxLength)
+}
+
+
+const requireBuildSource = ({ value }) => {
+  assertObjectInput({ input: value,
+    operation: "Harvester process-start source mapping" })
+  const branch = requireNullableBuildText({ value: value.branch,
+    field: "source.branch",
+    maxLength: 160 })
+  const commit = requireNullableBuildText({ value: value.commit,
+    field: "source.commit",
+    maxLength: 64 })
+  if (commit !== null && !/^[a-f0-9]{40,64}$/i.test(commit)) {
+    throw new TypeError("source.commit must be a 40–64 character hexadecimal SHA or null")
+  }
+  const commitMessage = requireNullableBuildText({ value: value.commitMessage,
+    field: "source.commitMessage",
+    maxLength: 240 })
+  const commitDate = requireNullableBuildText({ value: value.commitDate,
+    field: "source.commitDate",
+    maxLength: 64 })
+  if (commitDate !== null && Number.isNaN(Date.parse(commitDate))) {
+    throw new TypeError("source.commitDate must be a valid timestamp or null")
+  }
+  if (!WORKING_TREE_STATES.includes(value.workingTree)) {
+    throw new TypeError("source.workingTree must be clean, dirty, or unknown")
+  }
+  if (!BUILD_METADATA_SOURCES.includes(value.metadataSource)) {
+    throw new TypeError("source.metadataSource must be git, environment, or unavailable")
+  }
+  return {
+    branch,
+    commit: commit?.toLowerCase() ?? null,
+    shortCommit: commit?.slice(0, 8).toLowerCase() ?? null,
+    commitMessage,
+    commitDate: commitDate === null ? null : new Date(commitDate).toISOString(),
+    workingTree: value.workingTree,
+    metadataSource: value.metadataSource,
+  }
+}
 
 
 /**
@@ -158,6 +271,29 @@ export const mapBrokerDisconnectedData = (input = {}) =>
   })
 
 
+const STREAM_KINDS = Object.freeze(["user-data", "market-price"])
+
+
+const requireStream = ({ value }) => {
+  if (!STREAM_KINDS.includes(value)) {
+    throw new TypeError("stream must be user-data or market-price")
+  }
+  return value
+}
+
+
+const optionalMarket = ({ value, stream }) => {
+  if (stream === "market-price") {
+    return requireString({ value,
+      field: "market" })
+  }
+  if (value !== undefined) {
+    throw new TypeError("market is only valid for market-price streams")
+  }
+  return undefined
+}
+
+
 export const mapBrokerSubscriptionEstablishedData = (input = {}) =>
   mapData({
     input,
@@ -229,139 +365,3 @@ export const mapBrokerStatusChangedData = (input = {}) =>
       }
     },
   })
-
-
-const requireSafeInteger = ({ value, field }) => {
-  if (!isSafeInteger(value)) {throw new TypeError(`${field} must be a safe integer other than negative zero`)}
-  return value
-}
-
-
-const requireStream = ({ value }) => {
-  if (!STREAM_KINDS.includes(value)) {
-    throw new TypeError("stream must be user-data or market-price")
-  }
-  return value
-}
-
-
-const STREAM_KINDS = Object.freeze(["user-data", "market-price"])
-
-
-const optionalMarket = ({ value, stream }) => {
-  if (stream === "market-price") {
-    return requireString({ value,
-      field: "market" })
-  }
-  if (value !== undefined) {
-    throw new TypeError("market is only valid for market-price streams")
-  }
-  return undefined
-}
-
-const OUTCOMES = Object.freeze(["success", "failed"])
-
-
-const requireStrategyMode = ({ value }) => {
-  if (!STRATEGY_MODES.includes(value)) {
-    throw new TypeError("strategyMode must be read-only, conservative, or aggressive")
-  }
-  return value
-}
-
-
-const requireTradingMode = ({ value }) => {
-  if (!TRADING_MODES.includes(value)) {
-    throw new TypeError("tradingMode must be testnet or live")
-  }
-  return value
-}
-
-
-const requireConfigurationFingerprint = ({ value }) => {
-  if (typeof value !== "string" || !/^[a-f0-9]{64}$/.test(value)) {
-    throw new TypeError("configurationFingerprint must be a lowercase SHA-256 hex digest")
-  }
-  return value
-}
-
-
-const requireMarkets = ({ value }) => {
-  if (!Array.isArray(value)) {
-    throw new TypeError("enabledMarkets must be an array")
-  }
-  const markets = mapArrayWithIndex({
-    values: value,
-    mapper: ({ value: symbol, index }) => requireString({
-      value: symbol,
-      field: `enabledMarkets[${index}]`,
-    }),
-  })
-  if (new Set(markets).size !== markets.length) {
-    throw new TypeError("enabledMarkets must not contain duplicates")
-  }
-  return markets
-}
-
-const TRADING_MODES = Object.freeze(["testnet", "live"])
-
-
-const STRATEGY_MODES = Object.freeze(["read-only", "conservative", "aggressive"])
-
-
-const requireBuildSource = ({ value }) => {
-  assertObjectInput({ input: value,
-    operation: "Harvester process-start source mapping" })
-  const branch = requireNullableBuildText({ value: value.branch,
-    field: "source.branch",
-    maxLength: 160 })
-  const commit = requireNullableBuildText({ value: value.commit,
-    field: "source.commit",
-    maxLength: 64 })
-  if (commit !== null && !/^[a-f0-9]{40,64}$/i.test(commit)) {
-    throw new TypeError("source.commit must be a 40–64 character hexadecimal SHA or null")
-  }
-  const commitMessage = requireNullableBuildText({ value: value.commitMessage,
-    field: "source.commitMessage",
-    maxLength: 240 })
-  const commitDate = requireNullableBuildText({ value: value.commitDate,
-    field: "source.commitDate",
-    maxLength: 64 })
-  if (commitDate !== null && Number.isNaN(Date.parse(commitDate))) {
-    throw new TypeError("source.commitDate must be a valid timestamp or null")
-  }
-  if (!WORKING_TREE_STATES.includes(value.workingTree)) {
-    throw new TypeError("source.workingTree must be clean, dirty, or unknown")
-  }
-  if (!BUILD_METADATA_SOURCES.includes(value.metadataSource)) {
-    throw new TypeError("source.metadataSource must be git, environment, or unavailable")
-  }
-  return {
-    branch,
-    commit: commit?.toLowerCase() ?? null,
-    shortCommit: commit?.slice(0, 8).toLowerCase() ?? null,
-    commitMessage,
-    commitDate: commitDate === null ? null : new Date(commitDate).toISOString(),
-    workingTree: value.workingTree,
-    metadataSource: value.metadataSource,
-  }
-}
-
-
-const BUILD_METADATA_SOURCES = Object.freeze(["git", "environment", "unavailable"])
-
-const WORKING_TREE_STATES = Object.freeze(["clean", "dirty", "unknown"])
-
-
-const requireNullableBuildText = ({ value, field, maxLength }) => {
-  if (value === null) {return null}
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new TypeError(`${field} must be a non-empty string or null`)
-  }
-  return value.trim()
-    .replace(/[\r\n]+/g, " ")
-    .replace(SECRET_ASSIGNMENT, "$1$2[REDACTED]")
-    .replace(BEARER_TOKEN, "Bearer [REDACTED]")
-    .replace(URL_CREDENTIALS, "$1[REDACTED]@")
-    .slice(0, maxLength)
-}

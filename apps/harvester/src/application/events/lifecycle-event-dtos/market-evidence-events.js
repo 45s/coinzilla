@@ -1,13 +1,32 @@
-import { requireString, mapData, mapArrayWithIndex, requireDecimalString, mapOptionalEvidenceTimestamp, mapOptionalEvidenceVersion } from "./validation-primitives.js"
+import { requireString, mapArrayWithIndex, mapData, requireDecimalString, mapOptionalEvidenceTimestamp, mapOptionalEvidenceVersion } from "./validation-primitives.js"
 
 
-/** Capture the exact validated exchange filters used by Harvester order planning. */
-export const mapMarketTradingRulesCapturedData = (input = {}) =>
-  mapData({
-    input,
-    operation: "Market trading-rules event mapping",
-    mapper: ({ metadata }) => mapMarketTradingRulesFields({ metadata }),
+
+function mapMarketTradingRuleConstraints({ constraints }) {
+  return mapArrayWithIndex({
+    values: constraints,
+    mapper: ({ value: constraint, index }) => ({
+      type: requireString({
+        value: constraint?.type,
+        field: `constraints[${index}].type`,
+      }),
+      status: requireString({
+        value: constraint?.status,
+        field: `constraints[${index}].status`,
+      }),
+      ...(constraint?.value === undefined ? {} : {
+        amount: requireDecimalString({
+          value: constraint.value.amount,
+          field: `constraints[${index}].amount`,
+        }),
+        asset: requireString({
+          value: constraint.value.asset?.code,
+          field: `constraints[${index}].asset`,
+        }),
+      }),
+    }),
   })
+}
 
 
 function mapMarketTradingRulesFields({ metadata }) {
@@ -62,29 +81,10 @@ function mapMarketTradingRulesFields({ metadata }) {
 }
 
 
-
-function mapMarketTradingRuleConstraints({ constraints }) {
-  return mapArrayWithIndex({
-    values: constraints,
-    mapper: ({ value: constraint, index }) => ({
-      type: requireString({
-        value: constraint?.type,
-        field: `constraints[${index}].type`,
-      }),
-      status: requireString({
-        value: constraint?.status,
-        field: `constraints[${index}].status`,
-      }),
-      ...(constraint?.value === undefined ? {} : {
-        amount: requireDecimalString({
-          value: constraint.value.amount,
-          field: `constraints[${index}].amount`,
-        }),
-        asset: requireString({
-          value: constraint.value.asset?.code,
-          field: `constraints[${index}].asset`,
-        }),
-      }),
-    }),
+/** Capture the exact validated exchange filters used by Harvester order planning. */
+export const mapMarketTradingRulesCapturedData = (input = {}) =>
+  mapData({
+    input,
+    operation: "Market trading-rules event mapping",
+    mapper: ({ metadata }) => mapMarketTradingRulesFields({ metadata }),
   })
-}

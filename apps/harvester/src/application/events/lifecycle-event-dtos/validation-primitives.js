@@ -1,6 +1,17 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { assertDecimalString, assertObjectInput, toResult } from "@coinzilla/utils"
 
+export const SECRET_ASSIGNMENT = /\b(api[\s_-]?key|api[\s_-]?secret|client[\s_-]?secret|access[\s_-]?token|secret|token|password|authorization|signature)\b(\s*[:=]\s*|\s+is\s+|\s+)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
+
+export const BEARER_TOKEN = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi
+
+export const URL_CREDENTIALS = /(https?:\/\/)[^/@\s:]+:[^/@\s]+@/gi
+
+
+export const isSafeInteger = (value) => Number.isSafeInteger(value) && !Object.is(value, -0)
+
+export const isNonNegativeSafeInteger = (value) => isSafeInteger(value) && value >= 0
+
 
 export const requireNonNegativeSafeInteger = ({ value, field }) => {
   if (!isNonNegativeSafeInteger(value)) {
@@ -16,6 +27,55 @@ export const requireString = ({ value, field }) => {
   }
   return value.trim()
 }
+
+
+export const requireBoolean = ({ value, field }) => {
+  if (typeof value !== "boolean") {
+    throw new TypeError(`${field} must be a boolean`)
+  }
+  return value
+}
+
+
+export const requireProviderIdentifier = ({ value, field }) => {
+  const identifier = requireString({
+    value,
+    field,
+  })
+  if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(identifier)) {
+    throw new TypeError(`${field} must be a stable provider identifier token`)
+  }
+  return identifier
+}
+
+
+export const mapProviderProvenance = ({ value, field = "provider" } = {}) => {
+  const fields = ["providerInstanceId", "providerType", "accountId"]
+  if (fields.every((name) => value?.[name] === undefined)) {
+    return {}
+  }
+  return {
+    providerInstanceId: requireProviderIdentifier({
+      value: value.providerInstanceId,
+      field: `${field}.providerInstanceId`,
+    }),
+    providerType: requireProviderIdentifier({
+      value: value.providerType,
+      field: `${field}.providerType`,
+    }),
+    accountId: requireProviderIdentifier({
+      value: value.accountId,
+      field: `${field}.accountId`,
+    }),
+  }
+}
+
+
+export const mapArrayWithIndex = ({ values, mapper }) =>
+  values.map((...args) => mapper({
+    value: args[0],
+    index: args[1],
+  }))
 
 
 export const safeError = ({ error }) => {
@@ -52,32 +112,6 @@ export const mapData = ({ input, operation, mapper }) => {
   }
 }
 
-export const SECRET_ASSIGNMENT = /\b(api[\s_-]?key|api[\s_-]?secret|client[\s_-]?secret|access[\s_-]?token|secret|token|password|authorization|signature)\b(\s*[:=]\s*|\s+is\s+|\s+)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
-
-export const BEARER_TOKEN = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi
-
-export const URL_CREDENTIALS = /(https?:\/\/)[^/@\s:]+:[^/@\s]+@/gi
-
-
-export const isSafeInteger = (value) => Number.isSafeInteger(value) && !Object.is(value, -0)
-
-export const isNonNegativeSafeInteger = (value) => isSafeInteger(value) && value >= 0
-
-
-export const requireBoolean = ({ value, field }) => {
-  if (typeof value !== "boolean") {
-    throw new TypeError(`${field} must be a boolean`)
-  }
-  return value
-}
-
-
-export const mapArrayWithIndex = ({ values, mapper }) =>
-  values.map((...args) => mapper({
-    value: args[0],
-    index: args[1],
-  }))
-
 
 
 export const requireDecimalString = ({ value, field }) => {
@@ -85,68 +119,6 @@ export const requireDecimalString = ({ value, field }) => {
   assertDecimalString({ value,
     field })
   return value
-}
-
-
-export function mapOptionalEvidenceTimestamp({ value, field } = {}) {
-  if (value === undefined || value === null) {
-    return null
-  }
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new TypeError([field, " must be a non-negative safe integer timestamp or null"].join(""))
-  }
-  return value
-}
-
-
-export function mapOptionalEvidenceVersion({ value, field } = {}) {
-  if (value === undefined || value === null) {
-    return null
-  }
-  if (typeof value === "string") {
-    return requireString({
-      value,
-      field,
-    })
-  }
-  if (Number.isSafeInteger(value) && value >= 0) {
-    return value
-  }
-  throw new TypeError("Evidence version must be a string, non-negative safe integer, or null")
-}
-
-
-export const mapProviderProvenance = ({ value, field = "provider" } = {}) => {
-  const fields = ["providerInstanceId", "providerType", "accountId"]
-  if (fields.every((name) => value?.[name] === undefined)) {
-    return {}
-  }
-  return {
-    providerInstanceId: requireProviderIdentifier({
-      value: value.providerInstanceId,
-      field: `${field}.providerInstanceId`,
-    }),
-    providerType: requireProviderIdentifier({
-      value: value.providerType,
-      field: `${field}.providerType`,
-    }),
-    accountId: requireProviderIdentifier({
-      value: value.accountId,
-      field: `${field}.accountId`,
-    }),
-  }
-}
-
-
-export const requireProviderIdentifier = ({ value, field }) => {
-  const identifier = requireString({
-    value,
-    field,
-  })
-  if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(identifier)) {
-    throw new TypeError(`${field} must be a stable provider identifier token`)
-  }
-  return identifier
 }
 
 
@@ -198,4 +170,32 @@ export function mapOrderHistoryOwnership({ ownership } = {}) {
     })
   }
   return mapped
+}
+
+
+export function mapOptionalEvidenceTimestamp({ value, field } = {}) {
+  if (value === undefined || value === null) {
+    return null
+  }
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError([field, " must be a non-negative safe integer timestamp or null"].join(""))
+  }
+  return value
+}
+
+
+export function mapOptionalEvidenceVersion({ value, field } = {}) {
+  if (value === undefined || value === null) {
+    return null
+  }
+  if (typeof value === "string") {
+    return requireString({
+      value,
+      field,
+    })
+  }
+  if (Number.isSafeInteger(value) && value >= 0) {
+    return value
+  }
+  throw new TypeError("Evidence version must be a string, non-negative safe integer, or null")
 }
