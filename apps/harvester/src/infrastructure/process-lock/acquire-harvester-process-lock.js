@@ -149,15 +149,22 @@ async function readExistingOwner({ lockPath }) {
   }
 }
 
+function hasValidLockOwnerToken(owner) {
+  return typeof owner?.token === "string" && owner.token.trim() !== ""
+}
+
+function hasMatchingLockOwnerIdentity({ currentOwner, existingOwner }) {
+  return currentOwner?.pid === existingOwner.pid
+    && currentOwner?.hostname?.toLowerCase() === existingOwner.hostname.toLowerCase()
+    && currentOwner?.startedAt === existingOwner.startedAt
+    && currentOwner?.processStartedAt === existingOwner.processStartedAt
+}
+
 function isSameLockOwner({ currentOwner, existingOwner }) {
-  return typeof existingOwner?.token === "string" &&
-    existingOwner.token.trim() !== "" &&
-    typeof existingOwner?.hostname === "string" &&
-    currentOwner?.token === existingOwner.token &&
-    currentOwner?.pid === existingOwner.pid &&
-    currentOwner?.hostname?.toLowerCase() === existingOwner.hostname.toLowerCase() &&
-    currentOwner?.startedAt === existingOwner.startedAt &&
-    currentOwner?.processStartedAt === existingOwner.processStartedAt
+  return hasValidLockOwnerToken(existingOwner)
+    && typeof existingOwner?.hostname === "string"
+    && currentOwner?.token === existingOwner.token
+    && hasMatchingLockOwnerIdentity({ currentOwner, existingOwner })
 }
 
 function createLockRelease({ lockPath, token }) {
@@ -187,21 +194,36 @@ alreadyReleased: true })
   }
 }
 
-function isStaleLockOwner({ existingOwner, hostname, checkProcessAlive }) {
-  const sameHost = typeof existingOwner?.hostname === "string" &&
-    typeof hostname === "string" &&
-    existingOwner.hostname.toLowerCase() === hostname.toLowerCase()
-  const validPid = Number.isSafeInteger(existingOwner?.pid) && existingOwner.pid > 0
-  const validToken = typeof existingOwner?.token === "string" && existingOwner.token.trim() !== ""
+function hasValidStaleLockIdentity({ existingOwner, hostname }) {
+  return typeof existingOwner?.hostname === "string"
+    && typeof hostname === "string"
+    && existingOwner.hostname.toLowerCase() === hostname.toLowerCase()
+    && Number.isSafeInteger(existingOwner?.pid)
+    && existingOwner.pid > 0
+    && hasValidLockOwnerToken(existingOwner)
+}
+
+function getExpectedProcessStartTime(existingOwner) {
   const hasProcessStartIdentity = Object.hasOwn(existingOwner ?? {}, "processStartedAt")
   const expectedStartedAt = hasProcessStartIdentity
     ? existingOwner.processStartedAt
     : existingOwner?.startedAt
-  const validStartTime = typeof expectedStartedAt === "string" && Number.isFinite(Date.parse(expectedStartedAt))
-  return sameHost && validPid && validToken && validStartTime && checkProcessAlive({
-    pid: existingOwner.pid,
+  return {
     expectedStartedAt,
     allowClockSkew: !hasProcessStartIdentity,
+  }
+}
+
+function isStaleLockOwner({ existingOwner, hostname, checkProcessAlive }) {
+  if (!hasValidStaleLockIdentity({ existingOwner, hostname })) {
+    return false
+  }
+  const processStart = getExpectedProcessStartTime(existingOwner)
+  const validStartTime = typeof processStart.expectedStartedAt === "string"
+    && Number.isFinite(Date.parse(processStart.expectedStartedAt))
+  return validStartTime && checkProcessAlive({
+    pid: existingOwner.pid,
+    ...processStart,
   }) === false
 }
 
