@@ -1,6 +1,5 @@
-import { addDecimal, assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
-import { EVENT, ORDER_SIDES } from "./projection/event-contracts.js"
-import { createProjectionState, getOrCreateProjectionSession } from "./projection/session-lifecycle.js"
+import { compareDecimal, toResult } from "@coinzilla/utils"
+import { EVENT } from "./projection/event-contracts.js"
 import { handleSessionLifecycleEvent, createProjectionState, getOrCreateProjectionSession } from "./projection/session-lifecycle.js"
 import { handleAccountSnapshotEvent } from "./projection/account-snapshot-events.js"
 import { handleOpenOrderSnapshotEvent } from "./projection/open-order-snapshot-events.js"
