@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { SystemCustomError } from "@coinzilla/utils"
-import { createStrategyShutdownError, createParticipantResultError } from "./strategy-shutdown-participant-errors.js"
+import {
+  createStrategyShutdownError,
+  createParticipantResultError,
+} from "./strategy-shutdown-participant-errors.js"
 
 import {
   createStrategyBlocker,

@@ -5,9 +5,11 @@ class StrategyShutdownError extends SystemCustomError {
     code,
     context = {},
     cause } = {}) {
-    super(message, { code,
+    super(message, {
+      code,
       context,
-      ...(cause === undefined ? {} : { cause }) })
+      ...(cause === undefined ? {} : { cause }),
+    })
     this.name = "StrategyShutdownError"
   }
 }

@@ -22,22 +22,6 @@ class MarketPriceSeedError extends SystemCustomError {
 }
 
 
-function reportMissingMarketPriceIntake({ context, symbol } = {}) {
-  const error = new MarketPriceSeedError({
-    message: `Missing market-price intake state for enabled pair ${symbol}`,
-    code: MARKET_PRICE_SEED_ERROR_CODES.INTAKE_STATE_MISSING,
-    symbol,
-  })
-  if (!context.allowPartialMarketData) {
-    throw error
-  }
-  context.logger.error?.({
-    message: "Initial market-price seed cannot start without market intake state; execution route remains blocked",
-    symbol,
-    error,
-  })
-}
-
 async function getInitialMarketPriceEvent({ broker, sourceIdentity, symbol, now }) {
   let result
   try {
