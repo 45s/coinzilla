@@ -6805,7 +6805,8 @@
         "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
         "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
         "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
-        "src/bootstrap/subscriptions/market-data-logging.js"
+        "src/bootstrap/subscriptions/market-data-logging.js",
+        "src/bootstrap/subscriptions/market-data-routing-error.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -12540,6 +12541,15 @@
     },
     {
       "path": "src/application/journal-projection/journal-projection-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-routing-error.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
