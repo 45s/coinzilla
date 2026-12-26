@@ -4,8 +4,16 @@ import { createCheck } from "./readiness-report-primitives.js"
 
 export function createRuntimeReadinessChecks({ runtime, readinessInputs, marketCount, observedAt } = {}) {
   const checks = [
-    ...createProcessReadinessChecks({ runtime, inputs: readinessInputs, observedAt }),
-    ...createAccountReadinessChecks({ runtime, inputs: readinessInputs, observedAt }),
+    ...createProcessReadinessChecks({
+      runtime,
+      inputs: readinessInputs,
+      observedAt,
+    }),
+    ...createAccountReadinessChecks({
+      runtime,
+      inputs: readinessInputs,
+      observedAt,
+    }),
   ]
   const enabledMarkets = readinessInputs.configuration?.enabledMarkets
   const configuredMarketsExist = Array.isArray(enabledMarkets) && enabledMarkets.length > 0
@@ -15,7 +23,10 @@ export function createRuntimeReadinessChecks({ runtime, readinessInputs, marketC
     (configuredMarketsExist && marketCount === 0)
   )
   if (snapshotsMissing) {
-    checks.push(createEngineSnapshotCheck({ readinessInputs, observedAt }))
+    checks.push(createEngineSnapshotCheck({
+      readinessInputs,
+      observedAt,
+    }))
   }
   if (!marketSnapshotRequired && configuredMarketsExist) {
     checks.push(createCheck({
@@ -28,11 +39,17 @@ export function createRuntimeReadinessChecks({ runtime, readinessInputs, marketC
       remediation: "Use the existing strategy-owned readiness and safety diagnostics for non-Conservative routes; do not infer Conservative engine readiness.",
       observedAt,
       blocksTrading: false,
-      details: { enabledMarkets, marketSnapshotRequired: false },
+      details: {
+        enabledMarkets,
+        marketSnapshotRequired: false,
+      },
     }))
   }
   if (readinessInputs.startupFailure) {
-    checks.push(createStartupFailureCheck({ startupFailure: readinessInputs.startupFailure, observedAt }))
+    checks.push(createStartupFailureCheck({
+      startupFailure: readinessInputs.startupFailure,
+      observedAt,
+    }))
   }
   return checks
 }
