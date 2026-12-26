@@ -1,0 +1,84 @@
+    logger.system(data)
+    return
+  }
+  logger?.info?.(data)
+}
+
+function resolveMarketDataIdentityField({
+  value,
+  expectedValue,
+  field,
+  allowedValues,
+}) {
+  const resolved = value ?? expectedValue
+  if (typeof resolved !== "string" || !resolved.trim()) {
+    throw new TypeError(`Market-data broker must expose a ${field}`)
+  }
+  if (expectedValue && resolved !== expectedValue) {
+    throw new Error(`Market-data route expected ${field} ${expectedValue}, received ${resolved}`)
+  }
+  if (allowedValues && !allowedValues.includes(resolved)) {
+    throw new TypeError("Market-data broker must expose a LIVE or TESTNET environment")
+  }
+  return resolved
+}
+
+export function resolveMarketDataSourceIdentity({
+  broker,
+  expectedProviderInstanceId,
+  expectedProviderType,
+  expectedAccountId,
+  expectedEnvironment,
+}) {
+  const hasExpectedIdentity = Boolean(
+    expectedProviderInstanceId && expectedProviderType && expectedEnvironment,
+  )
+  const hasBrokerIdentity = Boolean(
+    broker.providerInstanceId && broker.providerType && broker.environment,
+  )
+  if (!hasExpectedIdentity && !hasBrokerIdentity) {
+    return undefined
+  }
+  const providerInstanceId = resolveMarketDataIdentityField({
+    value: broker.providerInstanceId,
+    expectedValue: expectedProviderInstanceId,
+    field: "providerInstanceId",
+  })
+  const providerType = resolveMarketDataIdentityField({
+    value: broker.providerType,
+    expectedValue: expectedProviderType,
+    field: "providerType",
+  })
+  const environment = resolveMarketDataIdentityField({
+    value: broker.environment,
+    expectedValue: expectedEnvironment,
+    field: "environment",
+    allowedValues: ["live", "testnet"],
+  })
+  const accountId = broker.accountId ?? expectedAccountId ?? null
+  if (
+    expectedAccountId !== undefined &&
+    accountId !== expectedAccountId
+  ) {
+    throw new Error("Market-data route account identity does not match the selected provider")
+  }
+  if (accountId !== null && (typeof accountId !== "string" || !accountId.trim())) {
+    throw new TypeError("Market-data broker accountId must be a non-empty string or null")
+  }
+  return Object.freeze({
+    providerInstanceId,
+    providerType,
+    accountId,
+    environment,
+  })
+}
+
+export function attachMarketDataSourceIdentity({ event, sourceIdentity }) {
+  if (!sourceIdentity) {
+    return event
+  }
+  for (const field of ["providerInstanceId", "providerType", "accountId", "environment"]) {
+    if (event[field] !== undefined && event[field] !== sourceIdentity[field]) {
+      throw new Error(`Market-data event ${field} does not match its subscribed provider source`)
+    }
+  }
