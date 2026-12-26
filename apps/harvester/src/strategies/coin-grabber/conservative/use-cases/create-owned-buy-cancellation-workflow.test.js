@@ -1,0 +1,394 @@
+import assert from "node:assert/strict"
+import nodeTest from "node:test"
+import {
+  Asset,
+  CanonicalOrder,
+  Market,
+  Money,
+  Quantity,
+} from "@coinzilla/entities"
+import { createPositionId } from "../../../../domain/portfolio/position.js"
+import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import {
+  createConservativeOrderCancellationCommand,
+  createConservativeOwnedBuyCancellationWorkflow,
+} from "./create-owned-buy-cancellation-workflow.js"
+
+const baseAsset = new Asset({
+  id: "ada",
+  code: "ADA",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "binance",
+  symbol: "ADAUSDT",
+  baseAsset,
+  quoteAsset,
+})
+
+function createBuyOrder({ status, updatedAt = 2 }) {
+  return new CanonicalOrder({
+    clientOrderId: "conservative-owned-buy",
+    brokerOrderId: "broker-conservative-owned-buy",
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({
+      amount: "0.5",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "10",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status,
+    createdAt: 1,
+    acknowledgedAt: 1,
+    updatedAt,
+    ...(status === "CANCELED" ? {
+      completedAt: updatedAt,
+    } : {}),
+  })
+}
+
+function createRegistry({ order, positionId, active }) {
+  return new OrderRegistry({
+    orders: active ? [order] : [],
+    ownerships: active ? [{
+      clientOrderId: order.clientOrderId,
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId,
+      purpose: "CONSERVATIVE_BUY",
+    }] : [],
+  })
+}
+
+function createBroker({ calls, canceledOrder }) {
+  return {
+    cancelOrder: async ({ order }) => {
+      calls.brokerCancels.push(order.clientOrderId)
+      return {
+        ok: true,
+        data: canceledOrder,
+      }
+    },
+    getFills: async () => ({
+      ok: true,
+      data: [],
+    }),
+  }
+}
+
+function createDependencies({ broker }) {
+  return {
+    broker,
+    logger: {},
+    onOperationalStateCancellationIntent: async () => ({
+      ok: true,
+      data: {
+        durable: true,
+      },
+    }),
+    onOperationalStateCancellationOutcome: async () => ({
+      ok: true,
+      data: {
+        durable: true,
+      },
+    }),
+  }
+}
+
+function createCancellationContext({ state, broker, dependencies, calls }) {
+  return {
+    state,
+    broker,
+    dependencies,
+    ensureCancellationEligible: async () => ({
+      ok: true,
+    }),
+    publishDurableIntent: async () => ({
+      ok: true,
+      data: {
+        durable: true,
+      },
+    }),
+    markCancellationUnknown: async (input) => ({
+      ok: false,
+      errors: [input.error],
+    }),
+    markCancellationFailure: async (input) => ({
+      ok: false,
+      errors: [input.error],
+    }),
+    publishOrderCancelled: ({ order }) => {
+      calls.published.push(order.clientOrderId)
+    },
+    publishOrderCancelFailed: () => undefined,
+    pause: async (input) => {
+      calls.pauses.push(input)
+    },
+  }
+}
+
+function createCancellationState({ order, positionId, active }) {
+  return {
+    registry: createRegistry({
+      order,
+      positionId,
+      active,
+    }),
+    strategySafetyPauseCancellationInProgress: new Set(),
+    strategySafetyPauseStatuses: new Map(),
+    paused: new Set(),
+    durablePausedMarkets: new Set(),
+  }
+}
+
+function createCancellationRuntime({
+  active,
+  brokerOverrides,
+  dependencyOverrides,
+  contextOverrides,
+} = {}) {
+  const order = createBuyOrder({
+    status: "OPEN",
+  })
+  const positionId = createPositionId({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const state = createCancellationState({
+    order,
+    positionId,
+    active,
+  })
+  const calls = {
+    brokerCancels: [],
+    published: [],
+    pauses: [],
+  }
+  const canceledOrder = createBuyOrder({
+    status: "CANCELED",
+    updatedAt: 3,
+  })
+  const broker = {
+    ...createBroker({
+      calls,
+      canceledOrder,
+    }),
+    ...brokerOverrides,
+  }
+  const dependencies = {
+    ...createDependencies({
+      broker,
+    }),
+    ...dependencyOverrides,
+    broker,
+  }
+  const context = {
+    ...createCancellationContext({
+      state,
+      broker,
+      dependencies,
+      calls,
+    }),
+    ...contextOverrides,
+  }
+  return {
+    calls,
+    order,
+    state,
+    dependencies,
+    context,
+  }
+}
+
+function createCancellationHarness(options = {}) {
+  const runtime = createCancellationRuntime(options)
+  runtime.context.cancelOrderWithOperationalState = createConservativeOrderCancellationCommand({
+    dependencies: runtime.dependencies,
+    state: runtime.state,
+  })
+  return {
+    ...runtime,
+    cancelOwnedBuyOrders: createConservativeOwnedBuyCancellationWorkflow({
+      context: runtime.context,
+    }),
+  }
+}
+
+nodeTest("cancels only the owned BUY and reconciles its canonical terminal state and fills", async () => {
+  const harness = createCancellationHarness({
+    active: true,
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "OPERATOR_BUY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.canceled, 1)
+  assert.equal(result.data.reconciled, 0)
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
+  assert.deepEqual(harness.calls.published, ["conservative-owned-buy"])
+  assert.equal(harness.state.registry.getOrder({
+    clientOrderId: harness.order.clientOrderId,
+  }).status, "CANCELED")
+  assert.deepEqual(harness.calls.pauses, [])
+})
+
+nodeTest("does not send cancellation when durable operational intent fails", async () => {
+  const error = new Error("durable cancellation intent unavailable")
+  const harness = createCancellationHarness({
+    active: true,
+    dependencyOverrides: {
+      onOperationalStateCancellationIntent: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], error)
+  assert.deepEqual(harness.calls.brokerCancels, [])
+  assert.deepEqual(harness.calls.published, [])
+})
+
+nodeTest("fails closed when durable cancellation outcome cannot be recorded", async () => {
+  const error = new Error("durable cancellation outcome unavailable")
+  const harness = createCancellationHarness({
+    active: true,
+    dependencyOverrides: {
+      onOperationalStateCancellationOutcome: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "OPERATOR_BUY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], error)
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
+  assert.deepEqual(harness.calls.published, [])
+})
+
+nodeTest("pauses the market when broker fill history cannot be reconciled", async () => {
+  const error = new Error("broker fill history unavailable")
+  const harness = createCancellationHarness({
+    active: true,
+    brokerOverrides: {
+      getFills: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "OPERATOR_BUY_PAUSE",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], error)
+  assert.equal(harness.calls.pauses.length, 1)
+  assert.equal(harness.calls.pauses[0].reason, "OPERATOR_BUY_PAUSE_BUY_FILL_RECONCILIATION_FAILED")
+  assert.equal(harness.state.registry.getOrder({
+    clientOrderId: harness.order.clientOrderId,
+  }).status, "CANCELED")
+  assert.deepEqual(harness.calls.published, [])
+})
+
+nodeTest("supports strategy-scoped cancellation and the default shutdown reason", async () => {
+  const harness = createCancellationHarness()
+
+  const result = await harness.cancelOwnedBuyOrders({
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.canceled, 0)
+  assert.deepEqual(harness.calls.brokerCancels, [])
+})
+
+nodeTest("keeps the broker pause boundary active while durable status is CANCELLING", async () => {
+  const harness = createCancellationHarness({ active: true })
+  harness.state.strategySafetyPauseStatuses.set("ADAUSDT", Object.freeze({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    status: "CANCELLING",
+    pauseFactPersisted: true,
+    pauseEventPublished: true,
+  }))
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "OPERATOR_BUY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
+})
+
+nodeTest("does not call the broker when no owned BUY is active", async () => {
+  const harness = createCancellationHarness()
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "OPERATOR_BUY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.canceled, 0)
+  assert.equal(result.data.reconciled, 0)
+  assert.deepEqual(harness.calls.brokerCancels, [])
+})
+
+
+nodeTest("does not raise a second safety pause when the caller owns pause finalization", async () => {
+  const error = new Error("broker fill history unavailable")
+  const harness = createCancellationHarness({
+    active: true,
+    brokerOverrides: {
+      getFills: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  harness.state.strategySafetyPauseCancellationInProgress.add("ADAUSDT")
+  harness.state.strategySafetyPauseStatuses.set("ADAUSDT", Object.freeze({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    status: "CANCELLING",
+    pauseFactPersisted: true,
+    pauseEventPublished: true,
+  }))
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "STRATEGY_SAFETY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false, "failed broker fill-history reconciliation must remain a failed cancellation result")
+  assert.deepEqual(harness.calls.pauses, [], "the safety-pause caller owns the single pause finalization")
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"], "the owned BUY is canceled only once")
+})

@@ -6,17 +6,27 @@ import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { startHarvester } from "./start-harvester.js"
 const testEventPublisher = Object.freeze({
   publish: () => ({ ok: true }),
-  flush: async () => ({ ok: true,
-durable: true }),
+  flush: async () => ({
+    ok: true,
+    durable: true,
+  }),
+  flushWrites: async () => ({
+    ok: true,
+    durable: true,
+  }),
 })
 const startHarvesterForTest = (input = {}) => {
-  let eventPublisher = input.eventPublisher ?? testEventPublisher
-  if (input.eventPublisher && typeof input.eventPublisher.flush !== "function") {
-    eventPublisher = { ...input.eventPublisher,
-flush: testEventPublisher.flush }
-  }
-  return startHarvester({ ...input,
-eventPublisher })
+  const eventPublisher = input.eventPublisher
+    ? {
+      ...input.eventPublisher,
+      flush: input.eventPublisher.flush ?? testEventPublisher.flush,
+      flushWrites: input.eventPublisher.flushWrites ?? testEventPublisher.flushWrites,
+    }
+    : testEventPublisher
+  return startHarvester({
+    ...input,
+    eventPublisher,
+  })
 }
 
 
@@ -318,8 +328,8 @@ test("publishes validated config, broker/subscription lifecycle and meaningful r
     HARVESTER_EVENT_NAMES.BROKER_SUBSCRIPTION_ESTABLISHED,
     HARVESTER_EVENT_NAMES.ACCOUNT_SNAPSHOT_CAPTURED,
     HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED,
-    HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED,
     HARVESTER_EVENT_NAMES.BROKER_SUBSCRIPTION_ESTABLISHED,
+    HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED,
   ])
   const configValidatedData = eventPublisher.events[0].data
   assert.deepEqual(configValidatedData.enabledMarkets, ["BTCUSDT"])
@@ -336,14 +346,14 @@ test("publishes validated config, broker/subscription lifecycle and meaningful r
   assert.equal(eventPublisher.events[5].name, HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED)
   assert.deepEqual(eventPublisher.events[6].data, {
     broker: "binance",
-    ready: true,
-    status: "READY",
-    trigger: "startup-preflight-completed",
+    stream: "market-price",
+    market: "BTCUSDT",
   })
   assert.deepEqual(eventPublisher.events[7].data, {
     broker: "binance",
-    stream: "market-price",
-    market: "BTCUSDT",
+    ready: true,
+    status: "READY",
+    trigger: "startup-preflight-completed",
   })
   assert.equal(runtime.tradingMode, "testnet")
   assert.equal(runtime.tradingEnabled, true)
@@ -432,18 +442,16 @@ test("publishes market-price subscription failure and broker disconnect outcome"
     HARVESTER_EVENT_NAMES.BROKER_SUBSCRIPTION_ESTABLISHED,
     HARVESTER_EVENT_NAMES.ACCOUNT_SNAPSHOT_CAPTURED,
     HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED,
-    HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED,
     HARVESTER_EVENT_NAMES.BROKER_SUBSCRIPTION_FAILED,
     HARVESTER_EVENT_NAMES.BROKER_DISCONNECTED,
   ])
-  assert.deepEqual(eventPublisher.events[6].data, {
-    broker: "binance",
-    ready: true,
-    status: "READY",
-    trigger: "startup-preflight-completed",
-  })
-  assert.equal(eventPublisher.events[7].data.stream, "market-price")
-  assert.equal(eventPublisher.events[7].data.market, "BTCUSDT")
+  assert.equal(
+    eventPublisher.events.some((event) => event.name === HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED),
+    false,
+    "A failed market-data startup must not publish a ready user-data gate.",
+  )
+  assert.equal(eventPublisher.events[6].data.stream, "market-price")
+  assert.equal(eventPublisher.events[6].data.market, "BTCUSDT")
 })
 
 

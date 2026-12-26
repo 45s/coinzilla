@@ -1,9 +1,13 @@
 import { SystemCustomError } from "@coinzilla/utils"
-import { assertBrokerPort, BROKER_PORT_METHODS } from "../ports/broker.port.js"
+import {
+  assertBrokerPort,
+  BROKER_PORT_METHODS,
+  BROKER_PORT_OPTIONAL_METHODS,
+} from "../ports/broker.port.js"
 
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 
-export class ProviderRegistryError extends SystemCustomError {
+class ProviderRegistryError extends SystemCustomError {
   constructor(...args) {
     const [message, options = {}] = args
     super(message, options)
@@ -146,7 +150,13 @@ function createBrokerPortProxy({
   accountId,
   environment,
 }) {
-  const proxy = Object.fromEntries(BROKER_PORT_METHODS.map((method) => {
+  const methods = [
+    ...BROKER_PORT_METHODS,
+    ...BROKER_PORT_OPTIONAL_METHODS.filter((method) =>
+      typeof broker[method] === "function"
+    ),
+  ]
+  const proxy = Object.fromEntries(methods.map((method) => {
     if (method === "connect") {
       return [method, connect]
     }

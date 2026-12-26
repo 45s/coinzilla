@@ -1,0 +1,74 @@
+import { spawn } from 'node:child_process'
+import { createAppProcessSupervisor } from './lib/process/create-app-process-supervisor.js'
+
+const commands = {
+  server: ['--filter', '@coinzilla/harvester', 'dev'],
+  client: ['--filter', '@coinzilla/dashboard', 'start'],
+  'server:prod': ['--filter', '@coinzilla/harvester', 'start'],
+  'client:prod': ['--filter', '@coinzilla/dashboard', 'build'],
+}
+
+const [, , requested] = process.argv
+let selected
+
+if (requested === 'app') {
+  selected = ['server', 'client']
+} else if (requested === 'app:prod') {
+  selected = ['server:prod', 'client:prod']
+} else {
+  selected = [requested]
+}
+
+if (!selected.every((name) => Object.hasOwn(commands, name))) {
+  process.stderr.write('Usage: pnpm run server | client | app | app:prod\n')
+  process.exit(1)
+}
+
+const packageManager = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const children = new Map()
+const supervisor = createAppProcessSupervisor({
+  children,
+  onDiagnostic: (record) => {
+    try {
+      const diagnostic = {
+        timestamp: new Date().toISOString(),
+        level: 'debug',
+        ...record,
+      }
+      process.stderr.write(`${JSON.stringify(diagnostic)}\n`)
+    } catch {
+      // Root launcher diagnostics must not affect child supervision.
+    }
+  },
+})
+
+for (const name of selected) {
+  const child = spawn(packageManager, commands[name], {
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  })
+
+  children.set(name, child)
+  child.on('error', (error) => {
+    supervisor.stopChildren({ exitCode: 1 })
+    try {
+      process.stderr.write(`Unable to start ${name}: ${error.message}\n`)
+    } catch {
+      // A failed error-reporting stream must not prevent sibling cleanup.
+    }
+  })
+  child.on('exit', (...exitArguments) => {
+    const [code, signal] = exitArguments
+    children.delete(name)
+    supervisor.handleChildExit({
+      childName: name,
+      code,
+      signal,
+      stopOnSuccessfulExit: selected.length > 1 && name !== 'client:prod',
+    })
+  })
+}
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => supervisor.handleSignal(signal))
+}

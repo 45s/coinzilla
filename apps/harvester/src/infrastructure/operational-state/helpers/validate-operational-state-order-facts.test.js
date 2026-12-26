@@ -1,11 +1,30 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { OperationalStateIntegrityError } from "../operational-state-integrity-error.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   validateOrderCancellationIntentFact,
   validateOrderCancellationOutcomeFact,
-  validateOrderSubmissionIntentFact,
-  validateOrderSubmissionOutcomeFact,
+  validateOrderSubmissionIntentFact as validateOrderSubmissionIntentFactWithoutPolicy,
+  validateOrderSubmissionOutcomeFact as validateOrderSubmissionOutcomeFactWithoutPolicy,
 } from "./validate-operational-state-order-facts.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import {
+  LegacyPositionReducerTransitionError,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
+} from "../../../strategies/legacy-position-reducer/domain/transition-error.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const validateOrderSubmissionIntentFact = (options) =>
+  validateOrderSubmissionIntentFactWithoutPolicy({
+    ...options,
+    validateStrategySubmissionOwnership,
+  })
+const validateOrderSubmissionOutcomeFact = (options) =>
+  validateOrderSubmissionOutcomeFactWithoutPolicy({
+    ...options,
+    validateStrategySubmissionOwnership,
+  })
 
 const MARKET_ID = "binance:BTCUSDT"
 const COMMON_ORDER_FIELDS = {
@@ -20,6 +39,18 @@ const COMMON_ORDER_FIELDS = {
 
 function makeSubmissionIntent(overrides = {}) {
   const clientOrderId = "client-order-1"
+  const purpose = overrides.purpose ?? null
+  const ownership = purpose === null || overrides.strategyId !== undefined
+    ? {}
+    : {
+        strategyId: purpose === "RECOVERY_SELL"
+          ? StrategyId.LEGACY_POSITION_REDUCER
+          : StrategyId.COIN_GRABBER,
+        positionId: purpose === "RECOVERY_SELL"
+          ? "position:lpr:test"
+          : "position:cg:test",
+        ...(purpose === "RECOVERY_SELL" ? { cycleId: "cycle:lpr:test" } : {}),
+      }
   return {
     factType: "ORDER_SUBMISSION_INTENT",
     factId: `order-submission-intent:${clientOrderId}`,
@@ -28,7 +59,8 @@ function makeSubmissionIntent(overrides = {}) {
       ...COMMON_ORDER_FIELDS,
       price: "100",
       quantity: "2",
-      purpose: null,
+      purpose,
+      ...ownership,
       ...overrides,
     },
   }
@@ -36,6 +68,18 @@ function makeSubmissionIntent(overrides = {}) {
 
 function makeSubmissionOutcome(overrides = {}) {
   const clientOrderId = "client-order-1"
+  const purpose = overrides.purpose ?? null
+  const ownership = purpose === null || overrides.strategyId !== undefined
+    ? {}
+    : {
+        strategyId: purpose === "RECOVERY_SELL"
+          ? StrategyId.LEGACY_POSITION_REDUCER
+          : StrategyId.COIN_GRABBER,
+        positionId: purpose === "RECOVERY_SELL"
+          ? "position:lpr:test"
+          : "position:cg:test",
+        ...(purpose === "RECOVERY_SELL" ? { cycleId: "cycle:lpr:test" } : {}),
+      }
   return {
     factType: "ORDER_SUBMISSION_OUTCOME",
     factId: `order-submission-outcome:${clientOrderId}:${overrides.outcome ?? "REJECTED"}`,
@@ -45,7 +89,8 @@ function makeSubmissionOutcome(overrides = {}) {
       price: "100",
       quantity: "2",
       executedQuantity: "0",
-      purpose: null,
+      purpose,
+      ...ownership,
       outcome: "REJECTED",
       brokerOrderId: null,
       status: "PENDING",
@@ -125,7 +170,15 @@ test("rejects malformed order-submission intent identity, fields, classification
     ["unsupported order type", { type: "MARKET" }, /type must be LIMIT/],
     ["zero price", { price: "0" }, /price and quantity must be positive/],
     ["non-canonical quantity", { quantity: "01" }, /price and quantity must be positive/],
-    ["unsupported purpose", { purpose: "MANUAL" }, /purpose must be null or RECOVERY_SELL/],
+    [
+      "unsupported purpose",
+      {
+        purpose: "MANUAL",
+        strategyId: StrategyId.COIN_GRABBER,
+        positionId: "position:cg:test",
+      },
+      /purpose/,
+    ],
   ]
 
   for (const [description, changes, expectedError] of invalidCases) {
@@ -182,7 +235,15 @@ test("rejects order-submission outcomes with inconsistent identity, amounts, or 
     ["invalid type", { type: "MARKET" }, /type must be LIMIT/],
     ["invalid amount", { price: "0" }, /amounts must be canonical/],
     ["invalid outcome", { outcome: "SENT" }, /classification is unsupported/],
-    ["invalid purpose", { purpose: "MANUAL" }, /purpose must be null or RECOVERY_SELL/],
+    [
+      "invalid purpose",
+      {
+        purpose: "MANUAL",
+        strategyId: StrategyId.COIN_GRABBER,
+        positionId: "position:cg:test",
+      },
+      /purpose/,
+    ],
     ["unacknowledged order with broker identity", { brokerOrderId: "broker-order-1" }, /PENDING order without broker identity/],
     ["unacknowledged order with non-pending status", { status: "NEW" }, /PENDING order without broker identity/],
     ["unacknowledged order with execution", { executedQuantity: "0.1" }, /PENDING order without broker identity/],
@@ -360,4 +421,57 @@ test("leaves unrelated fact types to their owning validators", () => {
   assert.doesNotThrow(() => validateOrderSubmissionOutcomeFact(unrelated))
   assert.doesNotThrow(() => validateOrderCancellationIntentFact(unrelated))
   assert.doesNotThrow(() => validateOrderCancellationOutcomeFact(unrelated))
+})
+
+
+test("requires complete Position and cycle identity for a Legacy Position Reducer-owned durable SELL intent", () => {
+  let thrownError
+  assert.throws(
+    () => validateOrderSubmissionIntentFact(makeSubmissionIntent({
+      side: "SELL",
+      purpose: "RECOVERY_SELL",
+      strategyId: "RS_recoverySeller",
+    })),
+    (error) => {
+      thrownError = error
+      return error instanceof OperationalStateIntegrityError &&
+        error.code === "HARVESTER_OPERATIONAL_STATE_ORDER_OWNERSHIP_INVALID"
+    },
+    "An LPR-owned SELL intent must not become durable with only partial strategy ownership.",
+  )
+  assert.match(
+    thrownError.message,
+    /valid positionId/i,
+    "A partially owned RS SELL must identify its missing Position identity.",
+  )
+})
+
+test("preserves the original cause when durable Legacy Position Reducer ownership is invalid", () => {
+  let wrappedError
+  assert.throws(
+    () => validateOrderSubmissionIntentFact(makeSubmissionIntent({
+      side: "SELL",
+      purpose: "RECOVERY_BUY",
+      strategyId: "RS_recoverySeller",
+      positionId: "rs-position-1",
+      cycleId: "rs-cycle-1",
+    })),
+    (error) => {
+      wrappedError = error
+      return error instanceof OperationalStateIntegrityError &&
+        error.code === "HARVESTER_OPERATIONAL_STATE_ORDER_OWNERSHIP_INVALID"
+    },
+    "A mismatched LPR recovery purpose and order side must be rejected at the durable-fact boundary.",
+  )
+  assert.ok(
+    wrappedError.cause instanceof LegacyPositionReducerTransitionError &&
+      !(wrappedError.cause instanceof TypeError) &&
+      wrappedError.cause.code === LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_OWNERSHIP_INVALID,
+    "The durable-fact validator must preserve the original structured LPR ownership error as the wrapper cause.",
+  )
+  assert.match(
+    wrappedError.cause.message,
+    /purpose must match its canonical order side/i,
+    "The preserved cause must explain the precise Recovery Seller ownership mismatch.",
+  )
 })

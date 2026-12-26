@@ -1,4 +1,3 @@
-import path from "node:path"
 import { generateUUID, toResult } from "@coinzilla/utils"
 
 function validateInitializationOptions({
@@ -56,7 +55,7 @@ async function initializeStore({ createStore, directory, runtimeSessionId }) {
   if (result?.ok === true && result.data?.durable === true) {
     return toResult({
       data: Object.freeze({
-        directory: path.resolve(directory),
+        directory,
         runtimeSessionId,
         sequence: result.data.record.sequence,
         digest: result.data.record.digest,

@@ -1,3 +1,149 @@
+const CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES = Object.freeze([
+    {
+      event: {
+        name: "order.submitted",
+        data: {
+          strategyId: "CG_coinGrabber",
+          side: "BUY",
+          symbol: "LINKUSDT",
+          price: "7.898",
+          quantity: "2",
+        },
+      },
+      expected: "🟢 [CG] BUY LINK/USDT ORDER SUBMITTED @ 7.898 × 2",
+    },
+    {
+      event: {
+        name: "order.submitted",
+        data: {
+          ownership: {
+            strategyId: "legacy-position-reducer",
+          },
+          side: "BUY",
+          symbol: "ARBUSDT",
+          price: "0.1082",
+          quantity: "100",
+          brokerOrderId: "290705",
+        },
+      },
+      expected: "🟢 [LPR] BUY ARB/USDT ORDER SUBMITTED @ 0.1082 × 100\n#290705",
+    },
+    {
+      event: {
+        name: "fill.received",
+        data: {
+          strategyId: "legacy-position-reducer",
+          side: "BUY",
+          symbol: "ARBUSDT",
+          fill: {
+            price: "0.1079",
+            quantity: "100",
+          },
+        },
+      },
+      expected: "✔️ [LPR] FILL RECEIVED · ARB/USDT @ 0.1079 × 100",
+    },
+    {
+      event: {
+        name: "order.failed",
+        data: {
+          strategyId: "GC-aggressive",
+          side: "SELL",
+          symbol: "DOGEUSDT",
+          message: "rejected",
+        },
+      },
+      expected: "❌ [GC-A] SELL DOGE/USDT FAILED · rejected",
+    },
+    {
+      event: {
+        name: "bot.recovery_completed",
+        data: {
+          strategyId: "CG_coinGrabber",
+          message: "DOGEUSDT recovery completed; net profit 0.03134; retained quantity 2",
+        },
+      },
+      expected: "💰 [CG] BOT RECOVERY COMPLETED · DOGEUSDT recovery completed; net profit 0.03134; retained quantity 2",
+    },
+    {
+      event: {
+        name: "order.submitted",
+        data: {
+          side: "BUY",
+          symbol: "LINKUSDT",
+          price: "7.898",
+          quantity: "2",
+        },
+      },
+      expected: "🟢 [STRATEGY UNRESOLVED] BUY LINK/USDT ORDER SUBMITTED @ 7.898 × 2",
+    },
+  ])
+
+const ACTIVE_OPERATIONAL_NOTIFICATION_EXAMPLES = Object.freeze([
+    { event: { name: "bot.started",
+data: {} },
+expectedMessage: "🚀 BOT STARTED" },
+    { event: { name: "bot.stopped",
+data: {} },
+expectedMessage: "🔒 BOT STOPPED" },
+    { event: { name: "bot.startup_failed",
+data: { stage: "broker-connect",
+message: "connection refused" } },
+expectedMessage: "🛠️ BOT STARTUP FAILED · broker-connect · connection refused" },
+    { event: { name: "bot.pair_paused",
+data: { symbol: "LINKUSDT",
+reason: "stale price" } },
+expectedMessage: "⏸️ LINK/USDT PAUSED · stale price" },
+    { event: { name: "bot.user_data_ready",
+data: { broker: "binance" } },
+expectedMessage: "🔗 USER-DATA READY · BINANCE" },
+    { event: { name: "broker.disconnected",
+data: { broker: "binance",
+reason: "socket closed" } },
+expectedMessage: "💤 BINANCE DISCONNECTED · socket closed" },
+    { event: { name: "bot.recovery_completed",
+data: { message: "LINKUSDT recovery completed" } },
+expectedMessage: "💰 [STRATEGY UNRESOLVED] BOT RECOVERY COMPLETED · LINKUSDT recovery completed" },
+    { event: { name: "order.failed",
+data: { operation: "submission",
+side: "BUY",
+symbol: "LINKUSDT",
+message: "rejected" } },
+expectedMessage: "❌ [STRATEGY UNRESOLVED] BUY LINK/USDT FAILED · rejected" },
+    { event: { name: "order.failed",
+data: { operation: "submission",
+side: "SELL",
+symbol: "LINKUSDT",
+message: "rejected" } },
+expectedMessage: "❌ [STRATEGY UNRESOLVED] SELL LINK/USDT FAILED · rejected" },
+    { event: { name: "order.failed",
+data: { operation: "cancellation",
+side: "BUY",
+symbol: "LINKUSDT",
+message: "cancel rejected" } },
+expectedMessage: "🚫 [STRATEGY UNRESOLVED] BUY LINK/USDT FAILED · cancel rejected" },
+    { event: { name: "order.failed",
+data: { operation: "cancellation",
+side: "SELL",
+symbol: "LINKUSDT",
+message: "cancel rejected" } },
+expectedMessage: "⛔ [STRATEGY UNRESOLVED] SELL LINK/USDT FAILED · cancel rejected" },
+    { event: { name: "fill.received",
+data: { symbol: "LINKUSDT",
+side: "BUY",
+fill: { price: "14.25",
+quantity: "2",
+tradeId: "buy-fill" } } },
+expectedMessage: "✔️ [STRATEGY UNRESOLVED] FILL RECEIVED · LINK/USDT @ 14.25 × 2\n#buy-fill" },
+    { event: { name: "fill.received",
+data: { symbol: "LINKUSDT",
+side: "SELL",
+fill: { price: "14.5",
+quantity: "1",
+tradeId: "sell-fill" } } },
+expectedMessage: "💸 [STRATEGY UNRESOLVED] FILL RECEIVED · LINK/USDT @ 14.5 × 1\n#sell-fill" },
+  ])
+
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
@@ -18,7 +164,7 @@ test("formats filled orders as compact profit notifications", () => {
         event: { apiKey: "must-not-leak" },
       },
     }),
-    "✅ BUY BTC/USDT ORDER FILLED @ 65000 × 0.1\n#42",
+    "✅ [STRATEGY UNRESOLVED] BUY BTC/USDT ORDER FILLED @ 65000 × 0.1\n#42",
   )
   assert.equal(
     formatHarvesterTelegramNotification({
@@ -29,7 +175,7 @@ price: "65000",
 quantity: "0.1",
 orderId: 43 },
     }),
-    "💰 SELL BTC/USDT ORDER FILLED @ 65000 × 0.1\n#43",
+    "💰 [STRATEGY UNRESOLVED] SELL BTC/USDT ORDER FILLED @ 65000 × 0.1\n#43",
   )
 })
 
@@ -42,7 +188,7 @@ fill: { price: 2,
 quantity: 3,
 tradeId: 4 } },
     }),
-    "💰 FILL RECEIVED · ETH/USDT @ 2 × 3\n#4",
+    "💰 [STRATEGY UNRESOLVED] FILL RECEIVED · ETH/USDT @ 2 × 3\n#4",
     "A fill without a recognized side must retain the existing money-bag fallback icon.",
   )
   assert.equal(
@@ -54,7 +200,7 @@ fill: { price: "10.2",
 quantity: "2",
 tradeId: "buy-fill" } },
     }),
-    "✔️ FILL RECEIVED · LINK/FDUSD @ 10.2 × 2\n#buy-fill",
+    "✔️ [STRATEGY UNRESOLVED] FILL RECEIVED · LINK/FDUSD @ 10.2 × 2\n#buy-fill",
     "A BUY fill must render the exact check-mark icon selected by the user.",
   )
   assert.equal(
@@ -66,11 +212,11 @@ fill: { price: "10.3",
 quantity: "1.99",
 tradeId: "sell-fill" } },
     }),
-    "💸 FILL RECEIVED · LINK/FDUSD @ 10.3 × 1.99\n#sell-fill",
+    "💸 [STRATEGY UNRESOLVED] FILL RECEIVED · LINK/FDUSD @ 10.3 × 1.99\n#sell-fill",
     "A SELL fill must render the exact money-with-wings icon selected by the user.",
   )
   assert.match(formatHarvesterTelegramNotification({ name: "fill.received",
-data: {} }), /💰 FILL RECEIVED/, "A fill without a side must keep the established fallback icon.")
+data: {} }), /💰 \[STRATEGY UNRESOLVED\] FILL RECEIVED/, "A fill without a side must keep the established fallback icon.")
   assert.match(
     formatHarvesterTelegramNotification({ name: "fill.received",
 data: { fill: { id: "fill-id" } } }),
@@ -92,17 +238,17 @@ data: { side: "BUY",
 symbol: "LINKUSDT",
 price: "14.25",
 quantity: "2",
-orderId: "42" } }, "🟢 BUY LINK/USDT ORDER SUBMITTED @ 14.25 × 2\n#42"],
+orderId: "42" } }, "🟢 [STRATEGY UNRESOLVED] BUY LINK/USDT ORDER SUBMITTED @ 14.25 × 2\n#42"],
     [{ name: "order.submitted",
 data: { side: "SELL",
 symbol: "LINKFDUSD",
 price: "14.5",
-quantity: "1" } }, "🔴 SELL LINK/FDUSD ORDER SUBMITTED @ 14.5 × 1"],
+quantity: "1" } }, "🔴 [STRATEGY UNRESOLVED] SELL LINK/FDUSD ORDER SUBMITTED @ 14.5 × 1"],
     [{ name: "order.cancelled",
 data: { side: "BUY",
 symbol: "LINKFDUSD",
 executedQuantity: "0",
-orderId: "43" } }, "✖️ BUY LINK/FDUSD ORDER CANCELLED · Filled 0\n#43"],
+orderId: "43" } }, "✖️ [STRATEGY UNRESOLVED] BUY LINK/FDUSD ORDER CANCELLED · Filled 0\n#43"],
     [{ name: "broker.connected",
 data: { broker: "binance",
 tradingMode: "testnet" } }, "🟩 BROKER CONNECTED · BINANCE · TESTNET"],
@@ -118,7 +264,7 @@ data: {} }, "🔒 BOT STOPPED"],
     [{ name: "order.failed",
 data: { side: "BUY",
 symbol: "LINKUSDT",
-message: "insufficient balance" } }, "❌ BUY LINK/USDT FAILED · insufficient balance"],
+message: "insufficient balance" } }, "❌ [STRATEGY UNRESOLVED] BUY LINK/USDT FAILED · insufficient balance"],
     [{ name: "bot.pair_paused",
 data: { symbol: "LINKUSDT",
 reason: "stale price" } }, "⏸️ LINK/USDT PAUSED · stale price"],
@@ -131,8 +277,8 @@ reason: "stale price" } }, "⏸️ LINK/USDT PAUSED · stale price"],
 
 test("formats critical lifecycle and recovery events", () => {
   const examples = [
-    ["bot.recovery_failed", { message: "reconciliation failed" }, /🚨 BOT RECOVERY FAILED · reconciliation failed/],
-    ["bot.recovery_completed", { summary: "synced" }, /💰 BOT RECOVERY COMPLETED · synced/],
+    ["bot.recovery_failed", { message: "reconciliation failed" }, /🚨 \[STRATEGY UNRESOLVED\] BOT RECOVERY FAILED · reconciliation failed/],
+    ["bot.recovery_completed", { summary: "synced" }, /💰 \[STRATEGY UNRESOLVED\] BOT RECOVERY COMPLETED · synced/],
     ["bot.startup_failed", { stage: "broker-connect",
 message: "connection refused" }, /🛠️ BOT STARTUP FAILED · broker-connect · connection refused/],
     ["account.safety_alert", { symbol: "ZROFDUSD",
@@ -211,70 +357,7 @@ status: "READY" },
 
 
 test("formats active operational Telegram notification icons exactly", () => {
-  const examples = [
-    { event: { name: "bot.started",
-data: {} },
-expectedMessage: "🚀 BOT STARTED" },
-    { event: { name: "bot.stopped",
-data: {} },
-expectedMessage: "🔒 BOT STOPPED" },
-    { event: { name: "bot.startup_failed",
-data: { stage: "broker-connect",
-message: "connection refused" } },
-expectedMessage: "🛠️ BOT STARTUP FAILED · broker-connect · connection refused" },
-    { event: { name: "bot.pair_paused",
-data: { symbol: "LINKUSDT",
-reason: "stale price" } },
-expectedMessage: "⏸️ LINK/USDT PAUSED · stale price" },
-    { event: { name: "bot.user_data_ready",
-data: { broker: "binance" } },
-expectedMessage: "🔗 USER-DATA READY · BINANCE" },
-    { event: { name: "broker.disconnected",
-data: { broker: "binance",
-reason: "socket closed" } },
-expectedMessage: "💤 BINANCE DISCONNECTED · socket closed" },
-    { event: { name: "bot.recovery_completed",
-data: { message: "LINKUSDT recovery completed" } },
-expectedMessage: "💰 BOT RECOVERY COMPLETED · LINKUSDT recovery completed" },
-    { event: { name: "order.failed",
-data: { operation: "submission",
-side: "BUY",
-symbol: "LINKUSDT",
-message: "rejected" } },
-expectedMessage: "❌ BUY LINK/USDT FAILED · rejected" },
-    { event: { name: "order.failed",
-data: { operation: "submission",
-side: "SELL",
-symbol: "LINKUSDT",
-message: "rejected" } },
-expectedMessage: "❌ SELL LINK/USDT FAILED · rejected" },
-    { event: { name: "order.failed",
-data: { operation: "cancellation",
-side: "BUY",
-symbol: "LINKUSDT",
-message: "cancel rejected" } },
-expectedMessage: "🚫 BUY LINK/USDT FAILED · cancel rejected" },
-    { event: { name: "order.failed",
-data: { operation: "cancellation",
-side: "SELL",
-symbol: "LINKUSDT",
-message: "cancel rejected" } },
-expectedMessage: "⛔ SELL LINK/USDT FAILED · cancel rejected" },
-    { event: { name: "fill.received",
-data: { symbol: "LINKUSDT",
-side: "BUY",
-fill: { price: "14.25",
-quantity: "2",
-tradeId: "buy-fill" } } },
-expectedMessage: "✔️ FILL RECEIVED · LINK/USDT @ 14.25 × 2\n#buy-fill" },
-    { event: { name: "fill.received",
-data: { symbol: "LINKUSDT",
-side: "SELL",
-fill: { price: "14.5",
-quantity: "1",
-tradeId: "sell-fill" } } },
-expectedMessage: "💸 FILL RECEIVED · LINK/USDT @ 14.5 × 1\n#sell-fill" },
-  ]
+  const examples = ACTIVE_OPERATIONAL_NOTIFICATION_EXAMPLES
 
   for (const { event, expectedMessage } of examples) {
     assert.equal(
@@ -331,10 +414,10 @@ test("keeps the existing icons for five notifications left undecided", () => {
     { event: { name: "account.safety_alert",
 data: { category: "recovery-cycle-blocked",
 message: "blocked" } },
-expectedMessage: "🚨 ACCOUNT SAFETY · N/A · recovery-cycle-blocked · blocked" },
+expectedMessage: "🚨 [STRATEGY UNRESOLVED] ACCOUNT SAFETY · N/A · recovery-cycle-blocked · blocked" },
     { event: { name: "bot.recovery_failed",
 data: { message: "accounting failed" } },
-expectedMessage: "🚨 BOT RECOVERY FAILED · accounting failed" },
+expectedMessage: "🚨 [STRATEGY UNRESOLVED] BOT RECOVERY FAILED · accounting failed" },
     { event: { name: "account.safety_alert",
 data: { category: "unowned-order",
 message: "unowned" } },
@@ -357,3 +440,16 @@ expectedMessage: "🚨 ACCOUNT SAFETY · N/A · account-open-orders-blocked · a
     )
   }
 })
+
+test("places the canonical strategy label immediately after each trading notification icon", () => {
+  const examples = CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES
+
+  for (const { event, expected } of examples) {
+    assert.equal(
+      formatHarvesterTelegramNotification(event),
+      expected,
+      `The ${event.name} notification must show the canonical originating strategy immediately after its icon.`,
+    )
+  }
+})
+

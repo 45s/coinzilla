@@ -635,14 +635,14 @@ actions: [],
 })
 
 
-test("rejects a SELL that exceeds shared inventory after combined CG and RS reservations", () => {
+test("rejects a SELL that exceeds shared inventory after combined CG and LPR reservations", () => {
   const coinGrabberReservedBase = "4"
-  const recoverySellerReservedBase = "5"
+  const legacyPositionReducerReservedBase = "5"
   const sharedReservedBase = "9"
   assert.equal(
     addDecimal({
       left: coinGrabberReservedBase,
-      right: recoverySellerReservedBase,
+      right: legacyPositionReducerReservedBase,
     }),
     sharedReservedBase,
     "The account-level commitment must be the sum of both strategy-owned SELL reservations.",
@@ -667,8 +667,8 @@ test("rejects a SELL that exceeds shared inventory after combined CG and RS rese
     investmentLimit: "1000",
   })
 
-  assert.equal(result.ok, false, "The shared order allocator must reject a new SELL that would overcommit inventory reserved by CG and RS together.")
-  assert.match(result.errors[0].message, /active inventory after commitments/, "The rejection must be caused by combined CG/RS reservations against shared active inventory.")
+  assert.equal(result.ok, false, "The shared order allocator must reject a new SELL that would overcommit inventory reserved by CG and LPR together.")
+  assert.match(result.errors[0].message, /active inventory after commitments/, "The rejection must be caused by combined CG/LPR reservations against shared active inventory.")
 })
 
 
@@ -799,4 +799,74 @@ test("rejects a mixed SELL when verified free Spot custody is smaller than track
 
   assert.equal(result.ok, false, "Configured or tracked legacy quantity cannot override insufficient exchange-reported free Spot base.")
   assert.match(result.errors[0].message, /available free base balance after commitments/)
+})
+
+
+test("RS-008-018-C: aggregates CG and LPR quote reservations before authorizing another BUY", () => {
+  const coinGrabberQuoteCommitment = "60"
+  const legacyPositionReducerQuoteCommitment = "50"
+  const result = allocateOrderCommitments({
+    actions: [{
+      side: "BUY",
+      price: "10",
+      quantity: "5",
+    }],
+    quoteFreeBalance: "100",
+    baseFreeBalance: "0",
+    quoteCashFlow: "0",
+    activeBaseQuantity: "0",
+    portfolioBaseBalance: "0",
+    outstandingRecoveryAmount: "0",
+    committedQuote: "0",
+    committedQuoteBalance: addDecimal({
+      left: coinGrabberQuoteCommitment,
+      right: legacyPositionReducerQuoteCommitment,
+    }),
+    committedBase: "0",
+    committedBaseBalance: "0",
+    investmentLimit: "1000",
+  })
+
+  assert.equal(result.ok, true,
+    "Aggregate quote reservations must be a valid allocation input.")
+  assert.deepEqual(result.data.executableActions, [],
+    "The allocator must not authorize a BUY beyond shared free quote.")
+  assert.deepEqual(result.data.deferredActions, [{
+    action: {
+      side: "BUY",
+      price: "10",
+      quantity: "5",
+    },
+    reason: "INSUFFICIENT_QUOTE_BALANCE",
+  }], "The BUY must be deferred after summing CG and LPR quote commitments.")
+})
+
+test("RS-008-018-D: rejects aggregate CG and LPR SELL commitments that oversell shared base inventory", () => {
+  const coinGrabberBaseCommitment = "4"
+  const legacyPositionReducerBaseCommitment = "5"
+  const totalCommittedBase = addDecimal({
+    left: coinGrabberBaseCommitment,
+    right: legacyPositionReducerBaseCommitment,
+  })
+  const result = allocateOrderCommitments({
+    actions: [{
+      side: "SELL",
+      quantity: "2",
+    }],
+    quoteFreeBalance: "100",
+    baseFreeBalance: "10",
+    quoteCashFlow: "0",
+    activeBaseQuantity: "10",
+    portfolioBaseBalance: "10",
+    outstandingRecoveryAmount: "0",
+    committedQuote: "0",
+    committedBase: totalCommittedBase,
+    committedBaseBalance: totalCommittedBase,
+    investmentLimit: "1000",
+  })
+
+  assert.equal(result.ok, false,
+    "Aggregate CG and LPR SELL reservations must prevent overselling shared base.")
+  assert.match(result.errors[0].message, /active inventory after commitments/,
+    "The rejection must identify the shared active-inventory commitment boundary.")
 })

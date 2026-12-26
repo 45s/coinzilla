@@ -61,6 +61,7 @@ const createFixture = ({
   getPrices,
   marketDataProviderIdentities,
   marketDataEnvironment,
+  executionRoutes = [],
   logger = {},
   onMarketPriceError = () => {},
   processMarketPrice,
@@ -97,6 +98,7 @@ const createFixture = ({
     marketPriceIntake,
     marketDataProviderIdentities,
     marketDataEnvironment,
+    executionRoutes,
   })
   return { result,
     calls,
@@ -138,6 +140,8 @@ test("preserves configured market-data source identity on live price events", as
     timestamp: 10_000,
     ...sourceIdentity,
   })
+  assert.equal(fixture.marketPriceIntake.get("BTCUSDT").hasFreshWebSocketPrice, true)
+  assert.equal(fixture.marketPriceIntake.get("BTCUSDT").initialPriceSeeded, false)
 })
 
 test("preserves configured market-data source identity on initial price snapshots", async () => {
@@ -164,6 +168,8 @@ test("preserves configured market-data source identity on initial price snapshot
     timestamp: 10_000,
     ...sourceIdentity,
   })
+  assert.equal(fixture.marketPriceIntake.get("BTCUSDT").initialPriceSeeded, true)
+  assert.equal(fixture.marketPriceIntake.get("BTCUSDT").hasFreshWebSocketPrice, false)
 })
 
 test("establishes all enabled book/price streams before WebSocket API ticker.price seeding", async () => {
@@ -229,6 +235,47 @@ test("tracks accepted book-ticker work in the per-market shutdown intake state",
   assert.equal(result.ok, true, "The tracked book task must preserve the original processing result.")
 })
 
+test("does not mark a skipped stale book ticker as fresh", async () => {
+  const fixture = createFixture({
+    tradingEnabled: true,
+    processMarketBook: async () => ({
+      ok: true,
+      data: {
+        skipped: true,
+        reason: "STALE_MARKET_BOOK",
+      },
+    }),
+    subscribeForBookTicker: async ({ symbol, onBookTicker }) => {
+      await onBookTicker({
+        symbol,
+        bidPrice: "64999",
+        bidQuantity: "1",
+        askPrice: "65001",
+        askQuantity: "1",
+        timestamp: 10_000,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "book",
+        },
+      }
+    },
+  })
+
+  await fixture.result
+  const intake = fixture.marketPriceIntake.get("BTCUSDT")
+  const processed = await intake.latestWebSocketBookTask
+
+  assert.equal(processed.data.reason, "STALE_MARKET_BOOK")
+  assert.equal(
+    intake.hasFreshWebSocketBook,
+    false,
+    "A skipped book must not satisfy the first-fresh-book readiness gate.",
+  )
+})
+
 test("skips WebSocket API ticker.price seeding when a fresh stream price arrives during subscription setup", async () => {
   const fixture = createFixture({
     tradingEnabled: true,
@@ -246,6 +293,42 @@ stream: "price" } }
 
   assert.equal(fixture.calls.includes("ticker-price-request:BTCUSDT"), false, "A fresh first WebSocket Streams price must avoid a redundant ticker.price request.")
   assert.equal(fixture.calls.includes("process-price:BTCUSDT"), true, "The fresh WebSocket price must be processed.")
+})
+
+
+test("distinguishes subscription acknowledgements from accepted first price and book events", async () => {
+  const fixture = createFixture({
+    tradingEnabled: true,
+    subscribeForPrices: async ({ symbol, onPrice }) => {
+      await onPrice({ symbol,
+price: "65000",
+timestamp: 10_000 })
+      return { ok: true,
+data: { unsubscribe: async () => {},
+stream: "price" } }
+    },
+    subscribeForBookTicker: async ({ symbol, onBookTicker }) => {
+      await onBookTicker({
+        symbol,
+        bidPrice: "64999",
+        bidQuantity: "1",
+        askPrice: "65001",
+        askQuantity: "1",
+        timestamp: 10_000,
+      })
+      return { ok: true,
+data: { unsubscribe: async () => {},
+stream: "book" } }
+    },
+  })
+  await fixture.result
+  const intake = fixture.marketPriceIntake.get("BTCUSDT")
+
+  assert.equal(intake.marketPriceSubscriptionReady, true, "The price subscription acknowledgement must be tracked.")
+  assert.equal(intake.hasFreshWebSocketPrice, true, "Only an accepted valid price event may satisfy first-price evidence.")
+  assert.equal(intake.bookSubscriptionReady, true, "The book subscription acknowledgement must be tracked.")
+  assert.equal(intake.hasFreshWebSocketBook, true, "Only an accepted book event may satisfy first-book evidence.")
+  assert.equal(intake.initialPriceSeeded, false, "A live first price must not be mislabeled as an initial REST/WebSocket API seed.")
 })
 
 
@@ -354,11 +437,11 @@ stream: "price" } }
   await fixture.result
 
   assert.deepEqual(warnings, [{
-    message: "Binance rejected a post-only LIMIT_MAKER order",
+    message: "Broker rejected a post-only LIMIT_MAKER order",
     symbol: "BTCUSDT",
     orderType: "LIMIT_MAKER",
-    reason: "WOULD_IMMEDIATELY_MATCH",
-    brokerMessage: "Order would immediately match and take.",
+    reasonCode: "POST_ONLY_WOULD_TAKE",
+    reason: "The post-only order would immediately match and take liquidity, so the broker rejected it.",
   }])
   assert.equal(errors.length, 0, "Expected post-only rejection must not reach the generic ERROR handler.")
 })
@@ -390,4 +473,260 @@ stream: "price" } }
   assert.equal(warnings.length, 0, "An unrelated broker failure must not be downgraded to a warning.")
   assert.equal(errors.length, 1, "An unrelated broker failure must continue through the generic error handler.")
   assert.equal(errors[0].errors[0], failure)
+})
+
+const createLprStrategyHealthFixture = ({ outcome, reasonCode, infoLogs }) => createFixture({
+  pairs: {
+    ADAUSDT: {
+      enabled: true,
+      orderQuantity: "1",
+    },
+  },
+  executionRoutes: [{
+    symbol: "ADAUSDT",
+    strategyId: "legacy-position-reducer",
+  }],
+  logger: {
+    info: (event) => infoLogs.push(event),
+  },
+  subscribeForPrices: async ({ onPrice }) => {
+    await onPrice({
+      symbol: "ADAUSDT",
+      price: "0.131",
+      timestamp: 10_000,
+    })
+    return {
+      ok: true,
+      data: {
+        unsubscribe: async () => {},
+        stream: "price",
+      },
+    }
+  },
+  processMarketPrice: async () => ({
+    ok: true,
+    data: {
+      legacyPositionReducer: {
+        decision: {
+          outcome,
+          reasonCode,
+        },
+      },
+    },
+  }),
+})
+
+test("records per-strategy market evaluation state and logs no-action transitions", async () => {
+  const infoLogs = []
+  const fixture = createFixture({
+    executionRoutes: [{
+      symbol: "BTCUSDT",
+      strategyId: "legacy-position-reducer",
+    }],
+    logger: {
+      info: (event) => infoLogs.push(event),
+    },
+    subscribeForPrices: async ({ onPrice }) => {
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65000",
+        timestamp: 10_000,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+    processMarketPrice: async () => ({
+      ok: true,
+      data: {
+        legacyPositionReducer: {
+          decision: {
+            outcome: "NO_ACTION",
+            reasonCode: "NO_REDUCIBLE_POSITION",
+          },
+        },
+      },
+    }),
+  })
+
+  await fixture.result
+
+  const health = fixture.marketPriceIntake.get("BTCUSDT").strategyHealth["legacy-position-reducer"]
+  assert.equal(health.eventDelivery.receivedCount, 1)
+  assert.equal(health.evaluation.count, 1)
+  assert.equal(health.decision.status, "IDLE")
+  assert.equal(health.decision.action, "NO_ACTION")
+  assert.equal(health.decision.reasonCode, "NO_REDUCIBLE_POSITION")
+  assert.equal(infoLogs[0].strategyId, "legacy-position-reducer")
+  assert.equal(infoLogs[0].status, "IDLE")
+})
+
+
+
+test("records LPR WAIT decisions as WAITING rather than evaluated idle", async () => {
+  const infoLogs = []
+  const fixture = createLprStrategyHealthFixture({
+    outcome: "WAIT",
+    reasonCode: "RECONCILIATION_INCOMPLETE",
+    infoLogs,
+  })
+  await fixture.result
+  const health = fixture.marketPriceIntake.get("ADAUSDT").strategyHealth["legacy-position-reducer"]
+
+  assert.equal(health.eventDelivery.status, "RECEIVED")
+  assert.equal(health.evaluation.status, "COMPLETED")
+  assert.equal(health.decision.status, "WAITING")
+  assert.equal(health.decision.action, "NO_ACTION")
+  assert.equal(health.decision.reasonCode, "RECONCILIATION_INCOMPLETE")
+  assert.equal(infoLogs[0].status, "WAITING")
+  assert.equal(infoLogs[0].reasonCode, "RECONCILIATION_INCOMPLETE")
+})
+
+test("records domain BLOCK decisions as BLOCKED in strategy health", async () => {
+  const infoLogs = []
+  const fixture = createLprStrategyHealthFixture({
+    outcome: "BLOCK",
+    reasonCode: "EXTERNAL_ORDERS_POLICY_BLOCK",
+    infoLogs,
+  })
+  await fixture.result
+  const health = fixture.marketPriceIntake.get("ADAUSDT").strategyHealth["legacy-position-reducer"]
+
+  assert.equal(health.evaluation.status, "COMPLETED")
+  assert.equal(health.decision.status, "BLOCKED")
+  assert.equal(health.decision.action, "NO_ACTION")
+  assert.equal(health.decision.reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+  assert.equal(infoLogs[0].status, "BLOCKED")
+  assert.equal(infoLogs[0].reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+})
+
+
+async function assertStrategyDecisionReason({ scenario }) {
+  const infoLogs = []
+  const fixture = createFixture({
+    executionRoutes: [{
+      symbol: "BTCUSDT",
+      strategyId: scenario.strategyId,
+    }],
+    logger: {
+      info: (event) => infoLogs.push(event),
+    },
+    subscribeForPrices: async ({ onPrice }) => {
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65000",
+        timestamp: 10_000,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+    processMarketPrice: async () => ({
+      ok: true,
+      data: scenario.result(scenario.decision),
+    }),
+  })
+  await fixture.result
+  const health = fixture.marketPriceIntake.get("BTCUSDT").strategyHealth[scenario.strategyId]
+  const expectedReason = scenario.decision.explanation ?? scenario.decision.reason
+  assert.equal(health.decision.reason, expectedReason)
+  assert.equal(infoLogs[0].reason, expectedReason)
+  assert.equal(health.decision.reasonCode, scenario.decision.reasonCode)
+}
+
+test("publishes a human-readable REASON for every executable strategy decision", async () => {
+  const cases = [
+    {
+      strategyId: "coin-grabber",
+      decision: {
+        action: "NO_ACTION",
+        reasonCode: "NO_EXECUTABLE_INTENT",
+        reason: "No BUY or SELL intent is eligible at the current market state.",
+      },
+      result: (decision) => ({ decision }),
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      decision: {
+        outcome: "NO_ACTION",
+        reasonCode: "NO_REDUCIBLE_POSITION",
+        explanation: "No recovery inventory is eligible for a SELL.",
+      },
+      result: (decision) => ({ legacyPositionReducer: { decision } }),
+    },
+    {
+      strategyId: "coin-grabber-aggressive",
+      decision: {
+        action: "NO_ACTION",
+        reasonCode: "AGGRESSIVE_GRID_STATE_REQUIRED",
+        reason: "No order is eligible because the grid anchor and reservation state are unavailable.",
+      },
+      result: (decision) => ({ decision }),
+    },
+  ]
+  for (const scenario of cases) {
+    await assertStrategyDecisionReason({ scenario })
+  }
+})
+
+
+test("logs strategy reason changes even when status and reasonCode remain stable", async () => {
+  const infoLogs = []
+  let evaluationCount = 0
+  const fixture = createFixture({
+    executionRoutes: [{
+      symbol: "BTCUSDT",
+      strategyId: "coin-grabber",
+    }],
+    logger: {
+      info: (event) => infoLogs.push(event),
+    },
+    subscribeForPrices: async ({ onPrice }) => {
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65000",
+        timestamp: 10_000,
+      })
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65001",
+        timestamp: 10_001,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+    processMarketPrice: async () => {
+      evaluationCount += 1
+      return {
+        ok: true,
+        data: {
+          decision: {
+            action: "NO_ACTION",
+            reasonCode: "NO_EXECUTABLE_INTENT",
+            reason: evaluationCount === 1
+              ? "No eligible BUY level exists."
+              : "No eligible SELL inventory exists.",
+          },
+        },
+      }
+    },
+  })
+  await fixture.result
+  const transitions = infoLogs.filter((record) =>
+    record.message === "Harvester strategy market status changed")
+  assert.equal(transitions.length, 2)
+  assert.equal(transitions[1].reason, "No eligible SELL inventory exists.")
 })

@@ -4,57 +4,6 @@ import { validateCancellationEligibility } from "../../domain/orders/validate-ca
 import { assertBrokerPort } from "../../application/ports/broker.port.js"
 import { createBinanceMarketMetadata } from "./binance-market-metadata.js"
 
-function normalizePostOnlyError({
-    error,
-    order,
-  }) {
-  const isPostOnlyRejection = order?.type === "LIMIT_MAKER" &&
-    error?.code === -2010 &&
-    error.message === "Order would immediately match and take."
-  if (!isPostOnlyRejection) {
-    return undefined
-  }
-  const normalizedError = new Error(error.message, { cause: error })
-  normalizedError.code = "POST_ONLY_WOULD_TAKE"
-  return normalizedError
-}
-
-function normalizeExchangeFilterError({
-      error,
-    }) {
-  const isFilterRejection = error?.code === -1013 &&
-    typeof error.message === "string" &&
-    error.message.startsWith("Filter failure:")
-  if (!isFilterRejection) {
-    return undefined
-  }
-  const normalizedError = new Error(error.message, { cause: error })
-  normalizedError.code = "DEFINITE_EXCHANGE_FILTER_REJECTED"
-  return normalizedError
-}
-
-function normalizePlaceOrderResult({ result, order } = {}) {
-  if (result?.ok !== false || !Array.isArray(result.errors) || result.errors.length !== 1) {
-    return result
-  }
-  const [error] = result.errors
-  if (error?.outcomeUnknown === true) {
-    return result
-  }
-  const normalizedError = normalizePostOnlyError({
-    error,
-    order,
-  }) ??
-    normalizeExchangeFilterError({ error })
-  if (!normalizedError) {
-    return result
-  }
-  return {
-    ...result,
-    errors: [normalizedError],
-  }
-}
-
 const createBroker = ({ config, logger }) => new BinanceWebSocketBroker({
   apiKey: config.apiKey,
   apiSecret: config.apiSecret,
@@ -188,20 +137,18 @@ function createCancelOrderHandler({ client }) {
   }
 }
 
+function createPlaceOrderHandler({ client } = {}) {
+  return async ({ order }) => typeof client.createCanonicalOrder === "function"
+    ? client.createCanonicalOrder(order)
+    : client.createOrder(order)
+}
+
 function createBrokerPort({ client, capabilities }) {
   const broker = {
     capabilities,
     connect: () => client.connect(),
     disconnect: () => client.disconnect(),
-    placeOrder: async ({ order }) => {
-      const result = typeof client.createCanonicalOrder === "function"
-        ? await client.createCanonicalOrder(order)
-        : await client.createOrder(order)
-      return normalizePlaceOrderResult({
-        result,
-        order,
-      })
-    },
+    placeOrder: createPlaceOrderHandler({ client }),
     cancelOrder: createCancelOrderHandler({ client }),
     getOpenOrders: (options = {}) => client.getOpenOrders(options),
     getFills: (input) => client.getFills(input),
@@ -231,10 +178,17 @@ function createBrokerPort({ client, capabilities }) {
       symbol,
       onBookTicker,
     }),
-    subscribeForUserData: ({ onEvent, onStatus }) => client.subscribeForUserData({
+    subscribeForUserData: ({ onEvent, onObservation, onStatus }) => client.subscribeForUserData({
       onEvent,
+      onObservation,
       onStatus,
     }),
+  }
+  if (typeof client.getOrderPriceBounds === "function") {
+    broker.getOrderPriceBounds = ({ symbol, side }) => client.getOrderPriceBounds({
+      symbol,
+      side,
+    })
   }
   return Object.freeze(broker)
 }

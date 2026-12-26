@@ -1,4 +1,4 @@
-import { StrategyId } from "../strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
@@ -238,7 +238,7 @@ tradeId: "rs-btc-buy",
 quantity: "3",
 quoteQuantity: "60" }),
     positionId: "position:rs:btcusdt",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   const result = calculateAccountSnapshotBaselines({ portfolio,

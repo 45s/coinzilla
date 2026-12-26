@@ -2,7 +2,9 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
+import { appConfig as defaultAppConfig } from "../../../config/index.js"
 import { resolveHarvesterOptions } from "./resolve-harvester-options.js"
+import { HarvesterAppConfigValidationError } from "../../domain/configuration/config-validation-error.js"
 
 const test = (...args) => nodeTest(`[resolve-harvester-options.test.js] ${args[0]}`, ...args.slice(1))
 
@@ -40,11 +42,269 @@ const createFixture = ({ cfg = config(), env = {} } = {}) => {
   }
 }
 
+function legacyPositionReducerPair(overrides = {}) {
+  return {
+    enabled: true,
+    tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
+    enableVolatilityProtection: false,
+    externalOrdersPolicy: "BLOCK",
+    investment: 100,
+    orderQuantity: 5,
+    minProfit: 1,
+    priceStepPercent: 1,
+    makerPercent: 0,
+    takerPercent: 0.1,
+    pricePrecision: 4,
+    quantityPrecision: 4,
+    legacyPosition: {
+      invested: 50,
+      quantity: 10,
+    },
+    sellQuantity: 5,
+    ...overrides,
+  }
+}
+
+test("selects CG and LPR markets independently while preserving strategy-owned pair maps", async () => {
+
+
+  const cfg = {
+    ...config({ enabledSymbols: ["BTCUSDT"] }),
+    strategies: {
+      ...config({ enabledSymbols: ["BTCUSDT"] }).strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          ETHUSDT: legacyPositionReducerPair(),
+        },
+      },
+    },
+  }
+  const executionRoutes = [
+    {
+      strategyId: "CG_coinGrabber",
+      symbol: "BTCUSDT",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "ETHUSDT",
+    },
+  ]
+  const executionSymbols = ["BTCUSDT", "ETHUSDT"]
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols,
+    executionRoutes,
+  })
+
+  assert.deepEqual(Object.keys(result.appConfig.strategies.CG_coinGrabber.pairs), ["BTCUSDT"])
+  assert.deepEqual(Object.keys(result.appConfig.strategies["legacy-position-reducer"].pairs), ["ETHUSDT"])
+  assert.deepEqual(Object.keys(result.pairs), ["BTCUSDT", "ETHUSDT"])
+  assert.deepEqual(result.marketSymbols, ["BTCUSDT", "ETHUSDT"])
+  assert.deepEqual(result.executionSymbols, ["BTCUSDT", "ETHUSDT"])
+  assert.deepEqual(result.executionRoutes, executionRoutes)
+  assert.deepEqual(result.marketPriceStrategyIds, {
+    BTCUSDT: "CG_coinGrabber",
+    ETHUSDT: "legacy-position-reducer",
+  }, "Resolved market-price diagnostics must retain the explicit execution owner for each market.")
+})
+
+test("keeps explicitly enabled LPR routes when process-restart recovery is disabled", async () => {
+  const cfg = {
+    ...config({ enabledSymbols: ["BTCUSDT"] }),
+    components: {
+      recovery: {
+        enabled: false,
+      },
+    },
+    strategies: {
+      ...config({ enabledSymbols: ["BTCUSDT"] }).strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          ETHUSDT: legacyPositionReducerPair(),
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const executionRoutes = [
+    {
+      strategyId: "CG_coinGrabber",
+      symbol: "BTCUSDT",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "ETHUSDT",
+    },
+  ]
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["BTCUSDT", "ETHUSDT"],
+    executionRoutes,
+  })
+
+  assert.deepEqual(Object.keys(result.appConfig.strategies.CG_coinGrabber.pairs), ["BTCUSDT"],
+    "Conservative configuration must remain unchanged.")
+  assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
+    "Process-restart recovery must not override the independent LPR enable key.")
+  assert.deepEqual(Object.keys(result.appConfig.strategies["legacy-position-reducer"].pairs), ["ETHUSDT"],
+    "An enabled LPR market must remain configured when process-restart recovery is off.")
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["ETHUSDT"],
+    "The explicitly routed LPR market must reach runtime composition.")
+  assert.deepEqual(result.executionRoutes, executionRoutes,
+    "Process-restart recovery must not filter strategy-owned execution routes.")
+  assert.deepEqual(result.executionSymbols, ["BTCUSDT", "ETHUSDT"],
+    "The provider must retain both enabled strategy markets.")
+  assert.deepEqual(result.marketPriceStrategyIds, {
+    BTCUSDT: "CG_coinGrabber",
+    ETHUSDT: "legacy-position-reducer",
+  }, "Market ownership must preserve the strategy owner for both markets.")
+})
+
+test("rejects conflicting volatility settings for a market routed to CG and LPR", async () => {
+  const cfg = config({ enabledSymbols: ["BTCUSDT"] })
+  cfg.strategies.CG_coinGrabber.pairs.BTCUSDT.enableVolatilityProtection = true
+  cfg.strategies["legacy-position-reducer"] = {
+    enabled: true,
+    pairs: {
+      BTCUSDT: legacyPositionReducerPair({ enableVolatilityProtection: false }),
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+
+  await assert.rejects(
+    resolveHarvesterOptions({
+      ...fixture.input,
+      executionSymbols: ["BTCUSDT"],
+      executionRoutes: [
+        {
+          strategyId: "CG_coinGrabber",
+          symbol: "BTCUSDT",
+        },
+        {
+          strategyId: "legacy-position-reducer",
+          symbol: "BTCUSDT",
+        },
+      ],
+    }),
+    /conflicting volatility protection settings for CG and LPR/i,
+  )
+})
+
+test("rejects an LPR route unless the LPR strategy is explicitly enabled", async () => {
+  const fixture = createFixture({
+    cfg: {
+      ...config(),
+      strategies: {
+        ...config().strategies,
+        "legacy-position-reducer": {
+          enabled: false,
+          pairs: {
+            ETHUSDT: legacyPositionReducerPair(),
+          },
+        },
+      },
+    },
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+
+  await assert.rejects(
+    resolveHarvesterOptions({
+      ...fixture.input,
+      executionSymbols: ["BTCUSDT", "ETHUSDT"],
+      executionRoutes: [
+        {
+          strategyId: "CG_coinGrabber",
+          symbol: "BTCUSDT",
+        },
+        {
+          strategyId: "legacy-position-reducer",
+          symbol: "ETHUSDT",
+        },
+      ],
+    }),
+    /legacy-position-reducer strategy must be explicitly enabled/i,
+  )
+})
+
+test("resolves an LPR-only provider account without creating a Conservative execution route", async () => {
+  const cfg = {
+    ...config({ enabledSymbols: ["BTCUSDT"] }),
+    strategies: {
+      ...config({ enabledSymbols: ["BTCUSDT"] }).strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          ETHUSDT: legacyPositionReducerPair(),
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["ETHUSDT"],
+    executionRoutes: [{
+      strategyId: "legacy-position-reducer",
+      symbol: "ETHUSDT",
+    }],
+  })
+
+  assert.deepEqual(result.conservativePairs, {}, "An LPR-only provider must not receive a synthetic Conservative market.")
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["ETHUSDT"], "The LPR provider must receive only its explicitly routed LPR pair.")
+  assert.deepEqual(Object.keys(result.pairs), ["ETHUSDT"], "The provider market map must contain the LPR market without adding it to CG.")
+  assert.deepEqual(result.executionSymbols, ["ETHUSDT"], "The LPR route must remain executable on the selected provider.")
+  assert.equal(result.tradingEnabled, true, "An enabled LPR route must not be disabled merely because this account has no CG route.")
+  assert.deepEqual(result.marketPriceStrategyIds, {
+    ETHUSDT: "legacy-position-reducer",
+  }, "LPR-only market-price diagnostics must use the LPR execution route.")
+})
+
+test("rejects duplicate Conservative strategy routes before selecting runtime pairs", async () => {
+  const fixture = createFixture({
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+
+  await assert.rejects(
+    resolveHarvesterOptions({
+      ...fixture.input,
+      executionSymbols: ["BTCUSDT"],
+      executionRoutes: [
+        {
+          strategyId: "CG_coinGrabber",
+          symbol: "BTCUSDT",
+        },
+        {
+          strategyId: "CG_coinGrabber",
+          symbol: "BTCUSDT",
+        },
+      ],
+    }),
+    /duplicate CG market/i,
+  )
+})
+
 test("requires an explicit TRADING_MODE before publishing validated configuration", async () => {
   const fixture = createFixture()
   await assert.rejects(
     resolveHarvesterOptions(fixture.input),
-    /TRADING_MODE must be set to "testnet" or "live"/,
+    (error) => error instanceof HarvesterAppConfigValidationError &&
+      error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+      error.context.configPath === "TRADING_MODE",
     "Missing exchange mode must stop startup before configuration is reported as validated.",
   )
   assert.equal(fixture.events.length, 0, "Invalid environment configuration must not publish config.validated.")
@@ -137,7 +397,9 @@ test("rejects an invalid TRADING_MODE", async () => {
   const fixture = createFixture({ env: { TRADING_MODE: "production" } })
   await assert.rejects(
     resolveHarvesterOptions(fixture.input),
-    /TRADING_MODE must be set to "testnet" or "live"/,
+    (error) => error instanceof HarvesterAppConfigValidationError &&
+      error.code === "HARVESTER_APP_CONFIG_VALIDATION_FAILED" &&
+      error.context.configPath === "TRADING_MODE",
     "Only the exact supported exchange-mode values may pass startup validation.",
   )
 })
@@ -215,4 +477,279 @@ test("rejects invalid strategy flags", async () => {
     env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
   })
   await assert.rejects(resolveHarvesterOptions(conservative.input), /Conservative strategy must remain enabled/)
+})
+
+
+test("resolves LPR-only provider routes when Conservative has no configured markets", async () => {
+  const cfg = {
+    ...config({ enabledSymbols: [] }),
+    strategies: {
+      ...config({ enabledSymbols: [] }).strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          ETHUSDT: legacyPositionReducerPair(),
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["ETHUSDT"],
+    executionRoutes: [{
+      strategyId: "legacy-position-reducer",
+      symbol: "ETHUSDT",
+    }],
+  })
+
+  assert.deepEqual(result.conservativePairs, {})
+  assert.deepEqual(result.legacyPositionReducerPairs, { ETHUSDT: Object.fromEntries(Object.entries(legacyPositionReducerPair()).filter(([key]) => key !== "tradingEnvironment")) })
+  assert.deepEqual(result.pairs, result.legacyPositionReducerPairs)
+  assert.equal(result.tradingEnabled, true)
+})
+
+
+test("does not assign a strategy owner when both strategies explicitly route the same market", async () => {
+  const cfg = {
+    ...config(),
+    strategies: {
+      ...config().strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          BTCUSDT: legacyPositionReducerPair(),
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["BTCUSDT"],
+    executionRoutes: [
+      {
+        strategyId: "CG_coinGrabber",
+        symbol: "BTCUSDT",
+      },
+      {
+        strategyId: "legacy-position-reducer",
+        symbol: "BTCUSDT",
+      },
+    ],
+  })
+
+  assert.deepEqual(result.marketPriceStrategyIds, {
+    BTCUSDT: null,
+  }, "A market with multiple execution owners must remain unattributed rather than choosing CG or LPR.")
+})
+
+test("retains CG ownership for the legacy single-strategy route", async () => {
+  const result = await resolveHarvesterOptions(createFixture({
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  }).input)
+
+  assert.deepEqual(result.marketPriceStrategyIds, {
+    BTCUSDT: "CG_coinGrabber",
+  }, "The existing CG-only startup path must keep its canonical strategy attribution.")
+})
+
+test("resolves the configured default LINEA and ARB LPR markets when CG process recovery is disabled", async () => {
+  const cfg = structuredClone(defaultAppConfig)
+  cfg.components = {
+    ...cfg.components,
+    recovery: { enabled: true },
+  }
+  const executionRoutes = [
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "LINEAUSDT",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "ARBUSDT",
+    },
+  ]
+  const fixture = createFixture({
+    cfg,
+    env: {
+      TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+      TELEGRAM_USER_ID: "123456789",
+    },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["LINEAUSDT", "ARBUSDT"],
+    executionRoutes,
+    marketDataSymbols: ["LINEAUSDT", "ARBUSDT"],
+  })
+
+  assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
+    "The default enabled LPR strategy must remain enabled with CG process recovery disabled.")
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["LINEAUSDT", "ARBUSDT"],
+    "Both default TESTNET LPR markets must survive configuration resolution.")
+  assert.deepEqual(result.executionRoutes, executionRoutes,
+    "The exact LPR strategy/market routes must be retained.")
+  assert.deepEqual(result.executionSymbols, ["LINEAUSDT", "ARBUSDT"],
+    "The resolved provider market set must retain both LPR markets.")
+  assert.deepEqual(result.enabledSymbols, ["ARBUSDT", "LINEAUSDT"],
+    "Runtime configuration evidence must include both enabled LPR markets.")
+})
+
+test("rejects enabled LPR configuration when provider execution routes are missing", async () => {
+  const baseConfig = config({ enabledSymbols: ["BTCUSDT"] })
+  const cfg = {
+    ...baseConfig,
+    strategies: {
+      ...baseConfig.strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: { ETHUSDT: legacyPositionReducerPair() },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+
+  await assert.rejects(
+    () => resolveHarvesterOptions({
+      ...fixture.input,
+      executionSymbols: ["BTCUSDT"],
+    }),
+    /Enabled LPR markets require explicit strategy\/market execution routes/,
+    "Enabled LPR markets must fail closed instead of silently disappearing when provider routes are absent.",
+  )
+})
+
+test("keeps enabled LPR execution routes when CG process recovery is disabled", async () => {
+  const conservativeSymbols = ["ADAUSDT", "DOGEUSDT", "LINKUSDT", "ZROUSDT"]
+  const legacyPositionReducerSymbols = ["LINEAUSDT", "ARBUSDT"]
+  const baseConfig = config({ enabledSymbols: conservativeSymbols })
+  const cfg = {
+    ...baseConfig,
+    // CG process recovery is disabled independently; LPR still requires the application master switch ON.
+    components: { recovery: { enabled: true } },
+    strategies: {
+      ...baseConfig.strategies,
+      CG_coinGrabber: {
+        ...baseConfig.strategies.CG_coinGrabber,
+        settings: {
+          ...baseConfig.strategies.CG_coinGrabber.settings,
+          recovery: { enabled: false },
+        },
+      },
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: Object.fromEntries(legacyPositionReducerSymbols.map((symbol) => [
+          symbol,
+          legacyPositionReducerPair(),
+        ])),
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const executionRoutes = [
+    ...conservativeSymbols.map((symbol) => ({
+      strategyId: "CG_coinGrabber",
+      symbol,
+    })),
+    ...legacyPositionReducerSymbols.map((symbol) => ({
+      strategyId: "legacy-position-reducer",
+      symbol,
+    })),
+  ]
+  const executionSymbols = [...conservativeSymbols, ...legacyPositionReducerSymbols]
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols,
+    executionRoutes,
+  })
+
+  assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
+    "The CG process-recovery switch must not disable the independent LPR strategy.")
+  assert.deepEqual(Object.keys(result.appConfig.strategies["legacy-position-reducer"].pairs), legacyPositionReducerSymbols,
+    "The enabled LPR market must remain in the effective runtime configuration.")
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), legacyPositionReducerSymbols,
+    "The LPR market must survive strategy pair resolution.")
+  assert.deepEqual(result.executionRoutes, executionRoutes,
+    "The provider's CG and LPR execution routes must both be retained.")
+  assert.deepEqual(result.executionSymbols, executionSymbols,
+    "The provider's CG and LPR execution symbols must both be retained.")
+  assert.deepEqual(result.enabledSymbols, [...conservativeSymbols, ...legacyPositionReducerSymbols].sort(),
+    "Configuration evidence must include enabled markets from both strategies.")
+})
+
+
+test("normalizes historical Recovery Seller execution routes to the canonical LPR identity", async () => {
+  const base = config({ enabledSymbols: ["BTCUSDT"] })
+  const cfg = {
+    ...base,
+    strategies: {
+      ...base.strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          ETHUSDT: legacyPositionReducerPair(),
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["ETHUSDT"],
+    executionRoutes: [{
+      strategyId: "RS_recoverySeller",
+      symbol: "ETHUSDT",
+    }],
+  })
+
+  assert.deepEqual(result.executionRoutes, [{
+    strategyId: "legacy-position-reducer",
+    symbol: "ETHUSDT",
+  }], "Historical route IDs must normalize before runtime routing and diagnostics.")
+  assert.deepEqual(result.marketPriceStrategyIds, {
+    ETHUSDT: "legacy-position-reducer",
+  }, "New runtime market ownership must publish the canonical LPR identity.")
+})
+
+
+test("promotes LPR order traces to terminal WARN only when DEBUG_LPR_SELL_ORDER is exactly enabled", async () => {
+  const fixture = createFixture({
+    env: {
+      TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+      DEBUG_LPR_SELL_ORDER: "enabled",
+    },
+  })
+  const result = await resolveHarvesterOptions(fixture.input)
+
+  assert.equal(result.promoteLprSellOrderTraceToWarn, true,
+    "The explicit diagnostic flag must promote only sanitized LPR traces to terminal WARN.")
+})
+
+test("keeps LPR order trace promotion disabled for other DEBUG_LPR_SELL_ORDER values", async () => {
+  for (const value of [undefined, "true", "disabled"]) {
+    const env = {
+      TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+      ...(value === undefined ? {} : { DEBUG_LPR_SELL_ORDER: value }),
+    }
+    const result = await resolveHarvesterOptions(createFixture({ env }).input)
+
+    assert.equal(result.promoteLprSellOrderTraceToWarn, false,
+      "Only the exact value 'enabled' may promote LPR traces to terminal WARN.")
+  }
 })

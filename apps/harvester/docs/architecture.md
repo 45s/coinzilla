@@ -1,7 +1,140 @@
-# Harvester Architecture
+# Harvester strategy-first DDD architecture
+
+> **Delivered architecture for issue [#2106](https://github.com/45s/coinzilla/issues/2106), completed in merged [PR #2120](https://github.com/45s/coinzilla/pull/2120).** This section is the canonical current strategy-isolation architecture; the earlier DDD PR sequence is retained as implementation history.
+
+## Ownership boundary
+
+A trading strategy is the top-level bounded context. Every strategy owns its Domain, Application, use cases, strategy-specific Infrastructure, Bootstrap composition, public entry point, and direct tests. The required source layout is:
+
+```text
+src/
+├── strategies/
+│   ├── coin-grabber/
+│   │   ├── aggressive/{domain,application,use-cases,infrastructure,bootstrap}/
+│   │   └── conservative/{domain,application,use-cases,infrastructure,bootstrap}/
+│   └── legacy-position-reducer/{domain,application,use-cases,infrastructure,bootstrap}/
+├── shared/
+│   ├── domain/
+│   ├── application/
+│   ├── infrastructure/
+│   └── bootstrap/
+└── index.js
+```
+
+Only layers with real responsibilities should exist; do not create empty directories. Each strategy exposes a small `index.js` public contract. Internal strategy modules are private.
+
+## Isolation invariants
+
+- No strategy imports another strategy's implementation, even through relative-path aliases.
+- Shared modules are strategy-neutral and never import strategy implementation modules.
+- Root composition may import strategies only through their public `index.js`.
+- Strategy-specific policy, accounting, order lifecycle and decision logic remain inside the owning strategy.
+- Shared contracts and technical infrastructure are allowed only when their semantics are genuinely strategy-neutral and their ownership is documented.
+- Within each bounded context, dependencies point inward: Domain → Domain; Application/use-cases → Domain/Application; Infrastructure → Domain/Application/Infrastructure; Bootstrap → that context's layers.
+- Strategy-local tests are colocated. Cross-strategy integration tests live in the existing integration/scenario test locations and exercise public strategy contracts.
+
+The architecture fitness evaluator in `scripts/ddd-layer-boundaries.js` and Harvester architecture test enforce statically resolvable module edges. It has no exception allowlist. Unresolved/dynamic imports remain a review and test responsibility; do not claim static analysis proves runtime isolation for those edges.
+
+## Canonical strategy identity
+
+**LPR / Legacy Position Reducer is the only strategy identity for this bounded context.** Recovery Seller is a deprecated historical name for LPR, not a separate strategy. A recovery SELL is an order purpose (`RECOVERY_SELL`), never a strategy. Ownership follows the producer: Conservative recovery SELLs carry Conservative strategy and Position ownership; Aggressive orders carry Aggressive Position and originating inventory-lot ownership where required; LPR recovery SELLs carry canonical LPR strategy, Position and cycle ownership. The strategy-neutral submission contract dispatches to each strategy's public ownership validator and rejects mismatches before durable intent or broker I/O. Historical Recovery Seller strategy/fact identifiers are read-only compatibility values normalized at explicit persistence/replay boundaries; new runtime metadata and writes use canonical LPR identity.
+
+## Strategy attribution in notifications and runtime logs
+
+The short strategy labels are presentation metadata, not strategy identities. The bootstrap-owned `strategy-metadata.js` registry is the single source for Telegram labels and terminal log markers:
+
+| Canonical `strategyId` | Telegram label | Runtime marker |
+|---|---|---|
+| `CG_coinGrabber` | `[CG]` | `🟡 [CG]` |
+| `GC-aggressive` | `[GC-A]` | `🟠 [GC-A]` |
+| `legacy-position-reducer` | `[LPR]` | `🟣 [LPR]` |
+
+Historical Recovery Seller IDs are normalized to canonical LPR only at the existing identity boundary; the display label never replaces or mutates the persisted `strategyId`.
+
+Ownership must come from the actual order/cycle:
+
+- Submission and cancellation use the canonical `order.submitted` / `order.cancelled` event names directly; the bridge must not republish either event under its own source name.
+- Submission and cancellation notifications use the `ownership.strategyId` carried by the acknowledged order lifecycle fact.
+- Applied-fill and execution-accounting-failure facts carry the ownership resolved from the OrderRegistry for that exact broker/client order identity. The Journal recovery projector validates this provenance against the registered order.
+- Recovery completion is emitted by the Conservative recovery-cycle use case through an injected `onRecoveryCycleCompleted` output port, after the durable completion fact and Portfolio/RecoveryLedger reset. Bootstrap maps the canonical Conservative owner into `RECOVERY_CYCLE_COMPLETED`; notification publication failure is diagnostic-only and cannot undo the completed cycle.
+- When registry ownership is missing, the order-event workflow emits `ORDER_STRATEGY_OWNERSHIP_UNRESOLVED` with `strategyId: null`; the display layer uses `[STRATEGY UNRESOLVED]` and never guesses from symbol, active configuration, or order purpose. Existing legacy accounting-adapter fallback behavior is preserved; presentation attribution does not change accounting policy.
+
+The shared console transport consumes injected strategy markers; the Telegram bridge consumes lifecycle event DTOs. Neither generic transport owns strategy IDs or trading policy. Bootstrap composes a distinct strategy logger for Aggressive instead of reusing the Conservative logger. These presentation changes do not alter decisions, sizing, pricing, broker I/O, or accounting semantics.
+
+## Human-readable decision REASON contract
+
+Every meaningful decision and outcome across Conservative, Aggressive, LPR and shared execution must expose a human-readable `REASON`, not only a reason code. This includes no-action outcomes, BUY/SELL eligibility, order construction, recovery SELL calculation, ownership and inventory checks, submission, deferral, rejection, retry/pausing, cancellation/replacement, reconciliation and state transitions. The explanation identifies the decision, the actual predicate or condition, material input values/thresholds, and what prevented an action. Structured diagnostics and terminal logs preserve the same explanation; reason codes remain machine-readable metadata and never substitute for the explanation.
+
+Aggressive `GRID_BUY` ownership is market-Position scoped; `GRID_SELL` ownership additionally requires the exact originating BUY-fill inventory lot. The offline evidence adapter validates and constructs each commission independently before assembling the canonical fill, keeping commission identity and quote valuation exact. Helper extraction keeps each validation unit below the repository's strict function-length limit without changing canonical fill construction. Conservative ownership is Position-scoped without an LPR cycle, and LPR ownership is Position/cycle scoped. The shared registry composes all three policies only through their public strategy entrypoints. Direct Operational State Store tests for strategy-owned order facts must compose the store with both the public ownership validator and strategy fact validators, matching the production process-store factory. Historical read-only strategy fact validation must use the same strategy fact-validator registry so tests exercise the explicit read-only boundary rather than fail for a missing validator. The same composition applies to LPR-only startup and crash/restart fixtures; each newly created process store must retain the validators when the session identity changes. Scenario-runner compositions that persist strategy-owned order intents/outcomes inject the same composed ownership validator used by production bootstrap; they do not bypass the durable ownership contract. Submission-outcome validation forwards the injected public ownership validator through the shared store/order identity validator before the durable append. Journal `order.submitted` replay must use the same injected validator as `order.submission_requested`, submission-failure and fill replay; no lifecycle event may bypass strategy ownership validation. Offline Portfolio replay must attribute every fill to its exact durable order. A fill may carry canonical strategy, Position and purpose identity itself, or inherit that identity from its matched durable order; ambiguous ownership remains fail-closed. The offline market-evidence CLI composes the same public ownership validator and strategy replay-adapter registry before projecting or restoring Journal evidence; it must never infer strategy ownership from the configured market. The shared Recovery SELL cancellation coordinator accepts the owning strategy’s UNKNOWN-order reconciliation, cancellation-scope, filled-cycle completion, and state-initialization capabilities. It carries those capabilities through cancellation and read-only reconciliation without importing or branching on concrete strategy IDs. Strategy-owned markers and cycle completion remain in the owning strategy; shared state is limited to generic cancellation/reconciliation identity. Production-flow scenario compositions use the shared Harvester trading-engine factory and explicitly inject each owning strategy’s public order-status handler into the shared order-event workflow; a strategy adapter alone does not replace its status-transition handler. The account-wide transition dispatcher composes the Conservative evaluator and the LPR public transition evaluator independently; Production simple-cycle HSR fixtures must use the public LPR order-status handler together with the same runtime sell-plan preview bound to the shared account state and refreshed account snapshot ports; the executor must not fall back to a private or synthetic order-event path. The strategy-specific handler, refreshed custody and sell-plan preview ports are composed as one explicit LPR boundary. The production simple-cycle executor uses a single helper for that boundary so its event workflow cannot silently omit the strategy handler. Failing HSR integration assertions include the originating error stack in their diagnostic message so runtime-composition regressions can be traced to the exact strategy port. The LPR adapter also returns an explicit handled result for terminal BUY reconciliation; it must never fall through to the Conservative terminal-order adapter after LPR accounting has committed the fill. That helper must return the strategy adapter map, status handler, custody refresh, runtime sell-plan preview, mixed-SELL reconciliation and durable STOP latch as concrete ports. The production simple-cycle fixture shares one runtime state between market dispatch, order-event processing and LPR sell-plan preview; the event-port helper receives only that runtime state and strategy-owned capabilities, not the accounting store object; it must not create a second event state with empty market data. The sell-plan preview receives the event workflow's current runtime state, not the accounting store's internal state object. cross-strategy pause tests must exercise this dispatcher rather than import the Conservative-only evaluator. The LPR handler’s BUY-fill repricing path additionally requires an authoritative account refresh port and an LPR sell-plan preview port; shared workflow tests keep broker, market and event-publisher ports in a separate fixture helper from strategy-specific status handlers; test compositions must inject both rather than bypassing the public handler.
+
+The LPR bounded context is named `legacy-position-reducer` in source, public APIs and composition. Its submission policy consumes the canonical `isLegacyPositionReducerBuyAdmissionBlocked` and `isLegacyPositionReducerSellAdmissionBlocked` ports from the durable STOP workflow; historical Recovery Seller callback names are not runtime ports. Its public submission-ownership policy accepts only `RECOVERY_BUY` for BUY orders and `RECOVERY_SELL` for SELL orders; Conservative-only purposes are rejected by the LPR-owned policy. `recovery-seller` is not its canonical source namespace. Historical RS scenario IDs and explicitly documented compatibility adapters may retain old identifiers; they must not own or duplicate the implementation. Direct unit tests and scenario consumers use the canonical Legacy Position Reducer export names; historical Recovery Seller function names are not imported from implementation modules.
+
+## Migration constraints
+
+- Re-home existing production modules and their tests; do not leave duplicate implementations or forwarding trees as a substitute for ownership.
+- Trace all imports, public exports, runtime composition, CLI commands, config, HSR/DSR scenario implementation metadata, test discovery and critical-behavior inventories.
+- Keep the account-wide Portfolio serialization and atomic accounting boundary singular. Strategy isolation must not create independent financial commit queues or duplicate accounting authority.
+- Preserve exact decimals, order/Position/cycle identity, durable-before-publish barriers, idempotency, UNKNOWN handling, STOP/recovery, shutdown and all existing strategy behavior.
+- No strategy policy change is part of this structural migration.
+
+---
+
+## Harvester Architecture
 
 > **Audit companion:** See [DDD and Clean Architecture Audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md) for the source-based assessment, scorecard, current architectural risks, and sequenced follow-up roadmap. The audit is pinned to the source revision stated in that report; it is not a live status feed. The roadmap remains authoritative for delivery priority and implementation status.
 >
+## Strategy-isolated DDD architecture — delivered (issue #2106)
+
+The strategy-first source migration is now present in the production tree: Aggressive and Conservative are owned by `strategies/coin-grabber/`, and Legacy Position Reducer by `strategies/legacy-position-reducer/`. Consumers outside those bounded contexts use their public `index.js` contracts; shared bootstrap is limited to application-wide composition. Shared Operational State validation receives the composed strategy-fact validator registry, and the Conservative evaluator supplies its explicit strategy identity to shared Portfolio balance queries. `OrderRegistry` preserves a fully reconciled FILLED order against later non-FILLED snapshots that report no additional execution. Exact-head CI, coverage and Windows Scenario Runner remain required before this PR can be marked ready.
+
+### Legacy Position Reducer accounting workflow decomposition — PR #2119
+
+The LPR accounting workflow now uses responsibility-focused modules rather than a 1,713-line implementation coordinator. The public coordinator remains responsible for the one account-wide serialized queue and composes:
+
+- BUY fill attribution and its durable-fill barrier (`buy-fill-accounting.js`);
+- terminal mixed-SELL reconciliation and atomic publication (`terminal-mixed-sell-accounting.js`);
+- durable SELL-cycle reservations and reservation evidence (`sell-cycle-reservations.js`);
+- canonical cycle identity and cycle-state projections (`cycle-state.js`);
+- evidence-backed transition planning and snapshots (`transition-snapshot.js`).
+
+These modules do not create independent commit/queue boundaries. Preserve the single shared `updateQueue`, durable-before-publish ordering, duplicate terminal boundary checks, exact decimal calculations, order/Position/cycle ownership, and fail-closed unknown or incomplete reconciliation evidence. The existing `create-accounting-workflow.test.js` remains the integration contract; every extracted module has a directly colocated test.
+
+### DDD-06 dependency direction and broker contract fitness — PR #2119
+
+The DDD-06 fitness checks enforce the internal dependency direction rather than relying on naming conventions or review reminders:
+
+- Domain modules may depend only on Domain modules.
+- Application contracts and use cases may depend on Domain/Application, but not Infrastructure or Bootstrap.
+- Infrastructure may implement inward-facing contracts but may not depend on Bootstrap.
+- Bootstrap and the root `src/index.js` entrypoint compose the other layers.
+
+`scripts/ddd-layer-boundaries.js` evaluates the repository's statically resolved module graph. Harvester's `test/architecture/layer-dependency-direction.test.js` scans production JavaScript under `src`, including the process entrypoint as a composition root; deterministic fixtures prove both forbidden and permitted directions. No dependency allowlist is used.
+
+The strategy migration keeps the shared submission gate and journal restore workflow under `src/shared/application/`; production scripts and bootstrap tests now consume those canonical locations, while strategy-specific policy is supplied through the strategy-owned public composition contracts. The source audit found six direct Application/use-case imports of Infrastructure. They were removed by moving pure local-operator identity input validation into `src/application/operator/local-operator-identity-policy.js`, retaining OS authentication in the Infrastructure adapter, and injecting the authenticated-identity verifier and Operational State projection into the affected use cases from their CLI/composition roots. Missing verifier/projection ports fail closed. This changes dependency ownership only; STOP authorization, durable account-blocker resolution, reconciliation, and readback semantics remain intact.
+
+The Brokers package now has an offline provider capability declaration matrix for Binance Spot, Bitunix Spot, and Bitunix Futures. It verifies canonical capability status/evidence, declared public adapter methods, provider/product/environment identity, and mutation prerequisites. It complements provider-specific behavioral conformance tests; it does not claim live connectivity or perform exchange requests.
+
+No Dashboard source is changed. DSR remains a strategy-neutral DTO/scenario runner and no strategy-specific knowledge is introduced there. See the [DDD audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md), [Harvester roadmap](../ROADMAP.md), [Brokers architecture](../../../packages/brokers/ARCHITECTURE.md), and [Broker API contract](../../../packages/brokers/BROKER_API.md).
+The first owner-approved DDD decomposition is merged in [PR #2107](https://github.com/45s/coinzilla/pull/2107) at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 strategy ownership migration is merged in [PR #2108](https://github.com/45s/coinzilla/pull/2108), merge commit `8a5bb310ad285dfdbc2b76a44de672a4f173f750` (2026-12-09). Final strategy isolation and exact-head verification were completed in [PR #2120](https://github.com/45s/coinzilla/pull/2120), merge commit `c6ec55acc11f9e57de8744911dbcecb89a322220` (2026-12-13); issue #2106 is closed. The follow-up filename cleanup is tracked in [#2121](https://github.com/45s/coinzilla/issues/2121).
+
+The initial orchestration hotspots were reduced from 5,185 to 91 lines for the Conservative engine, 1,336 to 200 lines for `start-harvester.js`, and 1,125 to 260 lines for `src/index.js`. The Conservative engine is now a composition facade; the historical parent use-case path is a compatibility re-export.
+
+All strategy-specific modules and their colocated tests live under their owning `src/strategies/` bounded context. Each strategy directory defines its identity; filenames across domain, use-cases, bootstrap and infrastructure describe responsibilities without repeating the strategy prefix. The strategy folder owns runtime state, event composition, operator controls/snapshots, order submission/cancellation, terminal fill reconciliation, shutdown recovery, dust completion and transition submission. The shared evaluator dispatcher remains strategy-neutral; Conservative, Aggressive and Legacy Position Reducer evaluators live in their own strategy folders, with a shared admission gate.
+
+The implementation preserves the public `makeConservativeTradingEngine()` facade, serialized transition boundary, canonical event/order/fill contracts, durable intent barriers, actual-fill-only accounting, decimal precision and fail-closed unknown outcomes. The configured 272-file Harvester regression matrix, full Harvester/workspace unit tests, Windows Scenario Runner, all 133 critical module coverage floors, strict/workspace lint, repository quality, external documentation links, dependency audit and Linux/Windows process-lock checks passed on the exact PR head. Read-only Binance TESTNET integration was skipped by CI policy; no exchange writes were performed.
+
+PR #2107 and Phase 2 PR #2108 are merged. Aggressive stop/grid submission/accounting and Legacy Position Reducer accounting/authorization/submission/runtime/STOP/reconciliation workflows now live in their explicit strategy folders. The shared runtime dispatcher remains in bootstrap as composition. Architecture tests enforce strategy ownership, direct test colocation and responsibility-based filenames across strategy layers. See the [DDD audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md), [Harvester roadmap](../ROADMAP.md), and [issue #2121](https://github.com/45s/coinzilla/issues/2121) for the remaining filename cleanup.
+
+Merged [PR #2117](https://github.com/45s/coinzilla/pull/2117) into `develop` at `6847f46e1b89dc68b04812edcf00b9cdc84e937f` continues the strategy-first Portfolio boundary. It moves Conservative accounting/recovery capabilities into the Conservative bounded context and decomposes Aggressive Portfolio capabilities into grid-state, fill-accounting, terminal-order replay-state and terminal-reconciliation workflows. The shared `src/use-cases/create-portfolio-workflow.js` is now 188 lines and owns account-wide workflow mechanics rather than Conservative or Aggressive business rules.
+
+The bootstrap capability factory is used by both Portfolio composition points: the account Portfolio context and the separate trading-engine Portfolio workflow. Both compositions validate the required strategy operations; regression tests cover both paths. This second composition is important because fixing only the account context leaves the trading engine with an incomplete workflow. Conservative scenario support remains test-only; scenario definitions, executors, fixtures, financial oracles and assertions remain under `test/scenarios`. The Angular Dashboard is outside this change and no Dashboard source files are modified. The exact-head Windows Scenario Runner, Harvester tests, coverage, Repository Quality and Dependency Audit checks passed before merge.
+
+### Legacy Position Reducer order-event ownership — PR #2105
+
+The shared `create-user-data-event-transition.js` is the event-pipeline entry point; it delegates Legacy Position Reducer ownership and lifecycle handling to `strategies/legacy-position-reducer/use-cases/create-order-event-workflow.js`. UNKNOWN-order ownership/reconciliation is isolated in `create-unknown-sell-reconciliation-workflow.js`; BUY-fill target comparison, shutdown deferral, durable STOP handling and repricing are isolated in `create-sell-repricing-workflow.js`. The account-wide evaluator/engine remains the composition boundary; it does not absorb strategy-specific lifecycle decisions.
+
+The cross-strategy Recovery SELL cancellation/terminal-fill workflow is still composed through the Conservative-owned order-management boundary because it consumes the shared Portfolio/OrderRegistry and cancellation ports. It remains a separate ownership/size design consideration: extract its strategy-neutral cancellation core into `src/use-cases/shared/` only if the LPR-specific UNKNOWN-order resolver and terminal accounting callbacks can be kept explicit. Do not duplicate the cancellation state machine in the LPR folder. PR #2105 is the active follow-up for one active SELL per Position; its branch is based on `develop`, and exact-head CI remains a delivery gate.
+
 > **Multi-provider audit:** See the [source-verified multi-provider migration audit and implementation plan](../../../docs/architecture/multi-provider-migration-plan.md) for the current Binance-only composition, provider capability matrix, order provenance gaps, account isolation and phased implementation prerequisites under #1339.
 >
 > **Documentation rule:** this guide contains both stable architecture rules and implementation examples/snapshots. Treat claims about what is currently wired or not wired as time-sensitive; verify them against the current source and [Harvester Roadmap](../ROADMAP.md). Historical snapshots must not be used as current implementation instructions.
@@ -11,6 +144,8 @@
 Harvester uses one shared Trading Engine with multiple strategy policies. The engine coordinates trading workflows; a strategy decides what trading action should be taken. This lets Conservative and Aggressive use the same execution, broker, and portfolio capabilities without sharing their trading rules.
 
 This document records the current architectural direction. It does not define implementation APIs or settle the strategy and portfolio decisions listed in the roadmap.
+
+For the owner-approved GC-aggressive target lifecycle, see the [GC-aggressive Domain Specification](./domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) and its [runtime flow diagrams](./domain/AGGRESSIVE_RUNTIME_FLOWS.md). Those diagrams describe the target contract, not proof that every runtime transition is implemented.
 
 ## Product priority: make the trading loop work first
 
@@ -46,11 +181,63 @@ Before changing an execution path, compare it with the approved Conservative Dom
 
 These are responsibility boundaries, not a requirement that every concept must be represented by a class. The Trading Engine is not a Portfolio-like domain entity. A strategy policy is implemented as a plain pure function when its decision is deterministic. Calling it a domain policy describes its business responsibility; it does not imply a class or stateful strategy object.
 
+## Live Bots operator snapshots
+
+The Dashboard Bots workspace is a read-only projection of the existing application-owned operator read models. It does not create a second runtime model or query an exchange. The shared local HTTP server owns both the existing operator command API and `/api/v1/trading/events`; the WebSocket adapter reuses the existing origin validation, connection limits, frame/buffer bounds, heartbeat, and shutdown lifecycle.
+
+```mermaid
+flowchart LR
+  Dashboard[Dashboard Bots] -->|confirmed command over HTTP| OperatorAPI[Existing operator HTTP adapter]
+  OperatorAPI --> Operator[Application operator facade]
+  Operator --> Engine[Trading Engine and operator BUY controls]
+  Operator -->|successful control event| EventBus[Application EventBus]
+  EventBus -->|snapshot invalidation| WebSocket[Existing shared WebSocket adapter]
+  WebSocket -->|read current DTOs| Operator
+  WebSocket -->|versioned full snapshot| Dashboard
+```
+
+The connection and synchronization sequence is:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant UI as Dashboard Bots
+  participant WS as Existing WebSocket adapter
+  participant Bus as Application EventBus
+  participant Read as Operator read models
+
+  UI->>WS: Connect /api/v1/trading/events
+  WS->>Bus: Subscribe to invalidation events
+  WS->>Read: Read status, markets, Portfolio
+  Read-->>WS: Initial authoritative DTOs
+  WS-->>UI: bots.snapshot (version 1, revision N)
+  Note over WS,Read: If invalidated during the read, send captured snapshot then coalesce a follow-up update
+  Bus-->>WS: State invalidation
+  WS->>Read: Read current authoritative DTOs
+  Read-->>WS: Current DTOs
+  WS-->>UI: bots.state.updated / full revisioned state
+  UI->>UI: Validate and apply only a newer revision
+  WS--xUI: Connection closes
+  UI->>WS: Reconnect
+  WS->>Bus: Subscribe before snapshot read
+  WS->>Read: Read fresh full state
+  Read-->>WS: Current DTOs
+  WS-->>UI: Fresh full snapshot (new revision epoch)
+```
+
+The application facade publishes `harvester.operator_buy_control_completed` only after a market/global BUY pause or resume use case returns success. Its payload distinguishes `MARKET` plus symbol from `GLOBAL` without symbol and records `PAUSE` or `RESUME`. Strategy safety pauses are a separate concern: they are not operator BUY-control events and are never presented as operator commands.
+
+The EventBus message is an invalidation hint, not a copy of trading state. The WebSocket adapter reads the authoritative application query facade (`getStatus`, `getMarkets`, and `getPositions`) and sends a complete `bots.snapshot` version-1 envelope containing a server-process revision, observation time, and status/markets/portfolio resources. It subscribes before accepting connections; if a newer event arrives during an in-flight read, the captured revision is sent and a follow-up state update is sampled at the newest requested revision. A reconnect receives a fresh full snapshot. A process restart begins a new revision epoch, which the reconnecting client accepts before applying normal duplicate/out-of-order revision checks.
+
+If one of the required application reads fails, the adapter sends `bots.snapshot.unavailable` with explicit per-resource errors. It must not replace an unavailable market or Portfolio read with an empty list. The Dashboard retains its last complete snapshot as stale, distinguishes socket health from snapshot freshness, and disables controls until a complete snapshot returns. Financial values remain the exact strings supplied by the application read models. The stream does not publish every market-price tick; the latest price and its freshness flag are sampled when a relevant state invalidation triggers a snapshot.
+
+The WebSocket is read-only. Confirmed commands continue through the existing HTTP adapter and application facade, preserving the engine's `beforeApply` Operational State Store boundary and all existing BUY/SELL safety gates. The stream adds no broker connection, database access, order execution, financial calculation, per-strategy registry, or per-Position strategy attribution. See the [trading-history and Bots WebSocket API contract](./api/trading-history-api.md#live-bots-operator-snapshots) for the wire format and lifecycle details.
+
 ## Volatility market-data intake (current implementation)
 
-The runtime composes `createCandleHistoryService` after the existing price intake. It subscribes to each enabled market's one-minute Kline stream before requesting 101 historical candles, retains up to 100 completed candles, buffers live events during warm-up, and backfills detected gaps through the application broker port. It computes ATR(14), NATR and the current/reference ratio using the previous 60 NATR observations. The per-market snapshot is available through runtime `getVolatilityData({ symbol })`.
+The runtime composes `createCandleHistoryService` after the existing price intake. It subscribes to each enabled market's one-minute Kline stream before requesting 101 historical candles, retains up to 100 completed candles, buffers live events during warm-up, and backfills detected gaps through the application broker port. It computes ATR(14), NATR and the current/reference ratio using the previous 60 NATR observations. The per-market snapshot is available through runtime `getVolatilityData({ symbol })` only when a candle-history service is composed. The trading-engine composition must leave this capability `undefined` when the service is absent; an unconditional wrapper would falsely advertise volatility protection and could turn ordinary market processing into an unavailable-service failure.
 
-The candle-history service allows one 1-minute interval plus a 5-second grace before marking its Kline feed stale. This timeout is separate from the trading engine's 5-second market-price and order-book freshness gates. The runtime sends snapshots to the per-market volatility protection state machine; PROTECTED and RECOVERING block ordinary strategy actions, the central submission gate permits only explicitly marked recovery SELLs, and only Harvester-owned active BUYs are eligible for protection cancellation. Existing recovery SELLs and their accounting remain active. Initial ratio thresholds are provisional pending offline historical validation.
+The candle-history service allows one 1-minute interval plus a 5-second grace before marking its Kline feed stale. This timeout is separate from the trading engine's 5-second market-price and order-book freshness gates. The runtime sends snapshots to the market-owned volatility protection state machine configured from the effective market-pair union, independent of CG/LPR execution ownership. PROTECTED and RECOVERING block ordinary strategy actions through the shared submission gate used by CG and LPR; only explicitly marked recovery SELLs may pass. Only Harvester-owned active BUYs are eligible for protection cancellation; pending, open, partially filled and UNKNOWN owned BUYs remain unresolved until their canonical terminal outcome is reconciled. Volatility diagnostics carry a neutral component identity. Existing recovery SELLs and their accounting remain active. Initial ratio thresholds are provisional pending offline historical validation.
 
 ## Operational notifications
 
@@ -58,7 +245,7 @@ Telegram is an optional outbound observer composed at the process boundary. The 
 
 Profiles are `minimal`, `trader`, `verbose`, and `custom`. Per-event overrides merge with the chosen profile; `markets: []` means all markets. Critical startup, broker-disconnect, order-failure, pair-pause, recovery-failure, account-safety, blocked user-data readiness, and confirmed readiness-restoration alerts cannot be disabled and bypass market filters. The stable Harvester lifecycle vocabulary includes `user_data.readiness_changed`; transitions are validated by the dedicated `user-data-readiness-event-dto.js` application event mapper before publication. A recovered user-data transport remains explicitly BLOCKED until authoritative application reconciliation and broker-wide acknowledgement complete. `recoveryFailed` and `executionNormalizationFailed` statuses alert even if the broker omits the recovery-required flag; `rpcError` and `terminated` alerts require an explicit recovery-required flag, while retry-progress and diagnostic-only RPC errors are suppressed. Blocked recovery-cycle outcomes alert; expected sell-through continuation does not. Telegram bot token and chat ID remain environment-only secrets.
 
-The table below is the canonical icon contract for **producer-backed outbound Telegram notifications**. It describes the message actually formatted after the Harvester event bridge maps a source event; it is not a list of every formatter key. Order-failure icons use the bridge's explicit `operation` and `side` fields. Account-safety icons use the mapped alert `category`, because several distinct source events share the `account.safety_alert` notification name.
+The table below is the canonical icon contract for **producer-backed outbound Telegram notifications**. It describes the message actually formatted from each producer-backed event, whether the canonical event is consumed directly or mapped by the Harvester event bridge; it is not a list of every formatter key. Order-failure icons use the bridge's explicit `operation` and `side` fields. Account-safety icons use the mapped alert `category`, because several distinct source events share the `account.safety_alert` notification name.
 
 | Active Telegram notification | Producer-backed condition | Icon |
 | --- | --- | :---: |
@@ -75,6 +262,7 @@ The table below is the canonical icon contract for **producer-backed outbound Te
 | User-data stream terminated | `account.safety_alert` · `user-data-stream-terminated` | 🚨 |
 | Execution normalization failed | `account.safety_alert` · `user-data-execution-normalization-failed` | 🚨 |
 | User-data stream error | `account.safety_alert` · `user-data-stream-error` | 🚨 |
+| Order submitted — BUY / SELL | `order.submitted` | 🟢 / 🔴 |
 | Order submission failed — BUY / SELL | `order.failed` · `operation=submission` | ❌ / ❌ |
 | Order cancellation failed — BUY / SELL | `order.failed` · `operation=cancellation` | 🚫 / ⛔ |
 | Fill received — BUY / SELL | `fill.received` | ✔️ / 💸 |
@@ -90,7 +278,7 @@ The user left five notifications without a replacement selection. They deliberat
 | Invalid fill | ⚠️ |
 | Account-wide open orders blocked | 🚨 |
 
-Successful order submission, successful order cancellation, broker connected, and `order.filled` remain formatter/policy vocabulary only: the current Harvester Telegram bridge has no producer mapping that sends them. They are therefore not part of the active notification icon contract. Fill direction is taken from the canonical applied-fill event and carried through the Telegram bridge; notification formatting does not affect trading or accounting.
+Successful order submission is part of the active notification contract: both Conservative and Legacy Position Reducer publish it after broker acknowledgement, and the notifier subscribes directly to the canonical `order.submitted` event. The LPR publisher is composed by `createConservativeEngineSubmissionContext()` with the process EventPublisher and runs after the shared acknowledged-order callback has completed. The callback retains explicit field-per-line object layout under the repository's strict ESLint contract. It uses best-effort lifecycle publication, so Telegram delivery cannot change order execution or accounting. Its regression tests verify production EventPublisher injection, the canonical event name/source, broker order identity, and immutable strategy/Position/cycle ownership, alongside successful durable acknowledgement and pre-broker order registration. Successful order cancellation, broker connected, and `order.filled` remain formatter/policy vocabulary only and are not part of the active notification icon contract. Fill direction is taken from the canonical applied-fill event and carried through the Telegram bridge; notification formatting does not affect trading or accounting.
 
 Notification setup and delivery are best-effort. An explicit `enabled: false` or missing credentials disables notifications; malformed application configuration fails normal configuration validation rather than silently falling back. Transport/setup failures remain isolated from the trading workflow. Notifications must never be awaited from order submission, fill accounting, strategy evaluation, or recovery transitions. Telegram delivery failures/overflow are observable through structured logs containing immutable process-local delivery counters, and a final summary is logged after shutdown drains and closes the subscriber; the notifier does not send recursive health alerts to itself. During process shutdown, stop event production, flush accepted EventBus work, and drain/close the notifier before closing the EventBus. Delivery is not durable and must not be represented as an audit record or trading-state authority. Automatic retries remain disabled because an ambiguous timeout may duplicate a Telegram message.
 
@@ -245,15 +433,15 @@ Conservative and Aggressive are the two CG strategy modes. They use the same Tra
 - **Conservative:** aims to recover invested quote capital while accumulating free base-asset quantity from realized net profit.
 - **Aggressive:** may maintain multiple active BUY and multiple active SELL orders while it controls the pair. Its exact order planning and risk rules remain partly undecided.
 
-Conservative and Aggressive share one CG-owned Position per trading pair; they are modes within CG, and the Trading Engine grants control to only one CG mode at a time. RS may own independent Position(s) for the same market in the shared Portfolio; it does not receive a duplicate wallet or custody balance. A configurable `conservativeTakeoverPercent` setting defaults to `20` (20%). It switches from Aggressive to Conservative when actual executed BUY investment exceeds that percentage of the pair's planned total quote budget; open/unfilled BUY orders and their reserved quote commitment are excluded. Conservative retains control until the entire position is sold and the invested quote capital has been recovered. If the position is losing money, the strategy must stop creating new BUY orders while keeping existing SELL orders active; it must never force a sale at a loss merely to switch strategies. Aggressive resumes only after the full position is closed and the invested capital is back. During a handover, the outgoing strategy stops issuing new orders and the engine reconciles/cancels its outstanding orders before the incoming strategy acts. The exact reservation lifecycle and cross-pair account-balance coordination remain unresolved. See [Trading Strategies](./trading-strategies.md) for the behavior contract.
+Conservative and Aggressive share one CG-owned Position per trading pair; they are modes within CG, and the Trading Engine grants control to only one CG mode at a time. LPR may own independent Position(s) for the same market in the shared Portfolio; it does not receive a duplicate wallet or custody balance. A configurable `conservativeTakeoverPercent` setting defaults to `20` (20%). It switches from Aggressive to Conservative when actual executed BUY investment exceeds that percentage of the pair's planned total quote budget; open/unfilled BUY orders and their reserved quote commitment are excluded. Conservative retains control until the entire position is sold and the invested quote capital has been recovered. If the position is losing money, the strategy must stop creating new BUY orders while keeping existing SELL orders active; it must never force a sale at a loss merely to switch strategies. Aggressive resumes only after the full position is closed and the invested capital is back. During a handover, the outgoing strategy stops issuing new orders and the engine reconciles/cancels its outstanding orders before the incoming strategy acts. The exact reservation lifecycle and cross-pair account-balance coordination remain unresolved. See [Trading Strategies](./trading-strategies.md) for the behavior contract.
 
-### Planned Recovery Seller and Conservative concurrency
+### Legacy Position Reducer and Conservative concurrency
 
-The current Conservative/Aggressive handover above describes those two existing strategy modes; it is not a general rule that only one strategy may operate a market. The planned Recovery Seller requirement explicitly allows RS and CG to run concurrently, including on the same market when both are enabled.
+The current Conservative/Aggressive handover above describes those two existing CG strategy modes; it is not a general rule that only one strategy may operate a market. LPR and CG can run concurrently, including on the same market when both are configured. PR #1515 composes LPR through the same account-owned serialized Trading Engine; scoped LPR-5 offline acceptance is complete. PR #1696 adds legacy single-provider LPR route inference and a deduplicated CG/LPR market-data union. PR #1711 enables LPR globally and configures LINEAUSDT for TESTNET only; pair-level `tradingEnvironment` excludes it from LIVE. LPR is enabled by default and runtime activation remains route/configuration-dependent. The controlled TESTNET runbook remains CLOSED / PAUSED; configuration does not authorize exchange writes.
 
 For that integration:
 
-- Keep one shared Portfolio aggregate that may contain multiple independent strategy-owned Positions per market; keep RS/CG policy state and Position attribution separate.
+- Keep one shared Portfolio aggregate that may contain multiple independent strategy-owned Positions per market; keep LPR/CG policy state and Position attribution separate.
 - Preserve originating-strategy and Position identity in immutable Harvester-owned order-ownership metadata; resolve each canonical Fill through that registered ownership. Do not add strategy-specific fields to exchange-neutral `CanonicalOrder` or `Fill` entities.
 - Represent mixed recovery/legacy SELL allocation as separate immutable application metadata referencing the canonical Fill ID; never split one execution into synthetic broker Fills.
 - Keep any non-Portfolio tracked Spot allocation baseline separate from `portfolioBaseQuantityBaseline`; the account snapshot and shared allocator must reconcile its current-minus-snapshot delta exactly once.
@@ -262,7 +450,16 @@ For that integration:
 - Resolve competing intents deterministically; never rely on timing to avoid double-spend or oversell.
 - Pause/disable remains strategy-scoped and must not silently stop the other strategy.
 
-The in-memory ownership-registry contract implemented in merged [PR #1144](https://github.com/45s/coinzilla/pull/1144) records immutable strategy/Position/purpose attribution against the original Harvester client order identity and links the broker identity when acknowledged. The CG conservative submission path supplies that ownership before broker I/O. RS canonical Fill allocation and terminal recovery/legacy accounting now exist in the isolated application workflow added by merged [PR #1276](https://github.com/45s/coinzilla/pull/1276): it reconciles complete canonical Fill history, commits both projections atomically, calculates independent recovery, legacy and combined-cycle profitability results and publishes the terminal registry update only after success. PR #1379 adds a pure mixed-SELL planner that chooses the maximum net-proceeds target required by those gates and fails closed on quantity-allocation precision drift. This workflow is not registered in bootstrap and does not submit orders; RS fee-aware pure SELL planning now exists but remains isolated; runtime configuration, complete policy and shared Trading Engine integration remain future work. Restart restoration is not included. The remaining bullets above are target requirements, not current runtime behavior. See the [Recovery Seller Domain Specification](./domain/recovery-seller-domain-specification.md) and [implementation roadmap](./domain/recovery-seller-implementation-roadmap.md).
+The in-memory ownership-registry contract from merged [PR #1144](https://github.com/45s/coinzilla/pull/1144) records immutable strategy/Position/purpose attribution against the Harvester client order identity and links the broker identity when acknowledged. LPR accounting and canonical mixed-SELL reconciliation from [PR #1276](https://github.com/45s/coinzilla/pull/1276), plus the pure mixed-SELL planner from [PR #1379](https://github.com/45s/coinzilla/pull/1379), remain the domain/application foundation. PR #1515 composes the production LPR transition evaluator and dispatcher through the shared serialized Trading Engine, engine-owned order submitter, shared Portfolio/OrderRegistry and account-wide quote/base commitment allocator. The allocator preserves LPR-specific pair budgets while accounting for active commitments across all strategies and markets sharing the same assets. LPR BUY fills are routed to LPR accounting; terminal LPR SELL fill history is reconciled before atomic recovery/legacy accounting commits and reservation release. Missing or contradictory evidence latches durable global STOP. `RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE` is true after scoped LPR-5 lifecycle/failure/concurrency acceptance. `LEGACY_POSITION_REDUCER_CONFIG.enabled` is true by default; each configured market remains restricted by its own `tradingEnvironment`. Restart/replay and third-asset commission valuation are deferred; STOP is terminal and CC-operator exposes read-only status only. See the [Legacy Position Reducer Domain Specification](./domain/legacy-position-reducer-domain-specification.md) and [implementation roadmap](./domain/legacy-position-reducer-implementation-roadmap.md).
+
+### Strategy-aware provider execution routes
+
+The provider resolver exposes two related views of the same validated route table:
+
+- `resolveExecutionRoutesByProvider` retains each `strategyId` and `symbol` pair assigned to a provider. This is the account-runtime input; CG and LPR routes remain distinct even when they share a symbol and provider.
+- `resolveExecutionSymbolsByProvider` derives the deduplicated symbol list used for market-data subscriptions and provider capability checks. A shared market is subscribed once, not once per strategy.
+
+Do not use the deduplicated symbol list as a substitute for strategy ownership. Runtime composition must preserve the strategy/market route records when selecting pair configuration, accounting ownership, and policy evaluation. This resolver contract does not by itself register LPR in the Trading Engine or enable LPR execution.
 
 ## Non-negotiable boundaries
 
@@ -342,19 +539,13 @@ const makePlaceOrder = ({ broker, validateOrderRequest }) => {
 
 The example deliberately shows dependency injection and orchestration only. Do not add a new `validateOrderRequest`, `broker.placeOrder`, or result shape if equivalent contracts already exist. Preserve actionable errors and follow the app's established error/result semantics; never catch an error only to disguise it as success.
 
-The Binance adapter owns the translation from the shared order request to exchange-specific parameters. A simulator adapter, if present, should implement the same application-facing broker contract so the use case does not branch on the concrete broker. See [Broker Port and Adapter](./infrastructure/broker-port-and-adapter.md) for the chosen Harvester-owned port boundary, current `@coinzilla/brokers` method mapping, composition example, and recovery requirements.
+### Actual fill accounting workflow
 
-### Example: applying an actual fill to Portfolio
+The runtime Portfolio workflow is composed by `src/use-cases/create-portfolio-workflow.js`. It serializes canonical fill-accounting transitions, delegates the accounting operation to `src/use-cases/update-trading-accounting.js`, and exposes `runtime.updatePortfolio({ fill })` as an alias of that workflow.
 
-`update-portfolio` is a different use case with a different trigger and invariant:
+The separate `src/use-cases/update-portfolio.js` module was an uncomposed test-only wrapper around `Portfolio.applyFill()`; it did not implement the runtime accounting contract above and had no production consumer. The wrapper and its isolated tests have been removed to avoid maintaining a misleading duplicate entry point.
 
-1. An adapter/event boundary normalizes an exchange execution into the shared Fill contract.
-2. The `updatePortfolio({ portfolio, fill, positionId, strategyId })` workflow receives that normalized fill and its resolved owner; it does not parse a raw Binance event.
-3. The use case supplies the originating stable `positionId` and `strategyId` from order ownership; Portfolio applies the fill to exactly that Position and records the attribution with its global fill identity.
-4. It persists or publishes the resulting state only through explicit ports, according to the implemented persistence contract.
-5. Duplicate fills, partial fills, invalid quantities, and third-asset commissions must follow the canonical domain rules—not be silently discarded. A third-asset commission requires reliable quote-currency valuation; otherwise the affected accounting transition fails closed. See [Conservative Domain Specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
-
-**Critical accounting rule:** order submission, acknowledgement, cancellation, rejection, and market-price updates do not change holdings. Only actual normalized fills change Portfolio state, including partial fills and actual commissions. See [Portfolio Domain](./domain/portfolio.md).
+**Critical accounting rule:** order submission, acknowledgement, cancellation, rejection, expiration, and market-price updates do not change holdings. Only actual normalized fills change Portfolio state, including partial fills and actual commissions. A third-asset commission requires reliable quote-currency valuation; otherwise the affected accounting transition fails closed. See [Portfolio Domain](./domain/portfolio.md) and [Conservative Domain Specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
 
 ### Where responsibilities belong
 
@@ -366,44 +557,49 @@ The Binance adapter owns the translation from the shared order request to exchan
 | Historical/live Kline warm-up, buffering, freshness snapshots and bounded gap backfill | `src/use-cases/create-candle-history-service.js`; uses the application-owned BrokerPort and owns no exchange protocol details |
 | One application goal and coordination of dependencies | Focused module under `src/use-cases/` |
 | Shared contracts/ports required by application workflows | Existing agreed application boundary; coordinate missing shared contracts with their owning package |
-| Binance/simulator request translation and response normalization | `src/infrastructure/` |
 | Dependency construction, configuration, process lifecycle | `src/bootstrap/` and explicit CLI composition roots under `scripts/`; use cases receive injected ports and adapters |
 
-`src/index.js` is the process entry/composition root. It creates the immutable process identity and EventBus, loads and validates configuration, acquires the host/global process locks, verifies the existing ADR-0001 Operational State Store before broker startup, starts the Journal observer, and passes the same Operational State Store into `startHarvester`. A clean `PROCESS_STOPPED` fact is appended only after runtime shutdown is confirmed; Journal close and process-lock release retain their existing failure gates. The Journal is an operational observer, not the restart-recovery authority.
+`src/index.js` is the process entry/composition root. Provider-account lock ownership is grouped by `src/infrastructure/process/create-provider-process-lock-group.js`: the group tracks per-provider retention/release state, releases provider locks in reverse acquisition order, and force-releases retained locks only during final process cleanup. The process entry point remains responsible for acquiring the provider locks and invoking final group cleanup. It creates the immutable process identity and EventBus, loads and validates configuration, acquires the host/global process locks, initializes the ADR-0001 Operational State Store only when its directory is missing or empty, then verifies it before broker startup, starts the Journal observer, and passes the same Operational State Store into `startHarvester`. A clean `PROCESS_STOPPED` fact is appended only after runtime shutdown is confirmed; Journal close and process-lock release retain their existing failure gates. The Journal is an operational observer, not the restart-recovery authority.
 
-`src/bootstrap/start-harvester.js` composes the application runtime: it resolves enabled markets and exchange settings, prepares the enabled-by-default Telegram operator control, verifies the Operational State Store, and while restart recovery is disabled reads process-boundary facts only (without projection or replay); if a prior process session exists, it keeps trading disabled while allowing the Command Center to start. It then records the configuration/process-start facts, connects the Binance adapter, and creates the Portfolio workflow, account-snapshot manager, Conservative engine, user-data event/status/recovery handlers, market-data subscriptions, candle-history service, and shutdown handler. The sequence is source-defined: load exchange market metadata; activate the engine; start the Telegram operator adapter; establish user-data subscription and pass the durable PREFLIGHT account/open-order audit; then subscribe to market data and start candle history. Same-process transport recovery repeats the RECOVERY account/open-order audits before broker recovery acknowledgement. Shutdown stops operator polling, delegates order/user-data cleanup to the shutdown handler, writes the trading-enabled CLOSING account audit, disconnects, and only then records the Operational State Store process-stop record.
+`src/bootstrap/start-harvester.js` composes the application runtime: it resolves enabled markets and exchange settings, prepares the enabled-by-default Telegram operator control, verifies the Operational State Store, and while restart recovery is disabled reads process-boundary facts only (without projection or replay); if a prior process session exists, it keeps trading disabled while allowing the Command Center to start. It then records the configuration/process-start facts, connects the Binance adapter, and creates the Portfolio workflow, account-snapshot manager, Conservative engine, user-data event/status/recovery handlers, market-data subscriptions, candle-history service, and shutdown handler. The sequence is source-defined: load exchange market metadata; activate the engine; start the Telegram operator adapter; establish user-data subscription and pass the durable PREFLIGHT account/open-order audit; then subscribe to market data and start candle history. Same-process transport recovery repeats the RECOVERY account/open-order audits before broker recovery acknowledgement. Shutdown stops operator polling, delegates order/user-data cleanup to the shutdown handler, writes the trading-enabled account-wide CLOSING open-order snapshot followed by the filtered CLOSING balance audit, disconnects, and only then records the Operational State Store process-stop record.
 
 ### Operational State Store implementation
 
 The ADR-0001 Operational State Store boundary separates deterministic serialization, durable-fact schema validation, record validation, and the filesystem protocol:
 
 - `src/infrastructure/operational-state/operational-state-canonical.js` contains pure helpers for bounded canonical JSON cloning/serialization, SHA-256 record digests, canonical timestamp normalization, and canonical non-empty-string validation. Object keys are recursively sorted, array order is retained, economic decimals remain strings, and every numeric value must be a safe integer other than negative zero. Negative zero is rejected before JSON serialization can silently turn it into ordinary zero.
-- `src/infrastructure/operational-state/helpers/operational-state-fact-schema.js` owns the durable fact-type set and shared schema/protocol bounds. `helpers/operational-state-decimal-validation.js` owns canonical exact-decimal string predicates.
-- `src/infrastructure/operational-state/helpers/validate-operational-state-*-facts.js` groups pure fact validators by lifecycle, order, execution, recovery-cycle, and account/history evidence. `operational-state-fact-validation.js` canonicalizes and dispatches facts to those family validators.
-- `src/infrastructure/operational-state/operational-state-record-validation.js` owns fact input/envelope validation, sequence and digest integrity, committed-head manifest validation, and JSONL parsing. This keeps the durable record contract independent of filesystem access.
-- `src/infrastructure/operational-state/create-file-operational-state-store.js` owns the filesystem protocol: explicit genesis initialization, private directory/file permissions, per-directory operation serialization, fact-before-checkpoint append/fsync ordering, stream verification, idempotency, and fail-closed poisoning after an uncertain write. The remaining operations intentionally stay together because they share the same lock/queue, store context, commit ordering, and uncertain-write state.
+- `src/infrastructure/operational-state/fact-validation.js` owns the allowlisted fact-type set and canonical fact-payload validation/dispatch. `helpers/operational-state-fact-schema.js` owns shared format/protocol bounds, while `helpers/operational-state-decimal-validation.js` owns canonical exact-decimal string predicates.
+- `src/infrastructure/operational-state/helpers/validate-operational-state-*-facts.js` groups pure fact validators by lifecycle, order, execution, recovery-cycle, and account/history evidence. `fact-validation.js` canonicalizes and dispatches fact payloads to those family validators.
+- `src/infrastructure/operational-state/record-validation.js` owns fact input/envelope validation, sequence and digest integrity, committed-head manifest validation, and JSONL parsing. This keeps the durable record contract independent of filesystem access.
+- `src/infrastructure/operational-state/create-file-store.js` owns the filesystem protocol: missing/empty-directory genesis initialization through `initializeIfEmpty()`, explicit no-overwrite initialization through `initialize()`, private directory/file permissions, per-directory operation serialization, fact-before-checkpoint append/fsync ordering, stream verification, idempotency, and fail-closed poisoning after an uncertain write. The remaining operations intentionally stay together because they share the same lock/queue, store context, commit ordering, and uncertain-write state.
 - `src/domain/time/is-canonical-non-negative-safe-integer.js` is the shared pure timestamp guard used by MarketPrice, AccountSnapshot, VolatilityCandle, account reconciliation, and market-history coverage/fact recording. It accepts zero and positive safe integers, and rejects negative zero, negative, fractional, unsafe, and non-number values before they cross domain or persistence boundaries.
-- Genesis initialization and each new fact append capture the injected clock once. The store accepts either a `Date` or an already-canonical UTC ISO-8601 string, and an append uses that same captured timestamp for market-history future-time validation and the record envelope. The Operational State Store projector validates operator pause facts as session-bound audit records but excludes them from the restart candidate; only durable strategy pauses and sticky safety blockers are projected. An idempotent duplicate returns the existing record without consuming a new clock value.
-- `src/infrastructure/operational-state/project-harvester-operational-state.js` validates the verified stream and projects facts into candidate recovery events; it does not make the Journal authoritative or enable runtime restart restoration.
+- Genesis initialization and each new fact append capture the injected clock once. The store accepts either a `Date` or an already-canonical UTC ISO-8601 string, and an append uses that same captured timestamp for market-history future-time validation and the record envelope. The Operational State Store projector validates operator pause facts as session-bound audit records but excludes them from the restart candidate; only durable strategy pauses and sticky safety blockers are projected. Aggressive submission ownership is independently validated by its domain policy: GRID_BUY is market-Position scoped, while GRID_SELL additionally requires the exact originating inventory lot. The shared registry composes all three strategy validators through their public entrypoints; Strategy-specific submission ownership and strategy-owned fact validation are injected by the process composition through public strategy entrypoints; both submission-intent and submission-outcome records use the same ownership validator so replay identity cannot diverge between the two durable sides of a submission. An idempotent duplicate returns the existing record without consuming a new clock value.
+- `src/infrastructure/operational-state/project-harvester.js` validates the verified stream and projects facts into candidate recovery events; it does not make the Journal authoritative or enable runtime restart restoration.
 
 The store's public regression suite exercises the fact families and durable filesystem protocol. The extracted validation boundary also has direct tests: `operational-state-record-validation.test.js` covers fact allowlisting/session binding, genesis and digest integrity, manifest linkage, and canonical JSONL completeness; `helpers/operational-state-decimal-validation.test.js` covers exact-decimal acceptance and rejection boundaries; `helpers/validate-operational-state-recovery-facts.test.js` covers completed-cycle accounting, exact fill/SELL identity, all supported dust-evidence reasons, and blocked/continue-sell-through outcome invariants. `helpers/validate-operational-state-order-facts.test.js` covers submission intent/outcome and cancellation intent/outcome identity, exact amount, and state contracts; `helpers/validate-operational-state-execution-facts.test.js` covers fill identity, exact amounts, timestamps, commission completeness, and quote-asset valuation. The canonical JSON helper has independent pure-helper tests in `operational-state-canonical.test.js`. These tests are characterization/contract coverage for the behavior-preserving extraction; they were added after the original implementation and are not represented as retroactive RED evidence. Harvester source coverage is now enforced in CI with package thresholds of 80% lines, 80% branches, and 80% functions; the workflow no longer skips the Harvester threshold step. The canonical JSON helper is application/domain-specific: do not move it to `@coinzilla/utils` because its bounds and secret-key rejection are part of the ADR-0001 durable evidence contract.
 
-### Journal history and recovery projections
+### Genesis directory-entry durability
+
+Initialization now includes the directory metadata in its durability barrier. It discovers missing path components from the ledger directory up to the nearest existing ancestor, creates the path, then fsyncs each parent directory from the existing ancestor down to the ledger directory. The fact log and committed-head manifest are fsynced first; the ledger directory is fsynced by the verifier before durable acknowledgement. Directory sync errors after genesis writes are classified as uncertain and fail closed.
+
+The regression in `create-file-operational-state-store.test.js` verifies the exact parent/ledger directory sync order for a nested new store and proves a parent-directory fsync failure cannot be acknowledged. Filesystems that cannot sync directories fail closed; no fallback to file-only durability is reported.
+
+## Journal history and recovery projections
 
 - `src/infrastructure/journal/read-harvester-journal-history.js` is the orchestration boundary for reading and flattening validated forensic history. `discover-harvester-journal-sessions.js` owns bounded recursive filesystem discovery and rejection of unsafe session-tree entries.
 - `src/infrastructure/journal/helpers/resolve-session-chronology.js` owns deterministic process-start and legacy-session ordering, including ambiguity and overlap checks; `helpers/resolve-session-chronology.test.js` directly covers process identity, monotonicity, tie/overlap rejection, duplicate session identities and evidence-based ordering. `discover-harvester-journal-sessions.test.js` directly covers flat/nested traversal, deterministic directory order, symlinks, malformed `.jsonl` entries, empty sessions, session containers, and both discovery limits. The existing `read-harvester-journal-history.test.js` covers the public reader's legacy-file behavior, duplicate records, error normalization, and integration with discovered sessions. `helpers/journal-history-errors.js` preserves the shared error-code construction and missing-root normalization.
 - `src/infrastructure/journal/project-harvester-journal-recovery.js` remains one ordered evidence reducer. Session lifecycle, account snapshots, order identities, fills, recovery cycles, and sticky safety blockers share projection maps and cross-event invariants; splitting handlers would expose shared mutable state and add coupling without creating independent ownership boundaries.
-- `src/infrastructure/operational-state/project-harvester-operational-state.js` remains one ordered adapter pipeline from verified durable facts to Journal candidate records. Sequence validation, process-session state, order intents/outcomes, fills, recovery cycles, and safety/coverage facts share one projection state before delegation to the Journal reducer.
+- `src/infrastructure/operational-state/project-harvester.js` remains one ordered adapter pipeline from verified durable facts to Journal candidate records. Sequence validation, process-session state, order intents/outcomes, fills, recovery cycles, and safety/coverage facts share one projection state before delegation to the Journal reducer. Legacy fill attribution first uses the exact fill-to-order relationship established by the Journal projection (`fillIds`), then explicit strategy identity; process labels are never treated as strategy modes. This attribution does not grant order authorization or open trading readiness. Shared runtime composition honors an explicitly supplied Legacy Position Reducer transition evaluator and injects the durable STOP capability into both the strategy-owned terminal-order adapter and the shared order-status transition. Conservative safety pauses do not suppress independent Legacy Position Reducer evaluation.
 - Application use cases receive the projector, store, lock, and directory-resolution dependencies through injection. Concrete infrastructure adapters are composed only at bootstrap and CLI boundaries, including `scripts/initialize-operational-state.js`; use cases do not import infrastructure implementations.
 - Journal history remains forensic evidence, and both projection modules remain offline candidate-generation components. This refactor does not enable process-restart restoration, alter trading readiness, or change exchange behavior.
 
 Broker adapter construction, port validation, connection, and failure cleanup are coordinated by `src/bootstrap/broker/connect-broker.js`. Broker intake teardown and disconnect aggregation are composed by `src/bootstrap/broker/cleanup-broker.js`. Account balance/open-order capture and mandatory Operational State Store plus Journal audit publication are coordinated by `src/bootstrap/account/create-account-snapshot-manager.js`; it owns broker reads and lifecycle barriers, not strategy inventory. Configured market filters and enabled-pair readiness are loaded by `src/bootstrap/market/load-market-metadata.js`; disabled-pair metadata is retained for account-audit asset coverage without enabling trading. The normalized user-data event queue and observer boundary are handled by `src/bootstrap/user-data/create-user-data-event-handler.js`; the process coordinator supplies mutable readiness state and safety actions. User-data subscription establishment and the durable PREFLIGHT readiness gate are coordinated by `src/bootstrap/user-data/subscribe-to-user-data.js`. Broker status/readiness transitions are handled by `src/bootstrap/user-data/create-user-data-status-handler.js`; transport recovery remains distinct from application reconciliation. The application recovery task and its WebSocket API/stream sequence plus durable RECOVERY audit barriers are coordinated by `src/bootstrap/user-data/create-user-data-recovery-handler.js`. The shutdown sequence is owned by `src/bootstrap/shutdown/create-shutdown-handler.js`, including shared in-flight shutdown completion for concurrent stop callers. Market-price/book subscription setup and initial Binance WebSocket API `ticker.price` request/response seeding are composed by `src/bootstrap/subscriptions/subscribe-to-market-data.js`, which owns the WebSocket Streams-before-WebSocket API request/response ordering. Bitunix-specific market normalization is owned by `@coinzilla/brokers`; Harvester must not maintain a separate exchange-specific metadata mapping. Bitunix is not a configured Harvester provider until the complete broker and lifecycle acceptance in [#1185](https://github.com/45s/coinzilla/issues/1185) is met.
-| Strategy-specific decisions | `src/domain/strategies/` (or the established strategy boundary) |
+| Strategy-specific decisions | `src/strategies/<strategy-id>/domain/` |
 | Trigger handling for inbound events/commands | Application entry/handler boundary; add controllers only if an actual inbound protocol requires them |
 
 Startup configuration validation is coordinated by `src/bootstrap/config/resolve-harvester-options.js`. The legacy single-provider trading runtime remains Binance-only: `TRADING_MODE` is mandatory and selects Binance TESTNET or LIVE independently of `NODE_ENV`; Telegram notification profiles are separate and do not affect exchange selection. Multi-provider bootstrap now resolves named provider instances, explicit strategy/market execution routes, and independent market-data routes in [PR #1455](https://github.com/45s/coinzilla/pull/1455). The composition root constructs providers and injects the Harvester-owned routing capability; strategy/domain code never selects or imports an exchange. Missing/duplicate routes and unsupported capabilities fail closed. Bitunix is not configured as a Harvester provider until [#1185](https://github.com/45s/coinzilla/issues/1185) is complete; no temporary observer or partial facade is part of the target. See [ADR-0003](../../../docs/architecture/decisions/ADR-0003-multi-provider-routing.md), [ADR-0004](../../../docs/architecture/decisions/ADR-0004-complete-bitunix-provider-integration.md), and [issue #1339](https://github.com/45s/coinzilla/issues/1339).
 
-Use dependency-injected functions for application workflows and plain pure functions for all meaningful deterministic calculations and policies. The market-price workflow injects `evaluateStrategy`. The state-owning `createPortfolioWorkflow` factory in `src/use-cases/create-portfolio-workflow.js` sends canonical fill accounting and recovery-cycle completion through the same serialized transition queue. A completion therefore observes every earlier accepted fill and cannot durably reset a stale Portfolio/RecoveryLedger snapshot while a fill append is still pending. It requires a canonical, fully filled terminal SELL for the same market through the pure `src/domain/orders/assert-terminal-recovery-sell-order.js` guard. The workflow stages both immutable projections, commits the durable cycle outcome first, and only then publishes the paired in-memory reset. Third-asset commission baselines are durably recorded before the corresponding `EXECUTION_FILL_APPLIED` fact; a failed optional baseline write does not discard a valid fill, but the later account audit fails closed. Use classes only for concepts that own state and enforce lifecycle invariants. Do not introduce classes or one-function files mechanically; follow the class-versus-function rules above and the repository's cohesion standards.
+Use dependency-injected functions for application workflows and plain pure functions for all meaningful deterministic calculations and policies. The market-price workflow injects `evaluateStrategy`. The state-owning `createPortfolioWorkflow` factory in `src/use-cases/create-portfolio-workflow.js` sends canonical fill accounting and recovery-cycle completion through the same serialized transition queue. A completion therefore observes every earlier accepted fill and cannot durably reset a stale Portfolio/RecoveryLedger snapshot while a fill append is still pending. It requires a canonical, fully filled terminal SELL for the same market through the pure `src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js` guard. The workflow stages both immutable projections, commits the durable cycle outcome first, and only then publishes the paired in-memory reset. Third-asset commission baselines are durably recorded before the corresponding `EXECUTION_FILL_APPLIED` fact; a failed optional baseline write does not discard a valid fill, but the later account audit fails closed. Use classes only for concepts that own state and enforce lifecycle invariants. Do not introduce classes or one-function files mechanically; follow the class-versus-function rules above and the repository's cohesion standards.
 
 ### Testing pattern
 
@@ -423,6 +619,8 @@ Startup readiness also checks configured pair values against the exchange-report
 
 Immediately before submission, `validateOrderAgainstTradingRules` independently checks each actual order's price and quantity increments and all supported minimum/maximum price, quantity, and notional bounds using exact decimal arithmetic. Account-wide available balances, quote/base reservations, and authoritative post-only crossing validation remain separate execution-safety requirements.
 
+The Conservative engine owns one process-local market-metadata cache. Its `getCurrentMarketMetadata` accessor must be injected into every strategy evaluation context, as well as execution and operator workflows; omitting that dependency breaks the live evaluation path before the strategy policy runs. The accessor returns the startup-validated snapshot for the process lifetime and only observes a replacement after the explicit definite-filter-rejection refresh succeeds. Ordinary market evaluations must not fetch exchange filters.
+
 ## Account balance snapshot
 
 The broker account read returns the exchange's full raw balance response, but `create-account-snapshot-manager.js` constructs the runtime `AccountSnapshot` and durable audit from a deliberately bounded asset set:
@@ -432,9 +630,9 @@ The broker account read returns the exchange's full raw balance response, but `c
 
 During PREFLIGHT, the manager temporarily retains the raw balance list in an in-memory lookup map. That map exists only so a later third-asset fee can be compared with its original PREFLIGHT free/locked/total balance. Unrelated wallet balances are not copied into the runtime `AccountSnapshot`, Operational State Store account-snapshot record, or Journal DTO; they are not strategy-owned inventory. The targeted `COMMISSION_BASELINE` event contains exactly one newly observed third-asset commission balance, and that asset is then included in subsequent tracked snapshots. The Operational State Store record schema rejects a targeted baseline unless its audit is `COMPLETE` and its balances array contains exactly one asset. The baseline fact must precede the first durable execution-fill fact that charges that asset; a later snapshot cannot retroactively explain an earlier fee debit.
 
-The lifecycle phases are distinct: startup publishes durable `PREFLIGHT` account and account-wide open-order audits; same-process user-data reconnect publishes separate `RECOVERY` account and open-order audits before broker recovery acknowledgement; trading-enabled graceful shutdown publishes a `CLOSING` account-balance audit (the shutdown handler does not publish a CLOSING open-orders snapshot). `COMMISSION_BASELINE` is a targeted one-asset audit, not a lifecycle phase. There is no `OPENING` phase. Account-snapshot durable facts are committed before the corresponding Journal event is published and durably flushed.
+The lifecycle phases are distinct: startup publishes durable `PREFLIGHT` account and account-wide open-order audits; same-process user-data reconnect publishes separate `RECOVERY` account and open-order audits before broker recovery acknowledgement; trading-enabled graceful shutdown publishes an account-wide `CLOSING` open-order snapshot followed by a `CLOSING` account-balance audit. A failed, partial, or malformed CLOSING order read is durably recorded as BLOCKED and makes the balance audit INCOMPLETE; external-order ownership BLOCKED status alone does not make capture incomplete. `COMMISSION_BASELINE` is a targeted one-asset audit, not a lifecycle phase. There is no `OPENING` phase. Account-snapshot durable facts are committed before the corresponding Journal event is published and durably flushed.
 
-The filtered snapshot is the exchange-availability view used by balance/commitment checks; it is not the strategy ledger. Wallet balances, manual inventory, and deposits are **not** copied into the strategy-owned Portfolio. The snapshot manager passes the injected additional tracked-Spot source an immutable copy of the canonical broker balances and the current Portfolio. `domain/strategies/recovery-seller/legacy-spot-allocation.js` implements the pure calculation: aggregate all Portfolio Positions by base-asset ID, subtract that quantity from the account's total Spot balance, and cap the remainder at the original and remaining authorized legacy quantity. Missing balances and Portfolio custody shortfalls fail closed; EARN/off-Spot quantity is not inferred. The RS-2b accounting workflow exposes this verified quantity and signed legacy quote cash flow as providers for snapshot composition, but both providers remain empty by default and no RS runtime configuration supplies legacy positions.
+The filtered snapshot is the exchange-availability view used by balance/commitment checks; it is not the strategy ledger. Wallet balances, manual inventory, and deposits are **not** copied into the strategy-owned Portfolio. The snapshot manager passes the injected additional tracked-Spot source an immutable copy of the canonical broker balances and the current Portfolio. `strategies/legacy-position-reducer/domain/legacy-spot-allocation.js` implements the pure calculation: aggregate all Portfolio Positions by base-asset ID, subtract that quantity from the account's total Spot balance, and cap the remainder at the original and remaining authorized legacy quantity. Missing balances and Portfolio custody shortfalls fail closed; EARN/off-Spot quantity is not inferred. The LPR-2b accounting workflow exposes this verified quantity and signed legacy quote cash flow as providers for snapshot composition, but both account-snapshot providers remain empty by default. The operator-maintained `apps/harvester/legacy-position-reducer.js` configuration supplies explicit per-pair legacy quantity and cost-basis policy; it does not replace or infer the independently verified exchange-balance snapshot.
 
 This does not yet solve account-wide budget allocation or order reservations. Multiple pairs can share a quote asset, and the order lifecycle must reserve and release free/locked balances before any strategy is allowed to submit orders.
 
@@ -455,6 +653,40 @@ The Binance adapter prefers the broker's canonical order-placement operation
 so the application receives a `CanonicalOrder` acknowledgement rather than a
 raw exchange response.
 
+The shared executor exposes strategy-specific behavior only through
+capabilities. `onExecutionDiagnostic` reports neutral lifecycle facts; the
+Legacy Position Reducer owns its diagnostic filtering and `LPR_ORDER_TRACE`
+classification under `src/strategies/legacy-position-reducer`.
+`onSubmissionRejection` lets a strategy interpret a durably classified
+submission failure after its own cleanup policy has run. The Legacy Position
+Reducer's definite SELL filter-rejection result is implemented by its own
+submission-rejection handler. The generic executor does not inspect strategy
+IDs, environment flags, or strategy-specific decision shapes. Order-status transitions resolve the registered strategy adapter and
+delegate only to that adapter's `handleOrderStatus` capability. Conservative
+BUY/SELL lifecycle policy lives in
+`src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js`.
+The LPR handler is attached only to the LPR adapter. Aggressive intentionally
+has no Conservative status fallback: an absent status capability is an explicit
+no-op. Shared event orchestration never selects another strategy's lifecycle,
+so Aggressive terminal SELL events cannot mutate Conservative recovery-cycle
+state.
+
+Provider identity defaults are composition configuration, not Harvester domain
+policy. Legacy single-Binance identity resolution lives under
+`src/bootstrap/providers`; domain modules consume the resolved provider
+identity without embedding Binance defaults.
+
+Recovered-account reconciliation delegates exact order commitment,
+exchange open-order inspection, and locked-balance validation to
+`src/domain/recovery/recovered-order-audit.js`. Account snapshot parity,
+Portfolio deltas, commission-asset identity, and historical third-asset
+commission valuation are owned by
+`src/domain/recovery/recovered-account-balance-audit.js`. Shared exact decimal
+validation and aggregation live in
+`src/domain/recovery/recovered-audit-decimals.js`. The use case retains recovery
+orchestration, preflight validation, and result assembly. The domain services
+preserve exact decimal-string accounting and durable baseline ordering.
+
 ## In-process Conservative trading engine
 
 `makeConservativeTradingEngine` receives a broker-independent strategy policy
@@ -468,7 +700,10 @@ The engine remains the serialized Conservative application boundary. Its
 transition queue coordinates the order registry, latest market prices/books,
 BUY reference prices, processed-fill identities and execution totals, durable
 pause/recovery markers, deferred evaluations, volatility state, operator
-pause/resume, broker order lifecycle and shutdown-facing order operations.
+pause/resume, broker order lifecycle and shutdown-facing order operations. The
+extracted `reconcile-owned-orders.js` module is a callback-driven use case, not
+a second runtime or transition queue; it receives engine-owned state and
+callbacks and preserves the existing fail-closed reconciliation classifications.
 The central final order-submission gate and serialized state application remain
 engine-owned; the engine is not a domain policy and does not parse raw Binance
 messages.
@@ -490,9 +725,7 @@ P3 has introduced four cohesive use-case boundaries on the current branch:
   evidence collection for registered orders: account-wide open-order reads per
   affected symbol, canonical order-history identity checks, complete paginated
   fill-history retrieval, and parity checks against Journal fill evidence supplied in the engine's initial state.
-  It returns validated snapshots and does not mutate the order registry or
-  accounting. `applyOwnedOrderSnapshotsTransition` remains in the engine and
-  applies those snapshots inside the serialized transition queue.
+  It returns validated snapshots and does not mutate the order registry or accounting. `reconcile-owned-orders.js` owns pending-order acknowledgement lookup and identity validation, broker-order-ID attachment, REST snapshot parity, and snapshot application. The engine supplies its existing serialized transition, fill-accounting, and pause callbacks, so all registry and accounting mutations remain inside the same transition queue.
 - `makeVolatilityProtectionWorkflow` in
   `src/use-cases/volatility-protection-workflow.js` owns per-market volatility
   snapshot deduplication, protection-state transitions, cancellation retry
@@ -542,15 +775,14 @@ owns the serialized state transition queue; the extracted workflows do not
 create a second concurrency boundary. See the [Harvester roadmap](../ROADMAP.md)
 and the merged [P3 implementation PR #1075](https://github.com/45s/coinzilla/pull/1075).
 
-Only order updates matched to a registered Harvester client order ID may
-mutate the order registry or accounting. TRADE events must contain a canonical
+Only order updates resolved to a registered order by its market-scoped broker
+order ID may mutate the order registry or accounting after acknowledgement.
+The client ID is used for pending-order correlation and as an integrity check;
+when both IDs resolve to registered records, they must identify the same order. TRADE events must contain a canonical
 Fill and pass the durable execution-fact barrier before Portfolio/RecoveryLedger
 state is committed. A partial fill updates actual accounting but does not
 advance the strategy; the engine waits for the order's terminal state.
-Unmatched manual/external reports are diagnostic-only under the default
-per-pair `externalOrdersPolicy: "ignore"`; the explicit `"block"` policy
-retains the same-symbol restriction. Unmatched Harvester-reserved `h-`
-identities and malformed/conflicting identities remain fail-closed. A fully
+Unmatched reports are classified using explicit current-process client-ID membership recorded by the submission use case, never by parsing the ID. Prior-session and manual/external reports follow the configured external-order policy (diagnostic-only under the default `ignore` policy); an unmatched ID recorded by the current process remains fail-closed. A fully
 filled order triggers immediate strategy reevaluation from the latest known
 price.
 
@@ -630,7 +862,7 @@ The Journal is not trading-state authority and ordinary event delivery remains a
 - Conservative evaluation is composed from ordered gates, decision preparation, dust completion, portfolio allocation, preflight validation and submission-result handling. Submission gating is composed from separate state, volatility, and market-book checks; the extraction preserves the existing gate order and fail-closed outcomes. Shutdown orchestration is delegated to a lifecycle helper that retains stop-promise idempotency, operator-control cleanup, runtime drain and the durable process-stop boundary. Structured phase records use a monotonic clock and shared runtime-session correlation ID. They expose phase/status, elapsed time from shutdown request, phase duration and a bounded failure reason; the CLOSING Journal durability barrier is timed separately. The historical 2026-11-13 delay of 128.047 seconds remains unexplained because the raw evidence artifacts are not stored in the repository; do not infer a cause from the summary report.
 - Only selected strategy decisions and meaningful order/execution/state transitions should be published. Do not publish every market-price update.
 - Publish small serializable DTOs with stable order/fill identifiers and exact decimal strings. Do not pass domain class instances, SDK objects, raw exchange payloads, credentials, or whole account snapshots.
-- Conservative shutdown follows the strategy-participant protocol in [Journal Operations](./JOURNAL_OPERATIONS.md#strategy-owned-normal-shutdown) and the [canonical specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md#9-conservative-graceful-shutdown--protect-trading-before-stopping-services): activate strategy BUY gates first; keep market-price/user-data intake, operator control and Binance connectivity available while orders and recovery SELL coverage are reconciled; route accepted price updates through recovery-only evaluation while BUY paths remain blocked; stop shared services only after every participant is safe.
+- Conservative shutdown follows the strategy-participant protocol in [Journal Operations](./JOURNAL_OPERATIONS.md#strategy-owned-normal-shutdown) and the [canonical specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md#10-conservative-graceful-shutdown--protect-trading-before-stopping-services): activate strategy BUY gates first; keep market-price/user-data intake, operator control and Binance connectivity available while orders and recovery SELL coverage are reconciled; route accepted price updates through recovery-only evaluation while BUY paths remain blocked; stop shared services only after every participant is safe. Recovery SELL coverage is bound to the accepted market-price event ID captured in its serialized audit and rechecked before the safety marker is published; a later accepted price rejects the old proof. Every re-proof performs a fresh authoritative coverage audit, and stale final coverage waits for a new accepted event before repeating the audit within the bounded two-pass participant loop.
 - Document possible capture gaps before Journal becomes ready, after capacity/write failures, and on abrupt process or machine termination. Do not claim exactly-once delivery or unconditional durability.
 
 Package composition, event publication, and shutdown ordering are defined by Harvester's own architecture and application contracts. Broker-connected startup intentionally fails closed when Journal readiness or the durable PREFLIGHT audit is unavailable; order and cancellation intents likewise require a durable pre-write barrier.
@@ -679,6 +911,15 @@ acknowledgement-registration failures are `UNKNOWN`. Do not claim a
 definitive exchange rejection unless the broker port later exposes that
 distinction. Price and quantity remain exact decimal strings.
 
+For `order.submitted`, `order.updated`, `order.cancelled`, and
+`order.cancel_failed`, the publisher resolves ownership from the current
+OrderRegistry entry by market-scoped broker-order ID after acknowledgement,
+with client-order ID retained for pending correlation and consistency checks. When present, the DTO carries only the registered strategy ID, Position ID,
+purpose, and optional cycle ID. An absent or mismatched ownership record is
+omitted; ownership is never inferred from the symbol, current configuration,
+timestamp, or client-ID shape. This enriches the non-authoritative Journal and
+history projections only; it does not change order execution or accounting.
+
 Strategy-decision, acknowledgement/failure diagnostics, pause and trailing BUY
 cancellation telemetry remain best-effort; they do not replace the durable
 request/deferral barriers. Pair pause and trailing BUY cancellation events are
@@ -698,8 +939,9 @@ cancellation result has been accepted by the local order registry. Cancellation
 failure events contain stable order identifiers, a bounded outcome
 classification, and sanitized error details. A confirmed cancellation is still
 recorded even if subsequent fill reconciliation fails; that later failure
-remains represented by the existing pause/error behavior. Recovery SELL cancellation events are implemented separately in Step 5c, after the first pause and trailing BUY cancellation milestone. All event publication is best-effort
-and does not wait for subscriber delivery or Journal persistence.
+remains represented by the existing pause/error behavior. Recovery SELL cancellation events are implemented separately in Step 5c, after the first pause and trailing BUY cancellation milestone. Lifecycle publication is non-durable and does not wait for subscriber delivery or Journal persistence. The strategy-paused EventBus call is awaited before owned-BUY cancellation begins solely to preserve the safety ordering; it is not a Journal durability barrier.
+
+A Conservative strategy-originated pause is a separate trigger from the operator market Pause contract in ADR-0006. It activates and retains the process-local market gate, persists the pause fact when Operational State is configured, and awaits EventBus acceptance of the first `strategy.paused` event before calling the existing current-process-owned BUY cancellation and fill-reconciliation transition. A failed pause fact/event prevents broker cancellation at the safety boundary (recording `NOT_SENT`); unresolved owned BUYs retain the gate, emit the incomplete-pause blocker where the Operational State Store is configured, and appear in the operator market snapshot. Legacy Position Reducer evaluation and only purpose-tagged `RECOVERY_SELL` submissions remain eligible; all other BUY/SELL purposes stay blocked by the safety gate. See [ADR-0008](architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md) and the [canonical Conservative specification](domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md#strategy-originated-safety-pause-and-owned-buy-cancellation).
 
 ### Recovery SELL cancellation events
 
@@ -747,7 +989,7 @@ or user-data workflows.
 Recovery completion has three application entry paths, all of which must preserve the same terminal SELL identity:
 
 1. The normal user-data execution-report path in `src/use-cases/order-event-workflow.js` forwards the reconciled canonical order after its terminal SELL fill has been applied.
-2. The cancellation/reconciliation race path in `src/use-cases/conservative-trading-engine.js` forwards the broker-reconciled order when a cancellation query discovers that the SELL actually filled.
+2. The cancellation/reconciliation race path in `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js` forwards the broker-reconciled order when a cancellation query discovers that the SELL actually filled.
 3. The exchange-constrained dust path forwards the terminal SELL previously retained for that market; a dust disposition alone is not proof that the sell-through completed.
 
 All three converge on `createPortfolioWorkflow.completeRecoveryCycle`. The pure `assertTerminalRecoverySellOrder` guard requires a canonical `CanonicalOrder`, SELL side, FILLED status, broker identity, exact executed/original quantity equality, and the active market identity. The workflow shares its accounting queue with durable fill updates, waits for earlier accepted fills, persists the completion/not-completed fact, and only then commits the staged Portfolio and RecoveryLedger projections. Missing or inconsistent terminal evidence fails closed; it never authorizes a reset.
@@ -827,7 +1069,7 @@ predicate, and logger; the use case does not depend on broker SDK or
 process-global state.
 
 The source-verified shutdown sequence, cancellation/fill-race handling,
-CLOSING account audit, resource cleanup, and process-lock retention are defined
+paired CLOSING open-order/balance audits, resource cleanup, and process-lock retention are defined
 in [Journal Operations — Normal shutdown](./JOURNAL_OPERATIONS.md#strategy-owned-normal-shutdown).
 
 ## Runtime API and process boundary
@@ -838,9 +1080,13 @@ The process entry point in `src/index.js` composes process identity/logging, Eve
 
 ## Client order identity
 
-The Conservative order executor creates one random process-local namespace at engine construction using a UUID-derived 22-hex-character value (88 bits), then increments a local sequence for each submitted order. Client IDs use the `h-<namespace>-<sequence>` shape; preflight validation uses a separate `preflight` marker within the same namespace. This avoids predictable counter-only identifiers being reused when a new process starts.
+Harvester generates an opaque 32-character hexadecimal `clientOrderId` for each submission. It is a broker-supported correlation value used before acknowledgement and, where the provider supports it, to find an accepted order when the placement acknowledgement is lost. It is not the permanent order identity, and its spelling never establishes ownership. Preflight validation uses a local-only placeholder and does not allocate a broker client ID.
 
-A unique client ID is an identity/correlation aid, **not** permission to retry an ambiguous submission. If the broker outcome is unknown, keep the order UNKNOWN, retain its commitment, pause the market and reconcile the original identity; never create a replacement order merely because an acknowledgement was lost. Durable cross-process retry idempotency and process-restart state restoration are not implemented.
+Once the broker acknowledges the order, its native `brokerOrderId` is the canonical identity for subsequent order updates, cancellation, fill attribution, reconciliation and accounting. Scope it by provider instance/type, account and market because provider order IDs may be market-local. Retain `clientOrderId` as a correlation and integrity-check attribute; while an order is pending it is the provisional lookup key, but it must not compete with the broker ID after acknowledgement. If both identifiers are present, they must resolve to the same registered order.
+
+Current-process ownership is explicit runtime metadata: the execution use case records the client IDs it generated and exposes a membership check to the order-event workflow. An unmatched event carrying one of those IDs remains fail-closed. An ID from a previous process or an external actor is not current-process ownership and follows the configured external-order policy. No ownership decision parses an `h-` prefix or another client-ID format.
+
+A unique client ID is a correlation aid, **not** permission to retry an ambiguous submission. If the broker outcome is unknown, keep the order UNKNOWN, retain its commitment, pause the market and reconcile the original client ID when the provider supports that lookup; never blindly resubmit. This does not implement process-restart restoration or durable cross-process retry idempotency.
 
 ## Recovery failure classification and retry contract
 
@@ -901,7 +1147,7 @@ single-flight reconciliation and durable audit barriers before readiness can
 
 Account-wide open-order audits always record every observed order and leave unmatched orders unowned and untouched. Every unmatched startup order is external to the current process, including orders whose client-order ID begins with Harvester's reserved `h-` prefix. Each pair may set `externalOrdersPolicy` to one of the named `EXTERNAL_ORDERS_POLICIES` values (`IGNORE` or `BLOCK`) from `src/domain/external-orders-policy.js`; the serialized values are `"ignore"` (default) and `"block"`. Under `"ignore"`, unmatched startup orders do not defer that pair. Under `"block"`, any unmatched startup order blocks evaluation and submission only for its own symbol. A newly observed unmatched manual execution report under `"block"` immediately installs a provisional guard for only that symbol and requests a fresh account-wide open-order snapshot. The event remains unowned and is not applied to Portfolio or RecoveryLedger; it does not close global user-data readiness. The provisional guard is replaced only after the complete snapshot has crossed the existing durable Journal barrier: an order still open in the snapshot remains a same-symbol blocker, while an empty/closed result releases the provisional guard. A failed read or durability barrier retains the provisional guard. The policy is checked during strategy evaluation and again at the final broker-submission boundary.
 
-An unmatched execution report for an `h-` client ID remains fail-closed because it may represent a prior-process execution; it is never attributed to the current process or applied to Portfolio/RecoveryLedger. Unknown/malformed order identities remain fail-closed. Harvester never adopts, cancels, or modifies unmatched startup orders. This policy does not make process-restart recovery safe.
+An unmatched execution report is classified using explicit current-process client-ID membership recorded by the submission use case, not by parsing the client ID. An unmatched ID generated by this process remains fail-closed; prior-process and external IDs follow the configured external-order policy. No prior-session/external execution is attributed to this process or applied to Portfolio/RecoveryLedger. Harvester never adopts, cancels, or modifies unmatched startup orders. This policy does not make process-restart recovery safe.
 
 Manual trading can still change exchange free balances or inventory; Harvester uses authoritative free balances and may receive normal exchange insufficient-balance rejections. Such manual activity is not attributed to Harvester strategy PnL.
 
@@ -919,7 +1165,15 @@ User-data event transition handlers remain serialized through the workflow entry
 
 The bootstrap keeps the account snapshot manager behind an explicitly initialized mutable reference so runtime callbacks can access the same manager before and after trading-engine activation.
 
-Bootstrap extraction retains the complete initialization order: broker connection, account snapshot manager creation, portfolio workflow setup, recovered-state construction, subscriptions, trading-engine activation and shutdown registration. The helpers replace only local composition, not lifecycle ordering.
+Account-scoped Portfolio and Legacy Position Reducer accounting composition is owned by `src/bootstrap/portfolio/create-harvester-portfolio-context.js`. It creates the provider-account runtime state, composes the CG Portfolio workflow and LPR accounting workflow over that same state, and exposes the runtime-facing Portfolio API; it does not own broker or service lifecycle. Bootstrap extraction retains the complete initialization order: broker connection, account snapshot manager creation, portfolio workflow setup, recovered-state construction, subscriptions, trading-engine activation and shutdown registration. The helpers replace only local composition, not lifecycle ordering.
+Market-data provider identity defaults and immutable runtime metadata projection are owned by `src/bootstrap/runtime/market-data-provider-identities.js`; explicit multi-provider source identities remain mandatory and are never inferred from a generic broker callback.
+Startup exchange-history synchronization is coordinated by `src/bootstrap/history/create-startup-exchange-history-synchronizer.js`; it applies the recovery-component and Binance-history eligibility gates, requires all relational history repositories, and logs incomplete coverage without blocking runtime startup.
+The frozen public runtime handle and its read/write property descriptors are assembled by `src/bootstrap/runtime/create-harvester-runtime-result.js`; this module maps already-composed account, broker, user-data and market-data services without owning their lifecycle.
+The optional local Trading History API startup path is isolated in `src/bootstrap/trading-history/start-optional-trading-history-api.js`; it is deliberately non-blocking, so API or ledger-persistence startup failures are logged and do not prevent Harvester trading startup.
+Startup readiness report construction, diagnostic logging and stable readiness-blocked errors are owned by `src/bootstrap/readiness/startup-readiness-audit.js`; this boundary only projects existing runtime and market snapshots and does not grant trading authorization.
+Process-level Telegram notification configuration is isolated in `src/bootstrap/notifications/configure-process-telegram-notifications.js`; missing or invalid optional credentials and notifier failures are contained without preventing trading startup.
+Operational-state startup verification, durable process facts, account-safety restart gates and startup readiness callbacks are grouped in `src/bootstrap/operational-state/harvester-operational-state-startup.js`; the bootstrap entry point consumes these helpers without owning their persistence rules.
+Harvester configuration resolution, operator-control setup and startup-context composition are owned by `src/bootstrap/startup/create-harvester-startup-context.js`; the runtime composition entry point consumes the resulting validated startup context.
 
 Transition and submission-gate helpers accept a single context object, keeping dependencies explicit while preserving the original serialized event and exchange-submission decisions.
 
@@ -933,11 +1187,11 @@ Completed SELL recovery-cycle publication receives the same injected workflow de
 
 ## Strategy-owned shutdown coordination
 
-The application layer coordinates shutdown across independently running strategies. It uses a small participant contract: strategyId, beginShutdown(), waitUntilSafe(), isSafeToShutdown(), and a safety snapshot. On SIGINT/SIGTERM, the coordinator calls every participant's beginShutdown() synchronously before awaiting any participant. It waits for all participants and rechecks their current safety markers before shared cleanup.
+The application layer coordinates shutdown across independently running strategies. It uses a small participant contract: strategyId, beginShutdown(), waitUntilSafe(), isSafeToShutdown(), and a safety snapshot. On SIGINT/SIGTERM, the coordinator calls every participant's beginShutdown() synchronously before awaiting any participant. The Conservative participant raises its BUY gate immediately, then queues deferred-evaluation cleanup behind already-running serialized engine transitions. Its waitUntilSafe() awaits that gate barrier before cancellation and reconciliation, so an in-flight evaluation cannot re-add deferred work after the shutdown clear. The coordinator waits for all participants and rechecks their current safety markers before shared cleanup.
 
-A strategy participant owns its domain-specific shutdown policy. The Conservative participant owns the BUY gate, Harvester-owned BUY cancellation, order/fill/commission reconciliation, per-market safety markers and recovery SELL coverage. A future Recovery Seller participant must own its own gate, order policy and safety proof. The coordinator must not import strategy accounting, order ownership or recovery calculations.
+A strategy participant owns its domain-specific shutdown policy and gate. Conservative owns its per-market Recovery SELL coverage proof and BUY/fill reconciliation. Enabled LPR markets register a separate LPR participant that proves each resting SELL against a refreshed LPR sell plan and its Position/cycle ownership. GC-aggressive retains its own strategy lifecycle and accounting path. The strategy-neutral shutdown application composes owner-scoped BUY cancellation and canonical order reconciliation through the shared owned-order registry. It does not run generic SELL cancellation or import strategy accounting, order ownership rules or recovery calculations.
 
-Conservative markets are audited independently. A market becomes SAFE_TO_SHUTDOWN only when all required evidence is reconciled and Journal-durable. Late execution evidence invalidates the affected marker. The coordinator cannot release shared services while any enabled market or strategy participant remains unsafe. Market-price intake, user-data intake, operator control and Binance connectivity remain available until the strategy-level barrier passes. Accepted market-price events continue recovery-only SELL evaluation; all BUY paths remain blocked.
+Conservative markets are audited independently. An eligible Recovery SELL may remain OPEN or PARTIALLY_FILLED during process shutdown when its owning strategy has proved final quantity and net-proceeds coverage, including actual commissions. The shutdown BUY gate does not block eligible recovery-only SELL work; hard strategy safety pauses and ownership/coverage checks still apply. A Recovery SELL may be canceled only when it no longer covers the final plan, after canonical cancellation and fill reconciliation. The final cross-strategy registry barrier cancels registered owned BUYs, reconciles canonical order/fill state with `recoveryMode: true` (preventing ordinary strategy transitions during reconciliation), preserves strategy-approved resting SELLs, and re-proves every participant. Ownership-ambiguous orders and SELLs in PENDING/UNKNOWN or otherwise unverifiable states remain blockers. The complete safety sequence shares one 120-second deadline; expiry or failed reconciliation leaves shutdown incomplete. Late execution evidence invalidates prior safety proof. Shared services, operator control and broker connectivity remain available until the process-level barrier passes. External/manual orders remain untouched. See [ADR-0010](./architecture/decisions/0010-preserve-strategy-verified-resting-sells-on-shutdown.md); [ADR-0009](./architecture/decisions/0009-shutdown-requires-terminal-owned-orders.md) is superseded.
 
 ### Why this is not Express middleware
 
@@ -958,3 +1212,100 @@ This database is not the Operational State Store. ADR-0001 remains authoritative
 The initial SQLite files are separated by explicit validated `TRADING_MODE`: `live` selects `data/production/harvester.db`, and `testnet` selects `data/testnet/harvester.db`. `NODE_ENV` never selects a trading environment. An optional absolute `HARVESTER_DATABASE_DIRECTORY` supplies only the common parent directory; Harvester validates distinct canonical environment directories and rejects overlapping or aliased database files.
 
 See the [ordinary persistence contract](./persistence/README.md) for the exact schema, lifecycle transition table, provider capabilities, path validation, failure handling, test evidence, and subsequent migration slices. The first implementation remains in progress until PR #1369 is merged and verified.
+
+## Global account admission precedence
+
+The shared order-admission sequence checks active account-scoped safety blockers before shutdown, strategy-pause, volatility, or market-specific exceptions. An account blocker prevents every strategy and every order side/purpose from reaching broker I/O. A market-scoped blocker remains local to its symbol, with the ADR-0008 Legacy Position Reducer SELL exception retained only for `STRATEGY_SAFETY_PAUSE_INCOMPLETE`.
+
+Startup readiness performs the same account-blocker check after PREFLIGHT account/open-order capture and before trading activation. The final submission boundary re-reads blocker state immediately before broker I/O so a runtime STOP cannot be bypassed by an already-created engine or in-flight strategy evaluation.
+
+### Coin Grabber Conservative application boundary
+
+All Coin Grabber Conservative-specific application workflows and colocated tests live in `src/strategies/coin-grabber/conservative/use-cases/`. `trading-engine.js` composes them while preserving the public `makeConservativeTradingEngine()` facade and serialized transition boundary. Parent-level use cases remain strategy-neutral or shared across multiple strategy runtimes.
+
+The Conservative operator market snapshot projection is owned by `src/strategies/coin-grabber/conservative/use-cases/create-operator-market-snapshots.js`; the engine supplies runtime dependencies and retains serialized execution.
+
+Conservative operator pause/resume and BUY admission controls are composed by `src/strategies/coin-grabber/conservative/use-cases/create-operator-control-handlers.js`; durable control facts precede in-memory gate mutations and unresolved owned BUY cancellations keep the pause active.
+
+Conservative order-submission lifecycle callbacks are owned by `src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js`; the engine composes these callbacks into the shared strategy executor rather than implementing pending, acknowledgement, deferral and failure handling inline.
+
+Owned Conservative BUY cancellation and terminal-fill reconciliation are implemented in `create-owned-buy-cancellation-workflow.js`; trailing BUY replacement decisions are implemented in `create-trailing-buy-replacement-workflow.js`. Both remain within the Coin Grabber Conservative strategy folder and preserve the serialized transition boundary. Market-price dispatch enters trailing-BUY replacement only when the market's runtime trailing-BUY flag is exactly `true`; both `false` and an absent flag follow normal strategy evaluation. Journal restoration marks only symbols whose completed-cycle/trailing sequence requires that replacement, so an absent symbol is not an implicit enablement.
+
+The root-level `src/use-cases/conservative-trading-engine.js` remains a compatibility re-export only. HSR/DSR scenario evidence and test imports point directly to `src/strategies/coin-grabber/conservative/use-cases/`.
+
+Conservative runtime state and execution accounting are owned by `create-engine-state.js` and `create-execution-fill-accounting.js` inside the strategy folder. The engine composes these factories instead of owning the state maps, sets and fill aggregation logic.
+
+The strategy folder owns the implementation; both historical engine facade paths are tested re-exports. Conservative HSR scenario evidence and implementation paths reference the strategy folder directly. Runtime state initialization and execution fill accounting are separate strategy modules.
+The root scenario catalog now links to the Conservative strategy-folder tests rather than the retired parent-level test paths.
+Executable Conservative transition submission and engine-option validation are separately tested use cases within the strategy folder and have explicit critical behavior owners.
+
+## Strategy-specific transition evaluation
+
+The cross-strategy evaluator is composed by `src/shared/bootstrap/create-latest-transition-evaluator.js` through the Aggressive public `index.js`. Aggressive, Conservative, and Legacy Position Reducer domain/use-case/bootstrap code is being consolidated under their respective `src/strategies/` bounded contexts. Canonical LPR implementation and error contracts use `legacy-position-reducer`; historical RS names remain only at persisted/scenario compatibility boundaries. The LPR journal replay adapter deliberately defers SELL restoration without persisted mixed-sell allocation evidence, and its direct tests cover the supported BUY-only replay path, strategy ownership, and cancellation-scope failure behavior. LPR domain and use-case tests import canonical error and STOP identifiers; historical strategy identifiers remain confined to explicit compatibility boundaries.
+
+## Legacy Position Reducer accounting transaction boundary
+
+`src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js` remains the single application coordinator for Legacy Position Reducer BUY-fill attribution and terminal mixed-SELL reconciliation. It owns the account-wide serialization queue and the atomic commit boundary for Portfolio/RecoveryLedger projections, SELL reservation changes, cycle transitions, and durable execution-fill reconciliation. Do not split these state-mutating steps into independently committing workflows.
+
+Pure deterministic support calculations are strategy-local under `src/strategies/legacy-position-reducer/use-cases/helpers/`, with directly colocated tests:
+
+- `calculate-terminal-mixed-sell-profitability.js` — commission-netted recovery/legacy proceeds and profitability evaluation.
+- `buy-execution-calculations.js` — canonical BUY quantity validation, execution identity compatibility, and exact VWAP.
+- `order-commitments.js` — SELL-plan validation, canonical fill totals, pending BUY commitment, and remaining legacy SELL reservation.
+- `stage-terminal-mixed-sell-allocations.js` — deterministic per-fill mixed-SELL allocation staging against canonical order evidence.
+
+These helpers do not perform broker I/O, persistence, event publication, or mutable state commits. The coordinator retains ordering, serialization, durable barriers, and failure atomicity. This extraction changes code ownership only; it does not redefine strategy policy, financial formulas, decimal precision, order identity, idempotency, UNKNOWN handling, STOP behavior, or reservation semantics.
+
+Strategy-consumer migration: production scripts and tests now use the canonical shared application modules and public Conservative/LPR strategy entrypoints. Historical strategy identifiers remain only where persisted facts or scenario compatibility require them.
+
+LPR transition failures use the canonical `LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES` contract. Historical RS wording is retained only inside stable persisted diagnostic strings where changing it would break evidence compatibility.
+
+The offline evidence adapter maps commission entries with their original indices so canonical fact paths remain stable, while keeping helper and fill-construction functions within the strict ESLint function-length and parameter limits.
+
+LPR submission-gate consumers must register `createLegacyPositionReducerSubmissionPolicy()` under the canonical LPR strategy identity and provide the Position/cycle ownership for every purpose-tagged order; a missing policy must fail closed before broker placement.
+
+Order-event processing is a shared application orchestration boundary. Strategy-owned fill accounting and terminal-order reconciliation are supplied through public strategy adapters; the shared workflow owns only event validation, ordering, provider attribution, and result publication.
+
+The shared bootstrap supplies each public order-event adapter with the Conservative engine's canonical BUY/SELL execution-fill recorders. These recorders update per-order fill identity and quantity totals only after strategy accounting succeeds; the same recorder instances are retained by the engine for complete-order reconciliation. Adapter composition must pass these callbacks explicitly rather than relying on optional defaults.
+
+Each strategy now exposes a public order-event adapter. Conservative owns its fill accounting and recovery-sell state cleanup; Aggressive owns grid BUY/SELL inventory allocation and terminal reconciliation; LPR owns staged mixed-SELL reconciliation and durable STOP behavior. Shared orchestration consumes only these adapter contracts.
+
+Shared order-event orchestration now resolves an injected adapter from registered strategy ownership. Strategy-specific fill accounting, grid reconciliation, mixed-SELL staging, and STOP handling are no longer selected or implemented by the shared use-case.
+
+`createHarvesterOrderEventContext` is the composition boundary for the three public order-event adapters. It binds strategy IDs to public entrypoints and passes only the resulting registry into the shared application workflow; the shared workflow does not import or inspect strategy implementations.
+
+Direct tests now cover Conservative fill identity/state cleanup, Aggressive originating-lot allocation and terminal reconciliation, LPR SELL staging and STOP-on-failure, and the shared bootstrap registry's canonical strategy mappings.
+
+The shared order-event unit tests now use the same public strategy-adapter registry as production bootstrap, so Conservative, Aggressive and LPR fill paths are verified through the composition contract rather than private policy branches in the shared workflow. The Legacy Position Reducer BUY-accounting scenario harness likewise supplies the public LPR order-event adapter when exercising shared event orchestration directly; a raw accounting callback alone is not a strategy registration.
+
+Both the Legacy Position Reducer scenario runtime and production simple-cycle executor now construct the same strategy-adapter registry used by Harvester bootstrap before invoking shared order-event orchestration.
+
+An order-event adapter that has no terminal reconciliation policy returns a neutral skipped result; this preserves the shared workflow's existing contract for ordinary Conservative orders while keeping strategy policy inside the owning adapter.
+
+Strict function-length and object-layout rules are preserved in the strategy order-event adapters by extracting terminal reconciliation and fill application helpers; the shared workflow likewise delegates adapter invocation through a bounded helper.
+
+The strategy-owned adapter registry and fact-validator registry are both strict-lint compliant; all strategy-specific selection remains in shared bootstrap composition, not in shared application policy.
+
+Adapter regression coverage includes fail-closed paths: failed Conservative accounting cannot advance fill identity or clear recovery state, and Aggressive SELL accounting cannot proceed without the originating-lot allocation capability.
+
+The Conservative safety-pause integration suite retains explicit regression coverage for durable safety-blocker callback composition and non-recursive UNKNOWN BUY cancellation, alongside the LPR recovery-SELL admission boundary.
+
+### Strategy-owned Conservative recovery and pause contracts
+
+Conservative recovery-cycle SELL validation lives in `src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js`; recovery-cycle durable-fact validation lives in `src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js`. Shared Operational State validation dispatches these strategy-owned facts through `create-harvester-strategy-fact-validators.js` instead of importing Conservative policy directly. The incomplete safety-pause error is owned by the Conservative use-case boundary. Shared portfolio balance context requires callers to provide an explicit strategy ID, which the Conservative evaluator supplies at composition.
+
+### Conservative owned-BUY cancellation pause ownership
+
+The Conservative owned-BUY cancellation workflow reconciles authoritative broker fill history before completing cancellation. When a caller owns the market safety-pause lifecycle, it passes `pauseOnFailure: false`; the cancellation workflow must return reconciliation failures without starting a nested pause. The outer cancellation coordinator retains the most specific failure reason and persists/publishes exactly one market pause after the cancellation sweep. Direct cancellation callers retain the default behavior; safety-pause callers disable nested finalization and leave the original safety-pause workflow as the sole owner. Unknown cancellation outcomes remain fail-closed and require authoritative reconciliation before another cancellation attempt.
+
+## Strategy and market readiness observability — issue #2202
+
+Operator readiness is a read-only projection of the actual runtime composition. `createHarvesterReadinessInputs()` supplies each enabled `executionRoute` and its market-intake/evaluation state to `createStrategyHealthReports()`. The operator report exposes every strategy and routed market, including event receipt count/time, evaluation count/duration/result, decision/action/reason, and explicit intent, authorization, submission, order and accounting states where those facts are available. It does not invent lifecycle facts when a stage has not been observed.
+
+Market-local readiness and account-wide readiness are separate. Each market report includes the account-scope status and an `effectiveReadiness` that combines both scopes. A blocked account-wide open-order or safety audit therefore cannot be hidden by a market-local `READY` result. Per-market external-order policy remains market-scoped: `BLOCK` is shown as a market blocker and `IGNORE` remains an explicit warning.
+
+Required Conservative engine snapshots are enumerated from the configured Conservative routes. A missing required snapshot becomes an explicit `MARKET_SNAPSHOT_UNAVAILABLE` market record instead of silently disappearing. LPR-only routes remain in the strategy report and do not acquire a false Conservative snapshot requirement.
+
+The market-data handler records per-route event/evaluation evidence and emits INFO only when a strategy/market status or reason changes; detailed evaluations remain DEBUG. LPR skipped evaluations are preserved in the combined strategy result and carry the engine market-event identity and stable skip reason. These are diagnostic projections only: they do not alter strategy decisions, authorization, order sizing/pricing, broker submission, accounting, recovery or safety gates.
+
+Startup order/trade history synchronization uses a provider/account/environment/symbol-scoped relational cursor with a durable reconciliation version. The production cursor adapter implements all five methods required by the synchronizer. An unreconciled cursor triggers the existing full-history reconciliation path; the version advances only after the order and trade pages complete. Migration 6 adds the version column with default zero. This closes the production adapter/validation mismatch that previously caused startup history synchronization to fail before market retrieval. Intermediate progress writes remain best-effort; final status and cursor durability are unchanged.

@@ -2,13 +2,14 @@ import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
 
 const OUTCOMES = new Set(["ACKNOWLEDGED", "REJECTED", "REJECTED_OR_UNKNOWN", "UNKNOWN"])
-const SUPPORTED_PURPOSES = new Set([null, "RECOVERY_SELL"])
 
 function validateSubmissionStoreAndOrder({
     operationalStateStore,
     order,
     outcome,
     purpose,
+    ownership,
+    validateStrategySubmissionOwnership,
   }) {
   if (typeof operationalStateStore?.append !== "function") {
     throw new TypeError("recordOrderSubmissionOutcome requires a Operational State Store append capability")
@@ -19,15 +20,26 @@ function validateSubmissionStoreAndOrder({
   if (!OUTCOMES.has(outcome)) {
     throw new TypeError("recordOrderSubmissionOutcome requires a supported submission outcome")
   }
-  if (!SUPPORTED_PURPOSES.has(purpose)) {
-    throw new TypeError("Order-submission outcome purpose must be null or RECOVERY_SELL")
+  if (purpose !== null && (typeof purpose !== "string" || purpose.trim() === "")) {
+    throw new TypeError("Order-submission outcome purpose must be null or a non-empty strategy purpose")
   }
+  if (typeof validateStrategySubmissionOwnership !== "function") {
+    if (purpose !== null || ownership !== undefined) {
+      throw new TypeError("Strategy-owned order outcome requires the injected public ownership validator")
+    }
+    return undefined
+  }
+  return validateStrategySubmissionOwnership({
+    order,
+    purpose,
+    ownership,
+  })
 }
 
 function validateSubmissionAcknowledgement({
-    order,
-    outcome,
-  }) {
+  order,
+  outcome,
+}) {
   const acknowledged = outcome === "ACKNOWLEDGED"
   if (acknowledged !== (typeof order.brokerOrderId === "string" && order.status !== "PENDING")) {
     throw new TypeError("Submission outcome classification contradicts canonical broker acknowledgement state")
@@ -59,12 +71,21 @@ function validateSubmissionOrderType({ order }) {
 }
 
 function validateSubmissionOutcome(options) {
-  const { operationalStateStore, order, outcome, purpose } = options
-  validateSubmissionStoreAndOrder({
+  const {
     operationalStateStore,
     order,
     outcome,
     purpose,
+    ownership,
+    validateStrategySubmissionOwnership,
+  } = options
+  const normalizedOwnership = validateSubmissionStoreAndOrder({
+    operationalStateStore,
+    order,
+    outcome,
+    purpose,
+    ownership,
+    validateStrategySubmissionOwnership,
   })
   const acknowledged = validateSubmissionAcknowledgement({
     order,
@@ -84,6 +105,7 @@ function validateSubmissionOutcome(options) {
     market,
     clientOrderId: order.clientOrderId,
     acknowledged,
+    ownership: normalizedOwnership,
   }
 }
 
@@ -95,14 +117,30 @@ function validateSubmissionOutcome(options) {
  * @param {CanonicalOrder} options.order - Canonical pending or broker-acknowledged order.
  * @param {string} options.outcome - ACKNOWLEDGED, REJECTED, REJECTED_OR_UNKNOWN, or UNKNOWN.
  * @param {string|null} options.purpose - Explicit application strategy purpose.
+ * @param {object} [options.ownership] - Exact originating strategy and Position ownership; the owning strategy validates any cycle identity.
+ * @param {Function} [options.validateStrategySubmissionOwnership] - Composed strategy-neutral ownership validation capability.
  * @returns {Promise<object>} Durable append result; success requires durable === true.
  */
 export async function recordOrderSubmissionOutcome(options = {}) {
   try {
-    const { operationalStateStore, order, outcome, purpose = null } = options
-    const { market, clientOrderId, acknowledged } = validateSubmissionOutcome({
+    const {
+      operationalStateStore,
+      order,
+      outcome,
+      purpose = null,
+      ownership,
+      validateStrategySubmissionOwnership,
+    } = options
+    const {
+      market,
+      clientOrderId,
+      acknowledged,
+      ownership: normalizedOwnership,
+    } = validateSubmissionOutcome({
       ...options,
       purpose,
+      ownership,
+      validateStrategySubmissionOwnership,
     })
     const result = await operationalStateStore.append({
       factId: `order-submission-outcome:${clientOrderId}:${outcome}`,
@@ -126,6 +164,7 @@ export async function recordOrderSubmissionOutcome(options = {}) {
         outcome,
         brokerOrderId: acknowledged ? order.brokerOrderId : null,
         status: order.status,
+        ...(normalizedOwnership ?? {}),
       },
     })
     if (result?.ok !== true || result.data?.durable !== true) {

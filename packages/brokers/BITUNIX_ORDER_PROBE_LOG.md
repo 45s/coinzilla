@@ -1,0 +1,72 @@
+# Bitunix Spot live order-probe evidence
+
+This log records operator-authorized LIVE order-placement probes against Bitunix Spot. It is an evidence log, not an assertion that the broker is ready for automated trading.
+
+## Safety and interpretation
+
+- Each probe is a separately confirmed, one-shot LIVE mutation. The operator runs the command locally and confirms it interactively.
+- Never retry a dispatched request with an unknown outcome. Reconcile manually before any further mutation.
+- A successful diagnostic workflow means the probe harness completed; inspect the nested placement acknowledgement to determine whether Bitunix accepted or rejected the order. A later read-only reconciliation failure does not undo a definitive placement acknowledgement.
+- A placement-level rejection is distinct from an HTTP/transport failure. In particular, Bitunix can return HTTP 200 and outer `success: true` while the nested placement result rejects the order.
+- Missing asset rows in the Spot account response remain **unknown**, not zero. An explicitly confirmed SELL probe may proceed with an extra typed acknowledgment; MARKET probes remain blocked while their volume denomination is unresolved.
+- The funded BUY below establishes one accepted order, but these probes do not establish fills, complete quantity/precision rules, or the full order lifecycle.
+
+## Confirmed observations
+
+### 2026-11-22 — `limit-buy-1`
+
+- Command: `pnpm --filter @coinzilla/brokers bitunix:healthcheck --probe-order=limit-buy-1`
+- Order: Spot LIMIT BUY `HYPEUSDT`, quantity `1 HYPE`, price `30 USDT`.
+- Wire body: `{"symbol":"HYPEUSDT","side":2,"type":1,"volume":"1","price":"30"}`.
+- Preflight: USDT free balance was approximately `0.0000000049324959035`; HYPE balance was not returned.
+- Placement response: HTTP `200`; outer `code: "0"`, `success: true`; nested `placeStatus: 0`, `placeCode: 10034`, `placeMsg: "余额不足"` (insufficient balance); `orderId: null`.
+- Coinzilla result: `BitunixRestError`, `BITUNIX_REST_EXCHANGE_REJECTED`, exchange code `10034`; mutation outcome `REJECTED`.
+- Conclusion: the Spot single-order placement request reached Bitunix and returned a structured placement-level insufficient-balance rejection. No order was accepted or created.
+- Published sanitized report: `packages/brokers/diagnostics/reports/bitunix-health-20261122T011615067Z.json`.
+- Report commit: `25eb7e57aa9f1ae79338997897d0d4f189d37bee`.
+
+### 2026-11-22 — `limit-sell-1`
+
+- Command: `pnpm --filter @coinzilla/brokers bitunix:healthcheck --probe-order=limit-sell-1`
+- Order: Spot LIMIT SELL `HYPEUSDT`, quantity `1 HYPE`, price `30 USDT`.
+- Wire body: `{"symbol":"HYPEUSDT","side":1,"type":1,"volume":"1","price":"30"}`.
+- Preflight: HYPE free and locked balances were not returned; USDT free balance was `1.2406854249324959035`; open HYPEUSDT orders returned `0`.
+- Operator explicitly typed `I ACCEPT UNKNOWN HYPE BALANCE` after the script warned that the HYPE balance was unreported and the order could rest or fill.
+- Placement response: HTTP `200`; outer `code: "0"`, `success: true`; nested `placeStatus: 0`, `placeCode: 10034`, `placeMsg: "余额不足"` (insufficient balance); `orderId: null`.
+- Coinzilla result: `BitunixRestError`, `BITUNIX_REST_EXCHANGE_REJECTED`, exchange code `10034`; mutation outcome `REJECTED`.
+- Conclusion: the Spot single-order placement request reached Bitunix and returned the same structured placement-level insufficient-balance rejection. No order was accepted or created.
+- Published sanitized report: `packages/brokers/diagnostics/reports/bitunix-health-20261122T013708002Z.json`.
+- Report commit: `32362a40ec2f29b2ae895d0dbede78b3b157f907`.
+
+## What is proven — and what is not
+
+**Proven by the three observations above:**
+
+1. The current Coinzilla `BitunixSpotBroker.createOrder()` path dispatched Spot LIMIT BUY and SELL requests; the funded BUY was explicitly accepted by Bitunix.
+2. Bitunix returned parseable HTTP-200 placement envelopes: nested rejection code `10034` for the two unfunded attempts, and a successful placement acknowledgement with a string order ID for the funded BUY.
+3. Coinzilla correctly surfaced the two unfunded nested placement rejections as `BITUNIX_REST_EXCHANGE_REJECTED` / `REJECTED`, and the funded BUY as `CONFIRMED` with an exchange order ID.
+4. The probe harness preserved the raw placement response and published a sanitized report for each attempt.
+
+**Not proven:**
+
+- The first post-placement order-detail GET returned exchange code `100005`; subsequent order-read and cancellation verification succeeded under [PR #1727](https://github.com/45s/coinzilla/pull/1727). The original failure remains historical evidence, not the current readback status.
+- That LIMIT `volume` denomination is correct. Official English/Chinese Spot documentation and other endpoint families disagree; an insufficient-balance rejection does not resolve that conflict.
+- That MARKET order quantity denomination is safe. MARKET probes remain disabled until this is resolved.
+- That HYPE balance rows omitted by the account endpoint mean a zero balance.
+- That order IDs, open-order lookup, fills, partial fills, cancellation races, or unknown-outcome recovery are correct end to end.
+
+## Next investigation
+
+1. Inspect the raw sanitized reports and the exact request/response adapter path; keep the exchange response as the source of truth.
+2. The operator confirmed the Spot account lacked the required assets; both `10034` insufficient-balance rejections were expected. Do not spend further effort investigating those rejections.
+3. Resolve the LIMIT/MARKET `volume` contract from authoritative endpoint-specific evidence before enabling additional probes.
+4. The funded BUY probe is complete and must never be repeated. Its order ID is `2124329325141426176`; the operator reports it remains waiting/open.
+5. Keep broader Bitunix Spot lifecycle/Harvester admission blockers tracked independently; the later successful order-read and cancellation verification in [PR #1727](https://github.com/45s/coinzilla/pull/1727) does not make Bitunix trading-ready.
+
+## 2026-11-22 — Accepted HYPE placement and readback follow-up
+
+- Operator-confirmed Spot LIMIT BUY: HYPEUSDT, quantity `0.366`, price `30 USDT`; Bitunix returned successful placement acknowledgement and exact string order ID `2124329325141426176`.
+- The subsequent order-detail GET returned exchange code `100005` (`result.api.parameter.sign.illegal`). This is a read/reconciliation failure after confirmed placement, not a placement rejection.
+- Preserve the accepted mutation outcome and never repeat the placement. The operator must verify the existing order through read-only pending/history queries.
+- The pending-order lookup endpoint is symbol-scoped; the Broker API separately supports bounded account-wide symbol fan-out.
+- The order was later canceled through the separately authorized one-shot workflow and independently verified as `CANCELED`; see [PR #1727](https://github.com/45s/coinzilla/pull/1727). Do not rerun the original placement probe.

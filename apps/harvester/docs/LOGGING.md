@@ -4,6 +4,12 @@ Harvester uses the shared `Logger` and `defaultLogger` from `@coinzilla/utils`.
 Do not add an application-local logger or write application diagnostics directly
 to the terminal.
 
+## Shutdown DEBUG trace
+
+Every shutdown attempt emits correlated DEBUG diagnostics in addition to the existing operator-facing SYSTEM/INFO, WARN and ERROR phase events. Records use `diagnosticArea` and `diagnosticEvent` to distinguish the runtime lifecycle from outer process cleanup. They identify the signal/reason, shutdown phase, phase status, elapsed duration, configured deadline, pending-operation state, and bounded error identity/cause metadata where available. A timed-out operation retains its pending identity and emits a settlement diagnostic if it later completes or fails. The logger-close and final process-lock boundaries use a fallback DEBUG transport (stderr by default), so their start/result and any late settlement remain observable even when the application logger is already closed.
+
+The root app launcher records signal receipt, whether child termination is intentionally withheld or requested, child exit code/signal, and any failure that overrides the expected signal status. Its diagnostic callback is best-effort and cannot interrupt sibling cleanup. The Harvester development runner separately records signal receipt, POSIX signal forwarding (or Windows console delivery), child close code/signal, and completion-evidence status. These runner records are written to stderr and the active terminal capture when the streams remain writable. This distinguishes a Harvester shutdown failure from a runner/child-supervision failure. DEBUG diagnostics are best-effort: a failed diagnostic write must not alter shutdown ordering, retries, safety decisions, process-lock retention, or exit status.
+
 ## Destinations and thresholds
 
 Harvester groups process-specific files under one directory and keeps
@@ -20,6 +26,9 @@ logs/
         ├── harvester.log
         ├── trace.log
         ├── terminal.log       # development runner only
+        ├── process-identity.json
+        ├── log-streams-completed.json  # written after DEBUG/TRACE transport close
+        ├── process-completed.json     # written after process completion
         └── <UTC timestamp>-<runtime session ID>.jsonl
 ```
 
@@ -29,7 +38,9 @@ using the same UTC timestamp and runtime session ID in its filename. Its
 records are application events, not copies of diagnostic log lines. The
 directory name, structured log files, terminal capture and
 `harvester.process_started` event all share one immutable process identity.
-Session files are created exclusively and are never overwritten.
+Session files are created exclusively and are never overwritten. `configureHarvesterLogging()` persists `process-identity.json` for direct starts; when the DEV runner has already created that file, the logger verifies the runtime ID and start time rather than replacing it. After both DEBUG and TRACE transports close successfully, the logger writes `log-streams-completed.json` with the same runtime-session ID and an explicit per-stream flush result. A direct start also writes `process-completed.json` from the logger close handler. The DEV runner writes `process-completed.json` only after the child exits and only marks `logStreamsComplete=true` when the logger flush marker and terminal capture both succeeded. If the process crashes or any stream fails to close, one or both completion records are missing/incomplete and the archive collector rejects the evidence. While a process is active, the collector can instead create a separate immutable `active-process-snapshot.json` in the archive after verifying and rechecking the owning process lock; it does not write that marker into the running session directory.
+
+When the Operational State Store is enabled, its durable `PROCESS_STARTED` fact also records the allowlisted process identity (PID, runtime-session ID, original start time, package version, source revision, and worktree state). Existing facts without this optional provenance field remain readable; new production starts include it when the entrypoint process identity is available. Debug archive tooling is read-only and does not import exchange clients or submit orders. It matches the archived committed recovery checkpoint only to a testnet or live session with the exact same runtime-session ID and process identity; the selected runtime mode is inferred from that session identity, not from `TRADING_MODE`. A stopped session must have matching process-completion and logger-flush records. A running session may be captured without stopping Harvester when a live same-host process lock matches the session PID and start time; the collector reads but never changes or removes either process lock, requires a matching host/application lock pair for each active provider fingerprint, then re-reads every lock record after copying and rejects any changed, missing, or replaced PID/start-time/token record. Active sessions are labelled `active`, and the archive records an `active-process-snapshot.json` marker bound to the process identity, recovery checkpoint, and complete host/application lock-pair inventory rather than inventing completion records. Append-only files are copied only through the byte length observed at the snapshot boundary, and the copied recovery-facts checkpoint is validated from the archive itself. If ownership is ambiguous, a stream is missing/empty, a file is replaced/truncated, or the lock changes during collection, publication is rejected. Rotated and already-compressed DEBUG/TRACE files are preserved with per-file source/archive provenance and checksums; pre-compressed rotations must successfully decompress before they can be accepted, and the publisher repeats that validation. If multiple source names normalize to the same `.gz` archive path, collection rejects the collision instead of overwriting either artifact. Active snapshot markers include the paired host/application lock inventory and are checked against the session PID and start time. Unrelated sessions remain separate evidence, and the newest session is never substituted.
 
 The cumulative DEBUG, TRACE and terminal files append across process runs.
 The console is not a file: it displays a compact INFO-and-higher summary and
@@ -46,14 +57,56 @@ Non-interactive output remains plain text. The terminal is intentionally a
 summary, not a second diagnostic dump: it prints the event message plus a
 small allowlist of actionable fields (including the stable `diagnosticId`
 for catalogued startup failures), omits stacks/fingerprints/audit internals,
-and caps each line at 200 characters. The recovery SELL cancellation
-summary is rendered as `04:30:15 🪙 CG recovery SELL cancellation requested:
-DOGEUSDT, reason BUY_FILLED_RECALCULATE_RECOVERY_SELL`, with the redundant
-`Harvester` prefix omitted and symbol/reason shown inline. Full structured
-entries—including stack traces and all other normalized fields—remain in the
-DEBUG/TRACE JSONL files. Each entry retains its timestamp, normalized
-severity, logging method, and redacted, JSON-safe structured data. A console
-threshold change does not change either file threshold.
+and caps ordinary lines at 200 characters. LPR SELL price-bound WAIT traces are projected into one
+concise line containing the symbol, stable reason, profitability floor, and normalized broker interval.
+Catalogued failures use a dedicated
+operator format: stable `diagnosticId`, exact failure `stage`, the concrete
+`cause`, and a short `action` are prioritized in that order. If the cause does not fit, continuation lines preserve it in bounded chunks while
+the first line retains the stable identity, stage and action. The complete
+original error and nested cause/stack remain in the DEBUG/TRACE session files.
+The catalog source is
+[`harvester-error-catalog.js`](../src/infrastructure/logging/harvester-error-catalog.js);
+its tests enforce unique codes, complete operator guidance, one-look output for
+every registered entry, bounded continuations, and synchronization with the
+[operator error vocabulary](./error-vocabulary.md). Relational
+history preparation reports a stable Harvester error code separately from
+the native SQLite `errorCode`, and identifies connection, migration, and
+backup stages. A persistence-projection failure does not authorize database
+deletion, reset, or repair.
+
+Order-history projection failures additionally show the safe validation `field`,
+market `symbol`, affected `clientOrderId`, strategy/session/run and lifecycle
+correlation identifiers, exact decimal quantity/price strings, bounded cause
+name, safe source-file/line location, write duration, retryability and stable
+`errorCode`. These are allowlisted fields; arbitrary error messages, full
+stack paths, credentials and provider payloads are not copied into the
+diagnostic. Those fields participate in the console duplicate fingerprint,
+so different validation fields or affected orders are not collapsed into one
+repeated-entry summary; exact repeats for the same field/order remain
+compacted with their repeat count.
+Account-history synchronization failures also retain the safe failing
+market, operation stage, stable error name/code, source-file/line location,
+market duration and retryability in the structured diagnostics. Failure
+snapshots omit unrestricted error messages and stacks; full in-memory causes
+remain available to the owning error path without being copied into the
+bounded operator projection.
+
+Ledger-specific console summaries are owned by `src/ledger/infrastructure/logging/`
+and compose the domain-neutral shared formatter. The Harvester composition root injects the Ledger adapter. The shared infrastructure
+formatter remains domain-neutral. Ledger accounting summaries show the canonical persisted execution ID,
+execution timestamp, broker trade ID, side, exact inventory debit and remaining
+inventory, plus the stable accounting invariant code. Synchronization summaries
+show failed markets and safe provider cause codes. Full nested diagnostic
+context remains in the DEBUG/TRACE session files.
+
+The recovery SELL cancellation summary keeps the stable `reasonCode` separate
+from a concise human-readable `REASON` (for example, `BUY filled; recalculate
+recovery SELL.`). The bounded console line must retain the complete reason
+rather than truncating it; full structured entries—including stack traces and
+all other normalized fields—remain in the DEBUG/TRACE JSONL files. Each entry
+retains its timestamp, normalized severity, logging method, and redacted,
+JSON-safe structured data. A console threshold change does not change either
+file threshold.
 
 The log directory is relative to the Harvester working directory. Run
 `pnpm --filter @coinzilla/harvester dev` from the repository root, or run
@@ -93,13 +146,35 @@ Prefer short, specific, past-tense descriptions:
 | --- | --- |
 | `Harvester order event processed` | `Order update processed` |
 | `Harvester subscribed to market prices` | `Market data subscribed` |
-| `Harvester connected and subscribed to 2 enabled markets` | `Binance market-data stream connected; active market subscriptions: 2.` |
+| `Harvester connected and subscribed to 2 enabled markets` | `Binance market-data stream connected; subscriptions: 2.` |
 | `Harvester market price error handler failed` | `Market price error handler failed` |
 
 Keep variable context in structured fields rather than embedding it in the
 message. Include only fields that help identify or diagnose the event, such as
 `symbol`, `side`, `price`, `quantity`, `action`, `status`, or a concise
 `reason`. Use stable field names and machine-readable values.
+
+### Ledger live-fill persistence outcomes
+
+The asynchronous live-fill Ledger observer reports persistence as structured
+fields, not as a conclusion inferred from message text:
+
+- `persistenceStatus` is `succeeded` only after the execution repository
+  resolves, `failed` when the execution upsert rejects, and `not-persisted`
+  when event validation, provider-account resolution, or canonical-fill
+  validation prevents an upsert.
+- `persistenceStage` identifies the operation boundary, such as
+  `VALIDATE_EVENT`, `RESOLVE_ACCOUNT`, `CANONICALIZE_FILL`, or
+  `UPSERT_EXECUTION`.
+- `operationIdentity` retains the fill, trade, and broker-order identifiers.
+- `errorCode` is present only when an error exists. The stable
+  `LEDGER_LIVE_FILL_PERSISTENCE_FAILED` fallback is used only when the
+  execution upsert throws without its own code.
+
+A resolved idempotent upsert (`inserted: false`) is still a successful
+persistence outcome. These diagnostics do not change repository behavior or
+prove the contents of a database independently of its returned operation
+result.
 
 ### INFO versus DEBUG
 
@@ -179,13 +254,12 @@ console budget.
 
 ### Startup connection summary
 
-Name the connected resource explicitly. Prefer
-`Binance market-data stream connected; active market subscriptions: 4.` over
-`Connected; subscribed to 4 markets`, which leaves the connection target
-ambiguous. When trading is not enabled, retain the same connection identity:
+Name the connected resource explicitly and keep the terminal summary compact:
+`Binance market-data stream connected; subscriptions: 4.` The count is the
+number of enabled market subscriptions. This summary identifies the
+market-data stream only; it does not imply that user-data readiness or trading
+readiness has been established. The trading-mode connection message remains
 `Binance market-data stream connected; Binance trading mode is TESTNET.`
-This summary identifies the market-data stream only; it does not imply that
-user-data readiness has been established.
 
 ### SYSTEM lifecycle events
 
@@ -234,92 +308,7 @@ correlation IDs, duration, or failure prose.
 
 Consecutive duplicate suppression remains enabled. Its fingerprint includes
 the normalized phase/status pair alongside the existing log level and method,
-so different phases or statuses are always visible. A genuinely identical consecutive phase/status line may be
-suppressed and reported with the existing repeat-count message.
-
-The phase/status pair is part of the pure console-record fingerprint; timestamps
-and omitted diagnostic fields do not prevent genuinely identical terminal
-summaries from being deduplicated. The pure console-record presentation helper supplies the console summary and
-deduplication identity once per record, while retaining the existing order-
-lifecycle summary, standard console detail allowlist, and existing detail truncation rules.
-
-The concise terminal line is only the operator-facing summary. The original
-structured DEBUG/TRACE entry remains unchanged in both cumulative and
-per-session files, including `shutdownPhase`, `phaseStatus`,
-`shutdownCorrelationId`, elapsed/duration timing, and safe failure details.
-
-## Runtime commands
-
-In an interactive development terminal:
-
-- `/log info` — concise INFO-and-higher console output (default); INFO messages are blue and do not print an `INFO` prefix.
-- `/log debug` — include DEBUG on the console.
-- `/log trace` — include TRACE on the console.
-- `/log status` — print the current transport configuration.
-
-These commands only change the console transport. Cumulative and timestamped
-DEBUG/TRACE files keep recording independently. Commands are disabled when
-stdin is redirected or non-interactive; the process continues to use stdin
-normally in that case.
-
-## Lifecycle
-
-The file transports are attached to the shared logger once during CLI startup.
-Each structured transport writes to both its cumulative file and its unique
-per-session file. Cumulative files under `logs/cumulative/` always append; each process gets a
-new `logs/sessions/<timestamp>-<session-id>/` directory whose files use
-exclusive creation. No existing log file or prior session directory is
-truncated or removed at startup or shutdown.
-They are removed and their streams are closed after runtime, Journal, and
-EventBus shutdown. They are also closed after a startup failure. Transport
-write failures are surfaced by the shared logger's transport error handling;
-they do not change trading decisions or Journal events.
-
-Logging is diagnostic only. It does not alter trading state, order execution,
-accounting, event publication, or Journal persistence semantics.
-
-## Session history and retention
-
-The files under `cumulative/` are convenience histories spanning multiple
-runs. Each directory under `sessions/` makes one run independently inspectable. DEBUG, TRACE,
-terminal and Journal filenames share the same UTC process-start timestamp and
-runtime-session ID; the Journal process-start event carries that same identity
-in its record. Journal records are structured application events, not copies
-of diagnostic log lines. Journal replay does not restore trading state.
-
-The TRACE transport has a TRACE threshold, so `trace.log` in both the current
-session directory and `cumulative/` receives TRACE entries and every higher
-severity; it is not a TRACE-only file.
-
-No log rotation, size limit, automatic retention, compression, or deletion is
-implemented. Cumulative and per-session files therefore grow until an
-operator archives or removes them. Rotation and retention policy are deferred
-in the [Harvester roadmap](../ROADMAP.md). Do not delete session files as part
-of startup or shutdown.
-
-## Strategy log markers
-
-Every strategy-owned diagnostic carries its canonical `strategyId` in its
-structured data. The Harvester console formatter resolves that ID through the
-single immutable `strategyLogMarkers` mapping:
-
-| Strategy ID | Terminal marker |
-| --- | --- |
-| `CG_coinGrabber` | 🪙 CG |
-| `RS_recoverySeller` | 🔴 RS |
-
-The marker is printed immediately after the timestamp and before the message
-or lifecycle status. Records without a canonical strategy owner have no
-strategy marker; the console does not print a decorative `⚪ SYS` label.
-Strategy identity is never inferred from a symbol, side, order ID, or
-client-order-ID prefix.
-
-The Conservative engine and CG Portfolio/RecoveryLedger workflow receive
-strategy-scoped adapters around the shared `@coinzilla/utils` logger. They add
-the immutable CG strategy ID to every structured diagnostic emitted by those
-strategy-owned workflows, including market-price processing failures, without
-mutating caller data or changing the shared logger. Other strategy workflows
-must use the same adapter with their own canonical `StrategyId`.
+so different phases or statuses are always visible. A bootstrap composition regression creates the startup context with an explicit LPR route, invokes its default market-price reporter, and verifies the emitted LPR strategy ID and unchanged error payload without starting a broker or trading engine.
 
 Strategy identity is part of the console duplicate-suppression fingerprint.
 Identical messages from different strategies therefore remain separate
@@ -328,7 +317,7 @@ records. Structured DEBUG/TRACE files retain the strategy ID as a field.
 ## Order lifecycle terminal records
 
 Order lifecycle events use a compact terminal formatter with consistent
-columns across Coin Grabber and Recovery Seller. Keep the strategy marker and
+columns across Coin Grabber and Legacy Position Reducer. Keep the strategy marker and
 label separated by one space; avoid oversized column gaps and explanatory
 client-ID labels:
 
@@ -336,16 +325,16 @@ client-ID labels:
 TIME STRATEGY STATUS ORDER SYMBOL SIDE QUANTITY @ PRICE CLIENT ID
 19:14:52 🪙 CG SUBMITTED #pending ADAUSDT BUY 50.00 @ 0.15260 h-325e71ba16494aeb875e6e-3
 19:14:52 🪙 CG ACCEPTED #1341114 ADAUSDT BUY 50.00 @ 0.15260
-19:14:53 🔴 RS PARTIAL FILL #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Remaining: 29.90
+19:14:53 🔴 LPR PARTIAL FILL #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Remaining: 29.90
 \`\`\`
 
 Order events are reconciled against the registered broker order ID when available, with client order ID as the fallback. Strategy identity is derived only from immutable OrderRegistry ownership:
-🪙 CG for CG_coinGrabber and 🔴 RS for RS_recoverySeller. It never changes with
-order status. Unowned diagnostics have no strategy marker. Supporting the RS
-label does not enable RS runtime execution.
+🪙 CG for CG_coinGrabber and 🔴 LPR for legacy-position-reducer. It never changes with
+order status. Unowned diagnostics have no strategy marker. Supporting the LPR
+label does not enable LPR runtime execution.
 
 Lifecycle status is plain text and never replaces the strategy identity.
-Only strategy-owned records carry 🪙 CG or 🔴 RS; unowned system/application
+Only strategy-owned records carry 🪙 CG or 🔴 LPR; unowned system/application
 records have no icon. Keep the field order compact and separate every field
 with a single space: time, strategy, status, broker order ID (or `#pending`),
 symbol, side, quantity, price, and pending client ID when needed. Do not pad
@@ -383,6 +372,22 @@ order ID at the end of that same line. Do not add `Client:`, `Client order ID:`,
 or a separate indented line. The logger never derives strategy identity from a
 client-order-ID prefix.
 
+## Legacy Position Reducer order diagnostics
+
+Set `DEBUG_LPR_SELL_ORDER=enabled` to emit opt-in `LPR_ORDER_TRACE` warning records to the Harvester terminal. The value is resolved once at bootstrap; unset, empty, `true`, or any other value keeps these traces disabled. Ordinary operational warnings are not filtered by this switch.
+
+The trace follows the LPR decision and order lifecycle: runtime snapshot and eligibility gates, BUY/SELL policy inputs and outputs, authorization, order intent and reservation, durable submission, broker request/acknowledgement or unknown outcome, BUY-fill repricing and SELL cancellation/reconciliation, order events, and STOP resolution. Use the stable message suffix (for example, `runtime.snapshot`, `sell_decision.output`, `broker.place_order.request`, or `repricing.sell_cancel_reconcile.result`) to locate the stage.
+
+These records are observational only. The diagnostic boundary emits bounded, allowlisted fields and exact decimal strings; it excludes credentials, signatures, raw broker/portfolio/result objects, and free-form error messages. Missing loggers, sanitization failures, and logger transport errors must not affect strategy evaluation, order submission, accounting, reconciliation, or STOP behavior. Disable the flag after the investigation.
+
+## Legacy Position Reducer order diagnostics
+
+Set `DEBUG_LPR_SELL_ORDER=enabled` to emit opt-in `LPR_ORDER_TRACE` warning records to the Harvester terminal. The value is resolved once at the Harvester bootstrap boundary; unset, empty, `true`, or any other value keeps these traces disabled. Ordinary operational warnings are not filtered by this switch.
+
+The trace follows the LPR decision and order lifecycle: runtime snapshot and eligibility gates, BUY/SELL policy inputs and outputs, authorization, order intent and reservation, durable submission, broker request/acknowledgement or unknown outcome, BUY-fill repricing and SELL cancellation/reconciliation, order events, and STOP resolution. Use the stable message suffix (for example, `runtime.snapshot`, `sell_decision.output`, `broker.place_order.request`, or `repricing.sell_cancel_reconcile.result`) to locate the stage.
+
+These records are observational only. The diagnostic boundary emits bounded, allowlisted fields and exact decimal strings; it excludes credentials, signatures, raw broker/portfolio/result objects, and free-form error messages. Missing loggers, sanitization failures, and logger transport errors must not affect strategy evaluation, order submission, accounting, reconciliation, or STOP behavior. Disable the flag after the investigation.
+
 ## Telegram Command Center interaction diagnostics
 
 Inbound Telegram interactions use the existing Harvester logger through a structured diagnostic boundary. Every update is correlated by `telegram:<update_id>`; redelivered updates retain the same correlation ID. The interaction record identifies message versus callback, command/action, market symbol when relevant, application query/use-case, stage, and duration where applicable.
@@ -394,3 +399,108 @@ For state-changing actions, preserve the distinction between `applicationOperati
 Thrown errors are logged once at the appropriate interaction boundary with their original name, code, message, stack, and nested cause details. Non-exception failures use a stable `failureClassification` and safe `errorMessage`; do not manufacture an exception merely to label a failed result. Read-only query failures are distinct from application-operation failures.
 
 Never log full Telegram updates, callback payloads, bot tokens, allowlist IDs, API credentials, or full account/order payloads. Redact the configured bot token from messages and stacks. Do not log the same exception at every layer; preserve it while adding context at the boundary that owns the interaction. See the [Telegram Command Center runbook](operations/telegram-command-center.md) for stage interpretation and operator response.
+
+## Relational runtime-error diagnostics
+
+Harvester captures shared-Logger ERROR records from process logging setup onward. A bounded process-start buffer bridges the period before the environment-specific relational database is ready; after migration v4, a bounded asynchronous observer writes safe summaries to `runtime_errors`, correlated by the existing `runtime_session_id`.
+
+The relational projection is intentionally non-authoritative. It does not control readiness, order ownership, trading decisions, or recovery. Explicit strategy/order facts are stored only when present in the logger entry; unknown or external events remain unattributed. The table has no foreign keys to orders or fills because a useful diagnostic can exist without either row.
+
+The existing per-session DEBUG/TRACE JSONL files remain the complete diagnostic record, including stack and cause details. The relational mapper stores allowlisted fields and selected history-page diagnostics, redacts credential assignments from searchable messages, and excludes raw payloads and stack traces. The pre-database buffer and database writer are bounded; their dropped/failed counters expose when the relational projection is incomplete. Such failures are reported to the session logs and never block trading or broker-event handling.
+
+At shutdown, the error observer stops accepting new relational records and drains its queue before the relational SQLite connection closes. If the database is unavailable or a write fails, inspect the session DEBUG/TRACE logs; absence of a relational row is not proof that no runtime error occurred.
+
+Rejected order lifecycle summaries omit the broker order ID to prioritize the
+market, side, quantity, price, and concise rejection reason. Example:
+
+```text
+21:45:17 🟡 CG REJECTED LINKUSDT BUY 2 @ 9.244 | Insufficient quote balance
+```
+
+Startup's market-data connected summary reports only the subscription count
+(`Binance market-data stream connected; subscriptions: 5.`). Operator-facing
+console summaries abbreviate Operational State Store as `OSS`; full structured
+records and diagnostic files retain their diagnostic detail.
+
+Startup failure descriptions preserve the concrete error name, stable/native
+code, message, stack and nested cause chain. Credential-bearing fragments in
+those message/stack strings are redacted (bot tokens, labelled API keys,
+secrets, authorization values, passwords and URL userinfo); structured context
+continues through the shared logger's sensitive-field redaction. The original
+in-memory Error objects are not mutated.
+
+## Strategy and market readiness
+
+The startup readiness report is strategy-scoped as well as process- and market-scoped. Every configured executable route is represented under `report.strategies[]`, with one entry per strategy/market pair. A missing required Conservative engine snapshot is represented explicitly as `MARKET_SNAPSHOT_UNAVAILABLE`; LPR-only routes remain visible in the strategy report even when a Conservative engine snapshot is not required.
+
+The status fields have distinct meanings:
+
+- `status` describes the strategy/market evaluation itself: `READY`, `IDLE`, `WAITING`, `BLOCKED`, `FAILED`, `SKIPPED`, or `DISABLED`.
+- `effectiveStatus` also accounts for account-wide readiness.
+- `eventDelivery` records received market events and the last receive time.
+- `evaluation` records evaluation count, last evaluation time, duration, result, human-readable `REASON` and stable `reasonCode`.
+- `decision` records the action, mandatory human-readable `REASON` and stable `reasonCode`. A completed no-action decision is `IDLE`, not an error.
+- `intent`, `authorization`, `submission`, `orders` and `accounting` distinguish observed lifecycle facts from stages that were not attempted or not reported; every attempted, deferred, rejected or completed decision carries its own `REASON` where that stage made a decision.
+
+Account-wide open-order and safety checks retain `scope: "ACCOUNT"`. A market can therefore report market-local `READY` while its `effectiveStatus` is `BLOCKED` or `DEGRADED` due to an account-wide blocker or warning. Do not relabel an account blocker as a market-local failure.
+
+Market-price evaluation emits a DEBUG record for each routed strategy/market evaluation. A change in status, reason code or human-readable reason emits a compact INFO record, so the first `IDLE`/no-action decision and subsequent meaningful state transitions are visible in the terminal without promoting every market tick to INFO. Records include strategy ID, symbol, action, visible `REASON`, stable `reasonCode`, evaluation/decision identity when available, count and duration.
+
+**Decision-reason contract:** every decision across Conservative CG, Aggressive CG, LPR and future executable strategies must emit a bounded, human-readable `REASON`, including successful BUY/SELL actions and `NO_ACTION`, `WAIT`, `BLOCK`, `SKIP`, authorization and submission outcomes. Keep the stable `reasonCode` separate. A blocked decision must identify every failed predicate and its actual versus required value; a generic `*_GATES_NOT_MET` code is not an explanation. The reason must come from the same inputs and predicates that selected the outcome, not from a later guess or generic status formatter. Terminal presentation uses the explicit `REASON` label.
+
+Example:
+
+```text
+[HEALTH] Strategy legacy-position-reducer: IDLE
+[HEALTH] [BLOCKED] legacy-position-reducer/BTCUSDT
+strategyId=legacy-position-reducer symbol=BTCUSDT action=NO_ACTION
+REASON=No recovery Position inventory is eligible for a SELL.
+reasonCode=NO_REDUCIBLE_POSITION accountScope=BLOCKED
+```
+
+These projections and counters are observational only. They must not authorize, suppress, retry, resize, price or otherwise change a trading action. Raw broker payloads, credentials and arbitrary diagnostic objects are not copied into strategy-health records. Reasons are length-bounded and allowlisted; stable reason-code tokens remain separate from human-readable `REASON` text. Bounded malformed numeric tokens are retained only in sanitized diagnostic records so fail-closed input validation remains diagnosable. Credentials, signatures, raw provider payloads and unrestricted error bodies are rejected rather than copied.
+
+## Startup account-history synchronization
+
+The relational history cursor is scoped by provider instance, provider type, account, environment and symbol. Its `reconciliation_version` is zero until a complete order/trade history reconciliation has finished; only then may `markHistoryReconciled` advance it. The production cursor repository implements `get`, `saveOrderCursor`, `saveTradeCursor`, `beginHistoryReconciliation` and `markHistoryReconciled`. The synchronizer checks this complete contract before invoking history retrieval. Migration 6 adds the reconciliation-version column with a safe zero default for existing cursors.
+
+A cursor version must never advance after incomplete pages, provider errors, mapping failures or persistence failures. Intermediate progress diagnostics remain best-effort as defined by PR #2166; final synchronization status and cursor durability retain their existing required boundaries.
+
+## Legacy Position Reducer decision trace
+
+LPR emits bounded `LPR_ORDER_TRACE` records for every market
+evaluation and the order-decision/submission lifecycle. Every decision record
+includes a human-readable `REASON` and a separate stable `reasonCode`,
+including BUY/SELL eligibility, NO_ACTION/WAIT/BLOCK, authorization,
+submission, broker outcomes and runtime/route skips. SELL eligibility skips
+list every failed predicate and actual value; runtime snapshots expose the
+authoritative STOP-workflow explanation behind BUY admission blocks. A durable
+STOP intentionally blocks new BUY admission while allowing the recovery SELL
+path after the STOP fact is persisted; a SELL fill does not clear that latch.
+Explicit operator resolution and the required controlled restart are needed
+before BUY admission can reopen. If a separate SELL safety gate is closed, its
+own blocker reason must be reported; never attribute that SELL block to the
+BUY-only STOP latch. Records also retain durable
+intent/reservation boundaries and safe order lifecycle correlation. Records
+are sanitized and failure-isolated. By default, traces are DEBUG and are written to the session
+diagnostic files. Setting `DEBUG_LPR_SELL_ORDER=enabled` promotes only these
+LPR trace records to WARN for terminal visibility; it does not enable or
+suppress trace emission, and it never changes trading behavior. Unrelated
+application records retain their original severity. The traces are evidence
+for diagnosis only and never authorize, block, or otherwise influence trading.
+
+## Strategy labels and ownership
+
+Terminal strategy markers and Telegram notification labels come from the same bootstrap-owned strategy metadata registry:
+
+- `🟡 [CG]` / `[CG]` — canonical `CG_coinGrabber`.
+- `🟠 [GC-A]` / `[GC-A]` — canonical `GC-aggressive`.
+- `🟣 [LPR]` / `[LPR]` — canonical `legacy-position-reducer`.
+
+Keep canonical `strategyId` as structured lifecycle/log data. The short label is display-only; historical LPR aliases resolve to the canonical LPR metadata and must never be persisted as a new strategy identity. The generic console transport consumes the injected marker map and must not hardcode strategy IDs.
+
+Order lifecycle logs and Telegram notifications must use the owner registered for the actual broker/client order. Applied fills carry the registry-resolved owner into their lifecycle DTO, and Journal replay validates it against the original order. When ownership is absent, the order-event workflow emits the exact `ORDER_STRATEGY_OWNERSHIP_UNRESOLVED` diagnostic with `strategyId: null`. The display layer renders `[STRATEGY UNRESOLVED]` and never guesses from symbol or active strategy. Existing legacy accounting-adapter fallback behavior is preserved; notification attribution does not change accounting policy. A strategy logger must preserve that explicit unresolved identity rather than replacing it with its wrapper's default strategy.
+
+Recovery completion is a strategy-owned output port from the Conservative recovery-cycle workflow. It publishes `RECOVERY_CYCLE_COMPLETED` only after the durable cycle fact and Portfolio/RecoveryLedger reset. The event carries canonical `CG_coinGrabber`; a failed notification publication emits `RECOVERY_CYCLE_COMPLETION_PUBLICATION_FAILED` and does not roll back the completed cycle.
+
+Aggressive portfolio diagnostics use an Aggressive-scoped strategy logger, not the Conservative logger supplied to the shared Portfolio composition. LPR diagnostics retain their canonical LPR logger. Never infer attribution from symbol, enabled strategy configuration, or order purpose.

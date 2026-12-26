@@ -67,6 +67,60 @@ test("assigns each market only to its explicitly configured source provider", ()
   ], "each market must be assigned to exactly its configured provider instance")
 })
 
+test("subscribes to enabled LPR-only markets in legacy single-provider mode", () => {
+  const resolved = resolveMarketDataSymbolsByProvider({
+    appConfig: {
+      strategies: {
+        "legacy-position-reducer": {
+          enabled: true,
+          pairs: {
+            LINEAUSDT: {
+              enabled: true,
+              tradingEnvironment: "testnet",
+            },
+          },
+        },
+      },
+    },
+    providers: [providers[0]],
+  })
+  assert.deepEqual([...resolved], [["binance-one", ["LINEAUSDT"]]],
+    "Market-data subscriptions must include enabled LPR markets even when CG has no configured pair map")
+})
+
+test("deduplicates a market shared by enabled CG and LPR strategies", () => {
+  const resolved = resolveMarketDataSymbolsByProvider({
+    appConfig: {
+      strategies: {
+        CG_coinGrabber: {
+          pairs: {
+            LINEAUSDT: {
+              enabled: true,
+              tradingEnvironment: "testnet",
+            },
+          },
+        },
+        "legacy-position-reducer": {
+          enabled: true,
+          pairs: {
+            LINEAUSDT: {
+              enabled: true,
+              tradingEnvironment: "testnet",
+            },
+          },
+        },
+      },
+    },
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual(
+    [...resolved],
+    [["binance-one", ["LINEAUSDT"]]],
+    "Shared CG/LPR execution ownership must create only one market-data subscription per provider and symbol",
+  )
+})
+
 test("requires explicit market-data routes for multi-provider deployments", () => {
   assert.throws(
     () => resolveMarketDataSymbolsByProvider({

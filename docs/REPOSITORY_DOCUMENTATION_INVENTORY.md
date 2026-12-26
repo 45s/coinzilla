@@ -1,296 +1,162 @@
 # Repository documentation inventory
 
-- Status: Initial recursive inventory complete; all 6 initial REVIEW candidates have evidence-based dispositions; current package/app entry-point audit is complete; source-level review and full-tree enforcement are tracked by [#1401](https://github.com/45s/coinzilla/issues/1401) and [#1402](https://github.com/45s/coinzilla/issues/1402); reference/consolidation work is tracked by [#1403](https://github.com/45s/coinzilla/issues/1403)
-- Type: Repository documentation inventory
-- Owner: Repository engineering
-- Baseline: `develop` at `cea27e580f9f9bf3d7fa109b9e6353f68aef9ff2`
-- Date: 2026-11-09 (baseline); latest verification: 2026-11-18 (160-file checkpoint below)
-- Tracking: [#795](https://github.com/45s/coinzilla/issues/795)
-- Policy: [Documentation Governance](DOCUMENTATION_GOVERNANCE.md)
-- Harvester detail: [Harvester documentation inventory](../apps/harvester/docs/plans/HARVESTER_DOCUMENTATION_INVENTORY.md)
+**Purpose:** current navigation and cleanup register—not a historical checkpoint ledger.
+**Last tree audit:** `develop` at `8bdbdfd502beba3cd1b96134649e130d7dc85da6` (2026-12-02); complete recursive Git tree (`truncated: false`).
+**Tracked Markdown files:** 228 on `develop` at the audited commit.
+**Path-policy classification:** 189 maintained, 36 historical, 3 GitHub templates (228 total), using `scripts/markdown-path-policy.js`.
+**Policy:** [Documentation Governance](DOCUMENTATION_GOVERNANCE.md).
 
-## Scope and method
+> The previous detailed inventory and dated recursive checkpoints are preserved in [REPOSITORY_DOCUMENTATION_INVENTORY_2026-11-26](archive/roadmap-history-2026-11-26.md#inventory). This page is the current entry point; counts must be refreshed from the recursive Git tree when the inventory is audited again.
 
-A complete recursive Git tree was retrieved for the baseline commit (`truncated: false`). It contains **97 tracked Markdown files**:
+## 2026-12-02 AI-context and dead-content follow-up
 
-- 42 under `apps/harvester/` — individually listed with initial dispositions in the Harvester inventory.
-- 55 elsewhere — listed below (repository root policy/entry files, `docs/`, `.github/` and package documentation).
+This follow-up reduces repeated instruction loading without changing domain behavior:
 
-The table records path, byte size, category and a conservative first-pass disposition. It is not a claim that every statement in every file has been revalidated against source code. All KEEP files remain at their current paths; REVIEW files must not be moved or rewritten until content and inbound references are checked.
+- Root `AGENTS.md` is now a short navigation/invariants page; detailed scenario, engineering, documentation and workflow rules remain in their canonical documents.
+- The workflow introduction now points to progressive context loading and summarizes delivery once; the detailed branch, commit, synchronization, handoff and release procedures remain below it.
+- Repeated repository-preflight boilerplate was removed from the Journal, Entities, Utils, Database, Notifiers and Brokers package instructions. The Event Bus instructions now follow the repository's GitHub Issue task-contract rule instead of contradicting it.
+- Historical audit reports, task briefs, ADRs, incident evidence and dated roadmap archives were retained. Age or length alone is not a deletion criterion.
 
-## Post-baseline additions — 110-file checkpoint
+### Source-code disposition
 
-The 97-file inventory above is a frozen baseline at `cea27e580f9f9bf3d7fa109b9e6353f68aef9ff2`, not a live file count. A complete recursive tree comparison against `develop` at `ae5c61abbee8e48162989c470f690221bd9ec712` found **13 added Markdown/MDX files and no removed paths**. The current tree therefore contains **110 tracked Markdown/MDX files** at that checkpoint. The original 97-file baseline table remains unchanged; the additions are recorded separately:
+The report-only entry-point-aware source graph introduced in Phase 3 and corrected in Phase 4 is the current discovery tool; the older `report:module-graph` remains a dependency/cycle report. Phase 4 removed only three files with direct evidence of obsolescence: one unreferenced SQLite migration re-export and one duplicate Harvester process-error helper plus its superseded test. The active logging helper retains the consolidated diagnostic tests. No trading, broker, order-submission, persistence or runtime execution behavior changed.
 
-| Added path | Purpose |
+The final report still identifies 40 unreachable-module candidates and 77 unused named-export candidates. Every remaining candidate is explicitly recorded as `retain-unresolved` in the [Phase 4 source reachability disposition](engineering/source-reachability-disposition.json). Static absence is not deletion authorization; these items remain until their runtime, CLI, test, package, compatibility and domain-owner contracts are individually proven obsolete.
+
+### Phase 2 entry-point coverage review — 2026-12-02
+
+The complete recursive Git tree at the audited commit contains 1,954 tracked files, including 228 Markdown/MDX documents. Under `apps/`, `packages/` and `scripts/`, the tree contains 1,513 JavaScript files and 142 TypeScript files (these raw counts include tests and fixtures).
+
+The current `pnpm run report:module-graph` implementation is not an unused-code proof:
+
+- `scripts/repository-module-discovery.js` inventories only production `.js` files under `apps/`, `packages/` and `scripts/`; it intentionally excludes test, fixture, generated, mock, vendor and support directories.
+- Dashboard production code is TypeScript; the 142 `.ts` files are outside this graph.
+- `scripts/module-import-analysis.js` records static imports, re-exports, literal dynamic imports and literal CommonJS `require`, while `scripts/module-import-resolution.js` resolves only relative JavaScript paths.
+- The graph reports modules, resolved relative edges and cycles. It does not compute reachability from application bootstraps, package `main`/`exports`, package scripts, workspace commands or CI workflows; it does not identify unused named exports or resolve computed dynamic imports and package/bare specifiers.
+- Package manifests were reviewed for their declared public entry points and executable scripts. In particular, Harvester exposes many operational scripts that must be treated as entry points even when no source file imports them.
+
+At the Phase 2 baseline no production module, export, script or dependency was classified as confirmed dead. Phases 3 and 4 subsequently added application/package/CLI/workflow entry points, TypeScript/Angular bootstrap tracing, workspace package imports, module-relative worker/config URLs, JSDoc type imports and public re-export propagation. Remaining static candidates are still advisory and must not be deleted without owner and consumer verification.
+
+The 2026-12-02 counts above replace the prior 2026-11-26 checkpoint. They were recalculated from the complete recursive Git tree at the exact audited `develop` commit using the repository's current Markdown path-classification rules.
+
+### Phase 3 entry-point-aware reachability analyzer — 2026-12-02
+
+Implemented in [PR #2074](https://github.com/45s/coinzilla/pull/2074), the new `pnpm run report:source-reachability` command provides a deterministic, report-only source reachability and named-export candidate report.
+
+- Entry points are derived from root/workspace package `main` and `exports`, Angular `angular.json` browser bootstraps, every root/package script declaration, and direct Node script commands in GitHub Actions workflows. Commands that cannot be mapped to one source file remain visible as command-only entry points.
+- The source inventory covers production JavaScript and TypeScript/TSX under `apps/`, `packages/` and `scripts/`, excluding tests, fixtures, generated output, vendor and support folders.
+- Static relative imports, re-exports, literal dynamic imports, literal CommonJS `require`, TypeScript imports, and workspace package imports are traced without executing application code. Phase 4 also resolves dotted extensionless TypeScript paths, local `new URL("./module.js", import.meta.url)` targets, JSDoc `import()` type references, and package re-export chains.
+- Computed `import()`/`require()` and `import.meta.glob` are emitted as uncertainty. External dependencies and Node built-ins are outside the workspace source graph.
+- Unreachable modules and named exports with no static named-import consumer are candidates only. Reflection, registries, computed loading, test-only consumers, and other runtime composition can invalidate static conclusions; manual verification remains mandatory.
+- The report never deletes files, edits package manifests, or blocks CI. It is a discovery aid, not proof that any candidate is safe to remove. Test files and scenario suites are scanned as named-export consumers but are not production roots.
+
+The existing `pnpm run report:module-graph` remains the narrower JavaScript relative-import/cycle baseline. The new report complements it rather than silently changing its existing output contract.
+
+### Phase 5 workspace dependency, script and configuration audit — 2026-12-02
+
+The Phase 5 inventory is recorded in [Workspace artifact audit](engineering/WORKSPACE_ARTIFACT_AUDIT_2026-12-02.md) for [issue #2081](https://github.com/45s/coinzilla/issues/2081).
+
+- Rechecked all 11 root/workspace package manifests on `develop` after Phase 4 merged: 32 direct dependencies (16 workspace edges and 16 external dependencies) and 95 declared package scripts.
+- Every literal local JavaScript target found in package scripts resolves to a tracked file. The Harvester targeted-test list contains 204 unique paths, all present in the tree; its runner is exercised by the targeted-tests workflow.
+- Dashboard Angular build metadata and Harvester targeted-test configuration are active inputs. Existing workspace dependency-policy and dependency-audit workflows remain in place.
+- No dependency, script, configuration or asset was proven obsolete, so none was removed. Uncertain external/operator entry points remain retained; this is not a claim that static inspection proves every possible external invocation.
+
+### Phase 7 source candidate ownership review — 2026-12-02
+
+The initial Phase 7 review is recorded in [Source reachability Phase 7 review](engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md).
+
+- Reviewed the Aggressive strategy, trading-session history/persistence, market-readiness error and shutdown lifecycle compatibility candidate groups.
+- Retained all reviewed production candidates: each is safety-sensitive, documented/tested, or lacks complete current-branch consumer and deprecation evidence.
+- No production implementation or tests changed. The remaining 35 module candidates and 77 named-export candidates remain unresolved pending further owner-by-owner review.
+
+### Phase 6 test-fixture ownership audit — 2026-12-02
+
+The Phase 6 audit is recorded in [Test-fixture ownership audit](engineering/TEST_FIXTURE_OWNERSHIP_AUDIT_2026-12-02.md) for [issue #2084](https://github.com/45s/coinzilla/issues/2084).
+
+- Audited the five test-only candidates retained from Phase 4 and verified their consumers: three scenario-runner worker processes, Harvester trading-history backup support, and Brokers Bitunix Futures mutation fixtures.
+- All five are active test support, not dead code. Relocated them out of production `src` trees into the owning test-support areas; preserved all tests/assertions and updated only test imports/worker paths.
+- The worker fixtures remain under the existing `test/scenarios/shared` worker allowlist. No worker allowlist, isolation policy, production implementation, package export or runtime behavior changed.
+- Updated the five Phase 4 candidate dispositions with new paths and consumer evidence. The other 35 module candidates and 77 export candidates remain unresolved.
+
+## Canonical sources by information type
+
+| Information | Single source of truth |
 | --- | --- |
-| `apps/harvester/docs/architecture/README.md` | Local index for Harvester architecture documentation. |
-| `apps/harvester/docs/audits/README_HISTORY.md` | Preserved historical README material and its navigation. |
-| `apps/harvester/docs/audits/ROADMAP_HISTORY.md` | Preserved historical Harvester roadmap material, provenance and compatibility anchors. |
-| `apps/harvester/docs/domain/README.md` | Local index for Harvester domain documentation. |
-| `apps/harvester/docs/incidents/README.md` | Local index for Harvester incident records. |
-| `apps/harvester/docs/infrastructure/README.md` | Local index for Harvester infrastructure documentation. |
-| `apps/harvester/docs/operations/README.md` | Local index for Harvester operating procedures; surfaces the current LINKFDUSD/ZROFDUSD config versus historical runbook scope mismatch, CLOSED / PAUSED status, and legacy ZROUSDT market-sell/account-wide-cancel write boundaries and the interactive menu wrapper, its audit links, and the no-confirmation account-wide cancel boundary. |
-| `apps/harvester/docs/plans/HARVESTER_DOCUMENTATION_INVENTORY.md` | Detailed file-by-file Harvester documentation inventory. |
-| `apps/harvester/docs/plans/README.md` | Local index for Harvester plans and migration tracking. |
-| `apps/harvester/docs/tasks/README.md` | Local index for Harvester task records. |
-| `docs/REPOSITORY_DOCUMENTATION_INVENTORY.md` | This repository-wide baseline and post-baseline inventory. |
-| `docs/ai-agent/README.md` | Entry point for AI-agent policy and workflow references. |
-| `packages/entities/README.md` | Entities package public-contract and development entry point. |
+| Repository overview and setup | Root [README](../README.md) |
+| Agent instructions | Root [AGENTS.md](../AGENTS.md), with scoped instructions only where needed |
+| Engineering requirements | [ENGINEERING_STANDARDS.md](../ENGINEERING_STANDARDS.md) and linked canonical standards |
+| Agent branch/PR/handoff workflow | [AI_AGENT_WORKFLOW.md](../AI_AGENT_WORKFLOW.md) |
+| Cross-workspace active priorities | Root [ROADMAP.md](../ROADMAP.md) |
+| App/package active priorities | Owning app/package `ROADMAP.md` |
+| Runtime/domain behavior | Accepted domain specification and tests |
+| Architecture decisions | Accepted ADR in the owning architecture directory |
+| Work status and task details | GitHub Issue / PR |
+| Audit/session facts | Dated audit report and its evidence artifacts; historical, not behavior authority |
 
-These files were added deliberately as indexes, historical evidence, inventories or package guidance. Their addition does not alter the original baseline dispositions above.
+## Cleanup scope and disposition
 
-## Subsequent recursive tree checkpoints
+The 2026-11-26 cleanup reduced active roadmap/status pages to concise owner, priority, and canonical-reference indexes. The consolidated archive preserves the prior contents of the pages shortened in this pass:
 
-The original 110-file checkpoint above remains a historical snapshot. Complete recursive tree comparisons found these later additions, with no removals:
+- [Root roadmap](../ROADMAP.md): cross-workspace priorities and ownership links.
+- [Harvester roadmap](../apps/harvester/ROADMAP.md): current safety/correctness priorities.
+- [Dashboard](../apps/dashboard/ROADMAP.md), [Database](../packages/db/ROADMAP.md), [Entities](../packages/entities/ROADMAP.md), and [Notifiers](../packages/notifiers/ROADMAP.md): active owner/status indexes.
+- [Brokers](../packages/brokers/ROADMAP.md), [Event Bus](../packages/event-bus/ROADMAP.md), [Journal](../packages/journal/ROADMAP.md), and [Utils](../packages/utils/ROADMAP.md): active priorities and canonical contracts.
+- [Harvester Journal integration](../apps/harvester/docs/JOURNAL_INTEGRATION_ROADMAP.md): active Step 8 closeout index. [Strategy-extensibility audit](../apps/harvester/docs/architecture/strategy-extensibility-audit-roadmap.md): historical pointer; its full discussion is archived. [Trading history](../apps/harvester/docs/persistence/trading-history-roadmap.md): retained canonical phased plan; only tracking/status references were corrected.
+- [This inventory](REPOSITORY_DOCUMENTATION_INVENTORY.md): current canonical map and tree-specific count.
+- The 2026-11-26 Harvester reliability baseline is retained as dated audit evidence and linked from the Harvester docs index; current priorities remain in the concise Harvester roadmap and issue #1639.
 
-| Develop checkpoint | Added Markdown/MDX path | Total files |
-| --- | --- | ---: |
-| `ec13d3b30b901b809cb20839b02da2f25b161c97` | `docs/architecture/decisions/ADR-0002-explicit-binance-trading-environment.md` | 111 |
-| `dd18f2280fdc885211e678bf8218f59c3362a2ea` | `docs/MARKDOWN_STYLE.md` (merged in [PR #853](https://github.com/45s/coinzilla/pull/853)) | 112 |
-| `2bc9f6f2593e12626ff8c01358a2ea792b63b631` | `apps/harvester/docs/error-vocabulary.md` (added in [PR #866](https://github.com/45s/coinzilla/pull/866)); current develop checkpoint | 113 |
-| `96065e86851aac1c99314d0aa7fb0b2f2a5ca19c` | Historical checkpoint after [PR #879](https://github.com/45s/coinzilla/pull/879); 113 tracked Markdown/MDX files | 113 |
-| `97b6a503d3392a6aba019553de6698d267d4c81f` | Historical checkpoint after [PR #903](https://github.com/45s/coinzilla/pull/903); complete recursive tree comparison confirmed 113 tracked Markdown/MDX files | 113 |
-| `9fd14d12408586467bb50127845b16f0d2600ca6` | Historical develop checkpoint after [PR #904](https://github.com/45s/coinzilla/pull/904); complete recursive tree comparison confirms 113 tracked Markdown/MDX files | 113 |
-| `9a9653789880573f1f1c7ba39bc9e50b581fd733` | Historical develop checkpoint after [PR #910](https://github.com/45s/coinzilla/pull/910); complete recursive tree comparison confirms 113 tracked Markdown/MDX files and no additions/removals since `9fd14d1` | 113 |
-| `661c06412bd1548ef8fb92342522745efac804b3` | Historical checkpoint after [PR #911](https://github.com/45s/coinzilla/pull/911); complete recursive tree comparison confirms 113 tracked Markdown/MDX files | 113 |
-| `40cb4c89b7d71d331e07957d6f53fa7177dfcdb0` | Historical checkpoint after [PR #912](https://github.com/45s/coinzilla/pull/912); complete recursive tree comparison confirms 113 tracked Markdown/MDX files and no additions/removals since `661c064` | 113 |
-| `dc17f1f2c1fa6e45c08035ae6ae736eb821b90a5` | Historical checkpoint after [PR #909](https://github.com/45s/coinzilla/pull/909); complete recursive tree comparison confirms 113 tracked Markdown/MDX files and no additions/removals since `40cb4c8` | 113 |
-| `6dc664fe48a635a0db757aec116c950e751ef30f` | Historical checkpoint after [PR #914](https://github.com/45s/coinzilla/pull/914); complete recursive tree comparison confirms 113 tracked Markdown/MDX files and no additions/removals since `dc17f1f` | 113 |
-| `631e82c4630f7b57d47fd6fd43adfdbb8656bd95` | Last source-verified develop checkpoint after [PR #915](https://github.com/45s/coinzilla/pull/915); complete recursive tree comparison confirms 113 tracked Markdown/MDX files and no additions/removals since `6dc664f` | 113 |
-| `c2742b8343c99dfdfab40078809ead189d668fa7` | Historical checkpoint after [PR #916](https://github.com/45s/coinzilla/pull/916); complete recursive tree comparison confirms 113 tracked Markdown/MDX files and no additions/removals since `631e82c` | 113 |
-| `467031c3101ca7e77ceb8e4e06f94aa7721cbefe` | Current source-verified develop checkpoint after [PR #918](https://github.com/45s/coinzilla/pull/918); complete recursive tree comparison confirms 113 tracked Markdown/MDX files and no additions/removals since `c2742b` | 113 |
-| `f4fd2ab8f2cd40b497aa3b931c12f0bb9513f015` | Current develop checkpoint after [PR #924](https://github.com/45s/coinzilla/pull/924); the only new path since the 113-file checkpoint is `apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md`, created in [PR #917](https://github.com/45s/coinzilla/pull/917) | 114 |
-| `31754f7f207ae42556f9c0032e8e5b25cddeb02d` | Current develop checkpoint after [PR #925](https://github.com/45s/coinzilla/pull/925); 114 tracked Markdown/MDX files remain unchanged from the prior checkpoint (zero path additions/removals) | 114 |
-| `186ac3066ba515ead2eae8dbfcc4dc25d6e594bb` | Current develop checkpoint after [PR #934](https://github.com/45s/coinzilla/pull/934); 114 tracked Markdown/MDX files remain unchanged (zero path additions/removals) | 114 |
-| `f98c4e02be5707c550bde5c63e223b0f160bb406` | Current develop checkpoint after [PR #938](https://github.com/45s/coinzilla/pull/938); 114 tracked Markdown/MDX files remain unchanged (zero path additions/removals) | 114 |
-| `752f0a7a6f2f4acaa0be461980f4853220805f3b` | Current source-verified develop checkpoint after [PR #951](https://github.com/45s/coinzilla/pull/951); three new audit indexes and nine evidence-path relocations; 117 tracked Markdown/MDX files | 117 |
-| `86f9c1d4d7a012e628dcd1b7b68b2354e4073045` | Current source-verified develop checkpoint after [PR #950](https://github.com/45s/coinzilla/pull/950); 117 tracked Markdown/MDX files remain unchanged after the audit archive relocation | 117 |
-| `210648d62026bb212f9ed88b6d2257e2d1b3fc72` | Current source-verified develop checkpoint after [PR #964](https://github.com/45s/coinzilla/pull/964); complete recursive tree confirms 117 tracked Markdown/MDX paths with no additions/removals since PR #951 | 117 |
-| `dcb0b64ece84ea2f3a41f5a110e559a01797ac6d` | Historical source-verified develop checkpoint after [PR #968](https://github.com/45s/coinzilla/pull/968); complete recursive tree contained 117 tracked Markdown/MDX paths (57 Harvester, 60 elsewhere) | 117 |
-| `515324a6b1cb872b99593bdf448d1914b005bfcb` | Current source-verified develop checkpoint after PR #1002; complete recursive tree contains 118 tracked Markdown/MDX paths (58 Harvester, 60 elsewhere), including the 2026-11-10 restart-recovery audit report | 118 |
-| `bbd80b93cc0b8ab09172119c0d2d87617257a159` | Current source-verified develop checkpoint after merged PR #1003; complete recursive tree contains 119 tracked Markdown/MDX paths (59 Harvester, 60 elsewhere) | 119 |
-| `e753f9f07a201802814f4019ec2222fc7df7d798` | Current source-verified develop checkpoint after merged PR #1017; complete recursive tree contains 124 tracked Markdown/MDX paths (61 Harvester, 63 elsewhere) | 124 |
-| `452b19bbb13ee4bbe86df23c3d1da6f4566039d6` | Historical source-verified develop checkpoint after merged PR #1018; complete recursive tree still contains 124 tracked Markdown/MDX paths (61 Harvester, 63 elsewhere) | 124 |
-| `b5fc236987833da4374258da876b412be3c48759` | Current source-verified develop checkpoint after merged PR #1012; complete recursive tree still contains 124 tracked Markdown/MDX paths (61 Harvester, 63 elsewhere) | 124 |
-| `7590d332a307c7ef7bea37f0ba8721b399bd96e8` | Historical source-verified develop checkpoint before merged PR #1269; complete recursive tree contains 147 tracked Markdown/MDX paths (81 Harvester, 66 elsewhere) | 147 |
-| `0a51d6034a6ff6473d9a9005b74744fd048c9135` | Historical source-verified develop checkpoint after merged PR #1269; no Markdown/MDX path additions or removals since `7590d33`; 147 tracked Markdown/MDX paths (81 Harvester, 66 elsewhere) | 147 |
-| `37aa07ec4c6421bd6c8b10084d734dc4ad9ed47c` | Historical source-verified develop checkpoint after merged PRs #1267, #1353 and #1383; nine Markdown/MDX additions and no removals since `0a51d60`; 156 tracked paths (85 Harvester, 71 elsewhere) | 156 |
-| `80f1fe6551e8f08ea791fc7860a1274825a924e5` | Historical source-verified develop checkpoint after merged PR #1397; complete recursive tree remained 156 Markdown/MDX paths (85 Harvester, 71 elsewhere), with zero path additions/removals since `37aa07e` | 156 |
-| `8843bd1e42dea7b47a7af5c464b921e54dd16c0d` | Historical source-verified develop checkpoint after merged PR #1407; complete recursive tree remains 156 Markdown/MDX paths (85 Harvester, 71 elsewhere), with zero path additions/removals since `80f1fe` | 156 |
-| `81669ce2be6794b9bd03067f89b57f8fdb55f957` | Historical source-verified develop checkpoint after merged PR #1396; complete recursive tree contains 157 Markdown/MDX paths (86 Harvester, 71 elsewhere), one Harvester audit document added and zero removals since `8843bd1` | 157 |
-| `c3337a5d7a716334e2751b83bcf121ae1ebaa508` | Source-verified develop checkpoint after merged PR #1412; complete recursive tree remained at 157 Markdown/MDX paths (86 Harvester, 71 elsewhere), with zero path changes since `81669ce` | 157 |
-| `ea6110fb39c1c86acfbf9673910965e7f698d511` | Historical source-verified develop checkpoint after merged PR #1419; complete recursive tree remains at 157 Markdown/MDX paths (86 Harvester, 71 elsewhere), with zero path changes since `c3337a5` | 157 |
-| `007f631a3db04b1a2d1ca3d21bb9af65123bd014` | Last complete recursive inventory checkpoint after merged PR #1415; 157 Markdown/MDX paths (86 Harvester, 71 elsewhere), with zero path changes since `ea6110f` | 157 |
+The complete prior roadmap contents and inventory checkpoint are preserved in the dated archive linked above. No application/package runtime source, domain specification, ADR, or audit evidence was deleted or rewritten. The Markdown path-policy tooling and its regression test were updated to classify this dated roadmap-history bundle as historical documentation.
 
-The previous source-verified develop checkpoint `b5fc236987833da4374258da876b412be3c48759` (after merged PR #1012) contained 124 tracked Markdown/MDX files: 61 under Harvester and 63 elsewhere. The complete recursive tree at `7590d332a307c7ef7bea37f0ba8721b399bd96e8` contained **147 tracked Markdown/MDX files**: 81 under Harvester and 66 elsewhere (97 frozen baseline files plus 50 additions, zero net removals). The subsequent checkpoint `0a51d6034a6ff6473d9a9005b74744fd048c9135`, after merged PR #1269, remained at 147 paths. The previous source-verified `develop` checkpoint `8843bd1e42dea7b47a7af5c464b921e54dd16c0d` contained **156 tracked Markdown/MDX files**: 85 under Harvester and 71 elsewhere. The checkpoint `81669ce2be6794b9bd03067f89b57f8fdb55f957` increased this to **157 tracked Markdown/MDX files**: 86 under Harvester and 71 elsewhere, by adding `apps/harvester/docs/domain/RECOVERY_SELLER_POLICY_BLOCKERS.md` with no removals. The checkpoint `ea6110fb39c1c86acfbf9673910965e7f698d511` remained at **157 tracked Markdown/MDX files**: 86 under Harvester and 71 elsewhere. The last complete recursive inventory checkpoint `007f631a3db04b1a2d1ca3d21bb9af65123bd014` contained **157 tracked Markdown/MDX files**: 86 under Harvester and 71 elsewhere. Complete recursive comparison at that checkpoint confirmed zero path changes since `ea6110f` (PR #1415 modified existing documents only). The `develop` tree after subsequent merges has not yet been fully recounted; the earlier nine additions since `0a51d60` remain part of the current tree: four under Harvester, two under `docs/`, one under Brokers, and two under DB. The PR #1267 ADR is merged and included in this current count. Earlier 110-, 112-, 113-, 114-, 117-, 118-, 119-, 124- and 147-file counts remain valid historical snapshots.
+The follow-up content review corrected stale Harvester architecture-index descriptions that still presented the completed strategy-extensibility work as an active S-3 roadmap, corrected the Harvester scenario-catalog index description, and made the superseded Domain First delivery plan's historical status consistent throughout. The strategy discussion remains discoverable through its short historical pointer and consolidated archive. The Harvester documentation inventory is now explicitly labeled as a frozen 2026-11-18 checkpoint, and the Legacy Position Reducer roadmap indexes describe the completed LPR-1–LPR-5 implementation plus the remaining scenario, terminal-SELL/STOP and operator-resolution gates instead of an obsolete six-phase implementation plan. Current Markdown path-policy counts are centralized in this inventory; the governance and style standards now link here instead of embedding moving repository counts. The Database architecture index was also aligned with the concise active-priority roadmap rather than describing removed implementation phases.
 
-## Historical recursive additions — develop checkpoint 0a51d603
+## Next audit tasks
 
-A complete recursive tree comparison from the 124-file checkpoint `b5fc236987833da4374258da876b412be3c48759` to historical `develop` checkpoint `7590d332a307c7ef7bea37f0ba8721b399bd96e8` found 23 added Markdown/MDX paths and no removed paths:
+1. Review covered 17 roadmap/planning documents (excluding archived audit/history files): 11 were reduced to concise owner/status indexes, five specialized plans were retained while their work remains active, and the completed strategy-extensibility discussion was converted to a historical pointer. Retain the five specialized plans while their work remains active: [Scenario Runner](../apps/dashboard/docs/features/scenario-runner/RUNNER_ROADMAP.md), [Bitunix Spot](../packages/brokers/docs/ROADMAP.md), [legacy position reducer implementation](../apps/harvester/docs/domain/legacy-position-reducer-implementation-roadmap.md), [trading history](../apps/harvester/docs/persistence/trading-history-roadmap.md), and [indicators](../packages/indicators/ROADMAP.md). These are scoped implementation plans, not duplicate package-wide roadmaps. The completed strategy-extensibility discussion is now a short historical pointer; its full text is in the [consolidated archive](archive/roadmap-history-2026-11-26.md#strategy-extensibility-architecture-discussion).
+2. Reviewed root and scoped `AGENTS.md` files. Retained domain ownership, architecture and safety constraints; removed redundant repository-wide Preflight, branch/PR lifecycle and remote-execution rules from Dashboard/Harvester instructions, which now defer to the root canonical workflow. Other scoped instructions remain where they express genuine domain-specific requirements. Do not remove domain safety text merely to reduce length.
+3. Large audit/session/history documents remain evidence-bearing records. Retain source commit, limitations, and unique evidence; consolidate only demonstrably duplicated summaries after checking inbound references. The repository-engineering audit brief and audit report have different purposes and are not interchangeable.
+4. Check inbound links before any later file deletion or rename; update the inventory only after the tree and link checks pass.
+5. Refresh the Markdown count from a recursive tree at the commit being audited. Do not reuse prior checkpoint counts as current.
 
-| Added path | Purpose |
-| --- | --- |
-| `apps/harvester/docs/SHUTDOWN_LOGGING_REDESIGN.md` | Accepted shutdown phase logging design and implementation contract. |
-| `apps/harvester/docs/architecture/OPERATOR_CONTROL_DESIGN.md` | Current transport-independent operator-control architecture and Command Center contract. |
-| `apps/harvester/docs/architecture/decisions/0002-transport-independent-operator-control.md` | Accepted application/engine/Telegram ownership and market-pause ADR. |
-| `apps/harvester/docs/architecture/decisions/0003-process-lifetime-operator-pause.md` | Accepted process-lifetime operator-pause scope. |
-| `apps/harvester/docs/architecture/decisions/0004-startup-open-orders-are-external.md` | Accepted startup open-order ownership boundary. |
-| `apps/harvester/docs/audits/reports/2026-11-13_source-domain-correctness-audit.md` | Dated source/domain correctness audit evidence. |
-| `apps/harvester/docs/audits/reports/2026-11-15_f055-shutdown-recovery.md` | Dated shutdown recovery finding evidence. |
-| `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-12_19-27-13Z.md` | Preserved session audit evidence. |
-| `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-12_19-27-13Z_ORDER_FILL_LEDGER.md` | Matching session order/fill ledger evidence. |
-| `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-13_15-50-59Z.md` | Preserved session audit evidence. |
-| `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-13_15-50-59Z_ORDER_FILL_LEDGER.md` | Matching session order/fill ledger evidence. |
-| `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-14_23-41-12Z.md` | Preserved session audit evidence. |
-| `apps/harvester/docs/domain/recovery-seller-domain-specification.md` | Proposed Recovery Seller domain contract. |
-| `apps/harvester/docs/domain/recovery-seller-implementation-roadmap.md` | Proposed Recovery Seller implementation roadmap. |
-| `apps/harvester/docs/operations/submission-deferrals.md` | Operational explanation of order-submission deferral evidence. |
-| `apps/harvester/docs/operations/telegram-command-center.md` | Telegram Command Center operator runbook. |
-| `apps/harvester/docs/operator-control/README.md` | Operator-control capability index and implementation status. |
-| `apps/harvester/docs/plans/STARTUP_EXTERNAL_ORDER_BOUNDARY.md` | Design and implementation record for startup order ownership. |
-| `apps/harvester/docs/plans/WORKFLOW_PIPELINE_MIGRATION.md` | Harvester workflow-pipeline migration plan. |
-| `apps/harvester/docs/recovery/README.md` | Recovery documentation entry point. |
-| `docs/engineering/AI_REFACTORING_AUDIT_STANDARD.md` | Repository AI refactoring audit standard. |
-| `docs/engineering/ESLINT_STANDARD.md` | Repository ESLint policy and verification standard. |
-| `docs/engineering/structured-error-handling.md` | Repository structured error-handling standard. |
+## Disposition rule
 
-## Historical recursive additions — develop checkpoint 37aa07ec
+- **Keep** canonical current guidance, accepted decisions, specifications, and unique evidence.
+- **Consolidate** duplicate summaries and repeated rules into one owned document.
+- **Archive** completed plans and historical snapshots when provenance or evidence is useful.
+- **Delete** only when the content is redundant, superseded, has no unique evidence, and all inbound references have been checked.
 
-A complete recursive tree comparison from `0a51d6034a6ff6473d9a9005b74744fd048c9135` to current `develop` `37aa07ec4c6421bd6c8b10084d734dc4ad9ed47c` found nine added Markdown/MDX paths and no removals:
+## Package roadmap consolidation — 2026-11-26
 
-| Added path | Purpose |
-| --- | --- |
-| `apps/harvester/docs/architecture/decisions/0005-emergency-buy-pause.md` | Accepted global/per-market emergency BUY pause, current-process-owned cancellation and recovery SELL continuity decision (merged PR #1267). |
-| `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-17_08-48-56Z.md` | Preserved 2026-11-17 Harvester session audit evidence. |
-| `apps/harvester/docs/infrastructure/provider-instance-registry.md` | Harvester-owned provider identity/registry architecture and lifecycle contract (merged PR #1383). |
-| `apps/harvester/docs/persistence/README.md` | Harvester-owned persistence architecture and database integration boundary. |
-| `docs/architecture/decisions/ADR-0003-multi-provider-routing.md` | Accepted provider-neutral execution and independent market-data routing architecture. |
-| `docs/architecture/multi-provider-migration-plan.md` | Source-based migration audit, phases, blockers and delivery sequence. |
-| `packages/brokers/BITUNIX_REFERENCE_AUDIT.md` | Source/reference audit for Bitunix Spot API capabilities and unresolved contract gaps. |
-| `packages/db/docs/README.md` | Database package architecture and decision index. |
-| `packages/db/docs/decisions/0001-provider-neutral-record-crud-api.md` | Accepted provider-neutral record CRUD API decision. |
+The second cleanup pass reduced four high-volume package roadmaps to active priority indexes and preserved their complete prior contents in the consolidated dated archive:
 
-## Merged documentation additions — PR #1013 and follow-up work
+- [Brokers roadmap history](archive/roadmap-history-2026-11-26.md#brokers-roadmap) — prior 250 KB roadmap.
+- [Journal roadmap history](archive/roadmap-history-2026-11-26.md#journal-roadmap) — prior 48 KB roadmap.
+- [Event Bus roadmap history](archive/roadmap-history-2026-11-26.md#event-bus-roadmap) — prior 27 KB roadmap.
+- [Utils roadmap history](archive/roadmap-history-2026-11-26.md#utils-roadmap) — prior 21 KB roadmap.
 
-[PR #1013](https://github.com/45s/coinzilla/pull/1013) merged the five maintained design/proposal documents below. They are included in the current 124-file recursive inventory.
+No package source, public API, tests, README, domain specification, or ADR was changed. Active pages now point to canonical API/readme/source and issues; detailed delivery evidence remains in the archive. It is provenance, not current instructions or status authority.
 
-| Added path | Purpose |
-| --- | --- |
-| `packages/indicators/README.md` | Defines the exchange-neutral indicator package boundary and public API; records Harvester as its first runtime consumer of ATR/NATR measurements in merged PR #1037 (data collection only). |
-| `packages/indicators/AGENTS.md` | Defines Indicators domain ownership and implementation constraints. |
-| `packages/indicators/ROADMAP.md` | Tracks the delivered ATR/NATR/ratio capability, Harvester candle-data consumer and remaining protection/adaptive-price-step work. |
-| `apps/harvester/docs/volatility-protection.md` | Defines per-market protection, candle data, the recovery-SELL exception and Harvester implementation/test plan; PR #1037 delivers candle data and merged PR #1041 delivers the runtime protection gate and owned-BUY cancellation. Historical threshold calibration remains open. |
-| `apps/harvester/docs/exchange-trading-constraints.md` | Records exchange trading constraints and their application-level handling. |
+## Roadmap consolidation — 2026-11-26
 
-The subsequent Brokers candle contract documentation is an update to an existing file and does not change the Markdown/MDX path count. PR #1018 added runtime JavaScript and package metadata without adding new Markdown paths. PR #1019 updates existing Harvester port, architecture, roadmap and safety documents without adding new Markdown paths. PR #1037 updates existing Harvester/Indicators documentation and test support without adding Markdown/MDX paths; the 124-file count remained unchanged at that historical checkpoint.
+Additional active roadmap pages were reduced to concise owner/status/next-action indexes; full prior contents were preserved in the consolidated archive:
 
-## Source-verified content reviews (post-baseline)
+- [Dashboard roadmap history](archive/roadmap-history-2026-11-26.md#dashboard-roadmap) — feature-specific Scenario Runner decisions remain in its dedicated roadmap.
+- [Database roadmap history](archive/roadmap-history-2026-11-26.md#database-roadmap) — completed infrastructure delivery and provider-neutral contract notes.
+- [Entities roadmap history](archive/roadmap-history-2026-11-26.md#entities-roadmap) — detailed FR contract execution notes.
+- [Notifiers roadmap history](archive/roadmap-history-2026-11-26.md#notifiers-roadmap) — completed phases and validation records.
+- [Harvester Journal integration history](archive/roadmap-history-2026-11-26.md#harvester-journal-integration) — staged PR-by-PR integration evidence; Step 8 closeout remains open.
 
-The original 97-file inventory table above is a frozen baseline: its recorded byte sizes and first-pass dispositions are not current file metadata. Source-review findings and later document changes are recorded separately here rather than rewriting baseline rows.
+The active pages now point to canonical READMEs, contracts, tests, issues, or feature roadmaps instead of repeating completed phase histories. The consolidated archive preserves provenance but is not current task-status authority. The original 214-file `develop` base had 178 maintained, 33 historical, and 3 GitHub templates. Current `develop` at `fcfc11107ea077f96ee4af635ed66db8e01a4ea8` has 215 files (178 maintained, 34 historical, 3 templates), including the new dated Harvester reliability report. The synchronized cleanup PR tree has 216 files (178 maintained, 35 historical, 3 templates); the consolidated roadmap archive is the one additional historical file.
 
-| Document(s) | Source-verified review | Delivery |
-| --- | --- | --- |
-| `apps/harvester/docs/audits/README.md`; `reports/`, `sessions/`, and `evidence/` archive indexes; Harvester entry points and inventory | Moved nine historical records out of the application root, preserved their contents/provenance, repaired internal links, and retained only README/AGENTS/ROADMAP at the Harvester root. Exact-head required checks and advisory external documentation links passed. | [PR #951](https://github.com/45s/coinzilla/pull/951) |
-| `packages/notifiers/AGENTS.md`; `packages/notifiers/README.md` | Verified the formatter's caller-owned free-form `message`/`reason` boundary, EventBus error-reporter fallback, delivery-queue recovery and smoke-test confirmation output against source and tests. | [PR #873](https://github.com/45s/coinzilla/pull/873) |
-| `packages/utils/README.md` | Verified the exported per-key serialized queue and non-null/non-array object assertion against implementation, tests, public exports and consumers; the Validator configuration limitation remains tracked in #892. | [PR #876](https://github.com/45s/coinzilla/pull/876) |
-| `apps/harvester/docs/TRADING_FIRST.md` | Verified current WebSocket API/Streams and CLOSING-audit transport terminology against the broker adapter, source-verified Architecture and Journal Operations; dated November 4 incident terminology remains historical and unchanged. | [PR #883](https://github.com/45s/coinzilla/pull/883) |
-| `apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md` | Added the source-driven behavior-to-test inventory and maintained its evidence through the Portfolio/RecoveryLedger commission-conflict and Conservative investment-cap regression additions. | [PR #917](https://github.com/45s/coinzilla/pull/917), [PR #921](https://github.com/45s/coinzilla/pull/921), [PR #922](https://github.com/45s/coinzilla/pull/922) |
-| `apps/harvester/docs/JOURNAL_EVIDENCE_CONTRACT.md`; Harvester Journal architecture/domain/operations indexes | Reconciled the Harvester consumer contract with Journal JSONL serialization: persisted payloads must be JSON-safe, while the broader EventBus payload type is not a promise of durable representability. Updated navigation and roadmap evidence without changing runtime behavior. | [PR #895](https://github.com/45s/coinzilla/pull/895) |
-| `packages/brokers/ARCHITECTURE.md`; `packages/brokers/README.md`; `packages/brokers/ROADMAP.md` | Reconciled architecture completion claims with current implementation and tests; retained the target-architecture versus current-source boundary and corrected the active roadmap status. | [PR #896](https://github.com/45s/coinzilla/pull/896) |
-| `packages/db/AGENTS.md`; `packages/db/README.md` | Corrected public API guidance to match factory-based runtime exports and clarified that `DatabaseProvider` is a JSDoc-only port rather than a runtime export. | [PR #897](https://github.com/45s/coinzilla/pull/897) |
-| `packages/journal/README.md`; `packages/journal/ROADMAP.md`; Journal record/serialization JSDoc | Documented JSONL serialization and durability limitations, the temporary JSON-safe consumer constraint, and the still-open Journal-owned defect in #889. | [PR #898](https://github.com/45s/coinzilla/pull/898) |
-| `docs/MARKDOWN_STYLE.md`; `docs/DOCUMENTATION_GOVERNANCE.md`; `docs/ci-workflows.md`; external-link checker and tests | Added a dependency-free external-link checker, retry/rate-limit/redirect handling, conservative classifications, query-credential rejection/redaction, and DNS-pinned HTTP(S) transport with redirect revalidation. The suite now has 31 deterministic DNS-injected tests; External Documentation Links is active as a non-required advisory workflow, #901 is resolved, and required CI remains network-free. | [PR #899](https://github.com/45s/coinzilla/pull/899), [PR #902](https://github.com/45s/coinzilla/pull/902), [PR #903](https://github.com/45s/coinzilla/pull/903), [PR #908](https://github.com/45s/coinzilla/pull/908) |
-| `packages/market-simulator/README.md` | Corrected both broker examples to provide caller-owned market history and documented the optional custom repository injection and precedence. | [PR #900](https://github.com/45s/coinzilla/pull/900) |
-| `docs/REPOSITORY_DOCUMENTATION_INVENTORY.md`; `ROADMAP.md` | Synchronized the frozen 97-file baseline, post-baseline additions, 113-file recursive checkpoint, source-review evidence and remaining-work status after the latest audit. | [PR #904](https://github.com/45s/coinzilla/pull/904) |
-| `apps/harvester/ROADMAP.md`; `apps/harvester/docs/JOURNAL_OPERATIONS.md`; Harvester entrypoint/tests | Verified PR #906's same-process Journal flush-failure classification and conservative process-ownership lock retention; this does not claim process-restart recovery. | [PR #906](https://github.com/45s/coinzilla/pull/906) |
-| `apps/harvester/docs/architecture.md`; recovery handler and tests | Verified same-process generation fencing: stale asynchronous recovery-stage failures retain their original error/generation context and cannot mutate a replacement generation or terminal accounting latch. This does not implement process-restart reconciliation; #654 remains open. | [PR #909](https://github.com/45s/coinzilla/pull/909) |
-| `apps/harvester/docs/audits/reports/2026-11-10_18-44-49_restart-recovery-audit.md` | Preserved the source-based restart-recovery findings and implementation gates at their stated develop baseline; no runtime changes or exchange operations. | Develop checkpoint `515324a6b1cb872b99593bdf448d1914b005bfcb` |
-| `apps/harvester/docs/architecture/decisions/0001-application-owned-recovery-facts.md`; Harvester/root roadmaps; Journal and CI workflow docs; `.github/workflows/unit-tests.yml` | Froze the target process-restart recovery contract: a separate application-owned append-only fact stream with a committed-head integrity manifest, explicit durability acknowledgement, Journal observer separation, derived accounting projections, and a closed startup reconciliation gate. Also removed the unconditional PR-only TESTNET endpoint probe so package-test workflows remain offline; manual TESTNET integration stays opt-in. No runtime recovery behavior changed. | PR #1003 |
-| `apps/harvester/README.md`; `apps/harvester/docs/architecture.md`; `apps/harvester/docs/architecture/BROKER_HARVESTER_TRADING_FLOW.md`; `apps/harvester/docs/error-vocabulary.md` | Corrected Journal flush scope, verification-only final reconciliation, market-metadata cache ownership/scope, and per-session Journal lock recovery paths against source and tests. | [PR #910](https://github.com/45s/coinzilla/pull/910) |
-| `packages/brokers/AGENTS.md`; `packages/journal/AGENTS.md`; `packages/utils/AGENTS.md`; `packages/market-simulator/AGENTS.md` | Aligned local AI-agent required checks with package coverage scripts and actual thresholds; explicitly records that Market Simulator currently enforces no coverage percentage. | [PR #911](https://github.com/45s/coinzilla/pull/911) |
-| `README.md`; `ROADMAP.md`; `docs/README.md`; `docs/ci-workflows.md`; inventory | Reconciled the root navigation, 113-file checkpoint, and live `core`/`develop-core` ruleset evidence while preserving the frozen 97-file baseline. | [PR #912](https://github.com/45s/coinzilla/pull/912) |
-| `ROADMAP.md`; `apps/harvester/ROADMAP.md` | Reconciled recovery roadmap closeout and kept process-restart reconciliation explicitly open under #654. | [PR #914](https://github.com/45s/coinzilla/pull/914) |
-| `docs/MARKDOWN_STYLE.md`; Markdown baseline/checker scripts and tests | Added six report-only list/table metrics, objective conventions, and positive/negative/fenced-code/historical test coverage; changed-file enforcement remains unchanged. The 113-file baseline reports 41 files / 156 list-spacing findings and one table-column mismatch. | [PR #915](https://github.com/45s/coinzilla/pull/915) |
-| `packages/brokers/ROADMAP.md`; `ROADMAP.md`; inventory | Corrected the Brokers roadmap table-column mismatch and synchronized the 113-file recursive checkpoint, inventory, and root roadmap without adding or removing Markdown/MDX paths. | [PR #916](https://github.com/45s/coinzilla/pull/916) |
-| `packages/utils/src/validation.js`; `packages/utils/src/validator.js`; `packages/utils/README.md`; `packages/utils/ROADMAP.md`; root `README.md`/`ROADMAP.md`; `.github/workflows/utils-unit-tests.yml` | Source-verified and hardened the public Validator rule/mode contract; corrected required test discovery; 198/198 Utils tests passed with 98.53% line and 96.33% branch coverage. | [PR #918](https://github.com/45s/coinzilla/pull/918) |
-| `packages/brokers/README.md`; `packages/brokers/ROADMAP.md` | Verified canonical order placement explicitly requests Binance `RESULT` rather than relying on the minimal default `ACK` for `LIMIT_MAKER`; the compatibility `createOrder()` contract is unchanged and uncertain placement is not retried. | [PR #961](https://github.com/45s/coinzilla/pull/961) |
-| `apps/harvester/docs/JOURNAL_OPERATIONS.md`; `apps/harvester/docs/TRADING_FIRST.md`; Harvester/root roadmaps | Verified authoritative `NEW` user-data identity recovery (`UNKNOWN → OPEN`), duplicate/conflicting identity handling, shutdown cancellation boundaries, and propagation of validated `TRADING_MODE` into startup status against source/tests. | [PR #964](https://github.com/45s/coinzilla/pull/964) |
-| `apps/harvester/docs/README.md`; `docs/README.md`; `docs/REPOSITORY_DOCUMENTATION_INVENTORY.md`; `packages/brokers/ROADMAP.md`; `ROADMAP.md` | Removed duplicate Harvester archive navigation, reconciled the 117-file count/checkpoints, and closed the stale Brokers `RESULT` acknowledgement roadmap item against merged PR #961 and issue #960. | [PR #967](https://github.com/45s/coinzilla/pull/967) |
-| `apps/harvester/ROADMAP.md`; `apps/harvester/docs/domain/ACCOUNTING_INVARIANTS.md`; `DOMAIN_TEST_INVENTORY.md`; `portfolio.md` | Recorded the merged snapshot-relative account balance/commitment baseline, its eight scenario families, fail-closed invalid-order handling, and exact-head offline verification. | [PR #968](https://github.com/45s/coinzilla/pull/968) |
-| `apps/harvester/docs/volatility-protection.md`; Harvester architecture/flow and BrokerPort guidance; `packages/indicators/README.md` and `ROADMAP.md` | Verified the per-market candle-history service, ATR/NATR measurements, freshness/gap behavior, and unsubscribe drain guarantees; the runtime protection state machine, central order gate, recovery-SELL exception and owned-BUY cancellation were subsequently merged in PR #1041. Historical threshold calibration remains open. | [PR #1037](https://github.com/45s/coinzilla/pull/1037), [PR #1041](https://github.com/45s/coinzilla/pull/1041) |
+### Phase 4 verified source cleanup and candidate dispositions — 2026-12-02
 
-## Disposition vocabulary
+Implemented in [PR #2078](https://github.com/45s/coinzilla/pull/2078), tracked by [issue #2077](https://github.com/45s/coinzilla/issues/2077). The report was generated from commit `3ac0fb767a585b9fde02e70ad71865c182dbb094` against `develop` base `8bdbdfd502beba3cd1b96134649e130d7dc85da6`.
 
-- **KEEP** — preserve at the current path; maintain authority boundaries and index links.
-- **REVIEW** — investigate content, status and references before deciding whether to keep, merge, split, supersede or archive.
-- No deletion or bulk move is authorized by this inventory.
+- Production source modules: 785; test consumers analyzed: 861; declared entry points: 308.
+- Reachable modules: 745; unreachable-module candidates: 40; unused named-export candidates: 77.
+- Dynamic-loading uncertainties: 2; resolved source edges: 1,733.
+- Removed: `packages/db/src/sqlite-migrations.js` (unreferenced, non-exported compatibility re-export); `apps/harvester/src/infrastructure/process/describe-process-error.js` and its test (duplicate, production-unreferenced helper; tests consolidated into the active logging helper).
+- Updated the Harvester critical-behavior path inventory to protect the two actual process-safety modules rather than treating the entire directory as critical.
+- Added regression tests for dotted TypeScript import paths, module-relative worker/config URLs, JSDoc type imports, package re-exported APIs, and CLI entrypoint exports.
+- All 40 remaining module candidates and all 77 remaining named-export candidates are recorded individually with a `retain-unresolved` disposition and review rationale in [source-reachability-disposition.json](engineering/source-reachability-disposition.json). No candidate was removed solely because the static report could not find a consumer.
 
-## File-by-file inventory outside Harvester
-
-| Path | Size (bytes) | Category | Current disposition | Rationale / next review |
-| --- | ---: | --- | --- | --- |
-| `.github/ISSUE_TEMPLATE/cross-domain-request.md` | 816 | GitHub workflow/template | **KEEP** | KEEP; field set matches CROSS_DOMAIN_REQUESTS (owner, consumer, current/expected behavior, acceptance, impact, compatibility/safety and links); no process mismatch. |
-| `.github/PULL_REQUEST_TEMPLATE.md` | 2773 | GitHub workflow/template | **KEEP** | KEEP; verification, exact-head CI, documentation impact, provenance, handoff and target-branch fields match ENGINEERING_STANDARDS and AI_AGENT_WORKFLOW. One extra blank line is tracked for normalization in #1432. |
-| `.github/copilot-instructions.md` | 265 | GitHub workflow/template | **KEEP** | KEEP; intentionally delegates to root AGENTS.md and does not duplicate or override repository policy. |
-| `AGENTS.md` | 10703 | Repository governance | **KEEP** | Mandatory contributor/AI-agent instructions; local rules supplement central policy. |
-| `AI_AGENT_WORKFLOW.md` | 22580 | Repository governance | **KEEP** | KEEP; canonical branch, freshness, test-first, exact-head CI, merge/release and resumable-handoff policy; checked against current develop-only task-PR rules and required workflow contexts. |
-| `ENGINEERING_STANDARDS.md` | 29505 | Repository governance | **KEEP** | KEEP; canonical engineering/testing/security/reliability/DoD standard; reviewed with root scripts, ESLint policy and current required CI model; no confirmed defect. |
-| `README.md` | 4326 | Repository entry point | **KEEP** | Source-checked against the Brokers package manifest and README; removes obsolete Binance SDK/`test:sdk` instructions, documents native-WebSocket integration scripts and safety gates, and points to the active `core`/`develop-core` six-context rulesets. |
-| `ROADMAP.md` | 8232 | Repository roadmap | **KEEP** | Current work/status authority for the owning scope; reconcile status against GitHub issues/PRs. |
-| `docs/DOCUMENTATION_GOVERNANCE.md` | 16440 | Operational/reference guide | **KEEP** | Canonical repository-wide documentation policy; source review corrected the Section 11 freshness-sweep reference, records deterministic Markdown checks, and now documents the DNS-pinned external-link policy and active non-required advisory workflow after #901 was resolved. |
-| `docs/README.md` | 2223 | Operational/reference guide | **KEEP** | Repository-wide documentation entry point. |
-| `docs/ai-agent/repository-engineering-audit.md` | 15755 | Historical task brief | **KEEP** | Historical audit task brief; separate from the actual audit report in docs/audits/ and not current agent policy. |
-| `docs/architecture/README.md` | 1595 | Architecture/ADR | **KEEP** | Scope entry point and setup/public contract guide. |
-| `docs/architecture/decisions/ADR-0001-clean-hexagonal-architecture.md` | 5629 | Architecture/ADR | **KEEP** | Cross-reference audit found a reference to nonexistent ADR-0002; the application-specific architecture reference now points to the existing Harvester architecture guide. |
-| `docs/architecture/decisions/ADR_TEMPLATE.md` | 631 | Architecture/ADR | **KEEP** | KEEP; template-only structure with status, owner, supersession, decision, alternatives, consequences and verification; no current implementation claim. |
-| `docs/audits/README.md` | 649 | Repository audit archive index | **KEEP** | Maintained navigation index for historical audit records; the index itself is not historical evidence and remains subject to normal style/link enforcement. |
-| `docs/audits/repository-engineering-audit.md` | 16323 | Historical audit | **KEEP** | Historical repository assessment; preserve baseline, date and limitations. |
-| `docs/brokers-websocket-contract.md` | 30152 | Operational/reference guide | **KEEP** | KEEP; source-verified against packages/brokers/src/index.js, README and index.contract.test.js. Stale four-export claim corrected to the exact eight-name public allow-list in #1431. |
-| `docs/ci-workflows.md` | 3292 | Operational/reference guide | **KEEP** | Source-checked against root `package.json` and `.github/workflows/`; documents the six required contexts on both active rulesets, the 31-test DNS-pinned external-link checker, and the non-required network advisory workflow. PR #1431 removes the stale claim that Test Coverage writes a custom Actions step summary. |
-| `docs/contributing.md` | 2622 | Operational/reference guide | **KEEP** | Source-checked against root/package manifests and workflows; removes a nonexistent Brokers `test:sdk` command and lists the three scripts actually defined by `packages/brokers/package.json`. |
-| `docs/dependency-audit-playbook.md` | 2931 | Operational/reference guide | **KEEP** | KEEP; triggers, pnpm audit command, Dependabot cadence/target and security-update exception match .github/workflows/dependency-audit.yml and .github/dependabot.yml. |
-| `docs/engineering/BRANCH_AND_RELEASE_POLICY.md` | 349 | Engineering policy | **KEEP** | KEEP; intentionally a stable pointer to AI_AGENT_WORKFLOW.md, avoiding a second branch/release policy. |
-| `docs/engineering/CROSS_DOMAIN_REQUESTS.md` | 2462 | Engineering policy | **KEEP** | KEEP; request types, required evidence, owner decision and implementation sequence match the GitHub cross-domain issue template. |
-| `docs/engineering/DEFINITION_OF_DONE.md` | 554 | Engineering policy | **KEEP** | KEEP; intentionally links ENGINEERING_STANDARDS.md, TASK_WORKFLOWS.md and AI_AGENT_WORKFLOW.md instead of duplicating checklists. |
-| `docs/engineering/DOMAIN_OWNERSHIP.md` | 2648 | Engineering policy | **KEEP** | KEEP; owned paths and responsibilities match current workspace packages and local AGENTS.md ownership declarations; shared infrastructure boundary is explicit. |
-| `docs/engineering/JAVASCRIPT_JSDOC_STANDARD.md` | 6385 | Engineering policy | **KEEP** | KEEP; source-verified against effective root eslint.config.js and the ESLint Standard; no conflicting rule found. |
-| `docs/engineering/MODULARITY_STANDARD.md` | 2727 | Engineering policy | **KEEP** | KEEP; source-verified against current package layouts and effective ESLint architecture rules; no conflicting boundary rule found. |
-| `docs/engineering/README.md` | 852 | Engineering policy | **KEEP** | Scope entry point and setup/public contract guide. |
-| `docs/engineering/SHARED_UTILITIES_POLICY.md` | 17500 | Engineering policy | **KEEP** | Source review corrected stale helper paths: Brokers now lives under `src/infrastructure/binance`, Market Simulator under `packages/market-simulator`, and the removed Coin Farmer app is explicitly historical rather than a current helper candidate. |
-| `docs/engineering/TASK_WORKFLOWS.md` | 3268 | Engineering policy | **KEEP** | KEEP; task checklists and required evidence align with root AGENTS.md and AI_AGENT_WORKFLOW.md; no conflicting completion rule found. |
-| `docs/MARKDOWN_STYLE.md` | 13921 | Markdown style standard | **KEEP** | Canonical maintained-document authoring standard; documents changed-file enforcement, report-only full-tree metrics, tested exclusions and the historical migration boundary. |
-| `docs/release-and-rollback.md` | 2504 | Operational/reference guide | **KEEP** | KEEP; accurately states that no automated deployment workflow exists; current workflow tree contains CI/test/audit workflows only. |
-| `docs/workspace-package-map.md` | 4790 | Operational/reference guide | **KEEP** | KEEP; package paths match pnpm-workspace.yaml and manifests. Harvester DB/Indicators dependencies and the read-only Bitunix broker boundary are corrected in #1431. |
-| `packages/brokers/AGENTS.md` | 8605 | Package agent instructions | **KEEP** | Mandatory contributor/AI-agent instructions; PR #911 requires `test:coverage` and documents the 90% line / 80% branch / 80% function thresholds. |
-| `packages/brokers/ARCHITECTURE.md` | 35221 | Package architecture | **KEEP** | Explicitly labels itself as target architecture/migration contract, distinguishes its dated implementation snapshot from current source, and documents verified consumer boundaries and enforced dependency direction. Linked by the package README and roadmap; no move/split is warranted. |
-| `packages/brokers/README.md` | 19671 | Package entry point | **KEEP** | Scope entry point and setup/public contract guide; records the standalone Node floor separately from the exact patched Undici major-version floors enforced by `runtime.js`. |
-| `packages/brokers/ROADMAP.md` | 109813 | Package roadmap | **KEEP** | Active priority execution plan and Section 2 current status are authoritative; later phases and dated investigation notes are explicitly historical evidence. The 2026-11-08 #702 note records the pre-approval state, while the current section records the accepted contract and merged PRs #732/#735/#740. PR #896 reconciled the architecture completion status against current implementation/tests. The package AGENTS/README designate this detailed roadmap as the primary work entry point; keep its current/history boundary and do not rewrite dated notes. |
-| `packages/db/AGENTS.md` | 2897 | Package agent instructions | **KEEP** | Mandatory contributor/AI-agent instructions; local rules supplement central policy; PR #897 aligns factory-based runtime API guidance with exports and tests. |
-| `packages/db/README.md` | 5933 | Package entry point | **KEEP** | Source-checked against package exports and runtime constraints; the earlier unmatched closing Markdown fence in Development was corrected, and PR #897 clarifies factory-based public APIs and the JSDoc-only `DatabaseProvider` port. |
-| `packages/db/ROADMAP.md` | 7652 | Package roadmap | **KEEP** | Current work/status authority for the owning scope; reconcile status against GitHub issues/PRs. |
-| `packages/entities/AGENTS.md` | 2139 | Package agent instructions | **KEEP** | Mandatory contributor/AI-agent instructions; local rules supplement central policy. |
-| `packages/entities/ROADMAP.md` | 14256 | Package roadmap | **KEEP** | Current work/status authority for the owning scope; reconcile status against GitHub issues/PRs. |
-| `packages/event-bus/AGENTS.md` | 2072 | Package agent instructions | **KEEP** | Mandatory contributor/AI-agent instructions; local rules supplement central policy. |
-| `packages/event-bus/README.md` | 6406 | Package entry point | **KEEP** | Source-checked against package engine, root workspace engine and Node 24 CI workflows; removes the stale claim that repository CI runs Node 22. |
-| `packages/event-bus/ROADMAP.md` | 25883 | Package roadmap | **KEEP** | Current work/status authority for the owning scope; source review corrected an outdated constructor-options summary that omitted `maxPending`; the implementation and README agree on `logger`, `onError`, and `maxPending` (default 1,000). |
-| `packages/journal/AGENTS.md` | 1668 | Package agent instructions | **KEEP** | Mandatory contributor/AI-agent instructions; PR #911 aligns the required `test:coverage` command and its 85% line / 80% branch thresholds with the package manifest. |
-| `packages/journal/README.md` | 19624 | Package entry point | **KEEP** | Scope entry point and setup/public contract guide; PR #898 documents JSONL serialization/durability limits and the temporary JSON-safe consumer contract tracked by #889. |
-| `packages/journal/ROADMAP.md` | 39476 | Package roadmap | **KEEP** | Current work/status authority for the owning scope; reconcile status against GitHub issues/PRs. |
-| `packages/market-simulator/AGENTS.md` | 1953 | Package agent instructions | **KEEP** | Mandatory contributor/AI-agent instructions; PR #911 names the `test` and `test:coverage` commands and states that no percentage threshold is currently enforced. |
-| `packages/market-simulator/README.md` | 13568 | Package entry point | **KEEP** | Clarifies Node 22.23.4 package floor versus Node 24+ workspace/CI; records source-verified lifecycle/snapshot/shutdown limits; PR #900 adds caller-owned history examples and documents custom repository injection. |
-| `packages/market-simulator/ROADMAP.md` | 8682 | Package roadmap | **KEEP** | Current work/status authority for the owning scope; reconcile status against GitHub issues/PRs. |
-| `packages/notifiers/AGENTS.md` | 4694 | Package agent instructions | **KEEP** | Mandatory contributor/AI-agent instructions; local rules supplement central policy. |
-| `packages/notifiers/README.md` | 12254 | Package entry point | **KEEP** | Scope entry point and setup/public contract guide. |
-| `packages/notifiers/ROADMAP.md` | 15672 | Package roadmap | **KEEP** | Current work/status authority for the owning scope; reconcile status against GitHub issues/PRs. |
-| `packages/utils/AGENTS.md` | 2271 | Package agent instructions | **KEEP** | Mandatory contributor/AI-agent instructions; PR #911 requires `test:coverage` and documents the 90% line / 85% branch thresholds. |
-| `packages/utils/README.md` | 19711 | Package entry point | **KEEP** | Scope entry point and setup/public contract guide; public helper/queue contracts were source-verified in PR #876, and the Validator configuration contract was hardened in merged PR #918. |
-| `packages/utils/ROADMAP.md` | 11241 | Package roadmap | **KEEP** | Current work/status authority; PRs #767/#770 and closed issue #763 establish build-provenance/Logger rollout as complete, while the repository-wide helper inventory, direct console/stderr audit, and guard remain open. Historical PR #383 closeout wording is explicitly labeled as a dated snapshot. |
-
-## Initial findings
-
-1. `docs/ai-agent/repository-engineering-audit.md` is an AI-agent task brief, while `docs/audits/repository-engineering-audit.md` is an actual historical repository assessment. They are distinct documents, not duplicate copies.
-2. Repository policy is now centralized in `docs/DOCUMENTATION_GOVERNANCE.md`; root `AGENTS.md`, `AI_AGENT_WORKFLOW.md` and `ENGINEERING_STANDARDS.md` are mandatory entry points that link to the canonical policy.
-3. `packages/brokers/ARCHITECTURE.md` explicitly describes a target architecture, not a claim that the current source tree already matches it. Its current-snapshot baseline and target dependency rules are useful; KEEP it in place and preserve that distinction.
-4. `packages/brokers/ROADMAP.md` is intentionally detailed, as stated by its package instructions. Its current priority plan and Section 2 status govern active work; later phases and dated investigation notes are explicitly historical implementation evidence. The 2026-11-08 #702 note records the pre-approval snapshot, not current status. Keep the file in place; do not split its history without a demonstrated navigation/maintenance benefit.
-5. `packages/entities` previously had agent instructions and a roadmap but no README entry point; a package README has now been added.
-6. Package README/AGENTS/ROADMAP files are domain-owned. Root policy should define common standards; package instructions should add only genuinely local constraints.
-7. `docs/ci-workflows.md` had drifted from `.github/workflows/quality-gate.yml`: it incorrectly described the workflow as running `pnpm run quality` and omitted the `develop` push trigger. PR #816 aligns the guide with the actual actionlint, JavaScript syntax, and agent-policy steps.
-8. `docs/contributing.md` advertised a nonexistent `@coinzilla/brokers` `test:sdk` script. The package currently defines `test:integration`, `test:websocket`, and `test:user-data-integration`; the contributor guide now lists the actual commands.
-9. `docs/DOCUMENTATION_GOVERNANCE.md` pointed agents to Section 9 for the living-document freshness sweep, but Section 9 is roadmap discipline. This cross-reference now points to the explicit freshness-sweep requirement below in Section 11.
-10. `ADR-0001-clean-hexagonal-architecture.md` referred to ADR-0002 for the application architecture transition, but a recursive tree and code search found no ADR-0002 in the repository. The text now links to the existing Harvester architecture guide and states that application-specific architecture is owned by each application.
-11. `docs/engineering/SHARED_UTILITIES_POLICY.md` retained pre-migration paths for Brokers and Market Simulator and described the removed Coin Farmer application as a current consumer. The ownership inventory now uses current `develop` paths and explicitly labels the removed application's reference as historical.
-
-## Remaining work
-
-- [x] Complete first-pass dispositions for all 42 Harvester files and resolve all four initial Harvester REVIEW candidates (see the Harvester inventory for evidence).
-- [ ] Continue source/behavior/reference review of KEEP documents; KEEP is a preservation disposition, not proof that every statement in every historical document has been revalidated.
-- [x] Review current package/app README, AGENTS and ROADMAP entry points for the maintained workspace areas; source-level review findings and open defects are recorded above and in their owning package roadmaps.
-- [x] Verify local indexes for substantial documentation subdirectories in root docs and Harvester; preserve any historical index/navigation distinctions.
-- [ ] Trace inbound references from Markdown, source comments, GitHub Issues/PRs and workflows before any future migration.
-- [x] Implement safe external-link checking: dependency-free CLI, DNS-pinned HTTP(S) transport, validation of every A/AAAA answer, redirect revalidation, credential redaction, conservative authentication classification, 31 deterministic DNS-injected tests, and a documented reliability policy. External Documentation Links is active as a non-required advisory workflow; #901 is resolved and required CI remains network-free.
-- [ ] Evaluate full-repository Markdown linting and enforcement beyond the current changed-file rules; preserve historical documents and do not mass-reformat without a reviewed baseline.
-- [x] Verify the required policy/link/heading-anchor baseline remains in CI; heading-anchor validation is report-only, not an enforcement gate.
-- [x] Record evidence-based dispositions and rationale for all six initial REVIEW entries; no initial Harvester or Brokers REVIEW candidates remain.
-- [ ] Record new REVIEW findings discovered during continued content-level review and update indexes after each approved migration.
-
-## Post-baseline additions — startup open-order boundary
-
-PR #1166 added two maintained Harvester documents outside the frozen 97-file baseline. They must be included in the next complete recursive tree verification.
-
-| Added path | Purpose |
-| --- | --- |
-| `apps/harvester/docs/architecture/decisions/0004-startup-open-orders-are-external.md` | Accepted and implemented startup order ownership decision. |
-| `apps/harvester/docs/plans/STARTUP_EXTERNAL_ORDER_BOUNDARY.md` | Completed design and implementation record for #1157. |
-
-## Latest recursive inventory checkpoint — develop `543753da5938eba2d95ad19d74c3f98a991e6461`
-
-The complete recursive Git tree at this checkpoint returned `truncated: false` and contains **160 tracked Markdown/MDX files**: **89 under `apps/harvester/` and 71 elsewhere**. A direct path comparison against the previous 159-file checkpoint `88b89995a4f9e62a6fe4b0451ea675ce0495b539` found exactly one addition and zero removals. The frozen 97-file baseline and all intervening historical checkpoints above remain unchanged.
-
-The current checker classifies **132 paths as maintained** and **28 as historical evidence/archive records**. GitHub templates and maintained README indexes remain in the maintained set; exclusions are limited to explicit historical audit, evidence, incident, session, task and dated-audit path families. PR #1429 adds regression tests proving that adjacent living indexes and reusable templates are not swept into historical exclusions.
-
-| Added path | Purpose and disposition |
-| --- | --- |
-| `apps/harvester/docs/persistence/sqlite-integration-blueprint.md` | Source-verified Harvester persistence inventory, ownership boundaries, Production/Testnet isolation, operational constraints and phased migration plan; KEEP as the design/audit authority, with current implementation status delegated to the persistence README and #1327. |
-
-The Harvester documentation index and persistence index link the new blueprint. This is a path-completeness update only; it does not claim that all 160 documents have passed the maintained-document factual audit tracked by #1401, the full-tree Markdown classification/enforcement work tracked by #1402, or the reference-tracing work tracked by #1403.
+The report remains advisory and non-blocking. The final PR restores the normal concise report command; verbose output was used only to capture this disposition inventory.

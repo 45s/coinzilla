@@ -1,9 +1,9 @@
+import { isDirectExecution } from "../../../scripts/cli-identity.js"
 import os from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import { defaultLogger } from "@coinzilla/utils"
-import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-operational-state-store.js"
-import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-operational-state-directory.js"
+import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
+import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { acquireHarvesterProcessLocks } from "../src/infrastructure/process-lock/acquire-harvester-process-locks.js"
 import { initializeHarvesterOperationalStateStore } from "../src/use-cases/initialize-operational-state-store.js"
 import { runInitializeOperationalState } from "../src/use-cases/initialize-operational-state-cli.js"
@@ -15,10 +15,7 @@ const initialize = (options) => initializeHarvesterOperationalStateStore({
   createStore: createFileOperationalStateStore,
 })
 
-const isDirectExecution = process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-
-if (isDirectExecution) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   process.exitCode = await runInitializeOperationalState({
     resolveDirectory: resolveOperationalStateDirectory,
     initialize,

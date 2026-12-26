@@ -112,7 +112,7 @@ status: active
 type: architecture
 owner: harvester
 created: 2026-11-09
-last_verified: 2026-11-09
+last_verified: 2026-11-21
 ---
 ```
 
@@ -193,13 +193,13 @@ These requirements apply to every AI coding agent and automated contributor, inc
 
 Before work:
 
-1. Read root `AGENTS.md`, `AI_AGENT_WORKFLOW.md`, `ENGINEERING_STANDARDS.md`, and the applicable task checklist.
-2. Identify the owning application/package from `DOMAIN_OWNERSHIP.md`; read its `AGENTS.md` and `ROADMAP.md`.
-3. Use the relevant documentation index to inventory all requirements that govern the task: specifications, ADRs, runbooks, API/contracts, configuration, testing and operational guides. Follow applicable references recursively until requirements are understood.
-4. Read applicable documents in full, not only titles, snippets or summaries. Do not read unrelated domains' private implementation docs unless the task crosses those boundaries.
-5. Inspect the affected source, callers/consumers, tests and configuration. Documentation review does not replace implementation inspection.
-6. Identify the canonical source of truth, acceptance criteria, constraints, dependencies, verification and documentation impact.
-7. Provide a concise preflight/readiness summary before implementation or state-changing actions. If a required document is missing, inaccessible, contradictory or unclear, stop and report the exact blocker; do not invent requirements.
+1. Read root `AGENTS.md` and applicable nested instructions.
+2. Understand the request, acceptance criteria, scope, and constraints; identify the owning application/package when relevant.
+3. Consult the relevant documentation index and canonical specifications, ADRs, contracts, runbooks, configuration, and test guidance.
+4. Inspect affected source, callers/consumers, tests, and configuration before implementation.
+5. Resolve concrete requirement conflicts or safety blockers. Do not invent requirements or read unrelated domain internals.
+
+This is practical task understanding, not a mandatory Preflight gate. No readiness report, attestation, or issue-evidence comment is required.
 
 During and after work:
 
@@ -235,7 +235,7 @@ Enforce objective, low-cost rules first:
 
 1. `pnpm run check:agent-policy` validates ownership maps, required roadmaps, required documentation entry points, balanced fenced-code delimiters, and relative local target paths across discovered repository Markdown/MDX files. It also prints a full-tree local heading-anchor baseline; that baseline is report-only and includes historical sources.
    - The required `check-maintained-markdown-anchors.js` step blocks unresolved local anchors when the source document is maintained. Historical-source findings remain report-only. It uses GitHub-compatible duplicate heading slugs, Setext headings and explicit HTML `id`/`name` anchors; external URLs, non-Markdown targets, code examples and text fragments are excluded.
-   - `scripts/markdown-style-baseline.js` remains a report-only measurement across the full tree. The blocking `check-markdown-style.js --all-maintained` step enforces all 14 style metrics across 132 maintained Markdown/MDX paths; 28 historical paths are excluded. GitHub issue/PR templates are exempt only from H1 and heading-hierarchy findings.
+   - `scripts/markdown-style-baseline.js` remains a report-only measurement across the full tree. The blocking `check-markdown-style.js --all-maintained` step enforces all 14 style metrics on maintained Markdown/MDX paths; GitHub issue/PR templates are exempt only from H1 and heading-hierarchy findings. The current file counts and path-policy classification belong in the [Repository Documentation Inventory](REPOSITORY_DOCUMENTATION_INVENTORY.md), not in this policy, and must be refreshed from the recursive Git tree during an inventory audit.
    - On pull requests, `check-markdown-style.js` also checks changed maintained documents against the exact PR base SHA. Existing files are checked in changed hunks and two lines of context, plus file-level newline/line-ending rules; new files are checked in full. Historical evidence is not mass-reformatted.
    - The shared scanner excludes fenced and four-space-indented code blocks, including internal blank lines, from prose/list/table metrics while continuing to analyze valid nested lists.
 2. GitHub Actions must run the repository policy checks on pull requests to `develop` and `main`; required branch rulesets must require the intended status checks.

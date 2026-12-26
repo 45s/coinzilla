@@ -24,6 +24,10 @@ const testEventPublisher = Object.freeze({
     ok: true,
     durable: true,
   }),
+  flushWrites: async () => ({
+    ok: true,
+    durable: true,
+  }),
 })
 
 const appConfig = {
@@ -536,6 +540,10 @@ function createProductionBinanceBrokerClient({ calls, tradingMode }) {
     getSymbolFilters: async ({ symbol }) => ({
       ok: true,
       data: createRawBinanceSymbolFilters(symbol),
+    }),
+    getOrderPriceBounds: async () => ({
+      ok: true,
+      data: { status: "NOT_APPLICABLE" },
     }),
     ...createBrokerOrderQueryPorts({ calls }),
     ...createBrokerMarketDataPorts({ calls }),

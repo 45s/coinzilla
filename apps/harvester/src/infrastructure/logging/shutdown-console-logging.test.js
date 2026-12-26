@@ -65,6 +65,10 @@ test("outer process-stop orchestration uses concise shutdown phase and milestone
     },
     stopRuntime: async ({ beforeSharedServicesStop }) => {
       await beforeSharedServicesStop()
+      return {
+        ok: true,
+        status: "STOPPED",
+      }
     },
   })
 
@@ -78,7 +82,7 @@ test("outer process-stop orchestration uses concise shutdown phase and milestone
       `${expectedTime} shutdown state established`,
       `${expectedTime} shutdown phase OPERATOR_CONTROL_STOP STARTED`,
       `${expectedTime} shutdown phase OPERATOR_CONTROL_STOP COMPLETED`,
-      `${expectedTime} shutdown phase SHUTDOWN_COMPLETED COMPLETED`,
+      `${expectedTime} shutdown phase RUNTIME_STOP_COMPLETED COMPLETED`,
     ],
     "The outer process-stop lifecycle must use the shared concise format and keep instantaneous milestones distinct from work phases.",
   )
@@ -171,6 +175,10 @@ test("outer process-stop callers continue sharing one in-flight stop promise", a
     stopRuntime: async ({ beforeSharedServicesStop }) => {
       runtimeStopCalls += 1
       await beforeSharedServicesStop()
+      return {
+        ok: true,
+        status: "STOPPED",
+      }
     },
   })
 

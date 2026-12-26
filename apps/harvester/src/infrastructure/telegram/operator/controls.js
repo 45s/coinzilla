@@ -43,7 +43,7 @@ function buildControlFailureMessage({ code, action, symbol, interaction }) {
   return `${action.startsWith(TELEGRAM_OPERATOR_ACTIONS.RESUME) ? "Resume" : "Pause"} was not acknowledged; check Harvester logs and retry.`
 }
 
-export function buildControlFailureReply(options) {
+function buildControlFailureReply(options) {
   recordControlFailure(options)
   const code = options.result?.errors?.[0]?.code ?? options.result?.error?.code
   return buildControlFailureMessage({
@@ -54,7 +54,7 @@ export function buildControlFailureReply(options) {
   })
 }
 
-export function buildPauseBuySuccessReply({ buyScope,
+function buildPauseBuySuccessReply({ buyScope,
  symbol,
  result,
  interaction }) {
@@ -74,7 +74,7 @@ export function buildPauseBuySuccessReply({ buyScope,
   return `${prefix}. Cancelled ${result.data.canceled ?? 0} Harvester-owned BUY order(s); reconciled ${result.data.reconciled ?? 0} fill(s). Recovery SELLs and accounting continue. External/manual and prior-process orders are untouched. Existing exchange orders remain open and may still fill if they are not current-process-owned BUYs; check /orders. This pause is process-local and is not restored after restart.`
 }
 
-export function buildResumeBuySuccessReply({ buyScope,
+function buildResumeBuySuccessReply({ buyScope,
  symbol,
  result,
  interaction }) {
@@ -100,7 +100,7 @@ export function buildResumeBuySuccessReply({ buyScope,
   return undefined
 }
 
-export function buildBuyControlSuccessReply({ action,
+function buildBuyControlSuccessReply({ action,
  symbol,
  result,
  interaction } = {}) {
@@ -124,7 +124,7 @@ export function buildBuyControlSuccessReply({ action,
   return undefined
 }
 
-export function buildLegacyControlSuccessReply({ action,
+function buildLegacyControlSuccessReply({ action,
  symbol,
  method,
  interaction,
@@ -140,7 +140,7 @@ export function buildLegacyControlSuccessReply({ action,
   return `${action.startsWith(TELEGRAM_OPERATOR_ACTIONS.RESUME) ? "Resume" : "Pause"} was not acknowledged; check Harvester logs and retry.`
 }
 
-export function buildControlSuccessReply(options) {
+function buildControlSuccessReply(options) {
   return buildBuyControlSuccessReply(options) ?? buildLegacyControlSuccessReply(options)
 }
 

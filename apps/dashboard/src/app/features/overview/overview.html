@@ -1,0 +1,155 @@
+<section class="page-heading overview-heading">
+  <div>
+    <div class="eyebrow">HARVESTER / CONTROL ROOM</div>
+    <h1>Overview<span>.</span></h1>
+    <p class="page-description">Live runtime, configured markets and Portfolio inventory from Harvester.</p>
+  </div>
+  <div class="snapshot-meta">
+    <span class="snapshot-indicator"></span>
+    <span>LIVE SYSTEM VIEW</span>
+    <span class="meta-divider">·</span>
+    <span>READ ONLY</span>
+  </div>
+</section>
+
+<section class="panel health-panel" aria-labelledby="health-title">
+  <div class="panel-heading">
+    <div>
+      <h2 id="health-title">System health</h2>
+      <p>Observed API, runtime and event-stream state</p>
+    </div>
+    <span class="health-count">{{ connectedCount() }} / 3 CONNECTED</span>
+  </div>
+
+  <div class="service-list">
+    @for (service of services(); track service.name) {
+      <div class="service-row">
+        <span class="service-icon" aria-hidden="true">⌁</span>
+        <div class="service-copy">
+          <strong>{{ service.name }}</strong>
+          <small>{{ service.description }}</small>
+        </div>
+        <span class="service-state"
+          [class.online]="service.state === 'connected'"
+          [class.idle]="service.state === 'checking'"
+          [class.offline]="service.state === 'offline' || service.state === 'unavailable'">
+          {{ service.label }}
+        </span>
+      </div>
+    }
+  </div>
+
+  <div class="health-note">
+    <span class="note-icon">i</span>
+    <p>Connection health is not exchange readiness or permission to trade. Runtime readiness below is shown only as reported by Harvester.</p>
+  </div>
+</section>
+
+@if (runtimeStatus(); as runtime) {
+  <section class="metrics-grid runtime-grid" aria-label="Harvester runtime summary">
+    <article class="metric-card">
+      <div class="metric-topline"><span class="metric-label">Runtime state</span></div>
+      <div class="metric-value">{{ runtime.runtimeState }}</div>
+      <div class="metric-bottom"><span class="metric-detail">Reported by Harvester</span></div>
+    </article>
+    <article class="metric-card">
+      <div class="metric-topline"><span class="metric-label">Strategy mode</span></div>
+      <div class="metric-value">{{ runtime.strategyMode }}</div>
+      <div class="metric-bottom"><span class="metric-detail">Effective runtime mode</span></div>
+    </article>
+    <article class="metric-card">
+      <div class="metric-topline"><span class="metric-label">Environment</span></div>
+      <div class="metric-value">{{ runtime.tradingMode }}</div>
+      <div class="metric-bottom"><span class="metric-detail">{{ runtime.broker }}</span></div>
+    </article>
+    <article class="metric-card">
+      <div class="metric-topline"><span class="metric-label">Reported readiness</span></div>
+      <div class="metric-value">{{ runtime.readiness.state }}</div>
+      <div class="metric-bottom"><span class="metric-detail">{{ runtime.readiness.blockers.length }} reported blockers</span></div>
+    </article>
+  </section>
+} @else {
+  <section class="panel empty-state" aria-live="polite">
+    <h2>Runtime status unavailable</h2>
+    <p>Start Harvester locally and keep this page open. No runtime values are substituted when the API is offline.</p>
+  </section>
+}
+
+<section class="panel markets-panel" aria-labelledby="markets-title">
+  <div class="panel-heading">
+    <div>
+      <h2 id="markets-title">Configured markets</h2>
+      <p>Latest authoritative market snapshot</p>
+    </div>
+    <span class="records-count">{{ markets().length }} MARKETS</span>
+  </div>
+
+  @if (snapshotState() !== 'fresh') {
+    <p class="empty-inline">Waiting for a valid market snapshot · {{ snapshotState() }}</p>
+  } @else {
+    <div class="market-snapshot-list">
+      @for (market of markets(); track market.symbol) {
+        <article class="market-snapshot-row">
+          <div class="market-snapshot-identity">
+            <strong>{{ market.symbol }}</strong>
+            <span>{{ market.enabled ? 'ENABLED' : 'DISABLED' }} · {{ market.readiness }}</span>
+          </div>
+          <div class="market-snapshot-details">
+            <span>{{ market.latestPrice ?? 'Price unavailable' }}</span>
+            <small>{{ market.priceFresh ? 'Fresh sampled price' : 'Price not confirmed fresh' }}</small>
+          </div>
+          <div class="market-snapshot-details">
+            <span>{{ market.blockers.length }} blockers</span>
+            <small>{{ market.blockers.join(' · ') || 'No blockers reported' }}</small>
+          </div>
+        </article>
+      } @empty {
+        <p class="empty-inline">Harvester reports no configured markets.</p>
+      }
+    </div>
+  }
+</section>
+
+<section class="panel positions-panel" aria-labelledby="portfolio-title">
+  <div class="panel-heading positions-heading">
+    <div>
+      <h2 id="portfolio-title">Portfolio inventory</h2>
+      <p>Actual Harvester position and recovery quantities · exact decimal strings</p>
+    </div>
+    <span class="records-count">{{ positions().length }} POSITIONS</span>
+  </div>
+
+  @if (snapshotState() !== 'fresh') {
+    <p class="empty-inline">Waiting for a valid Portfolio snapshot · {{ snapshotState() }}</p>
+  } @else {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>MARKET</th>
+            <th>ACTIVE QTY</th>
+            <th>FREE QTY</th>
+            <th>TOTAL QTY</th>
+            <th>INVESTED QUOTE</th>
+            <th>RECOVERY OUTSTANDING</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (position of positions(); track position.symbol) {
+            <tr>
+              <td class="market-cell">{{ position.symbol }}</td>
+              <td>{{ position.activeQuantity ?? '—' }}</td>
+              <td>{{ position.freeQuantity ?? '—' }}</td>
+              <td>{{ position.totalQuantity ?? '—' }}</td>
+              <td>{{ position.investedQuote ?? '—' }} {{ position.quoteAsset ?? '' }}</td>
+              <td>{{ position.recovery?.outstandingRecoveryAmount ?? '—' }} {{ position.quoteAsset ?? '' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6">Harvester reports no Portfolio positions.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  <div class="table-footnote">The current read model does not provide total account valuation or historical equity performance. Those values are not estimated here.</div>
+</section>

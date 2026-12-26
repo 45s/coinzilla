@@ -4,6 +4,8 @@
 **Baseline:** `develop` `4af3434f788b87139513921f220294ae90daf4d5`  
 **Status vocabulary:** PASS / FAIL / PARTIAL / UNVERIFIED / CONFLICT. These labels distinguish evidence quality and reconciliation outcome; they are not a global release approval.
 
+> **Current execution priority (2026-11-27):** Trading correctness is the only active P0. Historical recovery, durable-facts, database/history, and projection findings remain evidence records and secondary backlog; they must not delay the in-process trading fix or be treated as current execution priorities. See [TRADING_FIRST.md](../../TRADING_FIRST.md).
+
 ## F-001 — DOGE SELL 1276698 filled after shutdown; historical snapshots are time-consistent
 
 **Status: PASS for exchange execution arithmetic and post-shutdown chronology; UNVERIFIED for the complete historical CLOSING order identity list and later in-process application (non-blocking; #654 owns restart reconciliation).**
@@ -658,6 +660,8 @@ Current source and regression inventory:
 
 **Required follow-up:** decide and implement, with DDD/TDD, whether CLOSING should durably capture the complete account-wide open-order set while broker REST remains connected. Specify completeness/failure semantics and preserve open SELL orders; this is read-only evidence capture, not permission to mutate orders. Keep the decision separate from deferred process-restart reconciliation #654.
 
+**Disposition update (2026-11-22):** The implementation is in progress on `fix/harvester/closing-open-orders-audit-764`. It adds a separate durable CLOSING `ACCOUNT_OPEN_ORDERS_CAPTURED` fact/Journal event, monotonic local observation identities, BLOCKED evidence for failed/partial/malformed reads, and a paired INCOMPLETE CLOSING balance audit. The branch is awaiting exact-head CI and review; this finding remains open until the implementation PR is merged.
+
 
 ## F-023 — Recovery event-processing failures are mislabeled and overclassified as accounting failures
 
@@ -1053,6 +1057,7 @@ Runtime provenance reports `workingTree: dirty`. Enabled markets and effective p
 
 All four enabled pair configurations record `externalOrdersPolicy: ignore`. PREFLIGHT found zero account-wide open orders, so no external-order collision occurred in this session. This does not close prior F-047: four unowned WLDFDUSD BUY orders coexisted with Harvester WLD strategy activity in the separate 2026-11-12/13 audit. Manual orders must remain unowned and untouched; the same-symbol blocking policy remains separate work.
 
+<a id="2026-11-14-15-testnet-session-findings-addendum"></a>
 ## 2026-11-14/15 TESTNET session findings addendum
 
 Full artifact inventory, hashes, complete Journal event inventory, order/fill ledger, account reconciliation, shutdown chronology and source correlation are preserved in [the 2026-11-14/15 session audit](../sessions/AUDIT_SESSION_2026-11-14_23-41-12Z.md). Tracking remains in [#1132](https://github.com/45s/coinzilla/issues/1132). The uploaded originals remain the raw evidence source; large logs were not copied into the repository.

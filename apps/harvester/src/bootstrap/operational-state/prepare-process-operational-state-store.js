@@ -1,5 +1,11 @@
-import { createFileOperationalStateStore } from "../../infrastructure/operational-state/create-file-operational-state-store.js"
-import { resolveOperationalStateDirectory } from "../../infrastructure/operational-state/resolve-operational-state-directory.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { createFileOperationalStateStore } from "../../infrastructure/operational-state/create-file-store.js"
+import { resolveOperationalStateDirectory } from "../../infrastructure/operational-state/resolve-directory.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
 
 export class ProcessOperationalStateStartupError extends Error {
   constructor(...args) {
@@ -40,8 +46,12 @@ function resolveStoreDirectory({ env } = {}) {
 async function createProcessStore({ directory, runtimeSessionId, createOperationalStateStore } = {}) {
   let store
   try {
-    store = await createOperationalStateStore({ directory,
-runtimeSessionId })
+    store = await createOperationalStateStore({
+      directory,
+      runtimeSessionId,
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
+    })
   } catch (cause) {
     throw new ProcessOperationalStateStartupError(
       `Unable to construct process-owned ADR-0001 operational-state store at ${  directory}`,
@@ -58,10 +68,35 @@ runtimeSessionId })
   return store
 }
 
+async function initializeProcessStoreIfEmpty({ store, directory } = {}) {
+  if (typeof store.initializeIfEmpty !== "function") {
+    return
+  }
+  let initialization
+  try {
+    initialization = await store.initializeIfEmpty()
+  } catch (cause) {
+    throw new ProcessOperationalStateStartupError(
+      `Unable to initialize an empty or inspect the existing Operational State Store at ${  directory}`,
+      "PROCESS_OPERATIONAL_STATE_INITIALIZATION_FAILED",
+      cause,
+    )
+  }
+  if (initialization?.ok === true && initialization.data?.ready === true) {
+    return
+  }
+  const cause = initialization?.errors?.[0] ?? new Error("Operational State Store initialization was not confirmed")
+  throw new ProcessOperationalStateStartupError(
+    `Harvester could not prepare the Operational State Store at ${directory}: ${cause.message ?? String(cause)}. A missing or empty directory is initialized automatically; an existing directory must contain both facts.jsonl and manifest.jsonl. Partial or corrupt history was not changed. Preserve the directory and restore both streams from one verified backup before retrying.`,
+    "PROCESS_OPERATIONAL_STATE_INITIALIZATION_FAILED",
+    cause,
+  )
+}
+
 async function verifyProcessStore({ store, directory } = {}) {
   if (typeof store.verify !== "function") {
     throw new ProcessOperationalStateStartupError(
-      "Restart recovery requires verify() on the process-owned ADR-0001 operational-state store",
+      "Operational State Store requires verify() before broker-capable startup",
       "PROCESS_OPERATIONAL_STATE_VERIFY_UNAVAILABLE",
     )
   }
@@ -82,23 +117,47 @@ async function verifyProcessStore({ store, directory } = {}) {
   }
   const cause = verification?.errors?.[0] ?? new Error("Verification did not confirm a valid, durably writable ledger")
   throw new ProcessOperationalStateStartupError(
-    `Restart recovery requires an existing verified ADR-0001 operational record ledger at ${  directory}`,
+    `Harvester requires an existing verified ADR-0001 operational record ledger before broker-capable startup at ${  directory}`,
     "PROCESS_OPERATIONAL_STATE_VERIFICATION_FAILED",
     cause,
   )
 }
 
+function hasEnabledLegacyPositionReducerMarket({ legacyPositionReducerConfig } = {}) {
+  return legacyPositionReducerConfig?.enabled === true &&
+    Object.values(legacyPositionReducerConfig.pairs ?? {}).some((pairConfig) => pairConfig?.enabled === true)
+}
+
 /**
- * Compose the process-owned ADR-0001 store only for CoinGrabber restart recovery.
+ * Determine whether the configured runtime requires the ADR-0001 Operational State Store.
  *
- * TEMPORARY: Telegram CC alone must not create or require this store. Without an
- * independently supplied store, its pause/resume commands remain process-local.
+ * @param {{appConfig: object}} input
+ * @returns {boolean}
+ */
+export function requiresOperationalStateStore({ appConfig } = {}) {
+  // Process-restart restoration is optional; enabled LPR still requires
+  // durable STOP and process-boundary facts independently of that capability.
+  const recoveryOperationStoreEnabled = appConfig?.components?.recoveryOperationStore?.enabled !== false
+  const processRecoveryEnabled = recoveryOperationStoreEnabled &&
+    appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.processRecovery?.enabled === true
+  const legacyPositionReducerEnabled = hasEnabledLegacyPositionReducerMarket({
+    legacyPositionReducerConfig: appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER],
+  })
+  return processRecoveryEnabled || legacyPositionReducerEnabled
+}
+
+/**
+ * Prepare and verify the process-owned ADR-0001 store when CG process recovery
+ * is enabled or an enabled Legacy Position Reducer market requires durable STOP facts.
+ *
+ * Telegram-only operator control does not create or require this store.
+ * Startup initializes only a missing or empty ledger directory, verifies an
+ * existing complete ledger, and never repairs or replaces existing data.
  */
 export async function prepareProcessOperationalStateStore({
   appConfig, env = process.env, runtimeSessionId, createOperationalStateStore = createFileOperationalStateStore,
 } = {}) {
-  const recoveryEnabled = appConfig?.strategies?.CG_coinGrabber?.settings?.recovery?.enabled === true
-  if (!recoveryEnabled) {
+  if (!requiresOperationalStateStore({ appConfig })) {
     return undefined
   }
   assertStoreDependencies({
@@ -112,6 +171,10 @@ export async function prepareProcessOperationalStateStore({
     directory,
     runtimeSessionId,
     createOperationalStateStore,
+  })
+  await initializeProcessStoreIfEmpty({
+    store,
+    directory,
   })
   await verifyProcessStore({
     store,

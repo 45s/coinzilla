@@ -529,3 +529,82 @@ test("independent worker connections serialize simultaneous migration attempts",
     })
   }
 })
+
+
+test("isolates application migration histories that share one SQLite database", async () => {
+  const database = createSqliteDatabase({ filename: ":memory:" })
+  await database.connect()
+  try {
+    await database.migrate([{
+      version: 1,
+      name: "trading-initial",
+      up(transaction) {
+        transaction.exec("CREATE TABLE trading_records (id INTEGER PRIMARY KEY)")
+      },
+    }])
+    await database.migrate([{
+      version: 1,
+      name: "youtube-initial",
+      up(transaction) {
+        transaction.exec("CREATE TABLE youtube_records (id INTEGER PRIMARY KEY)")
+      },
+    }], { historyTable: "youtube_manager_schema_migrations" })
+
+    assert.deepEqual(database.prepare("SELECT version, name FROM schema_migrations").all().map((row) => ({ ...row })), [
+      {
+        version: 1,
+        name: "trading-initial",
+      },
+    ])
+    assert.deepEqual(database.prepare("SELECT version, name FROM youtube_manager_schema_migrations").all().map((row) => ({ ...row })), [
+      {
+        version: 1,
+        name: "youtube-initial",
+      },
+    ])
+    assert.ok(database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'trading_records'").get())
+    assert.ok(database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'youtube_records'").get())
+  } finally {
+    await database.close()
+  }
+})
+
+test("rejects unsafe SQLite migration history table names", async () => {
+  const database = createSqliteDatabase({ filename: ":memory:" })
+  await database.connect()
+  try {
+    await assert.rejects(
+      database.migrate([], { historyTable: "schema_migrations; DROP TABLE orders" }),
+      /history table name is invalid/,
+    )
+    assert.throws(() => database.prepare("SELECT * FROM schema_migrations"), /no such table/)
+  } finally {
+    await database.close()
+  }
+})
+
+
+test("includes explicit migration checksumSource when detecting edited schema SQL", async () => {
+  const database = createSqliteDatabase({ filename: ":memory:" })
+  await database.connect()
+  const migration = {
+    version: 1,
+    name: "checksum-source",
+    checksumSource: "CREATE TABLE checksum_source_records (id INTEGER PRIMARY KEY)",
+    up(transaction) {
+      transaction.exec("CREATE TABLE checksum_source_records (id INTEGER PRIMARY KEY)")
+    },
+  }
+  try {
+    await database.migrate([migration], { historyTable: "checksum_source_history" })
+    await assert.rejects(
+      database.migrate([{
+        ...migration,
+        checksumSource: "CREATE TABLE checksum_source_records (id TEXT PRIMARY KEY)",
+      }], { historyTable: "checksum_source_history" }),
+      /checksum/,
+    )
+  } finally {
+    await database.close()
+  }
+})

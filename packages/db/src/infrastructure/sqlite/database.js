@@ -363,13 +363,29 @@ function createTransactionOperation({ state, database }) {
   }
 }
 
-function createSqliteDatabaseFacade({ database, requireConnection, closeConnection, databaseFilename, timeout }) {
+function createMigrationOperation({ database }) {
+  return function migrate(...migrationArguments) {
+    const [migrations, { historyTable } = {}] = migrationArguments
+    return migrateSqliteDatabase({
+      database,
+      migrations,
+      historyTable,
+    })
+  }
+}
+
+function createSqliteDatabaseOperations({
+  database,
+  requireConnection,
+  closeConnection,
+  databaseFilename,
+  timeout,
+}) {
   const state = {
     closingRequested: false,
     closePromise: null,
     activeBackups: new Set(),
   }
-
   const requireOpenConnection = createRequireOpenConnection({
     state,
     requireConnection,
@@ -379,7 +395,6 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
     state,
     database,
   })
-
   const backup = createBackupOperation({
     state,
     requireOpenConnection,
@@ -391,7 +406,38 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
     state,
     closeConnection,
   })
+  const migrationDatabase = Object.freeze({
+    exec: (sql) => requireOpenConnection().exec(sql),
+    transaction: (work) => runTransaction({
+      work,
+      operation: database.transaction,
+    }),
+  })
+  return {
+    state,
+    requireOpenConnection,
+    runTransaction,
+    backup,
+    close,
+    migrationDatabase,
+  }
+}
 
+function createSqliteDatabaseFacade({ database, requireConnection, closeConnection, databaseFilename, timeout }) {
+  const {
+    state,
+    requireOpenConnection,
+    runTransaction,
+    backup,
+    close,
+    migrationDatabase,
+  } = createSqliteDatabaseOperations({
+    database,
+    requireConnection,
+    closeConnection,
+    databaseFilename,
+    timeout,
+  })
   const sqliteDatabase = Object.freeze({
     connect: database.connect,
     transaction: (work) => runTransaction({
@@ -417,12 +463,9 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
     prepare(sql) {
       return requireOpenConnection().prepare(sql)
     },
-    migrate(migrations) {
-      return migrateSqliteDatabase({
-        database: sqliteDatabase,
-        migrations,
-      })
-    },
+    migrate: createMigrationOperation({
+      database: migrationDatabase,
+    }),
   })
 
   return sqliteDatabase
@@ -441,7 +484,7 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
  *   prepare: (sql: string) => import('node:sqlite').StatementSync,
  *   transaction: (work: (transaction: unknown) => unknown) => Promise<unknown>,
  *   readTransaction: (work: (transaction: unknown) => unknown) => Promise<unknown>,
- *   migrate: (migrations: Array<{version: number, name: string, up: Function}>) => Promise<number[]>,
+ *   migrate: (...args: [migrations: Array<{version: number, name: string, up: Function}>, options?: {historyTable?: string}]) => Promise<number[]>,
  *   backup: (options: {
  *     destination: string,
  *     rate?: number,

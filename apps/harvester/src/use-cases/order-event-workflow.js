@@ -14,18 +14,44 @@ import { failureResult } from "./recovery-failure.js"
 import { createUserDataEventTransition } from "./create-user-data-event-transition.js"
 
 
-function resolveRegisteredOrder({ state, order }) {
+function resolveRegisteredOrder({
+      state,
+      order,
+    }) {
   if (!(order instanceof CanonicalOrder)) {
     return order
   }
-  return state.registry?.getOrder?.({
-    clientOrderId: order.clientOrderId,
-  }) ?? order
+  const byBrokerOrderId = order.brokerOrderId === undefined
+    ? undefined
+    : state.registry?.getOrderByBrokerOrderId?.({
+      brokerOrderId: order.brokerOrderId,
+      marketId: order.market.id,
+    })
+  const byClientOrderId = order.clientOrderId === undefined
+    ? undefined
+    : state.registry?.getOrder?.({
+      clientOrderId: order.clientOrderId,
+    })
+  if (byBrokerOrderId && byClientOrderId &&
+      byBrokerOrderId.clientOrderId !== byClientOrderId.clientOrderId) {
+    throw new Error("Order event brokerOrderId and clientOrderId identify different registered orders")
+  }
+  return byBrokerOrderId ?? byClientOrderId ?? order
 }
 
-function findRegisteredOrderByBrokerId({ state, brokerOrderId }) {
-  return state.registry?.getOrderByBrokerOrderId?.({ brokerOrderId }) ??
-    state.registry?.orders?.find((order) => order.brokerOrderId === brokerOrderId)
+function createBrokerOrderCacheKey({ marketId, brokerOrderId }) {
+  return `${marketId}:${brokerOrderId}`
+}
+
+function findRegisteredOrderByBrokerId({ state, brokerOrderId, symbol }) {
+  const matches = state.registry?.orders?.filter((order) =>
+    order.brokerOrderId === brokerOrderId &&
+    order.market.symbol === symbol,
+  ) ?? []
+  if (matches.length > 1) {
+    throw new Error("Broker order identity is ambiguous within the requested market")
+  }
+  return matches[0]
 }
 
 function createProviderAttributedFillHistoryBroker({ broker, state, ordersByBrokerId }) {
@@ -39,10 +65,17 @@ function createProviderAttributedFillHistoryBroker({ broker, state, ordersByBrok
       if (result?.ok !== true || !Array.isArray(result.data)) {
         return result
       }
-      const order = ordersByBrokerId.get(orderId) ?? findRegisteredOrderByBrokerId({
+      const registeredOrder = findRegisteredOrderByBrokerId({
         state,
         brokerOrderId: orderId,
+        symbol,
       })
+      const order = registeredOrder
+        ? ordersByBrokerId.get(createBrokerOrderCacheKey({
+            marketId: registeredOrder.market.id,
+            brokerOrderId: registeredOrder.brokerOrderId,
+          })) ?? registeredOrder
+        : undefined
       if (!order) {
         return result
       }
@@ -57,11 +90,66 @@ function createProviderAttributedFillHistoryBroker({ broker, state, ordersByBrok
   }
 }
 
+function resolveStrategyOrderEventAdapter({ dependencies, ownership } = {}) {
+  if (ownership?.strategyId) {
+    return dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
+  }
+  return dependencies.defaultOrderEventAdapter
+}
+
+function createTerminalOrderReconciler({
+  state,
+  pause,
+  strategyOrderEventAdapters,
+  defaultOrderEventAdapter,
+} = {}) {
+  return async ({ order, canonicalFills } = {}) => {
+    const registeredOrder = resolveRegisteredOrder({
+      state,
+      order,
+    })
+    const ownership = state.registry?.getOwnership?.({
+      clientOrderId: registeredOrder?.clientOrderId,
+      brokerOrderId: registeredOrder?.brokerOrderId,
+    })
+    const adapter = resolveStrategyOrderEventAdapter({
+      dependencies: {
+        strategyOrderEventAdapters,
+        defaultOrderEventAdapter,
+      },
+      ownership,
+    })
+    if (ownership?.strategyId && !adapter) {
+      return toResult({
+        error: new Error(`Terminal order event has unsupported registered strategy ownership: ${ownership.strategyId}`),
+      })
+    }
+    if (typeof adapter?.reconcileTerminalOrder !== "function") {
+      return toResult({
+        data: {
+          skipped: true,
+        },
+      })
+    }
+    const result = await adapter.reconcileTerminalOrder({
+      state,
+      pause,
+      order: registeredOrder,
+      ownership,
+      canonicalFills,
+      replacementAuthorized: state.replacementIntents?.has(registeredOrder.market.symbol) === true,
+    })
+    return result ?? toResult({ data: { skipped: true } })
+  }
+}
+
 function createReconcileTerminalOrderFillsTransition({
   broker,
   state,
   pause,
   processExecutionFillTransition,
+  strategyOrderEventAdapters,
+  defaultOrderEventAdapter,
 }) {
   const ordersByBrokerId = new Map()
   const attributedBroker = createProviderAttributedFillHistoryBroker({
@@ -69,11 +157,18 @@ function createReconcileTerminalOrderFillsTransition({
     state,
     ordersByBrokerId,
   })
+  const onTerminalOrderReconciled = createTerminalOrderReconciler({
+    state,
+    pause,
+    strategyOrderEventAdapters,
+    defaultOrderEventAdapter,
+  })
   const reconcile = makeReconcileTerminalOrderFills({
     broker: attributedBroker,
     processedFillsByOrder: state.processedFillsByOrder,
     pause,
     processExecutionFillTransition,
+    onTerminalOrderReconciled,
   })
   return ({ order, eventFill } = {}) => {
     const registeredOrder = resolveRegisteredOrder({
@@ -87,7 +182,10 @@ function createReconcileTerminalOrderFillsTransition({
       })
     }
     if (typeof registeredOrder.brokerOrderId === "string") {
-      ordersByBrokerId.set(registeredOrder.brokerOrderId, registeredOrder)
+      ordersByBrokerId.set(createBrokerOrderCacheKey({
+        marketId: registeredOrder.market.id,
+        brokerOrderId: registeredOrder.brokerOrderId,
+      }), registeredOrder)
     }
     const attributedEventFill = eventFill === undefined
       ? undefined
@@ -101,22 +199,21 @@ function createReconcileTerminalOrderFillsTransition({
     })
   }
 }
-
 function createProcessExecutionFillTransition({
   state,
+  logger,
   eventPublisher,
-  updateTradingAccounting,
-  recordBuyExecutionFill,
-  recordSellExecutionFill,
+  strategyOrderEventAdapters,
+  defaultOrderEventAdapter,
   pause,
   requireProviderProvenance,
 }) {
   const dependencies = {
     state,
+    logger,
     eventPublisher,
-    updateTradingAccounting,
-    recordBuyExecutionFill,
-    recordSellExecutionFill,
+    strategyOrderEventAdapters,
+    defaultOrderEventAdapter,
     pause,
     requireProviderProvenance,
   }
@@ -134,6 +231,8 @@ function createWorkflowUserDataEventTransition({
   pause,
   resolveRecoveryManagedCancellation,
   cancelAndReconcileRecoverySells,
+  refreshAccountSnapshot,
+  getStrategySellPlan,
   evaluateLatestTransition,
   getReconciledBuyExecutionPrice,
   assertReconciledSellExecution,
@@ -141,8 +240,14 @@ function createWorkflowUserDataEventTransition({
   publishRecoveryCycleNotCompleted,
   isStopping,
   onUnownedExternalOrderObserved,
+  isCurrentProcessClientOrderId,
+  strategyOrderEventAdapters,
+  defaultOrderEventAdapter,
   processExecutionFillTransition,
   reconcileTerminalOrderFills,
+  reconcileMixedSell,
+  latchStrategyStop,
+  latchLegacyPositionReducerStop,
 }) {
   return createUserDataEventTransition({
     state,
@@ -152,6 +257,8 @@ function createWorkflowUserDataEventTransition({
     pause,
     resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells,
+    refreshAccountSnapshot,
+    getStrategySellPlan,
     evaluateLatestTransition,
     getReconciledBuyExecutionPrice,
     assertReconciledSellExecution,
@@ -159,42 +266,59 @@ function createWorkflowUserDataEventTransition({
     publishRecoveryCycleNotCompleted,
     isStopping,
     onUnownedExternalOrderObserved,
+    isCurrentProcessClientOrderId,
+    strategyOrderEventAdapters,
+    defaultOrderEventAdapter,
     processExecutionFillTransition,
     reconcileTerminalOrderFills,
+    reconcileMixedSell,
+    latchStrategyStop,
+    latchLegacyPositionReducerStop,
   })
 }
 
 function resolveProviderProvenanceRequirement({
   override,
-  updateTradingAccounting,
+  strategyOrderEventAdapters,
+  defaultOrderEventAdapter,
   broker,
 }) {
+  const adapters = Object.values(strategyOrderEventAdapters ?? {})
+  const adapterRequiresProvenance = adapters.some((adapter) =>
+    adapter?.requiresProviderProvenance === true,
+  )
   return override ??
-    (updateTradingAccounting?.requiresProviderProvenance === true || hasProviderIdentity({ value: broker }))
+    (adapterRequiresProvenance ||
+      defaultOrderEventAdapter?.requiresProviderProvenance === true ||
+      hasProviderIdentity({ value: broker }))
 }
 
 export function makeOrderEventWorkflow(options = {}) {
   const {
     state,
     broker,
+    logger,
     eventPublisher,
-    updateTradingAccounting,
-    recordBuyExecutionFill,
-    recordSellExecutionFill,
+    strategyOrderEventAdapters,
+    defaultOrderEventAdapter,
     pause,
     requireProviderProvenance: requireProviderProvenanceOverride,
+    getStrategySellPlan,
+    reconcileMixedSell,
+    latchStrategyStop,
   } = options
   const requireProviderProvenance = resolveProviderProvenanceRequirement({
     override: requireProviderProvenanceOverride,
-    updateTradingAccounting,
+    strategyOrderEventAdapters,
+    defaultOrderEventAdapter,
     broker,
   })
   const processExecutionFillTransition = createProcessExecutionFillTransition({
     state,
+    logger,
     eventPublisher,
-    updateTradingAccounting,
-    recordBuyExecutionFill,
-    recordSellExecutionFill,
+    strategyOrderEventAdapters,
+    defaultOrderEventAdapter,
     pause,
     requireProviderProvenance,
   })
@@ -203,9 +327,14 @@ export function makeOrderEventWorkflow(options = {}) {
     state,
     pause,
     processExecutionFillTransition,
+    strategyOrderEventAdapters,
+    defaultOrderEventAdapter,
   })
   const processUserDataEventTransition = createWorkflowUserDataEventTransition({
     ...options,
+    getStrategySellPlan,
+    reconcileMixedSell,
+    latchStrategyStop,
     processExecutionFillTransition,
     reconcileTerminalOrderFills,
   })
@@ -375,7 +504,7 @@ async function pauseForInvalidExecutionFill({
   })
 }
 
-async function handleExecutionAccountingFailure({ accounting, order, fill, pause, eventPublisher }) {
+async function handleExecutionAccountingFailure({ accounting, order, fill, ownership, pause, eventPublisher }) {
   const error = accounting?.errors?.[0] ?? new Error("Execution accounting failed")
   publishLifecycleEvent({
     eventPublisher,
@@ -383,6 +512,7 @@ async function handleExecutionAccountingFailure({ accounting, order, fill, pause
     dataResult: mapExecutionAccountingFailedData({
       order,
       fill,
+      ownership,
       error,
     }),
   })
@@ -399,25 +529,10 @@ async function handleExecutionAccountingFailure({ accounting, order, fill, pause
   })
 }
 
-function recordExecutionFillIdentity({ state, order, fill, recordBuyExecutionFill, recordSellExecutionFill }) {
-  const {symbol} = order.market
-  if (fill.side === "BUY") {
-    recordBuyExecutionFill({
-      fill,
-    })
-    state.completedRecoverySellSymbols.delete(symbol)
-    state.completedRecoverySellOrdersBySymbol.delete(symbol)
-  }
-  if (fill.side === "SELL") {
-    recordSellExecutionFill({
-      fill,
-    })
-  }
-}
-
 function publishExecutionFillOutcome({
     accounting,
     fill,
+    ownership,
     eventPublisher,
   }) {
   if (accounting.data?.applied === true) {
@@ -426,6 +541,7 @@ function publishExecutionFillOutcome({
       eventName: HARVESTER_EVENT_NAMES.FILL_APPLIED,
       dataResult: mapFillAppliedData({
         fill,
+        ownership,
       }),
     })
   } else if (accounting.data?.duplicate === true) {
@@ -434,6 +550,7 @@ function publishExecutionFillOutcome({
       eventName: HARVESTER_EVENT_NAMES.EXECUTION_DUPLICATE_FILL,
       dataResult: mapDuplicateFillData({
         fill,
+        ownership,
       }),
     })
   }
@@ -475,35 +592,74 @@ function attachOrderProviderIdentity({
   })
 }
 
+async function applyStrategyExecutionFill({ dependencies, order, fill, ownership } = {}) {
+  const adapter = resolveStrategyOrderEventAdapter({
+    dependencies,
+    ownership,
+  })
+  if (!adapter || typeof adapter.applyExecutionFill !== "function") {
+    return toResult({
+      error: new Error(`Execution fill has no registered strategy order-event adapter for ${ownership?.strategyId ?? "unowned order"}`),
+    })
+  }
+  return adapter.applyExecutionFill({
+    order,
+    fill,
+    ownership,
+  })
+}
+
 async function applyValidatedExecutionFill({ dependencies, order, fill }) {
   const {
     state,
     eventPublisher,
-    updateTradingAccounting,
-    recordBuyExecutionFill,
-    recordSellExecutionFill,
     pause,
   } = dependencies
-  const accounting = await updateTradingAccounting({ fill })
-  if (!accounting?.ok) {
+  const ownership = state.registry?.getOwnership?.({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  if (!ownership?.strategyId) {
+    dependencies.logger?.error?.({
+      message: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
+      code: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
+      stage: "FILL_STRATEGY_OWNERSHIP_RESOLUTION",
+      strategyId: null,
+      strategyOwnershipStatus: "UNRESOLVED",
+      symbol: order.market.symbol,
+      side: order.side,
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId ?? null,
+      tradeId: fill.tradeId,
+    })
+  }
+  const accounting = await applyStrategyExecutionFill({
+    dependencies,
+    order,
+    fill,
+    ownership,
+  })
+  if (accounting?.data?.stagedForTerminalReconciliation === true) {
+    return toResult({
+      data: {
+        stagedForTerminalReconciliation: true,
+      },
+    })
+  }
+  if (accounting?.ok !== true) {
     return handleExecutionAccountingFailure({
       accounting,
       order,
       fill,
+      ownership,
       pause,
       eventPublisher,
     })
   }
-  recordExecutionFillIdentity({
-    state,
-    order,
-    fill,
-    recordBuyExecutionFill,
-    recordSellExecutionFill,
-  })
   publishExecutionFillOutcome({
     accounting,
     fill,
+    ownership,
     eventPublisher,
   })
   return toResult({

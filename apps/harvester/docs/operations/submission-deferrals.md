@@ -18,7 +18,7 @@ Issue #1025 reported that ZROFDUSD repeatedly produced an executable BUY `LIMIT_
 
 The affected runtime was reported as commit `73cab82d0bdbd3998f6d1ed65783e0aaf1f536be`. At that commit, the two affected use-case files match the source versions reviewed for this fix:
 
-- `src/use-cases/conservative-trading-engine.js`, blob `aa1fb96f794c46e5b5899515934ce139dd5ec646`.
+- `src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js`, blob `aa1fb96f794c46e5b5899515934ce139dd5ec646`.
 - `src/use-cases/execute-strategy-decision.js`, blob `7126fdb2f80540f71da8f92d909517d6f5fc4129`.
 
 Source inspection confirms that a failed `canSubmit()` gate was converted into a successful deferred result, without calling `broker.placeOrder()`. The old engine log did not include the deferral flag or cause.
@@ -160,7 +160,7 @@ The regression tests in `apps/harvester/test/use-cases/conservative-trading-engi
 
 Implementation references:
 
-- [Conservative Trading Engine](../../src/use-cases/conservative-trading-engine.js)
+- [Conservative Trading Engine](../../src/shared/bootstrap/create-harvester-trading-engine.js)
 - [Strategy decision execution](../../src/use-cases/execute-strategy-decision.js)
 - [Strategy decision execution tests](../../src/use-cases/execute-strategy-decision.test.js)
 - [Market-data subscriptions](../../src/bootstrap/subscriptions/subscribe-to-market-data.js)
@@ -175,3 +175,31 @@ Implementation references:
 - No Binance TESTNET or LIVE order was placed as part of the investigation or fix.
 
 This verification record describes the PR head above. Re-check the current PR head and CI before treating the fix as merged or deployed.
+
+## Strategy ownership and durable submission outcomes
+
+The gate examples above describe the Conservative decision path. The same fail-closed submission boundary applies to LPR and Aggressive orders, but the owner and recovery lifecycle are strategy-specific. A `RECOVERY_SELL` purpose does not turn an order into a separate Recovery Seller strategy.
+
+| Order producer | Canonical owner | Ownership required at submission |
+| --- | --- | --- |
+| Conservative recovery SELL | `StrategyId.COIN_GRABBER` | Conservative Position identity; no LPR cycle ID |
+| Aggressive GRID SELL | `StrategyId.AGGRESSIVE_GRID` | Aggressive Position identity and originating inventory-lot identity; no LPR cycle ID |
+| LPR recovery SELL | `StrategyId.LEGACY_POSITION_REDUCER` | LPR Position identity, cycle identity, `RECOVERY_SELL` purpose and SELL side |
+
+The composition-root submission-ownership validator dispatches to the validator owned by the canonical strategy. It rejects missing, mismatched or cross-strategy ownership before local PENDING registration, durable submission intent, cycle reservation or broker submission. Historical Recovery Seller identifiers are compatibility inputs only; new decisions and persisted facts use the canonical LPR identity.
+
+### Classify the failure before deciding whether to retry
+
+| Failure class | Meaning | Safe response |
+| --- | --- | --- |
+| Ownership/action validation failure | The action, side, purpose, Position, cycle or inventory-lot owner is invalid. | Deterministic rejection. No broker call and no retry of the same invalid action. Correct the source decision or ownership first. |
+| Durable intent/reservation persistence failure | The process cannot prove that the submission intent or required reservation was durably acknowledged. | Fail closed before broker I/O. Keep admission blocked as required by the strategy's STOP/deferral workflow; restore durable storage and reconcile state before retrying. Do not relabel this as an exchange rejection. |
+| Confirmed exchange rejection | The broker definitively rejected the exact submission, such as a post-only/filter rejection. | Persist rejection/cleanup evidence and release only the exact pending order and reservation. A later eligible evaluation may create a fresh order. |
+| Unknown broker outcome | The request may have reached the broker but no authoritative acknowledgement/rejection was received. | Retain the original client-order identity and reservation, durably latch the strategy STOP, and reconcile broker state. Do not submit a replacement order or new client ID blindly. |
+| Confirmed acknowledgement/fill | The broker identity and order lifecycle are authoritative. | Continue the normal acknowledgement, fill, accounting and terminal reconciliation path under the original strategy owner. |
+
+For LPR, the durable SELL intent must be acknowledged before cycle reservation. An uncertain intent/reservation or unknown broker outcome is not a retry-safe rejection: the original order identity remains reserved until reconciliation proves the outcome. A confirmed exchange-filter rejection is different because the exact rejection and durable cleanup are authoritative.
+
+Every blocked/deferred result must retain a human-readable `REASON: ` explanation. Include the order side and market, the failed predicate, and relevant observed/configured values (for example the price timestamp and freshness bound, volatility ratio and threshold, market-book timestamp, crossing price, strategy owner, or durability acknowledgement). Keep `reasonCode` as a stable machine-readable classifier; do not use it as a substitute for the explanation.
+
+The HSR production-runtime regression cases for these boundaries are `RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001`, `RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001`, `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001`, `RS-007-001`, and `RS-005-016`. The Conservative and Aggressive owner boundaries are additionally exercised by `CON-SELL-002` and the Aggressive submission-ownership scenario. These are verification references, not authorization to submit orders to a live exchange.

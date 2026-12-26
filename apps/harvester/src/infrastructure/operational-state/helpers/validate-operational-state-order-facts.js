@@ -1,4 +1,5 @@
 import { requireNonEmptyString } from "../operational-state-canonical.js"
+import { createOperationalStateIntegrityError } from "../operational-state-integrity-error.js"
 import { MAX_FACT_ID_LENGTH } from "./operational-state-fact-schema.js"
 import {
   isCanonicalDecimalString,
@@ -35,6 +36,44 @@ function factIdForOrderOutcome(...parameters) {
   return `order-submission-outcome:${  clientOrderId  }:${  outcome}`
 }
 
+function validateDurableOrderOwnership({ canonicalData, context, validateStrategySubmissionOwnership } = {}) {
+  const hasOwnership = ["strategyId", "positionId", "cycleId", "inventoryLotId"].some(
+    (field) => canonicalData[field] !== undefined
+  )
+  const ownership = hasOwnership
+    ? {
+        strategyId: canonicalData.strategyId,
+        positionId: canonicalData.positionId,
+        cycleId: canonicalData.cycleId,
+        inventoryLotId: canonicalData.inventoryLotId,
+        purpose: canonicalData.purpose,
+      }
+    : undefined
+  if (typeof validateStrategySubmissionOwnership !== "function") {
+    throw new TypeError("Durable order facts require an injected strategy ownership validator")
+  }
+  try {
+    validateStrategySubmissionOwnership({
+      order: { side: canonicalData.side },
+      purpose: canonicalData.purpose ?? null,
+      ownership,
+    })
+  } catch (error) {
+    throw createOperationalStateIntegrityError({
+      code: "HARVESTER_OPERATIONAL_STATE_ORDER_OWNERSHIP_INVALID",
+      message: `${context} strategy ownership is invalid: ${error.message}`,
+      context: {
+        context,
+        clientOrderId: canonicalData.clientOrderId,
+        marketId: canonicalData.marketId,
+        strategyId: canonicalData.strategyId ?? null,
+        purpose: canonicalData.purpose ?? null,
+      },
+      cause: error,
+    })
+  }
+}
+
 function validateOrderSubmissionIntentFields({ canonicalData }) {
   const allowedFields = new Set([
     "clientOrderId",
@@ -51,6 +90,10 @@ function validateOrderSubmissionIntentFields({ canonicalData }) {
     "price",
     "quantity",
     "purpose",
+    "strategyId",
+    "positionId",
+    "cycleId",
+    "inventoryLotId",
   ])
   if (Object.keys(canonicalData).some((key) => !allowedFields.has(key))) {
     throw new TypeError("Order-submission intent fact contains unsupported fields")
@@ -88,6 +131,7 @@ function validateOrderSubmissionIntentSemantics({
     canonicalData,
     factId,
     clientOrderId,
+    validateStrategySubmissionOwnership,
   }) {
   if (factIdForOrderIntent(clientOrderId) !== factId) {
     throw new TypeError("Order-submission intent factId must match its stable clientOrderId identity")
@@ -108,12 +152,14 @@ function validateOrderSubmissionIntentSemantics({
   if (!isPositiveDecimalString(canonicalData.price) || !isPositiveDecimalString(canonicalData.quantity)) {
     throw new TypeError("Order-submission intent price and quantity must be positive exact decimal strings")
   }
-  if (canonicalData.purpose !== null && canonicalData.purpose !== "RECOVERY_SELL") {
-    throw new TypeError("Order-submission intent purpose must be null or RECOVERY_SELL")
-  }
+  validateDurableOrderOwnership({
+    canonicalData,
+    context: "Order-submission intent",
+    validateStrategySubmissionOwnership,
+  })
 }
 
-export function validateOrderSubmissionIntentFact({ factType, canonicalData, factId }) {
+export function validateOrderSubmissionIntentFact({ factType, canonicalData, factId, validateStrategySubmissionOwnership }) {
   if (factType !== "ORDER_SUBMISSION_INTENT") {
     return
   }
@@ -122,6 +168,7 @@ export function validateOrderSubmissionIntentFact({ factType, canonicalData, fac
     canonicalData,
     factId,
     clientOrderId,
+    validateStrategySubmissionOwnership,
   })
 }
 
@@ -154,10 +201,12 @@ function validateOrderSubmissionOutcomeAmounts({ canonicalData }) {
   }
 }
 
-function validateOrderSubmissionOutcomeState({ canonicalData }) {
-  if (canonicalData.purpose !== null && canonicalData.purpose !== "RECOVERY_SELL") {
-    throw new TypeError("Order-submission outcome purpose must be null or RECOVERY_SELL")
-  }
+function validateOrderSubmissionOutcomeState({ canonicalData, validateStrategySubmissionOwnership }) {
+  validateDurableOrderOwnership({
+    canonicalData,
+    context: "Order-submission outcome",
+    validateStrategySubmissionOwnership,
+  })
   if (!["ACKNOWLEDGED", "REJECTED", "REJECTED_OR_UNKNOWN", "UNKNOWN"].includes(canonicalData.outcome)) {
     throw new TypeError("Order-submission outcome classification is unsupported")
   }
@@ -199,6 +248,10 @@ function validateOrderSubmissionOutcomeFields({ canonicalData }) {
     "quantity",
     "executedQuantity",
     "purpose",
+    "strategyId",
+    "positionId",
+    "cycleId",
+    "inventoryLotId",
     "outcome",
     "brokerOrderId",
     "status",
@@ -235,7 +288,7 @@ function validateOrderSubmissionOutcomeFields({ canonicalData }) {
   return clientOrderId
 }
 
-export function validateOrderSubmissionOutcomeFact({ factType, canonicalData, factId }) {
+export function validateOrderSubmissionOutcomeFact({ factType, canonicalData, factId, validateStrategySubmissionOwnership }) {
   if (factType !== "ORDER_SUBMISSION_OUTCOME") {
     return
   }
@@ -246,7 +299,10 @@ export function validateOrderSubmissionOutcomeFact({ factType, canonicalData, fa
     clientOrderId,
   })
   validateOrderSubmissionOutcomeAmounts({ canonicalData })
-  validateOrderSubmissionOutcomeState({ canonicalData })
+  validateOrderSubmissionOutcomeState({
+    canonicalData,
+    validateStrategySubmissionOwnership,
+  })
 }
 
 function validateCancellationIdentity({ canonicalData, factId, reason, expectedFactId, outcome }) {

@@ -1,5 +1,9 @@
 # @coinzilla/notifiers
 
+## CLI smoke test
+
+The operator-invoked Telegram smoke command is `pnpm --filter @coinzilla/notifiers test:telegram-smoke`. Run it only when intentionally verifying a configured bot/chat; it sends one real Telegram message. Use `pnpm --filter @coinzilla/notifiers test:telegram-smoke -- --version` to print source identity without Telegram credentials or network delivery. See the repository [CLI source identity rollout inventory](../../docs/engineering/CLI_SOURCE_IDENTITY.md).
+
 Dependency-free notification adapters for Coinzilla. Telegram is the first supported transport and uses Node.js built-in fetch(). No Telegram SDK, queue package, Redis, or other runtime dependency is required.
 
 ## Package structure
@@ -16,11 +20,11 @@ Transport-specific implementation belongs under src/<transport>/. Keep the root 
           notifier.test.js
           event-subscriber.test.js
           helpers/
-            run-validation.js
-            run-validation.test.js
-            run-response-validation.js
-            get-safe-error-msg.js
-            get-safe-error-msg.test.js
+            validate-telegram-inputs.js
+            validate-telegram-inputs.test.js
+            validate-telegram-api-response.js
+            sanitize-error-message.js
+            sanitize-error-message.test.js
         email/    (future; create when implemented)
         discord/  (future; create when implemented)
 

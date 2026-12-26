@@ -1,0 +1,337 @@
+<section class="runner">
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <header class="runner-heading">
+    <div>
+      <h1>Scenario Runner</h1>
+      <p>Review canonical strategy scenarios and execution evidence.</p>
+    </div>
+    <span class="runner-mode">READ ONLY · SIMULATION EVIDENCE</span>
+  </header>
+  <div class="controls">
+    <label class="strategy-control">Strategy
+      <select [value]="selectedStrategyKey()" [disabled]="loading()" (change)="selectStrategy($any($event.target).value)">
+        @for (strategy of strategies(); track strategy.key) {
+          <option [value]="strategy.key">{{ strategy.name }}</option>
+        }
+      </select>
+    </label>
+    <label class="scenario-control">Scenario
+      <select [value]="catalogKey()" [disabled]="!selectedStrategyKey() || loading() || graphStepRunning() || graphCancelRequested()" (change)="selectScenario($any($event.target).value)">
+        <option value="">Select a scenario</option>
+        @for (item of filteredCatalog(); track item.catalogKey) {
+          <option [value]="item.catalogKey">{{ scenarioOptionLabel(item) }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (selectedScenario; as scenario) {
+    <header class="scenario-heading">
+      <div class="scenario-heading-copy">
+        <h2>{{ scenarioOptionLabel(scenario) }}</h2>
+        <p>{{ scenario.description ?? 'Canonical scenario published by Harvester.' }}</p>
+      </div>
+      <div class="scenario-status-list">
+        <span class="scenario-status">ID: {{ scenario.id }}</span>
+        <span class="scenario-status">{{ scenario.status }}</span>
+        <span class="scenario-status" [class.scenario-status-ready]="scenario.executionStatus === 'EXECUTABLE'">{{ scenario.executionStatus }}</span>
+      </div>
+      @if (nextScenarios.length) {
+        <div class="next-scenario-links" aria-label="Next scenario branches">
+          @for (next of nextScenarios; track next.catalogKey) {
+            <button type="button" class="next-scenario-button" aria-label="Open next scenario: {{ next.name }}" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (click)="openNextScenario(next.catalogKey)">
+              Next: {{ scenarioOptionLabel(next) }} →
+            </button>
+          }
+        </div>
+      }
+    </header>
+    <section class="scenario-overview-grid">
+      <div class="scenario-contract-column">
+    @if (scenario.given !== undefined) {
+      <section class="scenario-review-step" aria-label="Given initial state">
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Starting Situation" title="Copy Starting Situation" (click)="copyJson(scenario.given, 'Starting Situation')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Given</span></h3>
+        <div class="scenario-summary-grid">
+          @if (getScenarioField(scenario.given, 'businessSituation'); as situation) {
+            <article class="scenario-summary-card">
+              <h4 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Business Situation" title="Copy Business Situation" (click)="copyJson(situation, 'Business Situation')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Business Situation</span></h4>
+              <p>{{ situation }}</p>
+            </article>
+          }
+          @if (getScenarioField(scenario.given, 'configuration'); as configuration) {
+            <article class="scenario-summary-card">
+              <h4 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Pair Configuration" title="Copy Pair Configuration" (click)="copyJson(configuration, 'Pair Configuration')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Pair Configuration</span></h4>
+              <pre>{{ configuration | json }}</pre>
+            </article>
+          }
+          @if (getScenarioField(scenario.given, 'initialState'); as initialState) {
+            <article class="scenario-summary-card">
+              <h4 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Initial Account State" title="Copy Initial Account State" (click)="copyJson(initialState, 'Initial Account State')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Initial Account State</span></h4>
+              <pre>{{ initialState | json }}</pre>
+            </article>
+          }
+        </div>
+        <details class="scenario-contract-details">
+          <summary>Inspect complete Given data</summary>
+          <pre class="scenario-contract-json">{{ scenario.given | json }}</pre>
+        </details>
+      </section>
+    }
+    @if (scenario.when !== undefined) {
+      <section class="scenario-review-step" aria-label="When business steps">
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy What Happens" title="Copy What Happens" (click)="copyJson(scenario.when, 'What Happens')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>When</span></h3>
+        <ol class="scenario-event-list">
+          @for (step of getScenarioSteps(scenario.when); track $index) {
+            <li>
+              <strong>{{ getScenarioField(step, 'type') ?? 'Scenario action' }}</strong>
+              <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Event" title="Copy Event" (click)="copyJson(step, 'Event')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ step | json }}</pre></div>
+            </li>
+          }
+        </ol>
+      </section>
+    }
+    @if (scenario.then !== undefined) {
+      <section class="scenario-review-step" aria-label="Then expected outcome">
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Expected Result" title="Copy Expected Result" (click)="copyJson(scenario.then, 'Expected Result')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Then</span></h3>
+        <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Expected Result" title="Copy Expected Result" (click)="copyJson(scenario.then, 'Expected Result')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ scenario.then | json }}</pre></div>
+      </section>
+    }
+    @if (scenario.mustNot !== undefined) {
+      <section class="scenario-review-step" aria-label="Forbidden outcomes">
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Must not" title="Copy Must not" (click)="copyJson(scenario.mustNot, 'Must not')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Must not</span></h3>
+        <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Must not" title="Copy Must not" (click)="copyJson(scenario.mustNot, 'Must not')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ scenario.mustNot | json }}</pre></div>
+      </section>
+    }
+    @if (scenario.readinessReasons?.length) {
+      <section class="guide-limitations">
+        <h3>Execution readiness</h3>
+        <ul>
+          @for (reason of scenario.readinessReasons ?? []; track reason) {
+            <li>{{ reason }}</li>
+          }
+        </ul>
+      </section>
+    }
+    <details class="scenario-contract-details">
+      <summary>Inspect scenario DTO</summary>
+      <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Scenario DTO" title="Copy Scenario DTO" (click)="copyJson(scenario, 'Scenario DTO')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre class="scenario-contract-json">{{ scenario | json }}</pre></div>
+    </details>
+    @if (scenario.inputSchema) {
+      <details class="scenario-contract-details">
+        <summary>Inspect input schema</summary>
+        <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Input schema" title="Copy Input schema" (click)="copyJson(scenario.inputSchema, 'Input schema')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre class="scenario-contract-json">{{ scenario.inputSchema | json }}</pre></div>
+      </details>
+    }
+      </div>
+      <div class="scenario-graph-column">
+    @if (displayGraph; as graph) {
+      <section class="graph-workspace" aria-label="Read-only canonical scenario graph">
+        <header>
+          <h3>Scenario graph</h3>
+          <p>Read-only view of the canonical graph published by Harvester. The graph and its business steps cannot be edited from DSR.</p>
+        </header>
+        @if (graphLayout(); as layout) {
+          <div class="graph-viewport" tabindex="0" role="region" aria-label="Scrollable scenario graph diagram">
+            <svg
+              class="graph-canvas"
+              [attr.viewBox]="'0 0 ' + layout.width + ' ' + layout.height"
+              [attr.width]="layout.width"
+              [attr.height]="layout.height"
+              role="img"
+              [attr.aria-label]="'Scenario graph with ' + layout.nodes.length + ' nodes and ' + layout.transitions.length + ' transitions'"
+            >
+              <title>Canonical scenario graph</title>
+              <defs>
+                <marker id="dsr-graph-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto">
+                  <path d="M 0 0 L 8 4 L 0 8 z"></path>
+                </marker>
+              </defs>
+              @for (edge of layout.transitions; track edge.transition.id) {
+                <path class="graph-edge" [class.completed]="edge.status === 'COMPLETED'" [class.available]="edge.status === 'AVAILABLE'" [class.unavailable]="edge.status === 'UNAVAILABLE'" [attr.d]="edge.path" marker-end="url(#dsr-graph-arrow)" />
+                <text class="graph-edge-label" [attr.x]="edge.labelX" [attr.y]="edge.labelY">{{ edge.transition.eventType }}</text>
+                <text class="graph-edge-id" [attr.x]="edge.labelX" [attr.y]="edge.labelY + 14">{{ edge.transition.id }}</text>
+              }
+              @for (item of layout.nodes; track item.node.id) {
+                <g class="graph-node-visual" [class.current]="item.current">
+                  <title>{{ item.node.label ?? item.node.id }} · {{ item.node.kind }}</title>
+                  <rect [attr.x]="item.x" [attr.y]="item.y" [attr.width]="item.width" [attr.height]="item.height" rx="10" />
+                  <text class="graph-node-kind" [attr.x]="item.x + 12" [attr.y]="item.y + 25">{{ item.node.kind }}</text>
+                  <text class="graph-node-label" [attr.x]="item.x + 12" [attr.y]="item.y + 49">{{ item.node.label ?? item.node.id }}</text>
+                  @if (item.current) {
+                    <text class="graph-node-current" [attr.x]="item.x + 12" [attr.y]="item.y + 66">START</text>
+                  }
+                </g>
+              }
+            </svg>
+          </div>
+          <div class="graph-legend" aria-label="Graph state legend">
+            <span><i class="legend-current"></i>Start node</span>
+            <span><i class="legend-completed"></i>Completed transition</span>
+            <span><i class="legend-available"></i>Available transition</span>
+            <span><i class="legend-unavailable"></i>Other transition</span>
+          </div>
+        }
+        <details class="graph-details">
+          <summary>Inspect graph nodes and transitions</summary>
+          <div class="graph-nodes" aria-label="Graph nodes">
+            @for (node of graph.nodes; track node.id) {
+              <article class="graph-node">
+                <span>{{ node.kind }}</span>
+                <strong>{{ node.label ?? node.id }}</strong>
+                <small>{{ node.id }}</small>
+              </article>
+            }
+          </div>
+          <div class="graph-transitions" aria-label="Graph transitions">
+            @for (transition of graph.transitions; track transition.id) {
+              <div class="graph-transition">
+                <code>{{ transition.from }}</code>
+                <span aria-hidden="true">→</span>
+                <code>{{ transition.to }}</code>
+                <small>{{ transition.eventType }} · {{ transition.id }}{{ transition.guard === undefined ? '' : ' · guarded' }}</small>
+              </div>
+            }
+          </div>
+        </details>
+      </section>
+    } @else {
+      <p class="empty-evidence">No canonical graph is published for this scenario.</p>
+    }
+      </div>
+    </section>
+
+  } @else {
+    <p class="empty-evidence">No scenarios are currently published by the backend catalogue.</p>
+  }
+
+  @if (history().length) {
+    <section class="history">
+      <h2>Recent runs</h2>
+      @for (item of history(); track item.runId) {
+        <button type="button" (click)="selectHistory(item.runId)">
+          <span>{{ item.scenarioId }}</span>
+          <strong>{{ item.status }}</strong>
+          <small>Scenario ID: {{ item.scenarioId }} · Run: {{ item.runId }}</small>
+        </button>
+      }
+    </section>
+  }
+
+  @if (run(); as currentRun) {
+    <section class="run-summary">
+      <h2 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Run details" title="Copy Run details" (click)="copyJson(currentRun, 'Run details')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Run {{ currentRun.runId }}</span></h2>
+      <p>Execution status: <strong>{{ currentRun.status }}</strong></p>
+      <p>Scenario ID: <code>{{ currentRun.scenarioId }}</code></p>
+      <p>Source revision: <code>{{ currentRun.sourceRevision ?? 'unknown' }}</code></p>
+      @if (currentRun.replayOfRunId) {
+        <p>Replay of: <code>{{ currentRun.replayOfRunId }}</code></p>
+      }
+      @if (currentRun.diagnostics.length) {
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Diagnostics" title="Copy Diagnostics" (click)="copyJson(currentRun.diagnostics, 'Diagnostics')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Diagnostics</span></h3>
+        <pre>{{ currentRun.diagnostics | json }}</pre>
+      }
+    </section>
+  }
+
+  @if (presentation(); as view) {
+    <section class="run-story" aria-label="Scenario run evidence">
+      <header class="story-heading">
+        <h2 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Run evidence" title="Copy Run evidence" (click)="copyJson(view.rawPayload, 'Run evidence')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Run evidence</span></h2>
+        <p>Run: <code>{{ view.identity.runId ?? 'Unavailable' }}</code></p>
+        <p>Scenario: <code>{{ view.identity.scenarioId ?? 'Unavailable' }}</code></p>
+        @if (view.identity.executionMode) {
+          <p>Execution mode: <strong>{{ view.identity.executionMode }}</strong></p>
+        }
+      </header>
+
+      @if (view.assertionSummary; as summary) {
+        <section class="outcome-grid" aria-label="Assertion summary">
+          <article class="outcome-card">
+            <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Assertions" title="Copy Assertions" (click)="copyJson(view.assertions, 'Assertions')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Assertions</span></h3>
+            <strong>{{ summary.passed }} / {{ summary.total }} passed</strong>
+            <small>{{ summary.failed }} failed · {{ summary.total - summary.passed - summary.failed }} unknown</small>
+          </article>
+        </section>
+      }
+
+      @if (view.assertions.length) {
+        <section class="assertion-evidence">
+          <h3>Assertions</h3>
+          @for (assertion of view.assertions; track assertion.key) {
+            <article class="assertion-card">
+              <div class="assertion-heading">
+                <strong>{{ assertion.label ?? 'Assertion ' + (assertion.sourceIndex + 1) }}</strong>
+                <span>{{ assertion.passed === true ? 'PASSED' : assertion.passed === false ? 'FAILED' : 'RESULT UNKNOWN' }}</span>
+              </div>
+              @if (assertion.expected !== undefined) {
+                <p>Expected: <code>{{ assertion.expected | json }}</code> <button type="button" class="copy-icon-button" aria-label="Copy expected assertion" title="Copy expected assertion" (click)="copyJson(assertion.expected, 'Expected assertion')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button></p>
+              }
+              @if (assertion.actual !== undefined) {
+                <p>Actual: <code>{{ assertion.actual | json }}</code> <button type="button" class="copy-icon-button" aria-label="Copy actual assertion" title="Copy actual assertion" (click)="copyJson(assertion.actual, 'Actual assertion')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button></p>
+              }
+              <details>
+                <summary>Original assertion DTO</summary>
+                <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Original assertion DTO" title="Copy Original assertion DTO" (click)="copyJson(assertion.sourceEvidence, 'Original assertion DTO')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ assertion.sourceEvidence | json }}</pre></div>
+              </details>
+            </article>
+          }
+        </section>
+      }
+
+      <section class="timeline-section">
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Trace" title="Copy Trace" (click)="copyJson(view.steps, 'Trace')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Trace</span></h3>
+        @if (view.steps.length) {
+          <ol class="timeline-list" aria-label="Ordered backend trace">
+            @for (step of view.steps; track step.key) {
+              <li>
+                <button type="button" class="timeline-step" [class.selected]="selectedStepId() === step.key" [attr.aria-pressed]="selectedStepId() === step.key" (click)="selectStep(step.key)">
+                  <span class="step-kind">{{ step.kind ?? 'Unspecified type' }}</span>
+                  <strong>{{ step.label ?? 'No label supplied' }}</strong>
+                  <small>Trace item {{ step.sourceIndex + 1 }} · {{ step.id ?? 'ID unavailable' }}{{ step.timestamp ? ' · ' + step.timestamp : '' }}</small>
+                </button>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="empty-evidence">The backend did not supply trace steps.</p>
+        }
+        @if (selectedStep; as step) {
+          <section class="step-inspector" aria-live="polite">
+            <div class="inspector-heading">
+              <div>
+                <h4 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Trace item" title="Copy Trace item" (click)="copyJson(step.sourceEvidence, 'Trace item')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>{{ step.label ?? 'Selected trace item' }}</span></h4>
+                <small>{{ step.kind ?? 'Unspecified type' }} · {{ step.id ?? 'ID unavailable' }}</small>
+              </div>
+              <button type="button" (click)="copySelectedStepEvidence()">Copy trace item</button>
+            </div>
+            <pre>{{ selectedStepJson }}</pre>
+          </section>
+        }
+      </section>
+
+      <section class="technical-inspection">
+        <details>
+          <summary>Technical inspection · complete original DTO</summary>
+          <p>The projection above is generic. The original payload remains available with unknown fields, explicit nulls and false values intact.</p>
+          <details>
+            <summary>Structured JSON tree</summary>
+            <app-json-tree label="Original run payload" [value]="view.rawPayload" />
+          </details>
+          <label>Search JSON fields and values
+            <input type="search" [value]="rawSearch()" (input)="rawSearch.set($any($event.target).value)" placeholder="Search field names or values" />
+          </label>
+          @if (rawSearchMatches !== null) {
+            <p role="status">{{ rawSearchMatches }} matching occurrences in the source JSON</p>
+          }
+          <div class="actions">
+            <button type="button" (click)="copyOriginalJson()">Copy original JSON</button>
+            <button type="button" (click)="downloadOriginalJson()">Download original JSON</button>
+          </div>
+          <textarea class="raw-json" readonly [value]="rawJson" rows="22" aria-label="Complete original JSON payload"></textarea>
+        </details>
+      </section>
+    </section>
+  }
+</section>

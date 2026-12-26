@@ -1,49 +1,16 @@
+import { isDirectExecution } from "./cli-identity.js";
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { maskJavaScriptNonCode } from './javascript-lexer.js';
+import { findMarkdownDocuments, ignoredRepositoryDirectories } from './lib/markdown/find-markdown-documents.js';
+import { removeCodeExamples } from './lib/markdown/remove-code-examples.js';
+import { removeHtmlComments } from './lib/markdown/html-comments.js';
+
+export { findMarkdownDocuments, removeCodeExamples, removeHtmlComments };
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const domainAreas = ['apps', 'packages'];
-
-const ignoredMarkdownDirectories = new Set([
-  '.git', 'node_modules', '.pnpm-store', '.cache', '.turbo', '.next',
-  'coverage', 'dist', 'build', 'vendor', 'tmp',
-]);
-
-/**
- * Discover all repository Markdown/MDX files, excluding generated/vendor trees.
- *
- * @param {string} root Repository root.
- * @returns {{ path: string, content: string }[]} Sorted Markdown documents.
- */
-export function findMarkdownDocuments(root) {
-  const documents = [];
-
-  function visit(...args) {
-    const [directory, relativeDirectory] = args;
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        if (ignoredMarkdownDirectories.has(entry.name)) {continue;}
-        visit(
-          join(directory, entry.name),
-          relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name,
-        );
-        continue;
-      }
-
-      if (!entry.isFile() || !/\.mdx?$/i.test(entry.name)) {continue;}
-      const path = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
-      documents.push({ path,
-content: readFileSync(join(directory, entry.name), 'utf8') });
-    }
-  }
-
-  visit(root, '');
-  return documents.sort((...args) => {
-    const [left, right] = args;
-    return left.path.localeCompare(right.path);
-  });
-}
 
 /**
  * Ensure canonical documentation entry points remain present.
@@ -64,29 +31,79 @@ export function findMissingRequiredDocuments(...args) {
  * @param {string} content
  * @returns {string}
  */
-export function removeCodeExamples(content) {
-  const output = [];
-  let activeFence = null;
-
-  for (const line of content.split(/\r?\n/)) {
-    const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
-    if (activeFence) {
-      if (fence && fence[1][0] === activeFence.character && fence[1].length >= activeFence.length &&
-          /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(line)) {
-        activeFence = null;
-      }
-      continue;
-    }
-    if (fence) {
-      activeFence = { character: fence[1][0],
-length: fence[1].length };
-      continue;
-    }
-    output.push(line);
-  }
-
-  return output.join('\n').replace(/(`+)[\s\S]*?\1/g, '');
+/**
+ * Decode the HTML character references used by Markdown heading text.
+ * @param {string} value
+ * @returns {string}
+ */
+function decodeNumericHeadingEntity(entity) {
+  const numeric = entity[0] === '#' ? entity.slice(1) : '';
+  const hexadecimal = numeric[0]?.toLowerCase() === 'x';
+  const digits = hexadecimal ? numeric.slice(1) : numeric;
+  const validDigits = digits && (hexadecimal ? /^[0-9a-f]+$/i : /^[0-9]+$/).test(digits);
+  if (!validDigits) { return null; }
+  const codePoint = Number.parseInt(digits, hexadecimal ? 16 : 10);
+  if (!Number.isInteger(codePoint) || codePoint < 0 || codePoint > 0x10ffff ||
+      (codePoint >= 0xd800 && codePoint <= 0xdfff)) { return null; }
+  return String.fromCodePoint(codePoint);
 }
+
+function decodeHeadingEntities(value) {
+  const named = new Map([
+    ['amp', '&'], ['lt', '<'], ['gt', '>'], ['quot', '"'],
+    ['apos', "'"], ['nbsp', ' '], ['#39', "'"],
+  ]);
+  let output = '';
+  for (let index = 0; index < value.length; index += 1) {
+    if (value[index] !== '&') { output += value[index]; continue; }
+    const terminator = value.indexOf(';', index + 1);
+    if (terminator === -1) { output += '&'; continue; }
+    const entity = value.slice(index + 1, terminator);
+    const normalized = entity.toLowerCase();
+    const decoded = named.get(normalized) ?? decodeNumericHeadingEntity(entity);
+    if (decoded === null || decoded === undefined) {
+      output += '&';
+      continue;
+    }
+    output += decoded;
+    index = terminator;
+  }
+  return output;
+}
+
+/**
+ * Remove HTML tags from a heading while retaining text between tag delimiters.
+ * @param {string} value
+ * @returns {string}
+ */
+function removeHeadingHtmlTags(value) {
+  let output = '';
+  let insideTag = false;
+  for (const character of value) {
+    if (character === '<') { insideTag = true; continue; }
+    if (character === '>' && insideTag) { insideTag = false; continue; }
+    if (!insideTag) { output += character; }
+  }
+  return output;
+}
+
+/**
+ * Unescape Markdown punctuation without a broad replacement expression.
+ * @param {string} value
+ * @returns {string}
+ */
+function unescapeMarkdownPunctuation(value) {
+  const escapable = new Set('#.+!?()[]{}\\');
+  let output = '';
+  for (let index = 0; index < value.length; index += 1) {
+    if (value[index] === '\\' && index + 1 < value.length && escapable.has(value[index + 1])) {
+      index += 1;
+    }
+    output += value[index];
+  }
+  return output;
+}
+
 /**
  * Extract destinations from Markdown inline links and reference definitions.
  * Code examples and HTML comments are excluded.
@@ -94,7 +111,7 @@ length: fence[1].length };
  * @returns {string[]} Link destinations in source order.
  */
 function extractMarkdownLinkDestinations(content) {
-  const source = removeCodeExamples(content).replace(/<!--[\s\S]*?-->/g, '');
+  const source = removeHtmlComments(removeCodeExamples(content));
   const destinations = [];
   const inlineLinks = /!?\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))/g;
   const referenceDefinitions = /^[ \t]{0,3}\[(?!\^)[^\]]+\]:[ \t]*(?:<([^>]+)>|([^\s]+))/gm;
@@ -206,40 +223,34 @@ export function findMissingLocalLinks(...args) {
  * @returns {Set<string>} Anchor identifiers present in the document.
  */
 function addMarkdownHeadingAnchor({ rawHeading, anchors, inlineCodePattern }) {
-  if (/[{}]/.test(rawHeading)) {return}
+  if (/[{}]/.test(rawHeading)) { return; }
 
-  const plainText = rawHeading
-    .replace(/<!--.*?-->/g, '')
+  const normalizedHeading = rawHeading
     .replace(/<((?:https?:\/\/|mailto:)[^>]+)>/gi, '$1')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1')
     .replace(inlineCodePattern, '$1')
-    .replace(/<[^>]*>/g, '')
-    .replace(/\\([#.+!?()[\]{}])/g, '$1')
     .replace(/[*~]/g, '')
-    .replace(/(^|\s)_([^_]+)_($|\s)/g, '$1$2$3')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&nbsp;/gi, ' ')
+    .replace(/(^|\s)_([^_]+)_($|\s)/g, '$1$2$3');
+  const plainText = decodeHeadingEntities(
+    unescapeMarkdownPunctuation(removeHeadingHtmlTags(normalizedHeading)),
+  );
 
   const baseSlug = plainText
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}\-_ ]/gu, '')
     .trim()
-    .replace(/ /g, '-')
-  if (!baseSlug) {return}
+    .replace(/ /g, '-');
+  if (!baseSlug) { return; }
 
-  let slug = baseSlug
-  let suffix = 0
+  let slug = baseSlug;
+  let suffix = 0;
   while (anchors.has(slug)) {
-    suffix += 1
-    slug = `${baseSlug}-${suffix}`
+    suffix += 1;
+    slug = `${baseSlug}-${suffix}`;
   }
-  anchors.add(slug)
+  anchors.add(slug);
 }
 
 function prepareMarkdownHeadingLine({ line, index, state, fencePattern }) {
@@ -269,7 +280,7 @@ function prepareMarkdownHeadingLine({ line, index, state, fencePattern }) {
       skip: true,
     }
     }
-    normalizedLine = line.replace(/<!--.*?-->/g, '')
+    normalizedLine = removeHtmlComments(line)
   }
 
   const fenceMatch = normalizedLine.match(fencePattern)
@@ -365,6 +376,42 @@ function collectMarkdownHeadingAnchors(content) {
  * @param {{ path: string, content: string }[]} documents Documents to inspect.
  * @returns {string[]} Human-readable heading-anchor errors.
  */
+function findMissingAnchorForTarget({ root, document, target, documentsByAbsolutePath, anchorCache }) {
+  if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) { return null; }
+  const hashIndex = target.indexOf('#');
+  if (hashIndex < 0) { return null; }
+  const rawFragment = target.slice(hashIndex + 1);
+  if (!rawFragment || rawFragment.startsWith(':~:text=')) { return null; }
+
+  const pathAndQuery = target.slice(0, hashIndex);
+  const [rawPath] = pathAndQuery.split('?', 1);
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(rawPath);
+  } catch {
+    return `${document.path} has malformed URL-encoded local link path "${rawPath}"`;
+  }
+  const absoluteTarget = decodedPath
+    ? resolve(root, dirname(document.path), decodedPath)
+    : resolve(root, document.path);
+  if (!existsSync(absoluteTarget) || !/\.mdx?$/i.test(absoluteTarget)) { return null; }
+  const targetDocument = documentsByAbsolutePath.get(absoluteTarget);
+  if (!targetDocument) { return null; }
+
+  let fragment;
+  try {
+    fragment = decodeURIComponent(rawFragment);
+  } catch {
+    return `${document.path} has malformed URL-encoded heading fragment "#${rawFragment}"`;
+  }
+  if (!anchorCache.has(absoluteTarget)) {
+    anchorCache.set(absoluteTarget, collectMarkdownHeadingAnchors(targetDocument.content));
+  }
+  return anchorCache.get(absoluteTarget).has(fragment)
+    ? null
+    : `${document.path} links to missing heading anchor "#${fragment}" in ${targetDocument.path}`;
+}
+
 export function findMissingLocalAnchors(...args) {
   const [root, documents] = args;
   const gaps = [];
@@ -375,47 +422,16 @@ export function findMissingLocalAnchors(...args) {
 
   for (const document of documents) {
     for (const target of extractMarkdownLinkDestinations(document.content)) {
-      if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) {continue;}
-
-      const hashIndex = target.indexOf('#');
-      if (hashIndex < 0) {continue;}
-      const rawFragment = target.slice(hashIndex + 1);
-      if (!rawFragment || rawFragment.startsWith(':~:text=')) {continue;}
-
-      const pathAndQuery = target.slice(0, hashIndex);
-      const [rawPath] = pathAndQuery.split('?', 1);
-      let decodedPath;
-      try {
-        decodedPath = decodeURIComponent(rawPath);
-      } catch {
-        gaps.push(`${document.path  } has malformed URL-encoded local link path "${  rawPath  }"`);
-        continue;
-      }
-      const absoluteTarget = decodedPath
-        ? resolve(root, dirname(document.path), decodedPath)
-        : resolve(root, document.path);
-
-      if (!existsSync(absoluteTarget) || !/\.mdx?$/i.test(absoluteTarget)) {continue;}
-      const targetDocument = documentsByAbsolutePath.get(absoluteTarget);
-      if (!targetDocument) {continue;}
-
-      let fragment;
-      try {
-        fragment = decodeURIComponent(rawFragment);
-      } catch {
-        gaps.push(`${document.path  } has malformed URL-encoded heading fragment "#${  rawFragment  }"`);
-        continue;
-      }
-
-      if (!anchorCache.has(absoluteTarget)) {
-        anchorCache.set(absoluteTarget, collectMarkdownHeadingAnchors(targetDocument.content));
-      }
-      if (!anchorCache.get(absoluteTarget).has(fragment)) {
-        gaps.push(`${document.path  } links to missing heading anchor "#${  fragment  }" in ${  targetDocument.path}`);
-      }
+      const gap = findMissingAnchorForTarget({
+        root,
+        document,
+        target,
+        documentsByAbsolutePath,
+        anchorCache,
+      });
+      if (gap) { gaps.push(gap); }
     }
   }
-
   return gaps.sort();
 }
 
@@ -481,7 +497,7 @@ export function findMissingRoadmaps(...args) {
 
 
 const ignoredJavaScriptDirectories = new Set([
-  ...ignoredMarkdownDirectories,
+  ...ignoredRepositoryDirectories,
   'test', 'tests', 'test-helpers',
 ]);
 
@@ -495,296 +511,6 @@ const approvedConsoleFiles = new Set([
   'apps/harvester/scripts/run-targeted-tests.js',
   'apps/harvester/scripts/sell-testnet-zro.js',
 ]);
-
-/**
- * Mask JavaScript comments, strings, template text, and regular-expression
- * literals while preserving code in template interpolations and line numbers.
- *
- * @param {string} source
- * @returns {string}
- */
-const REGEX_PREFIX_TOKENS = new Set([
-  '=', '(', '[', '{', ',', ':', ';', '!', '?', '&&', '||', '??',
-  'return', 'throw', 'case', '=>',
-])
-const TWO_CHARACTER_TOKENS = new Set(['=>', '&&', '||', '??'])
-
-function blankJavaScriptSource({ output, start, end }) {
-  for (let index = start; index < end; index += 1) {
-    if (output[index] !== '\n' && output[index] !== '\r') {output[index] = ' '}
-  }
-}
-
-function skipQuotedJavaScript({ source, output, startIndex, quote }) {
-  let index = startIndex + 1
-  while (index < source.length) {
-    if (source[index] === '\\') {
-      index += 2
-      continue
-    }
-    if (source[index] === quote) {
-      index += 1
-      break
-    }
-    index += 1
-  }
-  blankJavaScriptSource({
-    output,
-    start: startIndex,
-    end: index,
-  })
-  return index
-}
-
-function skipRegexJavaScript({ source, output, startIndex }) {
-  let index = startIndex + 1
-  let inCharacterClass = false
-  while (index < source.length) {
-    if (source[index] === '\\') {
-      index += 2
-      continue
-    }
-    if (source[index] === '[') {inCharacterClass = true}
-    else if (source[index] === ']') {inCharacterClass = false}
-    else if (source[index] === '/' && !inCharacterClass) {
-      index += 1
-      while (/[a-z]/i.test(source[index] ?? '')) {index += 1}
-      break
-    } else if (source[index] === '\n') {
-      break
-    }
-    index += 1
-  }
-  blankJavaScriptSource({
-    output,
-    start: startIndex,
-    end: index,
-  })
-  return index
-}
-
-function skipLineComment({ source, output, startIndex }) {
-  let index = startIndex
-  while (index < source.length && source[index] !== '\n') {index += 1}
-  blankJavaScriptSource({
-    output,
-    start: startIndex,
-    end: index,
-  })
-  return index
-}
-
-function skipBlockComment({ source, output, startIndex }) {
-  let index = startIndex + 2
-  while (index < source.length && !(source[index] === '*' && source[index + 1] === '/')) {
-    index += 1
-  }
-  index = Math.min(source.length, index + 2)
-  blankJavaScriptSource({
-    output,
-    start: startIndex,
-    end: index,
-  })
-  return index
-}
-
-function scanJavaScriptTemplate({ source, output, startIndex }) {
-  let index = startIndex
-  let segmentStart = index - 1
-  blankJavaScriptSource({
-    output,
-    start: segmentStart,
-    end: index,
-  })
-  while (index < source.length) {
-    if (source[index] === '\\') {
-      index += 2
-      continue
-    }
-    if (source[index] === String.fromCharCode(96)) {
-      blankJavaScriptSource({
-        output,
-        start: segmentStart,
-        end: index + 1,
-      })
-      return index + 1
-    }
-    if (source[index] === '$' && source[index + 1] === '{') {
-      blankJavaScriptSource({
-        output,
-        start: segmentStart,
-        end: index + 2,
-      })
-      index = scanJavaScriptCode({
-        source,
-        output,
-        startIndex: index + 2,
-        stopAtTemplateBrace: true,
-      })
-      segmentStart = index
-      continue
-    }
-    index += 1
-  }
-  blankJavaScriptSource({
-    output,
-    start: segmentStart,
-    end: index,
-  })
-  return index
-}
-
-function readJavaScriptIdentifier({ source, startIndex }) {
-  let index = startIndex + 1
-  while (/[A-Za-z0-9_$]/.test(source[index] ?? '')) {index += 1}
-  return {
-    token: source.slice(startIndex, index),
-    nextIndex: index,
-  }
-}
-
-function isRegexStart({ character, previousToken }) {
-  return character === '/' && (
-    previousToken === '' || REGEX_PREFIX_TOKENS.has(previousToken)
-  )
-}
-
-function scanJavaScriptNonCodeToken({
-  source,
-  output,
-  index,
-  character,
-  next,
-  previousToken,
-}) {
-  if (character === "'" || character === '"') {
-    return {
-      nextIndex: skipQuotedJavaScript({
-        source,
-        output,
-        startIndex: index,
-        quote: character,
-      }),
-      previousToken: 'value',
-    }
-  }
-  if (character === String.fromCharCode(96)) {
-    return {
-      nextIndex: scanJavaScriptTemplate({
-        source,
-        output,
-        startIndex: index + 1,
-      }),
-      previousToken: 'value',
-    }
-  }
-  if (character === '/' && next === '/') {
-    return {
-      nextIndex: skipLineComment({
-        source,
-        output,
-        startIndex: index,
-      }),
-    }
-  }
-  if (character === '/' && next === '*') {
-    return {
-      nextIndex: skipBlockComment({
-        source,
-        output,
-        startIndex: index,
-      }),
-    }
-  }
-  if (isRegexStart({
-    character,
-    previousToken,
-  })) {
-    return {
-      nextIndex: skipRegexJavaScript({
-        source,
-        output,
-        startIndex: index,
-      }),
-      previousToken: 'value',
-    }
-  }
-  return null
-}
-
-function scanJavaScriptCode({ source, output, startIndex, stopAtTemplateBrace = false }) {
-  let index = startIndex
-  let nestedBraces = 0
-  let previousToken = ''
-
-  while (index < source.length) {
-    const character = source[index]
-    const next = source[index + 1]
-
-    if (stopAtTemplateBrace && character === '}') {
-      if (nestedBraces === 0) {
-        blankJavaScriptSource({
-          output,
-          start: index,
-          end: index + 1,
-        })
-        return index + 1
-      }
-      nestedBraces -= 1
-    } else if (stopAtTemplateBrace && character === '{') {
-      nestedBraces += 1
-    }
-
-    const nonCodeToken = scanJavaScriptNonCodeToken({
-      source,
-      output,
-      index,
-      character,
-      next,
-      previousToken,
-    })
-    if (nonCodeToken) {
-      index = nonCodeToken.nextIndex
-      const { previousToken: nextPreviousToken } = nonCodeToken
-      if (nextPreviousToken) {
-        previousToken = nextPreviousToken
-      }
-      continue
-    }
-
-    const pair = source.slice(index, index + 2)
-    if (TWO_CHARACTER_TOKENS.has(pair)) {
-      previousToken = pair
-      index += 2
-      continue
-    }
-
-    if (/[A-Za-z_$]/.test(character)) {
-      const identifier = readJavaScriptIdentifier({
-        source,
-        startIndex: index,
-      })
-      previousToken = identifier.token
-      index = identifier.nextIndex
-      continue
-    }
-
-    if (!/\s/.test(character)) {previousToken = character}
-    index += 1
-  }
-
-  return index
-}
-
-function maskJavaScriptNonCode(source) {
-  const output = source.split('')
-  scanJavaScriptCode({
-    source,
-    output,
-    startIndex: 0,
-  })
-  return output.join('')
-}
 
 /**
  * Discover production JavaScript files in application/package domains.
@@ -889,4 +615,4 @@ function main() {
 
   process.stdout.write(`Agent policy check passed (${directories.length} domain instruction files; ${markdownDocuments.length} Markdown/MDX files; ownership maps, roadmaps, required entry points, balanced Markdown fences, inline/reference-style local paths, and application/package console boundaries are valid; heading anchors are report-only).\n`);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {main();}
+if (isDirectExecution({ moduleUrl: import.meta.url })) {main();}

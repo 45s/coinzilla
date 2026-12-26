@@ -1,0 +1,351 @@
+import assert from "node:assert/strict"
+import nodeTest from "node:test"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import {
+  createHarvesterBrokerCapabilitySnapshot,
+  createHarvesterReadinessConfiguration,
+  createHarvesterReadinessInputs,
+  createHarvesterRuntimeResources,
+  createHarvesterStrategyReadinessInputs,
+  getSafeStartupErrorCode,
+} from "./readiness.js"
+
+nodeTest("creates isolated runtime resource collections for each Harvester start", () => {
+  const resources = createHarvesterRuntimeResources()
+  assert.equal(resources.broker, undefined)
+  assert.equal(resources.brokerConnection, undefined)
+  assert.deepEqual(resources.subscriptions, [])
+  assert.equal(resources.marketPriceIntake instanceof Map, true)
+  assert.equal(resources.bookSubscriptions instanceof Array, true)
+  assert.equal(resources.exchangeAccountUpdateListeners instanceof Set, true)
+  assert.equal(resources.hasCanonicalOwnershipReconciliation, false)
+})
+
+nodeTest("reports missing required broker port capabilities without claiming validation", () => {
+  const snapshot = createHarvesterBrokerCapabilitySnapshot({
+    broker: {
+      getBalances: () => [],
+    },
+    requiredExchangeCapabilities: ["GET_ACCOUNT"],
+    exchangeCapabilitiesValidated: false,
+  })
+  assert.equal(snapshot.validated, false, "A broker missing required port methods must not be validated.")
+  assert.ok(snapshot.missing.length > 0, "Missing port methods must be explicit.")
+  assert.equal(snapshot.exchangeValidated, false, "Unvalidated exchange capabilities must remain false.")
+})
+
+nodeTest("requires market snapshots only when a Conservative execution route is enabled", () => {
+  const conservative = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["ADAUSDT", "DOGEUSDT"],
+      executionRoutes: [
+        { strategyId: "CG_coinGrabber" },
+        { strategyId: "legacy-position-reducer" },
+      ],
+      marketPriceStrategyIds: {
+        ADAUSDT: "CG_coinGrabber",
+        DOGEUSDT: "legacy-position-reducer",
+      },
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+  assert.equal(conservative.marketSnapshotRequired, true)
+  assert.deepEqual(conservative.conservativeMarkets, ["ADAUSDT"])
+  const recoveryOnly = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["DOGEUSDT"],
+      executionRoutes: [
+        { strategyId: "legacy-position-reducer" },
+      ],
+      marketPriceStrategyIds: {
+        DOGEUSDT: "legacy-position-reducer",
+      },
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+  assert.equal(recoveryOnly.marketSnapshotRequired, false)
+  assert.deepEqual(recoveryOnly.conservativeMarkets, [])
+  const historicalRecoveryOnly = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["DOGEUSDT"],
+      executionRoutes: [{ strategyId: "RS_recoverySeller" }],
+      marketPriceStrategyIds: { DOGEUSDT: "RS" },
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+  assert.equal(historicalRecoveryOnly.marketSnapshotRequired, false,
+    "Historical LPR route identifiers must normalize at the startup readiness boundary.")
+  assert.deepEqual(historicalRecoveryOnly.conservativeMarkets, [])
+})
+
+nodeTest("uses a safe fallback startup code when an error code is not canonical", () => {
+  assert.equal(getSafeStartupErrorCode({
+    error: {
+      code: "bad code",
+    },
+    fallbackCode: "BROKER_CONNECTION_FAILED",
+  }), "BROKER_CONNECTION_FAILED")
+  assert.equal(getSafeStartupErrorCode({
+    error: {
+      code: "BROKER_TIMEOUT",
+    },
+    fallbackCode: "BROKER_CONNECTION_FAILED",
+  }), "BROKER_TIMEOUT")
+})
+
+nodeTest("reports every strategy route and preserves market-scoped external-order blockers", () => {
+  const resources = createHarvesterRuntimeResources()
+  resources.tradingEngine = {}
+  resources.userDataState = {
+    ready: true,
+    requiresReconciliation: false,
+  }
+  resources.marketPriceIntake.set("ADAUSDT", {
+    marketPriceSubscriptionReady: true,
+    hasFreshWebSocketPrice: true,
+    hasFreshWebSocketBook: true,
+    strategyHealth: {
+      "CG_coinGrabber": {
+        eventDelivery: {
+          status: "RECEIVED",
+          receivedCount: 4,
+          lastReceivedAt: 1_700_000_000_000,
+        },
+        evaluation: {
+          status: "COMPLETED",
+          count: 2,
+          lastEvaluatedAt: 1_700_000_000_001,
+          durationMs: 3,
+        },
+        decision: {
+          status: "IDLE",
+          action: "NO_ACTION",
+          reasonCode: "NO_EXECUTABLE_INTENT",
+        },
+      },
+    },
+  })
+
+  const strategies = createHarvesterStrategyReadinessInputs({
+    startup: {
+      executionRoutes: [
+        { symbol: "ADAUSDT",
+strategyId: "CG_coinGrabber" },
+        { symbol: "DOGEUSDT",
+strategyId: "legacy-position-reducer" },
+      ],
+    },
+    resources,
+    marketReadinessInputs: {
+      DOGEUSDT: {
+        externalOrdersPolicy: "block",
+        unownedOrderObserved: true,
+      },
+    },
+  })
+
+  assert.equal(strategies.length, 2)
+  assert.equal(strategies[0].markets[0].evaluation.count, 2)
+  assert.equal(strategies[0].markets[0].decision.reasonCode, "NO_EXECUTABLE_INTENT")
+  assert.equal(strategies[1].markets[0].status, "BLOCKED")
+  assert.equal(strategies[1].markets[0].decision.reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+})
+
+
+
+nodeTest("uses explicit LPR external-order policies ahead of shared Conservative policies", () => {
+  const resources = createHarvesterRuntimeResources()
+  resources.tradingEngine = {}
+  resources.userDataState.ready = true
+  resources.marketPriceIntake.set("ADAUSDT", {
+    marketPriceSubscriptionReady: true,
+  })
+  resources.marketPriceIntake.set("DOGEUSDT", {
+    marketPriceSubscriptionReady: true,
+  })
+  const strategies = createHarvesterStrategyReadinessInputs({
+    startup: {
+      executionRoutes: [
+        {
+          symbol: "ADAUSDT",
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        },
+        {
+          symbol: "DOGEUSDT",
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        },
+      ],
+      legacyPositionReducerPairs: {
+        ADAUSDT: { externalOrdersPolicy: "block" },
+        DOGEUSDT: { externalOrdersPolicy: "ignore" },
+      },
+    },
+    resources,
+    marketReadinessInputs: {
+      ADAUSDT: {
+        externalOrdersPolicy: "ignore",
+        unownedOrderObserved: true,
+      },
+      DOGEUSDT: {
+        externalOrdersPolicy: "block",
+        unownedOrderObserved: true,
+      },
+    },
+  })
+  const [{ markets }] = strategies
+
+  assert.equal(markets.find(({ symbol }) => symbol === "ADAUSDT").status, "BLOCKED")
+  assert.equal(
+    markets.find(({ symbol }) => symbol === "DOGEUSDT").decision.status,
+    "WAITING",
+    "An explicit LPR IGNORE policy must override the shared Conservative BLOCK policy.",
+  )
+  assert.deepEqual(
+    markets.find(({ symbol }) => symbol === "DOGEUSDT").warnings,
+    ["EXTERNAL_ORDERS_IGNORED_BY_POLICY"],
+  )
+})
+
+nodeTest("keeps Conservative-only BLOCK routes optional when an unowned order is present", () => {
+  const resources = createHarvesterRuntimeResources()
+  const accountSnapshotManager = {
+    getReadinessSnapshot: () => ({ openOrders: { unownedSymbols: ["ADAUSDT"] } }),
+    hasUnownedOpenOrdersForSymbol: ({ symbol }) => symbol === "ADAUSDT",
+  }
+  const readiness = createHarvesterReadinessInputs({
+    startup: {
+      accountSnapshotManagerRef: { current: accountSnapshotManager },
+      executionRoutes: [{
+        symbol: "ADAUSDT",
+        strategyId: StrategyId.COIN_GRABBER,
+      }],
+      pairs: { ADAUSDT: { externalOrdersPolicy: "block" } },
+      legacyPositionReducerPairs: {},
+      enabledSymbols: ["ADAUSDT"],
+      marketPriceStrategyIds: { ADAUSDT: StrategyId.COIN_GRABBER },
+      marketDataProviderIdentities: {},
+      configurationFingerprint: "fingerprint",
+      requiredCapabilities: [],
+    },
+    portfolio: { accountRuntime: { identity: "scenario-account" } },
+    resources,
+  })
+  assert.equal(readiness.markets.ADAUSDT.route.required, false)
+})
+
+nodeTest("includes LPR-only markets in startup readiness and applies their external-order policy", () => {
+  const resources = createHarvesterRuntimeResources()
+  resources.tradingEngine = {}
+  resources.userDataState.ready = true
+  resources.marketPriceIntake.set("ADAUSDT", {
+    marketPriceSubscriptionReady: true,
+  })
+  const accountSnapshotManager = {
+    getReadinessSnapshot: () => ({
+      openOrders: {
+        unownedSymbols: ["ADAUSDT"],
+      },
+    }),
+    hasUnownedOpenOrdersForSymbol: ({ symbol }) => symbol === "ADAUSDT",
+  }
+  const readiness = createHarvesterReadinessInputs({
+    startup: {
+      accountSnapshotManagerRef: {
+        current: accountSnapshotManager,
+      },
+      executionRoutes: [{
+        symbol: "ADAUSDT",
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      }],
+      legacyPositionReducerPairs: {
+        ADAUSDT: {
+          externalOrdersPolicy: "block",
+        },
+      },
+      pairs: {},
+      enabledSymbols: ["ADAUSDT"],
+      marketPriceStrategyIds: {
+        ADAUSDT: StrategyId.LEGACY_POSITION_REDUCER,
+      },
+      marketDataProviderIdentities: {
+        ADAUSDT: "lpr-provider",
+      },
+      configurationFingerprint: "fingerprint",
+      requiredCapabilities: [],
+    },
+    portfolio: {
+      accountRuntime: {
+        identity: "scenario-account",
+      },
+    },
+    resources,
+  })
+
+  assert.equal(readiness.markets.ADAUSDT.externalOrdersPolicy, "block")
+  assert.equal(
+    readiness.markets.ADAUSDT.route.required,
+    true,
+    "An external-order BLOCK policy must keep market data subscribed so LPR can evaluate and report WAIT.",
+  )
+  assert.equal(readiness.strategies[0].markets[0].status, "BLOCKED")
+  assert.equal(
+    readiness.strategies[0].markets[0].decision.reasonCode,
+    "EXTERNAL_ORDERS_POLICY_BLOCK",
+  )
+})
+
+nodeTest("keeps Conservative-only external-order BLOCK markets out of required market-data readiness", () => {
+  const resources = createHarvesterRuntimeResources()
+  const accountSnapshotManager = {
+    getReadinessSnapshot: () => ({
+      openOrders: {
+        unownedSymbols: ["ADAUSDT"],
+      },
+    }),
+    hasUnownedOpenOrdersForSymbol: ({ symbol }) => symbol === "ADAUSDT",
+  }
+  const readiness = createHarvesterReadinessInputs({
+    startup: {
+      accountSnapshotManagerRef: {
+        current: accountSnapshotManager,
+      },
+      executionRoutes: [{
+        symbol: "ADAUSDT",
+        strategyId: "CG_coinGrabber",
+      }],
+      legacyPositionReducerPairs: {},
+      pairs: {
+        ADAUSDT: {
+          enabled: true,
+          externalOrdersPolicy: "block",
+        },
+      },
+      enabledSymbols: ["ADAUSDT"],
+      marketPriceStrategyIds: {
+        ADAUSDT: "CG_coinGrabber",
+      },
+      configurationFingerprint: "fingerprint",
+      requiredCapabilities: [],
+    },
+    portfolio: {
+      accountRuntime: {
+        identity: "scenario-account",
+      },
+    },
+    resources,
+  })
+
+  assert.equal(
+    readiness.markets.ADAUSDT.route.required,
+    false,
+    "A Conservative-only market blocked by an unowned external order must not be marked as a required market-data route.",
+  )
+  assert.equal(
+    readiness.strategies[0].markets[0].decision.reasonCode,
+    "EXTERNAL_ORDERS_POLICY_BLOCK",
+    "The strategy readiness report must retain the external-order policy blocker.",
+  )
+})

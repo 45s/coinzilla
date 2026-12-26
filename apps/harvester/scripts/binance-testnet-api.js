@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto"
+import { isValidBinanceSpotSymbol } from "../src/domain/binance-market-symbol.js"
+import { isValidBinanceHistoryLimit, MAX_BINANCE_HISTORY_LIMIT } from "./binance-testnet-history-constraints.js"
 
 const TESTNET_BASE_URL = "https://testnet.binance.vision"
 const RECV_WINDOW = 5000
@@ -138,11 +140,11 @@ export const getAccountBalances = async () => {
 }
 
 export const getMyTrades = async ({ symbol, limit = 1000, fromId }) => {
-  if (typeof symbol !== "string" || !/^[A-Z0-9]{5,20}$/.test(symbol)) {
+  if (!isValidBinanceSpotSymbol(symbol)) {
     throw new TypeError("A valid uppercase Binance symbol is required for trade history")
   }
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) {
-    throw new RangeError("Trade history limit must be an integer between 1 and 1000")
+  if (!isValidBinanceHistoryLimit(limit)) {
+    throw new RangeError(`Trade history limit must be an integer between 1 and ${MAX_BINANCE_HISTORY_LIMIT}`)
   }
   if (fromId !== undefined && (!Number.isSafeInteger(fromId) || fromId < 0)) {
     throw new RangeError("Trade history fromId must be a non-negative safe integer")
@@ -164,11 +166,11 @@ limit,
 }
 
 export const getOrderHistory = async ({ symbol, limit = 20 }) => {
-  if (typeof symbol !== "string" || !/^[A-Z0-9]{5,20}$/.test(symbol)) {
+  if (!isValidBinanceSpotSymbol(symbol)) {
     throw new TypeError("A valid uppercase Binance symbol is required for order history")
   }
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) {
-    throw new RangeError("Order history limit must be an integer between 1 and 1000")
+    throw new RangeError(`Order history limit must be an integer between 1 and ${MAX_BINANCE_HISTORY_LIMIT}`)
   }
 
   const { data } = await binanceTestnetRequest({

@@ -1,1843 +1,1103 @@
 import nodeTest from "node:test"
-import { mkdtemp, rm } from "node:fs/promises"
-import os from "node:os"
-import path from "node:path"
 import assert from "node:assert/strict"
-import { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
-import { multiplyDecimal } from "@coinzilla/utils"
-import { startHarvester } from "./start-harvester.js"
-import { createFileOperationalStateStore } from "../infrastructure/operational-state/create-file-operational-state-store.js"
-import { recordConfigurationBaseline } from "../use-cases/record-configuration-baseline.js"
-import { recordProcessStarted } from "../use-cases/record-process-started.js"
-import { recordProcessStopped } from "../use-cases/record-process-stopped.js"
-const testEventPublisher = Object.freeze({
-  publish: () => ({ ok: true }),
-  flush: async () => ({
-    ok: true,
-    durable: true
-  }),
-})
-import { createBinanceBrokerAdapter } from "../infrastructure/brokers/binance-broker-adapter.js"
+import * as shared from "../../test/bootstrap/start-harvester-test-support.js"
+import { Commission } from "@coinzilla/entities"
+import { compareDecimal } from "@coinzilla/utils"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { createOrderOwnership } from "../domain/orders/order-ownership.js"
+import { createLegacyPosition, createLegacyPositionAccounting } from "../strategies/legacy-position-reducer/domain/legacy-position.js"
+import { createPositionId } from "../domain/portfolio/position.js"
+import { resolveBinanceProviderIdentity } from "./providers/resolve-binance-provider-identity.js"
+import { createHarvesterPortfolioContext, createHarvesterStartupContext } from "./start-harvester.js"
+import { recordSafetyBlockerRaised, recordSafetyBlockerResolved } from "../use-cases/record-safety-control-facts.js"
+import {
+  authenticateLocalOperator,
+  isAuthenticatedLocalOperatorIdentity,
+} from "../infrastructure/security/local-operator-identity.js"
+import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterOperationalStateProjectors } from "../shared/bootstrap/create-harvester-operational-state-projectors.js"
+import { createLedgerHistoryRepositories } from "../ledger/infrastructure/ledger-history-repositories.js"
+import { createLedgerExecutionRepository } from "../ledger/infrastructure/ledger-execution-repository.js"
+import { createLedgerStoreCoordinator } from "../ledger/infrastructure/ledger-store-coordinator.js"
+import { createLedgerSynchronization } from "../ledger/use-cases/synchronize-ledger.js"
 
-// Include the source file in every reporter test name so failures are identifiable
-// even when the spec reporter output is copied without its surrounding file header.
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyProjectors = createHarvesterOperationalStateProjectors()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
+
+const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createLegacyPositionReducerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
+const { mkdtemp, rm, os, path, createFileOperationalStateStore } = shared
 const test = (...args) => nodeTest(`[start-harvester.test.js] ${args[0]}`, ...args.slice(1))
 
-async function waitForTestSignal(...args) {
-  const [promise, label, getDiagnostics, timeoutMs = 15_000] = args
-  let timeout
-  try {
-    await Promise.race([
-      promise,
-      new Promise((...executorArgs) => {
-        const [, reject] = executorArgs
-        timeout = setTimeout(() => {
-          reject(new Error(
-            `${label  } was not observed within ${  timeoutMs  }ms; diagnostics: ${ 
-            JSON.stringify(getDiagnostics())}`,
-          ))
-        }, timeoutMs)
-      }),
-    ])
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
-const appConfig = {
-  strategies: {
-    CG_coinGrabber: {
-      enabled: true,
-      settings: {
-        conservative: { enabled: true },
-        aggressive: { enabled: false }
-      },
-      pairs: {
-        BTCUSDT: {
-          enabled: true,
-          tradingEnvironment: "both",
-          enableVolatilityProtection: true,
-          investment: 100,
-          orderQuantity: 0.01,
-          keepQuantity: 0.001,
-          minProfit: 0.01,
-          priceStepPercent: 0.05,
-          pricePrecision: 2,
-          quantityPrecision: 3,
-          makerPercent: 0,
-          takerPercent: 0,
-        },
-        ETHUSDT: {
-          enabled: false,
-          tradingEnvironment: "both",
-          enableVolatilityProtection: true,
-          investment: 100,
-          orderQuantity: 0.1,
-          keepQuantity: 0.001,
-          minProfit: 0.01,
-          priceStepPercent: 0.05,
-          pricePrecision: 2,
-          quantityPrecision: 3,
-          makerPercent: 0,
-          takerPercent: 0,
-        },
-      },
-    },
-  },
-}
-const withExternalOrdersPolicy = (...args) => {
-  const [symbol, externalOrdersPolicy] = args
-  return {
-  ...appConfig,
-  strategies: {
-    ...appConfig.strategies,
-    CG_coinGrabber: {
-      ...appConfig.strategies.CG_coinGrabber,
-      pairs: {
-        ...appConfig.strategies.CG_coinGrabber.pairs,
-        [symbol]: {
-          ...appConfig.strategies.CG_coinGrabber.pairs[symbol],
-          externalOrdersPolicy,
-        },
-      },
-    },
-  },
-  }
-}
-function createMarketTradingRules({ market, baseAsset, quoteAsset }) {
-  const constraints = [
-    { type: "PRICE_INCREMENT",
-      status: "SUPPORTED",
-      value: new Money({ amount: "0.01",
-        asset: quoteAsset }) },
-    { type: "QUANTITY_INCREMENT",
-      status: "SUPPORTED",
-      value: new Quantity({ amount: "0.001",
-        asset: baseAsset }) },
-    { type: "MIN_QUANTITY",
-      status: "SUPPORTED",
-      value: new Quantity({ amount: "0.001",
-        asset: baseAsset }) },
-    { type: "MIN_NOTIONAL",
-      status: "SUPPORTED",
-      value: new Money({ amount: "5",
-        asset: quoteAsset }) },
-  ]
-  return new TradingRules({ market,
-    constraints })
-}
-
-function createTelegramOperatorConfig() {
-  return {
-    ...appConfig,
-    operatorControl: {
-      telegram: {
-        enabled: true,
-        allowedUserIds: ["12345"],
-      },
-    },
-  }
-}
-
-const createMarketMetadata = (symbol) => {
-  const quoteCode = ["USDT", "FDUSD"].find((code) => symbol.endsWith(code))
-  if (!quoteCode) {
-    throw new Error(`Unsupported test market quote asset for ${symbol}`)
-  }
-  const baseCode = symbol.slice(0, -quoteCode.length)
-  const baseAsset = new Asset({ id: `asset:${baseCode}`,
-    code: baseCode })
-  const quoteAsset = new Asset({ id: `asset:${quoteCode}`,
-    code: quoteCode })
-  const market = new Market({ venue: "binance",
-    symbol,
-    baseAsset,
-    quoteAsset })
-  return {
-    market,
-    tradingRules: createMarketTradingRules({ market,
-      baseAsset,
-      quoteAsset }),
-    supportedOrderTypes: ["LIMIT", "LIMIT_MAKER"],
-    unvalidatedConstraints: [],
-  }
-}
-const createOpenOrderSnapshot = ({ order }) => {
-  const openOrder = new Order({
-    symbol: order.market.symbol,
-    type: order.type,
-    side: order.side,
-    quantity: Number(order.originalQuantity.amount) - Number(order.executedQuantity.amount),
-    price: Number(order.limitPrice.amount),
-    id: order.brokerOrderId,
-    clientOrderId: order.clientOrderId,
+async function seedAccountBlockerRestartSession({ store, config, reason = "ACCOUNTING_INTEGRITY_FAILURE" } = {}) {
+  const baseline = await recordConfigurationBaseline({
+    operationalStateStore: store,
+    appConfig: config,
   })
-  openOrder.originalPrice = order.limitPrice.amount
-  openOrder.originalQuantity = order.originalQuantity.amount
-  openOrder.executedQuantity = order.executedQuantity.amount
-  openOrder.status = order.status === "OPEN" ? "NEW" : "PARTIALLY_FILLED"
-  return openOrder
+  assert.equal(baseline.ok, true, baseline.errors?.[0]?.message)
+  const started = await recordProcessStarted({
+    operationalStateStore: store,
+    configurationFingerprint: baseline.data.fingerprint,
+    strategyName: baseline.data.strategyName,
+    markets: baseline.data.markets,
+    tradingEnabled: true,
+  })
+  assert.equal(started.ok, true, started.errors?.[0]?.message)
+  const raised = await recordSafetyBlockerRaised({
+    operationalStateStore: store,
+    producer: "USER_DATA_EVENT_HANDLER",
+    scope: "ACCOUNT",
+    symbol: null,
+    reason,
+    evidenceDigest: "a".repeat(64),
+  })
+  assert.equal(raised.ok, true, raised.errors?.[0]?.message)
+  const { blockerId } = raised.data.record.data
+  const stopped = await recordProcessStopped({
+    operationalStateStore: store,
+    reason: "TEST_CLEAN_STOP_AFTER_ACCOUNT_BLOCKER",
+    clean: true,
+  })
+  assert.equal(stopped.ok, true, stopped.errors?.[0]?.message)
+  return blockerId
 }
 
-const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => Object.freeze({
-  contractVersion: 1,
-  provider: "binance",
-  product: "spot",
-  environment: Object.freeze({
-    selector: "tradingMode",
-    supportedModes: Object.freeze(["testnet", "live"]),
-    selectedMode: tradingMode,
-    nodeEnvSelectsEndpoint: false,
-  }),
-})
+async function resolveAccountBlockerOffline({ store, blockerId } = {}) {
+  const operatorId = "operator-7"
+  const actionId = "account-recovery-action-001"
+  const operatorIdentity = authenticateLocalOperator({
+    operatorId,
+    getUserInfo: () => ({ username: operatorId }),
+  })
+  const resolved = await recordSafetyBlockerResolved({
+    operationalStateStore: store,
+    blockerId,
+    resolvedBy: `operator:${operatorId}:${actionId}`,
+    resolution: "OPERATOR_ACTION",
+    evidenceDigest: "b".repeat(64),
+    operatorIdentity,
+    operatorId,
+    isAuthenticatedLocalOperatorIdentity,
+    actionId,
+    resolutionReason: "Verified root cause correction and complete account-wide reconciliation.",
+    actionBlockerIds: [blockerId],
+  })
+  assert.equal(resolved.ok, true, resolved.errors?.[0]?.message)
+}
 
-function createBrokerTestState({ externalOpenOrders }) {
+async function createResolvedAccountBlockerRestartStore({ directory, store, config } = {}) {
+  const blockerId = await seedAccountBlockerRestartSession({
+    store,
+    config,
+  })
+  await resolveAccountBlockerOffline({
+    store,
+    blockerId,
+  })
   return {
-    subscriptions: new Map(),
-    bookSubscriptions: new Map(),
-    fillHistoryByOrder: new Map(),
-    canonicalOrdersByBrokerId: new Map(),
-    externalOpenOrders,
-    userDataHandlers: undefined,
-    accountSnapshotTime: 0,
+    restartStore: createFileOperationalStateStore({
+      directory,
+      runtimeSessionId: "account-blocker-restart-session",
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
+    }),
+    blockerId,
   }
 }
 
-function createBrokerOrderPorts({ state }) {
+async function createRsOnlyOperationalStateStore() {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-rs-only-startup-"))
+  const store = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "rs-only-startup-session",
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
+  })
+  const initialized = await store.initialize()
+  assert.equal(initialized.ok, true, "LPR-only startup requires an initialized durable operational-state store")
   return {
-    placeOrder: async () => ({
-      ok: true,
-    }),
-    cancelOrder: async ({ order } = {}) => {
-      const canceledOrder = new CanonicalOrder({
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId,
-        market: order.market,
-        side: order.side,
-        type: order.type,
-        limitPrice: order.limitPrice,
-        originalQuantity: order.originalQuantity,
-        executedQuantity: order.executedQuantity,
-        status: "CANCELED",
-        createdAt: order.createdAt,
-        acknowledgedAt: order.acknowledgedAt,
-        updatedAt: Date.now(),
-        completedAt: Date.now(),
-      })
-      state.canonicalOrdersByBrokerId.set(order.brokerOrderId, canceledOrder)
-      return {
-        ok: true,
-        data: canceledOrder,
-      }
-    },
-    getOpenOrders: async ({ symbol } = {}) => ({
-      ok: true,
-      data: [
-        ...state.externalOpenOrders.filter((order) => !symbol || order.symbol === symbol),
-        ...[...state.canonicalOrdersByBrokerId.values()]
-          .filter((order) => ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
-          .filter((order) => !symbol || order.market.symbol === symbol)
-          .map((order) => createOpenOrderSnapshot({
-            order,
-          })),
-      ],
-    }),
-    getFills: async ({ orderId }) => ({
-      ok: true,
-      data: state.fillHistoryByOrder.get(String(orderId)) ?? [],
-    }),
-    getCanonicalOrderHistory: async ({ orderId, symbol } = {}) => ({
-      ok: true,
-      data: [...state.canonicalOrdersByBrokerId.values()].filter((order) =>
-        (!orderId || order.brokerOrderId === String(orderId)) &&
-        (!symbol || order.market.symbol === symbol)),
-    }),
-    getCanonicalOrder: async () => ({
-      ok: false,
-      errors: [new Error("order not found")],
-    }),
+    directory,
+    store,
   }
 }
 
-function createBrokerAccountPorts({ calls, state }) {
-  return {
-    getAccountSnapshot: async () => {
-      calls.push("account:snapshot")
-      state.accountSnapshotTime += 1
-      const balances = ["BTC", "ETH", "USDT"].map((code) => {
-        const asset = new Asset({
-          id: `asset:${  code}`,
-          code,
-        })
-        return new Balance({
+function createRsOnlyStartupBroker({ calls, includeBitcoin = false }) {
+  const broker = createBroker(calls)
+  const { baseAsset: lineaBaseAsset, quoteAsset } = createMarketMetadata("LINEAUSDT").market
+  const { baseAsset: bitcoinBaseAsset } = createMarketMetadata("BTCUSDT").market
+  const accountAssets = [...new Map([
+    lineaBaseAsset,
+    ...(includeBitcoin ? [bitcoinBaseAsset] : []),
+    quoteAsset,
+  ].map((asset) => [asset.id, asset])).values()]
+  let accountSnapshotSourceTime
+  broker.getAccountSnapshot = async () => {
+    accountSnapshotSourceTime ??= Date.now()
+    return {
+      ok: true,
+      data: {
+        sourceTime: accountSnapshotSourceTime,
+        balances: accountAssets.map((asset) => new Balance({
           free: new Quantity({
-            amount: "1000",
+            amount: "100000",
             asset,
           }),
           locked: new Quantity({
             amount: "0",
             asset,
           }),
-        })
-      })
-      return {
-        ok: true,
-        data: {
-          balances,
-          sourceTime: state.accountSnapshotTime,
-        },
-      }
-    },
-    getExchangeMarkets: async () => ({
-      ok: true,
-      data: [],
-    }),
-    getSymbolFilters: async ({ symbol }) => {
-      calls.push(`filters:${  symbol}`)
-      return {
-        ok: true,
-        data: createMarketMetadata(symbol),
-      }
-    },
-    getPrices: async ({ symbol }) => ({
-      ok: true,
-      data: {
-        symbol,
-        price: "65000",
-      },
-    }),
-  }
-}
-
-function createBrokerCandlePorts() {
-  return {
-    getCandles: async () => ({
-      ok: true,
-      data: [],
-    }),
-    subscribeForCandles: async () => ({
-      ok: true,
-      data: {
-        unsubscribe: async () => {},
-      },
-    }),
-  }
-}
-
-function createBrokerPriceStreamPorts({ calls, state, subscribeResult, subscribeResultBySymbol }) {
-  return {
-    subscribeForPrices: async ({ symbol, onPrice }) => {
-      calls.push(`subscribe:${  symbol}`)
-      state.subscriptions.set(symbol, onPrice)
-      return subscribeResultBySymbol[symbol] ?? subscribeResult ?? {
-        ok: true,
-        data: {
-          unsubscribe: async () => calls.push(`unsubscribe:${  symbol}`),
-        },
-      }
-    },
-    subscribeForBookTicker: async ({ symbol, onBookTicker }) => {
-      calls.push(`subscribe:book:${  symbol}`)
-      state.bookSubscriptions.set(symbol, onBookTicker)
-      return {
-        ok: true,
-        data: {
-          unsubscribe: async () => calls.push(`unsubscribe:book:${  symbol}`),
-        },
-      }
-    },
-    emitPrice: (...args) => {
-      const [symbol, priceEvent] = args
-      return state.subscriptions.get(symbol)?.(priceEvent)
-    },
-    emitBookTicker: (...args) => {
-      const [symbol, bookTicker] = args
-      return state.bookSubscriptions.get(symbol)?.(bookTicker)
-    },
-  }
-}
-
-function createBrokerUserDataPorts({ calls, state }) {
-  return {
-    subscribeForUserData: async (handlers) => {
-      calls.push("subscribe:user-data")
-      state.userDataHandlers = {
-        ...handlers,
-        onEvent: (message) => {
-          const event = message?.event
-          const executedOrder = event?.executedOrder
-          if (executedOrder?.brokerOrderId) {
-            state.canonicalOrdersByBrokerId.set(executedOrder.brokerOrderId, executedOrder)
-          }
-          const fill = event?.fill
-          if (fill instanceof Fill) {
-            const existing = state.fillHistoryByOrder.get(fill.brokerOrderId) ?? []
-            if (!existing.some((item) => item.id === fill.id)) {
-              state.fillHistoryByOrder.set(fill.brokerOrderId, [...existing, fill])
-            }
-          }
-          return handlers.onEvent(message)
-        },
-      }
-      return {
-        ok: true,
-        data: {
-          disconnect: async () => calls.push("unsubscribe:user-data"),
-        },
-      }
-    },
-    emitUserDataEvent: (event) => {
-      const fill = event?.fill
-      if (fill instanceof Fill) {
-        const existing = state.fillHistoryByOrder.get(fill.brokerOrderId) ?? []
-        if (!existing.some((item) => item.id === fill.id)) {
-          state.fillHistoryByOrder.set(fill.brokerOrderId, [...existing, fill])
-        }
-      }
-      return state.userDataHandlers?.onEvent({
-        event,
-      })
-    },
-    emitUserDataStatus: (status) => state.userDataHandlers?.onStatus(status),
-  }
-}
-
-const createBroker = (...args) => {
-  const [calls = [], options = {}] = args
-  const {
-    subscribeResult,
-    subscribeResultBySymbol = {},
-    externalOpenOrders = [],
-    tradingMode = "testnet",
-  } = options
-  const state = createBrokerTestState({
-    externalOpenOrders,
-  })
-  return {
-    capabilities: createBinanceCapabilities({ tradingMode }),
-    connect: async () => calls.push("connect"),
-    disconnect: async () => calls.push("disconnect"),
-    ...createBrokerOrderPorts({
-      state,
-    }),
-    ...createBrokerAccountPorts({
-      calls,
-      state,
-    }),
-    ...createBrokerCandlePorts(),
-    ...createBrokerPriceStreamPorts({
-      calls,
-      state,
-      subscribeResult,
-      subscribeResultBySymbol,
-    }),
-    ...createBrokerUserDataPorts({
-      calls,
-      state,
-    }),
-  }
-}
-
-const makeVolatilityReadyBroker = (...args) => {
-  const [broker, symbols = ["BTCUSDT"]] = args
-  const createCandle = ({
-    symbol,
-    openTime
-  } = {}) => ({
-    symbol,
-    interval: "1m",
-    openTime,
-    closeTime: openTime + 59_999,
-    open: "1",
-    high: "1.1",
-    low: "0.9",
-    close: "1",
-    volume: "1",
-    isClosed: true,
-  })
-  broker.getCandles = async ({
-    symbol,
-    limit
-  } = {}) => ({
-    ok: true,
-    data: symbols.includes(symbol)
-      ? Array.from({ length: Math.min(limit ?? 100, 100) }, (...callbackArgs) => {
-        const [, index] = callbackArgs
-        return createCandle({
-          symbol,
-          openTime: index * 60_000
-        })
-      })
-      : [],
-  })
-  broker.subscribeForCandles = async ({
-    symbol,
-    interval,
-    onCandle
-  } = {}) => {
-    if (symbols.includes(symbol)) {
-      for (const index of [100, 101, 102]) {
-        await onCandle(createCandle({
-          symbol,
-          openTime: index * 60_000
-        }))
-      }
-    }
-    return {
-      ok: true,
-      data: {
-        stream: `${symbol.toLowerCase()  }@kline_${  interval}`,
-        unsubscribe: async () => {}
+        })),
       },
     }
   }
   return broker
 }
-const binanceEnv = {
-  NODE_ENV: "test",
-  TRADING_MODE: "testnet",
-  BINANCE_API_KEY: "key",
-  BINANCE_API_SECRET_KEY: "secret",
-}
-const startHarvesterForTest = (input = {}) => {
-  const eventPublisher = input.eventPublisher ?? testEventPublisher
-  if (eventPublisher !== testEventPublisher && typeof eventPublisher.flush !== "function") {
-    eventPublisher.flush = testEventPublisher.flush
+
+function trackInitialPriceRequests(broker) {
+  const requests = []
+  const getPrices = broker.getPrices.bind(broker)
+  broker.getPrices = async (request) => {
+    requests.push(request.symbol)
+    return getPrices(request)
   }
-  return startHarvester({
-    ...input,
-    env: {
-      ...binanceEnv,
-      ...input.env
+  return requests
+}
+
+function assertFreshCurrentSessionTrading({ result, calls, startupLogs, initialPriceRequests }) {
+  assert.equal(result.tradingEnabled, true, "A prior process must not disable fresh current-session trading when recovery is disabled.")
+  assert.equal(result.executionEnabled, true, "The current process must retain its configured execution route.")
+  assert.equal(result.userDataReady, true, "Fresh PREFLIGHT and current-process user-data readiness must open the gate.")
+  assert.ok(calls.includes("subscribe:LINEAUSDT"), "The new process must establish its market-price subscription.")
+  assert.ok(initialPriceRequests.includes("LINEAUSDT"), "Trading readiness must seed an initial ticker price.")
+  assert.ok(calls.includes("subscribe:book:LINEAUSDT"), "Trading mode must establish its required book stream.")
+  assert.ok(startupLogs.some((record) =>
+    record.reason === "PROCESS_RESTART_RECOVERY_DISABLED" &&
+    record.previousProcessStarted === true &&
+    record.tradingEnabled === true
+  ), "Startup must report that prior process history remains external while current-session trading is enabled.")
+}
+
+function createLegacyPositionReducerStartupConfig({
+  enableVolatilityProtection = false,
+  processRecoveryEnabled = true,
+  sellQuantity = 10,
+  makerPercent = 0.1,
+  takerPercent = 0.1,
+} = {}) {
+  const legacyPositionReducerPair = {
+    enabled: true,
+    tradingEnvironment: "testnet",
+    enableVolatilityProtection,
+    legacyPosition: {
+      invested: 400,
+      quantity: 25000,
     },
-    brokerAdapterFactory: input.brokerAdapterFactory ?? (({ config: brokerConfig } = {}) =>
-      createBroker([], { tradingMode: brokerConfig.tradingMode })),
-    eventPublisher,
-  })
-}
-
-const createFill = ({
-  tradeId = "trade-1",
-  quantity = "0.01"
-} = {}) => {
-  const baseAsset = new Asset({
-    id: "asset:BTC",
-    code: "BTC"
-  })
-  const quoteAsset = new Asset({
-    id: "asset:USDT",
-    code: "USDT"
-  })
-  const market = new Market({
-    venue: "binance",
-    symbol: "BTCUSDT",
-    baseAsset,
-    quoteAsset
-  })
-  return new Fill({
-    tradeId,
-    brokerOrderId: `order-${  tradeId}`,
-    market,
-    side: "BUY",
-    price: new Money({
-      amount: "65000",
-      asset: quoteAsset
-    }),
-    quantity: new Quantity({
-      amount: quantity,
-      asset: baseAsset
-    }),
-    quoteQuantity: new Money({
-      amount: "650",
-      asset: quoteAsset
-    }),
-    commissions: [],
-    commissionStatus: "COMPLETE",
-  })
-}
-
-
-test("rejects enabled Telegram operator control without a bot token before connecting to Binance", async () => {
-  const config = {
+    sellQuantity,
+    investment: 100,
+    orderQuantity: 7000,
+    orderType: "LIMIT_MAKER",
+    minProfit: 0.01,
+    priceStepPercent: 0.5,
+    makerPercent,
+    takerPercent,
+  }
+  return {
     ...appConfig,
-    operatorControl: { telegram: {
-      enabled: true,
-      allowedUserIds: ["12345"]
-    } },
-  }
-  let brokerFactoryCalled = false
-
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => config,
-      env: {
-        ...binanceEnv,
-        TELEGRAM_BOT_TOKEN: undefined,
-        OPERATIONAL_STATE_DIRECTORY: process.cwd()
-      },
-      brokerAdapterFactory: () => {
-        brokerFactoryCalled = true
-        throw new Error("Broker connection must not start before operator-control configuration is validated.")
-      },
-    }),
-    (error) => error.code === "OPERATOR_CONTROL_TELEGRAM_TOKEN_REQUIRED",
-    "Enabled inbound control must reject missing Telegram credentials before any broker connection is attempted.",
-  )
-
-  assert.equal(brokerFactoryCalled, false, "Invalid operator-control configuration must fail before Binance adapter construction.")
-})
-
-test("starts Telegram CC without constructing or verifying the recovery store", async () => {
-  const config = {
-    ...appConfig,
-    operatorControl: { telegram: { enabled: true,
-allowedUserIds: ["12345"] } },
-  }
-  let storeFactoryCalls = 0
-  let adapterStarted = false
-  const broker = createBroker()
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => config,
-    env: { ...binanceEnv,
-TELEGRAM_BOT_TOKEN: "test-telegram-token" },
-    createOperationalStateStore: () => {
-      storeFactoryCalls += 1
-      throw new Error("Telegram CC must not construct or verify ADR-0001 recovery storage.")
-    },
-    createTelegramOperatorAdapter: () => ({
-      start: async () => { adapterStarted = true },
-      stop: async () => ({ stopped: true }),
-    }),
-    brokerAdapterFactory: () => broker,
-    logger: { info() {},
-error() {} },
-  })
-  try {
-    assert.equal(storeFactoryCalls, 0, "Telegram CC must not construct the recovery store when restart recovery is disabled.")
-    assert.equal(adapterStarted, true, "Telegram polling must start without an initialized recovery store.")
-    assert.equal(runtime.connected, true, "The recovery-store gate must not block broker/runtime startup.")
-  } finally {
-    await runtime.stop()
-  }
-})
-
-test("retries Telegram adapter shutdown during startup rollback before giving up", async () => {
-  const config = createTelegramOperatorConfig()
-  const calls = []
-  let stopAttempts = 0
-  const broker = createBroker(calls)
-  const operationalStateStore = createOperatorControlOperationalStateStore({
-    calls,
-    appendedFacts: [],
-  })
-  await assert.rejects(startHarvesterForTest({
-    loadConfig: async () => config,
-    env: {
-      ...binanceEnv,
-      TELEGRAM_BOT_TOKEN: "test-telegram-token",
-      OPERATIONAL_STATE_DIRECTORY: process.cwd()
-    },
-    runtimeSessionId: "test-runtime-session",
-    createOperationalStateStore: () => operationalStateStore,
-    createTelegramOperatorAdapter: () => ({
-      start: async () => { throw new Error("Telegram getMe unauthorized") },
-      stop: async () => {
-        stopAttempts += 1
-        if (stopAttempts === 1) {
-          throw new Error("temporary adapter shutdown failure")
-        }
-        calls.push("telegram-stop-confirmed")
-        return { stopped: true }
-      },
-    }),
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
-  }), (error) => error.code === "OPERATOR_CONTROL_TELEGRAM_START_FAILED", "Telegram startup must still fail after cleanup is retried.")
-  assert.equal(stopAttempts, 2, "The outer startup rollback must retry adapter shutdown when the adapter start rollback could not confirm it.")
-  assert.ok(calls.includes("telegram-stop-confirmed"), "The retry must confirm the poller has stopped before broker cleanup completes.")
-  assert.ok(calls.includes("disconnect"), "The broker must still be disconnected after failed Telegram startup.")
-})
-
-test("fails closed when TRADING_MODE is missing, before broker construction", async () => {
-  let brokerFactoryCalled = false
-  await assert.rejects(startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: { TRADING_MODE: undefined },
-    brokerAdapterFactory: () => { brokerFactoryCalled = true; return createBroker() },
-  }), /TRADING_MODE must be set to "testnet" or "live"/)
-  assert.equal(brokerFactoryCalled, false)
-})
-
-test("rejects enabling the deferred Aggressive strategy in app config", async () => {
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => ({
-        ...appConfig,
-        strategies: {
-        ...appConfig.strategies,
-        CG_coinGrabber: {
+    // Keep the Operational State Store available for the enabled LPR durable STOP facts.
+    // This fixture option controls only CG process/session recovery.
+    components: { recoveryOperationStore: { enabled: true } },
+    strategies: {
+      ...appConfig.strategies,
+      CG_coinGrabber: {
         ...appConfig.strategies.CG_coinGrabber,
         settings: {
-        ...appConfig.strategies.CG_coinGrabber.settings,
-        aggressive: { enabled: true }
-      }
-      }
-      }
-      }),
-      env: binanceEnv,
-      brokerAdapterFactory: () => createBroker(),
-      logger: {
-        info() {},
-        error() {}
+          ...appConfig.strategies.CG_coinGrabber.settings,
+          processRecovery: { enabled: processRecoveryEnabled },
+        },
       },
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          LINEAUSDT: legacyPositionReducerPair,
+        },
+      },
+    },
+  }
+}
+
+test("composes the default market-price error handler with resolved LPR ownership", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const errorRecords = []
+  const failure = new Error("LPR market price processing failed")
+  try {
+    const startup = await createHarvesterStartupContext({
+      options: {
+        loadConfig: async () => createLegacyPositionReducerStartupConfig(),
+        env: binanceEnv,
+        operationalStateStore: store,
+        executionSymbols: ["LINEAUSDT"],
+        executionRoutes: [{
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+          symbol: "LINEAUSDT",
+        }],
+        eventPublisher: shared.testEventPublisher,
+        logger: {
+          info() {},
+          error: (record) => errorRecords.push(record),
+        },
+      },
+    })
+
+    startup.onMarketPriceError({
+      symbol: "LINEAUSDT",
+      errors: [failure],
+    })
+
+    assert.deepEqual(errorRecords, [{
+      message: "Market price processing failed",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      symbol: "LINEAUSDT",
+      error: undefined,
+      errors: [failure],
+    }], "Bootstrap must pass resolved LPR ownership into the default shared market-price error handler.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+function createStartupHealthRecordLogger(healthRecords) {
+  const record = (entry) => healthRecords.push(entry)
+  return {
+    debug: record,
+    info: record,
+    warn: record,
+    error: record,
+    system: record,
+  }
+}
+
+function createBrokerConnectionFailureOptions({ broker, store, healthRecords } = {}) {
+  return {
+    loadConfig: async () => createLegacyPositionReducerStartupConfig(),
+    env: binanceEnv,
+    brokerAdapterFactory: () => broker,
+    operationalStateStore: store,
+    executionSymbols: ["LINEAUSDT"],
+    executionRoutes: [{
+      strategyId: "legacy-position-reducer",
+      symbol: "LINEAUSDT",
+    }],
+    marketDataSymbols: ["LINEAUSDT"],
+    logger: createStartupHealthRecordLogger(healthRecords),
+  }
+}
+
+function assertBrokerConnectionFailureWasLogged(healthRecords) {
+  assert.ok(
+    healthRecords.some((record) => record.code === "BROKER_NOT_CONNECTED"),
+    "The startup audit must log a specific broker connection failure before aborting.",
+  )
+  assert.ok(
+    healthRecords.some((record) => record.message?.includes("Startup Preflight Summary")),
+    "The startup audit must log its terminal summary when broker connection fails.",
+  )
+}
+
+test("reports broker connection failure before rethrowing the original startup error", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const broker = createRsOnlyStartupBroker({ calls: [] })
+  const connectionFailure = new Error("fake broker connection failure")
+  broker.connect = async () => {
+    throw connectionFailure
+  }
+  const healthRecords = []
+  try {
+    await assert.rejects(
+      startHarvesterForTest(createBrokerConnectionFailureOptions({
+        broker,
+        store,
+        healthRecords,
+      })),
+      (error) => error === connectionFailure,
+    )
+    assertBrokerConnectionFailureWasLogged(healthRecords)
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("retains CG and LPR execution routes and subscriptions when process recovery is disabled", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const calls = []
+  const broker = createRsOnlyStartupBroker({
+    calls,
+    includeBitcoin: true,
+  })
+  try {
+    const combinedConfig = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false })
+    combinedConfig.strategies.CG_coinGrabber = {
+      ...combinedConfig.strategies.CG_coinGrabber,
+      pairs: {
+        ...combinedConfig.strategies.CG_coinGrabber.pairs,
+        BTCUSDT: {
+          ...combinedConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
+          enableVolatilityProtection: false,
+        },
+      },
+    }
+    const result = await startHarvesterForTest({
+      loadConfig: async () => combinedConfig,
+      env: binanceEnv,
+      operationalStateStore: store,
+      executionSymbols: ["BTCUSDT", "LINEAUSDT"],
+      executionRoutes: [
+        {
+          strategyId: StrategyId.COIN_GRABBER,
+          symbol: "BTCUSDT",
+        },
+        {
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+          symbol: "LINEAUSDT",
+        },
+      ],
+      marketDataSymbols: ["BTCUSDT", "LINEAUSDT"],
+      brokerAdapterFactory: () => broker,
+      eventPublisher: shared.testEventPublisher,
+    })
+
+    assert.deepEqual(result.executionRoutes, [
+      {
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "BTCUSDT",
+      },
+      {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "LINEAUSDT",
+      },
+    ], "The resolved provider runtime must retain both strategy-owned execution routes.")
+    assert.ok(calls.includes("subscribe:BTCUSDT"),
+      "The CG market-data subscription must remain active when LPR is enabled.")
+    assert.ok(calls.includes("subscribe:LINEAUSDT"),
+      "The LPR market-data subscription must be added without replacing the CG subscription.")
+    await result.stop()
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("starts a fresh current-process trading session when process recovery is disabled despite prior process history", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-fresh-session-recovery-disabled-"))
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false })
+  await shared.createPriorProcessHistory({
+    directory,
+    runtimeSessionId: "prior-rs-only-session",
+    priorAppConfig: config,
+    clean: true,
+  })
+
+  const restartStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "fresh-current-session-with-recovery-disabled",
+  })
+  const calls = []
+  const startupLogs = []
+  const broker = createRsOnlyStartupBroker({ calls })
+  const initialPriceRequests = trackInitialPriceRequests(broker)
+  try {
+    const result = await startHarvesterForTest({
+      loadConfig: async () => config,
+      env: binanceEnv,
+      brokerAdapterFactory: () => broker,
+      operationalStateStore: restartStore,
+      executionSymbols: ["LINEAUSDT"],
+      executionRoutes: [{
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "LINEAUSDT",
+      }],
+      marketDataSymbols: ["LINEAUSDT"],
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: { skipped: true },
+      }),
+      logger: {
+        info: (record) => startupLogs.push(record),
+        error() {},
+      },
+    })
+
+    assertFreshCurrentSessionTrading({
+      result,
+      calls,
+      startupLogs,
+      initialPriceRequests,
+    })
+    await result.stop()
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("keeps LPR startup routes and its durable store when process-restart recovery is OFF", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const config = {
+    ...createLegacyPositionReducerStartupConfig(),
+    components: {
+      processRecovery: {
+        enabled: false,
+      },
+    },
+  }
+
+  try {
+    const startup = await createHarvesterStartupContext({
+      options: {
+        loadConfig: async () => config,
+        env: binanceEnv,
+        operationalStateStore: store,
+        executionSymbols: ["BTCUSDT", "LINEAUSDT"],
+        executionRoutes: [
+          {
+            strategyId: StrategyId.COIN_GRABBER,
+            symbol: "BTCUSDT",
+          },
+          {
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+            symbol: "LINEAUSDT",
+          },
+        ],
+        eventPublisher: shared.testEventPublisher,
+      },
+    })
+
+    assert.strictEqual(startup.operationalStateStore, store,
+      "Enabled LPR must retain its verified durable store when process-restart recovery is OFF.")
+    assert.deepEqual(Object.keys(startup.legacyPositionReducerPairs), ["LINEAUSDT"],
+      "The independently enabled LPR market must remain in startup composition.")
+    assert.deepEqual(startup.executionRoutes, [
+      {
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "BTCUSDT",
+      },
+      {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "LINEAUSDT",
+      },
+    ], "Both strategy-owned routes must remain available when process-restart recovery is OFF.")
+    assert.deepEqual(startup.executionSymbols, ["BTCUSDT", "LINEAUSDT"],
+      "The provider must retain both configured strategy markets.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("fails LPR startup explicitly when its durable Operational State Store is missing", async () => {
+  await assert.rejects(
+    () => startHarvesterForTest({
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
+      env: binanceEnv,
+      executionSymbols: ["LINEAUSDT"],
+      executionRoutes: [{
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "LINEAUSDT",
+      }],
+      marketDataSymbols: ["LINEAUSDT"],
+      eventPublisher: shared.testEventPublisher,
     }),
-    /Aggressive strategy is disabled and deferred/,
+    (error) => {
+      assert.equal(error.code, "RECOVERY_SELLER_OPERATIONAL_STATE_STORE_REQUIRED",
+        "Missing LPR STOP storage must have a stable startup error code.")
+      assert.match(error.message, /verified durable Operational State Store/,
+        "The startup error must explain the exact missing LPR dependency.")
+      return true
+    },
   )
 })
 
-test("keeps inbound operator control disabled without constructing its store or Telegram adapter", async () => {
-  let storeFactoryCalls = 0
-  let adapterFactoryCalls = 0
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    createOperationalStateStore: () => { storeFactoryCalls += 1; throw new Error("Disabled operator control must not open the Operational State Store.") },
-    createTelegramOperatorAdapter: () => { adapterFactoryCalls += 1; throw new Error("Disabled operator control must not construct a Telegram adapter.") },
-    logger: {
-      info() {},
-      error() {}
-    },
-  })
-  try {
-    assert.equal(storeFactoryCalls, 0, "Disabled operator control must not inspect or open the Operational State Store.")
-    assert.equal(adapterFactoryCalls, 0, "Disabled operator control must not construct an inbound Telegram adapter.")
-  } finally { await runtime.stop() }
-})
-
-function createOperatorControlOperationalStateStore({ calls, appendedFacts }) {
-  return {
-    runtimeSessionId: "test-runtime-session",
-    verify: async () => {
-      calls.push("verify-Operational State Store records")
-      return {
-        ok: true,
-        data: {
-          valid: true,
-          durableWriteSupported: true,
-        },
-      }
-    },
-    readAll: async () => ({
+test("fails LPR startup explicitly when its Operational State Store is invalid", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const invalidStore = {
+    append: store.append.bind(store),
+    readAll: store.readAll.bind(store),
+    verify: async () => ({
       ok: true,
       data: {
-        records: [
-          {
-            sequence: "0",
-            factId: "durable-facts:genesis",
-            factType: "LEDGER_INITIALIZED",
-            runtimeSessionId: "test-runtime-session",
-            data: { schemaVersion: 1 },
-          },
-          ...appendedFacts,
-        ],
-        durableWriteSupported: true,
-        lastCommittedSequence: String(appendedFacts.length),
-        lastCommittedDigest: "a".repeat(64),
+        valid: false,
+        durableWriteSupported: false,
       },
     }),
-    append: async (fact) => {
-      calls.push(
-        fact.factType === "OPERATOR_MARKET_BUYS_PAUSED" || fact.factType === "OPERATOR_MARKET_BUYS_RESUMED"
-          ? "append-operator-fact"
-          : "append-process-fact",
-      )
-      appendedFacts.push({
-        ...fact,
-        sequence: String(appendedFacts.length + 1),
-        runtimeSessionId: "test-runtime-session",
-      })
-      return {
+  }
+  try {
+    await assert.rejects(
+      () => startHarvesterForTest({
+        loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
+        env: binanceEnv,
+        operationalStateStore: invalidStore,
+        executionSymbols: ["LINEAUSDT"],
+        executionRoutes: [{
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+          symbol: "LINEAUSDT",
+        }],
+        marketDataSymbols: ["LINEAUSDT"],
+        eventPublisher: shared.testEventPublisher,
+      }),
+      (error) => {
+        assert.equal(error.code, "DURABLE_FACTS_VERIFICATION_FAILED",
+          "An invalid LPR store must preserve the durable verification error code.")
+        assert.match(error.message, /unverified ADR-0001 Operational State Store/,
+          "An invalid LPR store must fail before broker-capable startup.")
+        return true
+      },
+    )
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("starts an LPR-only provider account without a Conservative execution route", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const calls = []
+  const broker = createRsOnlyStartupBroker({ calls })
+  try {
+    const result = await startHarvesterForTest({
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
+      env: binanceEnv,
+      brokerAdapterFactory: () => broker,
+      operationalStateStore: store,
+      executionSymbols: ["LINEAUSDT"],
+      executionRoutes: [{
+        strategyId: "legacy-position-reducer",
+        symbol: "LINEAUSDT",
+      }],
+      marketDataSymbols: ["LINEAUSDT"],
+      evaluateLegacyPositionReducerTransition: async () => ({
         ok: true,
         data: {
-          durable: true,
-          duplicate: false,
+          skipped: true,
         },
-      }
-    },
-  }
-}
-
-function createTelegramProcessLocalRuntimeFixture({ calls, appendedFacts, broker, onOperator }) {
-  const operationalStateStore = createOperatorControlOperationalStateStore({ calls,
-    appendedFacts })
-  let operator
-  const runtime = startHarvesterForTest({
-    loadConfig: async () => createTelegramOperatorConfig(),
-    env: {
-      ...binanceEnv,
-      TELEGRAM_BOT_TOKEN: "test-telegram-token",
-      OPERATIONAL_STATE_DIRECTORY: process.cwd(),
-    },
-    runtimeSessionId: "test-runtime-session",
-    createOperationalStateStore: ({ directory, runtimeSessionId }) => {
-      calls.push("create-Operational State Store records-store")
-      assert.equal(directory, process.cwd())
-      assert.equal(runtimeSessionId, "test-runtime-session")
-      return operationalStateStore
-    },
-    createTelegramOperatorAdapter: ({ botToken, allowedUserIds, operator: suppliedOperator }) => {
-      calls.push("create-telegram-adapter")
-      assert.equal(botToken, "test-telegram-token")
-      assert.deepEqual(allowedUserIds, ["12345"])
-      operator = suppliedOperator
-      onOperator?.(operator)
-      return {
-        start: async () => calls.push("start-telegram-poller"),
-        stop: async () => calls.push("stop-telegram-poller"),
-      }
-    },
-    brokerAdapterFactory: () => broker,
-    logger: { info() {},
-      error() {} },
-  })
-  return { runtime,
-    getOperator: () => operator }
-}
-
-test("starts/stops Telegram CC and applies process-local pause without recovery storage", async () => {
-  const calls = []
-  const appendedFacts = []
-  const broker = createBroker(calls)
-  let placeOrderCalls = 0
-  let cancelOrderCalls = 0
-  broker.placeOrder = async () => { placeOrderCalls += 1; return { ok: true } }
-  broker.cancelOrder = async () => { cancelOrderCalls += 1; return { ok: true } }
-  const fixture = createTelegramProcessLocalRuntimeFixture({
-    calls,
-    appendedFacts,
-    broker,
-  })
-  const runtime = await fixture.runtime
-  const operator = fixture.getOperator()
-  try {
-    assert.equal(calls.includes("create-Operational State Store records-store"), false)
-    assert.equal(calls.includes("verify-Operational State Store records"), false)
-    assert.ok(calls.indexOf("start-telegram-poller") < calls.indexOf("subscribe:user-data"))
-    const pauseResult = await operator.pauseMarket({
-      actor: { id: "telegram-user:12345",
-        roles: ["trading-operator"] },
-      requestId: "telegram:9001",
-      symbol: "BTCUSDT",
+      }),
+      logger: {
+        info() {},
+        error() {},
+      },
     })
-    assert.equal(pauseResult.ok, true)
-    assert.equal(pauseResult.data.durable, false)
-    assert.equal(appendedFacts.some(({ factType }) =>
-      factType === "OPERATOR_MARKET_BUYS_PAUSED" || factType === "OPERATOR_MARKET_BUYS_RESUMED"), false)
-    assert.equal(calls.includes("append-operator-fact"), false)
-    assert.equal(placeOrderCalls, 0)
-    assert.equal(cancelOrderCalls, 0)
+
+    assert.equal(result.tradingEnabled, true, "The LPR-only account must enable its routed strategy execution.")
+    assert.deepEqual(result.executionRoutes, [{
+      strategyId: "legacy-position-reducer",
+      symbol: "LINEAUSDT",
+    }], "The account must retain LPR ownership without inventing a Conservative route.")
+    assert.ok(calls.includes("subscribe:LINEAUSDT"), "The LPR-only market must receive its market-data subscription.")
+    assert.equal(result.getVolatilityProtectionState({ symbol: "LINEAUSDT" }), undefined, "An LPR-only market with volatility disabled must not allocate protection state.")
+    await result.stop()
   } finally {
-    await runtime.stop()
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
-  assert.ok(calls.indexOf("stop-telegram-poller") < calls.indexOf("disconnect"))
 })
 
-test("stops Telegram and broker when Telegram identity verification fails during startup", async () => {
-  const config = createTelegramOperatorConfig()
+test("keeps startup incomplete and the user-data gate closed until deferred market-data startup succeeds", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
-  const broker = createBroker(calls)
-  const operationalStateStore = createOperatorControlOperationalStateStore({
-    calls,
-    appendedFacts: [],
+  const broker = createRsOnlyStartupBroker({ calls })
+  let result
+  try {
+    result = await startHarvesterForTest({
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
+      env: binanceEnv,
+      brokerAdapterFactory: () => broker,
+      operationalStateStore: store,
+      executionSymbols: ["LINEAUSDT"],
+      executionRoutes: [{
+        strategyId: "legacy-position-reducer",
+        symbol: "LINEAUSDT",
+      }],
+      marketDataSymbols: ["LINEAUSDT"],
+      deferMarketDataStart: true,
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+            skipped: true,
+          },
+      }),
+      logger: { info() {},
+error() {} },
+    })
+
+    assert.equal(result.userDataReady, false, "User-data PREFLIGHT must not open trading while market-data startup is deferred.")
+    assert.equal(calls.includes("subscribe:LINEAUSDT"), false, "The deferred market-data lifecycle must not start before its explicit continuation.")
+    await result.startMarketData()
+    assert.equal(result.userDataReady, true, "The existing trading gate may open only after market-data startup and readiness audit succeed.")
+    assert.ok(calls.includes("subscribe:LINEAUSDT"), "The explicit continuation must start the configured market-data subscription.")
+  } finally {
+    await result?.stop()
+    await rm(directory, { recursive: true,
+force: true })
+  }
+})
+
+test("starts market-owned volatility history for an LPR-only market when market config enables it", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const calls = []
+  const broker = createRsOnlyStartupBroker({ calls })
+  broker.getCandles = async ({ symbol }) => {
+    calls.push(`candle-history:${symbol}`)
+    return {
+      ok: true,
+      data: [],
+    }
+  }
+  broker.subscribeForCandles = async ({ symbol }) => {
+    calls.push(`candle-subscribe:${symbol}`)
+    return {
+      ok: true,
+      data: {
+        unsubscribe: async () => {},
+      },
+    }
+  }
+  try {
+    const result = await startHarvesterForTest({
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ enableVolatilityProtection: true }),
+      env: binanceEnv,
+      brokerAdapterFactory: () => broker,
+      operationalStateStore: store,
+      executionSymbols: ["LINEAUSDT"],
+      executionRoutes: [{
+        strategyId: "legacy-position-reducer",
+        symbol: "LINEAUSDT",
+      }],
+      marketDataSymbols: ["LINEAUSDT"],
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: { skipped: true },
+      }),
+      logger: {
+        info() {},
+        error() {},
+      },
+    })
+
+    assert.ok(calls.includes("candle-subscribe:LINEAUSDT"), "Volatility candle subscription must follow market config, not CG ownership.")
+    assert.ok(calls.includes("candle-history:LINEAUSDT"), "Volatility history warm-up must run for an LPR-only market with protection enabled.")
+    assert.equal(result.getVolatilityProtectionState({ symbol: "LINEAUSDT" })?.mode, "PROTECTED", "Enabled market volatility state must initialize independently of CG strategy ownership.")
+    await result.stop()
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+async function startHarvesterWithExternalClosingSell({ calls, publishedEvents }) {
+  const externalSell = {
+    id: "manual-closing-sell",
+    symbol: "BTCUSDT",
+    side: "SELL",
+    type: "LIMIT",
+    originalPrice: "65000",
+    originalQuantity: "0.01",
+    executedQuantity: "0",
+    status: "NEW",
+    clientOrderId: "manual-closing-sell-client",
+  }
+  const broker = createBroker(calls, {
+    externalOpenOrders: [externalSell],
   })
-  await assert.rejects(startHarvesterForTest({
-    loadConfig: async () => config,
-    env: {
-      ...binanceEnv,
-      TELEGRAM_BOT_TOKEN: "test-telegram-token",
-      OPERATIONAL_STATE_DIRECTORY: process.cwd()
-    },
-    runtimeSessionId: "test-runtime-session",
-    createOperationalStateStore: () => operationalStateStore,
-    createTelegramOperatorAdapter: () => ({
-      start: async () => { calls.push("start-telegram-poller"); throw new Error("Telegram getMe unauthorized") },
-      stop: async () => calls.push("stop-telegram-poller")
-    }),
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
-  }), (error) => error.code === "OPERATOR_CONTROL_TELEGRAM_START_FAILED", "Telegram identity verification failure must abort startup.")
-  assert.ok(calls.includes("stop-telegram-poller"), "A partially started Telegram adapter must be stopped during startup rollback.")
-  assert.ok(calls.includes("disconnect"), "The broker must be disconnected during startup rollback.")
-  assert.equal(calls.includes("subscribe:user-data"), false, "Trading subscriptions must not begin after Telegram identity verification fails.")
-})
-
-test("subscribes only enabled pairs for Binance trading", async () => {
-  const calls = []
-  const broker = createBroker(calls)
+  const originalGetOpenOrders = broker.getOpenOrders.bind(broker)
+  let openOrderReads = 0
+  broker.getOpenOrders = async (options = {}) => {
+    openOrderReads += 1
+    calls.push(`open-orders:${openOrderReads}:${options.symbol ?? "account"}`)
+    return originalGetOpenOrders(options)
+  }
+  const originalCancelOrder = broker.cancelOrder.bind(broker)
+  broker.cancelOrder = async (...args) => {
+    calls.push("cancel-order")
+    return originalCancelOrder(...args)
+  }
   const result = await startHarvesterForTest({
     loadConfig: async () => appConfig,
     env: binanceEnv,
     brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
-  })
-  assert.equal(result.connected, true, "Expected result.connected to equal true in \"subscribes only enabled pairs for Binance trading\".")
-  assert.equal(result.tradingEnabled, true, "Expected result.tradingEnabled to equal true in \"subscribes only enabled pairs for Binance trading\".")
-  assert.equal(result.strategyMode, "conservative", "Expected result.strategyMode to equal \"conservative\" in \"subscribes only enabled pairs for Binance trading\".")
-  assert.deepEqual(result.subscriptions, ["BTCUSDT"], "Expected result.subscriptions to match the expected structure in \"subscribes only enabled pairs for Binance trading\".")
-  assert.equal(result.getMarketMetadata({ symbol: "BTCUSDT" }).market.symbol, "BTCUSDT", "Expected result.getMarketMetadata({ symbol: \"BTCUSDT\" }).market.symbol to equal \"BTCUSDT\" in \"subscribes only enabled pairs for Binance trading\".")
-  assert.ok(result.recoveredState, "Expected condition (result.recoveredState) to be true in \"subscribes only enabled pairs for Binance trading\".")
-  assert.equal(result.recoveredState.requiresExchangeReconciliation, false, "Expected result.recoveredState.requiresExchangeReconciliation to equal false in \"subscribes only enabled pairs for Binance trading\".")
-  assert.deepEqual(result.recoveredState.pausedMarkets, new Set(), "Expected result.recoveredState.pausedMarkets to match the expected structure in \"subscribes only enabled pairs for Binance trading\".")
-  assert.equal(result.recoveredState.orderRegistry.orders.length, 0, "Expected result.recoveredState.orderRegistry.orders.length to equal 0 in \"subscribes only enabled pairs for Binance trading\".")
-  assert.equal(result.userDataReady, true, "Expected result.userDataReady to equal true in \"subscribes only enabled pairs for Binance trading\".")
-  assert.equal(result.placeOrder, undefined, "Expected result.placeOrder to equal undefined in \"subscribes only enabled pairs for Binance trading\".")
-  assert.equal(result.broker, undefined, "Expected result.broker to equal undefined in \"subscribes only enabled pairs for Binance trading\".")
-  await result.stop()
-  await result.stop()
-  assert.deepEqual(calls, [
-    "connect", "filters:BTCUSDT", "filters:ETHUSDT", "subscribe:user-data", "account:snapshot",
-    "subscribe:book:BTCUSDT", "subscribe:BTCUSDT", "account:snapshot",
-    "unsubscribe:book:BTCUSDT", "unsubscribe:BTCUSDT", "unsubscribe:user-data", "disconnect",
-  ], "Expected calls to match the expected structure in \"subscribes only enabled pairs for Binance trading\".")
-})
-
-test("keeps external open orders audit-blocked but does not block startup or cancel them", async () => {
-  const {market} = createMarketMetadata("BTCUSDT")
-  const externalCanonicalOrder = new CanonicalOrder({
-    clientOrderId: "manual-client-order",
-    brokerOrderId: "manual-broker-order",
-    market,
-    side: "BUY",
-    type: "LIMIT_MAKER",
-    limitPrice: new Money({
-      amount: "64000",
-      asset: market.quoteAsset
-    }),
-    originalQuantity: new Quantity({
-      amount: "0.01",
-      asset: market.baseAsset
-    }),
-    executedQuantity: new Quantity({
-      amount: "0",
-      asset: market.baseAsset
-    }),
-    status: "OPEN",
-    createdAt: 1,
-    acknowledgedAt: 1,
-    updatedAt: 1,
-  })
-  const externalOpenOrder = createOpenOrderSnapshot({ order: externalCanonicalOrder })
-  const broker = createBroker([], { externalOpenOrders: [externalOpenOrder] })
-  const cancellationRequests = []
-  const {cancelOrder} = broker
-  broker.cancelOrder = async (input) => {
-    cancellationRequests.push(input)
-    return cancelOrder(input)
-  }
-  const logs = []
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    evaluateStrategy: () => ({ action: "NO_ACTION" }),
-    logger: {
-      info: (entry) => logs.push(entry),
-      error: (entry) => logs.push(entry),
-    },
-  })
-
-  try {
-    assertExternalOrderRemainsUnowned({ runtime,
-      logs,
-      externalOpenOrder })
-  } finally {
-    await runtime.stop()
-  }
-  assert.deepEqual(cancellationRequests, [], "Startup and shutdown must never cancel a manually placed external order.")
-})
-
-
-function assertExternalOrderRemainsUnowned({ runtime, logs, externalOpenOrder }) {
-  assert.equal(runtime.userDataReady, true, "An external order must not block the user-data readiness gate.")
-  assert.equal(runtime.userDataStatus, "READY")
-  assert.equal(runtime.recoveredState.orderRegistry.orders.length, 0, "The external order must not be adopted into Harvester ownership.")
-  const audit = logs.find((entry) =>
-    entry.message === "Account-wide open-orders snapshot recorded; unowned orders remain external and untouched")
-  assert.ok(audit, "The audit log must explicitly identify external orders as unowned and untouched.")
-  assert.equal(audit.readiness, "BLOCKED", "BLOCKED is the account-audit status, not trading-engine readiness.")
-  assert.ok(logs.some((entry) =>
-    entry.message === "Conservative TESTNET startup checks passed; current account audit is complete"))
-  assert.ok(logs.some((entry) =>
-    entry.message === "Conservative TESTNET trading engine activated"))
-  assert.equal(externalOpenOrder.clientOrderId, "manual-client-order")
-}
-
-function createTwoMarketStartupConfig() {
-  const strategy = appConfig.strategies.CG_coinGrabber
-  return {
-    ...appConfig,
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...strategy,
-        pairs: {
-          ...strategy.pairs,
-          ETHUSDT: {
-            ...strategy.pairs.ETHUSDT,
-            enabled: true,
-          },
-        },
+    eventPublisher: {
+      publish: (event) => {
+        publishedEvents.push(event)
+        return { ok: true }
       },
+      flush: async () => ({
+        ok: true,
+        durable: true,
+      }),
+      flushWrites: async () => ({
+        ok: true,
+        durable: true,
+      }),
     },
-  }
-}
-
-function configureDelayedTickerPricePort({ broker, calls, firstTicker, resolveFirstTickerRequested }) {
-  broker.getPrices = async ({ symbol }) => {
-    calls.push(`prices:${symbol}`)
-    if (symbol === "BTCUSDT") {
-      resolveFirstTickerRequested()
-      return firstTicker
-    }
-    return { ok: true,
-      data: { symbol,
-        price: "65000" } }
-  }
-}
-
-function configureDelayedTickerAccountSnapshot(broker) {
-  let accountSnapshotTime = 0
-  broker.getAccountSnapshot = async () => {
-    accountSnapshotTime += 1
-    const balances = ["BTC", "ETH", "USDT"].map((code) => {
-      const asset = new Asset({ id: `asset:${code}`,
-        code })
-      return new Balance({
-        free: new Quantity({ amount: "0",
-          asset }),
-        locked: new Quantity({ amount: "0",
-          asset }),
-      })
-    })
-    return { ok: true,
-      data: { balances,
-        sourceTime: accountSnapshotTime } }
-  }
-}
-
-function configureDelayedTickerOrderPort(broker) {
-  let placeOrderCalls = 0
-  broker.placeOrder = async () => {
-    placeOrderCalls += 1
-    return { ok: true }
-  }
-  return () => placeOrderCalls
-}
-
-function configureDelayedTickerSubscriptionPort(broker) {
-  let resolveSecondSubscription
-  const secondSubscription = new Promise((resolve) => {
-    resolveSecondSubscription = resolve
-  })
-  const { subscribeForPrices } = broker
-  broker.subscribeForPrices = async (input) => {
-    const result = await subscribeForPrices(input)
-    if (input.symbol === "ETHUSDT") {
-      resolveSecondSubscription()
-    }
-    return result
-  }
-  return secondSubscription
-}
-
-function createDelayedFirstTickerBroker({ broker, calls }) {
-  let resolveFirstTicker
-  let resolveFirstTickerRequested
-  const firstTicker = new Promise((resolve) => {
-    resolveFirstTicker = resolve
-  })
-  const firstTickerRequested = new Promise((resolve) => {
-    resolveFirstTickerRequested = resolve
-  })
-  configureDelayedTickerPricePort({ broker,
-    calls,
-    firstTicker,
-    resolveFirstTickerRequested })
-  configureDelayedTickerAccountSnapshot(broker)
-  const getPlaceOrderCalls = configureDelayedTickerOrderPort(broker)
-  const secondSubscription = configureDelayedTickerSubscriptionPort(broker)
-  return { secondSubscription,
-    firstTickerRequested,
-    resolveFirstTicker,
-    getPlaceOrderCalls }
-}
-
-async function assertSecondMarketSubscribedBeforeTicker({
-  calls,
-  secondSubscription,
-  firstTickerRequested,
-}) {
-  await waitForTestSignal(
-    secondSubscription,
-    "second enabled market subscription",
-    () => ({ calls }),
-    2000,
-  )
-  await waitForTestSignal(
-    firstTickerRequested,
-    "first market REST ticker request",
-    () => ({ calls }),
-    2000,
-  )
-  assert.ok(
-    calls.indexOf("subscribe:ETHUSDT") < calls.indexOf("prices:BTCUSDT"),
-    `Expected ETH subscription before BTC ticker seed; calls: ${calls.join(", ")}`,
-  )
-  assert.ok(calls.includes("subscribe:book:BTCUSDT"))
-  assert.ok(calls.includes("subscribe:book:ETHUSDT"))
-}
-
-
-test("subscribes every enabled market before waiting for the first market's REST ticker seed", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  const race = createDelayedFirstTickerBroker({
-    broker,
-    calls,
-  })
-  const startup = startHarvesterForTest({
-    loadConfig: async () => createTwoMarketStartupConfig(),
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
     logger: {
       info() {},
       error() {},
-      debug() {},
     },
   })
-
-  await assertSecondMarketSubscribedBeforeTicker({
-    calls,
-    secondSubscription: race.secondSubscription,
-    firstTickerRequested: race.firstTickerRequested,
-  })
-  race.resolveFirstTicker({
-    ok: true,
-    data: {
-      symbol: "BTCUSDT",
-      price: "65000",
-    },
-  })
-  const runtime = await startup
-  assert.deepEqual(runtime.subscriptions, ["BTCUSDT", "ETHUSDT"])
-  assert.equal(race.getPlaceOrderCalls(), 0)
-  await runtime.stop()
-})
-
-test("starts the Conservative trading engine and applies fills to Portfolio", async () => {
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => createBroker(),
-    logger: {
-      info() {},
-      error() {}
-    },
-  })
-  assert.equal(result.tradingEnabled, true)
-  assert.equal(result.strategyMode, "conservative")
-  const first = await result.updatePortfolio({ fill: createFill({ tradeId: "trade-portfolio-1" }) })
-  const second = await result.updatePortfolio({ fill: createFill({ tradeId: "trade-portfolio-2" }) })
-  assert.equal(first.ok, true)
-  assert.equal(first.data.applied, true)
-  assert.equal(second.ok, true)
-  assert.equal(second.data.applied, true)
-  assert.equal(result.portfolio.getPosition({ symbol: "BTCUSDT" }).baseQuantity.amount, "0.02")
-  assert.equal(result.portfolio.appliedFillIds.length, 2)
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/)
-  assert.equal(result.userDataStatus, "SHUTDOWN_INCOMPLETE")
-})
-
-test("serializes concurrent Portfolio updates without losing fills", async () => {
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {}
-  })
-  const [first, second] = await Promise.all([
-    result.updatePortfolio({ fill: createFill({ tradeId: "trade-1" }) }),
-    result.updatePortfolio({ fill: createFill({ tradeId: "trade-2" }) }),
-  ])
-  assert.equal(first.ok, true)
-  assert.equal(second.ok, true)
-  assert.equal(result.portfolio.getPosition({ symbol: "BTCUSDT" }).baseQuantity.amount, "0.02")
-  assert.equal(result.portfolio.appliedFillIds.length, 2)
-})
-
-test("disconnects when a market price subscription fails", async () => {
-  const calls = []
-  const broker = createBroker(calls, {
-    subscribeResult: {
-      ok: false,
-      errors: [new Error("stream unavailable")]
-    },
-  })
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {}
-      },
-    }),
-    /Unable to subscribe to market prices for BTCUSDT: stream unavailable/,
-  )
-  assert.deepEqual(calls, [
-    "connect",
-    "filters:BTCUSDT",
-    "filters:ETHUSDT",
-    "subscribe:user-data",
-    "account:snapshot",
-    "subscribe:book:BTCUSDT",
-    "subscribe:BTCUSDT",
-    "unsubscribe:book:BTCUSDT",
-    "unsubscribe:user-data",
-    "disconnect",
-  ])
-})
-
-test("unsubscribes earlier markets when a later market subscription fails", async () => {
-  const calls = []
-  const broker = createBroker(calls, {
-    subscribeResultBySymbol: {
-      ETHUSDT: {
-        ok: false,
-        errors: [new Error("stream unavailable")]
-      },
-    },
-  })
-  const config = {
-    ...appConfig,
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...appConfig.strategies.CG_coinGrabber,
-        pairs: {
-          ...appConfig.strategies.CG_coinGrabber.pairs,
-          ETHUSDT: {
-            enabled: true,
-            tradingEnvironment: "both",
-            investment: 100,
-            orderQuantity: 0.1,
-            makerPercent: 0,
-            takerPercent: 0
-          },
-        },
-      },
-    },
-  }
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => config,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {}
-      },
-    }),
-    /Unable to subscribe to market prices for ETHUSDT/,
-  )
-  assert.deepEqual(calls, [
-    "connect",
-    "filters:BTCUSDT",
-    "filters:ETHUSDT",
-    "subscribe:user-data",
-    "account:snapshot",
-    "subscribe:book:BTCUSDT",
-    "subscribe:BTCUSDT",
-    "subscribe:book:ETHUSDT",
-    "subscribe:ETHUSDT",
-    "unsubscribe:book:BTCUSDT",
-    "unsubscribe:book:ETHUSDT",
-    "unsubscribe:BTCUSDT",
-    "unsubscribe:user-data",
-    "disconnect",
-  ])
-})
-
-test("passes live TRADING_MODE to the Binance broker factory during startup", async () => {
-  let brokerConfig
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "test",
-      TRADING_MODE: "live"
-    },
-    brokerAdapterFactory: ({ config }) => {
-      brokerConfig = config
-      return createBroker([], { tradingMode: config.tradingMode })
-    },
-    logger: {
-      info() {},
-      error() {}
-    },
-  })
-
-  assert.equal(result.tradingMode, "live")
-  assert.equal(brokerConfig.tradingMode, "live")
-  await result.stop()
-})
-
-test("rejects an invalid TRADING_MODE before connecting to Binance", async () => {
-  let brokerFactoryCalled = false
-  await assert.rejects(startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: { TRADING_MODE: "production" },
-    brokerAdapterFactory: () => { brokerFactoryCalled = true; return createBroker() },
-  }), /TRADING_MODE must be set to "testnet" or "live"/)
-  assert.equal(brokerFactoryCalled, false)
-})
-
-test("disconnects after a failed broker connection", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  broker.connect = async () => {
-    calls.push("connect")
-    throw new Error("connection failed")
-  }
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-    }),
-    /connection failed/,
-  )
-  assert.deepEqual(calls, ["connect", "disconnect"])
-})
-
-test("does not adopt unowned execution events into strategy accounting", async () => {
-  const broker = createBroker()
-  const fill = createFill({ tradeId: "user-data-trade-1" })
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
-  })
-  await broker.emitUserDataEvent({
-    eventType: "executionReport",
-    executionType: "TRADE",
-    fill
-  })
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(result.userDataReady, false)
-  assert.equal(result.userDataStatus, "EXECUTION_ACCOUNTING_FAILED")
-  assert.equal(result.portfolio.getPosition({ symbol: "BTCUSDT" }), undefined)
-  assert.equal(result.getAccountSnapshot().sourceTime, 1)
-  assert.equal(result.getRecoveryLedger({ marketId: fill.market.id }), undefined)
-  assert.equal(result.placeOrder, undefined)
-  assert.equal(result.broker, undefined)
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/)
-})
-
-test("does not clear a genuine startup stream-recovery gate with only the initial balance snapshot", async () => {
-  const broker = createBroker()
-  const {subscribeForUserData} = broker
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    handlers.onStatus({
-      type: "connectionClosed",
-      recoveryRequired: true
-    })
-    return result
-  }
-
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: {
-        ...binanceEnv,
-        NODE_ENV: "development",
-      },
-      brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {}
-      },
-    }),
-    /user-data stream reconciliation is required/,
-  )
-})
-
-test("does not adopt an external order report received before the ownership registry is ready", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  const {subscribeForUserData} = broker
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    handlers.onEvent({
-      event: {
-        eventType: "executionReport",
-        executionType: "NEW"
-      },
-    })
-    return result
-  }
-
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: {
-        ...binanceEnv,
-        NODE_ENV: "development",
-      },
-      brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {}
-      },
-    }),
-    /unowned or invalid user-data event before order ownership was initialized/,
-  )
-  assert.ok(calls.includes("disconnect"))
-})
-
-
-function createApplicationRecoveryAcknowledgementFixture({ broker }) {
-  let openOrderReads = 0
-  const {getOpenOrders} = broker
-  broker.getOpenOrders = async (input) => {
-    openOrderReads += 1
-    return getOpenOrders(input)
-  }
-  const journalEvents = []
-  const eventPublisher = {
-    publish: (event) => {
-      journalEvents.push(event)
-      return {
-        ok: true,
-      }
-    },
-    flush: async () => ({
-      ok: true,
-      durable: true,
-    }),
-  }
-  let acknowledgementCount = 0
-  let resolveAcknowledgement
-  const acknowledged = new Promise((resolve) => {
-    resolveAcknowledgement = resolve
-  })
-  const {subscribeForUserData} = broker
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        acknowledgeRecovery: () => {
-          acknowledgementCount += 1
-          handlers.onStatus({
-            type: "reconciled",
-            subscriptionId: 17,
-            recoveryRequired: false,
-            reconciliationRequired: false,
-          })
-          resolveAcknowledgement()
-          return true
-        },
-      },
-    }
-  }
   return {
-    eventPublisher,
-    journalEvents,
-    acknowledged,
-    getAcknowledgementCount: () => acknowledgementCount,
+    result,
     getOpenOrderReads: () => openOrderReads,
   }
 }
 
-
-test("starts application reconciliation on transport recovery and acknowledges only after durable audits", async () => {
+test("captures the CLOSING account-wide open-order set before broker disconnect without mutating external SELLs", async () => {
   const calls = []
-  const broker = createBroker(calls)
-  const recovery = createApplicationRecoveryAcknowledgementFixture({
+  const publishedEvents = []
+  const fixture = await startHarvesterWithExternalClosingSell({
+    calls,
+    publishedEvents,
+  })
+
+  await fixture.result.stop()
+
+  const openOrderEvents = publishedEvents.filter((event) => event.name === "account.open_orders_captured")
+  const closingOpenOrders = openOrderEvents.find((event) => event.data.phase === "CLOSING")
+  const closingBalances = publishedEvents.find((event) =>
+    event.name === "account.snapshot_captured" && event.data.phase === "CLOSING")
+  assert.ok(closingOpenOrders, "The runtime must publish a CLOSING account-wide open-order event.")
+  assert.ok(closingBalances, "The runtime must publish a CLOSING balance event.")
+  assert.equal(closingOpenOrders.data.readiness, "BLOCKED", "The external SELL remains unowned rather than being adopted.")
+  assert.deepEqual(closingOpenOrders.data.orders.map(({ brokerOrderId, clientOrderId, side }) => ({
+    brokerOrderId,
+    clientOrderId,
+    side,
+  })), [{
+    brokerOrderId: "manual-closing-sell",
+    clientOrderId: "manual-closing-sell-client",
+    side: "SELL",
+  }])
+  assert.equal(closingBalances.data.auditStatus, "COMPLETE", "An observed external order does not make the balance audit incomplete.")
+  assert.ok(
+    publishedEvents.indexOf(closingOpenOrders) < publishedEvents.indexOf(closingBalances),
+    "CLOSING open-order evidence must be durably published before the CLOSING balance audit.",
+  )
+  assert.equal(calls.includes("cancel-order"), false, "The external recovery SELL must remain untouched.")
+  assert.ok(fixture.getOpenOrderReads() >= 2, "The runtime must perform the startup audit and a separate CLOSING read.")
+  assert.ok(calls.lastIndexOf(`open-orders:${fixture.getOpenOrderReads()}:account`) < calls.indexOf("disconnect"))
+})
+
+
+function createTwoMarketShutdownEventPublisher({ calls, publishedEvents } = {}) {
+  let lastPublishedEvent
+  let failNextFlush = false
+  return {
+    publish(event) {
+      publishedEvents.push(event)
+      lastPublishedEvent = event
+      if (event.name === "account.open_orders_captured" && event.data.phase === "CLOSING") {
+        calls.push("closing-open-orders")
+      }
+      if (event.name === "account.snapshot_captured" && event.data.phase === "CLOSING") {
+        calls.push("closing-balances")
+      }
+      return { ok: true }
+    },
+    failNextFlush() {
+      failNextFlush = true
+    },
+    flushWrites: async () => ({
+      ok: true,
+      durable: true,
+    }),
+    flush: async () => {
+      if (failNextFlush) {
+        failNextFlush = false
+        calls.push("journal-flush-failed")
+        return {
+          ok: false,
+          durable: false,
+          errors: [new Error("Journal fsync failed")],
+        }
+      }
+      calls.push(["flush", lastPublishedEvent?.name ?? "undefined", lastPublishedEvent?.data?.phase ?? ""].join(":"))
+      return {
+        ok: true,
+        durable: true,
+      }
+    },
+  }
+}
+
+function createTwoMarketShutdownLogger({ calls, infoRecords } = {}) {
+  return {
+    info(record) {
+      infoRecords.push(record)
+      if (record.message === "Conservative market is safe to shut down") {
+        calls.push(["safe", record.symbol].join(":"))
+      }
+    },
+    error(record) {
+      infoRecords.push(record)
+    },
+  }
+}
+
+function assertShutdownBarrierBeforeMarketStop({ calls, barrier, firstMarketFeedStopIndex, message } = {}) {
+  const barrierIndex = calls.indexOf(barrier)
+  assert.ok(barrierIndex >= 0 && barrierIndex < firstMarketFeedStopIndex, message)
+}
+
+function assertTwoMarketShutdownAcceptance({ calls, infoRecords, publishedEvents, stopResult, processHistory }) {
+  assert.equal(stopResult.ok, true, "The composed runtime must complete every required teardown phase.")
+  assert.equal(stopResult.status, "STOPPED", "The composed runtime must return the explicit STOPPED outcome.")
+  const safeSymbols = [...new Set(infoRecords
+    .filter((record) => record.message === "Conservative market is safe to shut down")
+    .map((record) => record.symbol))].sort()
+  assert.deepEqual(safeSymbols, ["BTCUSDT", "ETHUSDT"], "Every enabled market must independently prove shutdown safety.")
+
+  const marketFeedStopIndexes = ["BTCUSDT", "ETHUSDT"].map((symbol) => calls.indexOf(["unsubscribe", symbol].join(":")))
+  assert.ok(marketFeedStopIndexes.every((index) => index >= 0), "Every enabled market feed must be stopped.")
+  const firstMarketFeedStopIndex = Math.min(...marketFeedStopIndexes)
+  for (const symbol of ["BTCUSDT", "ETHUSDT"]) {
+    assert.ok(calls.indexOf(["safe", symbol].join(":")) < firstMarketFeedStopIndex, "Every market must be safe before any market feed is stopped.")
+  }
+
+  const closingOpenOrders = publishedEvents.find((event) => event.name === "account.open_orders_captured" && event.data.phase === "CLOSING")
+  const closingBalances = publishedEvents.find((event) => event.name === "account.snapshot_captured" && event.data.phase === "CLOSING")
+  assert.ok(closingOpenOrders && closingBalances, "The composed runtime must publish both CLOSING account audits.")
+  assert.ok(publishedEvents.indexOf(closingOpenOrders) < publishedEvents.indexOf(closingBalances), "CLOSING open orders must precede CLOSING balances.")
+  assertShutdownBarrierBeforeMarketStop({
+    calls,
+    barrier: "flush:account.open_orders_captured:CLOSING",
+    firstMarketFeedStopIndex,
+    message: "The CLOSING open-order durability barrier must precede market teardown.",
+  })
+  assertShutdownBarrierBeforeMarketStop({
+    calls,
+    barrier: "flush:account.snapshot_captured:CLOSING",
+    firstMarketFeedStopIndex,
+    message: "The CLOSING balance durability barrier must precede market teardown.",
+  })
+
+  const userDataStopIndex = calls.indexOf("unsubscribe:user-data")
+  const brokerDisconnectIndex = calls.indexOf("disconnect")
+  assert.ok(marketFeedStopIndexes.every((index) => index < userDataStopIndex), "All market feeds must stop before shared user-data intake.")
+  assert.ok(userDataStopIndex >= 0 && userDataStopIndex < brokerDisconnectIndex, "User-data intake must stop before broker disconnect.")
+  assert.equal(processHistory.ok, true, "The durable process-state history must remain readable.")
+  assert.equal(processHistory.data.records.filter((record) => record.factType === "PROCESS_STOPPED").length, 1, "Successful teardown must append exactly one durable PROCESS_STOPPED fact.")
+}
+
+function createClosingOpenOrdersFailureFixture() {
+  const calls = []
+  const publishedEvents = []
+  const infoRecords = []
+  const eventPublisher = createTwoMarketShutdownEventPublisher({
+    calls,
+    publishedEvents,
+  })
+  const broker = makeVolatilityReadyBroker(createBroker(calls), ["BTCUSDT", "ETHUSDT"])
+  const getOpenOrders = broker.getOpenOrders.bind(broker)
+  let rejectAccountWideRead = false
+  broker.getOpenOrders = async (options = {}) => {
+    if (rejectAccountWideRead && options.symbol === undefined) {
+      return {
+        ok: false,
+        errors: [new Error("Account-wide CLOSING open-orders query failed")],
+      }
+    }
+    return getOpenOrders(options)
+  }
+  return {
+    calls,
+    publishedEvents,
+    infoRecords,
+    eventPublisher,
     broker,
-  })
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
+    rejectAccountWideRead: () => {
+      rejectAccountWideRead = true
     },
-    brokerAdapterFactory: () => broker,
-    eventPublisher: recovery.eventPublisher,
-    evaluateStrategy: () => ({ action: "NO_ACTION" }),
-    logger: {
-      info() {},
-      error() {},
-    },
-  })
-
-  assert.equal(result.userDataReady, true)
-  broker.emitUserDataStatus({
-    type: "recovered",
-    subscriptionId: 17,
-    recoveryRequired: true,
-    reconciliationRequired: true,
-  })
-  await waitForTestSignal(
-    recovery.acknowledged,
-    "application recovery acknowledgement",
-    () => ({
-      acknowledgementCount: recovery.getAcknowledgementCount(),
-      userDataReady: result.userDataReady,
-    }),
-    2_000,
-  )
-
-  assert.equal(recovery.getAcknowledgementCount(), 1)
-  assert.equal(result.userDataReady, true)
-  assert.equal(calls.filter((call) => call === "account:snapshot").length, 2)
-  assert.equal(recovery.getOpenOrderReads(), 2)
-  assert.ok(recovery.journalEvents.some((event) =>
-    event.name === "account.snapshot_captured" && event.data.phase === "RECOVERY"))
-  assert.ok(recovery.journalEvents.some((event) =>
-    event.name === "account.open_orders_captured" && event.data.phase === "RECOVERY"))
-
-  broker.emitUserDataStatus({
-    type: "recovered",
-    subscriptionId: 17,
-    recoveryRequired: true,
-    reconciliationRequired: true,
-  })
-  assert.equal(recovery.getAcknowledgementCount(), 1)
-  assert.equal(calls.filter((call) => call === "account:snapshot").length, 2)
-  assert.equal(result.userDataReady, true)
-  await result.stop()
-})
-
-function configureRecoverySnapshotReplay(broker) {
-  const { getAccountSnapshot, getOpenOrders, subscribeForUserData } = broker
-  const counters = { accountReads: 0,
-    openOrderReads: 0,
-    acknowledgements: 0 }
-  let resolveAcknowledgement
-  const acknowledged = new Promise((resolve) => { resolveAcknowledgement = resolve })
-  broker.getOpenOrders = async (input) => {
-    counters.openOrderReads += 1
-    return getOpenOrders(input)
-  }
-  broker.getAccountSnapshot = async () => {
-    counters.accountReads += 1
-    if (counters.accountReads === 2) {
-      broker.emitUserDataEvent({ eventType: "outboundAccountPosition" })
-    }
-    return getAccountSnapshot()
-  }
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        acknowledgeRecovery: () => {
-          counters.acknowledgements += 1
-          handlers.onStatus({
-            type: "reconciled",
-            recoveryRequired: false,
-            reconciliationRequired: false,
-          })
-          resolveAcknowledgement()
-          return true
-        },
-      },
-    }
-  }
-  return {
-    acknowledged,
-    getAccountReads: () => counters.accountReads,
-    getOpenOrderReads: () => counters.openOrderReads,
-    getAcknowledgements: () => counters.acknowledgements,
   }
 }
 
-test("repeats recovery snapshots when a user-data event arrives during REST audit reads", async () => {
-  const broker = createBroker()
-  const recovery = configureRecoverySnapshotReplay(broker)
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {},
-    },
+test("proves shutdown safety independently for every enabled market in the composed runtime", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-multimarket-shutdown-"))
+  const operationalStateStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "multimarket-shutdown-acceptance",
   })
-  broker.emitUserDataStatus({
-    type: "recovered",
-    subscriptionId: 17,
-    recoveryRequired: true,
-    reconciliationRequired: true,
+  const initialized = await operationalStateStore.initialize()
+  assert.equal(initialized.ok, true, "The durable process-state fixture must initialize.")
+  const calls = []
+  const publishedEvents = []
+  const infoRecords = []
+  const eventPublisher = createTwoMarketShutdownEventPublisher({
+    calls,
+    publishedEvents,
   })
-  await waitForTestSignal(recovery.acknowledged, "recovery after user-data audit event", () => ({
-    accountReads: recovery.getAccountReads(),
-    openOrderReads: recovery.getOpenOrderReads(),
-    acknowledgementCount: recovery.getAcknowledgements(),
-  }), 2_000)
-  assert.equal(recovery.getAccountReads(), 3)
-  assert.equal(recovery.getOpenOrderReads(), 3)
-  assert.equal(recovery.getAcknowledgements(), 1)
-  assert.equal(result.userDataReady, true)
-  await result.stop()
-})
-
-
-test("logs stack and cause details when a user-data RPC error has an empty message", async () => {
-  const broker = createBroker()
-  const diagnostics = []
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error: (entry) => diagnostics.push(entry),
-    },
-  })
-  const error = new TypeError("")
-  error.cause = new Error("socket callback failed")
-  broker.emitUserDataStatus({
-    type: "rpcError",
-    error,
-    recoveryRequired: false
-  })
-
-  const diagnostic = diagnostics.find((entry) =>
-    entry?.message === "User-data stream error")
-  assert.ok(diagnostic)
-  assert.equal(diagnostic.statusType, "rpcError")
-  assert.equal(diagnostic.errorName, "TypeError")
-  assert.equal(diagnostic.errorMessage, "(empty error message)")
-  assert.match(diagnostic.errorStack, /TypeError/)
-  assert.equal(diagnostic.causeName, "Error")
-  assert.equal(diagnostic.causeMessage, "socket callback failed")
-  assert.match(diagnostic.causeStack, /socket callback failed/)
-  await result.stop()
-})
-
-test("keeps recovery blocked and does not acknowledge when the fresh account snapshot fails", async () => {
-  const broker = createBroker()
-  const {getAccountSnapshot} = broker
-  let accountReads = 0
-  broker.getAccountSnapshot = async () => {
-    accountReads += 1
-    if (accountReads === 2) {return {
-      ok: false,
-      errors: [new Error("account endpoint unavailable")]
-    }}
-    return getAccountSnapshot()
-  }
-  let acknowledgementCount = 0
-  let resolveFailure
-  const failed = new Promise((resolve) => { resolveFailure = resolve })
-  const {subscribeForUserData} = broker
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        acknowledgeRecovery: () => { acknowledgementCount += 1; return true },
-      },
-    }
+  const broker = makeVolatilityReadyBroker(createBroker(calls), ["BTCUSDT", "ETHUSDT"])
+  const shutdownOrderReconciliationReads = []
+  const getOpenOrders = broker.getOpenOrders.bind(broker)
+  broker.getOpenOrders = async (options = {}) => {
+    shutdownOrderReconciliationReads.push(options.symbol ?? "ACCOUNT")
+    return getOpenOrders(options)
   }
 
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development"
-    },
-    brokerAdapterFactory: () => broker,
-    evaluateStrategy: () => ({ action: "NO_ACTION" }),
-    logger: {
-      info() {},
-      error: (entry) => {
-        if (entry?.message === "application recovery failed; trading remains blocked") {
-          resolveFailure(entry)
-        }
-      },
-    },
-  })
-
-  broker.emitUserDataStatus({
-    type: "recovered",
-    subscriptionId: 17,
-    recoveryRequired: true,
-    reconciliationRequired: true,
-  })
-  await waitForTestSignal(failed, "failed recovery audit", () => ({
-    accountReads,
-    acknowledgementCount
-  }), 2_000)
-
-  assert.equal(acknowledgementCount, 0)
-  assert.equal(result.userDataReady, false)
-  assert.equal(result.userDataStatus, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/, "shutdown must reject when startup recovery leaves user-data reconciliation incomplete")
-})
-
-function configureStaleRecoveryRace(broker) {
-  const { getAccountSnapshot, subscribeForUserData } = broker
-  const signals = {}
-  const counters = { accountReads: 0,
-    acknowledgements: 0 }
-  signals.recoverySnapshotStarted = new Promise((resolve) => { signals.resolveSnapshotStarted = resolve })
-  signals.recoverySnapshotGate = new Promise((resolve) => { signals.releaseSnapshot = resolve })
-  signals.staleFailure = new Promise((resolve) => { signals.resolveStaleFailure = resolve })
-  broker.getAccountSnapshot = async () => {
-    counters.accountReads += 1
-    if (counters.accountReads === 2) {
-      signals.resolveSnapshotStarted()
-      await signals.recoverySnapshotGate
-    }
-    return getAccountSnapshot()
-  }
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        acknowledgeRecovery: () => {
-          counters.acknowledgements += 1
-          return true
-        },
-      },
-    }
-  }
-  return {
-    ...signals,
-    getAccountReads: () => counters.accountReads,
-    getAcknowledgements: () => counters.acknowledgements,
-  }
-}
-
-test("does not acknowledge a stale recovery after a newer disconnect", async () => {
-  const broker = createBroker()
-  const race = configureStaleRecoveryRace(broker)
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    evaluateStrategy: () => ({ action: "NO_ACTION" }),
-    logger: {
-      info() {},
-      error: (entry) => {
-        if (entry?.message === "application recovery failed; trading remains blocked") {
-          race.resolveStaleFailure(entry)
-        }
-      },
-    },
-  })
-  broker.emitUserDataStatus({
-    type: "recovered",
-    subscriptionId: 17,
-    recoveryRequired: true,
-    reconciliationRequired: true,
-  })
-  await waitForTestSignal(race.recoverySnapshotStarted, "recovery account snapshot", () => ({
-    accountReads: race.getAccountReads(),
-  }), 2_000)
-  broker.emitUserDataStatus({
-    type: "connectionClosed",
-    code: 1006,
-    recoveryRequired: true,
-  })
-  race.releaseSnapshot()
-  await waitForTestSignal(race.staleFailure, "stale recovery rejection", () => ({
-    accountReads: race.getAccountReads(),
-    acknowledgementCount: race.getAcknowledgements(),
-  }), 2_000)
-  assert.equal(race.getAcknowledgements(), 0)
-  assert.equal(result.userDataReady, false)
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/)
-})
-
-
-test("fails startup when user-data recovery is required during subscription setup", async () => {
-  const broker = createBroker()
-  const {subscribeForUserData} = broker
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    handlers.onStatus({
-      type: "recovered",
-      recoveryRequired: true,
-      reconciliationRequired: true
-    })
-    return result
-  }
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => appConfig,
+  try {
+    const runtime = await startHarvesterForTest({
+      loadConfig: async () => createTwoMarketStartupConfig(),
       env: binanceEnv,
+      operationalStateStore,
       brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {}
-      },
-    }),
-    /user-data stream reconciliation is required/,
-  )
+      eventPublisher,
+      logger: createTwoMarketShutdownLogger({
+        calls,
+        infoRecords,
+      }),
+    })
+    shutdownOrderReconciliationReads.length = 0
+    const stopResult = await runtime.stop()
+    const processHistory = await operationalStateStore.readAll()
+    assert.ok(
+      shutdownOrderReconciliationReads.includes("ACCOUNT"),
+      "Shutdown must fetch authoritative account-wide open-order state after startup PREFLIGHT.",
+    )
+    assertTwoMarketShutdownAcceptance({
+      calls,
+      infoRecords,
+      publishedEvents,
+      stopResult,
+      processHistory,
+    })
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
 })
 
-test("marks trading ready only after the mandatory account preflight audit", async () => {
-  const broker = createBroker()
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
+test("fails closed and durably records blocked CLOSING open orders when account-wide reconciliation fails", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-multimarket-open-orders-failure-"))
+  const operationalStateStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "multimarket-open-orders-failure",
   })
-  assert.equal(result.userDataReady, true)
-  broker.emitUserDataStatus({
-    type: "ready",
-    recoveryRequired: false
+  const initialized = await operationalStateStore.initialize()
+  assert.equal(initialized.ok, true, "The durable process-state fixture must initialize.")
+  const fixture = createClosingOpenOrdersFailureFixture()
+  const { calls, publishedEvents, infoRecords, eventPublisher, broker } = fixture
+
+  try {
+    const runtime = await startHarvesterForTest({
+      loadConfig: async () => createTwoMarketStartupConfig(),
+      env: binanceEnv,
+      operationalStateStore,
+      brokerAdapterFactory: () => broker,
+      eventPublisher,
+      logger: createTwoMarketShutdownLogger({
+        calls,
+        infoRecords,
+      }),
+    })
+    fixture.rejectAccountWideRead()
+
+    await assert.rejects(
+      runtime.stop(),
+      (error) => error.shutdownDiagnostics?.auditReasons?.includes("CLOSING_OPEN_ORDERS_SNAPSHOT_FAILED") === true,
+      "An unavailable account-wide CLOSING order snapshot must prevent runtime shutdown from succeeding.",
+    )
+
+    assert.ok(publishedEvents.some((event) =>
+      event.name === "account.open_orders_captured" &&
+      event.data.phase === "CLOSING" &&
+      event.data.readiness === "BLOCKED" &&
+      event.data.blockReasons.includes("CLOSING_OPEN_ORDERS_CAPTURE_FAILED")),
+    "A failed CLOSING order read must publish explicit BLOCKED evidence, not an empty READY snapshot.")
+    assert.ok(publishedEvents.some((event) =>
+      event.name === "account.snapshot_captured" &&
+      event.data.phase === "CLOSING" &&
+      event.data.auditStatus === "INCOMPLETE"),
+    "The paired CLOSING balance audit must be INCOMPLETE after order evidence fails.")
+
+    for (const symbol of ["BTCUSDT", "ETHUSDT"]) {
+      assert.equal(calls.includes(`unsubscribe:${symbol}`), false, "Market feeds must remain connected.")
+    }
+    assert.equal(calls.includes("unsubscribe:user-data"), false, "User-data intake must remain connected.")
+    assert.equal(calls.includes("disconnect"), false, "The broker must remain connected.")
+    const processHistory = await operationalStateStore.readAll()
+    assert.equal(processHistory.ok, true, "The durable process-state history must remain readable.")
+    assert.equal(processHistory.data.records.some((record) => record.factType === "PROCESS_STOPPED"), false, "Failed CLOSING order reconciliation must never append PROCESS_STOPPED.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("fails closed before teardown when composed Journal durability cannot be proven", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-multimarket-journal-failure-"))
+  const operationalStateStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "multimarket-journal-failure",
   })
-  assert.equal(result.userDataReady, true)
-  assert.equal(result.placeOrder, undefined)
-  assert.equal(result.broker, undefined)
-  await result.stop()
+  const initialized = await operationalStateStore.initialize()
+  assert.equal(initialized.ok, true, "The durable process-state fixture must initialize.")
+  const calls = []
+  const publishedEvents = []
+  const infoRecords = []
+  const eventPublisher = createTwoMarketShutdownEventPublisher({
+    calls,
+    publishedEvents,
+  })
+  const broker = makeVolatilityReadyBroker(createBroker(calls), ["BTCUSDT", "ETHUSDT"])
+
+  try {
+    const runtime = await startHarvesterForTest({
+      loadConfig: async () => createTwoMarketStartupConfig(),
+      env: binanceEnv,
+      operationalStateStore,
+      brokerAdapterFactory: () => broker,
+      eventPublisher,
+      logger: createTwoMarketShutdownLogger({
+        calls,
+        infoRecords,
+      }),
+    })
+    eventPublisher.failNextFlush()
+    await assert.rejects(runtime.stop())
+    assert.ok(calls.includes("journal-flush-failed"), "The injected Journal durability failure must be observed.")
+    for (const symbol of ["BTCUSDT", "ETHUSDT"]) {
+      assert.equal(calls.includes(`unsubscribe:${symbol}`), false, "A market feed must remain connected after failed Journal durability.")
+    }
+    assert.equal(calls.includes("unsubscribe:user-data"), false, "User-data intake must remain connected after failed Journal durability.")
+    assert.equal(calls.includes("disconnect"), false, "The broker must remain connected after failed Journal durability.")
+    const processHistory = await operationalStateStore.readAll()
+    assert.equal(processHistory.ok, true, "The durable process-state history must remain readable.")
+    assert.equal(processHistory.data.records.some((record) => record.factType === "PROCESS_STOPPED"), false, "Failed shutdown must never append PROCESS_STOPPED.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
 })
 
 test("blocks trading after execution accounting failure", async () => {
@@ -1858,79 +1118,11 @@ test("blocks trading after execution accounting failure", async () => {
     fill: createFill({ tradeId: "trade-2" }),
   })
   await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(result.userDataReady, false)
-  assert.equal(result.userDataStatus, "EXECUTION_ACCOUNTING_FAILED")
-  assert.equal(result.placeOrder, undefined)
-  assert.equal(result.broker, undefined)
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/)
-})
-
-test("fails startup closed when user-data subscription cannot be established", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  broker.subscribeForUserData = async () => ({
-    ok: false,
-    errors: [new Error("user stream unavailable")],
-  })
-
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {}
-      },
-    }),
-    /Unable to subscribe to user data: user stream unavailable/,
-  )
-  assert.deepEqual(calls, ["connect", "filters:BTCUSDT", "filters:ETHUSDT", "disconnect"])
-})
-
-test("does not expose a broker port that could bypass the trading engine", async () => {
-  const broker = createBroker()
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
-  })
-
-  assert.equal(result.placeOrder, undefined)
-  assert.equal(result.broker, undefined)
-  await result.stop()
-})
-
-test("fails closed on malformed external TRADE reports", async () => {
-  const broker = createBroker()
-  let observed = false
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
-    onUserDataEvent: async () => { observed = true },
-  })
-  await broker.emitUserDataEvent({
-    eventType: "executionReport",
-    executionType: "TRADE",
-    fill: { malformed: true },
-  })
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(observed, false, "Malformed external fills must not be forwarded as owned execution events")
-  assert.equal(result.userDataReady, false)
-  assert.equal(result.userDataStatus, "EXECUTION_ACCOUNTING_FAILED")
-  assert.equal(result.portfolio.positions.length, 0)
-  assert.equal(result.placeOrder, undefined)
-  assert.equal(result.broker, undefined)
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/)
+  assert.equal(result.userDataReady, false, "Execution-accounting failure gate: expected result.userDataReady to equal false.")
+  assert.equal(result.userDataStatus, "EXECUTION_ACCOUNTING_FAILED", "Execution-accounting failure gate: expected result.userDataStatus to equal \"EXECUTION_ACCOUNTING_FAILED\".")
+  assert.equal(result.placeOrder, undefined, "Execution-accounting failure gate: expected result.placeOrder to equal undefined.")
+  assert.equal(result.broker, undefined, "Execution-accounting failure gate: expected result.broker to equal undefined.")
+  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/, "Execution-accounting failure gate: expected result.stop() to reject or throw with /Harvester shutdown was incomplete/.")
 })
 
 test("fails startup before opening streams when required minimum notional is unavailable", async () => {
@@ -1963,162 +1155,11 @@ test("fails startup before opening streams when required minimum notional is una
         error() {}
       },
     }),
-    /Required exchange trading rule is unavailable: MIN_NOTIONAL/,
+    /Required exchange trading rule is unavailable: MIN_NOTIONAL/, "Minimum-notional startup validation: expected startHarvesterForTest({\n      loadConfig: async () => appConfig,\n      env: binanceEnv,\n      brokerAdapterFactory: () => broker,\n      logger: {\n        info() {},\n        error() {}\n      },\n    }) to reject or throw with /Required exchange trading rule is unavailable: MIN_NOTIONAL/."
   )
-  assert.deepEqual(calls, ["connect", "filters:BTCUSDT", "disconnect"])
+  assert.deepEqual(calls, ["connect", "filters:BTCUSDT", "disconnect"], "Minimum-notional startup validation: expected calls to deeply equal [\"connect\", \"filters:BTCUSDT\", \"disconnect\"].")
 })
 
-test("fails startup when the configured post-only order type is unsupported", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  broker.getSymbolFilters = async ({ symbol }) => {
-    calls.push(`filters:${  symbol}`)
-    return {
-      ok: true,
-      data: {
-        ...createMarketMetadata(symbol),
-        supportedOrderTypes: ["LIMIT", "MARKET"],
-      },
-    }
-  }
-
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {}
-      },
-    }),
-    /does not support required LIMIT_MAKER/,
-  )
-  assert.deepEqual(calls, ["connect", "filters:BTCUSDT", "disconnect"])
-})
-
-test("does not request another account snapshot after a TRADE when later snapshots would fail", async () => {
-  const broker = createBroker()
-  const {getAccountSnapshot} = broker
-  let calls = 0
-  broker.getAccountSnapshot = async () => {
-    calls += 1
-    if (calls === 1) {return getAccountSnapshot()}
-    return {
-      ok: false,
-      errors: [new Error("account endpoint unavailable")]
-    }
-  }
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
-  })
-
-  broker.emitUserDataEvent({
-    eventType: "executionReport",
-    executionType: "TRADE",
-    fill: createFill({ tradeId: "account-refresh-failure" }),
-  })
-  await new Promise((resolve) => setImmediate(resolve))
-
-  assert.equal(result.userDataReady, false)
-  assert.equal(result.userDataStatus, "EXECUTION_ACCOUNTING_FAILED")
-  assert.equal(result.portfolio.getPosition({ symbol: "BTCUSDT" }), undefined)
-  assert.equal(result.getAccountSnapshot().sourceTime, 1)
-  assert.equal(calls, 1)
-  assert.equal(result.placeOrder, undefined)
-  assert.equal(result.broker, undefined)
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/)
-})
-
-test("fails startup when the exchange snapshot omits a configured market asset", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  broker.getAccountSnapshot = async () => {
-    calls.push("account:snapshot")
-    const asset = new Asset({
-      id: "asset:BTC",
-      code: "BTC"
-    })
-    return {
-      ok: true,
-      data: {
-        balances: [new Balance({
-          free: new Quantity({
-            amount: "1",
-            asset
-          }),
-          locked: new Quantity({
-            amount: "0",
-            asset
-          }),
-        })],
-        sourceTime: 1,
-      },
-    }
-  }
-
-  await assert.rejects(
-    startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {}
-      },
-    }),
-    /missing required market asset balances: USDT/,
-  )
-  assert.deepEqual(calls, [
-    "connect",
-    "filters:BTCUSDT",
-    "filters:ETHUSDT",
-    "subscribe:user-data",
-    "account:snapshot",
-    "unsubscribe:user-data",
-    "disconnect",
-  ])
-})
-
-
-test("does not clear the ownership gate after stream recovery acknowledgement", async () => {
-  const broker = createBroker()
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    logger: {
-      info() {},
-      error() {}
-    },
-  })
-
-  broker.emitUserDataStatus({
-    type: "connectionClosed",
-    recoveryRequired: true
-  })
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(result.userDataReady, false)
-  assert.equal(result.userDataStatus, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
-
-  broker.emitUserDataStatus({
-    type: "reconciled",
-    recoveryRequired: false,
-    reconciliationRequired: false,
-    subscriptionId: "stale-subscription",
-    recoveryGeneration: 0,
-  })
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(result.userDataReady, false, "A stream acknowledgement without a matching application recovery audit cannot clear the ownership gate")
-  assert.equal(result.userDataStatus, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/)
-})
 class TestnetTradingRecoveryScenario {
   createBrokerPart1() {
     return {
@@ -2356,8 +1397,7 @@ class TestnetTradingRecoveryScenario {
           quantity: order.quantity
         })
         this.submittedOrders.push(order)
-        if (this.submittedOrders.length === 3) {this.resolveThreeOrders()}
-        if (this.submittedOrders.length === 5) {this.resolveFiveOrders()}
+        if (this.submittedOrders.length === 2) {this.resolveTwoOrders()}
         const acknowledgedOrder = new CanonicalOrder({
             clientOrderId: order.clientOrderId,
             brokerOrderId: `broker-${  order.clientOrderId}`,
@@ -2456,11 +1496,8 @@ class TestnetTradingRecoveryScenario {
       this.resolveRecoveryAcknowledged = resolve
     })
   
-    this.resolveThreeOrders = undefined
-    this.resolveFiveOrders = undefined
-    this.threeOrdersSubmitted = new Promise((resolve) => { this.resolveThreeOrders = resolve })
-  
-    this.fiveOrdersSubmitted = new Promise((resolve) => { this.resolveFiveOrders = resolve })
+    this.resolveTwoOrders = undefined
+    this.twoOrdersSubmitted = new Promise((resolve) => { this.resolveTwoOrders = resolve })
   
     this.marketMetadata = createMarketMetadata("BTCUSDT")
   
@@ -2487,6 +1524,7 @@ class TestnetTradingRecoveryScenario {
         BTCUSDT: {
           enabled: true,
             tradingEnvironment: "both",
+            enableVolatilityProtection: true,
           investment: 2000,
           orderQuantity: 0.01,
           keepQuantity: 0.001,
@@ -2553,7 +1591,7 @@ class TestnetTradingRecoveryScenario {
       },
     })
   
-    assert.equal(this.runtime.userDataReady, true)
+    assert.equal(this.runtime.userDataReady, true, "TESTNET conservative recovery-cycle scenario: expected this.runtime.userDataReady to equal true.")
   
     this.readinessTransitions = [this.runtime.userDataReady]
   
@@ -2580,7 +1618,7 @@ class TestnetTradingRecoveryScenario {
   
     assert.equal(this.submittedOrders.length, 1, "a fresh non-crossing book should release the initial BUY")
   
-    assert.equal(this.submittedOrders[0].side, "BUY")
+    assert.equal(this.submittedOrders[0].side, "BUY", "TESTNET conservative recovery-cycle scenario: expected this.submittedOrders[0].side to equal \"BUY\".")
   
   
     const acknowledgedBuy = new CanonicalOrder({
@@ -2622,11 +1660,11 @@ class TestnetTradingRecoveryScenario {
       lifecycleStatus === "ACCEPTED" &&
       clientOrderId === acknowledgedBuy.clientOrderId)
   
-    assert.ok(this.acceptedOrderLog)
+    assert.ok(this.acceptedOrderLog, "TESTNET conservative recovery-cycle scenario: expected this.acceptedOrderLog to be truthy.")
   
-    assert.equal(this.acceptedOrderLog.price, this.submittedOrders[0].price)
+    assert.equal(this.acceptedOrderLog.price, this.submittedOrders[0].price, "TESTNET conservative recovery-cycle scenario: expected this.acceptedOrderLog.price to equal this.submittedOrders[0].price.")
   
-    assert.equal(this.acceptedOrderLog.quantity, this.submittedOrders[0].quantity)
+    assert.equal(this.acceptedOrderLog.quantity, this.submittedOrders[0].quantity, "TESTNET conservative recovery-cycle scenario: expected this.acceptedOrderLog.quantity to equal this.submittedOrders[0].quantity.")
   
   
     this.submitted = this.calls.find((call) => typeof call === "object")
@@ -2941,104 +1979,41 @@ class TestnetTradingRecoveryScenario {
   }
 
   async runStep10() {
-  
-    await waitForTestSignal(this.threeOrdersSubmitted, "three order submissions after the first BUY fill", () => ({
-      submittedOrders: this.submittedOrders.map(({
-        side,
-        price
-      }) => ({
-        side,
-        price
-      })),
-      userDataReady: this.runtime.userDataReady,
-      userDataStatus: this.runtime.userDataStatus,
-      errors: this.runtimeErrors,
-    }))
-  
-    this.secondBuyIntent = this.submittedOrders.find((order) => order.side === "BUY" && order.clientOrderId !== this.clientOrderId)
-  
-    this.canonicalSecondBuy = new CanonicalOrder({
-      clientOrderId: this.secondBuyIntent.clientOrderId,
-      brokerOrderId: `broker-${  this.secondBuyIntent.clientOrderId}`,
-      market: this.marketMetadata.market,
-      side: "BUY",
-      type: "LIMIT_MAKER",
-      limitPrice: new Money({
-        amount: this.secondBuyIntent.price,
-        asset: this.marketMetadata.market.quoteAsset
+    await waitForTestSignal(
+      this.twoOrdersSubmitted,
+      "the initial BUY and recovery SELL submissions after the first BUY fill",
+      () => ({
+        submittedOrders: this.submittedOrders.map(({ side, price }) => ({
+          side,
+          price,
+        })),
+        userDataReady: this.runtime.userDataReady,
+        userDataStatus: this.runtime.userDataStatus,
+        errors: this.runtimeErrors,
       }),
-      originalQuantity: new Quantity({
-        amount: this.secondBuyIntent.quantity,
-        asset: this.marketMetadata.market.baseAsset
-      }),
-      executedQuantity: new Quantity({
-        amount: this.secondBuyIntent.quantity,
-        asset: this.marketMetadata.market.baseAsset
-      }),
-      status: "FILLED",
-      createdAt: 1,
-      acknowledgedAt: 1,
-      updatedAt: 3,
-      completedAt: 3,
-    })
-  
+    )
+
+    assert.deepEqual(
+      this.submittedOrders.map(({ side }) => side),
+      ["BUY", "SELL"],
+      "An initial BUY fill may create recovery coverage, but must not create a next standing BUY during the active cycle.",
+    )
+    this.replacementSell = this.submittedOrders.find((order) => order.side === "SELL")
+    assert.ok(this.replacementSell, "The active cycle must have one recovery SELL.")
   }
 
   async runStep11() {
-    this.secondBuyFill = new Fill({
-      tradeId: "testnet-second-buy-fill",
-      brokerOrderId: this.canonicalSecondBuy.brokerOrderId,
-      clientOrderId: this.canonicalSecondBuy.clientOrderId,
-      market: this.marketMetadata.market,
-      side: "BUY",
-      price: new Money({
-        amount: this.secondBuyIntent.price,
-        asset: this.marketMetadata.market.quoteAsset
-      }),
-      quantity: new Quantity({
-        amount: this.secondBuyIntent.quantity,
-        asset: this.marketMetadata.market.baseAsset
-      }),
-      quoteQuantity: new Money({
-        amount: multiplyDecimal({
-          left: this.secondBuyIntent.price,
-          right: this.secondBuyIntent.quantity
-        }),
-        asset: this.marketMetadata.market.quoteAsset,
-      }),
-      commissions: [],
-      commissionStatus: "COMPLETE",
-    })
-  
     this.baseBalance = "0.02"
-  
-    this.userDataHandlers.onEvent({
-      event: {
-        eventType: "executionReport",
-        executionType: "TRADE",
-        executedOrder: this.canonicalSecondBuy,
-        fill: this.secondBuyFill,
-      },
-    })
-  
-    await waitForTestSignal(this.fiveOrdersSubmitted, "five order submissions after the second BUY fill", () => ({
-      submittedOrders: this.submittedOrders.map(({
-        side,
-        price
-      }) => ({
-        side,
-        price
-      })),
-      userDataReady: this.runtime.userDataReady,
-      userDataStatus: this.runtime.userDataStatus,
-      errors: this.runtimeErrors,
-    }))
-  
-  
-    this.replacementSell = this.submittedOrders.filter((order) => order.side === "SELL").at(-1)
-  
-    assert.equal(this.replacementSell.side, "SELL")
-  
+    assert.equal(
+      this.submittedOrders.filter((order) => order.side === "BUY").length,
+      1,
+      "No second BUY may be submitted before the recovery SELL is fully reconciled and the cycle completes.",
+    )
+    assert.equal(
+      this.submittedOrders.filter((order) => order.side === "SELL").length,
+      1,
+      "The active cycle must reserve one recovery SELL.",
+    )
   }
 
   async runStep12() {
@@ -3123,19 +2098,19 @@ class TestnetTradingRecoveryScenario {
       message,
       tradeId
     }) =>
-      message === "Execution accounted" && tradeId === "testnet-buy-fill"))
+      message === "Execution accounted" && tradeId === "testnet-buy-fill"), "TESTNET conservative recovery-cycle scenario: expected this.runtimeDebug.some(({\n      message,\n      tradeId\n    }) =>\n      message === \"Execution accounted\" && tradeId === \"testnet-buy-fill\") to be truthy.")
   
     assert.ok(this.runtimeDebug.some(({
       message,
       tradeId
     }) =>
-      message === "Execution accounted" && tradeId === "testnet-sell-fill"))
+      message === "Execution accounted" && tradeId === "testnet-sell-fill"), "TESTNET conservative recovery-cycle scenario: expected this.runtimeDebug.some(({\n      message,\n      tradeId\n    }) =>\n      message === \"Execution accounted\" && tradeId === \"testnet-sell-fill\") to be truthy.")
   
     assert.ok(this.runtimeDebug.some(({ message }) =>
-      message === "recovery completion evaluation input"))
+      message === "recovery completion evaluation input"), "TESTNET conservative recovery-cycle scenario: expected this.runtimeDebug.some(({ message }) =>\n      message === \"recovery completion evaluation input\") to be truthy.")
   
     assert.ok(this.runtimeDebug.some(({ message }) =>
-      message === "Recovery cycle completed"))
+      message === "Recovery cycle completed"), "TESTNET conservative recovery-cycle scenario: expected this.runtimeDebug.some(({ message }) =>\n      message === \"Recovery cycle completed\") to be truthy.")
   
     await this.subscriptions.get("BTCUSDT")({
       eventType: "aggTrade",
@@ -3143,11 +2118,17 @@ class TestnetTradingRecoveryScenario {
       price: "65000.12",
       timestamp: 1000,
     })
+    await this.subscriptions.get("BTCUSDT")({
+      eventType: "aggTrade",
+      symbol: "BTCUSDT",
+      price: "65000.20",
+      timestamp: 1001,
+    })
   
-    // With no active position left, the subsequent market tick preserves the
-    // existing trailing-BUY behavior: it replaces the standing BUY. Shutdown
+    // The first post-completion tick submits the next BUY. A second tick
+    // exercises the existing trailing-BUY replacement behavior. Shutdown
     // then cancels the replacement BUY while leaving recovery SELLs untouched.
-    assert.equal(this.submittedOrders.length, 6, "the completed recovery cycle must leave all six expected BUY and SELL submissions recorded")
+    assert.equal(this.submittedOrders.length, 4, "the completed recovery cycle must leave the initial BUY, recovery SELL, next BUY and its trailing replacement recorded")
   
     assert.equal(this.buyCancellationCount.value, 1, "the subsequent market tick must trail the standing BUY once")
   
@@ -3157,13 +2138,13 @@ class TestnetTradingRecoveryScenario {
   
     this.position = this.runtime.portfolio.getPosition({ symbol: "BTCUSDT" })
   
-    assert.equal(this.position.baseQuantity.amount, "0")
+    assert.equal(this.position.baseQuantity.amount, "0", "TESTNET conservative recovery-cycle scenario: expected this.position.baseQuantity.amount to equal \"0\".")
   
-    assert.equal(this.position.freeBaseQuantity.amount, "0.001")
+    assert.equal(this.position.freeBaseQuantity.amount, "0.001", "TESTNET conservative recovery-cycle scenario: expected this.position.freeBaseQuantity.amount to equal \"0.001\".")
   
-    assert.equal(this.runtime.getRecoveryLedger({ marketId: this.marketMetadata.market.id }).buyCost, "0")
+    assert.equal(this.runtime.getRecoveryLedger({ marketId: this.marketMetadata.market.id }).buyCost, "0", "TESTNET conservative recovery-cycle scenario: expected this.runtime.getRecoveryLedger({ marketId: this.marketMetadata.market.id }).buyCost to equal \"0\".")
   
-    assert.deepEqual(this.submittedOrders.map((order) => order.side), ["BUY", "SELL", "BUY", "SELL", "BUY", "BUY"])
+    assert.deepEqual(this.submittedOrders.map((order) => order.side), ["BUY", "SELL", "BUY", "BUY"], "TESTNET conservative recovery-cycle scenario: expected this.submittedOrders.map((order) => order.side) to deeply equal [\"BUY\", \"SELL\", \"BUY\", \"SELL\", \"BUY\", \"BUY\"].")
   }
 
   async run() {
@@ -3188,285 +2169,6 @@ test("explicit TESTNET trading drains its first BUY fill once after 254 recovery
   await scenario.run()
 })
 
-function createLifecycleLogCapture() {
-  const calls = []
-  return {
-    calls,
-    logger: {
-      debug: (data) => calls.push({
-        level: "debug",
-        ...data,
-      }),
-      info: (data) => calls.push({
-        level: "info",
-        ...data,
-      }),
-      system: (data) => calls.push({
-        level: "system",
-        ...data,
-      }),
-      error: (data) => calls.push({
-        level: "error",
-        ...data,
-      }),
-    },
-  }
-}
-
-async function emitLifecycleLogTestEvents({ broker }) {
-  await broker.emitUserDataStatus({
-    type: "reconciled",
-    recoveryRequired: false,
-  })
-  await broker.emitPrice("BTCUSDT", {
-    eventType: "aggTrade",
-    symbol: "BTCUSDT",
-    price: "65000.12",
-    timestamp: 123,
-  })
-  await broker.emitBookTicker("BTCUSDT", {
-    symbol: "BTCUSDT",
-    bestBidPrice: "65000.11",
-    bestBidQuantity: "1",
-    bestAskPrice: "65000.13",
-    bestAskQuantity: "1",
-    timestamp: 123,
-  })
-}
-
-function assertLifecycleLogLevels({ calls }) {
-  const systemMessages = calls.filter(({ level }) => level === "system").map(({ message }) => message)
-  const debugCalls = calls.filter(({ level }) => level === "debug")
-  const marketEvaluations = debugCalls.filter(({ message }) => message === "Market price evaluated")
-  const targetMarketEvaluation = marketEvaluations.find(({ price }) => price === "65000.12")
-  assert.ok(marketEvaluations.length >= 1)
-  assert.ok(targetMarketEvaluation)
-  assert.equal(targetMarketEvaluation.level, "debug")
-  assert.equal(targetMarketEvaluation.message, "Market price evaluated")
-  assert.equal(targetMarketEvaluation.symbol, "BTCUSDT")
-  assert.equal(targetMarketEvaluation.price, "65000.12")
-  assert.ok(typeof targetMarketEvaluation.action === "string" && targetMarketEvaluation.action.length > 0)
-  assert.notEqual(targetMarketEvaluation.action, "UNKNOWN")
-  for (const message of [
-    "App configuration validated",
-    "User-data stream connected",
-    "Exchange account snapshot loaded",
-    "Conservative TESTNET trading engine activated",
-    "Book ticker subscribed",
-    "Market data subscribed",
-  ]) {
-    assert.ok(systemMessages.includes(message))
-  }
-  const marketEvent = debugCalls.find(({ message, price }) =>
-    message === "Harvester market price event received" && price === "65000.12")
-  const evaluationStarted = debugCalls.find(({ message, marketEventId }) =>
-    message === "Harvester Conservative evaluation started" &&
-    marketEventId === marketEvent?.marketEventId)
-  const evaluationDecided = debugCalls.find(({ message, evaluationId }) =>
-    message === "Harvester Conservative evaluation decided" &&
-    evaluationId === evaluationStarted?.evaluationId)
-  assert.ok(marketEvent)
-  assert.ok(evaluationStarted)
-  assert.ok(evaluationDecided)
-  assert.equal(marketEvent.symbol, "BTCUSDT")
-  assert.equal(marketEvent.price, "65000.12")
-  assert.equal(evaluationStarted.marketEventId, marketEvent.marketEventId)
-  assert.equal(evaluationStarted.symbol, "BTCUSDT")
-  assert.equal(evaluationStarted.marketPrice.price, "65000.12")
-  assert.equal(evaluationStarted.lastBuyPrice, null)
-  assert.deepEqual(evaluationStarted.activeOrders, [])
-  assert.ok(Array.isArray(evaluationStarted.portfolio.positions))
-  assert.equal(evaluationDecided.evaluationId, evaluationStarted.evaluationId)
-  assert.ok(Array.isArray(evaluationDecided.actions))
-}
-
-
-test("logs lifecycle readiness at SYSTEM and routine market evaluation at DEBUG", async () => {
-  const broker = createBroker()
-  broker.getOpenOrders = async () => ({
-    ok: true,
-    data: [],
-  })
-  const logCapture = createLifecycleLogCapture()
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    evaluateStrategy: () => ({
-      action: "NO_ACTION",
-    }),
-    now: () => 123,
-    logger: logCapture.logger,
-  })
-
-  await emitLifecycleLogTestEvents({
-    broker,
-  })
-  assertLifecycleLogLevels({
-    calls: logCapture.calls,
-  })
-  await runtime.stop()
-})
-
-
-function createPostOnlyAdapterClient() {
-  return {
-    capabilities: createBinanceCapabilities(),
-    connect: async () => {},
-    disconnect: async () => {},
-    createOrder: async () => ({
-      ok: true,
-    }),
-    cancelOrder: async () => ({
-      ok: true,
-    }),
-    getOpenOrders: async () => ({
-      ok: true,
-      data: [],
-    }),
-    getFills: async () => ({
-      ok: true,
-    }),
-    getCanonicalOrderHistory: async () => ({
-      ok: true,
-    }),
-    getCanonicalOrder: async () => ({
-      ok: false,
-      errors: [new Error("order not found")],
-    }),
-    getAccountSnapshot: async () => ({
-      ok: true,
-    }),
-    getSymbolFilters: async () => ({
-      ok: true,
-    }),
-    getExchangeMarkets: async () => ({
-      ok: true,
-      data: [],
-    }),
-    getPrices: async () => ({
-      ok: true,
-    }),
-    getCandles: async () => ({
-      ok: true,
-      data: [],
-    }),
-    subscribeForPrices: async () => ({
-      ok: true,
-    }),
-    subscribeForCandles: async () => ({
-      ok: true,
-      data: {
-        unsubscribe: async () => {},
-      },
-    }),
-    subscribeForBookTicker: async () => ({
-      ok: true,
-    }),
-    subscribeForUserData: async () => ({
-      ok: true,
-    }),
-  }
-}
-
-function createPostOnlyTestBroker({ client }) {
-  return createBinanceBrokerAdapter({
-    config: {
-      apiKey: "test-key",
-      apiSecret: "test-secret",
-      tradingMode: "testnet",
-    },
-    brokerFactory: () => client,
-  })
-}
-
-async function assertPostOnlyRejectionClassification({ broker, client }) {
-  const rejection = Object.assign(new Error("Order would immediately match and take."), {
-    code: -2010,
-  })
-  client.createCanonicalOrder = async () => ({
-    ok: false,
-    errors: [rejection],
-  })
-  const result = await broker.placeOrder({
-    order: {
-      symbol: "BTCUSDT",
-      type: "LIMIT_MAKER",
-    },
-  })
-  assert.equal(result.errors[0].code, "POST_ONLY_WOULD_TAKE")
-
-  const unrelated = Object.assign(new Error("insufficient balance"), {
-    code: -2010,
-  })
-  client.createCanonicalOrder = async () => ({
-    ok: false,
-    errors: [unrelated],
-  })
-  const other = await broker.placeOrder({
-    order: {
-      symbol: "BTCUSDT",
-      type: "LIMIT_MAKER",
-    },
-  })
-  assert.equal(other.errors[0], unrelated)
-
-  const unknownOutcome = Object.assign(new Error("Order would immediately match and take."), {
-    code: -2010,
-    outcomeUnknown: true,
-  })
-  client.createCanonicalOrder = async () => ({
-    ok: false,
-    errors: [unknownOutcome],
-  })
-  const unknown = await broker.placeOrder({
-    order: {
-      symbol: "BTCUSDT",
-      type: "LIMIT_MAKER",
-    },
-  })
-  assert.equal(unknown.errors[0], unknownOutcome)
-}
-
-async function assertBookTickerCallbackForwarded({ broker, client }) {
-  let forwardedSubscription
-  const onBookTicker = () => {}
-  client.subscribeForBookTicker = async (input) => {
-    forwardedSubscription = input
-    return {
-      ok: true,
-      data: {
-        unsubscribe: async () => {},
-      },
-    }
-  }
-  await broker.subscribeForBookTicker({
-    symbol: "BTCUSDT",
-    onBookTicker,
-  })
-  assert.equal(forwardedSubscription.symbol, "BTCUSDT")
-  assert.equal(forwardedSubscription.onBookTicker, onBookTicker)
-}
-
-
-test("normalizes only Binance Spot's definite POST-ONLY rejection", async () => {
-  const client = createPostOnlyAdapterClient()
-  const broker = createPostOnlyTestBroker({
-    client,
-  })
-  await assertPostOnlyRejectionClassification({
-    broker,
-    client,
-  })
-  await assertBookTickerCallbackForwarded({
-    broker,
-    client,
-  })
-})
-
 test("emits per-execution debug audit records with commission and before/after accounting", async () => {
   const debugRecords = []
   const result = await startHarvesterForTest({
@@ -3485,1218 +2187,167 @@ test("emits per-execution debug audit records with commission and before/after a
   })
   const applied = await result.updateTradingAccounting({ fill })
 
-  assert.equal(applied.ok, true)
+  assert.equal(applied.ok, true, "Execution accounting debug audit: expected applied.ok to equal true.")
   const received = debugRecords.find((record) =>
     record.message === "Execution received")
   const committed = debugRecords.find((record) =>
     record.message === "Execution accounted")
 
-  assert.equal(received.executionId, fill.id)
-  assert.equal(received.tradeId, "audited-trade")
-  assert.equal(received.symbol, "BTCUSDT")
-  assert.equal(received.side, "BUY")
-  assert.equal(received.liquidityRole, "UNKNOWN")
-  assert.equal(received.executedAt, undefined)
-  assert.equal(received.quantity, "0.01")
-  assert.equal(received.quoteQuantity, "650")
-  assert.equal(received.commissionStatus, "COMPLETE")
-  assert.deepEqual(received.commissions, [])
-  assert.equal(received.previousRecoveryLedger.legacyBuyCostMirror, "0")
-  assert.equal(committed.applied, true)
-  assert.equal(committed.duplicate, false)
-  assert.equal(committed.nextRecoveryLedger.legacyBuyCostMirror, "650")
-  assert.equal(committed.nextRecoveryLedger.netSellProceeds, "0")
-  assert.equal(committed.accountingDelta.portfolioActiveBase, "0.01")
-  assert.equal(committed.accountingDelta.positionSpent, "650")
-  assert.equal(committed.accountingDelta.netSellProceeds, "0")
-  assert.equal(committed.accountingDelta.outstandingRecoveryAmount, "650")
-  assert.equal(committed.accountingDelta.realizedNetProfit, "-650")
+  assert.equal(received.executionId, fill.id, "Execution accounting debug audit: expected received.executionId to equal fill.id.")
+  assert.equal(received.tradeId, "audited-trade", "Execution accounting debug audit: expected received.tradeId to equal \"audited-trade\".")
+  assert.equal(received.symbol, "BTCUSDT", "Execution accounting debug audit: expected received.symbol to equal \"BTCUSDT\".")
+  assert.equal(received.side, "BUY", "Execution accounting debug audit: expected received.side to equal \"BUY\".")
+  assert.equal(received.liquidityRole, "UNKNOWN", "Execution accounting debug audit: expected received.liquidityRole to equal \"UNKNOWN\".")
+  assert.equal(received.executedAt, undefined, "Execution accounting debug audit: expected received.executedAt to equal undefined.")
+  assert.equal(received.quantity, "0.01", "Execution accounting debug audit: expected received.quantity to equal \"0.01\".")
+  assert.equal(received.quoteQuantity, "650", "Execution accounting debug audit: expected received.quoteQuantity to equal \"650\".")
+  assert.equal(received.commissionStatus, "COMPLETE", "Execution accounting debug audit: expected received.commissionStatus to equal \"COMPLETE\".")
+  assert.deepEqual(received.commissions, [], "Execution accounting debug audit: expected received.commissions to deeply equal [].")
+  assert.equal(received.previousRecoveryLedger.legacyBuyCostMirror, "0", "Execution accounting debug audit: expected received.previousRecoveryLedger.legacyBuyCostMirror to equal \"0\".")
+  assert.equal(committed.applied, true, "Execution accounting debug audit: expected committed.applied to equal true.")
+  assert.equal(committed.duplicate, false, "Execution accounting debug audit: expected committed.duplicate to equal false.")
+  assert.equal(committed.nextRecoveryLedger.legacyBuyCostMirror, "650", "Execution accounting debug audit: expected committed.nextRecoveryLedger.legacyBuyCostMirror to equal \"650\".")
+  assert.equal(committed.nextRecoveryLedger.netSellProceeds, "0", "Execution accounting debug audit: expected committed.nextRecoveryLedger.netSellProceeds to equal \"0\".")
+  assert.equal(committed.accountingDelta.portfolioActiveBase, "0.01", "Execution accounting debug audit: expected committed.accountingDelta.portfolioActiveBase to equal \"0.01\".")
+  assert.equal(committed.accountingDelta.positionSpent, "650", "Execution accounting debug audit: expected committed.accountingDelta.positionSpent to equal \"650\".")
+  assert.equal(committed.accountingDelta.netSellProceeds, "0", "Execution accounting debug audit: expected committed.accountingDelta.netSellProceeds to equal \"0\".")
+  assert.equal(committed.accountingDelta.outstandingRecoveryAmount, "650", "Execution accounting debug audit: expected committed.accountingDelta.outstandingRecoveryAmount to equal \"650\".")
+  assert.equal(committed.accountingDelta.realizedNetProfit, "-650", "Execution accounting debug audit: expected committed.accountingDelta.realizedNetProfit to equal \"-650\".")
 
-  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/)
-  assert.equal(result.userDataStatus, "SHUTDOWN_INCOMPLETE")
-})
-
-
-test("keeps Binance connected when the CLOSING snapshot durability barrier fails", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  const events = []
-  let flushCount = 0
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development"
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher: {
-      publish: (event) => { events.push(event); return { ok: true } },
-      flush: async () => {
-        flushCount += 1
-        calls.push(`journal:flush:${  flushCount}`)
-        // Two startup audit barriers and one per-market safety barrier precede CLOSING.
-        return flushCount < 4
-          ? {
-            ok: true,
-            durable: true
-          }
-          : {
-            ok: false,
-            errors: [new Error("closing snapshot fsync failed")]
-          }
-      },
-    },
-    now: () => 1000,
-    logger: {
-      info() {},
-      error() {},
-      debug() {}
-    },
-  })
-
-  await assert.rejects(runtime.stop(), (error) => {
-    assert.match(error.message, /Unable to durably persist CLOSING account snapshot/)
-    assert.equal(error.recoveryFailure?.category, "DURABILITY")
-    return true
-  }, "Expected runtime.stop() to reject under the specified failure condition in \"keeps Binance connected when the CLOSING snapshot durability barrier fails\".")
-
-  const snapshots = events.filter((event) => event.name === "account.snapshot_captured")
-  assert.equal(flushCount, 4, "Expected flushCount to equal 4 in \"keeps Binance connected when the CLOSING snapshot durability barrier fails\".")
-  assert.equal(snapshots.length, 2, "Expected snapshots.length to equal 2 in \"keeps Binance connected when the CLOSING snapshot durability barrier fails\".")
-  assert.equal(snapshots[0].data.phase, "PREFLIGHT", "Expected snapshots[0].data.phase to equal \"PREFLIGHT\" in \"keeps Binance connected when the CLOSING snapshot durability barrier fails\".")
-  assert.equal(snapshots[1].data.phase, "CLOSING", "Expected snapshots[1].data.phase to equal \"CLOSING\" in \"keeps Binance connected when the CLOSING snapshot durability barrier fails\".")
-  assert.equal(
-    calls.includes("disconnect"),
-    false,
-    "A failed CLOSING Journal durability barrier must keep Binance connected instead of disconnecting after an incomplete audit.",
-  )
-})
-
-
-function blockSymbolOpenOrderQuery({ broker }) {
-  let releaseOpenOrders
-  let signalOpenOrdersStarted
-  const openOrdersGate = new Promise((resolve) => {
-    releaseOpenOrders = resolve
-  })
-  const openOrdersStarted = new Promise((resolve) => {
-    signalOpenOrdersStarted = resolve
-  })
-  broker.getOpenOrders = async ({ symbol } = {}) => {
-    if (symbol === undefined) {
-      return {
-        ok: true,
-        data: [],
-      }
-    }
-    signalOpenOrdersStarted()
-    await openOrdersGate
-    return {
-      ok: true,
-    }
-  }
-  return {
-    openOrdersStarted,
-    releaseOpenOrders,
-  }
-}
-
-function configureOwnedBuyBroker({ broker, calls, market }) {
-  broker.placeOrder = async ({ order }) => {
-    calls.push(`placeOrder:${  order.side}`)
-    return {
-      ok: true,
-      data: new CanonicalOrder({
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: `broker-${  order.clientOrderId}`,
-        market,
-        side: order.side,
-        type: order.type,
-        limitPrice: new Money({
-          amount: order.price,
-          asset: market.quoteAsset,
-        }),
-        originalQuantity: new Quantity({
-          amount: order.quantity,
-          asset: market.baseAsset,
-        }),
-        executedQuantity: new Quantity({
-          amount: "0",
-          asset: market.baseAsset,
-        }),
-        status: "OPEN",
-        createdAt: 1,
-        acknowledgedAt: 1,
-        updatedAt: 1,
-      }),
-    }
-  }
-  makeVolatilityReadyBroker(broker, ["BTCUSDT"])
-}
-
-function createHigherInvestmentConfig() {
-  return {
-    ...appConfig,
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...appConfig.strategies.CG_coinGrabber,
-        pairs: {
-          ...appConfig.strategies.CG_coinGrabber.pairs,
-          BTCUSDT: {
-            ...appConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
-            investment: 2000,
-          },
-        },
-      },
-    },
-  }
-}
-
-async function startOwnedOrderReconciliationFailureRuntime({ broker, events }) {
-  return startHarvesterForTest({
-    loadConfig: async () => createHigherInvestmentConfig(),
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher: {
-      publish: (event) => {
-        events.push(event)
-        return {
-          ok: true,
-        }
-      },
-      flush: async () => ({
-        ok: true,
-        durable: true,
-      }),
-    },
-    now: () => 1000,
-    logger: {
-      info() {},
-      error() {},
-      debug() {},
-    },
-  })
-}
-
-async function assertNoClosingAfterSafetyFailure({ snapshots, calls }) {
-  assert.equal(
-    snapshots.length,
-    1,
-    "Only PREFLIGHT may be published when an owned order cannot be reconciled; CLOSING requires proven strategy safety.",
-  )
-  assert.equal(calls.includes("disconnect"), false, "Expected calls.includes(\"disconnect\") to equal false in \"keeps Binance connected when the CLOSING snapshot durability barrier fails\".")
-  assert.equal(calls.includes("unsubscribe:user-data"), false, "Expected calls.includes(\"unsubscribe:user-data\") to equal false in \"keeps Binance connected when the CLOSING snapshot durability barrier fails\".")
-}
-
-
-test("does not publish CLOSING or disconnect when owned-order REST reconciliation fails", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  const events = []
-  const {market} = createMarketMetadata("BTCUSDT")
-  const blockedQuery = blockSymbolOpenOrderQuery({
-    broker,
-  })
-  configureOwnedBuyBroker({
-    broker,
-    calls,
-    market,
-  })
-  const runtime = await startOwnedOrderReconciliationFailureRuntime({
-    broker,
-    events,
-  })
-
-  await broker.emitBookTicker("BTCUSDT", {
-    symbol: "BTCUSDT",
-    bestBidPrice: "64999",
-    bestBidQuantity: "1",
-    bestAskPrice: "65001",
-    bestAskQuantity: "1",
-    timestamp: 1000,
-  })
-  await broker.emitPrice("BTCUSDT", {
-    symbol: "BTCUSDT",
-    price: "65000",
-    timestamp: 1000,
-  })
-  assert.ok(calls.includes("placeOrder:BUY"), "Expected condition (calls.includes(\"placeOrder:BUY\")) to be true in \"does not publish CLOSING or disconnect when owned-order REST reconciliation fails\".")
-
-  const stopPromise = runtime.stop()
-  await blockedQuery.openOrdersStarted
-  assert.equal(events.filter((event) => event.name === "account.snapshot_captured").length, 1, "Expected events.filter((event) => event.name === \"account.snapshot_capture to equal 1 in \"does not publish CLOSING or disconnect when owned-order REST reconciliation fails\".")
-  assert.equal(calls.includes("disconnect"), false, "Expected calls.includes(\"disconnect\") to equal false in \"does not publish CLOSING or disconnect when owned-order REST reconciliation fails\".")
-  blockedQuery.releaseOpenOrders()
-  await assert.rejects(stopPromise, /shutdown safety could not be proven|Conservative shutdown safety is not proven/i, "Expected stopPromise to reject under the specified failure condition in \"does not publish CLOSING or disconnect when owned-order REST reconciliation fails\".")
-
-  const snapshots = events.filter((event) => event.name === "account.snapshot_captured")
-  await assertNoClosingAfterSafetyFailure({
-    snapshots,
-    calls,
-  })
-})
-
-async function createPreflightJournalRuntime() {
-  const calls = []
-  const broker = createBroker(calls)
-  let openOrderReads = 0
-  const { getOpenOrders } = broker
-  broker.getOpenOrders = async (input) => {
-    openOrderReads += 1
-    assert.deepEqual(input, {})
-    return getOpenOrders(input)
-  }
-  const events = []
-  const eventPublisher = {
-    publish: (event) => {
-      events.push(event)
-      calls.push(`publish:${event.name}`)
-      return { ok: true }
-    },
-    flush: async () => {
-      calls.push("journal:flush")
-      return { ok: true,
-        durable: true }
-    },
-  }
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher,
-    logger: {
-      info() {},
-      error() {},
-      debug() {},
-    },
-  })
-  return { calls,
-    events,
-    runtime,
-    getOpenOrderReads: () => openOrderReads }
-}
-
-function assertPreflightJournalAudit({ calls, events, openOrderReads }) {
-  const openingEvent = events.find((event) => event.name === "account.snapshot_captured")
-  const openOrdersEvent = events.find((event) => event.name === "account.open_orders_captured")
-  assert.equal(calls.filter((call) => call === "account:snapshot").length, 1)
-  assert.equal(openOrderReads, 1)
-  assert.equal(events.filter((event) => event.name === "account.snapshot_captured" && event.data.phase === "PREFLIGHT").length, 1)
-  assert.equal(events.filter((event) => event.name === "account.open_orders_captured" && event.data.phase === "PREFLIGHT").length, 1)
-  assert.equal(openingEvent.data.phase, "PREFLIGHT")
-  assert.equal(openOrdersEvent.data.readiness, "READY")
-  assert.equal(openOrdersEvent.data.orderCount, 0)
-  assert.deepEqual(openOrdersEvent.data.orders, [])
-  assert.equal(openingEvent.data.auditStatus, "COMPLETE")
-  assert.ok(openingEvent.data.balances.some((balance) => balance.asset === "BTC"))
-  assert.ok(openingEvent.data.balances.some((balance) => balance.asset === "USDT"))
-  assert.ok(calls.indexOf("journal:flush") > calls.indexOf("publish:account.snapshot_captured"))
-  assert.ok(calls.findIndex((call) => call.startsWith("subscribe:book:")) > calls.lastIndexOf("journal:flush"))
-}
-
-function assertClosingJournalAudit({ calls, events }) {
-  const snapshots = events.filter((event) => event.name === "account.snapshot_captured")
-  assert.equal(snapshots.length, 2)
-  assert.equal(snapshots[1].data.phase, "CLOSING")
-  assert.equal(snapshots[1].data.auditStatus, "COMPLETE")
-  assert.ok(calls.indexOf("disconnect") > calls.lastIndexOf("journal:flush"))
-}
-
-test("journals PREFLIGHT balances and open orders before trading and CLOSING balances before broker disconnect", async () => {
-  const fixture = await createPreflightJournalRuntime()
-  assertPreflightJournalAudit({
-    calls: fixture.calls,
-    events: fixture.events,
-    openOrderReads: fixture.getOpenOrderReads(),
-  })
-  await fixture.runtime.stop()
-  assertClosingJournalAudit(fixture)
-})
-
-
-test("fails startup before market subscriptions when PREFLIGHT account snapshot cannot be durably flushed", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  await assert.rejects(startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development"
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher: {
-      publish: () => ({ ok: true }),
-      flush: async () => ({
-        ok: false,
-        errors: [new Error("fsync failed")]
-      }),
-    },
-    logger: {
-      info() {},
-      error() {},
-      debug() {}
-    },
-  }), /Unable to durably persist PREFLIGHT account snapshot/)
-  assert.ok(calls.includes("disconnect"))
-  assert.equal(calls.some((call) => call.startsWith("subscribe:book:")), false)
-  assert.equal(calls.some((call) => call.startsWith("subscribe:BTCUSDT")), false)
-})
-
-
-function createPriorProcessOrderBroker({ calls, canceledClientOrderIds } = {}) {
-  const startupClientOrderId = "h-0123456789abcdef012345-7"
-  const startupOrder = {
-    clientOrderId: startupClientOrderId,
-    id: "699694",
-    symbol: "BTCUSDT",
-    side: "BUY",
-    type: "LIMIT",
-    originalPrice: "64900.00",
-    originalQuantity: "0.01",
-    executedQuantity: "0",
-    status: "NEW",
-  }
-  const broker = createBroker(calls, { externalOpenOrders: [startupOrder] })
-  const {cancelOrder} = broker
-  broker.cancelOrder = async (input = {}) => {
-    canceledClientOrderIds.push(input.order?.clientOrderId)
-    return cancelOrder(input)
-  }
-  return { broker,
-startupClientOrderId }
-}
-
-function createPriorProcessOrderConfig() {
-  return {
-    ...appConfig,
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...appConfig.strategies.CG_coinGrabber,
-        pairs: {
-          ...appConfig.strategies.CG_coinGrabber.pairs,
-          BTCUSDT: {
-            ...appConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
-            enabled: true,
-            enableVolatilityProtection: false,
-            makerPercent: 0.1,
-            takerPercent: 0.1,
-          },
-        },
-      },
-    },
-  }
-}
-
-async function startPriorProcessOrderRuntime({ broker, events }) {
-  const eventPublisher = {
-    publish: (event) => {
-      events.push(event)
-      return { ok: true }
-    },
-    flush: async () => ({ ok: true,
-      durable: true }),
-  }
-  return startHarvesterForTest({
-    loadConfig: async () => createPriorProcessOrderConfig(),
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher,
-    logger: {
-      info() {},
-      error() {},
-      debug() {},
-    },
-  })
-}
-
-function assertPriorProcessOrderIsIgnored({ runtime, calls, events, startupClientOrderId, canceledClientOrderIds }) {
-  const openOrders = events.find((event) => event.name === "account.open_orders_captured")
-  assert.equal(openOrders.data.readiness, "BLOCKED")
-  assert.deepEqual(openOrders.data.blockReasons, ["UNOWNED_OPEN_ORDERS:1"])
-  assert.equal(openOrders.data.orderCount, 1)
-  assert.equal(openOrders.data.orders[0].brokerOrderId, "699694")
-  assert.equal(openOrders.data.orders[0].clientOrderId, startupClientOrderId)
-  assert.equal(calls.some((call) => call.startsWith("subscribe:BTCUSDT")), true)
-  assert.equal(runtime.recoveredState.orderRegistry.getActiveOrders().length, 0)
-  assert.equal(canceledClientOrderIds.includes(startupClientOrderId), false)
-}
-
-test("treats a prior-process Harvester order as external under IGNORE and evaluates a real market-price event", async () => {
-  const calls = []
-  const canceledClientOrderIds = []
-  const { broker, startupClientOrderId } = createPriorProcessOrderBroker({ calls,
-    canceledClientOrderIds })
-  const events = []
-  const runtime = await startPriorProcessOrderRuntime({ broker,
-    events })
-  assertPriorProcessOrderIsIgnored({ runtime,
-    calls,
-    events,
-    startupClientOrderId,
-    canceledClientOrderIds })
-  const evaluation = await runtime.processMarketPrice({
-    symbol: "BTCUSDT",
-    priceEvent: {
-      symbol: "BTCUSDT",
-      price: "65000",
-      timestamp: Date.now(),
-    },
-  })
-  assert.equal(evaluation.ok, true)
-  assert.notEqual(evaluation.data?.reason, "UNOWNED_OPEN_ORDER")
-  assert.notEqual(evaluation.data?.skipped, true)
-  assert.equal(runtime.recoveredState.orderRegistry.getActiveOrders().length, 0)
-  await runtime.stop()
-  assert.equal(canceledClientOrderIds.includes(startupClientOrderId), false)
-  assert.ok(calls.includes("disconnect"))
-})
-
-
-test("fails closed before market subscriptions when the account-wide open-order query fails", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  const events = []
-  broker.getOpenOrders = async () => ({
-    ok: false,
-    errors: [new Error("Binance openOrders.status unavailable")],
-  })
-  await assert.rejects(startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development"
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher: {
-      publish: (event) => { events.push(event); return { ok: true } },
-      flush: async () => ({
-        ok: true,
-        durable: true
-      }),
-    },
-    logger: {
-      info() {},
-      error() {},
-      debug() {}
-    },
-  }), /Unable to load authoritative account-wide open orders/)
-  assert.ok(events.some((event) => event.name === "account.snapshot_captured"))
-  assert.equal(events.some((event) => event.name === "account.open_orders_captured"), false)
-  assert.equal(calls.some((call) => call.startsWith("subscribe:book:")), false)
-  assert.equal(calls.some((call) => call.startsWith("subscribe:BTCUSDT")), false)
-  assert.ok(calls.includes("disconnect"))
+  await assert.rejects(result.stop(), /Harvester shutdown was incomplete/, "Execution accounting debug audit: expected result.stop() to reject or throw with /Harvester shutdown was incomplete/.")
+  assert.equal(result.userDataStatus, "SHUTDOWN_INCOMPLETE", "Execution accounting debug audit: expected result.userDataStatus to equal \"SHUTDOWN_INCOMPLETE\".")
 })
 
  
 
-function configureDurableStartupAuditBroker({ broker, calls, counters }) {
-  broker.getAccountSnapshot = async () => {
-    counters.accountReads += 1
-    calls.push("account:snapshot")
+// Restored integration regressions retained across the bootstrap decomposition.
+
+// Preserve both independent TRADING_MODE startup regressions.
+
+function configureStartupHistoryBroker({ broker, calls }) {
+  broker.capabilities = createBinanceCapabilities()
+  broker.getCanonicalOrderHistory = async ({ symbol, orderId }) => {
+    calls.push(`history:orders:${symbol}:${orderId}`)
     return {
       ok: true,
-      data: {
-        balances: ["BTC", "ETH", "USDT"].map((code) => {
-          const asset = new Asset({ id: `asset:${code}`,
-            code })
-          return new Balance({
-            free: new Quantity({ amount: "12.5",
-              asset }),
-            locked: new Quantity({ amount: "0.5",
-              asset }),
-          })
-        }),
-        sourceTime: 123,
-      },
+      data: [],
     }
   }
-  broker.getOpenOrders = async (input) => {
-    counters.openOrderReads += 1
-    calls.push("account:open-orders")
-    assert.deepEqual(input, {})
-    return { ok: true,
-      data: [] }
-  }
-}
-
-function createDurableStartupAuditPublisher({ calls, events, counters }) {
-  return {
-    publish: (event) => {
-      events.push(event)
-      calls.push(`publish:${event.name}`)
-      return { ok: true }
-    },
-    flush: async () => {
-      counters.flushCount += 1
-      calls.push(`journal:flush:${counters.flushCount}`)
-      return { ok: true,
-        durable: true }
-    },
-  }
-}
-
-function createDurableStartupAuditFixture({ calls }) {
-  const broker = createBroker(calls)
-  const counters = { accountReads: 0,
-    openOrderReads: 0,
-    flushCount: 0 }
-  configureDurableStartupAuditBroker({ broker,
-    calls,
-    counters })
-  const events = []
-  const eventPublisher = createDurableStartupAuditPublisher({ calls,
-    events,
-    counters })
-  return {
-    broker,
-    events,
-    eventPublisher,
-    getAccountReads: () => counters.accountReads,
-    getOpenOrderReads: () => counters.openOrderReads,
-    getFlushCount: () => counters.flushCount,
-  }
-}
-
-function assertDurableStartupAudit({ fixture, calls }) {
-  assert.equal(fixture.getAccountReads(), 1)
-  assert.equal(fixture.getOpenOrderReads(), 1)
-  assert.equal(fixture.getFlushCount(), 2)
-  const balances = fixture.events.filter((event) => event.name === "account.snapshot_captured")
-  const openOrders = fixture.events.filter((event) => event.name === "account.open_orders_captured")
-  assert.equal(balances.length, 1)
-  assert.equal(openOrders.length, 1)
-  assert.equal(balances[0].data.phase, "PREFLIGHT")
-  assert.equal(openOrders[0].data.phase, "PREFLIGHT")
-  assert.equal(openOrders[0].data.readiness, "READY")
-  assert.equal(balances[0].data.balances.find((item) => item.asset === "BTC").total, "13")
-  const lastAuditFlush = calls.lastIndexOf("journal:flush:2")
-  const marketSubscription = calls.findIndex((call) => call === "subscribe:BTCUSDT")
-  assert.ok(lastAuditFlush >= 0)
-  assert.ok(marketSubscription > lastAuditFlush)
-}
-
-
-test("captures and durably journals balances and account-wide open orders on trading startup", async () => {
-  const calls = []
-  const fixture = createDurableStartupAuditFixture({
-    calls,
-  })
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => fixture.broker,
-    eventPublisher: fixture.eventPublisher,
-    logger: {
-      info() {},
-      error() {},
-      debug() {},
-    },
-  })
-
-  assertDurableStartupAudit({
-    fixture,
-    calls,
-  })
-  await runtime.stop()
-})
-
-test("records pre-existing account-wide orders without adopting or changing them", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  let cancelCalls = 0
-  let placeCalls = 0
-  broker.getOpenOrders = async () => ({
-    ok: true,
-    data: [{
-      id: "external-order-77",
-      symbol: "BTCUSDT",
-      side: "BUY",
-      type: "LIMIT",
-      originalPrice: "65000.12",
-      originalQuantity: "0.01",
-      executedQuantity: "0",
-      status: "NEW",
-    }],
-  })
-  broker.cancelOrder = async () => { cancelCalls += 1; return { ok: true } }
-  broker.placeOrder = async () => { placeCalls += 1; return { ok: true } }
-  const events = []
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: binanceEnv,
-    brokerAdapterFactory: () => broker,
-    eventPublisher: {
-      publish: (event) => { events.push(event); return { ok: true } },
-      flush: async () => ({
-        ok: true,
-        durable: true
-      }),
-    },
-    logger: {
-      info() {},
-      error() {},
-      debug() {}
-    },
-  })
-
-  const audit = events.find((event) => event.name === "account.open_orders_captured")
-  assert.equal(audit.data.readiness, "BLOCKED")
-  assert.deepEqual(audit.data.blockReasons, ["UNOWNED_OPEN_ORDERS:1"])
-  assert.equal(audit.data.orders[0].brokerOrderId, "external-order-77")
-  assert.equal(cancelCalls, 0)
-  assert.equal(placeCalls, 0)
-  assert.equal(runtime.connected, true)
-
-  await runtime.stop()
-})
-
-test("blocks trading startup when either account audit query fails", async () => {
-  for (const failure of ["balances", "open-orders"]) {
-    const calls = []
-    const broker = createBroker(calls)
-    if (failure === "balances") {
-      broker.getAccountSnapshot = async () => ({
-        ok: false,
-        errors: [new Error("account status failed")]
-      })
-    } else {
-      broker.getOpenOrders = async () => ({
-        ok: false,
-        errors: [new Error("open orders status failed")]
-      })
-    }
-
-    await assert.rejects(startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-      logger: {
-        info() {},
-        error() {},
-        debug() {}
-      },
-    }), failure === "balances"
-      ? /Unable to load canonical exchange account balances/
-      : /Unable to load authoritative account-wide open orders/)
-    assert.equal(calls.includes("disconnect"), true)
-    assert.equal(calls.some((call) => call.startsWith("subscribe:BTCUSDT")), false)
-  }
-})
-
-test("blocks trading startup when either PREFLIGHT audit event cannot be durably flushed", async () => {
-  for (const scenario of [{
-    failedFlush: 1,
-    nonOperationalState: false
-  }, {
-    failedFlush: 1,
-    nonOperationalState: true
-  }, {
-    failedFlush: 2,
-    nonOperationalState: true
-  }]) {
-    const {
-      failedFlush,
-      nonOperationalState
-    } = scenario
-    const calls = []
-    const broker = createBroker(calls)
-    const events = []
-    let flushCount = 0
-    await assert.rejects(startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-      eventPublisher: {
-        publish: (event) => { events.push(event); return { ok: true } },
-        flush: async () => {
-          flushCount += 1
-          if (flushCount !== failedFlush) {return {
-            ok: true,
-            durable: true
-          }}
-          return nonOperationalState
-            ? {
-              ok: true,
-              durable: false
-            }
-            : {
-              ok: false,
-              errors: [new Error("journal fsync failed")]
-            }
-        },
-      },
-      logger: {
-        info() {},
-        error() {},
-        debug() {}
-      },
-    }), failedFlush === 1
-      ? /Unable to durably persist PREFLIGHT account snapshot/
-      : /Unable to durably persist account open-orders audit/)
-    assert.equal(events.some((event) => event.name === "account.snapshot_captured"), true)
-    if (failedFlush === 2) {
-      assert.equal(events.some((event) => event.name === "account.open_orders_captured"), true)
-    }
-    assert.equal(calls.includes("disconnect"), true)
-    assert.equal(calls.some((call) => call.startsWith("subscribe:BTCUSDT")), false)
-  }
-})
-
-
-test("blocks trading startup when either PREFLIGHT audit event publication fails", async () => {
-  for (const failedEvent of ["account.snapshot_captured", "account.open_orders_captured"]) {
-    const calls = []
-    const broker = createBroker(calls)
-    const events = []
-    await assert.rejects(startHarvesterForTest({
-      loadConfig: async () => appConfig,
-      env: binanceEnv,
-      brokerAdapterFactory: () => broker,
-      eventPublisher: {
-        publish: (event) => {
-          events.push(event)
-          return event.name === failedEvent
-            ? {
-              ok: false,
-              errors: [new Error("event publication rejected")]
-            }
-            : { ok: true }
-        },
-        flush: async () => ({
-          ok: true,
-          durable: true
-        }),
-      },
-      logger: {
-        info() {},
-        error() {},
-        debug() {}
-      },
-    }), failedEvent === "account.snapshot_captured"
-      ? /Unable to publish PREFLIGHT account snapshot audit event/
-      : /Unable to publish account open-orders audit event/)
-    assert.equal(calls.includes("disconnect"), true)
-    assert.equal(calls.some((call) => call.startsWith("subscribe:BTCUSDT")), false)
-  }
-})
-
-
-function configureNoReplayHistoryBroker(broker) {
-  const historicalReads = []
-  broker.getCanonicalOrder = async () => {
-    historicalReads.push("getCanonicalOrder")
-    return { ok: false,
-      errors: [new Error("not found")] }
-  }
-  broker.getCanonicalOrderHistory = async () => {
-    historicalReads.push("getCanonicalOrderHistory")
-    return { ok: true,
-      data: [] }
-  }
-  broker.getFills = async () => {
-    historicalReads.push("getFills")
-    return { ok: true,
-      data: [] }
-  }
-  broker.getExchangeMarkets = async () => {
-    historicalReads.push("getExchangeMarkets")
-    return { ok: true,
-      data: [] }
-  }
-  return historicalReads
-}
-
-test("starts from fresh in-memory state without replaying historical Journal records", async () => {
-  const calls = []
-  const broker = createBroker(calls)
-  const historicalReads = configureNoReplayHistoryBroker(broker)
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    journalRecoveryRecords: [{
-      id: "malformed-historical-record",
-      payload: {
-        id: "malformed-historical-record",
-        name: "execution.fill_applied",
-        data: { fillId: "legacy-fill-without-tradeId" },
-      },
-      position: {
-        fileName: "session.jsonl",
-        lineNumber: 1,
-      },
-    }],
-    logger: {
-      info() {},
-      error() {},
-    },
-  })
-  assert.equal(runtime.tradingEnabled, true)
-  assert.equal(runtime.userDataReady, true)
-  assert.deepEqual(runtime.subscriptions, ["BTCUSDT"])
-  assert.deepEqual(historicalReads, [])
-  assert.equal(calls.includes("account:snapshot"), true)
-  assert.equal(calls.includes("subscribe:user-data"), true)
-  assert.equal(calls.includes("subscribe:book:BTCUSDT"), true)
-  assert.equal(calls.includes("subscribe:BTCUSDT"), true)
-  await runtime.stop()
-})
-
-
-
-function createShutdownBuyCancellationGates() {
-  let resolveCancelStarted
-  let releaseCancel
-  let resolveUserDataObserved
-  return {
-    cancelStarted: new Promise((resolve) => {
-      resolveCancelStarted = resolve
-    }),
-    cancelGate: new Promise((resolve) => {
-      releaseCancel = resolve
-    }),
-    userDataObserved: new Promise((resolve) => {
-      resolveUserDataObserved = resolve
-    }),
-    signalCancelStarted: () => resolveCancelStarted(),
-    releaseCancel: () => releaseCancel(),
-    signalUserDataObserved: () => resolveUserDataObserved(),
-  }
-}
-
-function createShutdownBuyOrder({ order, market }) {
-  return new CanonicalOrder({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: `broker-${order.clientOrderId}`,
-    market,
-    side: order.side,
-    type: order.type,
-    limitPrice: new Money({ amount: order.price,
-      asset: market.quoteAsset }),
-    originalQuantity: new Quantity({ amount: order.quantity,
-      asset: market.baseAsset }),
-    executedQuantity: new Quantity({ amount: "0",
-      asset: market.baseAsset }),
-    status: "OPEN",
-    createdAt: 1,
-    acknowledgedAt: 1,
-    updatedAt: 1,
-  })
-}
-
-function createCanceledShutdownBuyOrder({ order, market }) {
-  return new CanonicalOrder({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-    market,
-    side: order.side,
-    type: order.type,
-    limitPrice: order.limitPrice,
-    originalQuantity: order.originalQuantity,
-    executedQuantity: order.executedQuantity,
-    status: "CANCELED",
-    createdAt: order.createdAt,
-    acknowledgedAt: order.acknowledgedAt,
-    updatedAt: 2,
-    completedAt: 2,
-  })
-}
-
-function createShutdownBuyCancellationBroker({ calls, gates }) {
-  const broker = createBroker(calls)
-  const { market } = createMarketMetadata("BTCUSDT")
-  let submittedOrder
-  let canceledOrder
-  broker.getOpenOrders = async () => ({
-    ok: true,
-    data: submittedOrder && !canceledOrder
-      ? [createOpenOrderSnapshot({ order: submittedOrder })]
-      : [],
-  })
-  broker.getCanonicalOrderHistory = async ({ orderId }) => ({
-    ok: true,
-    data: [canceledOrder ?? submittedOrder].filter((order) =>
-      order?.brokerOrderId === orderId),
-  })
-  broker.placeOrder = async ({ order }) => {
-    calls.push(`placeOrder:${order.side}`)
-    submittedOrder = createShutdownBuyOrder({ order,
-      market })
-    return { ok: true,
-      data: submittedOrder }
-  }
-  broker.cancelOrder = async ({ order }) => {
-    calls.push(`cancelOrder:${order.side}`)
-    gates.signalCancelStarted()
-    await gates.cancelGate
-    canceledOrder = createCanceledShutdownBuyOrder({ order,
-      market })
-    return { ok: true,
-      data: canceledOrder }
-  }
-  makeVolatilityReadyBroker(broker, ["BTCUSDT"])
-  return broker
-}
-
-function createShutdownBuyCancellationConfig() {
-  return {
-    ...appConfig,
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...appConfig.strategies.CG_coinGrabber,
-        pairs: {
-          ...appConfig.strategies.CG_coinGrabber.pairs,
-          BTCUSDT: {
-            ...appConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
-            orderQuantity: 0.001,
-          },
-        },
-      },
-    },
-  }
-}
-
-async function startShutdownBuyCancellationRuntime({ broker, observedEvents, gates }) {
-  return startHarvesterForTest({
-    loadConfig: async () => createShutdownBuyCancellationConfig(),
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    now: () => 1000,
-    onUserDataEvent: async ({ event }) => {
-      observedEvents.push(event)
-      gates.signalUserDataObserved()
-    },
-    logger: {
-      info() {},
-      debug() {},
-      error() {},
-    },
-  })
-}
-
-function assertUserDataRemainsActiveDuringShutdown({ calls, observedEvents }) {
-  assert.equal(observedEvents.length, 1, "the user-data event delivered during the broker cancellation window must reach the application handler")
-  assert.equal(calls.includes("unsubscribe:user-data"), false, "user-data intake must remain subscribed until cancellation and fill reconciliation have completed")
-  assert.equal(
-    calls.includes("unsubscribe:BTCUSDT"),
-    false,
-    "Market-price intake must remain active while shutdown BUY cancellation is unresolved.",
-  )
-  assert.equal(
-    calls.includes("unsubscribe:book:BTCUSDT"),
-    false,
-    "Book-ticker intake must remain active while shutdown BUY cancellation is unresolved.",
-  )
-  assert.equal(calls.includes("cancelOrder:SELL"), false, "graceful shutdown must never cancel a strategy-owned SELL recovery order")
-}
-
-
-async function prepareShutdownBuyMarketActivity({ broker, calls }) {
-  await broker.emitBookTicker("BTCUSDT", {
-    symbol: "BTCUSDT",
-    bestBidPrice: "64900",
-    bestBidQuantity: "1",
-    bestAskPrice: "65100",
-    bestAskQuantity: "1",
-    timestamp: 1000,
-  })
-  await broker.emitPrice("BTCUSDT", {
-    symbol: "BTCUSDT",
-    price: "65000",
-    timestamp: 1000,
-  })
-  assert.ok(calls.includes("placeOrder:BUY"))
-}
-
-function assertShutdownBuyCancellationOrdering(calls) {
-  assert.ok(
-    calls.indexOf("cancelOrder:BUY") < calls.indexOf("unsubscribe:BTCUSDT"),
-    "Owned BUY cancellation must start before market-price intake is stopped.",
-  )
-  assert.ok(calls.indexOf("cancelOrder:BUY") < calls.indexOf("unsubscribe:user-data"))
-  assert.ok(calls.indexOf("unsubscribe:user-data") < calls.indexOf("disconnect"))
-}
-
-test("keeps user-data intake active until shutdown BUY cancellation and fill reconciliation finish", async () => {
-  const calls = []
-  const gates = createShutdownBuyCancellationGates()
-  const broker = createShutdownBuyCancellationBroker({ calls,
-    gates })
-  const observedEvents = []
-  const runtime = await startShutdownBuyCancellationRuntime({ broker,
-    observedEvents,
-    gates })
-  await prepareShutdownBuyMarketActivity({ broker,
-    calls })
-
-  const stopPromise = runtime.stop()
-  let testError
-  try {
-    await waitForTestSignal(gates.cancelStarted, "shutdown BUY cancellation", () => ({ calls }))
-    broker.emitUserDataEvent({ eventType: "outboundAccountPosition" })
-    await waitForTestSignal(gates.userDataObserved, "user-data event during shutdown", () => ({
-      observedEvents: observedEvents.length,
-      calls,
-    }))
-    assertUserDataRemainsActiveDuringShutdown({ calls,
-      observedEvents })
-  } catch (error) {
-    testError = error
-  } finally {
-    gates.releaseCancel()
-  }
-
-  let stopError
-  try {
-    await stopPromise
-  } catch (error) {
-    stopError = error
-  }
-  if (testError) {
-    throw testError
-  }
-  if (stopError) {
-    throw stopError
-  }
-  assertShutdownBuyCancellationOrdering(calls)
-})
-
-
-
-function createOwnedBuySafetyCancellationGates() {
-  let resolveAcknowledged
-  let resolveCanceled
-  return {
-    acknowledged: new Promise((resolve) => {
-      resolveAcknowledged = resolve
-    }),
-    canceled: new Promise((resolve) => {
-      resolveCanceled = resolve
-    }),
-    signalAcknowledged: (order) => resolveAcknowledged(order),
-    signalCanceled: (orderId) => resolveCanceled(orderId),
-  }
-}
-
-function createOwnedBuySafetyCancellationBroker({ calls, cancelledBrokerOrderIds, gates }) {
-  const broker = createBroker(calls)
-  broker.getPrices = async ({ symbol } = {}) => ({
-    ok: true,
-    data: {
-      symbol,
-      price: "6500",
-    },
-  })
-  broker.placeOrder = async ({ order } = {}) => {
-    const metadata = createMarketMetadata(order.symbol)
-    const acknowledgedOrder = new CanonicalOrder({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: "owned-buy-1",
-      market: metadata.market,
-      side: order.side,
-      type: order.type,
-      limitPrice: new Money({
-        amount: order.price,
-        asset: metadata.market.quoteAsset,
-      }),
-      originalQuantity: new Quantity({
-        amount: order.quantity,
-        asset: metadata.market.baseAsset,
-      }),
-      executedQuantity: new Quantity({
-        amount: "0",
-        asset: metadata.market.baseAsset,
-      }),
-      status: "OPEN",
-      createdAt: 1,
-      acknowledgedAt: 1,
-      updatedAt: 1,
-    })
-    broker.emitUserDataEvent({
-      eventType: "executionReport",
-      executionType: "NEW",
-      executedOrder: acknowledgedOrder,
-    })
+  broker.getFills = async ({ symbol, fromId, startTime }) => {
+    calls.push(`history:fills:${symbol}:${fromId ?? startTime ?? 0}`)
     return {
       ok: true,
-      data: acknowledgedOrder,
+      data: [],
     }
   }
-  const {cancelOrder} = broker
-  broker.cancelOrder = async ({ order } = {}) => {
-    cancelledBrokerOrderIds.push(order.brokerOrderId)
-    const result = await cancelOrder({
-      order,
-    })
-    if (order.brokerOrderId === "owned-buy-1") {
-      gates.signalCanceled(order.brokerOrderId)
-    }
-    return result
-  }
-  makeVolatilityReadyBroker(broker, ["BTCUSDT", "ETHUSDT"])
-  return broker
 }
 
-function createRegularLimitBuyConfig() {
+function createFakeLedgerDatabase() {
+  const collections = new Map()
+  function recordsFor(collection) {
+    if (!collections.has(collection)) {
+      collections.set(collection, new Map())
+    }
+    return collections.get(collection)
+  }
   return {
-    ...appConfig,
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...appConfig.strategies.CG_coinGrabber,
-        pairs: {
-          ...appConfig.strategies.CG_coinGrabber.pairs,
-          ETHUSDT: {
-            ...appConfig.strategies.CG_coinGrabber.pairs.ETHUSDT,
-            externalOrdersPolicy: "block",
-          },
-          BTCUSDT: {
-            ...appConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
-            makerPercent: 0.1,
-            takerPercent: 0.1,
-          },
-        },
-      },
+    async create({ collection, record }) {
+      const records = recordsFor(collection)
+      if (records.has(record.id)) {
+        const error = new Error("Duplicate record")
+        error.code = "DB_RECORD_CONFLICT"
+        throw error
+      }
+      records.set(record.id, structuredClone(record))
+      return structuredClone(record)
+    },
+    async readOne({ collection, id }) {
+      const record = recordsFor(collection).get(id)
+      return record === undefined ? null : structuredClone(record)
+    },
+    async readMany({ collection, query = {} }) {
+      let records = [...recordsFor(collection).values()]
+      for (const [field, value] of Object.entries(query.filter ?? {})) {
+        records = records.filter((record) => record[field] === value)
+      }
+      return records.map((record) => structuredClone(record))
+    },
+    async update({ collection, id, changes }) {
+      const records = recordsFor(collection)
+      const current = records.get(id)
+      if (!current) {
+        return null
+      }
+      const updated = {
+        ...current,
+        ...structuredClone(changes),
+        id,
+      }
+      records.set(id, updated)
+      return structuredClone(updated)
+    },
+    async delete({ collection, id }) {
+      return recordsFor(collection).delete(id)
+    },
+    collections,
+  }
+}
+
+function createStartupLedgerPersistence({ database, failOrderCursorForSymbol } = {}) {
+  const repositories = createLedgerHistoryRepositories({ database })
+  let failedOrderCursorWriteCount = 0
+  const cursorRepository = {
+    ...repositories.cursorRepository,
+    async saveOrderCursor(input) {
+      if (input.symbol === failOrderCursorForSymbol) {
+        failedOrderCursorWriteCount += 1
+        if (failedOrderCursorWriteCount === 2) {
+          const error = new Error("simulated cursor write failure")
+          error.code = "HARVESTER_HISTORY_CURSOR_WRITE_FAILED"
+          throw error
+        }
+      }
+      return repositories.cursorRepository.saveOrderCursor(input)
+    },
+  }
+  return {
+    available: true,
+    databaseName: "startup-ledger",
+    positionRepository: repositories.positionRepository,
+    orderRepository: repositories.orderRepository,
+    cursorRepository,
+    executionRepository: createLedgerExecutionRepository({ database }),
+    async getStorageStatus() {
+      return {
+        state: "connected",
+        configured: true,
+        provider: "mongodb",
+      }
     },
   }
 }
 
-function createExternalExecutionFixture() {
-  const metadata = createMarketMetadata("ETHUSDT")
-  const order = new CanonicalOrder({
-    clientOrderId: "external-client-id",
-    brokerOrderId: "987654",
+function createHistoryCursorFailureOrder() {
+  const metadata = createMarketMetadata("BTCUSDT")
+  return new CanonicalOrder({
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
+    clientOrderId: "h-history-cursor-failure",
+    brokerOrderId: "100",
     market: metadata.market,
-    side: "SELL",
-    type: "LIMIT",
+    side: "BUY",
+    type: "LIMIT_MAKER",
     limitPrice: new Money({
-      amount: "1.639",
+      amount: "65000",
       asset: metadata.market.quoteAsset,
     }),
     originalQuantity: new Quantity({
-      amount: "59.87",
+      amount: "0.01",
       asset: metadata.market.baseAsset,
     }),
     executedQuantity: new Quantity({
-      amount: "59.87",
+      amount: "0.01",
       asset: metadata.market.baseAsset,
     }),
     status: "FILLED",
@@ -4705,1313 +2356,361 @@ function createExternalExecutionFixture() {
     updatedAt: 1,
     completedAt: 1,
   })
-  const fill = new Fill({
-    tradeId: "external-trade-1",
-    brokerOrderId: order.brokerOrderId,
-    clientOrderId: order.clientOrderId,
-    market: metadata.market,
-    side: "SELL",
-    price: new Money({
-      amount: "1.639",
-      asset: metadata.market.quoteAsset,
-    }),
-    quantity: new Quantity({
-      amount: "59.87",
-      asset: metadata.market.baseAsset,
-    }),
-    quoteQuantity: new Money({
-      amount: "98.12693",
-      asset: metadata.market.quoteAsset,
-    }),
-    commissions: [],
-    commissionStatus: "COMPLETE",
-  })
-  return {
-    order,
-    fill,
-  }
 }
 
-async function startOwnedBuySafetyCancellationRuntime({ broker, gates, journalEvents }) {
-  return startHarvesterForTest({
-    loadConfig: async () => createRegularLimitBuyConfig(),
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher: {
-      publish: (event) => {
-        journalEvents.push(event)
-        return {
-          ok: true,
-        }
-      },
-      flush: async () => ({
-        ok: true,
-        durable: true,
-      }),
-    },
-    onUserDataEvent: ({ event } = {}) => {
-      if (event?.executionType === "NEW" && event.executedOrder?.brokerOrderId === "owned-buy-1") {
-        gates.signalAcknowledged(event.executedOrder)
-      }
-    },
-    logger: {
-      info() {},
-      debug() {},
-      error() {},
-    },
-  })
-}
-
-async function assertExternalExecutionIsolation({ broker, result, journalEvents, cancelledBrokerOrderIds, gates }) {
-  await broker.emitPrice("BTCUSDT", {
-    symbol: "BTCUSDT",
-    price: "65000",
-    timestamp: Date.now(),
-  })
-  await waitForTestSignal(
-    gates.acknowledged,
-    "acknowledged Harvester BUY before the external execution",
-    () => ({ userDataStatus: result.userDataStatus }),
-    2_000,
-  )
-  assert.deepEqual(
-    (await broker.getOpenOrders({})).data.map((order) => order.id),
-    ["owned-buy-1"],
-    "the scenario must begin with one acknowledged Harvester-owned BUY",
-  )
-  const external = createExternalExecutionFixture()
-  broker.emitUserDataEvent({
-    eventType: "executionReport",
-    executionType: "TRADE",
-    executionId: "external-trade-1",
-    executedOrder: external.order,
-    fill: external.fill,
-  })
-  for (let attempt = 0; attempt < 100 && !journalEvents.some((event) =>
-    event.name === "account.open_orders_captured" && event.data.phase === "RECOVERY"); attempt += 1) {
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  assert.ok(journalEvents.some((event) => event.name === "execution.unowned_order"))
-  assert.ok(journalEvents.some((event) =>
-    event.name === "account.open_orders_captured" && event.data.phase === "RECOVERY"))
-  assert.equal(journalEvents.some((event) =>
-    event.name === "execution.fill_applied" && event.data.tradeId === "external-trade-1"), false)
-  assert.deepEqual(cancelledBrokerOrderIds, [])
-  assert.equal(result.userDataReady, true)
-  assert.equal(result.userDataStatus, "READY")
-  assert.deepEqual((await broker.getOpenOrders({})).data.map((order) => order.id), ["owned-buy-1"])
-}
-
-test("keeps shared user-data readiness open when an external execution is isolated by its market policy", async () => {
-  const calls = []
-  const cancelledBrokerOrderIds = []
-  const gates = createOwnedBuySafetyCancellationGates()
-  const broker = createOwnedBuySafetyCancellationBroker({ calls,
-    cancelledBrokerOrderIds,
-    gates })
-  const journalEvents = []
-  const result = await startOwnedBuySafetyCancellationRuntime({ broker,
-    gates,
-    journalEvents })
-  await assertExternalExecutionIsolation({ broker,
-    result,
-    journalEvents,
-    cancelledBrokerOrderIds,
-    gates })
-  await result.stop()
-  assert.deepEqual(cancelledBrokerOrderIds, ["owned-buy-1"])
-})
-
-
-
-function createConfiguredAssetSnapshotConfig() {
-  return {
-    ...appConfig,
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...appConfig.strategies.CG_coinGrabber,
-        pairs: {
-          ...appConfig.strategies.CG_coinGrabber.pairs,
-          DOGEUSDT: {
-            enabled: false,
-            tradingEnvironment: "both",
-            enableVolatilityProtection: true,
-            investment: 100,
-            orderQuantity: 400,
-            keepQuantity: 1,
-            minProfit: 0.01,
-            priceStepPercent: 0.05,
-            pricePrecision: 5,
-            quantityPrecision: 0,
-            makerPercent: 0,
-            takerPercent: 0.1,
-          },
-          ZROFDUSD: {
-            enabled: false,
-            tradingEnvironment: "both",
-            enableVolatilityProtection: true,
-            investment: 100,
-            orderQuantity: 5,
-            keepQuantity: 0.01,
-            minProfit: 0.01,
-            priceStepPercent: 0.5,
-            pricePrecision: 3,
-            quantityPrecision: 1,
-            makerPercent: 0,
-            takerPercent: 0.1,
-          },
-          SOLFDUSD: {
-            enabled: false,
-            tradingEnvironment: "both",
-            enableVolatilityProtection: true,
-            investment: 100,
-            orderQuantity: 1,
-            keepQuantity: 0.01,
-            minProfit: 0.01,
-            priceStepPercent: 0.05,
-            pricePrecision: 2,
-            quantityPrecision: 3,
-            makerPercent: 0,
-            takerPercent: 0.1,
-          },
-        },
-      },
-    },
-  }
-}
-
-function createConfiguredAssetSnapshotFixture({ broker }) {
-  const configuredMarkets = ["BTCUSDT", "ETHUSDT", "DOGEUSDT", "ZROFDUSD", "SOLFDUSD"]
-  const assetsByCode = new Map()
-  for (const symbol of configuredMarkets) {
-    const { market } = createMarketMetadata(symbol)
-    assetsByCode.set(market.baseAsset.code, market.baseAsset)
-    assetsByCode.set(market.quoteAsset.code, market.quoteAsset)
-  }
-  const unrelatedAsset = new Asset({
-    id: "asset:XRP",
-    code: "XRP",
-  })
-  const sourceBalances = [...assetsByCode.values(), unrelatedAsset].map((asset) => new Balance({
-    free: new Quantity({
-      amount: "10",
-      asset,
-    }),
-    locked: new Quantity({
-      amount: "0",
-      asset,
-    }),
-  }))
-  broker.getAccountSnapshot = async () => ({
-    ok: true,
-    data: {
-      balances: sourceBalances,
-      sourceTime: 1,
-    },
-  })
-  return {
-    config: createConfiguredAssetSnapshotConfig(),
-    expectedAssetCodes: ["BTC", "DOGE", "ETH", "FDUSD", "SOL", "USDT", "ZRO"],
-  }
-}
-
-function assertConfiguredAssetPreflight({ events, runtime, calls, expectedAssetCodes }) {
-  const preflight = events.find((event) =>
-    event.name === "account.snapshot_captured" && event.data.phase === "PREFLIGHT")
-  assert.ok(preflight, "trading-enabled startup must durably capture its configured-asset PREFLIGHT snapshot")
-  assert.deepEqual(
-    preflight.data.balances.map((balance) => balance.asset),
-    expectedAssetCodes,
-    "PREFLIGHT Journal snapshot must include every configured base/quote asset, including disabled pairs, and exclude unrelated XRP",
-  )
-  assert.deepEqual(
-    runtime.getAccountSnapshot().balances.map((balance) => balance.asset.code).sort(),
-    expectedAssetCodes,
-    "the in-memory account snapshot must use the same configured-asset allowlist rather than retaining unrelated wallet assets",
-  )
-  for (const symbol of ["ETHUSDT", "DOGEUSDT", "ZROFDUSD", "SOLFDUSD"]) {
-    assert.ok(calls.includes(`filters:${  symbol}`))
-    assert.equal(
-      calls.includes(`subscribe:${  symbol}`) || calls.includes(`subscribe:book:${  symbol}`),
-      false,
-      `resolving disabled configured pair ${  symbol  } must not enable market subscriptions or trading`,
-    )
-  }
-}
-
-function assertConfiguredAssetClosing({ events, expectedAssetCodes }) {
-  const closing = events.find((event) =>
-    event.name === "account.snapshot_captured" && event.data.phase === "CLOSING")
-  assert.ok(closing, "shutdown must retain a CLOSING account snapshot")
-  assert.deepEqual(
-    closing.data.balances.map((balance) => balance.asset),
-    expectedAssetCodes,
-    "CLOSING Journal snapshot must preserve the same configured-asset allowlist as PREFLIGHT",
-  )
-}
-
-
-test("account snapshots include every configured pair asset, including disabled pairs, and exclude unrelated wallet assets", async () => {
-  const calls = []
+function createHistoryCursorFailureFixture({ calls } = {}) {
   const broker = createBroker(calls)
-  const fixture = createConfiguredAssetSnapshotFixture({
+  configureStartupHistoryBroker({
     broker,
-  })
-  const events = []
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => fixture.config,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher: {
-      publish: (event) => {
-        events.push(event)
-        return {
-          ok: true,
-        }
-      },
-      flush: async () => ({
-        ok: true,
-        durable: true,
-      }),
-    },
-    logger: {
-      info() {},
-      error() {},
-      debug() {},
-    },
-  })
-
-  assertConfiguredAssetPreflight({
-    events,
-    runtime,
     calls,
-    expectedAssetCodes: fixture.expectedAssetCodes,
   })
-  await runtime.stop()
-  assertConfiguredAssetClosing({
-    events,
-    expectedAssetCodes: fixture.expectedAssetCodes,
-  })
-})
-
-
-function createRecoveryModeEventFixture({ broker }) {
-  const {getAccountSnapshot} = broker
-  let accountReads = 0
-  let resolveRecoverySnapshotStarted
-  let releaseRecoverySnapshot
-  const recoverySnapshotStarted = new Promise((resolve) => {
-    resolveRecoverySnapshotStarted = resolve
-  })
-  const recoverySnapshotGate = new Promise((resolve) => {
-    releaseRecoverySnapshot = resolve
-  })
-  broker.getAccountSnapshot = async () => {
-    accountReads += 1
-    if (accountReads === 2) {
-      resolveRecoverySnapshotStarted()
-      await recoverySnapshotGate
-    }
-    return getAccountSnapshot()
-  }
-  let observedRecoveryMode
-  let resolveObservedEvent
-  const observedEvent = new Promise((resolve) => {
-    resolveObservedEvent = resolve
-  })
-  let resolveRecoveryAcknowledged
-  const recoveryAcknowledged = new Promise((resolve) => {
-    resolveRecoveryAcknowledged = resolve
-  })
-  const {subscribeForUserData} = broker
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
+  const historicalOrder = createHistoryCursorFailureOrder()
+  broker.getCanonicalOrderHistory = async ({ symbol, orderId }) => {
+    calls.push(`history:orders:${symbol}:${orderId}`)
     return {
-      ...result,
-      data: {
-        ...result.data,
-        acknowledgeRecovery: () => {
-          handlers.onStatus({
-            type: "reconciled",
-            recoveryRequired: false,
-            reconciliationRequired: false,
-          })
-          resolveRecoveryAcknowledged()
-          return true
-        },
-      },
+      ok: true,
+      data: symbol === "BTCUSDT" ? [historicalOrder] : [],
     }
   }
+  const database = createFakeLedgerDatabase()
+  const ledgerPersistence = createStartupLedgerPersistence({
+    database,
+    failOrderCursorForSymbol: "BTCUSDT",
+  })
   return {
-    recoverySnapshotStarted,
-    releaseRecoverySnapshot,
-    observedEvent,
-    recoveryAcknowledged,
-    getAccountReads: () => accountReads,
-    getObservedRecoveryMode: () => observedRecoveryMode,
-    observeUserDataEvent: ({ recoveryMode }) => {
-      observedRecoveryMode = recoveryMode
-      resolveObservedEvent()
-    },
+    broker,
+    database,
+    ledgerPersistence,
   }
 }
 
-async function assertRecoveryModeEventObserved({ fixture, runtime, broker }) {
-  await waitForTestSignal(
-    fixture.recoverySnapshotStarted,
-    "application recovery account snapshot",
-    () => ({
-      accountReads: fixture.getAccountReads(),
-      userDataReady: runtime.userDataReady,
-    }),
-    2_000,
-  )
-  broker.emitUserDataEvent({
-    eventType: "outboundAccountPosition",
-  })
-  await waitForTestSignal(
-    fixture.observedEvent,
-    "user-data event observed during application recovery",
-    () => ({
-      observedRecoveryMode: fixture.getObservedRecoveryMode(),
-      userDataReady: runtime.userDataReady,
-    }),
-    2_000,
-  )
-  assert.equal(
-    fixture.getObservedRecoveryMode(),
-    true,
-    "an event accepted while authoritative recovery is pending must be classified as recovery-mode work",
-  )
+function assertHistoryCursorFailureDiagnostics({
+  errors,
+  runtime,
+  database,
+  calls,
+} = {}) {
+  const failure = errors.find((entry) =>
+    entry.message === "Broker history synchronization failed; compact Ledger coverage is incomplete")
+  assert.ok(failure, "A failed startup cursor write must emit an actionable history-sync error.")
+  assert.equal(failure.errorName, "AccountHistorySynchronizationError", "The aggregate startup error type must be stable.")
+  assert.equal(failure.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED", "The aggregate startup error code must be stable.")
+  assert.equal(failure.errorMessage, "Account history synchronization failed for 1 of 2 configured markets", "The failure summary must count failed configured markets.")
+  assert.equal(failure.symbol, "BTCUSDT", "The startup diagnostic must identify the failed market.")
+  assert.equal(failure.failureStage, "ORDER_CURSOR_SAVE", "The startup diagnostic must identify cursor persistence as the failure stage.")
+  assert.equal(failure.historyDiagnostics.currentMarket, null, "The completed scan must not leave a market marked as active.")
+  assert.equal(failure.historyDiagnostics.orderPagesChecked, 2, "Both configured markets must receive an order-history request.")
+  assert.equal(failure.historyDiagnostics.ordersObserved, 1, "The failed market order must be counted as observed.")
+  assert.equal(failure.historyDiagnostics.ordersPersisted, 1, "The persisted order must remain visible after cursor failure.")
+  assert.equal(failure.historyDiagnostics.fillPagesChecked, 2, "Trade-history pagination must scan both configured markets independently of order-page results.")
+  assert.equal(failure.historyDiagnostics.failureCount, 1, "The aggregate must contain exactly the failed market.")
+  assert.deepEqual(failure.historyDiagnostics.marketsAttempted, ["BTCUSDT", "ETHUSDT"], "Diagnostics must preserve the configured market attempt order.")
+  assert.deepEqual(failure.historyDiagnostics.orderMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Order-page completion must remain visible when the final cursor commit fails.")
+  assert.deepEqual(failure.historyDiagnostics.fillMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Fill-page completion must remain visible when the final cursor commit fails.")
+  assert.deepEqual(failure.historyDiagnostics.marketsQueried, ["ETHUSDT"], "Only fully synchronized markets may be marked queried.")
+  assert.deepEqual(failure.historyDiagnostics.marketsFailed, ["BTCUSDT"], "The cursor failure must remain attributed to BTCUSDT.")
+  assert.equal(failure.historyDiagnostics.failures[0].market, "BTCUSDT", "The record-level failure must identify its market.")
+  assert.equal(failure.historyDiagnostics.failures[0].failureStage, "ORDER_CURSOR_SAVE", "The record-level failure must identify cursor advancement.")
+  assert.equal(failure.historyDiagnostics.failures[0].errorCode, "HARVESTER_HISTORY_CURSOR_WRITE_FAILED", "The original persistence error code must be retained.")
+  assert.equal(failure.historyDiagnostics.failures[0].lastPersistedOrderId, "100", "Diagnostics must retain the last persisted order ID.")
+  assert.equal(failure.historyDiagnostics.historyPagesComplete, false, "Any market failure must keep overall history incomplete.")
+  assert.equal(runtime.tradingEnabled, true, "A history-projection failure must remain visible without becoming trading-state authority.")
+  assert.equal(database.collections.get("ledger_orders")?.size ?? 0, 1, "The page's order must remain persisted when only cursor advancement fails.")
+  assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0, "Compact Ledger synchronization must not create permanent per-fill records.")
+  assert.equal(calls.includes("history:fills:BTCUSDT:0"), true, "The failed market's order fills must be reconciled before the order checkpoint write.")
+  assert.equal(calls.includes("history:fills:ETHUSDT:0"), true, "A configured market with an empty order page must still receive an independent fill-history scan.")
 }
 
-async function assertRecoveryModeAcknowledged({ fixture, runtime }) {
-  fixture.releaseRecoverySnapshot()
-  await waitForTestSignal(
-    fixture.recoveryAcknowledged,
-    "application recovery acknowledgement after durable snapshots",
-    () => ({
-      accountReads: fixture.getAccountReads(),
-      userDataReady: runtime.userDataReady,
-    }),
-    2_000,
-  )
-  assert.equal(
-    runtime.userDataReady,
-    true,
-    "trading readiness must return only after the application acknowledges the fully reconciled recovery generation",
-  )
-}
+test("logs partial startup history diagnostics when an order cursor write fails", async () => {
 
 
-test("identifies user-data events received during application recovery as recovery-mode work", async () => {
-  const broker = createBroker()
-  const fixture = createRecoveryModeEventFixture({
-    broker,
-  })
+  const calls = []
+  const fixture = createHistoryCursorFailureFixture({ calls })
+  const errors = []
   const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
+    loadConfig: async () => ({
+      ...appConfig,
+      executionSymbols: [],
+      marketSymbols: ["BTCUSDT", "ETHUSDT"],
+    }),
+    env: binanceEnv,
+    providerIdentity: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
     },
-    brokerAdapterFactory: () => broker,
-    onUserDataEvent: fixture.observeUserDataEvent,
+    ledgerPersistence: fixture.ledgerPersistence,
+    requiredLedgerStores: ["mongodb"],
+    createLedgerStoreCoordinator,
+    createLedgerSynchronization,
+    brokerAdapterFactory: () => fixture.broker,
     logger: {
       info() {},
-      error() {},
+      warn() {},
+      error: (entry) => errors.push(entry),
     },
   })
 
   try {
-    broker.emitUserDataStatus({
-      type: "recovered",
-      subscriptionId: 17,
-      recoveryRequired: true,
-      reconciliationRequired: true,
-    })
-    await assertRecoveryModeEventObserved({
-      fixture,
+    assertHistoryCursorFailureDiagnostics({
+      errors,
       runtime,
-      broker,
-    })
-    await assertRecoveryModeAcknowledged({
-      fixture,
-      runtime,
+      database: fixture.database,
+      calls,
     })
   } finally {
-    fixture.releaseRecoverySnapshot()
     await runtime.stop()
   }
 })
 
-test("verifies an injected Operational State Store before connecting to the broker", async () => {
-  const calls = []
-  await assert.rejects(
-    () => startHarvesterForTest({
-      appConfig,
-      operationalStateStore: {
-        append: async () => ({
-          ok: true,
-          data: { durable: true }
-        }),
-        verify: async () => ({
-          ok: false,
-          errors: [new Error("durable ledger integrity failed")]
-        }),
-        readAll: async () => ({
-          ok: true,
-          data: { records: [] }
-        }),
-      },
-      brokerAdapterFactory: () => {
-        calls.push("broker-factory")
-        return createBroker(calls)
-      },
-    }),
-    /durable ledger integrity failed/,
-  )
-  assert.deepEqual(calls, [], "An unverified Operational State Store must block broker connection and subscriptions.")
-})
 
-
-test("records configuration and process boundaries before broker startup and after shutdown", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-process-boundaries-"))
-  t.after(() => rm(directory, {
-    recursive: true,
-    force: true
-  }))
-  const operationalStateStore = createFileOperationalStateStore({
-    directory,
-    runtimeSessionId: "start-harvester-process-boundary-test",
-    now: () => new Date("2026-11-12T00:00:00.000Z"),
-  })
-  await operationalStateStore.initialize()
-
-  const harvester = await startHarvesterForTest({
-    appConfig,
-    operationalStateStore
-  })
-  const started = await operationalStateStore.readAll()
-  assert.equal(started.ok, true, started.errors?.[0]?.message)
-  const configuration = started.data.records.find(({ factType }) => factType === "CONFIGURATION_BASELINE")
-  const processStart = started.data.records.find(({ factType }) => factType === "PROCESS_STARTED")
-  assert.ok(configuration, "The sanitized strategy configuration fingerprint must be durable before broker startup.")
-  assert.ok(processStart, "The current process boundary must be durable before broker startup.")
-  assert.equal(configuration.runtimeSessionId, "start-harvester-process-boundary-test")
-  assert.deepEqual(configuration.data.markets, ["BTCUSDT"], "The effective configuration baseline must list enabled markets only, not disabled pair definitions.")
-  assert.equal(processStart.runtimeSessionId, "start-harvester-process-boundary-test")
-  assert.equal(processStart.data.configurationFingerprint, configuration.data.fingerprint)
-  assert.equal(processStart.data.tradingEnabled, true, "The durable process boundary must preserve whether this session could submit orders.")
-
-  await harvester.stop()
-
-  const stopped = await operationalStateStore.readAll()
-  assert.equal(stopped.ok, true, stopped.errors?.[0]?.message)
-  const processStop = stopped.data.records.find(({ factType }) => factType === "PROCESS_STOPPED")
-  assert.ok(processStop, "A clean shutdown must durably close the process boundary.")
-  assert.equal(processStop.runtimeSessionId, "start-harvester-process-boundary-test")
-  assert.equal(processStop.data.clean, true)
-})
-
-
-test("fails closed when the effective configuration has no enabled markets", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-empty-effective-markets-"))
-  t.after(() => rm(directory, {
-    recursive: true,
-    force: true,
-  }))
-  const operationalStateStore = createFileOperationalStateStore({
-    directory,
-    runtimeSessionId: "empty-effective-markets-test",
-  })
-  await operationalStateStore.initialize()
-  const disabledConfig = {
-    ...appConfig,
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...appConfig.strategies.CG_coinGrabber,
-        pairs: Object.fromEntries(Object.entries(appConfig.strategies.CG_coinGrabber.pairs).map(([symbol, pair]) => [
-          symbol,
-          {
-            ...pair,
-            enabled: false,
-          },
-        ])),
-      },
-    },
-  }
-  const baseline = await recordConfigurationBaseline({
-    operationalStateStore,
-    appConfig: disabledConfig,
-  })
-  assert.equal(baseline.ok, false, "A runtime baseline must not accept a configuration with no enabled markets.")
-  assert.match(baseline.errors[0].message, /at least one enabled market/)
-  const records = await operationalStateStore.readAll()
-  assert.equal(records.ok, true, records.errors?.[0]?.message)
-  assert.equal(records.data.records.some(({ factType }) => factType === "CONFIGURATION_BASELINE"), false,
-    "A failed effective-market check must not persist a misleading configuration baseline.")
-})
-
-
-async function createPriorProcessHistory({ directory, runtimeSessionId, priorAppConfig, clean = false } = {}) {
-  const store = createFileOperationalStateStore({
-    directory,
-    runtimeSessionId,
-  })
-  const initialization = await store.initialize()
-  assert.equal(initialization.ok, true, "the prior process history fixture must start from a valid durable ledger")
+async function createPersistedAccountStopForRestart({
+  directory,
+  store,
+  processRecoveryEnabled = true,
+} = {}) {
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled })
   const baseline = await recordConfigurationBaseline({
     operationalStateStore: store,
-    appConfig: priorAppConfig,
+    appConfig: config,
   })
   assert.equal(baseline.ok, true, baseline.errors?.[0]?.message)
-  const started = await recordProcessStarted({
+  const processStarted = await recordProcessStarted({
     operationalStateStore: store,
     configurationFingerprint: baseline.data.fingerprint,
     strategyName: baseline.data.strategyName,
     markets: baseline.data.markets,
     tradingEnabled: true,
   })
-  assert.equal(started.ok, true, started.errors?.[0]?.message)
-  if (clean) {
+  assert.equal(processStarted.ok, true, processStarted.errors?.[0]?.message)
+
+  const workflowResult = await createLegacyPositionReducerStopWorkflow({
+    operationalStateStore: store,
+  })
+  assert.equal(workflowResult.ok, true, "The startup fixture must create a Legacy Position Reducer STOP workflow.")
+  const latched = await workflowResult.data.latch({
+    explanation: "Integration test: restore an unresolved LPR investment STOP before startup",
+  })
+  assert.equal(latched.ok, true, "The integration fixture must durably persist the LPR STOP.")
+
+  const stopped = await recordProcessStopped({
+    operationalStateStore: store,
+    reason: "TEST_CLEAN_STOP_WITH_RS_STOP",
+    clean: true,
+  })
+  assert.equal(stopped.ok, true, stopped.errors?.[0]?.message)
+
+  const restartStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "rs-only-startup-next-session",
+  })
+  const restartRead = await restartStore.readAll()
+  assert.equal(restartRead.ok, true, "The simulated restart must verify the same ledger under a new process session.")
+  const restoredWorkflow = await createLegacyPositionReducerStopWorkflow({
+    operationalStateStore: restartStore,
+  })
+  assert.equal(restoredWorkflow.ok, true, restoredWorkflow.errors?.[0]?.message)
+  assert.equal(restoredWorkflow.data.isBuyAdmissionBlocked(), true,
+    "A fresh process-session workflow must restore the durable LPR investment BUY gate.")
+  assert.equal(restoredWorkflow.data.isSellAdmissionBlocked(), false,
+    "A restored durable LPR STOP must leave the first recovery SELL gate independently available.")
+  return restartStore
+}
+async function seedAccountBlocker({ store, config = appConfig, includeProcessHistory = false } = {}) {
+  if (includeProcessHistory) {
+    const baseline = await recordConfigurationBaseline({
+      operationalStateStore: store,
+      appConfig: config,
+    })
+    assert.equal(baseline.ok, true, baseline.errors?.[0]?.message)
+    const started = await recordProcessStarted({
+      operationalStateStore: store,
+      configurationFingerprint: baseline.data.fingerprint,
+      strategyName: baseline.data.strategyName,
+      markets: baseline.data.markets,
+      tradingEnabled: true,
+    })
+    assert.equal(started.ok, true, started.errors?.[0]?.message)
+  }
+
+  const raised = await recordSafetyBlockerRaised({
+    operationalStateStore: store,
+    scope: "ACCOUNT",
+    symbol: null,
+    reason: "ACCOUNT_RECONCILIATION_REQUIRED",
+    evidenceDigest: "a".repeat(64),
+  })
+  assert.equal(raised.ok, true, raised.errors?.[0]?.message)
+
+  if (includeProcessHistory) {
     const stopped = await recordProcessStopped({
       operationalStateStore: store,
-      reason: "CLEAN_TEST_SHUTDOWN",
+      reason: "TEST_CLEAN_STOP_WITH_ACCOUNT_BLOCKER",
       clean: true,
     })
     assert.equal(stopped.ok, true, stopped.errors?.[0]?.message)
   }
 }
 
-async function assertTelegramPauseCommandIsDurable({ operator, operationalStateStore } = {}) {
-  const pauseResult = await operator.pauseMarket({
-    actor: {
-      id: "telegram-user:12345",
-      roles: ["trading-operator"],
-    },
-    requestId: "telegram-after-unrecovered-restart",
-    symbol: "BTCUSDT",
-  })
-  assert.equal(pauseResult.ok, true, "authorized Telegram pause commands must remain usable in observation-only mode")
-  const persistedFacts = await operationalStateStore.readAll()
-  assert.equal(persistedFacts.ok, true)
-  assert.equal(
-    persistedFacts.data.records.some((record) => record.factType === "OPERATOR_MARKET_BUYS_PAUSED"),
-    true,
-    "the observation-only Telegram pause command must still be durably recorded before it is applied",
-  )
-}
-
-test("starts in observation-only mode after a clean prior process when restart recovery is disabled", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-restart-gate-"))
-  t.after(() => rm(directory, {
-    recursive: true,
-    force: true,
-  }))
-  await createPriorProcessHistory({
-    directory,
-    runtimeSessionId: "first-process-session",
-    priorAppConfig: appConfig,
-    clean: true,
-  })
-
-  const restartStore = createFileOperationalStateStore({
-    directory,
-    runtimeSessionId: "second-process-session",
-  })
-  const runtime = await startHarvesterForTest({
-    appConfig,
-    operationalStateStore: restartStore,
-  })
-  assert.equal(runtime.connected, true, "a clean prior process must not prevent Command Center/runtime startup")
-  assert.equal(runtime.tradingEnabled, false, "trading must remain disabled because prior process state was not restored")
-  await runtime.stop()
-})
-
-
-test("starts in observation-only mode after an unclean prior process when restart recovery is disabled", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-crash-restart-gate-"))
-  t.after(() => rm(directory, {
-    recursive: true,
-    force: true,
-  }))
-  await createPriorProcessHistory({
-    directory,
-    runtimeSessionId: "crashed-process-session",
-    priorAppConfig: appConfig,
-  })
-
-  const restartStore = createFileOperationalStateStore({
-    directory,
-    runtimeSessionId: "post-crash-process-session",
-  })
-  const runtime = await startHarvesterForTest({
-    appConfig,
-    operationalStateStore: restartStore,
-  })
-  assert.equal(runtime.connected, true, "an unclean prior process must not prevent Command Center/runtime startup")
-  assert.equal(runtime.tradingEnabled, false, "trading must remain disabled because prior process state was not restored")
-  await runtime.stop()
-})
-
-
-function attachSharedOperatorRecoveryAcknowledgement(broker) {
-  let resolveRecoveryAcknowledgement
-  const recoveryAcknowledged = new Promise((resolve) => {
-    resolveRecoveryAcknowledgement = resolve
-  })
-  const { subscribeForUserData } = broker
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        acknowledgeRecovery: () => {
-          handlers.onStatus({
-            type: "reconciled",
-            subscriptionId: 17,
-            recoveryRequired: false,
-            reconciliationRequired: false,
-          })
-          resolveRecoveryAcknowledgement()
-          return true
-        },
+async function assertStartupRejectedBeforeBroker({ scenario, store } = {}) {
+  const calls = []
+  let runtime
+  let startupError
+  try {
+    runtime = await startHarvesterForTest({
+      loadConfig: async () => scenario.config,
+      env: binanceEnv,
+      brokerAdapterFactory: () => scenario.createBroker(calls),
+      operationalStateStore: store,
+      ...scenario.startupOptions,
+      logger: {
+        info() {},
+        warn() {},
+        error() {},
       },
-    }
+    })
+  } catch (error) {
+    startupError = error
   }
-  return recoveryAcknowledged
-}
-
-function createSharedOperatorRuntimeConfig() {
-  return {
-    ...appConfig,
-    operatorControl: {
-      telegram: {
-        enabled: true,
-        allowedUserIds: ["12345"],
-      },
-    },
-  }
-}
-
-async function startSharedOperatorRuntime({ broker, operationalStateStore, runtimeSessionId, config }) {
-  let operator
-  let secondaryStoreFactoryCalls = 0
-  const runtime = await startHarvesterForTest({
-    appConfig: config,
-    operationalStateStore,
-    runtimeSessionId,
-    env: {
-      ...binanceEnv,
-      TELEGRAM_BOT_TOKEN: "test-telegram-token",
-    },
-    brokerAdapterFactory: () => broker,
-    createOperationalStateStore: () => {
-      secondaryStoreFactoryCalls += 1
-      throw new Error("The process must not create a second writer for its Operational State Store.")
-    },
-    createTelegramOperatorAdapter: ({ operator: suppliedOperator }) => {
-      operator = suppliedOperator
-      return {
-        start: async () => ({ started: true }),
-        stop: async () => ({ stopped: true }),
-      }
-    },
-    logger: {
-      info() {},
-      error() {},
-    },
-  })
-  return {
-    runtime,
-    operator,
-    getSecondaryStoreFactoryCalls: () => secondaryStoreFactoryCalls,
-  }
-}
-
-async function createSharedOperatorRuntimeFixture({ broker, operationalStateStore, runtimeSessionId }) {
-  const recoveryAcknowledged = attachSharedOperatorRecoveryAcknowledgement(broker)
-  const config = createSharedOperatorRuntimeConfig()
-  const runtimeFixture = await startSharedOperatorRuntime({
-    broker,
-    operationalStateStore,
-    runtimeSessionId,
-    config,
-  })
-  return {
-    ...runtimeFixture,
-    recoveryAcknowledged,
-  }
-}
-
-async function assertOperatorPauseSurvivesReconnect({ fixture, broker }) {
-  const pause = await fixture.operator.pauseMarket({
-    actor: {
-      id: "telegram-user:12345",
-      roles: ["trading-operator"],
-    },
-    requestId: "telegram:shared-store-test",
-    symbol: "BTCUSDT",
-  })
-  assert.equal(pause.ok, true, "An authorized operator pause must append through the process-owned store.")
-
-  broker.emitUserDataStatus({
-    type: "connectionClosed",
-    reason: "test-disconnect",
-  })
-  broker.emitUserDataStatus({
-    type: "recovered",
-    subscriptionId: 17,
-    recoveryRequired: true,
-    reconciliationRequired: true,
-  })
-  await waitForTestSignal(
-    fixture.recoveryAcknowledged,
-    "operator pause retention after user-data reconnect",
-    () => ({
-      recoveryAcknowledged: true,
-    }),
-    2_000,
-  )
-  const actor = {
-    id: "telegram-user:12345",
-    roles: ["trading-operator"],
-  }
-  const reconnectedStatus = await fixture.operator.getStatus({
-    actor,
-  })
-  assert.equal(reconnectedStatus.ok, true)
-  assert.equal(reconnectedStatus.data.userData.ready, true)
-  const reconnectedMarkets = await fixture.operator.getMarkets({
-    actor,
-  })
-  assert.equal(reconnectedMarkets.ok, true)
-  assert.equal(
-    reconnectedMarkets.data.markets.find(({ symbol }) => symbol === "BTCUSDT")?.operatorBuysPaused,
-    true,
-    "A user-data disconnect/reconnect and successful reconciliation must not silently clear the process-lifetime operator pause.",
-  )
-}
-
-async function assertOperatorReadOnlyQueries({ operator }) {
-  const actor = {
-    id: "telegram-user:12345",
-    roles: ["trading-operator"],
-  }
-  const status = await operator.getStatus({
-    actor,
-  })
-  assert.equal(status.ok, true)
-  assert.equal(status.data.runtimeState, "RUNNING")
-  assert.equal(status.data.broker, "binance")
-  assert.equal(typeof status.data.userData.ready, "boolean")
-  const markets = await operator.getMarkets({
-    actor,
-  })
-  assert.equal(markets.ok, true)
-  assert.ok(markets.data.markets.some(({ symbol }) => symbol === "BTCUSDT"))
-}
-
-async function assertSharedOperatorFactsPersisted({ operationalStateStore, runtimeSessionId, fixture }) {
-  const read = await operationalStateStore.readAll()
-  assert.equal(read.ok, true, read.errors?.[0]?.message)
-  assert.equal(fixture.getSecondaryStoreFactoryCalls(), 0)
-  const pauseFact = read.data.records.find(({ factType }) => factType === "OPERATOR_MARKET_BUYS_PAUSED")
-  assert.ok(pauseFact)
-  assert.equal(pauseFact.runtimeSessionId, runtimeSessionId)
-  assert.equal(
-    read.data.records.some(({ factType }) => factType === "OPERATOR_MARKET_RESUMED"),
-    false,
-  )
-  assert.equal(read.data.records.filter(({ factType }) => factType === "PROCESS_STARTED").length, 1)
-  assert.equal(read.data.records.filter(({ factType }) => factType === "PROCESS_STOPPED").length, 1)
-}
-
-
-test("reuses the process-owned Operational State Store and preserves operator pause across user-data reconnect", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-shared-operator-facts-"))
-  t.after(() => rm(directory, {
-    recursive: true,
-    force: true,
-  }))
-  const runtimeSessionId = "shared-process-operator-session"
-  const operationalStateStore = createFileOperationalStateStore({
-    directory,
-    runtimeSessionId,
-  })
-  await operationalStateStore.initialize()
-  const broker = createBroker()
-  const fixture = await createSharedOperatorRuntimeFixture({
-    broker,
-    operationalStateStore,
-    runtimeSessionId,
-  })
 
   try {
-    await assertOperatorPauseSurvivesReconnect({
-      fixture,
-      broker,
-    })
-    await assertOperatorReadOnlyQueries({
-      operator: fixture.operator,
-    })
+    assert.ok(startupError, `${scenario.name}: startup must reject an unresolved ACCOUNT blocker before broker connection.`)
+    assert.match(startupError.message, scenario.errorPattern)
+    assert.equal(calls.length, 0, `${scenario.name}: startup must reject before broker connection or market-data subscription.`)
   } finally {
-    await fixture.runtime.stop()
+    await runtime?.stop()
   }
-  await assertSharedOperatorFactsPersisted({
-    operationalStateStore,
-    runtimeSessionId,
-    fixture,
+}
+
+test("rejects an unprojectable account-blocker ledger before broker connection for every recovery configuration", async () => {
+  const scenarios = [
+    {
+      name: "Conservative-only with recovery disabled",
+      config: appConfig,
+      createBroker: (calls) => createBroker(calls),
+      errorPattern: /Safety-blocker fact is outside an active process session/i,
+    },
+    {
+      name: "Legacy Position Reducer enabled",
+      config: createLegacyPositionReducerStartupConfig(),
+      createBroker: (calls) => createRsOnlyStartupBroker({ calls }),
+      startupOptions: {
+        executionSymbols: ["LINEAUSDT"],
+        executionRoutes: [
+          {
+            strategyId: "legacy-position-reducer",
+            symbol: "LINEAUSDT",
+          },
+        ],
+        marketDataSymbols: ["LINEAUSDT"],
+        evaluateLegacyPositionReducerTransition: async () => ({
+          ok: true,
+          data: { skipped: true },
+        }),
+      },
+      errorPattern: /Safety-blocker fact is outside an active process session/i,
+    },
+  ]
+
+  for (const scenario of scenarios) {
+    const { directory, store } = await createRsOnlyOperationalStateStore()
+    try {
+      await seedAccountBlocker({ store })
+      await assertStartupRejectedBeforeBroker({
+        scenario,
+        store,
+      })
+    } finally {
+      await rm(directory, {
+        recursive: true,
+        force: true,
+      })
+    }
+  }
+})
+
+test("rejects a durable unresolved account blocker in Conservative-only mode when CG recovery is disabled", async (t) => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  await seedAccountBlocker({
+    store,
+    config: appConfig,
+    includeProcessHistory: true,
+  })
+  const restartStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "cg-only-startup-next-session",
+  })
+
+  await assertStartupRejectedBeforeBroker({
+    scenario: {
+      name: "Conservative-only with recovery disabled",
+      config: appConfig,
+      createBroker: (calls) => createBroker(calls),
+      errorPattern: /unresolved account-scoped safety blocker/i,
+    },
+    store: restartStore,
   })
 })
 
-
-function createExternalBuyOrder({ market, clientOrderId, brokerOrderId, price, quantity }) {
-  return new CanonicalOrder({
-    clientOrderId,
-    brokerOrderId,
-    market,
-    side: "BUY",
-    type: "LIMIT_MAKER",
-    limitPrice: new Money({
-      amount: price,
-      asset: market.quoteAsset,
-    }),
-    originalQuantity: new Quantity({
-      amount: quantity,
-      asset: market.baseAsset,
-    }),
-    executedQuantity: new Quantity({
-      amount: "0",
-      asset: market.baseAsset,
-    }),
-    status: "OPEN",
-    createdAt: 1,
-    acknowledgedAt: 1,
-    updatedAt: 1,
+async function startHarvesterWithGenericUserDataAccountBlocker({
+  directory,
+  store,
+  broker,
+}) {
+  await seedAccountBlockerRestartSession({
+    store,
+    config: createLegacyPositionReducerStartupConfig(),
+    reason: "USER_DATA_ACCOUNT_BLOCKER",
   })
-}
-
-function assertStrategyScopedMarketSubscriptions({ runtime, calls, candleSubscriptions, logs }) {
-  assert.equal(runtime.userDataReady, true, "An external order must not block account/user-data readiness globally.")
-  assert.deepEqual(runtime.subscriptions, ["ETHUSDT"], "Only this strategy's unblocked market should own a price subscription.")
-  assert.ok(calls.includes("subscribe:ETHUSDT"))
-  assert.equal(calls.includes("subscribe:BTCUSDT"), false)
-  assert.ok(calls.includes("subscribe:book:ETHUSDT"))
-  assert.equal(calls.includes("subscribe:book:BTCUSDT"), false)
-  assert.deepEqual(candleSubscriptions, ["ETHUSDT"])
-  const audit = logs.find((entry) =>
-    entry.message === "Account-wide open-orders snapshot recorded; unowned orders remain external and untouched")
-  assert.equal(audit?.readiness, "BLOCKED")
-}
-
-
-async function createStrategyScopedMarketRuntimeFixture() {
-  const { market } = createMarketMetadata("BTCUSDT")
-  const externalCanonicalOrder = createExternalBuyOrder({
-    market,
-    clientOrderId: "manual-client-order",
-    brokerOrderId: "manual-broker-order",
-    price: "64000",
-    quantity: "0.01",
+  const restartStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "user-data-lpr-generic-account-blocker",
   })
-  const { market: ignoredMarket } = createMarketMetadata("ETHUSDT")
-  const ignoredExternalOrder = createExternalBuyOrder({
-    market: ignoredMarket,
-    clientOrderId: "manual-eth-client-order",
-    brokerOrderId: "manual-eth-broker-order",
-    price: "2400",
-    quantity: "0.1",
-  })
-  const config = withExternalOrdersPolicy("BTCUSDT", "block")
-  config.strategies.CG_coinGrabber.pairs.ETHUSDT = {
-    ...appConfig.strategies.CG_coinGrabber.pairs.ETHUSDT,
-    enabled: true,
-    externalOrdersPolicy: "ignore",
-  }
-  const calls = []
-  const broker = createBroker(calls, {
-    externalOpenOrders: [
-      createOpenOrderSnapshot({ order: externalCanonicalOrder }),
-      createOpenOrderSnapshot({ order: ignoredExternalOrder }),
-    ],
-  })
-  const candleSubscriptions = []
-  const { subscribeForCandles } = broker
-  broker.subscribeForCandles = async (input) => {
-    candleSubscriptions.push(input.symbol)
-    return subscribeForCandles(input)
-  }
-  const logs = []
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => config,
+  return startHarvesterForTest({
+    loadConfig: async () => createLegacyPositionReducerStartupConfig(),
     env: binanceEnv,
     brokerAdapterFactory: () => broker,
-    evaluateStrategy: () => ({ action: "NO_ACTION" }),
-    logger: {
-      info: (entry) => logs.push(entry),
-      error: (entry) => logs.push(entry),
-    },
-  })
-  return { runtime,
-    calls,
-    candleSubscriptions,
-    logs }
-}
-
-test("does not subscribe to a market blocked by this strategy's external-order policy", async () => {
-  const fixture = await createStrategyScopedMarketRuntimeFixture()
-  try {
-    assertStrategyScopedMarketSubscriptions(fixture)
-  } finally {
-    await fixture.runtime.stop()
-  }
-})
-
-
-// Restored integration regressions retained across the bootstrap decomposition.
-
-test("retains an explicitly injected application event publisher in TESTNET runtime", async () => {
-  const eventPublisher = { publish: () => ({ ok: true }) }
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {},
-    eventPublisher,
-  })
-
-  assert.equal(result.eventPublisher, eventPublisher)
-  await result.stop()
-})
-
-function createShutdownDrainBroker({ calls } = {}) {
-  const broker = createBroker(calls)
-  let resolveBookUnsubscribe
-  const bookUnsubscribed = new Promise((resolve) => { resolveBookUnsubscribe = resolve })
-  const originalSubscribeForBookTicker = broker.subscribeForBookTicker.bind(broker)
-  broker.subscribeForBookTicker = async (input) => {
-    const result = await originalSubscribeForBookTicker(input)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        unsubscribe: async () => {
-          calls.push(`unsubscribe:book:${  input.symbol}`)
-          resolveBookUnsubscribe()
-          return result.data.unsubscribe()
-        },
-      },
-    }
-  }
-  let resolveMarketUnsubscribe
-  const marketUnsubscribed = new Promise((resolve) => { resolveMarketUnsubscribe = resolve })
-  const originalSubscribeForPrices = broker.subscribeForPrices.bind(broker)
-  broker.subscribeForPrices = async (input) => {
-    const result = await originalSubscribeForPrices(input)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        unsubscribe: async () => {
-          calls.push(`unsubscribe:${  input.symbol}`)
-          resolveMarketUnsubscribe()
-          return result.data.unsubscribe()
-        },
-      },
-    }
-  }
-  const originalSubscribeForUserData = broker.subscribeForUserData.bind(broker)
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await originalSubscribeForUserData(handlers)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        disconnect: async () => {
-          calls.push("unsubscribe:user-data")
-          return result.data.disconnect()
-        },
-      },
-    }
-  }
-  return {
-    broker,
-    bookUnsubscribed,
-    marketUnsubscribed,
-  }
-}
-
-test("stops broker intake before draining queued user-data and disconnects afterward", async () => {
-  const calls = []
-  const { broker, bookUnsubscribed, marketUnsubscribed } = createShutdownDrainBroker({ calls })
-  let resolveQueue
-  const queueGate = new Promise((resolve) => { resolveQueue = resolve })
-  let signalQueueStarted
-  const queueStarted = new Promise((resolve) => { signalQueueStarted = resolve })
-  let queuedEvents = 0
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    evaluateStrategy: () => ({ action: "NO_ACTION" }),
-    onUserDataEvent: async () => {
-      queuedEvents += 1
-      calls.push("queue:start")
-      signalQueueStarted()
-      await queueGate
-      calls.push("queue:done")
-    },
-  })
-
-  broker.emitUserDataEvent({ eventType: "outboundAccountPosition" })
-  await queueStarted
-  const stopPromise = runtime.stop()
-  await Promise.resolve()
-  await Promise.resolve()
-
-  assert.equal(calls.includes("unsubscribe:book:BTCUSDT"), false, "book-ticker intake must remain active while accepted user-data work blocks strategy safety")
-  assert.equal(calls.includes("unsubscribe:BTCUSDT"), false, "market-price intake must remain active while accepted user-data work blocks strategy safety")
-  assert.equal(calls.includes("unsubscribe:user-data"), false, "user-data intake must remain connected while accepted callbacks and reconciliation are incomplete")
-  assert.equal(calls.includes("queue:done"), false, "shutdown must wait for the deliberately blocked user-data callback before continuing cleanup")
-  assert.equal(calls.includes("disconnect"), false, "the broker must remain connected while accepted user-data work is still running")
-
-  broker.emitUserDataEvent({ eventType: "outboundAccountPosition" })
-  await Promise.resolve()
-  assert.equal(queuedEvents, 1, "a second event must not enter the serialized queue while its first callback is still running")
-
-  resolveQueue()
-  await stopPromise
-  await Promise.all([bookUnsubscribed, marketUnsubscribed])
-  assert.ok(calls.indexOf("queue:done") < calls.indexOf("unsubscribe:book:BTCUSDT"), "book-ticker intake may stop only after the accepted user-data work no longer blocks strategy safety")
-  assert.ok(calls.indexOf("queue:done") < calls.indexOf("unsubscribe:BTCUSDT"), "market-price intake may stop only after the accepted user-data work no longer blocks strategy safety")
-  assert.ok(calls.indexOf("queue:done") < calls.indexOf("unsubscribe:user-data"), "user-data intake may stop only after accepted callbacks have drained")
-  assert.ok(calls.indexOf("unsubscribe:user-data") < calls.indexOf("disconnect"), "the user-data subscription must be disconnected before the broker itself")
-})
-function createExternalCorrelationOrder(market) {
-  return new CanonicalOrder({
-    clientOrderId: "external-client-id",
-    brokerOrderId: "987654",
-    market,
-    side: "BUY",
-    type: "LIMIT",
-    limitPrice: new Money({ amount: "65000",
-      asset: market.quoteAsset }),
-    originalQuantity: new Quantity({ amount: "0.01",
-      asset: market.baseAsset }),
-    executedQuantity: new Quantity({ amount: "0",
-      asset: market.baseAsset }),
-    status: "OPEN",
-    createdAt: 1,
-    acknowledgedAt: 1,
-    updatedAt: 1,
-  })
-}
-
-async function waitForExternalOrderRecoveryAudit(journalEvents) {
-  for (let attempt = 0; attempt < 100 && !journalEvents.some((event) =>
-    event.name === "account.open_orders_captured" && event.data.phase === "RECOVERY"); attempt += 1) {
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-}
-
-test("logs safe correlation details for an external execution without closing global readiness", async () => {
-  const broker = createBroker()
-  const errors = []
-  const journalEvents = []
-  const result = await startHarvesterForTest({
-    loadConfig: async () => withExternalOrdersPolicy("BTCUSDT", "block"),
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
-    eventPublisher: {
-      publish: (event) => {
-        journalEvents.push(event)
-        return { ok: true }
-      },
-      flush: async () => ({ ok: true,
-        durable: true }),
-    },
-    logger: {
-      info() {},
-      debug() {},
-      error: (entry) => errors.push(entry),
-    },
-  })
-  const metadata = createMarketMetadata("BTCUSDT")
-  broker.emitUserDataEvent({
-    eventType: "executionReport",
-    executionType: "NEW",
-    executionId: 123456,
-    executedOrder: createExternalCorrelationOrder(metadata.market),
-  })
-  await waitForExternalOrderRecoveryAudit(journalEvents)
-  assert.ok(journalEvents.some((event) => event.name === "execution.unowned_order"))
-  assert.ok(journalEvents.some((event) =>
-    event.name === "account.open_orders_captured" && event.data.phase === "RECOVERY"))
-  assert.deepEqual(errors, [])
-  assert.equal(result.userDataReady, true)
-  assert.equal(result.userDataStatus, "READY")
-  await result.stop()
-})
-
-
-test("reconciles the in-memory order registry before reopening trading after stream recovery", async () => {
-  const broker = createBroker()
-  let acknowledgementCount = 0
-  let resolveAcknowledgement
-  const acknowledged = new Promise((resolve) => { resolveAcknowledgement = resolve })
-  const { subscribeForUserData } = broker
-  broker.subscribeForUserData = async (handlers) => {
-    const result = await subscribeForUserData(handlers)
-    return {
-      ...result,
-      data: {
-        ...result.data,
-        acknowledgeRecovery: () => {
-          acknowledgementCount += 1
-          handlers.onStatus({
-            type: "reconciled",
-            recoveryRequired: false,
-            reconciliationRequired: false,
-          })
-          resolveAcknowledgement()
-          return true
-        },
-      },
-    }
-  }
-  const result = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      NODE_ENV: "development",
-    },
-    brokerAdapterFactory: () => broker,
+    operationalStateStore: restartStore,
+    executionSymbols: ["LINEAUSDT"],
+    executionRoutes: [{
+      strategyId: "legacy-position-reducer",
+      symbol: "LINEAUSDT",
+    }],
+    marketDataSymbols: ["LINEAUSDT"],
+    evaluateLegacyPositionReducerTransition: async () => ({
+      ok: true,
+      data: { skipped: true },
+    }),
     logger: {
       info() {},
       error() {},
     },
   })
-
-  assert.equal(result.userDataReady, true)
-  broker.emitUserDataStatus({
-    type: "recovered",
-    subscriptionId: 17,
-    recoveryRequired: true,
-    reconciliationRequired: true,
-  })
-  assert.equal(result.userDataReady, false)
-  await waitForTestSignal(acknowledged, "broker recovery acknowledgement", () => ({
-    acknowledgementCount,
-    userDataStatus: result.userDataStatus,
-  }), 2_000)
-
-  assert.equal(acknowledgementCount, 1)
-  assert.equal(result.userDataReady, true)
-  assert.equal(result.userDataStatus, "READY")
-  await result.stop()
-})
-
-// Preserve both independent TRADING_MODE startup regressions.
-
-test("requires an explicit TRADING_MODE before connecting to Binance", async () => {
-  let brokerFactoryCalled = false
-  await assert.rejects(startHarvesterForTest({
-    loadConfig: async () => appConfig,
-    env: { TRADING_MODE: undefined },
-    brokerAdapterFactory: () => { brokerFactoryCalled = true; return createBroker() },
-  }), /TRADING_MODE must be set to "testnet" or "live"/)
-  assert.equal(brokerFactoryCalled, false)
-})
-
-function createTelegramNoReplayConfig() {
-  return {
-    ...appConfig,
-    operatorControl: {
-      telegram: {
-        enabled: true,
-        allowedUserIds: ["12345"],
-      },
-    },
-    strategies: {
-      ...appConfig.strategies,
-      CG_coinGrabber: {
-        ...appConfig.strategies.CG_coinGrabber,
-        settings: {
-          ...appConfig.strategies.CG_coinGrabber.settings,
-          recovery: { enabled: false },
-        },
-      },
-    },
-  }
 }
 
-
-test("starts Telegram operator control without running process-restart recovery when recovery is disabled", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-operator-control-no-replay-"))
-  const config = createTelegramNoReplayConfig()
-  let operatorAdapterStarted = false
-  let operator
-  let runtime
+test("does not treat a generic user-data ACCOUNT blocker as an LPR STOP latch", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const calls = []
+  const broker = createRsOnlyStartupBroker({ calls })
+  let startedRuntime
   try {
-    await createPriorProcessHistory({
-      directory,
-      runtimeSessionId: "previous-process-session",
-      priorAppConfig: config,
-    })
-    const currentStore = createFileOperationalStateStore({
-      directory,
-      runtimeSessionId: "current-process-session",
-    })
-    runtime = await startHarvesterForTest({
-      loadConfig: async () => config,
-      env: {
-        ...binanceEnv,
-        TELEGRAM_BOT_TOKEN: "test-telegram-token",
-        OPERATIONAL_STATE_DIRECTORY: directory,
-      },
-      runtimeSessionId: "current-process-session",
-      operationalStateStore: currentStore,
-      createTelegramOperatorAdapter: ({ operator: suppliedOperator }) => {
-        operator = suppliedOperator
-        return {
-          start: async () => {
-            operatorAdapterStarted = true
-            return {
-              ok: true,
-              started: true,
-            }
-          },
-          stop: async () => ({
-            ok: true,
-            stopped: true,
-          }),
-        }
-      },
-    })
-    assert.equal(operatorAdapterStarted, true)
-    assert.equal(runtime.connected, true)
-    assert.equal(runtime.tradingEnabled, false)
-    await assertTelegramPauseCommandIsDurable({
-      operator,
-      operationalStateStore: currentStore,
-    })
+    await assert.rejects(async () => {
+      startedRuntime = await startHarvesterWithGenericUserDataAccountBlocker({
+        directory,
+        store,
+        broker,
+      })
+    }, /Automatic Harvester trading-state restoration remains disabled/)
+    assert.equal(calls.length, 0,
+      "A user-data ACCOUNT blocker with the reserved LPR reason must fail before broker startup.")
   } finally {
-    await runtime?.stop?.()
+    if (startedRuntime) {
+      await startedRuntime.stop()
+    }
     await rm(directory, {
       recursive: true,
       force: true,
@@ -6019,64 +2718,1163 @@ test("starts Telegram operator control without running process-restart recovery 
   }
 })
 
-test("keeps shared services connected when a real market callback returns a failed result", async () => {
+test("allows only an observation-only restart after account resolution and verifies a fresh durable PREFLIGHT snapshot pair", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
-  const broker = createBroker(calls)
-  makeVolatilityReadyBroker(broker, ["BTCUSDT"])
-  const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
+  const broker = createRsOnlyStartupBroker({ calls })
+  try {
+    const config = createLegacyPositionReducerStartupConfig()
+    const { restartStore, blockerId } = await createResolvedAccountBlockerRestartStore({
+      directory,
+      store,
+      config,
+    })
+    const result = await startHarvesterForTest({
+      loadConfig: async () => config,
+      env: binanceEnv,
+      brokerAdapterFactory: () => broker,
+      operationalStateStore: restartStore,
+      executionSymbols: ["LINEAUSDT"],
+      executionRoutes: [{
+        strategyId: "legacy-position-reducer",
+        symbol: "LINEAUSDT",
+      }],
+      marketDataSymbols: ["LINEAUSDT"],
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: { skipped: true },
+      }),
+      logger: {
+        info() {},
+        error() {},
+      },
+    })
+
+    assert.equal(result.tradingEnabled, false, "Account recovery restart must remain observation-only.")
+    assert.equal(result.executionEnabled, false, "Account recovery restart must not reopen execution.")
+    assert.equal(result.userDataReady, false, "A fresh snapshot does not silently restore trading readiness.")
+    const read = await restartStore.readAll()
+    assert.equal(read.ok, true, read.errors?.[0]?.message)
+    const { records } = read.data
+    const resolutionIndex = records.findIndex((record) =>
+      record.factType === "SAFETY_BLOCKER_RESOLVED" && record.data.blockerId === blockerId
+    )
+    const accountSnapshot = records.findLast((record) =>
+      record.factType === "ACCOUNT_SNAPSHOT_CAPTURED" && record.data.phase === "PREFLIGHT"
+    )
+    const openOrdersSnapshot = records.findLast((record) =>
+      record.factType === "ACCOUNT_OPEN_ORDERS_CAPTURED" && record.data.phase === "PREFLIGHT"
+    )
+    assert.ok(resolutionIndex >= 0)
+    assert.ok(records.indexOf(accountSnapshot) > resolutionIndex)
+    assert.ok(records.indexOf(openOrdersSnapshot) > resolutionIndex)
+    assert.equal(accountSnapshot.runtimeSessionId, openOrdersSnapshot.runtimeSessionId)
+    assert.equal(accountSnapshot.data.auditStatus, "COMPLETE")
+    assert.equal(openOrdersSnapshot.data.readiness, "READY")
+    await result.stop()
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+async function startHarvesterAfterPersistedLegacyPositionReducerStop({
+  directory,
+  store,
+  broker,
+  onStrategyEvaluation,
+  processRecoveryEnabled = true,
+}) {
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled })
+  const restartStore = await createPersistedAccountStopForRestart({
+    directory,
+    store,
+    processRecoveryEnabled,
+  })
+  const result = await startHarvesterForTest({
+    loadConfig: async () => config,
+    env: binanceEnv,
     brokerAdapterFactory: () => broker,
+    operationalStateStore: restartStore,
+    executionSymbols: ["LINEAUSDT"],
+    executionRoutes: [
+      {
+        strategyId: "legacy-position-reducer",
+        symbol: "LINEAUSDT",
+      },
+    ],
+    marketDataSymbols: ["LINEAUSDT"],
+    evaluateLegacyPositionReducerTransition: onStrategyEvaluation,
     logger: {
       info() {},
-      debug() {},
+      error() {},
+    },
+  })
+  return {
+    restartStore,
+    result,
+  }
+}
+
+test("restores a persisted LPR STOP and keeps a restarted runtime observation-only", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const calls = []
+  const broker = createRsOnlyStartupBroker({ calls })
+  let strategyEvaluationCount = 0
+  try {
+    const { restartStore, result } = await startHarvesterAfterPersistedLegacyPositionReducerStop({
+      directory,
+      store,
+      broker,
+      onStrategyEvaluation: async () => {
+        strategyEvaluationCount += 1
+        return {
+          ok: true,
+          data: { skipped: true },
+        }
+      },
+    })
+    assert.equal(result.tradingEnabled, false,
+      "A clean restart with a durable LPR STOP must remain observation-only until controlled restart acceptance.")
+    assert.equal(result.executionEnabled, false,
+      "A persisted LPR STOP must not implicitly resume any execution route after process restart.")
+    const restoredWorkflow = await createLegacyPositionReducerStopWorkflow({
+      operationalStateStore: restartStore,
+    })
+    assert.equal(restoredWorkflow.ok, true, restoredWorkflow.errors?.[0]?.message)
+    assert.equal(restoredWorkflow.data.getStopState().status, "STOPPED",
+      "Restart must not implicitly clear the durable LPR STOP.")
+    assert.equal(restoredWorkflow.data.isBuyAdmissionBlocked(), true,
+      "Restart must preserve the LPR investment BUY gate.")
+    assert.equal(restoredWorkflow.data.isSellAdmissionBlocked(), false,
+      "The durable STOP semantics remain investment-only; startup's separate observation-only gate prevents implicit resume.")
+    await result.processMarketPrice({
+      symbol: "LINEAUSDT",
+      priceEvent: {
+        symbol: "LINEAUSDT",
+        price: "100",
+        timestamp: 2,
+      },
+    })
+    assert.equal(strategyEvaluationCount, 0,
+      "An observation-only restart must prevent strategy evaluation until controlled restart acceptance.")
+    assert.equal(calls.some((call) => typeof call === "object" && call.side), false,
+      "An observation-only restart must not submit broker orders.")
+    await result.stop()
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("keeps persisted LPR STOP strategy-scoped when CG process recovery is disabled", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  const calls = []
+  const broker = createRsOnlyStartupBroker({ calls })
+  try {
+    const { restartStore, result } = await startHarvesterAfterPersistedLegacyPositionReducerStop({
+      directory,
+      store,
+      broker,
+      processRecoveryEnabled: false,
+      onStrategyEvaluation: async () => ({
+        ok: true,
+        data: { skipped: true },
+      }),
+    })
+
+    assert.equal(result.tradingEnabled, true,
+      "Disabling CG process recovery must not globally disable a fresh current-process runtime.")
+    assert.equal(result.executionEnabled, true,
+      "A persisted LPR STOP must not remove unrelated current-process execution routes.")
+    const restoredWorkflow = await createLegacyPositionReducerStopWorkflow({
+      operationalStateStore: restartStore,
+    })
+    assert.equal(restoredWorkflow.ok, true, restoredWorkflow.errors?.[0]?.message)
+    assert.equal(restoredWorkflow.data.getStopState().status, "STOPPED",
+      "The durable LPR STOP must still be restored from its required store.")
+    assert.equal(restoredWorkflow.data.isBuyAdmissionBlocked(), true,
+      "The LPR investment BUY gate must remain active even though unrelated current-session trading is enabled.")
+    assert.equal(restoredWorkflow.data.isSellAdmissionBlocked(), false,
+      "The LPR STOP remains investment-only and must not block recovery SELL admission.")
+    assert.equal(calls.some((call) => typeof call === "object" && call.side), false,
+      "A STOPPED LPR strategy must not submit a new order during startup.")
+    await result.stop()
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("keeps startup account-history synchronization independent of recovery switches", async () => {
+  const calls = []
+  const fixture = createHistoryCursorFailureFixture({ calls })
+  const configuredApp = {
+    ...appConfig,
+    components: { recoveryOperationStore: { enabled: false } },
+    strategies: {
+      ...appConfig.strategies,
+      CG_coinGrabber: {
+        ...appConfig.strategies.CG_coinGrabber,
+        settings: {
+          ...appConfig.strategies.CG_coinGrabber.settings,
+          processRecovery: { enabled: false },
+        },
+      },
+    },
+  }
+  const runtime = await startHarvesterForTest({
+    loadConfig: async () => configuredApp,
+    env: binanceEnv,
+    providerIdentity: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+    },
+    ledgerPersistence: fixture.ledgerPersistence,
+    requiredLedgerStores: ["mongodb"],
+    createLedgerStoreCoordinator,
+    createLedgerSynchronization,
+    brokerAdapterFactory: () => fixture.broker,
+    logger: {
+      info() {},
+      warn() {},
       error() {},
     },
   })
 
-  const marketResult = await broker.emitPrice("BTCUSDT", {
-    symbol: "BTCUSDT",
-    price: "65000",
-    timestamp: -1,
-  })
-  assert.equal(marketResult.ok, false, "The real market callback must preserve its unsuccessful processing result.")
-
-  let shutdownError
   try {
+    assert.equal(calls.includes("history:orders:BTCUSDT:0"), true, "The Operational State Store and process-restart strategy switches must not suppress account-history synchronization.")
+    assert.equal(fixture.database.collections.get("ledger_orders")?.size ?? 0, 1, "Historical orders must still be projected into compact Ledger storage.")
+    assert.equal(fixture.database.collections.get("ledger_executions")?.size ?? 0, 0, "Startup history synchronization must not create permanent per-fill records.")
+  } finally {
     await runtime.stop()
-  } catch (error) {
-    shutdownError = error
   }
-  assert.ok(shutdownError instanceof AggregateError, "The application shutdown must fail closed when accepted market processing failed.")
-  assert.ok(
-    shutdownError.errors.some((failure) => failure instanceof TypeError),
-    "The application shutdown must preserve the original market-event validation failure.",
-  )
-  assert.equal(calls.includes("unsubscribe:BTCUSDT"), false, "Market-price intake must remain connected after a failed accepted task.")
-  assert.equal(calls.includes("unsubscribe:book:BTCUSDT"), false, "Book-ticker intake must remain connected after a failed accepted task.")
-  assert.equal(calls.includes("unsubscribe:user-data"), false, "User-data intake must remain connected after a failed accepted task.")
-  assert.equal(calls.includes("disconnect"), false, "The broker must remain connected after a failed accepted task.")
 })
 
-test("does not expose or construct a partial Bitunix runtime from credentials", async () => {
+
+function createCgExecutionFillOrder({ market, providerIdentity }) {
+  const clientOrderId = "cg-linea-buy-743879"
+  const positionId = createPositionId({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId,
+      purpose: "CONSERVATIVE_BUY",
+    },
+    clientOrderId,
+  })
+  const order = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({
+      amount: "0.001642",
+      asset: market.quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "100",
+      asset: market.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: market.baseAsset,
+    }),
+    status: "PENDING",
+    createdAt: 1795866525000,
+    updatedAt: 1795866525000,
+  })
+  return {
+    order,
+    ownership,
+    clientOrderId,
+  }
+}
+
+function createCgExecutionFill({ market, providerIdentity, clientOrderId }) {
+  return new Fill({
+    tradeId: "1774",
+    brokerOrderId: "743879",
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    price: new Money({
+      amount: "0.001642",
+      asset: market.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "100",
+      asset: market.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "0.1642",
+      asset: market.quoteAsset,
+    }),
+    liquidityRole: "TAKER",
+    executedAt: Date.parse("2026-11-28T11:48:45.282Z"),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+function createRsExecutionFillOrder({ market, clientOrderId, brokerOrderId, providerIdentity }) {
+  const limitPrice = new Money({
+    amount: "0.001642",
+    asset: market.quoteAsset,
+  })
+  const originalQuantity = new Quantity({
+    amount: "7000",
+    asset: market.baseAsset,
+  })
+  const executedQuantity = new Quantity({
+    amount: "0",
+    asset: market.baseAsset,
+  })
+  const pendingOrder = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice,
+    originalQuantity,
+    executedQuantity,
+    status: "PENDING",
+    createdAt: 1795866524000,
+    updatedAt: 1795866524000,
+  })
+  const acknowledgedOrder = new CanonicalOrder({
+    clientOrderId,
+    brokerOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice,
+    originalQuantity,
+    executedQuantity,
+    status: "OPEN",
+    createdAt: 1795866524000,
+    acknowledgedAt: 1795866524100,
+    updatedAt: 1795866524100,
+  })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "rs-position-linea-1",
+      purpose: "RECOVERY_BUY",
+      cycleId: "rs-cycle-linea-1",
+    },
+    clientOrderId,
+  })
+  return {
+    pendingOrder,
+    acknowledgedOrder,
+    ownership,
+  }
+}
+
+function createRsExecutionFill({ market, providerIdentity, clientOrderId, brokerOrderId }) {
+  return new Fill({
+    tradeId: "1773",
+    brokerOrderId,
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    price: new Money({
+      amount: "0.001642",
+      asset: market.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "7000",
+      asset: market.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "11.494",
+      asset: market.quoteAsset,
+    }),
+    liquidityRole: "TAKER",
+    executedAt: Date.parse("2026-11-28T11:48:44.282Z"),
+    commissions: [new Commission({
+      amount: new Money({
+        amount: "7",
+        asset: market.baseAsset,
+      }),
+    })],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+async function createRsExecutionFillStartup({ store, configOverrides = {} }) {
+  return createHarvesterStartupContext({
+    options: {
+      loadConfig: async () => createLegacyPositionReducerStartupConfig(configOverrides),
+      env: binanceEnv,
+      operationalStateStore: store,
+      executionSymbols: ["LINEAUSDT"],
+      executionRoutes: [{
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "LINEAUSDT",
+      }],
+      eventPublisher: shared.testEventPublisher,
+      logger: {
+        info() {},
+        error() {},
+      },
+    },
+  })
+}
+
+async function createRsExecutionFillFixture({ store, configOverrides = {} }) {
+  const startup = await createRsExecutionFillStartup({
+    store,
+    configOverrides,
+  })
+  const context = createHarvesterPortfolioContext({ startup })
+  const { market } = createMarketMetadata("LINEAUSDT")
+  const providerIdentity = resolveBinanceProviderIdentity({
+    tradingMode: startup.tradingMode,
+    providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
+    accountId: startup.env.BINANCE_ACCOUNT_ID,
+  })
+  const clientOrderId = "rs-linea-buy-743878"
+  const brokerOrderId = "743878"
+  const order = createRsExecutionFillOrder({
+    market,
+    clientOrderId,
+    brokerOrderId,
+    providerIdentity,
+  })
+  const submissionIntent = await startup.onOperationalStateSubmissionIntent({
+    order: order.pendingOrder,
+    purpose: "RECOVERY_BUY",
+    ownership: order.ownership,
+  })
+  assert.equal(submissionIntent.ok, true,(submissionIntent.errors?.[0]?.message ?? "LPR production-composition fixture: submissionIntent.ok must satisfy the expected durable-fill and ownership invariant."))
+  const submissionOutcome = await startup.onOperationalStateSubmissionOutcome({
+    order: order.acknowledgedOrder,
+    outcome: "ACKNOWLEDGED",
+    purpose: "RECOVERY_BUY",
+    ownership: order.ownership,
+  })
+  assert.equal(submissionOutcome.ok, true, submissionOutcome.errors?.[0]?.message ?? "LPR broker acknowledgement must be durably recorded before its execution fill.")
+
+  const callbacks = context.legacyPositionReducerWorkflow.getExecutionCallbacks()
+  callbacks.onPendingOrder({
+    order: order.pendingOrder,
+    ownership: order.ownership,
+  })
+  callbacks.onAcknowledgedOrder({
+    order: order.acknowledgedOrder,
+  })
+  const fill = createRsExecutionFill({
+    market,
+    providerIdentity,
+    clientOrderId,
+    brokerOrderId,
+  })
+  return {
+    startup,
+    context,
+    fill,
+    market,
+    providerIdentity,
+    ownership: order.ownership,
+  }
+}
+
+function createExecutionFillFailingStore({ store }) {
+  return {
+    runtimeSessionId: store.runtimeSessionId,
+    verify: store.verify,
+    readAll: store.readAll,
+    append: async (fact) => {
+      if (fact.factType === "EXECUTION_FILL_APPLIED") {
+        return {
+          ok: false,
+          errors: [new Error("execution fill fsync failed")],
+        }
+      }
+      return store.append(fact)
+    },
+  }
+}
+
+function assertExactRsSubmissionIntentFact({ fact, market, providerIdentity, ownership }) {
+  assert.deepEqual(fact.data, {
+    clientOrderId: "rs-linea-buy-743878",
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    marketId: market.id,
+    venue: "binance",
+    symbol: "LINEAUSDT",
+    baseAssetId: market.baseAsset.id,
+    quoteAssetId: market.quoteAsset.id,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    price: "0.001642",
+    quantity: "7000",
+    purpose: "RECOVERY_BUY",
+    strategyId: ownership.strategyId,
+    positionId: ownership.positionId,
+    cycleId: ownership.cycleId,
+  }, "LPR production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
+}
+
+function assertExactRsExecutionFillFact({
+  fact,
+  fill,
+  market,
+  providerIdentity,
+}) {
+  assert.deepEqual(fact.data, {
+    fillId: fill.id,
+    tradeId: "1773",
+    brokerOrderId: "743878",
+    clientOrderId: "rs-linea-buy-743878",
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    marketId: market.id,
+    venue: "binance",
+    symbol: "LINEAUSDT",
+    baseAssetId: market.baseAsset.id,
+    quoteAssetId: market.quoteAsset.id,
+    side: "BUY",
+    price: "0.001642",
+    quantity: "7000",
+    quoteQuantity: "11.494",
+    liquidityRole: "TAKER",
+    executedAt: Date.parse("2026-11-28T11:48:44.282Z"),
+    commissionStatus: "COMPLETE",
+    commissions: [{
+      amount: "7",
+      assetId: market.baseAsset.id,
+      assetCode: "LINEA",
+      quoteValue: null,
+    }],
+  }, "LPR production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
+}
+
+function assertProjectedLegacyPositionReducerFill({ records, fixture }) {
+  const projected = projectHarvesterOperationalState({
+    records,
+    strategyProjectors,
+  })
+  assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Legacy Position Reducer candidate projection.")
+  const projectedCycle = projected.data.legacyPositionReducerLifecycle.appliedFillsByCycle.find(({ cycleId }) =>
+    cycleId === fixture.ownership.cycleId
+  )
+  assert.ok(projectedCycle, "Restarted durable facts must restore the LPR cycle that owns the BUY fill.")
+  const [projectedFill] = projectedCycle.fills
+  assert.equal(projectedCycle.fills.length, 1, "Restarted durable facts must restore exactly one LPR BUY fill.")
+  assert.equal(projectedFill.fillId, fixture.fill.id, "Restarted durable facts must restore the exact canonical fill identity.")
+  assert.equal(projectedFill.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Restarted durable facts must preserve LPR strategy ownership.")
+  assert.equal(projectedFill.positionId, fixture.ownership.positionId, "Restarted durable facts must preserve LPR Position ownership.")
+  assert.equal(projectedFill.cycleId, fixture.ownership.cycleId, "Restarted durable facts must preserve LPR cycle ownership.")
+  assert.equal(projectedFill.purpose, "RECOVERY_BUY", "Restarted durable facts must preserve the BUY purpose.")
+  assert.equal(projectedFill.quantity, "7000", "Restarted durable facts must preserve the gross executed quantity.")
+  assert.deepEqual(projectedFill.commissions, [{
+    amount: "7",
+    assetId: fixture.market.baseAsset.id,
+    assetCode: "LINEA",
+    quoteValue: null,
+  }], "Restarted durable facts must preserve the exact LINEA commission.")
+}
+
+test("persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const workflow = fixture.context.legacyPositionReducerWorkflow
+    const first = await workflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(first.ok, true,(first.errors?.[0]?.message ?? "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: first.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(first.data.applied, true, "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: first.data.applied must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(
+      workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amount,
+      "6993", "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amoun must satisfy the expected durable-fill and ownership invariant.")
+
+    const duplicate = await workflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(duplicate.ok, true,(duplicate.errors?.[0]?.message ?? "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(duplicate.data.applied, false, "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.data.applied must satisfy the expected durable-fill and ownership invariant.")
+
+    const restartedStore = createFileOperationalStateStore({
+      directory,
+      runtimeSessionId: store.runtimeSessionId,
+    })
+    const verification = await restartedStore.verify()
+    assert.equal(verification.ok, true,(verification.errors?.[0]?.message ?? "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: verification.ok must satisfy the expected durable-fill and ownership invariant."))
+    const readback = await restartedStore.readAll()
+    assert.equal(readback.ok, true,(readback.errors?.[0]?.message ?? "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: readback.ok must satisfy the expected durable-fill and ownership invariant."))
+    const intentFacts = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
+    const fillFacts = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
+    assert.equal(intentFacts.length, 1, "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: intentFacts.length must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(fillFacts.length, 1, "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: fillFacts.length must satisfy the expected durable-fill and ownership invariant.")
+    assertExactRsSubmissionIntentFact({
+      fact: intentFacts[0],
+      ...fixture,
+    })
+    assertExactRsExecutionFillFact({
+      fact: fillFacts[0],
+      ...fixture,
+    })
+
+    assertProjectedLegacyPositionReducerFill({
+      records: readback.data.records,
+      fixture,
+    })
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("keeps CG and LPR Positions independent on the same market through production composition", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const cgOrder = createCgExecutionFillOrder({
+      market: fixture.market,
+      providerIdentity: fixture.providerIdentity,
+    })
+    const cgIntent = await fixture.startup.onOperationalStateSubmissionIntent({
+      order: cgOrder.order,
+      purpose: "CONSERVATIVE_BUY",
+      ownership: cgOrder.ownership,
+    })
+    assert.equal(cgIntent.ok, true,(cgIntent.errors?.[0]?.message ?? "keeps CG and LPR Positions independent on the same market through production composition: cgIntent.ok must satisfy the expected durable-fill and ownership invariant."))
+    const cgFill = createCgExecutionFill({
+      market: fixture.market,
+      providerIdentity: fixture.providerIdentity,
+      clientOrderId: cgOrder.clientOrderId,
+    })
+
+    const cgResult = await fixture.context.portfolioWorkflow.updateTradingAccounting({ fill: cgFill })
+    const lprResult = await fixture.context.legacyPositionReducerWorkflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(cgResult.ok, true,(cgResult.errors?.[0]?.message ?? "keeps CG and LPR Positions independent on the same market through production composition: cgResult.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(lprResult.ok, true,(lprResult.errors?.[0]?.message ?? "keeps CG and LPR Positions independent on the same market through production composition: lprResult.ok must satisfy the expected durable-fill and ownership invariant."))
+
+    const portfolio = fixture.context.portfolioWorkflow.getPortfolio()
+    assert.equal(portfolio, fixture.context.legacyPositionReducerWorkflow.getPortfolio(), "keeps CG and LPR Positions independent on the same market through production composition: portfolio must satisfy the expected durable-fill and ownership invariant.")
+    const cgPosition = portfolio.getPosition({
+      marketId: fixture.market.id,
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+    const rsPosition = portfolio.getPosition({ positionId: fixture.ownership.positionId })
+    assert.equal(cgPosition.strategyId, StrategyId.COIN_GRABBER, "keeps CG and LPR Positions independent on the same market through production composition: cgPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(rsPosition.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "keeps CG and LPR Positions independent on the same market through production composition: rsPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(cgPosition.positionId, cgOrder.ownership.positionId, "keeps CG and LPR Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
+    assert.notEqual(cgPosition.positionId, rsPosition.positionId, "keeps CG and LPR Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(cgPosition.baseQuantity.amount, "100", "keeps CG and LPR Positions independent on the same market through production composition: CG must retain exactly its independently owned 100 LINEA units.")
+    assert.equal(rsPosition.baseQuantity.amount, "6993", "keeps CG and LPR Positions independent on the same market through production composition: LPR must retain its independently owned 6,993 net LINEA units after commission.")
+
+    const readback = await store.readAll()
+    const intents = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
+    const fills = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
+    assert.deepEqual(intents.map(({ data }) => data.strategyId).sort(), [
+      StrategyId.COIN_GRABBER,
+      StrategyId.LEGACY_POSITION_REDUCER,
+    ].sort(), "keeps CG and LPR Positions independent on the same market through production composition: intents.map(({ data }) => data.strategyId).sort() must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(fills.length, 2, "keeps CG and LPR Positions independent on the same market through production composition: fills.length must satisfy the expected durable-fill and ownership invariant.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("does not advance LPR Portfolio when production durable execution-fill persistence fails", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const failingStore = createExecutionFillFailingStore({ store })
+    const fixture = await createRsExecutionFillFixture({ store: failingStore })
+    const workflow = fixture.context.legacyPositionReducerWorkflow
+    const initialPortfolio = workflow.getPortfolio()
+    const result = await workflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(result.ok, false, "does not advance LPR Portfolio when production durable execution-fill persistence fails: result.ok must satisfy the expected durable-fill and ownership invariant.")
+    assert.match(result.errors[0].message, /execution fill fsync failed/, "does not advance LPR Portfolio when production durable execution-fill persistence fails: result.errors[0].message must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(workflow.getPortfolio(), initialPortfolio, "does not advance LPR Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio() must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(
+      workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }),
+      undefined, "does not advance LPR Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }) must satisfy the expected durable-fill and ownership invariant.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+
+async function initializeProductionLineaRsLegacyPosition({ workflow, market } = {}) {
+  const result = await workflow.initializeLegacyPositions({
+    records: [{
+      market,
+      position: createLegacyPosition({
+        invested: "400",
+        quantity: "25000",
+      }),
+      accounting: createLegacyPositionAccounting(),
+    }],
+  })
+  assert.equal(result.ok, true, result.errors?.[0]?.message ?? "The production LPR legacy Position must be initialized.")
+}
+
+async function initializeProductionLineaRsBuy({ fixture } = {}) {
+  const { startup, context, market } = fixture
+  const workflow = context.legacyPositionReducerWorkflow
+  context.legacyPositionReducerMarketMetadata.set(market.symbol, {
+    ...createMarketMetadata(market.symbol),
+    orderType: "LIMIT_MAKER",
+  })
+  await initializeProductionLineaRsLegacyPosition({
+    workflow,
+    market,
+  })
+
+  const acknowledgedBuy = workflow.getOrderRegistry().getOrder({
+    clientOrderId: "rs-linea-buy-743878",
+  })
+  const filledBuy = new CanonicalOrder({
+    clientOrderId: acknowledgedBuy.clientOrderId,
+    providerInstanceId: acknowledgedBuy.providerInstanceId,
+    providerType: acknowledgedBuy.providerType,
+    accountId: acknowledgedBuy.accountId,
+    brokerOrderId: acknowledgedBuy.brokerOrderId,
+    market: acknowledgedBuy.market,
+    side: acknowledgedBuy.side,
+    type: acknowledgedBuy.type,
+    limitPrice: acknowledgedBuy.limitPrice,
+    originalQuantity: acknowledgedBuy.originalQuantity,
+    executedQuantity: new Quantity({
+      amount: "7000",
+      asset: market.baseAsset,
+    }),
+    status: "FILLED",
+    createdAt: acknowledgedBuy.createdAt,
+    acknowledgedAt: acknowledgedBuy.acknowledgedAt,
+    updatedAt: acknowledgedBuy.updatedAt + 1,
+    completedAt: acknowledgedBuy.updatedAt + 1,
+  })
+  const orderUpdate = workflow.getOrderRegistry().applyUpdate({
+    order: filledBuy,
+  })
+  assert.equal(orderUpdate.applied, true, "The canonical BUY must transition to FILLED before sell evaluation.")
+  context.accountRuntime.state.orderRegistry = orderUpdate.registry
+
+  const fill = await workflow.applyBuyFill({
+    fill: fixture.fill,
+  })
+  assert.equal(fill.ok, true, fill.errors?.[0]?.message ?? "The LPR BUY fill must be attributed after durable persistence.")
+  startup.accountSnapshotManagerRef.current = {
+    getAccountSnapshot: () => ({
+      balances: [new shared.Balance({
+        free: new Quantity({
+          amount: "31993",
+          asset: market.baseAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: market.baseAsset,
+        }),
+      })],
+    }),
+  }
+}
+
+function createProductionLineaRsSellOrders({ fixture, action } = {}) {
+  const { market, providerIdentity } = fixture
+  const clientOrderId = "rs-linea-sell-after-buy"
+  const pendingOrder = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "SELL",
+    type: action.type,
+    limitPrice: new Money({
+      amount: action.price,
+      asset: market.quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: action.quantity,
+      asset: market.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: market.baseAsset,
+    }),
+    status: "PENDING",
+    createdAt: 1795866525000,
+    updatedAt: 1795866525000,
+  })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId: action.strategyId,
+      positionId: action.positionId,
+      purpose: action.purpose,
+      cycleId: action.cycleId,
+    },
+    clientOrderId,
+  })
+  const acknowledgedOrder = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    brokerOrderId: "linea-sell-broker-ack",
+    market,
+    side: "SELL",
+    type: action.type,
+    limitPrice: pendingOrder.limitPrice,
+    originalQuantity: pendingOrder.originalQuantity,
+    executedQuantity: pendingOrder.executedQuantity,
+    status: "OPEN",
+    createdAt: pendingOrder.createdAt,
+    acknowledgedAt: pendingOrder.createdAt + 1,
+    updatedAt: pendingOrder.createdAt + 1,
+  })
+  return {
+    pendingOrder,
+    ownership,
+    acknowledgedOrder,
+  }
+}
+
+async function persistProductionLineaRsSellSubmission({
+  fixture,
+  pendingOrder,
+  ownership,
+  acknowledgedOrder,
+} = {}) {
+  const { startup } = fixture
+  const intent = await startup.onOperationalStateSubmissionIntent({
+    order: pendingOrder,
+    purpose: "RECOVERY_SELL",
+    ownership,
+  })
+  assert.equal(intent.ok, true, intent.errors?.[0]?.message ?? "The SELL intent must be durable before simulated broker submission.")
+  const outcome = await startup.onOperationalStateSubmissionOutcome({
+    order: acknowledgedOrder,
+    outcome: "ACKNOWLEDGED",
+    purpose: "RECOVERY_SELL",
+    ownership,
+  })
+  assert.equal(outcome.ok, true, outcome.errors?.[0]?.message ?? "The simulated broker acknowledgement must be durably recorded.")
+}
+
+function createProductionLineaLprSubmitter({ fixture, submittedActions } = {}) {
+  return async ({ action } = {}) => {
+    submittedActions.push(action)
+    const orders = createProductionLineaRsSellOrders({
+      fixture,
+      action,
+    })
+    await persistProductionLineaRsSellSubmission({
+      fixture,
+      ...orders,
+    })
+    return {
+      ok: true,
+      data: {
+        submitted: true,
+        submittedOrders: [orders.acknowledgedOrder],
+      },
+    }
+  }
+}
+
+async function prepareProductionLineaRsEvaluation({ fixture, price } = {}) {
+  await initializeProductionLineaRsBuy({
+    fixture,
+  })
+  const submittedActions = []
+  const result = await fixture.startup.evaluateLegacyPositionReducerTransition({
+    symbol: fixture.market.symbol,
+    state: {
+      prices: new Map([[fixture.market.symbol, {
+        symbol: fixture.market.symbol,
+        price,
+      }]]),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+      operatorPausedMarkets: new Set(),
+    },
+    isMarketPriceFresh: () => true,
+    isStopping: () => false,
+    hasBlockingOpenOrdersForSymbol: () => false,
+    authorizeLegacyPositionReducerAction: async () => ({
+      ok: true,
+      data: {
+        allowed: true,
+      },
+    }),
+    submitLegacyPositionReducerOrder: createProductionLineaLprSubmitter({
+      fixture,
+      submittedActions,
+    }),
+  })
+  return {
+    result,
+    submittedActions,
+  }
+}
+
+test("production LPR runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({
+      store,
+      configOverrides: {
+        sellQuantity: 1,
+        makerPercent: 0,
+        takerPercent: 0,
+      },
+    })
+    const evaluated = await prepareProductionLineaRsEvaluation({
+      fixture,
+      price: "0.25",
+    })
+    assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "A fresh profitable LINEA price must evaluate successfully.")
+    assert.equal(evaluated.result.data.submitted, true, `An eligible LPR SELL must reach the production runtime submission boundary: ${JSON.stringify(evaluated.result.data)}`)
+    assert.equal(evaluated.submittedActions.length, 1, "One eligible evaluation must create one SELL action.")
+    const [action] = evaluated.submittedActions
+    assert.equal(action.side, "SELL")
+    assert.equal(action.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
+    assert.equal(action.positionId, fixture.ownership.positionId)
+    assert.equal(action.cycleId, fixture.ownership.cycleId)
+
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "The SELL intent and acknowledgement must be readable.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 1,
+    "The profitable SELL must have exactly one durable owned intent.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_OUTCOME" && data.side === "SELL" && data.outcome === "ACKNOWLEDGED").length, 1,
+    "The profitable SELL must have exactly one durable acknowledgement.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("production LPR runtime dispatch does not create a SELL intent below LINEA profitability eligibility", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({
+      store,
+      configOverrides: {
+        sellQuantity: 0,
+      },
+    })
+    const evaluated = await prepareProductionLineaRsEvaluation({
+      fixture,
+      price: "0.001642",
+    })
+    assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "An ineligible LINEA price must be a normal evaluation.")
+    assert.equal(evaluated.submittedActions.length, 0, "A below-target LINEA price must not reach SELL submission.")
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "The ineligible evaluation facts must remain readable.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 0,
+    "An ineligible SELL must not create a durable SELL intent.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+
+test("production LPR quantity eligibility submits a mixed LINEA SELL under Binance quote-fee policy", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const evaluated = await prepareProductionLineaRsEvaluation({
+      fixture,
+      price: "0.0025",
+    })
+    assert.equal(evaluated.result.ok, true)
+    assert.equal(evaluated.result.data.submitted, true,
+      "Binance quote-asset SELL fees must not cause an unnecessary base-quantity gross-up rejection.")
+    assert.equal(evaluated.submittedActions.length, 1,
+      "A representable mixed recovery/legacy SELL must reach the production submission boundary exactly once.")
+    const [action] = evaluated.submittedActions
+    assert.equal(action.side, "SELL")
+    assert.equal(action.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
+    assert.equal(action.positionId, fixture.ownership.positionId)
+    assert.equal(action.cycleId, fixture.ownership.cycleId)
+    assert.ok(compareDecimal({
+      left: action.price,
+      right: "0.0025",
+    }) >= 0, "The resting SELL must not be priced below the current market.")
+    assert.ok(compareDecimal({
+      left: action.quantity,
+      right: "0",
+    }) > 0, "The mixed SELL must contain a positive exchange-valid quantity.")
+
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true)
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 1,
+    "The mixed SELL must have exactly one durable owned intent.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_OUTCOME" && data.side === "SELL" && data.outcome === "ACKNOWLEDGED").length, 1,
+    "The mixed SELL must have exactly one durable broker acknowledgement.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+
+test("exposes a read-only broker history reader for the optional Ledger synchronization", async () => {
+  const broker = createBroker()
   const runtime = await startHarvesterForTest({
     loadConfig: async () => appConfig,
-    env: {
-      ...binanceEnv,
-      BITUNIX_API_KEY: "bitunix-key",
-      BITUNIX_API_SECRET: "bitunix-secret",
-    },
-    brokerAdapterFactory: () => createBroker(),
+    env: binanceEnv,
+    brokerAdapterFactory: () => broker,
   })
+
+  try {
+    assert.equal(typeof runtime.stopAggressiveMarket, "function",
+      "The Harvester runtime must expose the market-scoped GC STOP control.")
+    assert.equal(typeof runtime.resumeAggressiveMarket, "function",
+      "The Harvester runtime must expose the guarded GC RESUME control.")
+    assert.equal(typeof runtime.isAggressiveMarketStopped, "function",
+      "The Harvester runtime must expose GC STOP state without leaking mutable internals.")
+    const stopResult = await runtime.stopAggressiveMarket({
+      symbol: "DOGEUSDT",
+    })
+    const resumeResult = await runtime.resumeAggressiveMarket({
+      symbol: "DOGEUSDT",
+    })
+    assert.equal(stopResult.ok, false,
+      "GC STOP must fail closed when no GC market is configured or its runtime is unavailable.")
+    assert.equal(resumeResult.ok, false,
+      "GC RESUME must fail closed when no GC market is configured or its runtime is unavailable.")
+    assert.equal(runtime.isAggressiveMarketStopped({
+      marketId: "binance:DOGEUSDT",
+    }), false,
+    "The GC STOP state reader must not invent a stopped market.")
+    const reader = runtime.getBrokerHistoryReader()
+    assert.equal(typeof reader?.getCanonicalOrderHistory, "function",
+      "The runtime must expose canonical broker order history through the Ledger read boundary.")
+    assert.equal(typeof reader?.getFills, "function",
+      "The runtime must expose canonical broker fills through the Ledger read boundary.")
+    assert.equal(reader.placeOrder, undefined,
+      "The Ledger history boundary must not expose order submission.")
+    assert.equal(reader.cancelOrder, undefined,
+      "The Ledger history boundary must not expose order cancellation.")
+    const orders = await reader.getCanonicalOrderHistory({ symbol: "DOGEUSDT" })
+    const fills = await reader.getFills({
+      symbol: "DOGEUSDT",
+      orderId: "missing-order",
+    })
+    assert.equal(orders.ok, true, "The reader must delegate canonical order history to the connected broker.")
+    assert.equal(fills.ok, true, "The reader must delegate canonical fill history to the connected broker.")
+  } finally {
+    await runtime.stop()
+  }
+})
+
+
+test("exposes account-local GC grid state operations through the Harvester portfolio context", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({
+      store,
+    })
+    assert.equal(typeof fixture.context.getAggressiveGridState, "function")
+    assert.equal(typeof fixture.context.transitionAggressiveGridState, "function")
+    assert.equal(typeof fixture.context.reconcileAggressiveGridBuyOrderTerminal, "function")
+    assert.equal(typeof fixture.context.reconcileAggressiveGridSellOrderTerminal, "function")
+    const marketId = fixture.fill.market.id
+    const bookResult = fixture.context.processMarketBook()
+    assert.equal(bookResult.ok, true,
+      "The portfolio context must preserve the not-ready order-book result.")
+    assert.equal(bookResult.data.skipped, true,
+      "The portfolio context must report that the trading engine is not ready.")
+    const aggressiveAccounting = await fixture.context.updateAggressiveTradingAccounting({})
+    assert.equal(aggressiveAccounting.ok, false,
+      "Invalid GC accounting input must be rejected by the real Portfolio workflow.")
+    assert.equal(fixture.context.getAggressiveInventoryBasisLedger({ marketId }), undefined,
+      "The GC basis reader must not attribute the fixture's Legacy Position Reducer fill to GC.")
+    const buyTerminal = await fixture.context.reconcileAggressiveGridBuyOrderTerminal({})
+    assert.equal(buyTerminal.ok, false,
+      "GC BUY terminal reconciliation must reject missing canonical order and fill evidence.")
+    const sellTerminal = await fixture.context.reconcileAggressiveGridSellOrderTerminal({})
+    assert.equal(sellTerminal.ok, false,
+      "GC SELL terminal reconciliation must reject missing canonical order and fill evidence.")
+    const state = await fixture.context.transitionAggressiveGridState({
+      marketId,
+      gridDepth: 3,
+      transition: (currentState) => currentState,
+    })
+    assert.equal(fixture.context.getAggressiveGridState({
+      marketId,
+    }), state)
+    assert.equal(state.reservationStateComplete, false)
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+
+test("exposes account snapshot refresh through the production runtime contract", async () => {
+  const broker = createBroker()
+  const runtime = await startHarvesterForTest({
+    loadConfig: async () => appConfig,
+    env: binanceEnv,
+    brokerAdapterFactory: () => broker,
+  })
+
   try {
     assert.equal(
-      Object.hasOwn(runtime, "readOnlyProviders"),
-      false,
-      "Harvester must not expose a partial Bitunix-only runtime surface.",
+      typeof runtime.refreshAccountSnapshot,
+      "function",
+      "The production runtime must expose its account snapshot refresh operation to isolated scenario execution.",
     )
-    assert.equal(
-      runtime.tradingEnabled,
-      true,
-      "Unconfigured Bitunix credentials must not change the existing Binance execution runtime.",
+    const snapshot = await runtime.refreshAccountSnapshot()
+    assert.ok(
+      Array.isArray(snapshot?.balances),
+      "The runtime refresh operation must return the validated canonical account snapshot.",
     )
   } finally {
     await runtime.stop()

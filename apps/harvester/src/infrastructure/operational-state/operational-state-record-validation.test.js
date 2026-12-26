@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import test from "node:test"
 import {
   canonicalStringifyOperationalStateValue,
@@ -7,10 +8,28 @@ import {
 import {
   createManifestCheckpoint,
   parseJsonLines,
-  validateFactInput,
-  validateFactRecord,
+  validateFactInput as validateFactInputWithoutPolicies,
+  validateFactRecord as validateFactRecordWithoutPolicies,
   validateManifestCheckpoint,
-} from "./operational-state-record-validation.js"
+} from "./record-validation.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { OperationalStateIntegrityError } from "./operational-state-integrity-error.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
+const validateFactInput = (options) =>
+  validateFactInputWithoutPolicies({
+    ...options,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
+  })
+const validateFactRecord = (options) =>
+  validateFactRecordWithoutPolicies({
+    ...options,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
+  })
 
 const SCHEMA_VERSION = 1
 const GENESIS_BODY = {
@@ -152,8 +171,10 @@ test("validates genesis envelope, sequence, schema, and digest integrity", () =>
       previousDigest: null,
       index: 0,
     }),
-    /digest mismatch/,
-    "A modified record payload must not pass its SHA-256 integrity check.",
+    (error) => error instanceof OperationalStateIntegrityError &&
+      error.code === "HARVESTER_OPERATIONAL_STATE_DIGEST_MISMATCH" &&
+      error.context.sequence === "0",
+    "A modified record payload must not pass its SHA-256 integrity check and must expose a typed integrity failure.",
   )
 })
 
@@ -594,4 +615,61 @@ test("rejects malformed JSON text in the JSONL stream", () => {
     SyntaxError,
     "Malformed JSON text must be rejected instead of being partially parsed.",
   )
+})
+
+
+test("rejects historical Recovery Seller STOP facts on append while preserving read-only replay validation", () => {
+  for (const producer of ["RECOVERY_SELLER_STOP_WORKFLOW", undefined]) {
+    const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+    const evidenceDigest = "a".repeat(64)
+    const blockerId = createHash("sha256")
+      .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
+      .digest("hex")
+    const data = {
+      blockerId,
+      ...(producer === undefined ? {} : { producer }),
+      scope: "ACCOUNT",
+      symbol: null,
+      reason,
+      evidenceDigest,
+    }
+    assert.throws(
+      () => validateFactInput({
+        fact: {
+          factId: `safety-blocker-raised:${blockerId}`,
+          factType: "SAFETY_BLOCKER_RAISED",
+          data,
+        },
+        runtimeSessionId: "test-session",
+      }),
+      /read-only/,
+      "Historical producer-tagged and untagged STOP facts must not be newly appended.",
+    )
+
+    const recordBody = {
+      formatVersion: 1,
+      schemaVersion: SCHEMA_VERSION,
+      sequence: "1",
+      factId: `safety-blocker-raised:${blockerId}`,
+      factType: "SAFETY_BLOCKER_RAISED",
+      runtimeSessionId: "test-session",
+      recordedAt: "2026-11-17T00:00:00.001Z",
+      previousDigest: GENESIS_RECORD.digest,
+      data,
+    }
+    const record = {
+      ...recordBody,
+      digest: digestOperationalStateRecord(recordBody),
+    }
+    assert.doesNotThrow(
+      () => validateFactRecord({
+        record,
+        schemaVersion: SCHEMA_VERSION,
+        expectedSequence: "1",
+        previousDigest: GENESIS_RECORD.digest,
+        index: 1,
+      }),
+      "Previously persisted historical STOP facts must remain verifiable during replay.",
+    )
+  }
 })

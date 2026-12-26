@@ -19,6 +19,31 @@ function createRecord({ phase, status, timestamp = TIMESTAMP, correlationId = "r
   })
 }
 
+test("projects LPR SELL price-bound WAIT diagnostics into one concise terminal line", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "warn",
+    method: "warn",
+    data: {
+      message: "LPR_ORDER_TRACE reservation.sell_submission.deferred",
+      symbol: "LINEAUSDT",
+      side: "SELL",
+      status: "DEFERRED",
+      reasonCode: "PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS",
+      profitabilityFloor: "1.990",
+      minPrice: "1.800",
+      maxPrice: "1.989",
+    },
+  })
+
+  assert.equal(
+    record.summary.message,
+    "LPR SELL WAIT LINEAUSDT: PROFITABLE_SELL_PRICE_OUTSIDE_BROKER_BOUNDS; REASON=Required profitable SELL price 1.990 is outside exchange bounds 1.800 to 1.989.; floor=1.990; broker=[1.800,1.989]",
+  )
+  assert.equal(record.summary.details.REASON,
+    "Required profitable SELL price 1.990 is outside exchange bounds 1.800 to 1.989.")
+})
+
 test("includes shutdown phase and status in the console deduplication identity", () => {
   const marketIntakeStarted = createRecord({
     phase: "MARKET_INTAKE_STOP",
@@ -97,4 +122,110 @@ test("keeps Telegram interaction lifecycle details visible in the INFO console s
     action: "PAUSE",
     failureClassification: "TELEGRAM_SEND_FAILED",
   })
+})
+
+
+test("preserves the full concrete cause and remediation for catalogued persistence failures", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Relational trading history is unavailable; legacy order history remains active",
+      errorCode: "ERR_SQLITE_ERROR",
+      harvesterErrorCode: "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED",
+      errorStage: "RELATIONAL_MIGRATION_V5",
+      errorMessage: "SQLITE_ERROR: no such column: broker_order_id",
+    },
+  })
+
+  assert.equal(record.summary.diagnostic.diagnosticId, "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED")
+  assert.equal(record.summary.diagnostic.stage, "RELATIONAL_MIGRATION_V5")
+  assert.equal(record.summary.diagnostic.cause, "ERR_SQLITE_ERROR: SQLITE_ERROR: no such column: broker_order_id")
+  assert.match(record.summary.details.action, /do not reset/)
+})
+
+
+test("keeps the shared console presentation domain-neutral for Ledger accounting failures", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Ledger market accounting projection is unavailable",
+      symbol: "DOGEUSDT",
+      errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+      execution: {
+        tradeId: "12",
+        side: "SELL",
+      },
+      accountingFacts: {
+        inventoryDebit: "4.01",
+        remainingInventory: "4",
+      },
+    },
+  })
+
+  assert.deepEqual(record.summary.details, {
+    symbol: "DOGEUSDT",
+    errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+  }, "Shared infrastructure may preserve generic structured fields but must not interpret Ledger execution or accounting facts.")
+})
+
+
+test("renders human-readable decision explanations under the visible REASON label", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "info",
+    method: "info",
+    data: {
+      message: "Harvester strategy market status changed",
+      strategyId: "legacy-position-reducer",
+      symbol: "ADAUSDT",
+      status: "BLOCKED",
+      reasonCode: "STRATEGY_STOPPED",
+      reason: "STRATEGY_STOPPED",
+      explanation: "BUY is blocked because the durable STOP gate remains active.",
+    },
+  })
+
+  assert.equal(
+    record.summary.details.REASON,
+    "BUY is blocked because the durable STOP gate remains active.",
+  )
+  assert.equal(Object.hasOwn(record.summary.details, "reason"), false,
+    "Terminal output must use the explicit REASON label.")
+})
+
+
+test("renders a human-readable REASON for recovery SELL cancellation decisions", () => {
+  const record = createConsoleRecordPresentation({
+    data: {
+      message: "Harvester recovery SELL cancellation requested",
+      symbol: "BTCUSDT",
+      reasonCode: "STOP_STATE_ACTIVE",
+    },
+  })
+  assert.equal(record.summary.details.reasonCode, "STOP_STATE_ACTIVE")
+  assert.equal(record.summary.details.REASON,
+    "Recovery SELL cancellation was requested because stop state active.")
+})
+
+
+test("displays the human explanation while retaining the stable strategy reason code", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: "2026-12-24T00:00:00.000Z",
+    level: "info",
+    method: "info",
+    data: {
+      message: "Harvester strategy decision published",
+      reason: "INITIAL_BUY",
+      reasonCode: "BUY_ORDER_ELIGIBLE",
+      explanation: "BUY is eligible because the market is active and no owned BUY order exists.",
+    },
+  })
+  assert.equal(record.summary.details.reason, "INITIAL_BUY")
+  assert.equal(record.summary.details.reasonCode, "BUY_ORDER_ELIGIBLE")
+  assert.equal(record.summary.details.REASON,
+    "BUY is eligible because the market is active and no owned BUY order exists.")
 })

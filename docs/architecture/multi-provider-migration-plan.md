@@ -27,7 +27,7 @@ last_verified: 2026-11-19
 - **Phase 3 — COMPLETE:** [PR #1416](https://github.com/45s/coinzilla/pull/1416) merged as `543753da5938eba2d95ad19d74c3f98a991e6461` from synchronized head `e58569eaebf968f5cfcfd3fbef5b6302eb0f21ee`. Immutable provider-instance/type/account provenance is persisted before broker I/O and retained through order, cancellation, fill, Journal and Operational State lifecycle records. Historical v1 facts and hash chains remain compatible; ambiguous legacy identities fail closed. All six required `develop-core` checks passed on the exact synchronized head.
 - **Phase 4 — COMPLETE:** basic in-process account isolation is merged in [PR #1445](https://github.com/45s/coinzilla/pull/1445) (head `8f1f2b4888edb716b15741bec61afcb0b8d8dcdc`, merge `5eaf38d88591a055e155ab5b8df22326ff76949b`). PR #1440 provides account-scoped process locks and the per-provider/account state registry; PR #1445 wires optional `brokers.instances` configuration into the production entrypoint and starts a separate runtime per configured account. Credential environment variables are isolated per account. Partial provider startup failures are isolated; healthy account runtimes continue. Uncertain startup cleanup retains the failed account lock until confirmed process shutdown cleanup. The default production adapter map currently supports Binance only.
 - **Phase 5 — COMPLETE:** independent market-data routing merged in [PR #1452](https://github.com/45s/coinzilla/pull/1452), merge commit `636cbc3c6021a59782fa2517447e373883f1af76`. **Phase 6 — COMPLETE:** explicit strategy/market execution routing, provider-account pinning, and independent market-data source selection are merged in [PR #1455](https://github.com/45s/coinzilla/pull/1455), merge commit `fdc951468648efa1fa17c93dd8c3f6ea78a23d84`; all required exact-head CI checks passed. Bitunix provider registration remains blocked by #1185.
-- **Trading safety gates unchanged:** Bitunix remains outside Harvester provider registration and routing until [issue #1185](https://github.com/45s/coinzilla/issues/1185) is complete; Recovery Seller remains non-executable under [issue #1127](https://github.com/45s/coinzilla/issues/1127). No exchange operations were performed for this revalidation.
+- **Trading safety gates unchanged:** Bitunix remains outside Harvester provider registration and routing until [issue #1185](https://github.com/45s/coinzilla/issues/1185) is complete. Recovery Seller RS-4/RS-5 runtime acceptance is complete in PR #1515, and legacy single-provider routing/RS-only startup are complete in PR #1696. RS is enabled by default; LINEAUSDT remains TESTNET-only through its per-market `tradingEnvironment`. The separate TESTNET session gate is still closed. No exchange operations were performed for this revalidation.
 
 This revalidation was a read-only source and GitHub delivery-state inspection and did not itself execute tests or CI. Phase 6 verification evidence is from PR #1455's exact feature head `11d084dfafeefaad880a54f1ae9bd7de6ff43df8`; the PR records all required exact-head checks as passed before merge. No live or TESTNET exchange operations were performed.
 
@@ -38,7 +38,7 @@ This revalidation was a read-only source and GitHub delivery-state inspection an
 - **Production provider catalog:** Binance only. The provider registry and route model are provider-neutral, but another exchange requires a real production adapter with the required capabilities.
 - **Bitunix:** remains outside Harvester provider registration and execution/market-data routes until [#1185](https://github.com/45s/coinzilla/issues/1185) satisfies the complete Spot broker and lifecycle acceptance in [ADR-0004](./decisions/ADR-0004-complete-bitunix-provider-integration.md). The interim observer runtime was removed; no partial facade is permitted.
 - **Common Broker API:** completed in merged [PR #1451](https://github.com/45s/coinzilla/pull/1451), merge `e6d3e60aaaa26ad23705564ffc17f786c995b3dd`. This establishes the shared contract; it does not resolve Bitunix's remaining capability blockers.
-- **Recovery Seller:** remains non-executable until its separate RS-4 shared-engine integration and RS-5 offline lifecycle proof are complete; see [#1127](https://github.com/45s/coinzilla/issues/1127).
+- **Recovery Seller:** RS-4 shared-engine integration and scoped RS-5 offline lifecycle proof are complete in merged PR #1515; legacy single-provider routing and RS-only startup are complete in merged PR #1696. RS is enabled by default and each market is environment-scoped; a separate bounded TESTNET session plan and explicit joint start are still required before exchange operations.
 - **Process-restart recovery:** remains disabled and [#654](https://github.com/45s/coinzilla/issues/654) remains the lowest-priority separate workstream. It is not a prerequisite for the completed in-process routing foundation.
 - **Trading safety:** no implicit provider selection, wildcard route, fallback, failover, cross-provider retry, order migration, or cross-account balance aggregation.
 
@@ -90,7 +90,7 @@ The audit reviewed ADR-0003, issue #1339, Harvester and Brokers instructions/roa
 
 Relevant source:
 
-- `apps/harvester/src/domain/app-config.js` — `resolveRuntimeConfig()` validates explicit `TRADING_MODE=testnet|live` and returns `brokerName: "binance"`.
+- `apps/harvester/src/infrastructure/config/app-config.js` — `resolveRuntimeConfig()` validates explicit `TRADING_MODE=testnet|live` and returns `brokerName: "binance"`.
 - `apps/harvester/src/bootstrap/broker/connect-broker.js` — reads `BINANCE_API_KEY` and `BINANCE_API_SECRET_KEY`, calls one injected adapter factory, validates one BrokerPort and connects it.
 - `apps/harvester/src/bootstrap/start-harvester.js` — defaults `brokerAdapterFactory` to `createBinanceBrokerAdapter`.
 - `apps/harvester/src/infrastructure/brokers/binance-broker-adapter.js` — translates the package broker into the Harvester-owned port.
@@ -117,10 +117,6 @@ Relevant source:
 
 Harvester owns the application-facing `BrokerPort`, which is the correct dependency boundary. The current port is a broad application contract covering order, account, market metadata, market-data and user-data operations. The Binance adapter maps package-specific names such as `createOrder()` to the Harvester-facing `placeOrder()`.
 
-`CoreBroker` installs default methods that throw “method should be implemented” errors. Inherited method presence is therefore not proof of support. `assertBrokerPort()` validates method shape, not exchange capability or verified lifecycle support.
-
-**Recommendation:** keep the Harvester-owned port and existing public exports. Add explicit, provider-instance-specific capability metadata and validate routes against it. Do not make `CoreBroker` inheritance the capability system and do not introduce a generic plugin/DI framework.
-
 ### 3.4 Market-data subscriptions
 
 Relevant source:
@@ -138,7 +134,7 @@ The target subscription identity should include at least `(providerInstanceId, c
 Relevant source:
 
 - `apps/harvester/src/use-cases/place-order.js`
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`
 - `apps/harvester/src/domain/orders/order-registry.js`
 - `apps/harvester/src/use-cases/record-order-submission-intent.js`
 - `apps/harvester/src/use-cases/record-order-submission-outcome.js`
@@ -256,7 +252,6 @@ Until those acceptance requirements are met, Bitunix must not be enabled for Har
 
 Do not infer capability from:
 
-- Inheritance from `CoreBroker`.
 - Method existence or a broad BrokerPort assertion.
 - A one-shot read being available.
 - A method returning a generic Result envelope.
@@ -287,7 +282,7 @@ Relevant source:
 - `apps/harvester/src/use-cases/record-order-submission-outcome.js` — persists acknowledgement outcome and exchange order ID; no provider/account.
 - `apps/harvester/src/use-cases/record-order-cancellation-intent.js` and `record-order-cancellation-outcome.js` — persist order/market IDs and cancellation state; no provider/account.
 - `apps/harvester/src/use-cases/record-execution-fill.js` — persists trade/order/client IDs, market, exact quantities, commissions and execution time; no provider/account.
-- `apps/harvester/src/infrastructure/operational-state/create-file-operational-state-store.js` — strict fact field allowlists reject unrecognized provenance fields.
+- `apps/harvester/src/infrastructure/operational-state/create-file-store.js` — strict fact field allowlists reject unrecognized provenance fields.
 
 The current `Market.venue` identifies an exchange, not an instance/account. Strategy ownership exists in the in-memory OrderRegistry but is not fully persisted with order lifecycle facts.
 
@@ -307,7 +302,7 @@ The current Harvester order-fact path uses the append-only Operational State Sto
 
 Source facts:
 
-- `apps/harvester/src/infrastructure/operational-state/create-file-operational-state-store.js` has `FORMAT_VERSION = 1`, `DEFAULT_SCHEMA_VERSION = 1` and strict per-fact allowlists.
+- `apps/harvester/src/infrastructure/operational-state/create-file-store.js` has `FORMAT_VERSION = 1`, `DEFAULT_SCHEMA_VERSION = 1` and strict per-fact allowlists.
 - Submission/cancellation/fill producers and Journal DTOs are separate contracts and must evolve together.
 - Existing JSONL records are hash-chained/immutable evidence. Historical facts must not be rewritten or assigned guessed account identities.
 
@@ -346,7 +341,6 @@ The existing Binance implementation is the compatibility baseline. Keep these co
 - User-data session reconnect/recovery generations and state-changing-operation readiness gate.
 - Existing same-process order/fill reconciliation and shutdown sequencing.
 - Existing process-lock atomicity, owner verification, conservative stale-lock handling and retention on uncertain shutdown.
-- Existing public exports, `CoreBroker` compatibility and Harvester BrokerPort behavior.
 
 The first multi-provider deployments should continue to resolve the existing configuration into one Binance instance. No live/testnet environment or credential contract should change as a side effect of registry work.
 
@@ -379,7 +373,7 @@ Each phase is a separate reviewable issue/PR slice under #1339. Cross-domain con
 
 **Likely scope:**
 
-- `apps/harvester/src/domain/app-config.js`
+- `apps/harvester/src/infrastructure/config/app-config.js`
 - `apps/harvester/src/bootstrap/config/resolve-harvester-options.js`
 - `apps/harvester/src/bootstrap/broker/connect-broker.js`
 - `apps/harvester/src/bootstrap/start-harvester.js`
@@ -551,7 +545,6 @@ Tests for Harvester must follow the repository human-readable test standard and 
 | Cross-account Position/Fill collision | P1 | Current IDs omit account; account-scope identities |
 | Duplicate order after uncertain timeout | P1 | Preserve UNKNOWN outcome; never retry on another provider |
 | Same-account concurrent writers during lock migration | P1 | Account-aware lock plus mixed-version transition barrier |
-| False capability from CoreBroker method presence | P1 | Explicit declarations verified against implementation and tests |
 | Partial startup/shutdown leaks provider resources | P2 | Registry-owned lifecycle with failure-injection tests |
 | Market data silently changes venue/source | P2 | Exact explicit route and source-aware freshness |
 | Binance behavior changes during refactor | P1 | Single-provider parity suite and legacy config adapter |

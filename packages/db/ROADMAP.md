@@ -1,190 +1,100 @@
 # Database roadmap
 
----
-status: active
-type: roadmap
-owner: db
----
+**Owner:** Database Infrastructure
+**Scope:** `packages/db/`
 
-## Purpose
+## Current position
 
-The accepted architecture is recorded in [ADR-0001](./docs/decisions/0001-provider-neutral-record-crud-api.md); see the [local documentation index](./docs/README.md).
+- Application-owned relational schema infrastructure ([#1486](https://github.com/45s/coinzilla/issues/1486), [PR #1489](https://github.com/45s/coinzilla/pull/1489)) is merged.
+- SQLite infrastructure audit and hardening ([#1395](https://github.com/45s/coinzilla/issues/1395), [PR #1396](https://github.com/45s/coinzilla/pull/1396)) is merged.
+- Provider-neutral CRUD and SQLite backup/restore primitives are implemented; preserve their public contracts and existing failure semantics.
+- The provider-neutral DDD boundary and public-facade architecture regression suite is proposed in [PR #2246](https://github.com/45s/coinzilla/pull/2246), under repository audit [#2243](https://github.com/45s/coinzilla/issues/2243). It is not accepted until exact-head Database package tests and repository checks pass.
 
-`@coinzilla/db` provides a provider-neutral record CRUD and transaction API. Node.js built-in `node:sqlite` is the first concrete provider. The package owns generic persistence infrastructure contracts only; application domains own their business entities, schemas and repository interfaces.
+## Official MongoDB driver reference strategy — #1865
 
-## SQLite infrastructure audit and hardening — #1395
+**Decision:** use the official MongoDB Node.js driver as a pinned source-level reference and selectively adapt only small, proven implementation units when a concrete correctness gap and regression test justify it. Do not vendor the complete driver or its public API.
 
-**Status: Done.** [PR #1396](https://github.com/45s/coinzilla/pull/1396) merged into `develop` on 2026-11-18 as `81669ce2be6794b9bd03067f89b57f8fdb55f957`. The audit hardened SQLite connection lifecycle and cleanup, concurrent WAL initialization, transaction-handle lifetime, backup/restore failure preservation, and filesystem error classification. All implementation remains within this package's infrastructure boundary.
+- Reference: `mongodb@7.9.1`, upstream commit [`2ed780df2a57884c3fa597da9ebbb6256ae0a5ea`](https://github.com/mongodb/node-mongodb-native/commit/2ed780df2a57884c3fa597da9ebbb6256ae0a5ea), Apache-2.0.
+- Its runtime dependencies include `bson`, `@mongodb-js/saslprep` and `mongodb-connection-string-url`; none may be added to this package.
+- Source mapping, exact dependency/license research, adaptation workflow and attribution ledger: [official-driver reference strategy](./docs/mongodb-driver-reference-strategy.md).
+- No upstream source text, modules or dependency code has been copied. The SRV and retryable-write work adapts selected algorithms; exact upstream files, pinned commit, license and local modifications are recorded in the attribution ledger.
 
-**Verification on exact PR validation head `75df31e7fcb8e123f86996dbf1876c4fc6073b6e`:**
+## Dependency-free MongoDB provider — #1865
 
-- `@coinzilla/db`: 198 tests — 185 passed, 13 capability-specific skips, 0 failures.
-- Production-source coverage: 100% lines / 99.64% branches / 100% functions; package thresholds (98% / 95% / 100%) passed.
-- Required PR workflows passed: workspace unit tests and coverage, JavaScript syntax (including full-workspace and changed-file ESLint, agent-policy and actionlint), dependency audit, Utils tests, Harvester targeted tests, and external documentation links.
-- Read-only Binance TESTNET integration was skipped by workflow policy and is outside this database-only task.
+**Status: Merged and verified for the documented support envelope.** PR [#1868](https://github.com/45s/coinzilla/pull/1868) was merged into `develop` on 2026-11-26 (merge commit `5c1f44780c88199d24de44a186c436d7f81b4400`). [Issue #1865](https://github.com/45s/coinzilla/issues/1865) retains the implementation scope and acceptance evidence.
 
-The merged commit retains the validated source tree. Detailed defect evidence and exact workflow history remain in [issue #1395](https://github.com/45s/coinzilla/issues/1395) and [PR #1396](https://github.com/45s/coinzilla/pull/1396), rather than being duplicated as a roadmap log.
+The infrastructure adapter uses Node.js built-ins only and includes native BSON encoding/decoding, OP_MSG framing and correlation, TCP/TLS transport, hello/topology negotiation, SCRAM-SHA-1/SHA-256, provider-neutral CRUD/query mapping, cursor cleanup, and replica-set transaction sessions. Standalone MongoDB supports CRUD but rejects multi-document transactions. Sharded/mongos deployments are rejected during handshake. An isolated experimental recovery-token path remains in source for protocol research but is not reachable through the supported connection path.
 
-**Operational limits remain:** SQLite serializes writers; WAL is same-host only (not NFS/SMB); synchronous `DatabaseSync` calls block the Node.js event loop; restore publication requires hard-link support. Disk-full, power-loss and hardware I/O behavior cannot be fully reproduced in shared CI. Backup schedules, retention, encryption, off-site storage, deployment paths, restore drills and runbooks remain application-owned.
+**Original supported topology envelope after issue #2053:** single-seed `mongodb://` and initial `mongodb+srv://` seed-list discovery for standalone and replica-set deployments. SRV uses one DNS hostname, validates returned targets, applies optional TXT `authSource`/`replicaSet`, defaults TLS on, and falls back across discovered seeds during initial connection. It does not poll DNS or run a continuous topology monitor. Replica-set multi-document transactions are verified. The original #1865 scope excluded retryable writes; the active #2058 extension adds bounded single-document retryable writes and Atlas write concern. Sharded/mongos deployments, pooling, continuous topology monitoring, multi-document retryable writes, compression, change streams, GridFS, client-side encryption and legacy wire opcodes remain outside the supported guarantees. Supported wire-version overlap is 13–25. SCRAM usernames and SHA-256 passwords are restricted to printable ASCII because full SASLprep is not implemented. The public record contract is JSON-oriented, not arbitrary BSON. Client session pooling and explicit `endSessions` cleanup remain deferred.
 
-**Next work is evidence-driven, not another speculative DB feature.** Consumer repository/schema integration belongs to the consumer domain and remains tracked by [umbrella issue #1327](https://github.com/45s/coinzilla/issues/1327). Add generic DB capabilities only when a concrete consumer requirement demonstrates a provider-neutral contract gap.
+**Final exact-PR-head verification on `32d8fb0a5a59f57368ded7e7de80249de8965188` (2026-11-26; merged by `5c1f44780c88199d24de44a186c436d7f81b4400`):**
 
-## Provider-neutral CRUD API — core implementation and hardening merged
+- DB unit suite: **402 tests, 381 passed, 0 failed, 21 skipped**.
+- DB coverage: **98.74% lines, 96.76% branches, 100% functions**; package coverage thresholds passed.
+- Full workspace Unit Tests and Test Coverage workflows passed.
+- Repository Quality passed, including zero-warning workspace ESLint, strict changed-file ESLint, JavaScript syntax and actionlint.
+- Dependency Audit, External Documentation Links and Harvester Targeted Tests passed.
+- MongoDB provider integration passed against MongoDB 8.0 in both CI topologies.
+- Authenticated standalone (SCRAM): **20 integration tests, 13 passed, 0 failed, 7 skipped** because standalone does not support multi-document transactions.
+- Replica set: **20 integration tests, 15 passed, 0 failed, 5 skipped**. Atomic transaction rollback/commit and concurrent CRUD request correlation passed.
+- A test-first transport correction now accepts a TCP data chunk containing multiple individually valid OP_MSG frames whose aggregate exceeds 48 MiB. Each individual frame remains bounded by the 48 MiB protocol limit. The regression was observed failing on the test-only commit before the transport fix.
+- A test-first topology correction now rejects mongos/sharded servers during handshake. Transaction capability is explicitly limited to replica sets; standalone reports no multi-document transaction support. The mongos regression was observed failing before the handshake guard.
+- README, MongoDB support guide and this roadmap describe the same topology boundary. The isolated sharded recovery-token code is experimental and unreachable through the supported handshake.
+- The feature branch was synchronized with `develop` before merge. PR #1868 is **merged**; its merge commit is `5c1f44780c88199d24de44a186c436d7f81b4400`.
 
-**Core implementation:** [PR #1353](https://github.com/45s/coinzilla/pull/1353) merged into `develop` as `70f1345054bf619dca01896817967eeba6ad1141`; it delivered the provider-neutral CRUD facade, built-in SQLite provider, reusable conformance suite, and public documentation.
+**Explicitly unverified follow-ups from the original provider closeout:** live TLS certificate integration and remote server-process interruption. SRV DNS behavior is covered by deterministic resolver tests; real Atlas DNS/TLS interoperability remains unverified. Connection pooling/continuous topology monitoring, general transparent failover, multi-document retryable writes, compression, arbitrary BSON APIs and sharded/mongos deployments remain outside the supported contract. Single-document retryable writes and Atlas write concern are addressed separately by issue #2058. Deterministic transport tests cover partial frames, coalesced frames, concurrent request correlation, pending-request rejection and interrupted writes. No test assertions or coverage thresholds were weakened.
 
-**Post-merge hardening — COMPLETE:** [PR #1364](https://github.com/45s/coinzilla/pull/1364) merged the validated CREATE snapshot consistency fix. [PR #1365](https://github.com/45s/coinzilla/pull/1365) merged synchronous transaction rollback isolation. Both fixes preserve the public API and existing SQLite lifecycle.
+All seven required exact-head workflows passed: Unit Tests, Test Coverage, Repository Quality, MongoDB provider integration, Dependency Audit, External Documentation Links and Harvester Targeted Tests. The optional Binance TESTNET integration job was skipped because credentials were not configured.
 
-**ESLint cleanup — COMPLETE:** the package-specific `packages/db` ESLint cleanup is complete (validated commit `85ad08be61342d8f543d970f102fafeae367eb78`). It is not an active roadmap item. Continue to enforce the repository's strict `pnpm lint` gate and fix only new violations introduced by future changes.
+See [MongoDB support and limitations](./docs/mongodb.md) for the operational configuration, tested behavior and limitations.
+## Atlas SRV/TXT discovery extension — #2053
 
-The approved design is:
+**Implementation PR:** [#2054](https://github.com/45s/coinzilla/pull/2054), targeting `develop`.
 
-```text
-Consumer / composition root
-          |
-          v
-   createDatabase({ provider })
-          |
-          v
- Provider-neutral CRUD facade
-          |
-          v
-   Database provider port
-          |
-          v
- Concrete infrastructure adapter
-       (SQLite first)
-```
+This extension adds initial Atlas SRV/TXT discovery to the existing dependency-free provider. It uses Node built-in DNS APIs and a selective algorithm-level adaptation of the pinned official Node.js driver resolver. No MongoDB driver, BSON, URI parser or other runtime dependency is added. The provider still uses one active transport; discovered seeds are tried only during initial connection, with no DNS polling or ongoing topology monitor.
 
-The package defines what database operations mean. Each provider implements how those operations work. Provider-specific configuration is supplied only at composition. Consumers use the same CRUD and transaction methods regardless of provider.
+The PR's current validation state is tracked by its exact-head GitHub Actions runs. Do not mark this extension verified until DB tests/coverage, repository quality, MongoDB integration and Harvester diagnostics checks pass on the final PR head. Real Atlas DNS/TLS interoperability is a separate operational verification and is not inferred from fake DNS tests.
 
-### Delivered implementation
+## Atlas write concern and retryable writes extension — #2058
 
-The following core delivery steps were completed by merged PR #1353:
+**Implementation PR:** [#2059](https://github.com/45s/coinzilla/pull/2059), targeting `develop`.
 
-1. **Provider-neutral contract and composition**
-   - Define JSON record identity/shape, collection names, exact-match filters, sorting, pagination, operation results, error classes, transaction context and capability declarations.
-   - Preserve the existing `createDatabase({ adapter })` lifecycle facade and `createSqliteDatabase(...)` low-level SQL/migration API.
-   - Keep the new `createDatabase({ provider })` facade provider-neutral.
-   - Verify invalid input, duplicate identifiers, missing records and capability snapshots.
+This extension closes the Atlas URI incompatibility found by the Harvester-local diagnostic. It adds URI parsing and wire mapping for `w`, `journal`, and `wtimeoutMS`, advertises optional `appName` through the initial handshake's `client.application.name` metadata (truncated at a 128-byte UTF-8 boundary), and implements the standard `retryWrites` setting for supported single-document create/update/delete operations. Retryable writes require replica-set logical-session support, carry stable `lsid` and `txnNumber` fields, and retry at most once after a retryable server response or a sent transport failure. The retry reconnects through the configured/discovered seeds and reuses the existing bounded primary redirect. Standalone writes remain single-attempt and omit retry metadata. `w=0`, multi-document write retries, continuous SDAM monitoring, pooling and general transparent failover remain unsupported.
 
-2. **SQLite provider**
-   - Use only built-in `node:sqlite`, prepared statements and bound parameters.
-   - Support file-backed and in-memory storage.
-   - Store generic JSON records by collection and string identifier; do not introduce application schemas.
-   - Preserve current WAL, foreign-key, timeout, synchronous transaction and resource lifecycle behavior.
+The implementation is dependency-free and adapts algorithms from the pinned official driver source. It does not copy upstream source text or add runtime dependencies. Exact source paths and provenance are recorded in [the reference strategy](./docs/mongodb-driver-reference-strategy.md).
 
-3. **Provider conformance suite**
-   - Reusable tests cover CREATE/READ/UPDATE/DELETE, collection isolation, filtering, sorting, pagination, identifiers, duplicates, error semantics, transaction commit/rollback, lifecycle, reconnect persistence and cleanup.
-   - Run the contract against every storage mode declared by the provider, using isolated test keys. Verify file/server persistence by reconnecting with the same key; explicitly skip reconnect persistence for ephemeral memory storage.
-   - The suite verifies nested-transaction declarations, portable scalar sort ordering, close-time draining of active asynchronous transactions, and the optional provider-owned cleanup hook for server-backed test stores. Synchronous providers receive an explicit skip for the inapplicable async-drain case.
-   - The SQLite provider must pass the complete applicable suite for both in-memory and file-backed modes.
-   - Future providers must run the same suite; provider-specific capability differences must be declared rather than silently emulated.
+**Verified on synchronized PR head `b4b35b8baf22c492a7e8448b675d8a9c047b9a55` (2026-11-30):**
 
-4. **Documentation and hardening**
-   - Publish copy-paste examples for provider composition, CRUD, query, transaction and error handling.
-   - Verify public exports contain no driver objects, SQL statements or provider-native errors.
-   - Run package tests/coverage, workspace tests, full lint, agent-policy checks and required CI on the exact PR head.
+- DB unit suite: **437 tests, 416 passed, 0 failed, 21 skipped**.
+- DB coverage: **98.31% lines, 95.72% branches, 100% functions**; all package thresholds passed.
+- New Atlas `appName` tests verify URI parsing, handshake `client.application.name`, explicit provider-option precedence, empty-name omission, and character-safe truncation at the 128-byte UTF-8 limit.
+- Real MongoDB 8.0 standalone/SCRAM integration: **21 tests, 13 passed, 0 failed, 8 skipped**; replica-set-only cases correctly skipped.
+- Real MongoDB 8.0 replica-set integration: **21 tests, 16 passed, 0 failed, 5 skipped**. Majority/journal write concern and retryable CRUD interoperability passed.
+- Full workspace Unit Tests and Test Coverage passed.
+- Repository Quality passed, including zero-warning workspace ESLint, strict changed-file ESLint, JavaScript syntax, agent/dependency/helper policies, maintained Markdown checks and actionlint.
+- Dependency Audit, External Documentation Links and Harvester Targeted Tests passed.
+- The optional Binance TESTNET integration job was skipped because credentials were not configured.
 
-### Explicit boundaries
+A live Atlas connection remains a separate operational verification. CI does not establish the user's Atlas credentials, DNS or network access; run the Harvester-local diagnostic after merge.
 
-- No ORM, query builder, schema generator or universal SQL abstraction.
-- No trading, Harvester, Journal, Operational State Store, order, fill, execution or portfolio entities/repositories/schemas.
-- No speculative PostgreSQL or MongoDB adapter implementation.
-- No consumer integration in this task. A real application's repository contract remains owned by that application's bounded context and its roadmap.
+## MongoDB transport recovery — #2065
 
-## Provider-neutral API contract
+**Implementation PR:** [#2066](https://github.com/45s/coinzilla/pull/2066), targeting `develop`.
 
-The intended public composition is:
+The provider fix is implemented test-first. It detects a closed native transport before the next operation, performs single-flight reconnection through existing seed/primary discovery, and retries initial reads or definitely-unsent CRUD writes at most once. Ambiguous writes, cursor continuation commands, and interrupted multi-operation transactions are not replayed. A reconnect failure is surfaced for the current operation; a later operation may attempt recovery again. The package README and MongoDB support guide describe the same boundary.
 
-```js
-const database = createDatabase({
-  provider: createSqliteProvider({
-    filename: "./data/app.db",
-  }),
-})
+**Verification status:** awaiting DB unit/coverage and the complete required workspace CI on the final PR head. A live Atlas connection remains a separate operational verification.
 
-await database.connect()
-await database.create({
-  collection: "users",
-  record: { id: "user-1", name: "John" },
-})
-const user = await database.readOne({
-  collection: "users",
-  id: "user-1",
-})
-await database.update({
-  collection: "users",
-  id: "user-1",
-  changes: { name: "Peter" },
-})
-await database.delete({
-  collection: "users",
-  id: "user-1",
-})
-await database.close()
-```
+## Active maintenance
 
-- Records are JSON-safe plain objects with non-empty string identifiers.
-- Identifiers are unique within a collection.
-- READ ONE returns a record or `null`; UPDATE returns the updated record or `null`; DELETE returns a boolean.
-- Duplicate identifiers raise a provider-neutral conflict error.
-- READ MANY supports exact equality filters, ordered sorting and offset/limit pagination.
-- Transactions expose the same CRUD methods, never provider-native transaction objects.
-- Provider capabilities are exposed as a frozen, provider-neutral snapshot.
+- Keep schema ownership with consuming applications; this package supplies infrastructure, not application-specific schema or trading policy.
+- Maintain lifecycle, transaction, concurrency, backup/restore, and filesystem error regression coverage when behavior changes.
+- Add provider capabilities only for a concrete consumer contract; do not expand abstractions speculatively.
 
-See the [README](./README.md) for the current detailed contract, examples and SQLite runtime constraints. Implementation status remains in the issue/PR; do not mark roadmap steps complete until the PR is merged and required checks pass.
+## Canonical sources
 
-## Generic SQLite backup and restore primitives — merged
+- Package contract and usage: [README](./README.md)
+- Public API and implementation: package source and tests
+- Task status: GitHub Issues/PRs
 
-**Implementation:** [PR #1382](https://github.com/45s/coinzilla/pull/1382) merged into `develop`; tracking issue [#1381](https://github.com/45s/coinzilla/issues/1381). The package provides native online backup, integrity/foreign-key validation, temporary-file staging, atomic backup publication, and no-overwrite restore publication. These are SQLite infrastructure primitives only; retention, encryption, off-site storage, scheduling, compatibility policy and restore runbooks remain application-owned.
-
-**Follow-up reliability audit — COMPLETE:** [Issue #1395](https://github.com/45s/coinzilla/issues/1395) closed after [PR #1396](https://github.com/45s/coinzilla/pull/1396) merged. Exact-head tests, coverage and required CI passed; the audit included the merged backup/restore primitives. See the completed audit status above and the linked issue/PR for detailed evidence.
-
-## Existing SQLite functionality — preserved
-
-The package already provides and must retain:
-
-- Node.js built-in `node:sqlite`, with no external driver or ORM.
-- File-backed and explicit `:memory:` databases.
-- Foreign-key enforcement, WAL for file-backed databases and configurable lock timeout.
-- Explicit connection lifecycle and close-time transaction draining.
-- Synchronous SQLite transactions with commit/rollback and nested/async callback rejection; transaction handles and prepared statements are invalidated after commit or rollback.
-- Ordered, atomic, versioned schema migrations and migration-history validation.
-- WAL-aware native online backups, integrity and foreign-key validation, atomic backup publication, and atomic no-overwrite restore.
-- Deterministic tests using real in-memory and temporary file-backed SQLite databases.
-
-The low-level public API remains available:
-
-- `createSqliteDatabase({ filename, timeout })`
-- `connect()` / `close()`
-- `exec(sql)` / `prepare(sql)`
-- `transaction(work)`
-- `readTransaction(work)` for deferred-lock read workloads
-- `migrate(migrations)`
-- `state`
-- Legacy `createDatabase({ adapter })` lifecycle composition
-
-## Consumer ownership boundary
-
-Application domains own their business entities, schemas, repository interfaces, persistence workflows, and operational policies. This package supplies generic database APIs and concrete provider infrastructure only. No application-specific repositories, schemas, or operational workflows belong here.
-
-## Deferred — evidence-driven
-
-1. **Further application-owned repository integrations**
-   - Each consumer owns its repository contract, business schema and migrations.
-   - Keep consumer integrations outside `packages/db`; add generic database capabilities here only when a concrete consumer requirement exposes a provider-neutral contract gap.
-   - Verify restart persistence, transaction behavior, concurrency, migration compatibility and deterministic cleanup in the owning consumer's tests.
-
-2. **Application-owned backup and restore policy**
-   - Generic SQLite backup/restore primitives were implemented by merged PR #1382.
-   - Applications decide schedules, retention/rotation, encryption, off-site storage, deployment paths, version compatibility, permissions, restore drills, and operational runbooks. Do not move those policies into this package.
-
-3. **Additional providers**
-   - Reassess PostgreSQL or MongoDB only when measured deployment topology, concurrent writers, availability, dataset size or query requirements justify them.
-   - A new adapter must pass the provider conformance suite and declare any capability differences.
-   - Do not claim portability for guarantees a provider cannot provide.
-
-## Completion policy
-
-A roadmap item is complete only after implementation is merged into `develop`, relevant tests and coverage pass, required CI passes on the exact final PR head, and affected living documentation is current.
+The previous detailed delivery record and contract notes are preserved in [ROADMAP_HISTORY_2026-11-26.md](../../docs/archive/roadmap-history-2026-11-26.md#database-roadmap).

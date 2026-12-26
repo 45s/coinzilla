@@ -1,783 +1,86 @@
 import { pathToFileURL } from "node:url"
-import { describeProcessError } from "./infrastructure/process/describe-process-error.js"
 import { createRuntimeShutdownHandler } from "./infrastructure/process/harvester-process-shutdown.js"
 import { createHarvesterProcessIdentity } from "./infrastructure/process/create-harvester-process-identity.js"
-import os from "node:os"
-import path from "node:path"
+
+const PROCESS_IDENTITY = createHarvesterProcessIdentity()
 import { EventBus } from "@coinzilla/event-bus"
 import { TelegramNotifier } from "@coinzilla/notifiers"
-import { makeEventPublisher } from "./application/events/event-publisher.js"
-import { prepareOptionalJournal } from "./infrastructure/journal/prepare-optional-journal.js"
 import { acquireHarvesterProcessLocks } from "./infrastructure/process-lock/acquire-harvester-process-locks.js"
 import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-broker-adapter.js"
-import { resolveProviderInstances } from "./bootstrap/providers/resolve-provider-instances.js"
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
-import { HARVESTER_EVENT_NAMES } from "./application/events/event-names.js"
-import { publishLifecycleEvent } from "./application/events/publish-lifecycle-event.js"
-import { mapHarvesterProcessStartedData, mapHarvesterStartedData, mapHarvesterStartupFailedData } from "./application/events/lifecycle-event-dtos.js"
+import { configureTelegramNotifications } from "./bootstrap/notifications/configure-process-telegram-notifications.js"
+import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-event-dtos.js"
 import { defaultLogger } from "@coinzilla/utils"
 import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
-import { resolveRuntimeConfig } from "./domain/app-config.js"
+import { createHarvesterStrategyConfigValidators } from "./shared/bootstrap/create-harvester-strategy-config-validators.js"
 import { configureHarvesterLogging } from "./infrastructure/logging/configure-harvester-logging.js"
+import { strategyLogMarkers } from "./bootstrap/strategy-metadata.js"
+import { createLedgerConsoleRecordPresentation } from "./ledger/infrastructure/logging/create-ledger-console-presentation.js"
 import { createLogCommandInterface } from "./infrastructure/logging/create-log-command-interface.js"
-import { subscribeHarvesterTelegramNotifications } from "./bootstrap/notifications/subscribe-harvester-telegram-notifications.js"
-import { prepareProcessOperationalStateStore } from "./bootstrap/operational-state/prepare-process-operational-state-store.js"
-import { prepareTradingSessionPersistence as prepareTradingSessionPersistenceDefault } from "./infrastructure/persistence/prepare-trading-session-persistence.js"
-import { closeTradingSessionPersistence } from "./infrastructure/persistence/close-trading-session-persistence.js"
-
-const EVENT_BUS_CLOSE_TIMEOUT_MS = 5000
-const PROCESS_IDENTITY = createHarvesterProcessIdentity()
-
-function logSystem({ logger, message } = {}) {
-  if (typeof logger?.system === "function") {
-    logger.system(message)
-    return
-  }
-  logger?.info?.(message)
-}
-
-function logTelegramNotificationSummary({ notifications, logger } = {}) {
-  if (typeof notifications?.getDiagnostics !== "function") {return}
-  try {
-    logger?.info?.({
-      message: "Telegram notification delivery summary",
-      ...notifications.getDiagnostics(),
-    })
-  } catch {
-    // Optional delivery diagnostics must never affect process shutdown.
-  }
-}
-
-function classifyJournalFlushFailure({ status } = {}) {
-  if (status?.writeFailed === true) {
-    return {
-      category: "DURABILITY",
-      stage: "JOURNAL_WRITE_FAILURE",
-      retryable: false,
-    }
-  }
-  if (
-    status?.started === true &&
-    status?.closed === false &&
-    status?.writeFailed === false &&
-    status?.writeErrorCount === 0
-  ) {
-    return {
-      category: "DURABILITY",
-      stage: "JOURNAL_FLUSH_FAILURE",
-      retryable: true,
-    }
-  }
-  return {
-    category: "DURABILITY",
-    stage: "JOURNAL_FLUSH_UNCLASSIFIED",
-    retryable: false,
-  }
-}
-
-function createDefaultJournalService({ eventBus, logger, processIdentity }) {
-  return prepareOptionalJournal({ eventBus,
-    logger,
-    processIdentity })
-}
-
-function getCleanupErrors({ result, fallbackError } = {}) {
-  return Array.isArray(result?.errors) && result.errors.length > 0
-    ? result.errors
-    : [fallbackError]
-}
-
-async function closeJournalService({ journalService } = {}) {
-  const errors = []
-  let journalClosed = !journalService
-
-  if (typeof journalService?.close === "function") {
-    try {
-      const result = await journalService.close()
-      journalClosed = result?.ok === true
-      if (!journalClosed) {
-        errors.push(...getCleanupErrors({
-          result,
-          fallbackError: new Error("Journal close did not complete successfully"),
-        }))
-      }
-    } catch (error) {
-      journalClosed = false
-      errors.push(error)
-    }
-  } else if (journalService) {
-    errors.push(new Error("Journal close capability is unavailable; trading process lock will be retained"))
-  }
-
-  return {
-    journalClosed,
-    errors,
-  }
-}
-
-async function closeEventBus({ eventBus } = {}) {
-  if (typeof eventBus?.close !== "function") {
-    return []
-  }
-
-  try {
-    const result = await eventBus.close({ timeoutMs: EVENT_BUS_CLOSE_TIMEOUT_MS })
-    if (result?.ok === true) {
-      return []
-    }
-    return getCleanupErrors({
-      result,
-      fallbackError: new Error(result?.timedOut === true
-        ? "EventBus close timed out"
-        : "EventBus close did not complete successfully"),
-    })
-  } catch (error) {
-    return [error]
-  }
-}
-
-async function releaseProcessLock({ processLock, allowProcessLockRelease, journalClosed } = {}) {
-  if (!processLock) {
-    return []
-  }
-
-  if (!allowProcessLockRelease || !journalClosed) {
-    return [new Error(
-      !allowProcessLockRelease
-        ? "Harvester trading process lock retained because runtime shutdown was not confirmed"
-        : "Harvester trading process lock retained because Journal shutdown was not confirmed",
-    )]
-  }
-
-  try {
-    const result = await processLock.release()
-    if (result?.ok === true) {
-      return []
-    }
-    return getCleanupErrors({
-      result,
-      fallbackError: new Error("Harvester trading process lock release failed"),
-    })
-  } catch (error) {
-    return [error]
-  }
-}
-
-function reportObservabilityCleanupErrors({ errors, logger } = {}) {
-  if (errors.length === 0) {
-    return
-  }
-
-  try {
-    logger?.error?.({
-      message: "observability shutdown incomplete",
-      errorCount: errors.length,
-      errors,
-    })
-  } catch {
-    // Cleanup diagnostics must not interrupt remaining shutdown work.
-  }
-}
-
-async function closeObservability({
-  journalService,
-  eventBus,
-  processLock,
-  processIdDatabase,
-  allowProcessLockRelease = true,
-  logger,
-} = {}) {
-  const journalResult = await closeJournalService({ journalService })
-  const eventBusErrors = await closeEventBus({ eventBus })
-  const databaseErrors = await closeTradingSessionPersistence({
-    database: processIdDatabase,
-  })
-  const processLockErrors = await releaseProcessLock({
-    processLock,
-    allowProcessLockRelease,
-    journalClosed: journalResult.journalClosed,
-  })
-  const errors = [
-    ...journalResult.errors,
-    ...eventBusErrors,
-    ...databaseErrors,
-    ...processLockErrors,
-  ]
-
-  reportObservabilityCleanupErrors({
-    errors,
-    logger,
-  })
-  return errors
-}
-
-const resolveHostProcessLockDirectory = () =>
-  path.join(os.homedir(), ".coinzilla", "harvester", "process-locks")
-
-function setProcessLoggerContext({ logger, processStartedDataResult } = {}) {
-  if (!processStartedDataResult.ok) {
-    return
-  }
-  try {
-    logger?.setContext?.(processStartedDataResult.data)
-  } catch (error) {
-    try {
-      logger?.error?.({
-        message: "Harvester process logger context could not be set.",
-        errorName: error?.name ?? "Error",
-      })
-    } catch {
-      // Process provenance is diagnostic and must not block startup.
-    }
-  }
-}
-
-function createProcessEventPublisher({ eventBus, logger, journalService, resources } = {}) {
-  return makeEventPublisher({
-    eventBus,
-    logger,
-    flush: async () => {
-      await resources.processStartedPublication
-      const result = await (journalService?.flush?.() ?? Promise.resolve({
-        ok: false,
-        errors: [new Error("Harvester Journal durable flush is unavailable")],
-      }))
-      if (result?.ok !== false) {
-        return result
-      }
-      return {
-        ...result,
-        recoveryFailure: classifyJournalFlushFailure({ status: journalService?.status }),
-      }
-    },
-  })
-}
-
-function publishProcessStartedEvidence({ processStartedDataResult, resources, logger } = {}) {
-  if (!processStartedDataResult.ok) {
-    return Promise.resolve({ ok: true,
-      skipped: true })
-  }
-  const publish = () => publishLifecycleEvent({
-    eventPublisher: resources.eventPublisher,
-    eventName: HARVESTER_EVENT_NAMES.PROCESS_STARTED,
-    dataResult: processStartedDataResult,
-  })
-  const journalReady = resources.journalService?.ready
-  if (!journalReady || typeof journalReady.then !== "function") {
-    return Promise.resolve(publish())
-  }
-  return Promise.resolve(journalReady)
-    .then((readyResult) => {
-      if (readyResult?.ok !== true) {
-        try {
-          logger?.warn?.({ message: "Harvester process-start Journal event skipped because Journal did not become ready." })
-        } catch {
-          // Optional process provenance must not block startup.
-        }
-        return readyResult
-      }
-      return publish()
-    })
-    .catch(() => {
-      try {
-        logger?.warn?.({ message: "Harvester process-start Journal event skipped because Journal readiness failed." })
-      } catch {
-        // Optional process provenance must not block startup.
-      }
-      return { ok: false }
-    })
-}
-
-async function prepareProcessIdDatabase({
-  runtimeConfig,
-  env,
-  logger,
-  processId,
-  prepareTradingSessionPersistence,
-}) {
-  const persistence = await prepareTradingSessionPersistence({
-    tradingMode: runtimeConfig.tradingMode,
-    env,
-    logger,
-    processId,
-  })
-  return persistence?.database ?? null
-}
-
-async function acquireEnvironmentProcessLock({ provider, acquireProcessLock, logger }) {
-  const processLockDirectory = resolveHostProcessLockDirectory()
-  const lockResult = await acquireProcessLock({
-    journalDirectory: processLockDirectory,
-    globalDirectory: processLockDirectory,
-    broker: provider.providerType,
-    providerInstanceId: provider.providerInstanceId,
-    accountId: provider.accountId,
-    tradingMode: provider.environment,
-    logger,
-  })
-  if (lockResult?.ok !== true || typeof lockResult.release !== "function") {
-    const details = lockResult?.errors?.map((error) => error?.message ?? String(error)).join("; ")
-    throw new Error(`Harvester cannot start without the ${provider.providerType} ${provider.environment} environment-scoped single-writer process lock${details ? `: ${details}` : ""}`)
-  }
-  return lockResult
-}
-
-async function releaseProviderProcessLocks({ locks }) {
-  const errors = []
-  for (const lock of [...locks].reverse()) {
-    try {
-      const result = await lock.release()
-      if (result?.ok !== true) {
-        errors.push(...getCleanupErrors({
-          result,
-          fallbackError: new Error("Provider account process-lock release failed"),
-        }))
-      }
-    } catch (error) {
-      errors.push(error)
-    }
-  }
-  return errors
-}
-
-function createProviderProcessLockEntries({
-  providers,
-  locks,
-}) {
-  const entries = []
-  for (let index = 0; index < providers.length; index += 1) {
-    const provider = providers[index]
-    entries.push({
-      providerInstanceId: provider.providerInstanceId,
-      lock: locks[index],
-      released: false,
-      retained: false,
-    })
-  }
-  return entries
-}
-
-function retainProviderProcessLock({
-  entries,
-  providerInstanceId,
-}) {
-  const entry = entries.find((item) => item.providerInstanceId === providerInstanceId)
-  if (!entry || entry.released) {
-    return {
-      ok: false,
-      errors: [new Error(`Provider account process lock ${providerInstanceId} cannot be retained`)],
-    }
-  }
-  entry.retained = true
-  return {
-    ok: true,
-    retained: true,
-  }
-}
-
-async function releaseProviderProcessLock({
-  entries,
-  providerInstanceId,
-  force = false,
-}) {
-  const entry = entries.find((item) => item.providerInstanceId === providerInstanceId)
-  if (!entry) {
-    return {
-      ok: false,
-      errors: [new Error(`Provider account process lock ${providerInstanceId} is not registered`)],
-    }
-  }
-  if (entry.released) {
-    return {
-      ok: true,
-      alreadyReleased: true,
-    }
-  }
-  if (entry.retained && !force) {
-    return {
-      ok: false,
-      retained: true,
-      errors: [new Error(`Provider account process lock ${providerInstanceId} is retained until process shutdown cleanup`)],
-    }
-  }
-  try {
-    const result = await entry.lock.release()
-    if (result?.ok === true) {
-      entry.released = true
-      entry.retained = false
-    }
-    return result
-  } catch (error) {
-    return {
-      ok: false,
-      errors: [error],
-    }
-  }
-}
-
-async function releaseAllProviderProcessLocks({
-  entries,
-}) {
-  const errors = []
-  const previouslyRetainedProviderInstanceIds = entries
-    .filter((entry) => entry.retained && !entry.released)
-    .map(({ providerInstanceId }) => providerInstanceId)
-  for (const entry of [...entries].reverse()) {
-    if (entry.released) {
-      continue
-    }
-    const result = await releaseProviderProcessLock({
-      entries,
-      providerInstanceId: entry.providerInstanceId,
-      force: true,
-    })
-    if (result?.ok !== true) {
-      errors.push(...getCleanupErrors({
-        result,
-        fallbackError: new Error(`Provider account ${entry.providerInstanceId} process-lock release failed`),
-      }))
-    }
-  }
-  if (errors.length > 0) {
-    return {
-      ok: false,
-      errors,
-      previouslyRetainedProviderInstanceIds,
-    }
-  }
-  return {
-    ok: true,
-    released: true,
-    previouslyRetainedProviderInstanceIds,
-  }
-}
+import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./persistence/infrastructure/prepare-order-history-persistence.js"
+import {
+  closeObservability,
+  createDefaultJournalService,
+  logTelegramNotificationSummary,
+} from "./infrastructure/process/process-resource-cleanup.js"
+import { setProcessLoggerContext } from "./infrastructure/process/process-startup-evidence.js"
+import {
+  acquireProcessStartupResources,
+  ensureProcessJournalReady,
+} from "./bootstrap/process-startup-resources.js"
+import { publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
+import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
+import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./bootstrap/trading-history/start-trading-history-api.js"
+import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
+import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
+import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
+import { cleanupProcessStartupFailure } from "./infrastructure/process/process-startup-failure-cleanup.js"
 
 
-function createProviderProcessLockGroup({
-  providers,
-  locks,
-}) {
-  const entries = createProviderProcessLockEntries({
-    providers,
-    locks,
-  })
-  const retainProvider = (providerInstanceId) => retainProviderProcessLock({
-    entries,
-    providerInstanceId,
-  })
-  const releaseProvider = (providerInstanceId) => releaseProviderProcessLock({
-    entries,
-    providerInstanceId,
-  })
-  const release = () => releaseAllProviderProcessLocks({
-    entries,
-  })
-  const lockMetadata = locks.length === 1
-    ? locks[0]
-    : {
-      lockScopes: locks.map(({ lockScope }) => lockScope),
-    }
-  return {
-    ...lockMetadata,
-    retainProvider,
-    releaseProvider,
-    release,
-  }
-}
 
-async function acquireEnvironmentProcessLocks({ providers, acquireProcessLock, logger }) {
-  const locks = []
-  try {
-    for (const provider of providers) {
-      locks.push(await acquireEnvironmentProcessLock({
-        provider,
-        acquireProcessLock,
-        logger,
-      }))
-    }
-  } catch (error) {
-    const cleanupErrors = await releaseProviderProcessLocks({ locks })
-    if (cleanupErrors.length > 0) {
-      throw new AggregateError(
-        [error, ...cleanupErrors],
-        "Harvester provider-account process-lock acquisition failed and rollback cleanup was incomplete",
-        { cause: error },
-      )
-    }
-    throw error
-  }
-  return createProviderProcessLockGroup({
-    providers,
-    locks,
-  })
-}
-
-async function resolveConfiguredProviderResources({
-  resources,
-  env,
-  providerAdapterFactories,
-  acquireProcessLock,
-  logger,
-}) {
-  resources.providerInstances = resolveProviderInstances({
-    appConfig: resources.appConfig,
-    env,
-    adapterFactories: providerAdapterFactories,
-  })
-  resources.runtimeConfig = resolveRuntimeConfig({
-    tradingMode: resources.providerInstances[0].environment,
-    environment: env.NODE_ENV,
-  })
-  resources.processLock = await acquireEnvironmentProcessLocks({
-    providers: resources.providerInstances,
-    acquireProcessLock,
-    logger,
-  })
-}
-
-async function acquireProcessStartupResources({ options, resources, processStartedDataResult } = {}) {
-  const {
-    createEventBus,
-    loadConfig,
-    configSource,
-    env,
-    acquireProcessLock,
-    logger,
-    processIdentity,
-    createOperationalStateStore,
-    createJournalService,
-    prepareTradingSessionPersistence,
-    providerAdapterFactories,
-  } = options
-  resources.eventBus = createEventBus({ logger })
-  resources.appConfig = await loadConfig(configSource)
-  await resolveConfiguredProviderResources({
-    resources,
-    env,
-    providerAdapterFactories,
-    acquireProcessLock,
-    logger,
-  })
-  resources.operationalStateStore = await prepareProcessOperationalStateStore({
-    appConfig: resources.appConfig,
-    env,
-    runtimeSessionId: processIdentity.runtimeSessionId,
-    createOperationalStateStore,
-  })
-  resources.journalService = createJournalService({
-    eventBus: resources.eventBus,
-    logger,
-    processIdentity,
-  })
-  resources.eventPublisher = createProcessEventPublisher({
-    eventBus: resources.eventBus,
-    logger,
-    journalService: resources.journalService,
-    resources,
-  })
-  resources.processIdDatabase = await prepareProcessIdDatabase({
-    runtimeConfig: resources.runtimeConfig,
-    env,
-    logger,
-    processId: processStartedDataResult.data?.processId,
-    prepareTradingSessionPersistence,
-  })
-  resources.processStartedPublication = publishProcessStartedEvidence({
-    processStartedDataResult,
-    resources,
-    logger,
-  })
-}
-
-function createTelegramNotificationLogger({ logger, resources }) {
-  if (typeof logger?.error !== "function") {
-    return undefined
-  }
-  return {
-    error: (entry) => logger.error({
-      ...entry,
-      notificationDiagnostics: resources.telegramNotifications?.getDiagnostics?.() ?? null,
-    }),
-  }
-}
-
-async function enableTelegramNotifications({
-  options,
-  resources,
-  telegramToken,
-  telegramChatId,
-  telegramConfig,
-}) {
-  const { logger, createTelegramNotifier } = options
-  try {
-    const notifier = createTelegramNotifier({
-      token: telegramToken,
-      chatId: telegramChatId,
-    })
-    resources.telegramNotifications = await subscribeHarvesterTelegramNotifications({
-      eventBus: resources.eventBus,
-      notifier,
-      logger: createTelegramNotificationLogger({
-        logger,
-        resources,
-      }),
-      telegramConfig,
-    })
-    logSystem({
-      logger,
-      message: "Telegram notifications enabled.",
-    })
-  } catch (error) {
-    logger.error?.({
-      message: "Telegram notifications could not be enabled; Harvester will continue without them.",
-      error,
-    })
-  }
-}
-
-async function configureTelegramNotifications({ options, resources } = {}) {
-  const { env, logger } = options
-  const telegramToken = env.TELEGRAM_BOT_TOKEN?.trim()
-  const telegramChatId = env.TELEGRAM_CHAT_ID?.trim()
-  const telegramConfig = resources.appConfig.notifications?.telegram ?? {}
-  if (telegramConfig.enabled === false) {
-    logSystem({
-      logger,
-      message: "Telegram notifications disabled by app configuration.",
-    })
-    return
-  }
-  if (!telegramToken && !telegramChatId) {
-    return
-  }
-  if (!telegramToken || !telegramChatId) {
-    logger.error?.({
-      message: "Telegram notifications require both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID; notifications are disabled.",
-    })
-    return
-  }
-  await enableTelegramNotifications({
-    options,
-    resources,
-    telegramToken,
-    telegramChatId,
-    telegramConfig,
-  })
-}
-
-async function ensureProcessJournalReady({ journalService } = {}) {
-  if (!journalService || typeof journalService.flush !== "function" || !journalService.ready) {
-    throw new Error("Harvester trading requires a ready Journal with durable flush() support")
-  }
-  const readyResult = await journalService.ready
-  if (readyResult?.ok !== true) {
-    const details = readyResult?.errors?.map((error) => error?.message ?? String(error)).join("; ")
-    throw new Error(`Harvester trading cannot start because the Journal is unavailable${details ? `: ${details}` : ""}`)
-  }
-}
-
-function logDisconnectedRuntime({ logger }) {
-  logSystem({
-    logger,
-    message: "Provider connection was not established.",
-  })
-}
-
-function logMultipleAccountRuntime({
-  runtime,
-  logger,
-}) {
-  const failedCount = runtime.failedAccounts?.length ?? 0
-  const retainedCount = runtime.failedAccounts?.filter(({ lockRetained }) => lockRetained).length ?? 0
-  logSystem({
-    logger,
-    message: `Connected ${runtime.providerAccounts.length} independent provider account(s); ${failedCount} account(s) failed to start; ${retainedCount} account lock(s) retained pending cleanup; subscribed to ${runtime.subscriptions.length} distinct market(s).`,
-  })
-}
-
-function logSingleAccountRuntime({
-  runtime,
-  runtimeConfig,
-  logger,
-}) {
-  const providerName = runtime.brokerName ?? runtimeConfig.brokerName ?? "provider"
-  if (runtime.tradingEnabled && runtime.strategyMode === "conservative") {
-    logSystem({
-      logger,
-      message: `Connected; subscribed to ${runtime.subscriptions.length} enabled market(s). Conservative ${runtimeConfig.tradingMode.toUpperCase()} trading is enabled; waiting for validated market prices and user-data readiness.`,
-    })
-    return
-  }
-  logSystem({
-    logger,
-    message: `Connected; ${providerName} trading mode is ${runtimeConfig.tradingMode.toUpperCase()}.`,
-  })
-}
-
-function logRuntimeStartedStatus({
-  runtime,
-  runtimeConfig,
-  logger,
-}) {
-  if (!runtime.connected) {
-    logDisconnectedRuntime({
-      logger,
-    })
-    return
-  }
-  if (runtime.providerAccounts?.length > 1 || runtime.failedAccounts?.length > 0) {
-    logMultipleAccountRuntime({
+async function registerRuntimeShutdown({ runtime, options, resources } = {}) {
+  if (typeof runtime.stop === "function") {
+    const shutdown = createRuntimeShutdownHandler({
       runtime,
-      logger,
+      eventPublisher: resources.eventPublisher,
+      eventBus: resources.eventBus,
+      telegramNotifications: resources.telegramNotifications,
+      journalService: resources.journalService,
+      processLock: resources.processLock,
+      runtimeSessionId: options.processIdentity.runtimeSessionId,
+      logger: options.logger,
+      closeLogger: options.closeLogger,
+      setIntervalFn: options.setIntervalFn,
+      clearIntervalFn: options.clearIntervalFn,
+      closeObservability: (cleanupOptions) => closeObservability({
+        ...cleanupOptions,
+        orderHistoryPersistence: resources.orderHistoryPersistence,
+        ledgerPersistence: resources.ledgerPersistence,
+        tradingHistoryApi: resources.tradingHistoryApi,
+      }),
+      logTelegramNotificationSummary,
     })
-    return
+    options.registerSignalHandler("SIGINT", () => shutdown("SIGINT"))
+    options.registerSignalHandler("SIGTERM", () => shutdown("SIGTERM"))
+  } else {
+    await options.closeLogger()
   }
-  logSingleAccountRuntime({
-    runtime,
-    runtimeConfig,
-    logger,
-  })
-}
-
-function publishRuntimeStarted({
-  runtime,
-  runtimeConfig,
-  eventPublisher,
-  logger,
-} = {}) {
-  const hasMultipleAccountRuntime = runtime.providerAccounts?.length > 1
-    || runtime.failedAccounts?.length > 0
-  const configuredPairs = hasMultipleAccountRuntime
-    ? undefined
-    : runtime.appConfig?.strategies?.CG_coinGrabber?.pairs
-  const enabledMarkets = configuredPairs
-    ? Object.entries(configuredPairs)
-      .filter(([, pairConfig]) => pairConfig.enabled)
-      .map(([symbol]) => symbol)
-    : runtime.subscriptions ?? []
-  publishLifecycleEvent({
-    eventPublisher,
-    eventName: HARVESTER_EVENT_NAMES.STARTED,
-    dataResult: mapHarvesterStartedData({
-      broker: runtime.connected ? (runtime.brokerName ?? runtimeConfig.brokerName ?? "binance") : "none",
-      strategyMode: runtime.strategyMode ?? "conservative",
-      enabledMarkets,
-      tradingEnabled: runtime.tradingEnabled === true,
-    }),
-  })
-  logRuntimeStartedStatus({
-    runtime,
-    runtimeConfig,
-    logger,
-  })
 }
 
 async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } = {}) {
   const runtime = await startProviderAccounts({
     providers: resources.providerInstances,
-    start: options.start,
+    start: (startOptions) => options.start({
+      ...startOptions,
+      orderHistoryPersistence: resources.orderHistoryPersistence,
+      ledgerPersistence: resources.ledgerPersistence,
+      requiredLedgerStores: resources.requiredLedgerStores,
+      persistenceConfig: resources.persistenceConfig,
+      createLedgerStoreCoordinator: options.createLedgerStoreCoordinator,
+      createLedgerSynchronization: options.createLedgerSynchronization,
+      processIdentity: options.processIdentity,
+    }),
     appConfig: resources.appConfig,
     env: options.env,
     eventPublisher: resources.eventPublisher,
@@ -794,126 +97,35 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
     eventPublisher: resources.eventPublisher,
     logger: options.logger,
   })
-  if (typeof runtime.stop === "function") {
-    const shutdown = createRuntimeShutdownHandler({
+  if (typeof options.startTradingHistoryApi === "function") {
+    await startOptionalTradingHistoryApi({
+      options,
+      resources,
       runtime,
-      eventPublisher: resources.eventPublisher,
-      eventBus: resources.eventBus,
-      telegramNotifications: resources.telegramNotifications,
-      journalService: resources.journalService,
-      processLock: resources.processLock,
-      logger: options.logger,
-      closeLogger: options.closeLogger,
-      closeObservability: (cleanupOptions) => closeObservability({
-        ...cleanupOptions,
-        processIdDatabase: resources.processIdDatabase,
-      }),
-      logTelegramNotificationSummary,
     })
-    options.registerSignalHandler("SIGINT", () => shutdown("SIGINT"))
-    options.registerSignalHandler("SIGTERM", () => shutdown("SIGTERM"))
-  } else {
-    await options.closeLogger()
   }
+  await registerRuntimeShutdown({
+    runtime,
+    options,
+    resources,
+  })
   return runtime
 }
 
-async function flushStartupEventBus({ eventBus, logger } = {}) {
-  if (typeof eventBus?.flush !== "function") {
-    return
+
+function resolveTradingHistoryApiStarter({ start, override } = {}) {
+  if (override) {
+    return override
   }
-  try {
-    await eventBus.flush()
-  } catch (error) {
-    logger.error?.({
-      message: "EventBus flush failed during startup cleanup.",
-      error,
-    })
+  if (start === startHarvester) {
+    return startTradingHistoryApiDefault
   }
+  // An injected runtime adapter is a test/embedding boundary, not a request to
+  // bind the production HTTP listener as an unrelated process side effect.
+  return null
 }
 
-async function closeStartupTelegramNotifications({ notifications, logger } = {}) {
-  if (!notifications) {
-    return
-  }
-  try {
-    await notifications.close()
-  } catch (error) {
-    logger.error?.({
-      message: "Telegram notification cleanup failed during startup failure.",
-      error,
-    })
-  }
-  logTelegramNotificationSummary({ notifications,
-    logger })
-}
-
-function logStartupFailure({ error, logger } = {}) {
-  try {
-    logger.error({
-      message: "startup failed.",
-      error,
-      errorName: error?.name ?? "Error",
-      errorCode: error?.code ?? "HARVESTER_STARTUP_FAILED",
-      errorMessage: error?.message ?? String(error),
-      symbol: error?.symbol,
-      sourceFilterTypes: error?.constraints?.map((constraint) => constraint.sourceFilterType),
-      errorDetails: describeProcessError(error),
-    })
-  } catch {
-    // Logging failure must not hide the original startup failure.
-  }
-}
-
-async function closeStartupLogger({ closeLogger, logger } = {}) {
-  try {
-    await closeLogger()
-  } catch (error) {
-    process.exitCode = 1
-    try {
-      logger.error({
-        message: "log transport shutdown failed.",
-        error,
-      })
-    } catch {
-      // Logging cleanup failure must not hide the original startup failure.
-    }
-  }
-}
-
-async function cleanupProcessStartupFailure({ error, options, resources } = {}) {
-  const { logger, closeLogger } = options
-  publishLifecycleEvent({
-    eventPublisher: resources.eventPublisher,
-    eventName: HARVESTER_EVENT_NAMES.STARTUP_FAILED,
-    dataResult: mapHarvesterStartupFailedData({ stage: "process-startup",
-      error }),
-  })
-  await flushStartupEventBus({ eventBus: resources.eventBus,
-    logger })
-  await closeStartupTelegramNotifications({
-    notifications: resources.telegramNotifications,
-    logger,
-  })
-  const cleanupErrors = await closeObservability({
-    journalService: resources.journalService,
-    eventBus: resources.eventBus,
-    processLock: resources.processLock,
-    processIdDatabase: resources.processIdDatabase,
-    allowProcessLockRelease: !resources.runtimeStartAttempted,
-    logger,
-  })
-  if (cleanupErrors.length > 0) {
-    process.exitCode = 1
-  }
-  logStartupFailure({ error,
-    logger })
-  await closeStartupLogger({ closeLogger,
-    logger })
-  process.exitCode = 1
-}
-
-function resolveTradingSessionPersistencePreparer({
+function resolveOrderHistoryPersistencePreparer({
   start,
   override,
   logger,
@@ -922,16 +134,47 @@ function resolveTradingSessionPersistencePreparer({
     return override
   }
   if (start === startHarvester) {
-    return prepareTradingSessionPersistenceDefault
+    return prepareOrderHistoryPersistenceDefault
   }
   try {
     logger?.warn?.({
-      message: "Ordinary trading-session history is disabled for a custom start adapter unless an explicit persistence preparer is supplied.",
+      message: "Filled-order history is disabled for a custom start adapter unless an explicit persistence preparer is supplied.",
     })
   } catch {
     // Optional configuration diagnostics must not affect startup.
   }
   return async () => null
+}
+
+function resolveLedgerPersistencePreparer({ start, override } = {}) {
+  if (override) {
+    return override
+  }
+  if (start === startHarvester) {
+    return prepareLedgerPersistenceDefault
+  }
+  return async () => null
+}
+
+function resolveLedgerStoreCoordinatorFactory({ start } = {}) {
+  if (start !== startHarvester) {
+    return undefined
+  }
+  return createLedgerStoreCoordinator
+}
+
+function resolveLedgerSynchronizationFactory({ start } = {}) {
+  if (start !== startHarvester) {
+    return undefined
+  }
+  return createLedgerSynchronization
+}
+
+function createProviderAdapterFactories({ options } = {}) {
+  return {
+    binance: createBinanceBrokerAdapter,
+    ...(options.providerAdapterFactories ?? {}),
+  }
 }
 
 function createMainDependencies({ options }) {
@@ -941,14 +184,21 @@ function createMainDependencies({ options }) {
     createEventBus = ({ logger: eventBusLogger } = {}) => new EventBus({ logger: eventBusLogger }),
     createJournalService = createDefaultJournalService,
     acquireProcessLock = acquireHarvesterProcessLocks,
-    loadConfig = loadAppConfig,
+    loadConfig = (source) => loadAppConfig({
+      source,
+      strategyConfigValidators: createHarvesterStrategyConfigValidators(),
+    }),
     configSource,
     env = process.env,
     registerSignalHandler = (...args) => process.on(...args),
     closeLogger = async () => {},
+    setIntervalFn,
+    clearIntervalFn,
     createTelegramNotifier = (notifierOptions) => new TelegramNotifier(notifierOptions),
     createOperationalStateStore,
-    prepareTradingSessionPersistence: prepareOverride,
+    prepareOrderHistoryPersistence: prepareOverride,
+    prepareLedgerPersistence: prepareLedgerOverride,
+    startTradingHistoryApi: startApiOverride,
     processIdentity = PROCESS_IDENTITY,
   } = options
   return {
@@ -962,17 +212,26 @@ function createMainDependencies({ options }) {
     env,
     registerSignalHandler,
     closeLogger,
+    setIntervalFn,
+    clearIntervalFn,
     createTelegramNotifier,
     createOperationalStateStore,
-    prepareTradingSessionPersistence: resolveTradingSessionPersistencePreparer({
+    prepareOrderHistoryPersistence: resolveOrderHistoryPersistencePreparer({
       start,
       override: prepareOverride,
       logger,
     }),
-    providerAdapterFactories: {
-      binance: createBinanceBrokerAdapter,
-      ...(options.providerAdapterFactories ?? {}),
-    },
+    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
+      start,
+      override: prepareLedgerOverride,
+    }),
+    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
+    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
+    startTradingHistoryApi: resolveTradingHistoryApiStarter({
+      start,
+      override: startApiOverride,
+    }),
+    providerAdapterFactories: createProviderAdapterFactories({ options }),
     processIdentity,
   }
 }
@@ -984,7 +243,12 @@ function createInitialProcessResources() {
       skipped: true,
     }),
     runtimeStartAttempted: false,
-    processIdDatabase: null,
+    orderHistoryPersistence: null,
+    ledgerPersistence: null,
+    requiredLedgerStores: [],
+    persistenceComposition: null,
+    persistenceConfig: null,
+    tradingHistoryApi: null,
   }
 }
 
@@ -1036,31 +300,44 @@ export async function main(options = {}) {
     processStartedDataResult,
   })
 }
-const isDirectExecution = process.argv[1]
-  && pathToFileURL(process.argv[1]).href === import.meta.url
-
-if (isDirectExecution) {
-  const processStartedContext = mapHarvesterProcessStartedData(PROCESS_IDENTITY)
-  if (processStartedContext.ok) {
-    defaultLogger.setContext(processStartedContext.data)
-  }
-  const logging = await configureHarvesterLogging({
-    logger: defaultLogger,
-    processIdentity: PROCESS_IDENTITY,
+export async function runDirectExecution({
+  processIdentity = PROCESS_IDENTITY,
+  logger = defaultLogger,
+  configureLogging = configureHarvesterLogging,
+  createCommandInterface = createLogCommandInterface,
+  runMain = main,
+} = {}) {
+  const processStartedContext = mapHarvesterProcessStartedData(processIdentity)
+  const logging = await configureLogging({
+    logger,
+    processIdentity,
+    createConsoleRecordPresentation: createLedgerConsoleRecordPresentation,
+    strategyLogMarkers,
   })
+  if (processStartedContext.ok) {
+    logger.setContext(processStartedContext.data)
+  }
   let commandInterface
   try {
-    commandInterface = createLogCommandInterface({ logger: defaultLogger })
+    commandInterface = createCommandInterface({ logger })
   } catch (error) {
     await logging.close()
     throw error
   }
 
-  await main({
-    processIdentity: PROCESS_IDENTITY,
+  await runMain({
+    processIdentity,
+    errorBuffer: logging.errorBuffer,
     closeLogger: async () => {
       commandInterface.close()
       await logging.close()
     },
   })
+}
+
+const isDirectExecution = process.argv[1]
+  && pathToFileURL(process.argv[1]).href === import.meta.url
+
+if (isDirectExecution) {
+  await runDirectExecution()
 }

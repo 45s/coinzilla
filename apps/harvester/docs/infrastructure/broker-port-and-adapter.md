@@ -23,8 +23,6 @@ Binance broker adapter (Harvester infrastructure)
 Binance WebSocket API and Streams
 ```
 
-The port belongs to Harvester because it describes the capabilities this application needs. The adapter belongs to infrastructure because it knows how to satisfy those needs with a concrete broker. Domain policies, Portfolio, and use cases must not import `@coinzilla/brokers`, `CoreBroker`, Binance classes, exchange SDK types, or raw exchange payloads.
-
 ## Multi-provider target architecture — issue #1339
 
 The current implementation below is still a single Binance adapter. The accepted target permits multiple named provider instances in one Harvester process. Harvester bootstrap constructs each configured instance and assembles an application-owned registry/router; the Brokers package supplies exchange clients and verified capabilities but does not own strategy/market routing. The source-verified current-state assessment, provenance gaps and ordered implementation prerequisites are maintained in the [multi-provider migration audit and implementation plan](../../../../docs/architecture/multi-provider-migration-plan.md).
@@ -58,7 +56,7 @@ Example target configuration (illustrative; not accepted by today's validator):
 
 ```js
 const executionRoutes = [
-  { strategyId: "RS_recoverySeller", symbol: "STRKUSDT", providerInstanceId: "bitunixSpotPrimary" },
+  { strategyId: "legacy-position-reducer", symbol: "STRKUSDT", providerInstanceId: "bitunixSpotPrimary" },
   { strategyId: "CG_coinGrabber", symbol: "LINKUSDT", providerInstanceId: "binanceTestnet" },
 ]
 
@@ -86,12 +84,6 @@ A state-changing timeout remains an unknown outcome. Never retry it on another p
 
 The durable routing contract is [ADR-0003](../../../../docs/architecture/decisions/ADR-0003-multi-provider-routing.md), and Bitunix admission is governed by [ADR-0004](../../../../docs/architecture/decisions/ADR-0004-complete-bitunix-provider-integration.md); this file remains the Harvester-specific port/adapter guide.
 
-## Why not depend on CoreBroker directly?
-
-`CoreBroker` is currently a base class whose methods throw when not implemented; it is not a formal, capability-checked application port. Depending on it couples Harvester to the broker package's class hierarchy instead of the small set of operations its use cases require.
-
-The Brokers package now exposes `getPrice()` as a compatibility alias for `getPrices({ symbol })` on both Binance and Bitunix. New application ports should prefer `getPrices()` as the canonical one-shot market-price operation; the alias does not make `CoreBroker` a formal Harvester application port.
-
 Owning the port does not mean copying shared entities. Reuse canonical Order, Fill, Market, Quantity, Balance, BrokerResult, and utility contracts from `@coinzilla/entities` / `@coinzilla/utils` wherever they fit.
 
 ## Responsibilities
@@ -105,8 +97,6 @@ Owning the port does not mean copying shared entities. Reuse canonical Order, Fi
 | Bootstrap | Loads config, creates adapters, injects dependencies, owns connection/shutdown lifecycle |
 | `@coinzilla/brokers` | Exchange transport, protocol handling, broker-level normalization and recovery behavior |
 
-Do not mirror every `CoreBroker` method automatically. Add a capability only when a Harvester use case needs it.
-
 ## Current `@coinzilla/brokers` methods
 
 | Operation | Current method |
@@ -116,15 +106,17 @@ Do not mirror every `CoreBroker` method automatically. Add a capability only whe
 | Cancel order | `cancelOrder({ symbol, orderId })` |
 | Read open orders | `getOpenOrders({ symbol? } = {})`; omit `symbol` for an account-wide snapshot |
 | Read fills | `getFills(input)` |
-| Read canonical order history | `getCanonicalOrderHistory({ symbol, orderId })` |
+| Read canonical order history | `getCanonicalOrderHistory({ symbol, orderId, includeFollowingOrders? })` |
 | Account snapshot | `getAccountSnapshot()` |
 | Symbol filters | `getSymbolFilters({ symbol })` |
 | Price subscription | `subscribeForPrices({ symbol, onPrice })` |
 | Historical candles | `getCandles({ symbol, interval, limit, startTime?, endTime? })` |
 | Live candle subscription | `subscribeForCandles({ symbol, interval, onCandle })` |
-| User-data subscription | `subscribeForUserData({ onEvent, onStatus })` |
+| User-data subscription | `subscribeForUserData({ symbols?, trackedOrders?, onEvent, onObservation, onStatus })` |
 
 Query/order methods generally return `{ ok, data }` or `{ ok: false, errors }` using the shared result convention. Connection lifecycle methods throw on failure. Consult the package source/tests for exact input/output contracts.
+
+For Binance canonical history, the default `getCanonicalOrderHistory({ symbol, orderId })` behavior remains an exact-order lookup for reconnect reconciliation. Harvester startup history synchronization opts into the bounded inclusive lower-bound page with `includeFollowingOrders: true`; it supplies `orderId` and owns pagination/cursor durability. The adapter forwards the complete input unchanged so this read-only option is not dropped.
 
 `getOpenOrders({ symbol? } = {})` returns the shared legacy `Order[]` shape, not `CanonicalOrder[]`. An omitted options object and an explicit empty object both mean account-wide; a supplied `symbol` scopes the query to that market. The Harvester adapter must default its optional options argument to `{}` because bootstrap and read-only operator queries intentionally call `getOpenOrders()` for account-wide visibility. Its numeric `quantity` and `price` fields are not suitable for exact financial comparisons. Reconciliation uses only its string broker `id`, symbol/side/type, and the exact string `originalQuantity` / `executedQuantity` metadata preserved by the broker adapter; canonical status and financial execution facts come from `getCanonicalOrderHistory()` and `getFills()`.
 
@@ -162,7 +154,7 @@ export const createBinanceBrokerAdapter = ({ config, logger }) => {
     cancelOrder: ({ symbol, orderId }) => client.cancelOrder({ symbol, orderId }),
     getOpenOrders: (options = {}) => client.getOpenOrders(options),
     getFills: ({ symbol, ...query }) => client.getFills({ symbol, ...query }),
-    getCanonicalOrderHistory: ({ symbol, orderId }) => client.getCanonicalOrderHistory({ symbol, orderId }),
+    getCanonicalOrderHistory: (input) => client.getCanonicalOrderHistory(input),
     getAccountSnapshot: () => client.getAccountSnapshot(),
     getSymbolFilters: ({ symbol }) => client.getSymbolFilters({ symbol }),
     getExchangeMarkets: () => client.getExchangeMarkets(),
@@ -176,50 +168,17 @@ export const createBinanceBrokerAdapter = ({ config, logger }) => {
 
 The package-specific `createOrder` name stays inside the adapter. A simulator or another exchange adapter can implement the same Harvester-facing port without changing use cases. Do not invent request-field transformations; use the canonical shared contracts.
 
-**Trading-rule freshness and completeness:** each Harvester `getSymbolFilters({ symbol })` call fetches public Binance `exchangeInfo` and authenticated, symbol-scoped `myFilters`; the adapter does not retain a process-lifetime filter cache. It returns supported static canonical rules plus an explicit `unvalidatedConstraints` inventory. Harvester locally validates the required price/quantity/notional rules, the configured order type, market identity, and pair sizing inputs. Additional dynamic, account-level, exchange-wide, and unknown constraints remain immutable diagnostics; their presence alone does not block an enabled market. Binance remains authoritative for those constraints and may definitively reject a submitted order. Such a definite filter rejection is classified as `DEFINITE_EXCHANGE_FILTER_REJECTED`, not an ambiguous/UNKNOWN outcome, and must not create a phantom reservation. Missing or malformed private filter data is still a metadata failure, not an empty constraint set. Before replacing a standing Conservative trailing BUY, the engine fetches fresh rules again, checks that they still identify the active market, and uses the refreshed metadata for both preflight validation and replacement submission. A failed/incomplete/mismatched refresh or a failure of the required supported-rule checks pauses the pair before cancellation, leaving the standing BUY untouched. See [Exchange trading constraints](../exchange-trading-constraints.md) for the full contract and current Binance mapping.
+**Trading-rule freshness and completeness:** each Harvester `getSymbolFilters({ symbol })` call fetches public Binance `exchangeInfo` and authenticated, symbol-scoped `myFilters`; the broker adapter itself does not retain a process-lifetime filter cache. Harvester fetches exchange metadata once for every configured symbol at startup, validates order-readiness constraints for enabled markets, and caches each per-symbol snapshot for the process lifetime. Disabled markets retain canonical metadata without order-readiness validation. Normal recovery SELL evaluation, active-order management, and trailing-BUY replacement do not perform time-based or pre-emptive filter refreshes. Only a provider-classified `BROKER_ERROR_CODES.DEFINITE_EXCHANGE_FILTER_REJECTED` response with mutation outcome `REJECTED` triggers one forced `getSymbolFilters({ symbol })` request for the rejected symbol. Provider-specific protocol parsing is owned by `@coinzilla/brokers`; Harvester consumes the shared error code and never inspects Binance numeric codes or response messages. The refreshed response is checked against the active market identity and replaces the cached snapshot for subsequent eligible evaluation. Concurrent rejection signals for the same symbol share one in-flight refresh request. The rejected order is not blindly retried; a new order can be planned only by a later normal strategy evaluation using the refreshed rules. If refresh fails or returns mismatched metadata, Harvester preserves the typed error/cause and pauses the affected market. Transport failures and UNKNOWN submission outcomes do not trigger filter refresh and remain on their existing reconciliation path. The adapter returns supported static canonical rules plus an explicit `unvalidatedConstraints` inventory. Harvester locally validates the required price/quantity/notional rules, the configured order type, market identity, and pair sizing inputs. Additional dynamic, account-level, exchange-wide, and unknown constraints remain immutable diagnostics; their presence alone does not block an enabled market. Binance remains authoritative for those constraints and may definitively reject a submitted order. Missing or malformed private filter data is still a metadata failure, not an empty constraint set. See [Exchange trading constraints](../exchange-trading-constraints.md) for the full contract and current Binance mapping.
 
-## Implemented application use case
+## Order submission ownership
 
-The application workflow is implemented in `src/use-cases/place-order.js`. It receives an order request and calls only the Harvester broker port. It does not construct a broker, apply strategy policy, or convert a thrown state-changing transport error into a definite failure result.
+Production order submission is coordinated by the Conservative Trading Engine through its broker-port dependency. Bootstrap composes the broker adapter with the trading runtime; there is no standalone `runtime.placeOrder` API or active `makePlaceOrder` use case.
 
-```js
-import { toResult } from "@coinzilla/utils"
+The former `src/use-cases/place-order.js` wrapper had no production consumer. Its only code consumers were its own unit tests, while this document incorrectly described it as an active bootstrap composition. The unused wrapper and its tests have been removed. The broker-port and adapter boundary remains unchanged.
 
-export function makePlaceOrder({ broker } = {}) {
-  if (broker === null || typeof broker?.placeOrder !== "function") {
-    throw new TypeError("makePlaceOrder requires a broker port with placeOrder()")
-  }
+A timeout or disconnect during a state-changing submission can mean the exchange accepted the operation but its response was lost. Treat the outcome as unknown; reconcile by client order ID, order status, open orders, and available history before retrying. Never blindly resubmit. Strategy policy and submission safety remain owned by the trading engine, not by a thin pass-through use case.
 
-  return async function placeOrder({ order } = {}) {
-    if (order === null || typeof order !== "object" || Array.isArray(order)) {
-      return toResult({
-        error: new TypeError("placeOrder requires an order object"),
-      })
-    }
-
-    return broker.placeOrder({ order })
-  }
-}
-```
-
-The use case is composed by bootstrap and returned as `runtime.placeOrder` when the Binance broker is explicitly enabled. The broker result is preserved. A thrown timeout/disconnect error propagates because a state-changing request may have an unknown exchange outcome; callers must reconcile before retrying.
-
-This is the execution boundary only. The strategy/engine must still construct and approve a valid order request after applying domain rules and safety checks. The CLI does not automatically submit orders.
-
-## Example: bootstrap composition
-
-```js
-import { createBinanceBrokerAdapter } from "../infrastructure/brokers/binance-broker-adapter.js"
-import { makePlaceOrder } from "../use-cases/place-order.js"
-
-export const createHarvesterServices = ({ config, logger }) => {
-  const broker = createBinanceBrokerAdapter({ config, logger })
-  const placeOrder = makePlaceOrder({ broker })
-  return { broker, placeOrder }
-}
-```
-
-Bootstrap always selects Binance, requires `TRADING_MODE` to be exactly `testnet` or `live`, and requires `BINANCE_API_KEY` and `BINANCE_API_SECRET_KEY`. `testnet` selects Binance Spot TESTNET; `live` selects Binance Spot LIVE and permits real order execution. Trading is enabled in either mode; missing or invalid mode fails startup. `.env.development` supplies `TRADING_MODE=testnet`, while production `.env` supplies `TRADING_MODE=live`. `NODE_ENV` does not select the exchange. Host-shared process locks are scoped by provider and trading mode, allowing Testnet and LIVE to coexist while preserving one writer per environment. Bootstrap connects once and exposes an idempotent `stop()` used by the CLI SIGINT/SIGTERM handlers. The `@coinzilla/brokers` workspace dependency is declared in Harvester and the lockfile.
+See `src/use-cases/conservative-trading-engine.js`, `src/bootstrap/start-harvester.js`, and `src/infrastructure/brokers/binance-broker-adapter.js` for the active execution path.
 
 ## Reliability rules
 
@@ -266,3 +225,23 @@ For Conservative, order-type selection, POST-ONLY crossing constraints, and fail
 ## Bitunix provider boundary
 
 Bitunix Spot is not a registered Harvester provider. The partial query operations in `@coinzilla/brokers` do not yet satisfy the complete order, fill, account-lifecycle, private-event/reconciliation, market-constraint and environment-safety contract in [issue #1185](https://github.com/45s/coinzilla/issues/1185). Keep Bitunix outside the provider registry and all execution/market-data routes until that work is complete. Do not add a temporary observer or partial provider facade. Future integration must use the same complete provider-instance, BrokerPort, capability, account-lifecycle and routing contracts as every other provider. Exchange-specific Bitunix market normalization belongs in `@coinzilla/brokers`, not in a Harvester-specific metadata helper.
+
+## User-data callback separation
+
+Harvester supplies both callback channels through the same application-owned BrokerPort:
+
+- `onEvent` receives native exchange events and is the only input to canonical execution accounting and the user-data event queue.
+- `onObservation` receives non-authoritative polling snapshots. It is handled separately and must never be converted into an event, fill, account snapshot, or readiness signal.
+- `onStatus` reports lifecycle and delivery health.
+
+The broker's returned `deliveryMode` and `nativePush` metadata describe the actual delivery semantics. Harvester does not inspect provider source code or branch on provider identity. Bitunix remains excluded from the provider registry while its native user-data, authoritative snapshot, and canonical-fill capabilities remain unsupported.
+
+The Binance infrastructure adapter forwards the complete callback object unchanged. Binance emits native user-data messages through `onEvent`; the optional `onObservation` callback is accepted by the common adapter contract but is not used by the native Binance stream.
+
+After subscription establishment, bootstrap explicitly returns readiness to `AUTHORITATIVE_RECONCILIATION_REQUIRED` (or preserves the execution-accounting failure state). Polling observations do not alter this state; only the existing authoritative snapshot and native event/reconciliation gates can permit trading.
+
+The bootstrap helper keeps the accounting-failure check ahead of the PREFLIGHT open-orders read. The separate observation callback does not participate in that gate and cannot change its state.
+
+The callback options are part of one generic application-port method; delivery semantics are carried by the subscription metadata and callback channel, not by provider-specific method selection.
+
+The startup and established log messages are emitted by small helpers; the readiness state transition remains explicit and unchanged.

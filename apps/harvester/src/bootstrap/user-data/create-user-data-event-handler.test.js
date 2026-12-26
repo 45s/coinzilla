@@ -2,6 +2,7 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import { createUserDataEventHandler } from "./create-user-data-event-handler.js"
 import { createUserDataStatusHandler } from "./create-user-data-status-handler.js"
+import { getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 
 const test = (...args) => nodeTest(`[create-user-data-event-handler.test.js] ${args[0]}`, ...args.slice(1))
 
@@ -15,19 +16,35 @@ const createState = (overrides = {}) => ({
   status: "INITIAL_ACCOUNT_SNAPSHOT_PENDING",
   eventQueue: Promise.resolve(),
   eventSequence: 0,
+  lastProcessedEvent: null,
+  lastProcessedFillEvent: null,
   intakeStopped: false,
   ...overrides,
 })
 
-const createHandler = ({ state = createState(), engine, onUserDataEvent = async () => {}, onSafetyBlockerRaised, logger = {} } = {}) => {
-  const actions = { cancellations: 0,
-resumptions: 0,
-observations: [] }
+const createHandler = ({
+  state = createState(),
+  engine,
+  onUserDataEvent = async () => {},
+  onSafetyBlockerRaised,
+  refreshAccountSnapshot = async () => ({ sourceTime: 1 }),
+  logger = {},
+} = {}) => {
+  const actions = {
+    cancellations: 0,
+    resumptions: 0,
+    observations: [],
+    accountSnapshotRefreshes: 0,
+  }
   const handler = createUserDataEventHandler({
     state,
     getTradingEngine: () => engine,
     isTradingEnabled: () => Boolean(engine),
     isStopped: () => false,
+    refreshAccountSnapshot: async () => {
+      actions.accountSnapshotRefreshes += 1
+      return refreshAccountSnapshot()
+    },
     logger,
     onUserDataEvent: async (input) => {
       actions.observations.push(input)
@@ -45,6 +62,286 @@ observations: [] }
 state,
 actions }
 }
+
+function createExecutionPendingRecoveryState() {
+  const state = createState({
+    recoveryGeneration: 0,
+    recoveryBrokerGeneration: null,
+    recoverySubscriptionId: null,
+    lastAcknowledgedRecoveryGeneration: -1,
+    lastReportedRecoveredGeneration: -1,
+    startupComplete: true,
+  })
+  const statusHandler = createUserDataStatusHandler({
+    state,
+    isStopped: () => false,
+    eventPublisher: { publish: () => ({ ok: true }) },
+    brokerName: "binance",
+    logger: {},
+    tradingEnabled: true,
+    startUserDataRecovery: () => {},
+    cancelOwnedBuysAfterAccountingFailure: async () => {},
+    resumeDeferredStrategyEvaluations: () => {},
+  })
+  statusHandler({
+    type: "recovered",
+    subscriptionId: 42,
+    recoveryGeneration: 7,
+    recoveryRequired: true,
+    reconciliationRequired: true,
+  })
+  statusHandler({
+    type: "executionPending",
+    subscriptionId: 42,
+    recoveryGeneration: 7,
+    recoveryRequired: false,
+    reconciliationRequired: false,
+    executionPending: true,
+  })
+  return state
+}
+
+function makeUnownedExecutionEngine() {
+  return {
+    processUserDataEvent: async () => ({
+      ok: false,
+      failure: {
+        category: "OWNERSHIP_INTEGRITY",
+        stage: "FILL_ORDER_IDENTITY",
+        retryable: false,
+      },
+      errors: [new Error("unowned execution")],
+    }),
+    getOrders: () => [],
+  }
+}
+
+function makeUnownedExecutionEvent() {
+  return {
+    eventType: "executionReport",
+    executionType: "TRADE",
+    executedOrder: {
+      brokerOrderId: "external-order",
+      clientOrderId: "manual-order",
+      side: "BUY",
+    },
+  }
+}
+
+
+test("ignores user-data events after event intake has stopped", () => {
+  const { handler, state, actions } = createHandler({
+    state: createState({ intakeStopped: true }),
+    engine: makeUnownedExecutionEngine(),
+  })
+
+  const result = handler({
+    event: makeUnownedExecutionEvent(),
+  })
+
+  assert.equal(result, undefined)
+  assert.equal(state.eventSequence, 0)
+  assert.deepEqual(actions.observations, [])
+  assert.equal(actions.cancellations, 0)
+})
+
+test("marks accounting failed and cancels owned BUYs when the user-data queue rejects", async () => {
+  const logged = []
+  const state = createState({
+    eventQueue: Promise.reject(new Error("user-data queue failure")),
+  })
+  const { handler, actions } = createHandler({
+    state,
+    logger: {
+      error: (record) => logged.push(record),
+    },
+  })
+
+  handler({
+    event: makeUnownedExecutionEvent(),
+  })
+  await state.eventQueue
+
+  assert.equal(state.accountingFailed, true)
+  assert.equal(state.ready, false)
+  assert.equal(state.status, "EVENT_QUEUE_FAILED")
+  assert.equal(actions.cancellations, 1)
+  assert.equal(logged[0].message, "user-data event queue failed")
+})
+
+test("refreshes authoritative account custody before fill-triggered strategy reevaluation", async () => {
+  const calls = []
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: { reevaluate: true },
+    }),
+    evaluateLatest: async ({ symbol }) => {
+      calls.push(["evaluate", symbol])
+      return { ok: true }
+    },
+    getOrders: () => [],
+  }
+  const { handler, state, actions } = createHandler({
+    engine,
+    refreshAccountSnapshot: async () => {
+      calls.push(["refresh"])
+      return { sourceTime: 2 }
+    },
+  })
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "ARBUSDT" },
+        brokerOrderId: "buy-1",
+        clientOrderId: "client-buy-1",
+        side: "BUY",
+      },
+      fill: { id: "fill-1" },
+    },
+  })
+  await state.eventQueue
+
+  assert.deepEqual(calls, [["refresh"], ["evaluate", "ARBUSDT"]],
+    "The account snapshot must reflect the confirmed fill before the strategy evaluates new SELL coverage.")
+  assert.equal(actions.accountSnapshotRefreshes, 1)
+  assert.equal(state.ready, true)
+  assert.equal(state.requiresReconciliation, false)
+})
+
+test("does not refresh account custody twice when the engine already refreshed after the BUY fill", async () => {
+  const calls = [];
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: {
+        reevaluate: true,
+        accountSnapshotRefreshed: true,
+      },
+    }),
+    evaluateLatest: async ({ symbol }) => {
+      calls.push(["evaluate", symbol]);
+      return { ok: true };
+    },
+    getOrders: () => [],
+  };
+  const { handler, state, actions } = createHandler({
+    engine,
+    refreshAccountSnapshot: async () => {
+      calls.push(["refresh"]);
+      return { sourceTime: 3 };
+    },
+  });
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "DOGEUSDT" },
+        brokerOrderId: "buy-already-refreshed",
+        clientOrderId: "client-buy-already-refreshed",
+        side: "BUY",
+      },
+      fill: { id: "fill-already-refreshed" },
+    },
+  });
+  await state.eventQueue;
+
+  assert.deepEqual(calls, [["evaluate", "DOGEUSDT"]]);
+  assert.equal(actions.accountSnapshotRefreshes, 0);
+  assert.equal(state.ready, true);
+  assert.equal(state.requiresReconciliation, false);
+});
+
+test("fails closed without reevaluation when the post-fill account snapshot cannot be refreshed", async () => {
+  let evaluations = 0
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: { reevaluate: true },
+    }),
+    evaluateLatest: async () => {
+      evaluations += 1
+      return { ok: true }
+    },
+    getOrders: () => [],
+  }
+  const { handler, state } = createHandler({
+    engine,
+    refreshAccountSnapshot: async () => {
+      throw new Error("account snapshot unavailable")
+    },
+  })
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "ARBUSDT" },
+        brokerOrderId: "buy-2",
+        clientOrderId: "client-buy-2",
+        side: "BUY",
+      },
+      fill: { id: "fill-2" },
+    },
+  })
+  await state.eventQueue
+
+  assert.equal(evaluations, 0,
+    "No SELL decision may run against stale account custody.")
+  assert.equal(state.ready, false)
+  assert.equal(state.requiresReconciliation, true)
+  assert.equal(state.status, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
+  assert.equal(state.retryableRecoveryFailure.stage, "POST_FILL_ACCOUNT_SNAPSHOT_REFRESH")
+  assert.equal(state.retryableRecoveryFailure.retryable, true)
+})
+
+test("keeps existing BUY orders untouched and requires reconciliation when post-fill SELL evaluation fails", async () => {
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: { reevaluate: true },
+    }),
+    evaluateLatest: async () => ({
+      ok: false,
+      failure: {
+        category: "ORDER_TRANSITION",
+        stage: "RS_RECOVERY_SELL_RECALCULATION",
+        retryable: true,
+      },
+      errors: [new Error("SELL recalculation unavailable")],
+    }),
+    getOrders: () => [],
+  }
+  const { handler, state, actions } = createHandler({ engine })
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "ARBUSDT" },
+        brokerOrderId: "buy-3",
+        clientOrderId: "client-buy-3",
+        side: "BUY",
+      },
+      fill: { id: "fill-3" },
+    },
+  })
+  await state.eventQueue
+
+  assert.equal(state.ready, false)
+  assert.equal(state.requiresReconciliation, true)
+  assert.equal(state.status, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
+  assert.equal(state.retryableRecoveryFailure.stage, "RS_RECOVERY_SELL_RECALCULATION")
+  assert.equal(actions.cancellations, 0,
+    "A retryable SELL evaluation failure must not cancel the still-open BUY.")
+})
 
 test("serializes a valid order event, notifies the observer, and restores readiness", async () => {
   const engine = {
@@ -68,6 +365,18 @@ side: "BUY" },
   await state.eventQueue
 
   assert.equal(state.eventSequence, 1, "Every accepted object event must advance the sequence.")
+  assert.deepEqual(state.lastProcessedEvent, {
+    eventSequence: 1,
+    eventType: "executionReport",
+    executionType: "NEW",
+    fillId: null,
+    ok: true,
+    applied: false,
+    duplicate: false,
+    stagedForTerminalReconciliation: false,
+    waitingForTerminalState: false,
+    terminalFillHistoryReconciled: false,
+  }, "The completed event must retain the canonical accounting result.")
   assert.equal(actions.observations.length, 1, "The normalized event must be delivered to the observer after engine processing.")
   assert.equal(state.ready, true, "A successful event with a valid initial snapshot must restore user-data readiness.")
   assert.equal(state.status, "READY", "The successful event must publish the READY application state.")
@@ -219,40 +528,7 @@ test("contains observer failures without rolling back a valid event", async () =
  
 
 test("keeps a queued owned BUY fill in recovery mode across executionPending with false broker flags", async () => {
-  const state = createState({
-    recoveryGeneration: 0,
-    recoveryBrokerGeneration: null,
-    recoverySubscriptionId: null,
-    lastAcknowledgedRecoveryGeneration: -1,
-    lastReportedRecoveredGeneration: -1,
-    startupComplete: true,
-  })
-  const statusHandler = createUserDataStatusHandler({
-    state,
-    isStopped: () => false,
-    eventPublisher: { publish: () => ({ ok: true }) },
-    brokerName: "binance",
-    logger: {},
-    tradingEnabled: true,
-    startUserDataRecovery: () => {},
-    cancelOwnedBuysAfterAccountingFailure: async () => {},
-    resumeDeferredStrategyEvaluations: () => {},
-  })
-  statusHandler({
-    type: "recovered",
-    subscriptionId: 42,
-    recoveryGeneration: 7,
-    recoveryRequired: true,
-    reconciliationRequired: true,
-  })
-  statusHandler({
-    type: "executionPending",
-    subscriptionId: 42,
-    recoveryGeneration: 7,
-    recoveryRequired: false,
-    reconciliationRequired: false,
-    executionPending: true,
-  })
+  const state = createExecutionPendingRecoveryState()
 
   let receivedRecoveryMode
   let exchangeMutationCount = 0
@@ -339,8 +615,10 @@ retryable: false },
     engine,
     onSafetyBlockerRaised: async (blocker) => {
       blockers.push(blocker)
-      return { ok: true,
-data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
   })
   handler({
@@ -364,6 +642,118 @@ data: { durable: true } }
   assert.equal(blockers[0].symbol, "BTCUSDT")
   assert.equal(blockers[0].reason, "FILL_ORDER_IDENTITY")
   assert.equal(blockers[0].evidence.executionType, "TRADE", "The evidence must distinguish a trade from a passive order update.")
+})
+
+
+test("persists an account-scoped blocker for an unowned execution without a market symbol", async () => {
+  const blockers = []
+  const { handler, state, actions } = createHandler({
+    engine: makeUnownedExecutionEngine(),
+    onSafetyBlockerRaised: async (blocker) => {
+      blockers.push(blocker)
+      return { ok: true,
+data: { durable: true } }
+    },
+  })
+
+  handler({ event: makeUnownedExecutionEvent() })
+  await state.eventQueue
+
+  assert.equal(state.accountingFailed, true, "An unowned execution without a market identity must close account readiness.")
+  assert.equal(actions.cancellations, 1, "The existing owned-BUY safety halt must still run.")
+  assert.equal(blockers.length, 1, "The account-scoped execution failure must append exactly one sticky blocker.")
+  assert.equal(blockers[0].scope, "ACCOUNT", "A blocker without a trustworthy market identity must be account-scoped.")
+  assert.equal(blockers[0].symbol, null, "An account-scoped blocker must not invent a market symbol.")
+  assert.equal(blockers[0].reason, "FILL_ORDER_IDENTITY", "The durable blocker must retain the originating failure stage.")
+  assert.equal(blockers[0].evidence.symbol, null, "The durable evidence must preserve the missing market identity.")
+  assert.equal(blockers[0].evidence.brokerOrderId, "external-order", "The durable evidence must retain the observed exchange order identity.")
+  assert.equal(getHarvesterAccountSafetyBlocker({ userDataState: state })?.scope, "ACCOUNT", "The live submission gate must see the account blocker while the user-data state is unsafe.")
+})
+
+
+test("persists an account-scoped blocker for terminal accounting failure without a market symbol", async () => {
+  const blockers = []
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: false,
+      failure: {
+        category: "ACCOUNTING_INTEGRITY",
+        stage: "FILL_ACCOUNTING",
+        retryable: false,
+      },
+      errors: [new Error("terminal accounting failure")],
+    }),
+    getOrders: () => [],
+  }
+  const { handler, state } = createHandler({
+    engine,
+    onSafetyBlockerRaised: async (blocker) => {
+      blockers.push(blocker)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+  })
+
+  handler({ event: makeUnownedExecutionEvent() })
+  await state.eventQueue
+
+  assert.equal(blockers.length, 1, "A terminal accounting failure must append one sticky blocker.")
+  assert.equal(blockers[0].scope, "ACCOUNT", "A terminal accounting failure without market identity must be account-scoped.")
+  assert.equal(blockers[0].symbol, null, "The account blocker must not invent a market symbol.")
+  assert.equal(blockers[0].reason, "FILL_ACCOUNTING", "The durable blocker must preserve the terminal accounting failure stage.")
+  assert.equal(getHarvesterAccountSafetyBlocker({ userDataState: state })?.scope, "ACCOUNT", "The live gate must observe the terminal accounting blocker.")
+})
+
+test("keeps the account gate closed while account blocker persistence is pending and after it fails", async () => {
+  let resolvePersistence
+  let signalPersistenceStarted
+  const persistenceStarted = new Promise((resolve) => { signalPersistenceStarted = resolve })
+  const persistence = new Promise((resolve) => { resolvePersistence = resolve })
+  const logs = []
+  const { handler, state, actions } = createHandler({
+    engine: makeUnownedExecutionEngine(),
+    logger: { error: (entry) => { logs.push(entry) } },
+    onSafetyBlockerRaised: async () => {
+      signalPersistenceStarted()
+      return persistence
+    },
+  })
+
+  handler({ event: makeUnownedExecutionEvent() })
+  await persistenceStarted
+
+  assert.equal(state.accountingFailed, true, "The in-memory account blocker must latch before durable persistence settles.")
+  assert.equal(getHarvesterAccountSafetyBlocker({ userDataState: state })?.scope, "ACCOUNT", "The final admission gate must remain account-blocked while the append is pending.")
+
+  resolvePersistence({
+    ok: false,
+    data: { durable: false },
+    errors: [new Error("journal unavailable")],
+  })
+  await state.eventQueue
+
+  assert.equal(getHarvesterAccountSafetyBlocker({ userDataState: state })?.scope, "ACCOUNT", "A failed durable append must not reopen account admission.")
+  assert.equal(actions.cancellations, 1, "Owned BUY cancellation must still run after the append failure.")
+  assert.equal(logs.some(({ message }) => message === "terminal user-data safety blocker could not be durably committed"), true, "A non-durable blocker append must be logged explicitly.")
+})
+
+test("keeps the account gate closed when account blocker persistence throws", async () => {
+  const logs = []
+  const persistenceError = new Error("journal unavailable")
+  const { handler, state, actions } = createHandler({
+    engine: makeUnownedExecutionEngine(),
+    logger: { error: (entry) => { logs.push(entry) } },
+    onSafetyBlockerRaised: async () => { throw persistenceError },
+  })
+
+  handler({ event: makeUnownedExecutionEvent() })
+  await state.eventQueue
+
+  assert.equal(getHarvesterAccountSafetyBlocker({ userDataState: state })?.scope, "ACCOUNT", "A thrown durable append must not reopen account admission.")
+  assert.equal(actions.cancellations, 1, "Owned BUY cancellation must still run after the append throws.")
+  assert.equal(logs.some(({ message, error }) => message === "terminal user-data safety blocker append failed" && error === persistenceError), true, "A thrown blocker append must be logged with its original error.")
 })
 
 test("does not raise an account-wide sticky blocker for an unowned NEW order report", async () => {
@@ -402,8 +792,13 @@ side: "BUY" },
 test("does not duplicate raw trade receipt and generic processed logs at the user-data boundary", async () => {
   const logs = []
   const engine = {
-    processUserDataEvent: async () => ({ ok: true,
-data: { reevaluate: false } }),
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: {
+        reevaluate: false,
+        applied: true,
+      },
+    }),
     getOrders: () => [],
   }
   const { handler, state } = createHandler({
@@ -432,6 +827,9 @@ data: { reevaluate: false } }),
   })
   await state.eventQueue
 
+  assert.equal(state.lastProcessedEvent?.fillId, "fill-1", "The canonical event receipt must retain the exact fill identity.")
+  assert.equal(state.lastProcessedEvent?.applied, true, "The canonical event receipt must retain the accounting application result.")
+  assert.equal(state.lastProcessedFillEvent?.fillId, "fill-1", "The fill receipt must survive subsequent non-fill order updates.")
   assert.deepEqual(
     logs,
     [],

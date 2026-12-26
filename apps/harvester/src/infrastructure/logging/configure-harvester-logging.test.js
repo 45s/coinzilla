@@ -4,10 +4,38 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { PassThrough } from "node:stream"
-import { configureHarvesterLogging, createHarvesterConsoleTransport } from "./configure-harvester-logging.js"
+import { configureHarvesterLogging as configureHarvesterLoggingUseCase, createHarvesterConsoleTransport as createHarvesterConsoleTransportUseCase } from "./configure-harvester-logging.js"
+import { strategyLogMarkers } from "../../bootstrap/strategy-metadata.js"
+
+const configureHarvesterLogging = (options = {}) => configureHarvesterLoggingUseCase({
+  ...options,
+  strategyLogMarkers,
+})
+const createHarvesterConsoleTransport = (options = {}) => createHarvesterConsoleTransportUseCase({
+  ...options,
+  strategyLogMarkers,
+})
 import { createHarvesterLogSessionPaths } from "./create-harvester-log-session-paths.js"
+import { HARVESTER_ERROR_CATALOG } from "./harvester-error-catalog.js"
 
 const ANSI_ESCAPE = String.fromCharCode(27)
+
+async function assertCompletedSessionEvidence({ sessionDebugPath } = {}) {
+  const sessionDirectory = path.dirname(sessionDebugPath)
+  const identity = JSON.parse(await readFile(path.join(sessionDirectory, "process-identity.json"), "utf8"))
+  const loggerCompletion = JSON.parse(await readFile(path.join(sessionDirectory, "log-streams-completed.json"), "utf8"))
+  assert.equal(identity.runtimeSessionId, "session-one", "Direct starts must persist their immutable process identity.")
+  assert.equal(loggerCompletion.runtimeSessionId, "session-one", "Logger flush metadata must retain the same runtime identity.")
+  assert.deepEqual(loggerCompletion.streams, {
+    harvesterLog: true,
+    traceLog: true,
+  }, "Both structured streams must be confirmed flushed.")
+  const completion = JSON.parse(await readFile(path.join(sessionDirectory, "process-completed.json"), "utf8"))
+  assert.equal(completion.runtimeSessionId, "session-one", "Completion metadata must retain the immutable process identity.")
+  assert.equal(completion.logStreamsComplete, true, "Completion is written only after both DEBUG and TRACE transports flush successfully.")
+  assert.equal(completion.processId, process.pid, "The completion record must identify the owning process.")
+  assert.ok(Date.parse(completion.endedAt) >= Date.parse(completion.startedAt), "The completion record must retain its lifecycle end time.")
+}
 
 function createLogger() {
   const transports = new Map()
@@ -32,6 +60,41 @@ function createLogger() {
 level })) }
     },
   }
+}
+
+function assertCataloguedConsoleEntry({ lines, entry } = {}) {
+  const lineIndex = lines.findIndex((candidate) => candidate.includes(entry.errorCode))
+  const line = lines[lineIndex]
+  assert.ok(line, `Console output must retain catalog identifier ${entry.errorCode}.`)
+  assert.ok(line.length <= 200, `Console output for ${entry.errorCode} must fit the configured line budget.`)
+  assert.ok(line.includes(`${entry.severity} [${entry.errorCode}]`), `Console output for ${entry.errorCode} must use catalog severity.`)
+  assert.ok(line.includes(entry.failureStage), `Console output for ${entry.errorCode} must identify its failure stage.`)
+  assert.ok(line.includes(entry.operatorAction), `Console output for ${entry.errorCode} must preserve operator remediation.`)
+  const firstCause = line.match(/cause=(.*?) \| action=/)?.[1]
+  assert.ok(firstCause, `Console output for ${entry.errorCode} must preserve its concrete cause.`)
+  const continuationLines = []
+  for (let index = lineIndex + 1; index < lines.length && lines[index].includes("cause+"); index += 1) {
+    continuationLines.push(lines[index])
+  }
+  for (const continuationLine of continuationLines) {
+    assert.ok(continuationLine.length <= 200, "Every cause continuation must respect the console line budget.")
+  }
+  const continuationCause = continuationLines
+    .map((continuationLine) => continuationLine.slice(continuationLine.indexOf("cause+") + 6))
+    .join("")
+  const initialCause = firstCause.endsWith("...") ? firstCause.slice(0, -3) : firstCause
+  let expectedCause = `concrete cause for ${entry.errorCode}`
+  if (entry.errorCode === "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED") {
+    expectedCause = `ERR_SQLITE_ERROR: concrete cause for ${entry.errorCode}`
+  }
+  if (entry.errorCode === "HARVESTER_STARTUP_FAILED") {
+    expectedCause = `ERR_PROVIDER_HANDSHAKE: concrete cause for ${entry.errorCode}`
+  }
+  assert.equal(
+    `${initialCause}${continuationCause}`,
+    expectedCause,
+    `Console output for ${entry.errorCode} must preserve the complete concrete cause.`,
+  )
 }
 
 test("configures independent DEBUG and TRACE JSONL files and INFO console threshold", async () => {
@@ -69,6 +132,7 @@ level: "trace" })
     assert.equal(JSON.parse((await readFile(sessionTracePath, "utf8")).trim()).level, "trace", "each run must receive a matching timestamped TRACE session file")
 
     await logging.close()
+    await assertCompletedSessionEvidence({ sessionDebugPath })
     assert.deepEqual(
       (await readdir(directory)).sort(),
       ["cumulative", "sessions"],
@@ -150,12 +214,12 @@ test("renders Portfolio Stats as a concise readable summary instead of JSON", ()
   const line = written.trim()
   assert.match(
     line,
-    /^12:00:00 🪙 CG PORTFOLIO/,
+    /^12:00:00 🟡 \[CG\] PORTFOLIO/,
     "Console timestamps must use the same compact 24-hour local-time format as order lifecycle records.",
   )
   assert.match(
     line,
-    /🪙 CG PORTFOLIO DOGEUSDT: amount: 3\.4 \| earned: 3\.4 \| spent: 0 \| net: 0\.020$/,
+    /🟡 \[CG\] PORTFOLIO DOGEUSDT: amount: 3\.4 \| earned: 3\.4 \| spent: 0 \| net: 0\.020$/,
     "The operator console must show total coins, retained coins earned from completed cycles, current-cycle spent value, and cumulative net quote cash flow.",
   )
   assert.doesNotMatch(
@@ -280,8 +344,10 @@ test("retains the machine-readable Journal error code in compact console output"
     },
   })
 
-  assert.match(written, /"errorCode":"JOURNAL_DIRECTORY_LOCKED"/)
-  assert.doesNotMatch(written, /diagnosticId/)
+  assert.ok(written.includes("WARN [JOURNAL_DIRECTORY_LOCKED]"))
+  assert.ok(written.includes("stage=JOURNAL_WRITER_ACQUISITION"))
+  assert.ok(written.includes("action=Verify no active writer before removing only the stale lock."))
+  assert.ok(written.trim().split("\n").every((line) => line.length <= 200), "Every continuation line must remain bounded.")
   output.destroy()
 })
 
@@ -555,73 +621,83 @@ force: true });
   }
 });
 
+async function writeHarvesterLogSession({ directory, processIdentity, index }) {
+  const logger = createLogger()
+  const logging = await configureHarvesterLogging({
+    logger,
+    directory,
+    processIdentity,
+  })
+  const debugEntry = {
+    timestamp: processIdentity.startedAt,
+    level: "debug",
+    method: "debug",
+    data: { message: `session diagnostic ${index + 1}` },
+  }
+  await logger.transports.get("harvester-debug-file").write(debugEntry)
+  await logger.transports.get("harvester-trace-file").write({
+    ...debugEntry,
+    level: "trace",
+    method: "trace",
+  })
+  await logging.close()
+  assert.deepEqual([...logger.transports.keys()], ["console"])
+}
+
+async function assertHarvesterLogSessionHistory({ directory, sessionIdentities }) {
+  const debugPath = path.join(directory, "cumulative", "harvester.log")
+  const tracePath = path.join(directory, "cumulative", "trace.log")
+  const readEntries = async (filePath) => (await readFile(filePath, "utf8"))
+    .trim().split("\n").map((line) => JSON.parse(line))
+  const debugEntries = await readEntries(debugPath)
+  const traceEntries = await readEntries(tracePath)
+  const expectedMessages = ["session diagnostic 1", "session diagnostic 2"]
+  assert.deepEqual(debugEntries.map(({ data }) => data.message), expectedMessages)
+  assert.deepEqual(traceEntries.map(({ data }) => data.message), expectedMessages)
+
+  for (const processIdentity of sessionIdentities) {
+    const sessionPaths = createHarvesterLogSessionPaths({
+      directory,
+      ...processIdentity,
+    })
+    const debugLines = (await readFile(sessionPaths.debug, "utf8")).trim().split("\n")
+    const traceLines = (await readFile(sessionPaths.trace, "utf8")).trim().split("\n")
+    assert.equal(debugLines.length, 1)
+    assert.equal(traceLines.length, 1)
+  }
+}
+
 test("appends cumulative files while isolating and flushing consecutive process sessions", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-log-restarts-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-log-restarts-"))
   const sessionIdentities = [
-    { startedAt: "2026-11-09T12:00:00.000Z",
-runtimeSessionId: "first-run" },
-    { startedAt: "2026-11-09T12:01:00.000Z",
-runtimeSessionId: "second-run" },
-  ];
+    {
+      startedAt: "2026-11-09T12:00:00.000Z",
+      runtimeSessionId: "first-run",
+    },
+    {
+      startedAt: "2026-11-09T12:01:00.000Z",
+      runtimeSessionId: "second-run",
+    },
+  ]
   try {
     for (const [index, processIdentity] of sessionIdentities.entries()) {
-      const logger = createLogger();
-      const logging = await configureHarvesterLogging({
-        logger,
+      await writeHarvesterLogSession({
         directory,
         processIdentity,
-      });
-      const debugEntry = {
-        timestamp: processIdentity.startedAt,
-        level: "debug",
-        method: "debug",
-        data: { message: `session diagnostic ${  index + 1}` },
-      };
-      const traceEntry = { ...debugEntry,
-level: "trace",
-method: "trace" };
-      await logger.transports.get("harvester-debug-file").write(debugEntry);
-      await logger.transports.get("harvester-trace-file").write(traceEntry);
-      await logging.close();
-      assert.deepEqual(
-        [...logger.transports.keys()],
-        ["console"],
-        "graceful logging shutdown must unregister both structured file transports and retain the console transport",
-      );
+        index,
+      })
     }
-
-    const cumulativeDebugEntries = (await readFile(path.join(directory, "cumulative", "harvester.log"), "utf8"))
-      .trim().split("\n").map((line) => JSON.parse(line));
-    const cumulativeTraceEntries = (await readFile(path.join(directory, "cumulative", "trace.log"), "utf8"))
-      .trim().split("\n").map((line) => JSON.parse(line));
-    assert.deepEqual(
-      cumulativeDebugEntries.map(({ data }) => data.message),
-      ["session diagnostic 1", "session diagnostic 2"],
-      "cumulative DEBUG history must append in order across process restarts",
-    );
-    assert.deepEqual(
-      cumulativeTraceEntries.map(({ data }) => data.message),
-      ["session diagnostic 1", "session diagnostic 2"],
-      "cumulative TRACE history must append in order across process restarts",
-    );
-
-    for (const processIdentity of sessionIdentities) {
-      const paths = createHarvesterLogSessionPaths({
-        directory,
-        startedAt: processIdentity.startedAt,
-        runtimeSessionId: processIdentity.runtimeSessionId,
-      });
-      const debugEntries = (await readFile(paths.debug, "utf8")).trim().split("\n");
-      const traceEntries = (await readFile(paths.trace, "utf8")).trim().split("\n");
-      assert.equal(debugEntries.length, 1, "each DEBUG session file must contain only its own process entries");
-      assert.equal(traceEntries.length, 1, "each TRACE session file must contain only its own process entries");
-    }
+    await assertHarvesterLogSessionHistory({
+      directory,
+      sessionIdentities,
+    })
   } finally {
-    await rm(directory, { recursive: true,
-force: true });
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
-});
-
+})
 
 test("closes the already-open DEBUG streams when TRACE session creation fails", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-logs-partial-"));
@@ -690,21 +766,11 @@ test("retains the market symbol and source filter types in compact fatal console
   assert.match(written, /HARVESTER_MARKET_UNVALIDATED_EXCHANGE_CONSTRAINTS/, "The compact fatal console line must preserve the stable machine-readable failure code.")
   assert.match(written, /LINKFDUSD/, "The compact fatal console line must identify the blocked market.")
   assert.match(written, /PERCENT_PRICE_BY_SIDE/, "The compact fatal console line must retain the leading source filter that caused the block.")
-  assert.ok(written.trim().length <= 200, "The compact fatal console line must remain within its documented output bound.")
+  assert.ok(written.trim().split("\n").every((line) => line.length <= 200), "Every compact fatal console line must remain within its documented output bound.")
   output.destroy()
 })
 
-test("keeps strategy-owned order facts on compact single-space lifecycle lines", () => {
-  const output = new PassThrough()
-  let written = ""
-  output.on("data", (chunk) => {
-    written += chunk.toString()
-  })
-  const transport = createHarvesterConsoleTransport({
-    output,
-    color: false,
-  })
-
+function writeStrategyOrderLifecycleFacts(transport) {
   transport.write({
     timestamp: "2026-11-15T19:14:52",
     level: "info",
@@ -740,32 +806,33 @@ test("keeps strategy-owned order facts on compact single-space lifecycle lines",
       detail: "Executed: 20 | Cancelled: 29.90",
     },
   })
+}
 
+function assertStrategyOrderLifecycleLines(written) {
   const lines = written.trimEnd().split("\n")
-  assert.equal(
-    lines.length,
-    2,
-    "A cancellation result and its exact executed/cancelled quantities must share one terminal line.",
-  )
-  assert.ok(
-    lines.every((line) => line.length < 130),
-    "Order lifecycle records must stay compact rather than reserving large fixed-width terminal columns.",
-  )
+  assert.equal(lines.length, 2)
+  assert.ok(lines.every((line) => line.length < 130))
   assert.equal(
     lines[0],
-    "19:14:52 🪙 CG SUBMITTED #pending ZROUSDT SELL 4.98 @ 1.393 h-325e71ba16494aeb875e6e-3",
-    "A pending submission must use single-space columns and append its raw client order ID on the same line without a verbose label.",
+    "19:14:52 🟡 [CG] SUBMITTED #pending ZROUSDT SELL 4.98 @ 1.393 h-325e71ba16494aeb875e6e-3",
   )
-  assert.doesNotMatch(
-    lines[0],
-    /\\| Client:|Client order ID:/,
-    "The pending client ID must be printed without a space-consuming explanatory label.",
-  )
+  assert.doesNotMatch(lines[0], /\| Client:|Client order ID:/)
   assert.equal(
     lines[1],
-    "19:14:53 🔴 RS CANCELLED #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Cancelled: 29.90",
-    "The cancellation line must use compact single-space columns and retain its exact cancellation outcome without a second detail line.",
+    "19:14:53 🟣 [LPR] CANCELLED #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Cancelled: 29.90",
   )
+}
+
+test("keeps strategy-owned order facts on compact single-space lifecycle lines", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => { written += chunk.toString() })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+  writeStrategyOrderLifecycleFacts(transport)
+  assertStrategyOrderLifecycleLines(written)
   output.destroy()
 })
 
@@ -799,17 +866,22 @@ test("prints strategy markers with one separator and omits the decorative SYS ma
 
   assert.match(
     written,
-    /🪙 CG Market price evaluated/,
+    /🟡 \[CG\] Market price evaluated/,
     "Strategy-owned records must show the icon and strategy label separated by exactly one space.",
   )
   assert.match(
     written,
-    /Binance market-data stream connected; active market subscriptions: 4\. Conservative TESTNET trading is enabled/,
-    "The console must name the Binance market-data stream and the active subscription count explicitly.",
+    /Binance market-data stream connected; subscriptions: 4\./,
+    "The connected market-data summary must report the compact subscription count without stale readiness details.",
   )
   assert.doesNotMatch(
     written,
-    /⚪ SYS|🪙CG|🔴RS/,
+    /active market subscriptions|Conservative TESTNET trading is enabled|user-data readiness/,
+    "The compact connection summary must omit redundant market and trading-readiness prose.",
+  )
+  assert.doesNotMatch(
+    written,
+    /⚪ SYS|🪙CG|🟣LPR/,
     "The console must not print the decorative SYS marker or concatenate strategy icons and labels.",
   )
   output.destroy()
@@ -840,8 +912,8 @@ test("does not suppress identical messages from different strategies", () => {
     })
   }
   assert.equal((written.match(/Strategy transition evaluated/g) ?? []).length, 2)
-  assert.match(written, /🪙 CG Strategy transition evaluated/)
-  assert.match(written, /🔴 RS Strategy transition evaluated/)
+  assert.match(written, /🟡 \[CG\] Strategy transition evaluated/)
+  assert.match(written, /🟣 \[LPR\] Strategy transition evaluated/)
   output.destroy()
 })
 
@@ -906,8 +978,319 @@ test("renders recovery SELL cancellation requests in the requested compact conso
 
   assert.equal(
     written.trim(),
-    "04:30:15 🪙 CG recovery SELL cancellation requested: DOGEUSDT, reason BUY_FILLED_RECALCULATE_RECOVERY_SELL",
+    '04:30:15 🟡 [CG] recovery SELL cancellation requested: DOGEUSDT {"reasonCode":"BUY_FILLED_RECALCULATE_RECOVERY_SELL","REASON":"BUY filled; recalculate recovery SELL."}',
     "the recovery SELL cancellation console line must match the requested concise operator format",
   )
   output.destroy()
 })
+
+test("compacts rejected lifecycle lines and retains the rejection reason", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => { written += chunk.toString() })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+  transport.write({
+    timestamp: "2026-11-26T21:45:17",
+    level: "info",
+    method: "info",
+    data: {
+      message: "Order lifecycle",
+      orderLifecycle: true,
+      strategyId: "CG_coinGrabber",
+      lifecycleStatus: "REJECTED",
+      brokerOrderId: "3215105",
+      symbol: "LINKUSDT",
+      side: "BUY",
+      quantity: "2",
+      price: "9.244",
+      detail: "Insufficient quote balance",
+    },
+  })
+  assert.match(
+    written,
+    /🟡 \[CG\] REJECTED LINKUSDT BUY 2 @ 9\.244 \| Insufficient quote balance/,
+    "A rejection summary must retain the strategy, market, exact order facts, and actionable rejection reason.",
+  )
+  assert.doesNotMatch(
+    written,
+    /#3215105/,
+    "A compact rejection line must omit the broker order ID to prioritize the rejection context.",
+  )
+  output.destroy()
+})
+
+test("abbreviates Operational State Store wording in the terminal", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => { written += chunk.toString() })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+  transport.write({
+    timestamp: "2026-11-26T21:45:18",
+    level: "info",
+    method: "info",
+    data: {
+      message: "Operational State Store verified",
+    },
+  })
+  assert.match(
+    written,
+    /OSS verified/,
+    "Operator-facing console summaries must abbreviate the long Operational State Store name.",
+  )
+  assert.doesNotMatch(
+    written,
+    /Operational State Store/,
+    "The full store name must not consume terminal space in operator-facing summaries.",
+  )
+  output.destroy()
+})
+
+
+test("prints catalog code, exact stage, cause and remediation without cutting off the action", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => {
+    written += chunk.toString()
+  })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+
+  transport.write({
+    timestamp: "2026-11-28T06:00:00.000Z",
+    level: "error",
+    method: "error",
+    data: {
+      message: "Relational trading history is unavailable; legacy order history remains active",
+      errorCode: "ERR_SQLITE_ERROR",
+      harvesterErrorCode: "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED",
+      errorStage: "RELATIONAL_MIGRATION_V5",
+      errorMessage: "SQLITE_ERROR: no such column: broker_order_id",
+    },
+  })
+
+  const [line, ...continuationLines] = written.trim().split("\n")
+  const lines = [line, ...continuationLines]
+  assert.ok(lines.every((candidate) => candidate.length <= 200), "Every operator diagnostic line must respect the terminal line budget.")
+  assert.match(line, /HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED/)
+  assert.match(line, /RELATIONAL_MIGRATION_V5/)
+  assert.match(line, /SQLITE_ERROR: no such column/)
+  assert.match(line, /do not reset DB/)
+  assert.ok(lines.length > 1, "A long concrete migration cause must be preserved on continuation lines.")
+  output.destroy()
+})
+
+
+test("renders every catalogued startup and degraded failure in bounded console output", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => {
+    written += chunk.toString()
+  })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+  for (const entry of Object.values(HARVESTER_ERROR_CATALOG)) {
+    const isPersistenceFailure = entry.errorCode === "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED"
+    transport.write({
+      timestamp: "2026-11-28T06:00:00.000Z",
+      level: "error",
+      method: "error",
+      data: {
+        message: entry.errorCode === "HARVESTER_STARTUP_FAILED"
+          ? "startup failed."
+          : "catalogued failure",
+        errorCode: isPersistenceFailure ? "ERR_SQLITE_ERROR" : entry.errorCode,
+        harvesterErrorCode: isPersistenceFailure ? entry.errorCode : undefined,
+        causeCode: entry.errorCode === "HARVESTER_STARTUP_FAILED" ? "ERR_PROVIDER_HANDSHAKE" : undefined,
+        errorStage: entry.failureStage,
+        errorMessage: `concrete cause for ${entry.errorCode}`,
+      },
+    })
+  }
+  const lines = written.trim().split("\n")
+  for (const entry of Object.values(HARVESTER_ERROR_CATALOG)) {
+    assertCataloguedConsoleEntry({
+      lines,
+      entry,
+    })
+  }
+  output.destroy()
+})
+
+
+test("continues long catalogued causes without exceeding the per-line console budget", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => {
+    written += chunk.toString()
+  })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+  const cause = `SQLite migration failed: ${Array(20).fill("native constraint detail").join(" ")}`
+  transport.write({
+    timestamp: "2026-11-28T06:00:00.000Z",
+    level: "error",
+    method: "error",
+    data: {
+      message: "startup failed.",
+      errorCode: "HARVESTER_STARTUP_FAILED",
+      errorStage: "RELATIONAL_MIGRATION_V5",
+      errorMessage: cause,
+    },
+  })
+
+  const lines = written.trim().split("\n")
+  assert.ok(lines.length > 1, "A cause longer than the first-line budget must use continuation lines.")
+  for (const line of lines) {
+    assert.ok(line.length <= 200, "Every diagnostic and continuation line must respect the console line budget.")
+  }
+  const firstCause = lines[0].match(/cause=(.*?) \| action=/)?.[1]
+  assert.ok(firstCause?.endsWith("..."), "The first line must visibly signal that the cause continues.")
+  const continuationCause = lines.slice(1).map((line) => line.slice(line.indexOf("cause+") + 6)).join("")
+  assert.equal(
+    `${firstCause.slice(0, -3)}${continuationCause}`,
+    cause,
+    "Continuation lines must preserve the complete original cause without omission.",
+  )
+  output.destroy()
+})
+
+ 
+test("completes a DEV-runner identity with the child process ID", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-runner-identity-"))
+  const startedAt = "2026-11-05T12:00:00.000Z"
+  const runtimeSessionId = "session-runner"
+  const sessionDirectory = path.join(directory, "sessions", "2026-11-05_12-00-00-session-runner")
+  await mkdir(sessionDirectory, { recursive: true })
+  await writeFile(path.join(sessionDirectory, "process-identity.json"), JSON.stringify({
+    formatVersion: 1,
+    application: "harvester",
+    environment: process.env.TRADING_MODE ?? "unknown",
+    startedAt,
+    runtimeSessionId,
+    source: {
+      branch: "develop",
+      commit: "a".repeat(40),
+      workingTree: "clean",
+    },
+  }))
+  const logger = createLogger()
+  try {
+    const logging = await configureHarvesterLogging({
+      logger,
+      directory,
+      processIdentity: {
+        startedAt,
+        runtimeSessionId,
+        processId: process.pid,
+        version: "test",
+      },
+    })
+    const identity = JSON.parse(await readFile(path.join(sessionDirectory, "process-identity.json"), "utf8"))
+    assert.equal(identity.runtimeSessionId, runtimeSessionId)
+    assert.equal(identity.processId, process.pid, "The child must complete the pre-created identity with its own PID.")
+    await logging.close()
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+ 
+test("renders canonical strategy labels immediately after their log icons for the same symbol", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => {
+    written += chunk.toString()
+  })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+  const cases = [
+    {
+      strategyId: "CG_coinGrabber",
+      marker: "🟡 [CG]",
+    },
+    {
+      strategyId: "GC-aggressive",
+      marker: "🟠 [GC-A]",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      marker: "🟣 [LPR]",
+    },
+  ]
+
+  for (const { strategyId } of cases) {
+    transport.write({
+      timestamp: "2026-12-26T00:00:00.000Z",
+      level: "info",
+      data: {
+        orderLifecycle: true,
+        strategyId,
+        lifecycleStatus: "FILLED",
+        brokerOrderId: `broker-${strategyId}`,
+        symbol: "DOGEUSDT",
+        side: "SELL",
+        quantity: "1",
+        price: "0.1",
+      },
+    })
+  }
+
+  const lines = written.trim().split("\n")
+  assert.equal(lines.length, cases.length)
+  for (const { marker } of cases) {
+    assert.ok(
+      lines.some((line) => line.includes(`${marker} FILLED`)),
+      `The console must render ${marker} immediately after its strategy icon without inferring ownership from DOGEUSDT.`,
+    )
+  }
+  output.destroy()
+})
+
+test("renders an explicit unresolved strategy marker for unowned order lifecycle logs", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => {
+    written += chunk.toString()
+  })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+
+  transport.write({
+    timestamp: "2026-12-26T00:00:00.000Z",
+    level: "info",
+    data: {
+      orderLifecycle: true,
+      strategyId: null,
+      strategyOwnershipStatus: "UNRESOLVED",
+      lifecycleStatus: "CANCELLED",
+      brokerOrderId: "broker-unowned",
+      symbol: "ARBUSDT",
+      side: "SELL",
+      quantity: "1",
+      price: "0.1",
+    },
+  })
+
+  assert.match(written, /⚪ \[STRATEGY UNRESOLVED\] CANCELLED/)
+  output.destroy()
+})
+

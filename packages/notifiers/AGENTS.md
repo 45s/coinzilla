@@ -1,6 +1,6 @@
 # Notifiers agent instructions
 
-This package owns notification transports, event-to-message formatting, and notification event-bus adapters. Read the repository-root AGENTS.md, ENGINEERING_STANDARDS.md, and mandatory AI_AGENT_WORKFLOW.md before any task, then read this file, README.md, and ROADMAP.md.
+This file contains domain-specific instructions for this package. Follow the repository's progressive context-loading rules in [AI Task Compliance Standard](../../docs/engineering/AI_TASK_COMPLIANCE_STANDARD.md); this file adds only package-owned constraints.
 
 ## Ownership
 

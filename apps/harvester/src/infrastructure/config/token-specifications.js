@@ -1,8 +1,9 @@
 import { compareDecimal, normalizeDecimalString } from "@coinzilla/utils"
+import { isValidBinanceSpotSymbol } from "../../domain/binance-market-symbol.js"
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const isAssetCode = (value) => typeof value === "string" && /^[A-Z0-9]{1,20}$/.test(value)
-const isMarketSymbol = (value) => typeof value === "string" && /^[A-Z0-9]{5,20}$/.test(value)
+const isMarketSymbol = isValidBinanceSpotSymbol
 
 function requirePrecision({ value, field }) {
   if (!Number.isInteger(value) || value < 0) {

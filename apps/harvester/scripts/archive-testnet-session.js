@@ -1,0 +1,674 @@
+import { randomUUID } from "node:crypto"
+import {
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  stat,
+  writeFile,
+} from "node:fs/promises"
+import { createReadStream, createWriteStream } from "node:fs"
+import { finished, pipeline } from "node:stream/promises"
+import { createInterface } from "node:readline"
+import { createGzip } from "node:zlib"
+import path from "node:path"
+import os from "node:os"
+import { fileURLToPath } from "node:url"
+import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
+import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
+import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, verifyArchiveFiles } from "./archive-files.js"
+import { publishHarvesterArchive } from "./archive-publishing.js"
+import { readRecoveryFactsCheckpoint } from "./archive-recovery-facts.js"
+import { createHarvesterArchiveCliIdentity } from "./archive-cli-identity.js"
+import { assertPathsDoNotOverlap } from "./archive-paths.js"
+import { runArchiveGit } from "./archive-git.js"
+import {
+  UUID_PATTERN,
+  createHarvesterArchiveDirectoryName,
+  formatBytes,
+  validateArchiveRemote,
+} from "./archive-metadata.js"
+
+const PACKAGE_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const SOURCE_DIRECTORIES = Object.freeze(["logs", "data", "recovery-facts"])
+const EXCLUDED_ARCHIVE_PATHS = Object.freeze(["data/production", "logs/cumulative/terminal.log"])
+
+
+const reportProgress = (...parameters) => {
+  const [onProgress, message] = parameters
+  onProgress?.(message)
+}
+
+function resolveArchiveDataDirectory({ packageDirectory, env } = {}) {
+  const configuredDirectory = env.HARVESTER_DATABASE_DIRECTORY
+  if (configuredDirectory === undefined) {
+    return path.join(packageDirectory, "data")
+  }
+  if (
+    typeof configuredDirectory !== "string"
+    || configuredDirectory.trim() !== configuredDirectory
+    || configuredDirectory === ""
+    || !path.isAbsolute(configuredDirectory)
+  ) {
+    throw new TypeError("HARVESTER_DATABASE_DIRECTORY must be a non-empty absolute path before archiving.")
+  }
+  const resolvedDirectory = path.resolve(configuredDirectory)
+  if (path.parse(resolvedDirectory).root === resolvedDirectory) {
+    throw new TypeError("HARVESTER_DATABASE_DIRECTORY must not be a filesystem root before archiving.")
+  }
+  return resolvedDirectory
+}
+
+async function copyCompressedTree({ sourceDirectory, destinationDirectory, relative = "", onFileCopied } = {}) {
+  await copyRegularTree({
+    sourceDirectory,
+    destinationDirectory,
+    relative,
+    copyRegularFile: async ({ sourcePath, destinationPath }) => {
+      const childRelative = path.relative(destinationDirectory, destinationPath)
+      const compressedRelative = `${childRelative}.gz`
+      const compressedPath = path.join(destinationDirectory, compressedRelative)
+      await pipeline(
+        createReadStream(sourcePath),
+        createGzip({ level: 6 }),
+        createWriteStream(compressedPath, {
+          flags: "w",
+          mode: 0o600,
+        }),
+      )
+      const { size } = await stat(compressedPath)
+      await onFileCopied?.({
+        relativePath: compressedRelative.split(path.sep).join("/"),
+        size,
+      })
+      return size
+    },
+  })
+}
+function isCompletedTestnetSession({ identity, completion } = {}) {
+  return (
+    identity?.application === "harvester"
+    && identity?.formatVersion === 1
+    && identity?.environment === "testnet"
+    && UUID_PATTERN.test(identity?.runtimeSessionId ?? "")
+    && completion?.runtimeSessionId === identity.runtimeSessionId
+    && completion?.logStreamsComplete === true
+  )
+}
+
+async function readCompletedTestnetSession(sessionDirectory) {
+  try {
+    const identityFilename = path.join(sessionDirectory, "process-identity.json")
+    const completionFilename = path.join(sessionDirectory, "process-completed.json")
+    const [identity, completion] = await Promise.all([
+      readRegularJsonFile(identityFilename),
+      readRegularJsonFile(completionFilename),
+    ])
+    return isCompletedTestnetSession({
+      identity,
+      completion,
+    }) ? identity : null
+  } catch {
+    return null
+  }
+}
+
+async function findNewestCompletedTestnetSession(sessionsDirectory) {
+  const sessionNames = (await readdir(sessionsDirectory, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+    .toReversed()
+  for (const sessionName of sessionNames) {
+    const identity = await readCompletedTestnetSession(path.join(sessionsDirectory, sessionName))
+    if (identity) {
+      return {
+        sessionName,
+        identity,
+      }
+    }
+  }
+  throw new Error("No completed TESTNET DEV session with valid process identity was found under logs/sessions; run pnpm dev and stop it gracefully before archiving.")
+}
+
+async function copyLogRootEntry({
+  entry,
+  sourceDirectory,
+  destinationDirectory,
+  selectedSessionName,
+  runtimeSessionId,
+  onFileCopied,
+} = {}) {
+  const sourcePath = path.join(sourceDirectory, entry.name)
+  const sourceStats = await lstat(sourcePath)
+  if (sourceStats.isSymbolicLink() || !sourceStats.isDirectory()) {
+    throw new Error(`Log root entry must be a real directory: ${sourcePath}`)
+  }
+  if (entry.name === "sessions") {
+    await copyCompressedTree({
+      sourceDirectory,
+      destinationDirectory,
+      relative: path.join("sessions", selectedSessionName),
+      onFileCopied,
+    })
+    return
+  }
+  if (entry.name === "cumulative") {
+    await copyCumulativeTailTree({
+      sourceDirectory,
+      destinationDirectory,
+      relative: "cumulative",
+      runtimeSessionId,
+      onFileCopied,
+    })
+    return
+  }
+  throw new Error("The logs root contains unsupported entries; refusing to archive unclassified log data.")
+}
+
+async function copySelectedLogs({ sourceDirectory, destinationDirectory, onFileCopied } = {}) {
+  await mkdir(destinationDirectory, {
+    recursive: true,
+    mode: 0o700,
+  })
+  const entries = await readdir(sourceDirectory, { withFileTypes: true })
+  const allowedEntries = entries.filter((entry) => ["sessions", "cumulative"].includes(entry.name))
+  if (allowedEntries.length !== entries.length) {
+    throw new Error("The logs root contains unsupported entries; refusing to archive unclassified log data.")
+  }
+  const sessionsEntry = entries.find((entry) => entry.name === "sessions" && entry.isDirectory())
+  if (!sessionsEntry) {
+    throw new Error("The logs/sessions directory is missing; refusing to publish an archive without session evidence.")
+  }
+  const sessionsDirectory = path.join(sourceDirectory, "sessions")
+  const selection = await findNewestCompletedTestnetSession(sessionsDirectory)
+  for (const entry of entries) {
+    await copyLogRootEntry({
+      entry,
+      sourceDirectory,
+      destinationDirectory,
+      selectedSessionName: selection.sessionName,
+      runtimeSessionId: selection.identity.runtimeSessionId,
+      onFileCopied,
+    })
+  }
+  return selection.identity
+}
+
+async function visitSessionLogRecords({ filename, runtimeSessionId, visit } = {}) {
+  const lines = createInterface({
+    input: createReadStream(filename),
+    crlfDelay: Infinity,
+  })
+  for await (const line of lines) {
+    let record
+    try {
+      record = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (record?.context?.runtimeSessionId === runtimeSessionId) {
+      await visit(line)
+    }
+  }
+}
+
+async function copySessionFilteredTailFile({ source, destination, runtimeSessionId } = {}) {
+  let totalBytes = 0
+  await visitSessionLogRecords({
+    filename: source,
+    runtimeSessionId,
+    visit: (line) => {
+      totalBytes += Buffer.byteLength(line) + 1
+    },
+  })
+  if (totalBytes === 0) {
+    await writeFile(destination, "", {
+      encoding: "utf8",
+      mode: 0o600,
+    })
+    return 0
+  }
+  const bytesToKeep = Math.max(1, Math.ceil(totalBytes * 0.05))
+  const startOffset = totalBytes - bytesToKeep
+  let currentOffset = 0
+  const output = createWriteStream(destination, {
+    flags: "w",
+    mode: 0o600,
+  })
+  try {
+    await visitSessionLogRecords({
+      filename: source,
+      runtimeSessionId,
+      visit: async (line) => {
+        const recordBytes = Buffer.from(`${line}\n`)
+        const recordStart = currentOffset
+        currentOffset += recordBytes.length
+        if (currentOffset <= startOffset) {
+          return
+        }
+        const selectedBytes = recordBytes.subarray(Math.max(0, startOffset - recordStart))
+        await new Promise((...callbacks) => {
+          const [resolve, reject] = callbacks
+          output.write(selectedBytes, (error) => {
+            if (error) {
+              reject(error)
+              return
+            }
+            resolve()
+          })
+        })
+      },
+    })
+    output.end()
+    await finished(output)
+  } catch (error) {
+    output.destroy()
+    throw error
+  }
+  return bytesToKeep
+}
+
+async function copyCumulativeTailTree({
+  sourceDirectory,
+  destinationDirectory,
+  relative,
+  runtimeSessionId,
+  onFileCopied,
+} = {}) {
+  const source = path.join(sourceDirectory, relative)
+  const destination = path.join(destinationDirectory, relative)
+  await mkdir(destination, {
+    recursive: true,
+    mode: 0o700,
+  })
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    const childRelative = path.join(relative, entry.name)
+    const sourcePath = path.join(sourceDirectory, childRelative)
+    const destinationPath = path.join(destinationDirectory, childRelative)
+    const sourceStats = await lstat(sourcePath)
+    if (sourceStats.isSymbolicLink()) {
+      throw new Error(`Refusing to archive a symbolic link: ${sourcePath}`)
+    }
+    if (sourceStats.isDirectory()) {
+      await copyCumulativeTailTree({
+        sourceDirectory,
+        destinationDirectory,
+        relative: childRelative,
+        runtimeSessionId,
+        onFileCopied,
+      })
+    } else if (sourceStats.isFile()) {
+      if (path.basename(sourcePath) === "terminal.log") {
+        continue
+      }
+      const size = await copySessionFilteredTailFile({
+        source: sourcePath,
+        destination: destinationPath,
+        runtimeSessionId,
+      })
+      await onFileCopied?.({
+        relativePath: childRelative.split(path.sep).join("/"),
+        size,
+      })
+    } else {
+      throw new Error(`Refusing to archive a non-regular session entry: ${sourcePath}`)
+    }
+  }
+}
+
+async function getDevelopmentDataTreeSize(directory) {
+  return getTreeSize({
+    directory,
+    includeEntry: ({ relativePath }) => relativePath !== "production",
+    entryContext: "DEV data",
+  })
+}
+
+async function copyDevelopmentDataTree({ sourceDirectory, destinationDirectory, onFileCopied } = {}) {
+  await copyRegularTree({
+    sourceDirectory,
+    destinationDirectory,
+    includeEntry: ({ relativePath }) => relativePath !== "production",
+    entryContext: "DEV data",
+    onFileCopied,
+  })
+}
+
+async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
+  const { dataCommitHash, latestFact } = await readRecoveryFactsCheckpoint({
+    recoveryFactsDirectory,
+  })
+  return {
+    dataCommitHash,
+    runtimeSessionId: latestFact.runtimeSessionId,
+    sequence: String(latestFact.sequence),
+  }
+}
+async function createArchiveManifest({ directory, createdAt, logRuntimeSessionId, onFileHashed } = {}) {
+  const entries = await createArchiveFileEntries({
+    directory,
+    onFileHashed,
+  })
+  const recoveryCheckpoint = await readLatestRecoveryCheckpoint(path.join(directory, "recovery-facts"))
+  const dataCommitHash = (await readFile(path.join(directory, "data_commit_hash"), "utf8")).trim()
+  return {
+    formatVersion: 1,
+    application: "harvester",
+    commandTradingMode: "testnet",
+    snapshotType: "selected-log-evidence",
+    createdAt,
+    includedDirectories: [...SOURCE_DIRECTORIES],
+    excludedPaths: [...EXCLUDED_ARCHIVE_PATHS],
+    logSelection: {
+      cumulative: "final-5-percent-of-selected-TESTNET-session-structured-records",
+      sessions: "newest-completed-TESTNET-session-only; gzip-compressed",
+    },
+    dataCommitHash,
+    logRuntimeSessionId,
+    recoveryRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    recoveryFactSequence: recoveryCheckpoint.sequence,
+    files: entries,
+  }
+}
+
+async function publishArchive(options = {}) {
+  return publishHarvesterArchive({
+    ...options,
+    commitMessage: `chore(archive): add Harvester session ${options.archiveName}`,
+  })
+}
+
+function resolveArchiveSourcePaths({ packageDirectory, env } = {}) {
+  const dataDirectory = resolveArchiveDataDirectory({
+    packageDirectory,
+    env,
+  })
+  const recoveryFactsDirectory = resolveOperationalStateDirectory({ env })
+  if (path.basename(recoveryFactsDirectory) !== "recovery-facts") {
+    throw new Error("Operational State Store archive path must end in recovery-facts.")
+  }
+  const logsDirectory = path.join(packageDirectory, "logs")
+  const archiveOutputDirectory = path.join(packageDirectory, "archive-output")
+  for (const protectedDirectory of [logsDirectory, recoveryFactsDirectory, archiveOutputDirectory]) {
+    assertPathsDoNotOverlap({
+      firstPath: dataDirectory,
+      secondPath: protectedDirectory,
+    })
+  }
+  for (const protectedDirectory of [logsDirectory, dataDirectory, archiveOutputDirectory]) {
+    assertPathsDoNotOverlap({
+      firstPath: recoveryFactsDirectory,
+      secondPath: protectedDirectory,
+    })
+  }
+  return SOURCE_DIRECTORIES.map((directoryName) => {
+    let sourceDirectory = path.join(packageDirectory, directoryName)
+    if (directoryName === "data") {
+      sourceDirectory = dataDirectory
+    } else if (directoryName === "recovery-facts") {
+      sourceDirectory = recoveryFactsDirectory
+    }
+    return {
+      directoryName,
+      sourceDirectory,
+    }
+  })
+}
+
+async function copyArchiveEvidence({ sourcePaths, packageDirectory, localArchive, onProgress } = {}) {
+  const sourceSizes = await Promise.all(sourcePaths
+    .filter((source) => source.directoryName !== "logs")
+    .map(async (source) => {
+      const size = source.directoryName === "data"
+        ? await getDevelopmentDataTreeSize(source.sourceDirectory)
+        : await getTreeSize({ directory: source.sourceDirectory })
+      return {
+        ...source,
+        ...size,
+      }
+    }))
+  let retainedFiles = 0
+  let copiedBytes = 0
+  const onFileCopied = ({ size }) => {
+    retainedFiles += 1
+    copiedBytes += size
+    reportProgress(onProgress, `  retained/copied ${retainedFiles} files — ${formatBytes(copiedBytes)}`)
+  }
+  reportProgress(onProgress, "Archive: selecting the newest completed TESTNET session and TESTNET-safe cumulative logs...")
+  const logSessionIdentity = await copySelectedLogs({
+    sourceDirectory: path.join(packageDirectory, "logs"),
+    destinationDirectory: path.join(localArchive, "logs"),
+    onFileCopied,
+  })
+  for (const source of sourceSizes) {
+    reportProgress(onProgress, `Copying complete ${source.directoryName}/ (${source.files.length} files, ${formatBytes(source.totalBytes)})...`)
+    if (source.directoryName === "data") {
+      await copyDevelopmentDataTree({
+        sourceDirectory: source.sourceDirectory,
+        destinationDirectory: path.join(localArchive, source.directoryName),
+        onFileCopied,
+      })
+    } else {
+      await copyRegularTree({
+        sourceDirectory: source.sourceDirectory,
+        destinationDirectory: path.join(localArchive, source.directoryName),
+        onFileCopied,
+      })
+    }
+  }
+  reportProgress(onProgress, `Evidence copy complete: ${retainedFiles} files, ${formatBytes(copiedBytes)} retained/copied.`)
+  return logSessionIdentity
+}
+
+function assertArchiveSessionIdentityMatches({ logSessionIdentity, recoveryCheckpoint } = {}) {
+  if (logSessionIdentity.runtimeSessionId !== recoveryCheckpoint.runtimeSessionId) {
+    throw new Error("Selected TESTNET log session and recovery-facts runtime identities do not match; refusing to publish mixed-session evidence.")
+  }
+}
+
+async function writeAndVerifyLocalArchive({ localArchive, createdAt, logSessionIdentity, onProgress } = {}) {
+  const recoveryCheckpoint = await readLatestRecoveryCheckpoint(path.join(localArchive, "recovery-facts"))
+  assertArchiveSessionIdentityMatches({
+    logSessionIdentity,
+    recoveryCheckpoint,
+  })
+  await writeFile(
+    path.join(localArchive, "data_commit_hash"),
+    `${recoveryCheckpoint.dataCommitHash}\n`,
+    {
+      encoding: "utf8",
+      flag: "wx",
+      mode: 0o600,
+    },
+  )
+  const copiedFiles = await listRegularFiles({ directory: localArchive })
+  if (copiedFiles.length === 0) {
+    throw new Error("The logs and data directories contain no regular files to archive.")
+  }
+  reportProgress(onProgress, `Hashing ${copiedFiles.length + 1} archive files for manifest...`)
+  const manifest = await createArchiveManifest({
+    directory: localArchive,
+    createdAt,
+    logRuntimeSessionId: logSessionIdentity.runtimeSessionId,
+    onFileHashed: ({
+      completedFiles,
+      totalFiles: hashTotal,
+      completedBytes: hashBytes,
+      totalBytes: hashTotalBytes,
+    }) => {
+      reportProgress(onProgress, `  hashed ${completedFiles}/${hashTotal} files — ${formatBytes(hashBytes)} / ${formatBytes(hashTotalBytes)}`)
+    },
+  })
+  await writeFile(
+    path.join(localArchive, "manifest.json"),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    {
+      encoding: "utf8",
+      flag: "wx",
+      mode: 0o600,
+    },
+  )
+  reportProgress(onProgress, "Verifying local archive checksums...")
+  await verifyArchiveFiles({
+    directory: localArchive,
+    manifest,
+  })
+  reportProgress(onProgress, "Local archive verified.")
+}
+
+function resolveArchiveRemote({ env, args } = {}) {
+  if (env.TRADING_MODE !== "testnet") {
+    throw new Error("Archive publication requires TRADING_MODE=testnet. LIVE and unspecified modes are rejected.")
+  }
+  if (args.length !== 0) {
+    throw new TypeError("Usage: archive:push")
+  }
+  const remote = validateArchiveRemote(env.HARVESTER_ARCHIVE_REMOTE)
+  const canonicalRemote = remote
+    .replace(/\.git$/, "")
+    .replace(/\/$/, "")
+  if (canonicalRemote !== "https://github.com/45s/coinzilla-archive") {
+    throw new Error("HARVESTER_ARCHIVE_REMOTE must target the private https://github.com/45s/coinzilla-archive repository.")
+  }
+  return remote
+}
+
+async function publishPreparedArchive({
+  sourcePaths,
+  packageDirectory,
+  localArchive,
+  archiveName,
+  createdAt,
+  remote,
+  runGit,
+  publishArchiveFn,
+  onProgress,
+}) {
+  try {
+    await mkdir(localArchive, {
+      recursive: false,
+      mode: 0o700,
+    })
+    const logSessionIdentity = await copyArchiveEvidence({
+      sourcePaths,
+      packageDirectory,
+      localArchive,
+      onProgress,
+    })
+    await writeAndVerifyLocalArchive({
+      localArchive,
+      createdAt,
+      logSessionIdentity,
+      onProgress,
+    })
+    const published = await publishArchiveFn({
+      directory: localArchive,
+      archiveName,
+      remote,
+      runGit,
+      onProgress,
+    })
+    reportProgress(onProgress, "Remote archive verified successfully.")
+    return {
+      archiveName,
+      localArchive,
+      remote,
+      remoteCommit: published.commit,
+      fileCount: published.fileCount,
+      createdAt,
+    }
+  } catch (error) {
+    throw new Error(
+      `Archive ${archiveName} was not published. The source folders were left unchanged; any local archive files were retained at ${localArchive}. ${error.message}`,
+      { cause: error },
+    )
+  }
+}
+
+export async function runHarvesterArchivePush({
+  args = process.argv.slice(2),
+  env = process.env,
+  runGit = runArchiveGit,
+  packageDirectory = PACKAGE_DIRECTORY,
+  now = () => new Date(),
+  createArchiveId = randomUUID,
+  publishArchiveFn = publishArchive,
+  onProgress = (message) => process.stdout.write(`${message}\n`),
+  lockDirectory = path.join(os.homedir(), ".coinzilla", "harvester", "process-locks"),
+} = {}) {
+  const remote = resolveArchiveRemote({
+    env,
+    args,
+  })
+  await assertHarvesterProcessStopped({ lockDirectory })
+  const sourcePaths = resolveArchiveSourcePaths({
+    packageDirectory,
+    env,
+  })
+  for (const source of sourcePaths) {
+    await assertRealDirectory(source.sourceDirectory)
+  }
+  const createdAt = now().toISOString()
+  const archiveName = createHarvesterArchiveDirectoryName({
+    createdAt,
+    archiveId: createArchiveId(),
+  })
+  const outputDirectory = path.join(packageDirectory, "archive-output")
+  await mkdir(outputDirectory, {
+    recursive: true,
+    mode: 0o700,
+  })
+  await assertRealDirectory(outputDirectory)
+  const localArchive = path.join(outputDirectory, archiveName)
+  return publishPreparedArchive({
+    sourcePaths,
+    packageDirectory,
+    localArchive,
+    archiveName,
+    createdAt,
+    remote,
+    runGit,
+    publishArchiveFn,
+    onProgress,
+  })
+}
+
+async function main() {
+  const args = process.argv.slice(2)
+  if (args.length === 1 && args[0] === "--version") {
+    process.stdout.write(`${createHarvesterArchiveCliIdentity({
+      application: "harvester-archive-push",
+      packageDirectory: PACKAGE_DIRECTORY,
+    })}\n`)
+    return
+  }
+  if (args.length > 0) {
+    throw new TypeError("Usage: archive:push [--version]")
+  }
+  process.stdout.write(`${createHarvesterArchiveCliIdentity({
+      application: "harvester-archive-push",
+      packageDirectory: PACKAGE_DIRECTORY,
+    })}\n`)
+  const result = await runHarvesterArchivePush({ args })
+  const summary = [
+    "Harvester local logs/data archive published and remotely verified.",
+    `Archive: archives/${result.archiveName}`,
+    `Created: ${result.createdAt}`,
+    "Included: selected TESTNET session logs, TESTNET-safe cumulative records, non-production data/, recovery-facts/ and data_commit_hash",
+    "Excluded: data/production/, logs/cumulative/terminal.log and unclassified log-root entries",
+    `Remote commit: ${result.remoteCommit}`,
+    `Local copy: ${result.localArchive}`,
+    `Files verified: ${result.fileCount}`,
+  ].join("\n")
+  process.stdout.write(`${summary}\n`)
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    await main()
+  } catch (error) {
+    process.stderr.write(`Harvester archive publication failed: ${error.message}\n`)
+    process.exitCode = 1
+  }
+}

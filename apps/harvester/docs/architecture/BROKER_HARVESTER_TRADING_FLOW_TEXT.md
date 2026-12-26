@@ -54,7 +54,7 @@ The historical/live candle methods are required by the Harvester port and forwar
 
 ### 1a. Volatility protection and central order gate
 
-The candle-history service reports data readiness and metrics; the Trading Engine owns the trading policy. Bootstrap forwards each snapshot to `processVolatilitySnapshot()`, which updates the per-market state machine. The engine starts fail-closed while history is unavailable. A ratio at or above the protection threshold enters `PROTECTED` and triggers cancellation only for acknowledged, Harvester-owned active BUYs (OPEN or PARTIALLY_FILLED). The cancellation path reconciles the canonical terminal order and any fills that raced with cancellation; an unresolved order remains active and prevents recovery.
+The candle-history service reports data readiness and metrics; the market-owned protection workflow updates the per-market state machine independently of strategy route ownership. The market protection workflow starts fail-closed while history is unavailable. A ratio at or above the protection threshold enters `PROTECTED` and triggers cancellation only for acknowledged, Harvester-owned active BUYs (OPEN or PARTIALLY_FILLED). The cancellation path reconciles the canonical terminal order and any fills that raced with cancellation; an unresolved order remains active and prevents recovery.
 
 The central submission gate blocks ordinary strategy orders when candle data is not ready, the market is `PROTECTED` or `RECOVERING`, or the latest ratio is at or above the protection threshold. Only an explicitly marked `RECOVERY_SELL` may pass the volatility-specific gate; a SELL side alone is not sufficient. Existing recovery SELLs are not canceled or repriced by volatility protection. Recovery to `NORMAL` requires three distinct completed candles at or below the recovery threshold, ready/fresh data, and resolution of owned-BUY cancellation/fill reconciliation. The warning threshold is diagnostic and does not independently activate protection. All provisional thresholds and exact transition rules are defined in [Volatility Protection](../volatility-protection.md); historical calibration remains open.
 
@@ -82,6 +82,15 @@ The central submission gate blocks ordinary strategy orders when candle data is 
 8. The adapter returns a normalized acknowledged order to the engine, which updates its order lifecycle / registry state.
 
 A successful deferral is not a broker rejection or acknowledgement. `ok: true` means the use case completed without an execution error; inspect `deferred`, `reason`, `deferralDetails`, and `submittedOrders` to determine whether an order reached the broker. See [Submission deferrals and missing-order diagnostics](../operations/submission-deferrals.md) for the complete reason catalogue.
+
+### 3a. Definite exchange-filter rejection and refresh
+
+1. Bootstrap has already loaded and validated the exchange filters for each enabled symbol. Normal recovery SELL evaluation and trailing-BUY replacement reuse that process-local snapshot; elapsed time does not trigger a request.
+2. If Binance rejects an order with a definite filter failure, the adapter normalizes it as `DEFINITE_EXCHANGE_FILTER_REJECTED`.
+3. The engine removes the definitely rejected PENDING order and triggers one forced `getSymbolFilters({ symbol })` request for that order's symbol.
+4. A successful response must identify the exact active market and replaces only that symbol's cached snapshot. The next eligible strategy evaluation may plan a new order using the updated rules; the rejected order is never blindly retried.
+5. A failed or mismatched refresh preserves the typed error/cause, pauses the affected market, and prevents further submission.
+6. Transport/UNKNOWN outcomes, post-only rejections, and unrelated broker errors do not trigger filter refresh; ambiguous outcomes keep their existing reconciliation path.
 
 **Important:** an acknowledgement is not a fill. It confirms the submission response; it does not prove that any quantity traded and does not update Portfolio or RecoveryLedger holdings.
 
@@ -114,9 +123,19 @@ Sometimes the submission acknowledgement already reports the order as FILLED. In
 - [Harvester broker port](../../src/application/ports/broker.port.js)
 - [Binance broker adapter](../../src/infrastructure/brokers/binance-broker-adapter.js)
 - [Bootstrap composition and subscriptions](../../src/bootstrap/start-harvester.js)
-- [Conservative Trading Engine](../../src/use-cases/conservative-trading-engine.js)
+- [Conservative Trading Engine](../../src/shared/bootstrap/create-harvester-trading-engine.js)
 - [Market-price use case](../../src/use-cases/process-market-price.js)
-- [Trading accounting use case](../../src/use-cases/update-trading-accounting.js)
+- [Trading accounting use case](../../src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js)
 - [Volatility protection state machine](../../src/domain/market/volatility-protection-state.js)
 - [Volatility protection state-machine tests](../../src/domain/market/volatility-protection-state.test.js)
 - [Harvester Broker Port and Adapter](../infrastructure/broker-port-and-adapter.md)
+
+## Native events versus polling observations
+
+The generic Broker API exposes one `subscribeForUserData()` method with independent `onEvent`, `onObservation`, and `onStatus` callbacks. Harvester does not inspect provider identity or implementation source to choose a delivery path.
+
+- Native exchange events arrive only through `onEvent` and remain the only input to canonical execution accounting.
+- Polling-backed snapshots arrive only through `onObservation` and are handled by a diagnostic-only callback. They cannot enter the canonical event queue, create fills, mutate order ownership, satisfy an authoritative account snapshot, or open trading readiness.
+- The returned subscription declares `deliveryMode` and `nativePush`. Bitunix Spot currently advertises `OBSERVE_USER_DATA: SUPPORTED` but keeps native `SUBSCRIBE_USER_DATA` and `getAccountSnapshot()` unsupported. It remains outside Harvester provider registration until issue #1185's full admission criteria are satisfied.
+
+The Coin Grabber Conservative implementation is organized under `src/strategies/coin-grabber/conservative/use-cases/`; its `create-engine-public-api.js` facade composes the strategy-specific order, fill, cancellation, pause and shutdown workflows.

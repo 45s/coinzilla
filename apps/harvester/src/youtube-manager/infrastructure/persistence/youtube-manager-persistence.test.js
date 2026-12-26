@@ -1,0 +1,92 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { createSqliteDatabase } from "@coinzilla/db"
+import { initializeYoutubeManagerPersistence } from "./initialize-youtube-manager-persistence.js"
+
+async function createYoutubeDatabase() {
+  const database = createSqliteDatabase({ filename: ":memory:" })
+  await database.connect()
+  return database
+}
+
+test("creates the YouTube schema in an independent database without trading-history tables", async () => {
+  const database = await createYoutubeDatabase()
+  try {
+    await initializeYoutubeManagerPersistence({ database })
+    const tables = database.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    ).all().map(({ name }) => name)
+    for (const table of [
+      "youtube_accounts", "oauth_transactions", "comment_drafts",
+      "comment_submissions", "youtube_manager_identity", "youtube_manager_pairing_state",
+      "youtube_manager_sessions", "youtube_manager_schema_migrations",
+    ]) {
+      assert.ok(tables.includes(table), `The dedicated YouTube database must contain ${table}.`)
+    }
+    for (const tradingTable of ["orders", "fills", "fill_commissions", "schema_migrations"]) {
+      assert.equal(tables.includes(tradingTable), false,
+        `The YouTube database must not create or depend on trading-history table ${tradingTable}.`)
+    }
+    const migrations = database.prepare(
+      "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
+    ).all().map((row) => ({ ...row }))
+    assert.deepEqual(migrations, [{
+      version: 1,
+      name: "harvester-youtube-manager",
+    }])
+  } finally {
+    await database.close()
+  }
+})
+
+test("rejects a missing or disconnected YouTube database", async () => {
+  await assert.rejects(
+    initializeYoutubeManagerPersistence({ database: null }),
+    /own connected SQLite database/,
+  )
+  await assert.rejects(
+    initializeYoutubeManagerPersistence({
+      database: {
+        state: "closed",
+        migrate() {},
+      },
+    }),
+    /own connected SQLite database/,
+  )
+})
+
+test("a failed YouTube migration rolls back its own schema without requiring trading tables", async () => {
+  const database = await createYoutubeDatabase()
+  try {
+    database.exec("CREATE TABLE oauth_transactions (existing_marker TEXT)")
+    await assert.rejects(
+      initializeYoutubeManagerPersistence({ database }),
+      /already exists/,
+    )
+    assert.equal(database.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'youtube_accounts'",
+    ).get(), undefined)
+    assert.ok(database.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'oauth_transactions'",
+    ).get())
+  } finally {
+    await database.close()
+  }
+})
+
+test("stores credentials only as a complete authenticated-encryption envelope", async () => {
+  const database = await createYoutubeDatabase()
+  try {
+    await initializeYoutubeManagerPersistence({ database })
+    const names = database.prepare("PRAGMA table_info(youtube_accounts)").all().map(({ name }) => name)
+    for (const column of ["refresh_token_ciphertext", "refresh_token_nonce", "refresh_token_tag", "encryption_key_version"]) {
+      assert.ok(names.includes(column), `The schema must persist ${column}.`)
+    }
+    assert.equal(names.includes("refresh_token"), false)
+    assert.throws(() => database.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, refresh_token_ciphertext, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("a1", "u1", "g1", "reauthorization_required", "[]", "partial", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"), /CHECK constraint failed/)
+  } finally {
+    await database.close()
+  }
+})

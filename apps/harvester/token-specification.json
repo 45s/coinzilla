@@ -14,6 +14,26 @@
       }
     }
   },
+  "LINEA": {
+    "baseAsset": "LINEA",
+    "markets": {
+      "LINEAUSDT": {
+        "quoteAsset": "USDT",
+        "pricePrecision": 6,
+        "quantityPrecision": 0
+      }
+    }
+  },
+  "ARB": {
+    "baseAsset": "ARB",
+    "markets": {
+      "ARBUSDT": {
+        "quoteAsset": "USDT",
+        "pricePrecision": 4,
+        "quantityPrecision": 1
+      }
+    }
+  },
   "DOGE": {
     "baseAsset": "DOGE",
     "markets": {

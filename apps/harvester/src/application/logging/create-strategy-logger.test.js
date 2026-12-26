@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { createStrategyLogger } from "./create-strategy-logger.js"
 
 const LOG_METHODS = Object.freeze([
@@ -63,7 +63,7 @@ test("preserves Error instances as structured error diagnostics", () => {
   const error = new Error("Strategy evaluation failed")
   const strategyLogger = createStrategyLogger({
     logger,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   strategyLogger.error(error)
@@ -75,8 +75,32 @@ test("preserves Error instances as structured error diagnostics", () => {
   )
   assert.equal(
     calls[0].strategyId,
-    StrategyId.RECOVERY_SELLER,
+    StrategyId.LEGACY_POSITION_REDUCER,
     "Error diagnostics must retain the strategy that owns the failing workflow.",
+  )
+})
+
+test("normalizes historical LPR strategy-owner aliases before writing structured logs", () => {
+  const calls = []
+  const logger = {
+    info(data) {
+      calls.push(data)
+    },
+  }
+  const strategyLogger = createStrategyLogger({
+    logger,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+
+  strategyLogger.info({
+    message: "LPR order accepted from a historical strategy-owner record",
+    strategyId: "RS_recoverySeller",
+  })
+
+  assert.equal(
+    calls[0].strategyId,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    "Historical strategy owners must be normalized to the canonical identity before entering shared logs.",
   )
 })
 
@@ -105,13 +129,36 @@ test("preserves a valid canonical strategy owner already present on an order dia
   })
 
   strategyLogger.info({
-    message: "Recovery Seller order accepted",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    message: "Legacy Position Reducer order accepted",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   assert.equal(
     calls[0].strategyId,
-    StrategyId.RECOVERY_SELLER,
+    StrategyId.LEGACY_POSITION_REDUCER,
     "A valid OrderRegistry strategy owner must take precedence over the enclosing workflow's default strategy marker.",
   )
 })
+
+test("preserves explicitly unresolved order ownership instead of applying the logger's default strategy", () => {
+  const calls = []
+  const logger = {
+    error(data) {
+      calls.push(data)
+    },
+  }
+  const strategyLogger = createStrategyLogger({
+    logger,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+
+  strategyLogger.error({
+    message: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
+    strategyId: null,
+    strategyOwnershipStatus: "UNRESOLVED",
+  })
+
+  assert.equal(calls[0].strategyId, null)
+  assert.equal(calls[0].strategyOwnershipStatus, "UNRESOLVED")
+})
+

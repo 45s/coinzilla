@@ -1,0 +1,182 @@
+<div class="app-shell">
+  <main class="main-panel" id="overview">
+    <div class="workspace-header">
+    <header class="topbar">
+      <a class="brand" href="#overview" aria-label="Coinzilla dashboard home" (click)="selectSection('overview')">
+        <img class="brand-mascot" src="/coinzilla-mark.svg" width="38" height="38" alt="" />
+        <span class="brand-copy">
+          <strong>coinzilla</strong>
+          <small>CONTROL ROOM</small>
+        </span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Main navigation">
+        @for (item of navigationItems(); track item.section) {
+          <button
+            type="button"
+            class="nav-item"
+            [attr.aria-label]="item.label"
+            [class.active]="activeSection() === item.section"
+            [attr.aria-current]="activeSection() === item.section ? 'page' : null"
+            (click)="selectSection(item.section)"
+          >
+            @if (item.icon === 'github') {
+              <svg class="nav-icon-github" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.236 1.84 1.236 1.07 1.834 2.807 1.304 3.492.997.108-.776.418-1.305.762-1.605-2.665-.303-5.467-1.333-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.536-1.524.117-3.176 0 0 1.008-.322 3.301 1.23a11.5 11.5 0 0 1 3.003-.404c1.018.005 2.045.138 3.003.404 2.291-1.552 3.297-1.23 3.297-1.23.655 1.653.243 2.874.12 3.176.77.84 1.235 1.91 1.235 3.221 0 4.61-2.807 5.625-5.479 5.921.43.372.823 1.102.823 2.222 0 1.604-.015 2.896-.015 3.286 0 .322.216.694.825.576C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+              </svg>
+            } @else {
+              <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+            }
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      </nav>
+
+      <div class="topbar-actions">
+        @if (activePage() === 'overview') {
+          <span class="demo-pill persisted-pill"><span></span> LIVE SYSTEM VIEW</span>
+          <span class="environment-pill">HARVESTER</span>
+        } @else if (activePage() === 'operator') {
+          <span class="demo-pill persisted-pill"><span></span> LIVE CONTROL</span>
+          <span class="environment-pill">HARVESTER</span>
+        } @else if (activePage() === 'bots') {
+          <span class="demo-pill persisted-pill"><span></span> LIVE BOT STATUS</span>
+          <span class="environment-pill">HARVESTER</span>
+        } @else if (activePage() === 'markets') {
+          <span class="demo-pill persisted-pill"><span></span> PUBLIC DATA</span>
+          <span class="environment-pill">BITUNIX FUTURES</span>
+        } @else if (activePage() === 'trading') {
+          <span class="demo-pill persisted-pill"><span></span> MANUAL LIVE ORDERS</span>
+          <span class="environment-pill">BITUNIX FUTURES</span>
+        } @else if (activePage() === 'exchanges') {
+          <span class="demo-pill persisted-pill"><span></span> LIVE READ ONLY</span>
+          <span class="environment-pill">HARVESTER</span>
+        } @else if (activePage() === 'open-orders') {
+          <span class="demo-pill persisted-pill"><span></span> LIVE READ ONLY</span>
+          <span class="environment-pill">HARVESTER WS</span>
+        } @else if (activePage() === 'ledger') {
+          <span class="demo-pill persisted-pill"><span></span> LIVE LEDGER</span>
+          <span class="environment-pill">HARVESTER</span>
+        } @else if (activePage() === 'scenario-runner') {
+          <span class="demo-pill persisted-pill"><span></span> SIMULATION ONLY</span>
+          <span class="environment-pill">SCENARIO LAB</span>
+        } @else if (activePage() === 'youtube-manager') {
+          <span class="demo-pill persisted-pill"><span></span> EXPLICIT CONFIRMATION</span>
+          <span class="environment-pill">YOUTUBE API</span>
+        } @else if (activePage() === 'github-prs') {
+          <span class="demo-pill persisted-pill"><span></span> PUBLIC READ ONLY</span>
+          <span class="environment-pill">GITHUB API</span>
+        } @else {
+          <span class="demo-pill persisted-pill"><span></span> READ ONLY</span>
+          <span class="environment-pill">HARVESTER</span>
+        }
+        <button
+          type="button"
+          class="theme-toggle"
+          [attr.aria-label]="theme() === 'light' ? 'Switch to Dark theme' : 'Switch to Light theme'"
+          [attr.title]="theme() === 'light' ? 'Switch to Dark theme' : 'Switch to Light theme'"
+          [attr.aria-pressed]="theme() === 'dark'"
+          (click)="toggleTheme()"
+        >
+          <span aria-hidden="true">{{ theme() === 'light' ? '☾' : '☀' }}</span>
+          <span>{{ theme() === 'light' ? 'Dark' : 'Light' }}</span>
+        </button>
+        <button class="avatar" type="button" disabled aria-label="User profile unavailable">CZ</button>
+      </div>
+    </header>
+
+    @if (sectionNavigationItems().length > 0) {
+      <nav class="section-nav" [attr.aria-label]="'Bots navigation'">
+        @for (item of sectionNavigationItems(); track item.label) {
+          @if (item.enabled && item.page) {
+            <button
+              type="button"
+              class="section-nav-item"
+              [class.active]="isPrimaryTabActive(item)"
+              [attr.aria-current]="isPrimaryTabActive(item) ? 'page' : null"
+              (click)="selectSubPage(item.page)"
+            >{{ item.label }}</button>
+          } @else {
+            <span class="section-nav-item disabled" aria-disabled="true">
+              {{ item.label }} <small>SOON</small>
+            </span>
+          }
+        }
+      </nav>
+    }
+    @if (secondaryNavigationItems().length > 0) {
+      <nav
+        class="context-subnav"
+        [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'History navigation' : 'Orders navigation'"
+      >
+        @for (item of secondaryNavigationItems(); track item.page) {
+          <button
+            type="button"
+            class="context-subnav-item"
+            [class.active]="activePage() === item.page"
+            [attr.aria-current]="activePage() === item.page ? 'page' : null"
+            (click)="selectSubPage(item.page)"
+          >{{ item.label }}</button>
+        }
+      </nav>
+    }
+    </div>
+    <section class="page-content" [class.page-content-wide]="activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager'">
+      @if (activePage() === 'overview') {
+        <app-overview />
+      } @else if (activePage() === 'operator') {
+        <app-operator />
+      } @else if (activePage() === 'bots') {
+        <app-bots />
+      } @else if (activePage() === 'markets') {
+        <app-market-screener />
+      } @else if (activePage() === 'trading') {
+        <app-trading />
+      } @else if (activePage() === 'exchanges') {
+        <app-exchanges />
+      } @else if (activePage() === 'open-orders') {
+        <app-open-orders />
+      } @else if (activePage() === 'ledger') {
+        <app-ledger />
+      } @else if (activePage() === 'scenario-runner') {
+        <app-scenario-runner />
+      } @else if (activePage() === 'github-prs') {
+        <app-github-prs />
+      } @else if (activePage() === 'youtube-manager') {
+        <app-youtube-manager />
+      } @else {
+        @if (historyResource(); as resource) {
+          <app-trading-history [resource]="resource" />
+        }
+      }
+      <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
+        @if (activePage() !== 'github-prs') { <span>Coinzilla Dashboard</span> }
+        @if (activePage() === 'overview') {
+          <span>Live runtime, market and Portfolio snapshots · Read only</span>
+        } @else if (activePage() === 'operator') {
+          <span>Local operator controls · Commands require confirmation</span>
+        } @else if (activePage() === 'bots') {
+          <span>Live Harvester strategy mode and market snapshots · BUY controls require confirmation</span>
+        } @else if (activePage() === 'markets') {
+          <span>Public Bitunix Futures market data · No order functionality</span>
+        } @else if (activePage() === 'trading') {
+          <span>Explicitly confirmed Bitunix Futures orders · LIVE only</span>
+        } @else if (activePage() === 'exchanges') {
+          <span>Live read-only account data · Harvester WebSocket only</span>
+        } @else if (activePage() === 'open-orders') {
+          <span>Live open orders · Harvester WebSocket only · No order controls</span>
+        } @else if (activePage() === 'ledger') {
+          <span>Broker execution history · Harvester-owned accounting · Read only</span>
+        } @else if (activePage() === 'scenario-runner') {
+          <span>Isolated simulation only · no live trading</span>
+        } @else if (activePage() === 'youtube-manager') {
+          <span>Individually assigned drafts · One explicit confirmation per comment · No bulk posting</span>
+        } @else if (activePage() === 'github-prs') {
+          <span>Public GitHub pull requests · Local-only labels · No GitHub mutations</span>
+        } @else {
+          <span>Read-only persisted Harvester records</span>
+        }
+      </footer>
+    </section>
+  </main>
+</div>

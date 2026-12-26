@@ -1,5 +1,5 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
-import { addDecimal, assertDecimalString, assertObjectInput, compareDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, assertDecimalString, assertObjectInput, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 
 const STRATEGY_MODES = Object.freeze(["read-only", "conservative", "aggressive"])
 const TRADING_MODES = Object.freeze(["testnet", "live"])
@@ -7,6 +7,8 @@ const OUTCOMES = Object.freeze(["success", "failed"])
 const SECRET_ASSIGNMENT = /\b(api[\s_-]?key|api[\s_-]?secret|client[\s_-]?secret|access[\s_-]?token|secret|token|password|authorization|signature)\b(\s*[:=]\s*|\s+is\s+|\s+)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
 const BEARER_TOKEN = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi
 const URL_CREDENTIALS = /(https?:\/\/)[^/@\s:]+:[^/@\s]+@/gi
+const DECISION_SECRET_ASSIGNMENT = /\b(api[\s_-]?key|api[\s_-]?secret|client[\s_-]?secret|access[\s_-]?token|secret|token|password|signature|cookie|credential|bearer)\b(\s*[:=]\s*|\s+is\s+)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
+const DECISION_AUTHORIZATION_ASSIGNMENT = /\bauthorization\b\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
 
 const isSafeInteger = (value) => Number.isSafeInteger(value) && !Object.is(value, -0)
 const isNonNegativeSafeInteger = (value) => isSafeInteger(value) && value >= 0
@@ -28,6 +30,31 @@ const requireString = ({ value, field }) => {
     throw new TypeError(`${field} must be a non-empty string`)
   }
   return value.trim()
+}
+
+const requireDecisionExplanation = ({ value, field }) => {
+  const explanation = requireString({
+    value,
+    field,
+  })
+  return explanation
+    .replace(/[\r\n]+/g, " ")
+    .replace(DECISION_SECRET_ASSIGNMENT, "$1$2[REDACTED]")
+    .replace(DECISION_AUTHORIZATION_ASSIGNMENT, "$1[REDACTED]")
+    .replace(BEARER_TOKEN, "Bearer [REDACTED]")
+    .replace(URL_CREDENTIALS, "$1[REDACTED]@")
+    .slice(0, 512)
+}
+
+const requireReasonCode = ({ value, field }) => {
+  const code = requireString({
+    value,
+    field,
+  })
+  if (!/^[A-Z0-9_]{1,80}$/.test(code)) {
+    throw new TypeError(`${field} must be a stable uppercase reason code`)
+  }
+  return code
 }
 
 const requireBoolean = ({ value, field }) => {
@@ -544,58 +571,401 @@ const mapStrategyDecisionInputs = (inputs) => {
   }
 }
 
-/** Map an actionable strategy decision; NO_ACTION evaluations are not journal events. */
+/** Map a strategy decision; no-action recovery decisions require explicit evidence. */
+function mapOptionalRecoveryDecimal({ value, field } = {}) {
+  if (value === undefined) {
+    return undefined
+  }
+  return requireDecimalString({
+    value,
+    field,
+  })
+}
+
+function mapRecoveryInventoryDispositionDecimals({ value } = {}) {
+  const decimalFields = [
+    ["quantity", "recoveryEvidence.inventoryDisposition.quantity"],
+    ["minimumQuantity", "recoveryEvidence.inventoryDisposition.minimumQuantity"],
+    ["minimumNotional", "recoveryEvidence.inventoryDisposition.minimumNotional"],
+    ["quantityStepSize", "recoveryEvidence.inventoryDisposition.quantityStepSize"],
+    ["maximumQuantity", "recoveryEvidence.inventoryDisposition.maximumQuantity"],
+    ["maximumNotional", "recoveryEvidence.inventoryDisposition.maximumNotional"],
+    ["evaluatedQuantity", "recoveryEvidence.inventoryDisposition.evaluatedQuantity"],
+    ["evaluatedNotional", "recoveryEvidence.inventoryDisposition.evaluatedNotional"],
+    ["evaluatedPrice", "recoveryEvidence.inventoryDisposition.evaluatedPrice"],
+    ["requiredPrice", "recoveryEvidence.inventoryDisposition.requiredPrice"],
+    ["maximumPrice", "recoveryEvidence.inventoryDisposition.maximumPrice"],
+  ]
+  const mapped = {}
+  for (const [key, field] of decimalFields) {
+    const decimal = mapOptionalRecoveryDecimal({
+      value: value[key],
+      field,
+    })
+    if (decimal !== undefined) {
+      mapped[key] = decimal
+    }
+  }
+  return mapped
+}
+
+function mapRecoveryInventoryDisposition({ value } = {}) {
+  if (value === undefined || value === null) {
+    return null
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("recoveryEvidence.inventoryDisposition must be an object or null")
+  }
+  const allowedFields = new Set([
+    "status",
+    "reason",
+    "quantity",
+    "minimumQuantity",
+    "minimumNotional",
+    "quantityStepSize",
+    "maximumQuantity",
+    "maximumNotional",
+    "evaluatedQuantity",
+    "evaluatedNotional",
+    "evaluatedPrice",
+    "requiredPrice",
+    "maximumPrice",
+  ])
+  if (Object.keys(value).some((key) => !allowedFields.has(key))) {
+    throw new TypeError("recoveryEvidence.inventoryDisposition contains unsupported fields")
+  }
+  const mapped = {
+    status: requireString({
+      value: value.status,
+      field: "recoveryEvidence.inventoryDisposition.status",
+    }),
+  }
+  if (value.reason !== undefined) {
+    mapped.reason = requireString({
+      value: value.reason,
+      field: "recoveryEvidence.inventoryDisposition.reason",
+    })
+  }
+  return {
+    ...mapped,
+    ...mapRecoveryInventoryDispositionDecimals({ value }),
+  }
+}
+
+function mapRecoveryFilterConstraint({ value } = {}) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("recoveryEvidence.filterSnapshot.constraints entries must be objects")
+  }
+  return {
+    type: requireString({
+      value: value.type,
+      field: "recoveryEvidence.filterSnapshot.constraints.type",
+    }),
+    status: requireString({
+      value: value.status,
+      field: "recoveryEvidence.filterSnapshot.constraints.status",
+    }),
+    value: value.value === null
+      ? null
+      : requireDecimalString({
+        value: value.value,
+        field: "recoveryEvidence.filterSnapshot.constraints.value",
+      }),
+    assetCode: value.assetCode === null
+      ? null
+      : requireString({
+        value: value.assetCode,
+        field: "recoveryEvidence.filterSnapshot.constraints.assetCode",
+      }),
+  }
+}
+
+function mapRecoveryFilterSnapshot({ value } = {}) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("recoveryEvidence.filterSnapshot must be an object")
+  }
+  if (!Array.isArray(value.constraints) || typeof value.available !== "boolean") {
+    throw new TypeError("recoveryEvidence.filterSnapshot must include constraints and availability")
+  }
+  return {
+    capturedAt: mapOptionalEvidenceTimestamp({
+      value: value.capturedAt,
+      field: "recoveryEvidence.filterSnapshot.capturedAt",
+    }),
+    version: mapOptionalEvidenceVersion({
+      value: value.version,
+      field: "recoveryEvidence.filterSnapshot.version",
+    }),
+    evaluationTimestamp: mapOptionalEvidenceTimestamp({
+      value: value.evaluationTimestamp,
+      field: "recoveryEvidence.filterSnapshot.evaluationTimestamp",
+    }),
+    captureSource: requireString({
+      value: value.captureSource,
+      field: "recoveryEvidence.filterSnapshot.captureSource",
+    }),
+    available: value.available,
+    constraints: mapArrayWithIndex({
+      values: value.constraints,
+      mapper: ({ value: constraint }) => mapRecoveryFilterConstraint({
+        value: constraint,
+      }),
+    }),
+  }
+}
+
+function mapRecoveryPlannedSell({ value } = {}) {
+  if (value === undefined || value === null) {
+    return null
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("recoveryEvidence.plannedSell must be an object or null")
+  }
+  if (value.side !== "SELL") {
+    throw new TypeError("recoveryEvidence.plannedSell.side must be SELL")
+  }
+  return {
+    side: "SELL",
+    type: requireString({
+      value: value.type,
+      field: "recoveryEvidence.plannedSell.type",
+    }),
+    price: requireDecimalString({
+      value: value.price,
+      field: "recoveryEvidence.plannedSell.price",
+    }),
+    quantity: requireDecimalString({
+      value: value.quantity,
+      field: "recoveryEvidence.plannedSell.quantity",
+    }),
+    notional: requireDecimalString({
+      value: value.notional,
+      field: "recoveryEvidence.plannedSell.notional",
+    }),
+    reasonCode: requireReasonCode({
+      value: value.reasonCode,
+      field: "recoveryEvidence.plannedSell.reasonCode",
+    }),
+    reason: requireDecisionExplanation({
+      value: value.reason,
+      field: "recoveryEvidence.plannedSell.reason",
+    }),
+  }
+}
+
+function mapStrategyRecoveryEvidenceQuantities({ value } = {}) {
+  return {
+    activeQuantity: requireDecimalString({
+      value: value.activeQuantity,
+      field: "recoveryEvidence.activeQuantity",
+    }),
+    keepQuantity: requireDecimalString({
+      value: value.keepQuantity,
+      field: "recoveryEvidence.keepQuantity",
+    }),
+    residualQuantity: requireDecimalString({
+      value: value.residualQuantity,
+      field: "recoveryEvidence.residualQuantity",
+    }),
+    candidateQuantity: requireDecimalString({
+      value: value.candidateQuantity,
+      field: "recoveryEvidence.candidateQuantity",
+    }),
+    sellableQuantity: requireDecimalString({
+      value: value.sellableQuantity,
+      field: "recoveryEvidence.sellableQuantity",
+    }),
+    evaluatedPrice: requireDecimalString({
+      value: value.evaluatedPrice,
+      field: "recoveryEvidence.evaluatedPrice",
+    }),
+    residualNotional: requireDecimalString({
+      value: value.residualNotional,
+      field: "recoveryEvidence.residualNotional",
+    }),
+    candidateNotional: requireDecimalString({
+      value: value.candidateNotional,
+      field: "recoveryEvidence.candidateNotional",
+    }),
+    sellableNotional: requireDecimalString({
+      value: value.sellableNotional,
+      field: "recoveryEvidence.sellableNotional",
+    }),
+  }
+}
+
+function mapStrategyRecoveryEvidence({ value } = {}) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("recoveryEvidence must be an object")
+  }
+  const inventoryDisposition = mapRecoveryInventoryDisposition({
+    value: value.inventoryDisposition,
+  })
+  const plannedSell = mapRecoveryPlannedSell({
+    value: value.plannedSell,
+  })
+  return {
+    status: requireString({
+      value: value.status,
+      field: "recoveryEvidence.status",
+    }),
+    reasonCode: requireReasonCode({
+      value: value.reasonCode,
+      field: "recoveryEvidence.reasonCode",
+    }),
+    reason: requireDecisionExplanation({
+      value: value.reason,
+      field: "recoveryEvidence.reason",
+    }),
+    ...(value.explanation === undefined ? {} : {
+      explanation: requireDecisionExplanation({
+        value: value.explanation,
+        field: "recoveryEvidence.explanation",
+      }),
+    }),
+    ...mapStrategyRecoveryEvidenceQuantities({ value }),
+    filterSnapshot: mapRecoveryFilterSnapshot({
+      value: value.filterSnapshot,
+    }),
+    ...(inventoryDisposition === null ? {} : { inventoryDisposition }),
+    ...(plannedSell === null ? {} : { plannedSell }),
+  }
+}
+
+function resolveStrategyDecisionActionSide({ action, index } = {}) {
+  if (action?.side === "BUY" || action?.side === "SELL") {
+    return action.side
+  }
+  throw new TypeError(`actions[${index}].side must be BUY or SELL`)
+}
+
+function mapStrategyDecisionActionReason({ action, index } = {}) {
+  const reasonFields = {}
+  if (action?.reason !== undefined) {
+    reasonFields.reason = requireReasonCode({
+      value: action.reason,
+      field: `actions[${index}].reason`,
+    })
+  }
+  if (action?.reasonCode !== undefined) {
+    reasonFields.reasonCode = requireReasonCode({
+      value: action.reasonCode,
+      field: `actions[${index}].reasonCode`,
+    })
+  }
+  if (action?.explanation !== undefined) {
+    reasonFields.explanation = requireDecisionExplanation({
+      value: action.explanation,
+      field: `actions[${index}].explanation`,
+    })
+  }
+  return reasonFields
+}
+
+function mapStrategyDecisionAction({ value: action, index } = {}) {
+  return {
+    side: resolveStrategyDecisionActionSide({
+      action,
+      index,
+    }),
+    type: requireString({
+      value: action?.type,
+      field: `actions[${index}].type`,
+    }),
+    price: requireDecimalString({
+      value: action?.price,
+      field: `actions[${index}].price`,
+    }),
+    quantity: requireDecimalString({
+      value: action?.quantity,
+      field: `actions[${index}].quantity`,
+    }),
+    ...mapStrategyDecisionActionReason({
+      action,
+      index,
+    }),
+  }
+}
+
+function mapStrategyDecisionReasonFields({ reason, reasonCode, explanation } = {}) {
+  const fields = {}
+  if (typeof reason === "string" && reason.trim()) {
+    fields.reason = requireDecisionExplanation({
+      value: reason,
+      field: "reason",
+    }).slice(0, 160)
+  }
+  if (typeof reasonCode === "string" && reasonCode.trim()) {
+    fields.reasonCode = requireReasonCode({
+      value: reasonCode,
+      field: "reasonCode",
+    })
+  }
+  if (explanation !== undefined) {
+    fields.explanation = requireDecisionExplanation({
+      value: explanation,
+      field: "explanation",
+    })
+  }
+  return fields
+}
+
+function assertStrategyDecisionShape({ strategy, actions, recoveryEvidence } = {}) {
+  if (strategy !== "CONSERVATIVE") {
+    throw new TypeError("strategy must be CONSERVATIVE")
+  }
+  if (!Array.isArray(actions) || (actions.length === 0 && recoveryEvidence === undefined)) {
+    throw new TypeError("strategy decision must contain actions or recovery evidence")
+  }
+}
+
+function mapStrategyDecisionPayload({
+  strategy,
+  symbol,
+  referencePrice,
+  reason,
+  reasonCode,
+  explanation,
+  inputs,
+  actions,
+  recoveryEvidence,
+} = {}) {
+  assertStrategyDecisionShape({
+    strategy,
+    actions,
+    recoveryEvidence,
+  })
+  return {
+    strategy,
+    symbol: requireString({
+      value: symbol,
+      field: "symbol",
+    }),
+    referencePrice: requireDecimalString({
+      value: referencePrice,
+      field: "referencePrice",
+    }),
+    ...mapStrategyDecisionReasonFields({
+      reason,
+      reasonCode,
+      explanation,
+    }),
+    ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
+    ...(recoveryEvidence === undefined ? {} : {
+      recoveryEvidence: mapStrategyRecoveryEvidence({ value: recoveryEvidence }),
+    }),
+    actions: mapArrayWithIndex({
+      values: actions,
+      mapper: mapStrategyDecisionAction,
+    }),
+  }
+}
+
 export const mapStrategyDecisionData = (input = {}) =>
   mapData({
     input,
     operation: "Strategy-decision event mapping",
-    mapper: ({ strategy, symbol, referencePrice, reason, inputs, actions }) => {
-      if (strategy !== "CONSERVATIVE") {
-        throw new TypeError("strategy must be CONSERVATIVE")
-      }
-      if (!Array.isArray(actions) || actions.length === 0) {
-        throw new TypeError("strategy decision must contain at least one actionable order")
-      }
-      return {
-        strategy,
-        symbol: requireString({
-          value: symbol,
-          field: "symbol",
-        }),
-        referencePrice: requireDecimalString({
-          value: referencePrice,
-          field: "referencePrice",
-        }),
-        ...(typeof reason === "string" && reason.trim() ? { reason: reason.trim().slice(0, 160) } : {}),
-        ...(inputs === undefined ? {} : { inputs: mapStrategyDecisionInputs(inputs) }),
-        actions: mapArrayWithIndex({
-          values: actions,
-          mapper: ({ value: action, index }) => ({
-            side: action?.side === "BUY" || action?.side === "SELL"
-              ? action.side
-              : (() => { throw new TypeError(`actions[${index}].side must be BUY or SELL`) })(),
-            type: requireString({
-              value: action?.type,
-              field: `actions[${index}].type`,
-            }),
-            price: requireDecimalString({
-              value: action?.price,
-              field: `actions[${index}].price`,
-            }),
-            quantity: requireDecimalString({
-              value: action?.quantity,
-              field: `actions[${index}].quantity`,
-            }),
-            ...(action?.reason === undefined ? {} : {
-              reason: requireString({
-                value: action.reason,
-                field: `actions[${index}].reason`,
-              }),
-            }),
-          }),
-        }),
-      }
-    },
+    mapper: mapStrategyDecisionPayload,
   })
 
 /** Map the local pending order immediately before broker submission. */
@@ -603,10 +973,15 @@ export const mapOrderSubmissionRequestedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-submission-requested event mapping",
-    mapper: ({ order }) => ({
+    mapper: ({ order, ownership }) => ({
       ...requireOrderFacts({ order }),
-      status: requireString({ value: order.status,
-        field: "order.status" }),
+      status: requireString({
+        value: order.status,
+        field: "order.status",
+      }),
+      ...(ownership === undefined
+        ? {}
+        : { ownership: mapOrderHistoryOwnership({ ownership }) }),
     }),
   })
 
@@ -615,13 +990,22 @@ export const mapOrderSubmittedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-submitted event mapping",
-    mapper: ({ order }) => ({
-      ...requireOrderFacts({ order }),
-      brokerOrderId: requireString({ value: order.brokerOrderId,
-        field: "brokerOrderId" }),
-      status: requireString({ value: order.status,
-        field: "order.status" }),
-    }),
+    mapper: ({ order, ownership }) => order instanceof CanonicalOrder
+      ? requireOrderHistoryFacts({
+          order,
+          ownership,
+        })
+      : ({
+        ...requireOrderFacts({ order }),
+        brokerOrderId: requireString({
+          value: order.brokerOrderId,
+          field: "brokerOrderId",
+        }),
+        status: requireString({
+          value: order.status,
+          field: "order.status",
+        }),
+      }),
   })
 
 /** Map a rejected or unknown submission without retaining raw errors or SDK data. */
@@ -629,17 +1013,20 @@ export const mapOrderSubmissionFailedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-submission-failed event mapping",
-    mapper: ({ order, outcome, error }) => {
+    mapper: ({ order, ownership, outcome, error, reasonCode, explanation }) => {
       if (!["REJECTED", "REJECTED_OR_UNKNOWN", "UNKNOWN"].includes(outcome)) {
         throw new TypeError("outcome must be REJECTED, REJECTED_OR_UNKNOWN, or UNKNOWN")
       }
-      return {
+      const mapped = {
         clientOrderId: requireString({ value: order?.clientOrderId,
           field: "clientOrderId" }),
         ...mapProviderProvenance({
           value: order,
           field: "order",
         }),
+        ...(ownership === undefined
+          ? {}
+          : { ownership: mapOrderHistoryOwnership({ ownership }) }),
         symbol: requireString({ value: order?.market?.symbol,
           field: "symbol" }),
         side: order?.side === "BUY" || order?.side === "SELL"
@@ -648,6 +1035,27 @@ export const mapOrderSubmissionFailedData = (input = {}) =>
         outcome,
         ...(error === undefined ? {} : { error: safeError({ error }) }),
       }
+      if (reasonCode !== undefined) {
+        const boundedReasonCode = requireString({
+          value: reasonCode,
+          field: "reasonCode",
+        })
+        if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(boundedReasonCode)) {
+          throw new TypeError("reasonCode must be a bounded uppercase failure code")
+        }
+        mapped.reasonCode = boundedReasonCode
+      }
+      if (explanation !== undefined) {
+        const humanReason = requireString({
+          value: explanation,
+          field: "explanation",
+        })
+        if (!humanReason.startsWith("REASON: ")) {
+          throw new TypeError("explanation must start with REASON:")
+        }
+        mapped.explanation = humanReason
+      }
+      return mapped
     },
   })
 
@@ -671,13 +1079,16 @@ export const mapOrderCancellationRequestedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-cancellation-requested event mapping",
-    mapper: ({ order, reason }) => {
+    mapper: ({ order, ownership, reason }) => {
       const facts = requireOrderFacts({ order })
       if (!["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
         throw new TypeError("order.status must be OPEN or PARTIALLY_FILLED before cancellation")
       }
       return {
         ...facts,
+        ...(ownership === undefined
+          ? {}
+          : { ownership: mapOrderHistoryOwnership({ ownership }) }),
         brokerOrderId: requireString({ value: order.brokerOrderId,
           field: "brokerOrderId" }),
         executedQuantity: requireDecimalString({
@@ -696,13 +1107,23 @@ export const mapOrderCancelledData = (input = {}) =>
   mapData({
     input,
     operation: "Order-cancelled event mapping",
-    mapper: ({ order }) => {
+    mapper: ({ order, ownership }) => {
+      if (order.status !== "CANCELED") {
+        throw new TypeError("order.status must be CANCELED")
+      }
+      if (order instanceof CanonicalOrder) {
+        return requireOrderHistoryFacts({
+          order,
+          ownership,
+        })
+      }
       const facts = requireOrderFacts({ order })
-      if (order.status !== "CANCELED") {throw new TypeError("order.status must be CANCELED")}
       return {
         ...facts,
-        brokerOrderId: requireString({ value: order.brokerOrderId,
-          field: "brokerOrderId" }),
+        brokerOrderId: requireString({
+          value: order.brokerOrderId,
+          field: "brokerOrderId",
+        }),
         executedQuantity: requireDecimalString({
           value: order.executedQuantity?.amount,
           field: "executedQuantity",
@@ -717,27 +1138,41 @@ export const mapOrderCancelFailedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-cancel-failed event mapping",
-    mapper: ({ order, outcome, error }) => {
+    mapper: ({ order, ownership, outcome, error }) => {
       if (!["ORDER_STATE_UNKNOWN", "UNCONFIRMED", "NOT_SENT", "NOT_REGISTERED", "NOT_CANCELED"].includes(outcome)) {
         throw new TypeError("outcome must describe an unconfirmed or unsuccessful cancellation")
       }
+      const facts = order instanceof CanonicalOrder
+        ? requireOrderHistoryFacts({
+          order,
+          ownership,
+        })
+        : {
+          clientOrderId: requireString({
+            value: order?.clientOrderId,
+            field: "clientOrderId",
+          }),
+          ...mapProviderProvenance({
+            value: order,
+            field: "order",
+          }),
+          symbol: requireString({
+            value: order?.market?.symbol,
+            field: "symbol",
+          }),
+          side: order?.side === "BUY" || order?.side === "SELL"
+            ? order.side
+            : (() => { throw new TypeError("order.side must be BUY or SELL") })(),
+          ...(typeof order?.brokerOrderId === "string" && order.brokerOrderId.trim()
+            ? { brokerOrderId: order.brokerOrderId.trim() }
+            : {}),
+          status: requireString({
+            value: order?.status,
+            field: "order.status",
+          }),
+        }
       return {
-        clientOrderId: requireString({ value: order?.clientOrderId,
-          field: "clientOrderId" }),
-        ...mapProviderProvenance({
-          value: order,
-          field: "order",
-        }),
-        symbol: requireString({ value: order?.market?.symbol,
-          field: "symbol" }),
-        side: order?.side === "BUY" || order?.side === "SELL"
-          ? order.side
-          : (() => { throw new TypeError("order.side must be BUY or SELL") })(),
-        ...(typeof order?.brokerOrderId === "string" && order.brokerOrderId.trim()
-          ? { brokerOrderId: order.brokerOrderId.trim() }
-          : {}),
-        status: requireString({ value: order?.status,
-          field: "order.status" }),
+        ...facts,
         outcome,
         ...(error === undefined ? {} : { error: safeError({ error }) }),
       }
@@ -947,13 +1382,14 @@ function mapFillExecutionData({ fill }) {
   }
 }
 
-function mapFillAppliedFields({ fill }) {
+function mapFillAppliedFields({ fill, ownership }) {
   if (!(fill instanceof Fill)) {
     throw new TypeError("fill must be a canonical Fill")
   }
   return {
     ...mapFillIdentityData({ fill }),
     ...mapFillExecutionData({ fill }),
+    ...(ownership === undefined ? {} : mapOrderHistoryOwnership({ ownership })),
   }
 }
 
@@ -961,7 +1397,10 @@ export const mapFillAppliedData = (input = {}) =>
   mapData({
     input,
     operation: "Fill-applied event mapping",
-    mapper: ({ fill }) => mapFillAppliedFields({ fill }),
+    mapper: ({ fill, ownership }) => mapFillAppliedFields({
+      fill,
+      ownership,
+    }),
   })
 
 const requireExecutionOrderFacts = ({ order }) => {
@@ -984,6 +1423,94 @@ const requireExecutionOrderFacts = ({ order }) => {
       field: "status" }),
   }
 }
+
+
+function mapOrderHistoryOwnership({ ownership } = {}) {
+  if (ownership === undefined) {
+    return undefined
+  }
+  const mapped = {
+    strategyId: requireString({
+      value: ownership.strategyId,
+      field: "ownership.strategyId",
+    }),
+    positionId: requireString({
+      value: ownership.positionId,
+      field: "ownership.positionId",
+    }),
+    purpose: requireString({
+      value: ownership.purpose,
+      field: "ownership.purpose",
+    }),
+  }
+  if (ownership.cycleId !== undefined) {
+    mapped.cycleId = requireString({
+      value: ownership.cycleId,
+      field: "ownership.cycleId",
+    })
+  }
+  return mapped
+}
+
+function requireOrderHistoryFacts({ order, ownership }) {
+  if (!(order instanceof CanonicalOrder)) {
+    throw new TypeError("order must be a canonical Harvester order")
+  }
+  const facts = {
+    ...requireExecutionOrderFacts({ order }),
+    type: requireString({
+      value: order.type,
+      field: "order.type",
+    }),
+    ...(order.limitPrice === undefined ? {} : {
+      price: requireDecimalString({
+        value: order.limitPrice.amount,
+        field: "order.limitPrice",
+      }),
+    }),
+    quantity: requireDecimalString({
+      value: order.originalQuantity.amount,
+      field: "order.originalQuantity",
+    }),
+    market: order.market.value,
+    originalQuantity: requireDecimalString({
+      value: order.originalQuantity.amount,
+      field: "order.originalQuantity",
+    }),
+    executedQuantity: requireDecimalString({
+      value: order.executedQuantity.amount,
+      field: "order.executedQuantity",
+    }),
+    remainingQuantity: requireDecimalString({
+      value: order.remainingQuantity?.amount ?? subtractDecimal({
+        left: order.originalQuantity.amount,
+        right: order.executedQuantity.amount,
+      }),
+      field: "order.remainingQuantity",
+    }),
+  }
+  if (order.limitPrice !== undefined) {
+    facts.price = requireDecimalString({
+      value: order.limitPrice.amount,
+      field: "order.limitPrice",
+    })
+  }
+  const timestampFields = ["createdAt", "acknowledgedAt", "updatedAt", "completedAt"]
+  for (const field of timestampFields) {
+    if (order[field] !== undefined) {
+      facts[field] = requireNonNegativeSafeInteger({
+        value: order[field],
+        field,
+      })
+    }
+  }
+  const mappedOwnership = mapOrderHistoryOwnership({ ownership })
+  if (mappedOwnership !== undefined) {
+    facts.ownership = mappedOwnership
+  }
+  return facts
+}
+
 
 const requireExecutionFillFacts = ({ fill }) => {
   if (!(fill instanceof Fill)) {throw new TypeError("fill must be a canonical Fill")}
@@ -1038,9 +1565,10 @@ export const mapExecutionAccountingFailedData = (input = {}) =>
   mapData({
     input,
     operation: "Execution-accounting-failed event mapping",
-    mapper: ({ order, fill, error }) => ({
+    mapper: ({ order, fill, ownership, error }) => ({
       ...requireExecutionOrderFacts({ order }),
       ...requireExecutionFillFacts({ fill }),
+      ...(ownership === undefined ? {} : mapOrderHistoryOwnership({ ownership })),
       error: safeError({ error }),
     }),
   })
@@ -1054,37 +1582,157 @@ export const mapDuplicateFillData = (input = {}) => {
     duplicate: true } })
 }
 
-const mapRecoveryDustData = ({ dust }) => {
-  if (dust === undefined) {return undefined}
-  if (!dust || dust.status !== "EXCHANGE_CONSTRAINED_DUST") {throw new TypeError("dust.status must be EXCHANGE_CONSTRAINED_DUST")}
-  if (!["MIN_QUANTITY", "MIN_NOTIONAL", "QUANTITY_INCREMENT"].includes(dust.reason)) {throw new TypeError("dust.reason must identify the limiting exchange filter")}
-  const mapped = { status: "EXCHANGE_CONSTRAINED_DUST",
-    quantity: requireDecimalString({ value: dust.quantity,
-      field: "dust.quantity" }),
-    reason: dust.reason }
-  const fields = { MIN_QUANTITY: ["minimumQuantity", "evaluatedQuantity"],
-    MIN_NOTIONAL: ["minimumQuantity", "minimumNotional", "evaluatedQuantity", "evaluatedNotional"],
-    QUANTITY_INCREMENT: ["quantityStepSize", "evaluatedQuantity"] }[dust.reason]
-  for (const field of fields) {mapped[field] = requireDecimalString({ value: dust[field],
-    field: `dust.${field}` })}
-  if (compareDecimal({ left: mapped.quantity,
-    right: "0" }) <= 0) {throw new RangeError("dust.quantity must be positive")}
-  if (dust.reason === "MIN_QUANTITY" &&
-      compareDecimal({ left: mapped.evaluatedQuantity,
-        right: mapped.minimumQuantity }) >= 0) {
-    throw new RangeError("dust MIN_QUANTITY evidence does not prove the quantity is below the minimum")
-  }
-  if (dust.reason === "MIN_NOTIONAL" &&
-      (compareDecimal({ left: mapped.evaluatedQuantity,
-        right: mapped.minimumQuantity }) < 0 ||
-       compareDecimal({ left: mapped.evaluatedNotional,
-         right: mapped.minimumNotional }) >= 0)) {
-    throw new RangeError("dust MIN_NOTIONAL evidence does not prove the notional is below the minimum")
-  }
-  if (dust.reason === "QUANTITY_INCREMENT" && mapped.evaluatedQuantity !== "0") {
-    throw new RangeError("dust QUANTITY_INCREMENT evidence must record a zero rounded candidate")
+/** Preserve decision-time evaluated values; never reconstruct them from newer market data. */
+const mapOptionalRecoveryDustEvidence = ({ dust, mapped }) => {
+  for (const field of ["evaluatedPrice", "evaluatedNotional"]) {
+    if (dust[field] === undefined) {
+      continue
+    }
+    const value = requireDecimalString({
+      value: dust[field],
+      field: `dust.${field}`,
+    })
+    if (field === "evaluatedPrice" && compareDecimal({
+      left: value,
+      right: "0",
+    }) <= 0) {
+      throw new RangeError("dust.evaluatedPrice must be positive")
+    }
+    if (field === "evaluatedNotional" && compareDecimal({
+      left: value,
+      right: "0",
+    }) < 0) {
+      throw new RangeError("dust.evaluatedNotional must be non-negative")
+    }
+    mapped[field] = value
   }
   return mapped
+}
+
+const recoveryDustFieldsByReason = {
+  MIN_QUANTITY: ["minimumQuantity", "evaluatedQuantity"],
+  MIN_NOTIONAL: ["minimumQuantity", "minimumNotional", "evaluatedQuantity", "evaluatedNotional"],
+  QUANTITY_INCREMENT: ["quantityStepSize", "evaluatedQuantity"],
+}
+
+const validateRecoveryDustPositiveValues = ({ mapped }) => {
+  if (compareDecimal({
+    left: mapped.quantity,
+    right: "0",
+  }) <= 0) {
+    throw new RangeError("dust.quantity must be positive")
+  }
+  for (const field of ["minimumQuantity", "minimumNotional", "quantityStepSize"]) {
+    if (mapped[field] !== undefined && compareDecimal({
+      left: mapped[field],
+      right: "0",
+    }) <= 0) {
+      throw new RangeError(`dust.${field} must be positive`)
+    }
+  }
+}
+
+const validateRecoveryDustEvaluatedQuantity = ({ mapped }) => {
+  if (mapped.evaluatedQuantity !== undefined && compareDecimal({
+    left: mapped.evaluatedQuantity,
+    right: "0",
+  }) < 0) {
+    throw new RangeError("dust.evaluatedQuantity must be non-negative")
+  }
+}
+
+const validateMinimumQuantityDustEvidence = ({ mapped }) => {
+  if (compareDecimal({
+    left: mapped.evaluatedQuantity,
+    right: mapped.minimumQuantity,
+  }) >= 0) {
+    throw new RangeError("dust MIN_QUANTITY evidence does not prove the quantity is below the minimum")
+  }
+}
+
+const validateMinimumNotionalDustEvidence = ({ mapped }) => {
+  const quantityBelowMinimum = compareDecimal({
+    left: mapped.evaluatedQuantity,
+    right: mapped.minimumQuantity,
+  }) < 0
+  const notionalMeetsMinimum = compareDecimal({
+    left: mapped.evaluatedNotional,
+    right: mapped.minimumNotional,
+  }) >= 0
+  const notionalIsNonPositive = compareDecimal({
+    left: mapped.evaluatedNotional,
+    right: "0",
+  }) <= 0
+  if (quantityBelowMinimum || notionalIsNonPositive || notionalMeetsMinimum) {
+    throw new RangeError("dust MIN_NOTIONAL evidence does not prove the notional is below the minimum")
+  }
+}
+
+const validateQuantityIncrementDustEvidence = ({ mapped }) => {
+  if (compareDecimal({
+    left: mapped.evaluatedQuantity,
+    right: mapped.quantityStepSize,
+  }) >= 0) {
+    throw new RangeError("dust QUANTITY_INCREMENT evidence must record a fee-adjusted candidate below the quantity step")
+  }
+}
+
+const validateRecoveryDustReasonEvidence = ({ dust, mapped }) => {
+  if (dust.reason === "MIN_QUANTITY") {
+    validateMinimumQuantityDustEvidence({ mapped })
+    return
+  }
+  if (dust.reason === "MIN_NOTIONAL") {
+    validateMinimumNotionalDustEvidence({ mapped })
+    return
+  }
+  validateQuantityIncrementDustEvidence({ mapped })
+}
+
+const mapRequiredRecoveryDustEvidence = ({ dust, fields }) => {
+  const mapped = {
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    quantity: requireDecimalString({
+      value: dust.quantity,
+      field: "dust.quantity",
+    }),
+    reason: dust.reason,
+  }
+  for (const field of fields) {
+    mapped[field] = requireDecimalString({
+      value: dust[field],
+      field: `dust.${field}`,
+    })
+  }
+  return mapped
+}
+
+const mapRecoveryDustData = ({ dust }) => {
+  if (dust === undefined) {
+    return undefined
+  }
+  if (!dust || typeof dust !== "object" || Array.isArray(dust) ||
+      dust.status !== "EXCHANGE_CONSTRAINED_DUST") {
+    throw new TypeError("dust.status must be EXCHANGE_CONSTRAINED_DUST")
+  }
+  if (!Object.hasOwn(recoveryDustFieldsByReason, dust.reason)) {
+    throw new TypeError("dust.reason must identify the limiting exchange filter")
+  }
+  const fields = recoveryDustFieldsByReason[dust.reason]
+  const mapped = mapRequiredRecoveryDustEvidence({
+    dust,
+    fields,
+  })
+  validateRecoveryDustPositiveValues({ mapped })
+  validateRecoveryDustEvaluatedQuantity({ mapped })
+  validateRecoveryDustReasonEvidence({
+    dust,
+    mapped,
+  })
+  return mapOptionalRecoveryDustEvidence({
+    dust,
+    mapped,
+  })
 }
 
 /** Map a completed recovery cycle with its profit threshold and exact retained-inventory evidence. */
@@ -1092,7 +1740,7 @@ export const mapRecoveryCycleCompletedData = (input = {}) =>
   mapData({
     input,
     operation: "Recovery-cycle-completed event mapping",
-    mapper: ({ symbol, marketId, freeQuantity, keepQuantity, minProfit, realizedNetProfit, dust }) => {
+    mapper: ({ strategyId, symbol, marketId, freeQuantity, keepQuantity, minProfit, realizedNetProfit, dust }) => {
       const mappedKeepQuantity = requireDecimalString({ value: keepQuantity,
         field: "keepQuantity" })
       const mappedMinProfit = requireDecimalString({ value: minProfit,
@@ -1119,6 +1767,12 @@ export const mapRecoveryCycleCompletedData = (input = {}) =>
           field: "symbol" }),
         marketId: requireString({ value: marketId,
           field: "marketId" }),
+        ...(strategyId === undefined ? {} : {
+          strategyId: requireString({
+            value: strategyId,
+            field: "strategyId",
+          }),
+        }),
         freeQuantity: mappedFreeQuantity,
         keepQuantity: mappedKeepQuantity,
         minProfit: mappedMinProfit,
@@ -1411,8 +2065,8 @@ export const mapAccountOpenOrdersCapturedData = (input = {}) =>
     input,
     operation: "Account-open-orders-captured event mapping",
     mapper: ({ phase, observedAt, orders, readiness, blockReasons = [] }) => {
-      if (!["OPENING", "PREFLIGHT", "RECOVERY"].includes(phase)) {
-        throw new TypeError("phase must be OPENING, PREFLIGHT, or RECOVERY")
+      if (!["OPENING", "CLOSING", "PREFLIGHT", "RECOVERY"].includes(phase)) {
+        throw new TypeError("phase must be OPENING, CLOSING, PREFLIGHT, or RECOVERY")
       }
       const normalizedObservedAt = requireNonNegativeSafeInteger({
         value: observedAt,
@@ -1724,32 +2378,30 @@ export const mapOrderUpdatedData = (input = {}) =>
   mapData({
     input,
     operation: "Order-updated event mapping",
-    mapper: ({ order, executionType, evidence }) => {
-      if (!(order instanceof CanonicalOrder)) {throw new TypeError("order must be a canonical Harvester order")}
-      return {
-        ...requireExecutionOrderFacts({ order }),
-        originalQuantity: requireDecimalString({ value: order.originalQuantity?.amount,
-          field: "originalQuantity" }),
-        executedQuantity: requireDecimalString({ value: order.executedQuantity?.amount,
-          field: "executedQuantity" }),
-        ...(order.limitPrice === undefined ? {} : { price: requireDecimalString({ value: order.limitPrice.amount,
-          field: "price" }) }),
-        ...(order.updatedAt === undefined ? {} : {
-          updatedAt: requireNonNegativeSafeInteger({ value: order.updatedAt,
-            field: "order.updatedAt" }),
+    mapper: ({ order, executionType, evidence, ownership }) => ({
+      ...requireOrderHistoryFacts({
+        order,
+        ownership,
+      }),
+      ...(executionType === undefined ? {} : {
+        executionType: requireString({
+          value: executionType,
+          field: "executionType",
         }),
-        ...(executionType === undefined ? {} : { executionType: requireString({ value: executionType,
-          field: "executionType" }) }),
-        ...(typeof evidence?.cumulativeQuoteQuantity === "string" ? { cumulativeQuoteQuantity: requireDecimalString({ value: evidence.cumulativeQuoteQuantity,
-          field: "cumulativeQuoteQuantity" }) } : {}),
-        ...(evidence?.transactionTime === undefined ? {} : {
-          brokerTransactionTime: requireNonNegativeSafeInteger({
-            value: evidence.transactionTime,
-            field: "evidence.transactionTime",
-          }),
+      }),
+      ...(typeof evidence?.cumulativeQuoteQuantity === "string" ? {
+        cumulativeQuoteQuantity: requireDecimalString({
+          value: evidence.cumulativeQuoteQuantity,
+          field: "cumulativeQuoteQuantity",
         }),
-      }
-    },
+      } : {}),
+      ...(evidence?.transactionTime === undefined ? {} : {
+        brokerTransactionTime: requireNonNegativeSafeInteger({
+          value: evidence.transactionTime,
+          field: "evidence.transactionTime",
+        }),
+      }),
+    }),
   })
 
 
@@ -1777,6 +2429,32 @@ function mapMarketTradingRuleConstraints({ constraints }) {
       }),
     }),
   })
+}
+
+function mapOptionalEvidenceTimestamp({ value, field } = {}) {
+  if (value === undefined || value === null) {
+    return null
+  }
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError([field, " must be a non-negative safe integer timestamp or null"].join(""))
+  }
+  return value
+}
+
+function mapOptionalEvidenceVersion({ value, field } = {}) {
+  if (value === undefined || value === null) {
+    return null
+  }
+  if (typeof value === "string") {
+    return requireString({
+      value,
+      field,
+    })
+  }
+  if (Number.isSafeInteger(value) && value >= 0) {
+    return value
+  }
+  throw new TypeError("Evidence version must be a string, non-negative safe integer, or null")
 }
 
 function mapMarketTradingRulesFields({ metadata }) {
@@ -1809,6 +2487,14 @@ function mapMarketTradingRulesFields({ metadata }) {
       value: metadata.orderType,
       field: "metadata.orderType",
     }),
+    metadataCapturedAt: mapOptionalEvidenceTimestamp({
+      value: metadata.metadataCapturedAt,
+      field: "metadata.metadataCapturedAt",
+    }),
+    metadataVersion: mapOptionalEvidenceVersion({
+      value: metadata.metadataVersion,
+      field: "metadata.metadataVersion",
+    }),
     supportedOrderTypes: mapArrayWithIndex({
       values: metadata.supportedOrderTypes,
       mapper: ({ value: type, index }) => requireString({
@@ -1835,7 +2521,7 @@ export const mapOrderSubmissionDeferredData = (input = {}) =>
   mapData({
     input,
     operation: "Order-submission-deferred event mapping",
-    mapper: ({ order, reason }) => {
+    mapper: ({ order, reason, purpose, registered, explanation }) => {
       const boundedReason = requireString({
         value: reason,
         field: "reason",
@@ -1843,9 +2529,36 @@ export const mapOrderSubmissionDeferredData = (input = {}) =>
       if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(boundedReason)) {
         throw new TypeError("reason must be a bounded uppercase deferral code")
       }
-      return {
+      const mapped = {
         ...requireOrderFacts({ order }),
         reason: boundedReason,
       }
+      if (explanation !== undefined) {
+        const humanReason = requireString({
+          value: explanation,
+          field: "explanation",
+        })
+        if (!humanReason.startsWith("REASON: ")) {
+          throw new TypeError("explanation must start with REASON:")
+        }
+        mapped.explanation = humanReason
+      }
+      if (purpose !== undefined) {
+        const boundedPurpose = requireString({
+          value: purpose,
+          field: "purpose",
+        })
+        if (boundedPurpose !== "RECOVERY_SELL") {
+          throw new TypeError("purpose must be RECOVERY_SELL when supplied")
+        }
+        mapped.purpose = boundedPurpose
+      }
+      if (registered !== undefined) {
+        if (typeof registered !== "boolean") {
+          throw new TypeError("registered must be a boolean when supplied")
+        }
+        mapped.registered = registered
+      }
+      return mapped
     },
   })

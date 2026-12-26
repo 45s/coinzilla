@@ -1,4 +1,5 @@
 import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
+import { normalizeBinanceSpotSymbol } from "../../src/domain/binance-market-symbol.js"
 
 /**
  * Normalize and validate an operator-entered Binance Spot market symbol.
@@ -8,14 +9,7 @@ import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
  * @throws {TypeError} If the input is not a supported symbol.
  */
 export function normalizeSymbolInput(value) {
-  if (typeof value !== "string") {
-    throw new TypeError("symbol must be a string")
-  }
-  const symbol = value.trim().toUpperCase()
-  if (!/^[A-Z0-9]{5,20}$/.test(symbol)) {
-    throw new TypeError("symbol must contain 5–20 ASCII letters or digits")
-  }
-  return symbol
+  return normalizeBinanceSpotSymbol(value)
 }
 
 /**

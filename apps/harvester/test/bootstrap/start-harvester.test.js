@@ -11,17 +11,23 @@ import {
   Quantity,
   TradingRules,
 } from '@coinzilla/entities';
-import { toResult } from '@coinzilla/utils';
+import { multiplyDecimal, subtractDecimal, toResult } from '@coinzilla/utils';
 import { startHarvester } from '../../src/bootstrap/start-harvester.js';
 import { resolveHarvesterOptions } from '../../src/bootstrap/config/resolve-harvester-options.js';
 import { loadAppConfig } from '../../src/infrastructure/config/load-app-config.js';
+import { createHarvesterStrategyConfigValidators } from "../../src/shared/bootstrap/create-harvester-strategy-config-validators.js";
+
+const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 
 const createOpenOrderSnapshot = ({ order }) => {
   const openOrder = new Order({
     symbol: order.market.symbol,
     type: order.type,
     side: order.side,
-    quantity: Number(order.originalQuantity.amount) - Number(order.executedQuantity.amount),
+    quantity: Number(subtractDecimal({
+      left: order.originalQuantity.amount,
+      right: order.executedQuantity.amount,
+    })),
     price: Number(order.limitPrice.amount),
     id: order.brokerOrderId,
     clientOrderId: order.clientOrderId,
@@ -49,7 +55,11 @@ const testEventPublisher = Object.freeze({
   publish: () => ({ ok: true }),
   flush: async () => ({
     ok: true,
-    durable: true
+    durable: true,
+  }),
+  flushWrites: async () => ({
+    ok: true,
+    durable: true,
   }),
 })
 
@@ -70,18 +80,16 @@ const createTestCandle = ({
   isClosed,
 })
 const startHarvesterForTest = (input = {}) => {
-  let {eventPublisher} = input
-  if (!eventPublisher) {
-    eventPublisher = testEventPublisher
-  } else if (input.env?.NODE_ENV === "development" && typeof eventPublisher.flush !== "function") {
-    eventPublisher = {
-      ...eventPublisher,
-      flush: testEventPublisher.flush
+  const eventPublisher = input.eventPublisher
+    ? {
+      ...input.eventPublisher,
+      flush: input.eventPublisher.flush ?? testEventPublisher.flush,
+      flushWrites: input.eventPublisher.flushWrites ?? testEventPublisher.flushWrites,
     }
-  }
+    : testEventPublisher
   return startHarvester({
     ...input,
-    eventPublisher
+    eventPublisher,
   })
 }
 
@@ -151,7 +159,7 @@ test('fails startup when configuration loading or validation fails', async () =>
 });
 
 test('loads the default validated strategy and pair configuration', async () => {
-  const config = await loadAppConfig();
+  const config = await loadAppConfig({ strategyConfigValidators });
   assert.ok(config.strategies.CG_coinGrabber.pairs.ZROFDUSD);
   assert.equal(Object.hasOwn(config, 'runtime'), false);
 });
@@ -240,6 +248,7 @@ function createOrdinaryTradeConfig() {
           ZROUSDT: {
             enabled: true,
             tradingEnvironment: 'both',
+            enableVolatilityProtection: true,
             priceStepPercent: 0.5,
             orderQuantity: 10,
             keepQuantity: 1,
@@ -261,6 +270,7 @@ function createOrdinaryTradeState() {
     accountSnapshotCalls: 0,
     openOrderSnapshotCalls: 0,
     userDataErrors: [],
+    readinessLogs: [],
     orderSequence: 0,
     lastOrder: undefined,
     canonicalOrders: new Map(),
@@ -293,7 +303,26 @@ asset: baseAsset }),
       state.canonicalOrders.set(submitted.brokerOrderId, submitted)
       return toResult({ data: submitted })
     },
-    cancelOrder: async () => toResult({ error: new Error('Unexpected cancellation') }),
+    cancelOrder: async ({ order } = {}) => {
+      const currentOrder = state.canonicalOrders.get(String(order.brokerOrderId)) ?? order
+      const canceledOrder = new CanonicalOrder({
+        clientOrderId: currentOrder.clientOrderId,
+        brokerOrderId: currentOrder.brokerOrderId,
+        market: currentOrder.market,
+        side: currentOrder.side,
+        type: currentOrder.type,
+        limitPrice: currentOrder.limitPrice,
+        originalQuantity: currentOrder.originalQuantity,
+        executedQuantity: currentOrder.executedQuantity,
+        status: "CANCELED",
+        createdAt: currentOrder.createdAt,
+        acknowledgedAt: currentOrder.acknowledgedAt,
+        updatedAt: 2,
+        completedAt: 2,
+      })
+      state.canonicalOrders.set(String(canceledOrder.brokerOrderId), canceledOrder)
+      return toResult({ data: canceledOrder })
+    },
     getOpenOrders: async () => {
       state.openOrderSnapshotCalls += 1
       return toResult({
@@ -418,7 +447,8 @@ function createOrdinaryTradeStartOptions({ appConfig, broker, state } = {}) {
     now: () => 10,
     logger: {
       debug() {},
-      info() {},
+      info(...args) { state.readinessLogs.push(["info", ...args]) },
+      system(...args) { state.readinessLogs.push(["system", ...args]) },
       warn(...args) { state.userDataErrors.push(args) },
       error(...args) { state.userDataErrors.push(args) },
     },
@@ -453,7 +483,10 @@ asset: baseAsset }),
     quantity: new Quantity({ amount: '10',
 asset: baseAsset }),
     quoteQuantity: new Money({
-      amount: String(Number(buyIntent.price) * Number(buyIntent.quantity)),
+      amount: multiplyDecimal({
+        left: buyIntent.price,
+        right: buyIntent.quantity,
+      }),
       asset: quoteAsset,
     }),
     liquidityRole: 'MAKER',
@@ -488,7 +521,18 @@ function assertOrdinaryTradeStartup({ context, broker, state, market } = {}) {
       stack: entry.error?.stack,
     })),
   }))
-  assert.ok(broker.lastOrder, 'the startup ticker seed should be evaluated after volatility history becomes ready')
+  const readinessDiagnostics = JSON.stringify({
+    readinessLogs: state.readinessLogs,
+    errors: state.userDataErrors.map(([entry]) => ({
+      message: entry?.message,
+      code: entry?.code,
+      error: entry?.error?.message,
+    })),
+  })
+  assert.ok(
+    broker.lastOrder,
+    `the startup ticker seed should be evaluated after volatility history becomes ready; diagnostics: ${readinessDiagnostics}`,
+  )
   assert.equal(state.accountSnapshotCalls, 1)
   assert.equal(state.openOrderSnapshotCalls, 1)
   assert.equal(typeof state.onPrice, 'function')
@@ -503,8 +547,8 @@ function assertOrdinaryTradeShutdown({ context, state, market } = {}) {
   )
   assert.equal(
     state.openOrderSnapshotCalls,
-    4,
-    "the ordinary TRADE scenario must audit open orders at startup, reconcile before BUY cancellation, reconcile after user-data draining, and verify after recovery SELL replanning",
+    8,
+    "the ordinary TRADE scenario must audit startup, pre-cancel and post-drain state, verify recovery SELL replanning, drain after SELL cancellation, complete the owner-wide reconciliation and strategy re-proof, and capture the final CLOSING order set",
   )
   assert.equal(context.portfolio.getPosition({ marketId: market.id }).baseQuantity.amount, '10')
 }
@@ -677,6 +721,7 @@ function createVolatilityTestConfig() {
           DOGEUSDT: {
             enabled: true,
             tradingEnvironment: "both",
+            enableVolatilityProtection: true,
             investment: 100,
             orderQuantity: 100,
             keepQuantity: 1,
@@ -690,6 +735,7 @@ function createVolatilityTestConfig() {
           ZROUSDT: {
             enabled: true,
             tradingEnvironment: "both",
+            enableVolatilityProtection: true,
             investment: 100,
             orderQuantity: 10,
             keepQuantity: 0.01,
@@ -826,6 +872,23 @@ function createVolatilityAccountBroker({ metadataBySymbol, markets, balances, st
   }
 }
 
+function createBookTicker({ symbol, price }) {
+  return {
+    symbol,
+    bestBidPrice: multiplyDecimal({
+      left: price,
+      right: "0.99",
+    }),
+    bestBidQuantity: "100",
+    bestAskPrice: multiplyDecimal({
+      left: price,
+      right: "1.01",
+    }),
+    bestAskQuantity: "100",
+    timestamp: 10,
+  }
+}
+
 function createVolatilityMarketDataBroker({ state }) {
   return {
     getCandles: async ({ symbol, interval, limit } = {}) => {
@@ -860,14 +923,10 @@ function createVolatilityMarketDataBroker({ state }) {
     subscribeForBookTicker: async ({ symbol, onBookTicker } = {}) => {
       state.bookSubscriptions.push(symbol)
       const price = symbol === "DOGEUSDT" ? "0.1" : "1"
-      await onBookTicker({
+      await onBookTicker(createBookTicker({
         symbol,
-        bestBidPrice: String(Number(price) * 0.99),
-        bestBidQuantity: "100",
-        bestAskPrice: String(Number(price) * 1.01),
-        bestAskQuantity: "100",
-        timestamp: 10,
-      })
+        price,
+      }))
       return toResult({
         data: {
           unsubscribe: async () => {},

@@ -16,7 +16,7 @@ import {
   PAGE_TITLES,
 } from "./keyboard.js"
 
-export function resolveMarketAction(page) {
+function resolveMarketAction(page) {
   if (page === "pause") { return TELEGRAM_OPERATOR_ACTIONS.PAUSE }
   if (page === "resume") { return TELEGRAM_OPERATOR_ACTIONS.RESUME }
   return undefined
@@ -39,7 +39,7 @@ export function selectMarketsForAction({ markets,
   return []
 }
 
-export function formatMarketActionPrompt({ action,
+function formatMarketActionPrompt({ action,
  eligibleMarkets,
  text }) {
   const prompt = action === TELEGRAM_OPERATOR_ACTIONS.PAUSE

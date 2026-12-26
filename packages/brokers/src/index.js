@@ -1,8 +1,9 @@
-export { BinanceWebSocketBroker, BinanceWebSocketConfig } from "./infrastructure/binance/index.js"
-export { BitunixSpotBroker, BitunixSpotConfig } from "./infrastructure/bitunix/index.js"
-export { BitunixSpotWebSocketClient, BitunixWebSocketError } from "./infrastructure/bitunix/api/websocket-client.js"
-export { CoreBroker } from "./broker.core.js"
-export { normalizeBinanceId } from "./infrastructure/binance/adapters/normalize-binance-id.js"
+export { Broker } from "./broker/broker.js"
+export { BinanceWebSocketBroker, BinanceWebSocketConfig } from "./infrastructure/binance/spot/index.js"
+export { BitunixSpotBroker, BitunixSpotConfig } from "./infrastructure/bitunix/spot/index.js"
+export { BitunixFuturesBroker, BitunixFuturesConfig, BitunixFuturesWebSocketClient } from "./infrastructure/bitunix/futures/index.js"
+export { BitunixSpotWebSocketClient, BitunixWebSocketError } from "./infrastructure/bitunix/spot/api/websocket-client.js"
+export { normalizeBinanceId } from "./infrastructure/binance/spot/adapters/normalize-binance-id.js"
 export {
   BrokerCapabilities,
   BROKER_CAPABILITY_TYPES,
@@ -12,8 +13,10 @@ export {
 export { BrokerUnsupportedOperationError } from "./broker/errors/broker-unsupported-operation-error.js"
 export {
   BROKER_METHODS,
+  BROKER_OPTIONAL_METHODS,
   BROKER_COMPATIBILITY_METHODS,
   BROKER_MUTATION_OUTCOMES,
+  BROKER_ERROR_CODES,
   assertBrokerContract,
   getBrokerMutationOutcome,
 } from "./broker/broker-contract.js"

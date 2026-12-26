@@ -6,6 +6,49 @@
 
 This document defines the exchange-neutral public Broker contract, the compatibility surface retained for existing consumers, and the provider capability declaration model. Provider protocols and DTOs remain private to each provider implementation.
 
+## Public provider constructor
+
+Consumers may select either supported provider without importing an exchange-specific class:
+
+```js
+import { Broker } from "@coinzilla/brokers"
+
+const broker = new Broker({
+  provider: "binance",
+  apiKey,
+  apiSecret,
+  tradingMode: "testnet",
+})
+
+const spotBroker = new Broker({
+  provider: "bitunix",
+  apiKey,
+  apiSecret,
+  tradingMode: "live",
+})
+
+const futuresBroker = new Broker({
+  provider: "bitunix-futures",
+  apiKey,
+  apiSecret,
+  tradingMode: "live",
+  providerOptions: {
+    allowLiveOrderMutations: false,
+    allowLiveAccountMutations: false,
+  },
+})
+```
+
+- `provider` is required and must be exactly `"binance"`, `"bitunix"`, or `"bitunix-futures"`; missing and unknown providers fail during construction.
+- `apiKey`, `apiSecret`, and `tradingMode` are common top-level options. The selected provider validates credentials and its supported environment.
+- Binance requires explicit `tradingMode: "testnet" | "live"`; `NODE_ENV` never selects exchange endpoints.
+- Bitunix Spot and Bitunix USDT Futures require explicit `tradingMode: "live"`. Bitunix does not provide a TESTNET for either product; both are LIVE-only and the constructor does not silently infer LIVE.
+- Bitunix Futures uses the separate `bitunix-futures` provider ID and a Futures-specific configuration. LIVE order and account-setting mutations are disabled by default; `providerOptions.allowLiveOrderMutations` and `providerOptions.allowLiveAccountMutations` are explicit opt-ins, not readiness approvals. Optional `providerOptions.rateLimitScope` groups multiple API keys for one Bitunix UID under the same in-process REST limiter. Cross-process deployments may inject `providerOptions.dependencies.rateLimitCoordinator`; the coordinator must atomically reserve the UID-wide and endpoint-specific slots and return a non-negative delay in milliseconds. An explicit `rateLimitScope` is required with this dependency. Clients sharing one scope in a process must use the same coordinator instance; mixing coordinator modes or instances is rejected. No distributed coordinator is bundled, and the default limiter remains process-local.
+- Provider-specific configuration is namespaced under `providerOptions`. For example, use `providerOptions: { baseUrl, requestTimeout }` for Bitunix or `providerOptions: { websocketApiUrl, websocketStreamsUrl }` for Binance. Provider options cannot override common credentials, logger, or environment selection.
+- The optional common `logger` is passed to the selected adapter. Unknown top-level options fail fast rather than being silently ignored.
+- The constructor returns the selected concrete provider instance and validates it against `assertBrokerContract`. Existing `BinanceWebSocketBroker` and `BitunixSpotBroker` constructors remain supported; `BitunixFuturesBroker` is a separate Futures implementation. Concrete provider `instanceof` checks remain valid; both providers also satisfy `instanceof Broker` via the structural contract.
+- `Broker` is a constructor convenience, not an application provider registry or market-routing policy. Consuming applications retain ownership of account/market routing and composition.
+
 ## 1. Ownership and capability-model decision
 
 The shared exchange-neutral `BrokerCapabilities` value contract is owned by **Entities** and re-exported by Brokers for compatibility. Brokers owns the provider-specific declarations and the evidence supporting each status; it does not maintain a second capability class, vocabulary, status enum, validator, or lookup implementation.
@@ -84,56 +127,81 @@ The public `contractVersion`, `provider`, `environment.selectedMode`, and `envir
 
 ## 2. Structural Broker contract
 
-The common Broker API is a **structural contract**, not a required base class. Implementations do not need to extend `CoreBroker`.
-
 The public exports `BROKER_METHODS`, `BROKER_COMPATIBILITY_METHODS`, `BROKER_MUTATION_OUTCOMES`, and `assertBrokerContract({ broker })` define and verify the contract. The conformance suite runs against both Binance and Bitunix.
 
 ### Common operations
 
-All methods below are present on both provider facades. An unsupported implementation returns a failed `toResult` result containing a `BrokerUnsupportedOperationError`; it must not silently no-op, return `undefined`, fabricate data, or disguise unsupported behavior as an empty successful collection.
+All methods below are present on the Binance Spot, Bitunix Spot and Bitunix Futures facades. An unsupported implementation returns a failed `toResult` result containing a `BrokerUnsupportedOperationError`; it must not silently no-op, return `undefined`, fabricate data, or disguise unsupported behavior as an empty successful collection.
 
-| Method | Binance Spot | Bitunix Spot | Contract notes |
-|---|---|---|---|
-| `connect()` / `disconnect()` | Supported | Supported | Idempotent lifecycle hooks; provider resource behavior differs. |
-| `getBalances()` | Supported | Supported | Canonical `Balance[]`; exact decimal values. |
-| `getAccountSnapshot()` | Supported | Unsupported | Bitunix does not provide the source timestamp/version required for an authoritative snapshot. |
-| `getServerTime()` | Supported | Unsupported | Binance returns validated server time in Unix epoch milliseconds. |
-| `getExchangeMarkets()` | Supported | Supported | Normalized `Market[]`. |
-| `getOpenOrders()` | Supported | Supported | Current open orders; Bitunix requires a symbol, Binance can query account-wide or by symbol. |
-| `getCanonicalOrder()` | Supported | Unsupported | Bitunix Spot does not expose the client order identity required by `CanonicalOrder`. |
-| `getCanonicalOrderHistory()` | Supported | Unsupported | One bounded Binance query; not a claim of exhaustive account history. |
-| `getFills()` | Supported | Unsupported | Canonical `Fill[]`; Bitunix matching details do not prove stable execution identity or fill completeness. |
-| `getPrices({ symbol })` | Supported | Supported | One-shot ticker result; not a subscription. |
-| `getCandles({ symbol, interval, ... })` | Supported | Unsupported | Bitunix Spot kline data omits volume required by the canonical OHLCV contract. |
-| `createCanonicalOrder(input)` | Supported behind readiness/permission gates | Unsupported | Bitunix mutation blockers in #1185 remain in force. |
-| `cancelOrder({ symbol, orderId })` | Supported behind readiness/permission gates | Unsupported | Mutation outcome is explicit; unknown is never treated as success. |
-| `cancelAllOpenOrders({ symbol })` | Supported behind readiness/permission gates | Unsupported | Symbol-scoped Binance operation. |
-| `subscribeForPrices(...)` | Supported | Unsupported | Successful result supplies a cleanup handle. |
-| `subscribeForCandles(...)` | Supported | Unsupported | Successful result supplies a cleanup handle. |
-| `subscribeForBookTicker(...)` | Supported | Unsupported | Successful result supplies a cleanup handle. |
-| `subscribeForUserData(...)` | Supported | Unsupported | Binance readiness/recovery acknowledgement is mandatory before mutations. |
+| Method | Binance Spot | Bitunix Spot | Bitunix Futures | Contract notes |
+|---|---|---|---|---|
+| `connect()` / `disconnect()` | Supported | Supported | Supported | Idempotent lifecycle hooks; provider resource behavior differs. |
+| `getBalances()` | Supported | Supported | Supported | Canonical `Balance[]`; Futures projects exact USDT free/locked values and excludes promotional bonus. |
+| `getAccountSnapshot()` | Supported | Unsupported | Unsupported | Bitunix Futures has no documented source timestamp/version for an authoritative account snapshot. |
+| `getServerTime()` | Supported | Unsupported | Unsupported | Binance returns validated server time in Unix epoch milliseconds; no verified Bitunix Futures server-time endpoint. |
+| `getExchangeMarkets()` | Supported | Supported | Supported | Normalized `Market[]`; Futures returns OPEN/API-enabled contracts. |
+| `getOpenOrders({ symbol? })` | Supported | Supported | Unsupported | Futures pending rows remain available through `getFuturesPendingOrders()`; the common legacy projection does not preserve Futures semantics/completeness. |
+| `getCanonicalOrder()` | Supported | Unsupported | Supported | Futures verifies exchange order ID/client ID and symbol identity; missing exchange client ID fails closed. |
+| `getCanonicalOrderHistory({ symbol, orderId?, startTime?, endTime?, limit?, includeFollowingOrders? })` | Supported | Unsupported | Supported | One bounded symbol-scoped page; caller owns pagination and retention coverage. |
+| `getFills()` | Supported | Unsupported | Supported (bounded page) | Futures uses stable trade/order IDs and exact decimal quote notional; fee asset is unknown and complete account-wide history is not claimed. |
+| `getPrices({ symbol })` | Supported | Supported | Supported | One-shot ticker result; not a subscription. |
+| `getCandles({ symbol, interval, ... })` | Supported | Unsupported | Supported | Futures closed REST klines preserve exact OHLCV; Futures candle WebSocket subscription remains unsupported. |
+| `createCanonicalOrder(input)` | Supported behind readiness/permission gates | Unsupported | Unsupported | Spot-shaped common input cannot express Futures `tradeSide`, `positionId`, `reduceOnly` and hedge-mode selection. Use `createFuturesOrder()`. |
+| `cancelOrder({ symbol, orderId })` | Supported behind readiness/permission gates | Implemented behind explicit opt-in | Supported behind opt-in and private-session readiness | Futures requires `allowLiveOrderMutations: true`, active authenticated private user data, and caller-acknowledged REST reconciliation; one-shot dispatch and readback, no blind retry. |
+| `cancelAllOpenOrders({ symbol? })` | Supported behind readiness/permission gates | Implemented behind explicit opt-in; symbol-scoped | Supported behind opt-in and private-session readiness | Futures supports symbol-scoped or account-wide one-shot cancellation, preflight and final pending-order readback; callers must enforce single-writer ownership. |
+| `subscribeForPrices(...)` | Supported | Unsupported | Supported | Futures public trade channel; exact decimal price/quantity, exchange trade timestamp, no stable trade ID. |
+| `subscribeForCandles(...)` | Supported | Unsupported | Unsupported | Futures public kline payload lacks the documented candle open timestamp required by the common Candle contract. |
+| `subscribeForBookTicker(...)` | Supported | Unsupported | Supported | Futures one-level depth channel; exact best bid/ask, local receipt time and no source sequence. |
+| `subscribeForUserData({ symbols?, trackedOrders?, onEvent, onObservation, onStatus })` | Supported | Supported for polling observations | Supported for native raw observations | Binance emits native events through `onEvent`; Spot emits non-authoritative polling observations; Futures emits native private observations but no replay/sequence guarantee. Futures mutations additionally require explicit external reconciliation acknowledgement. |
 
 ### Compatibility methods
 
-These methods remain present on both facades for existing consumers. They are not aliases for canonical methods unless explicitly stated.
+These methods remain present on all provider facades for existing consumers. They are not aliases for canonical methods unless explicitly stated.
 
 | Method | Compatibility behavior |
 |---|---|
-| `getAssets()` | Legacy `Coin[]` projection. Use `getBalances()` for exact decimal balances. |
-| `getOrder({ symbol, orderId, clientOrderId? })` | Legacy `Order` lookup. Binance accepts broker or client identity; Bitunix accepts broker `orderId` only and returns an explicit unsupported error for `clientOrderId`. |
-| `getOrderHistory(...)` | Legacy provider history. Binance returns its bounded `allOrders` response; Bitunix returns one symbol-scoped page. Pagination and legacy row shape are not interchangeable. Use `getCanonicalOrderHistory()` when canonical order history is required. |
-| `getMyTrades(...)` | Legacy trade-history operation. Binance supports a bounded symbol-scoped response; Bitunix explicitly reports unsupported. It is not equivalent to canonical `getFills()`. |
-| `getPrice({ symbol })` | Compatibility alias for `getPrices({ symbol })` on both providers. |
-| `createOrder(input)` | Legacy `Order` placement facade. Binance supports it behind the same safety gates; Bitunix reports unsupported. Prefer `createCanonicalOrder()`. |
+| `getAssets()` | Legacy `Coin[]` projection. Bitunix Futures reports unsupported; use `getBalances()` for exact Futures balances. |
+| `getOrder({ symbol, orderId, clientOrderId? })` | Legacy `Order` lookup. Binance accepts broker or client identity; Bitunix Spot accepts broker `orderId` only; Bitunix Futures reports unsupported because the legacy order shape cannot preserve Futures semantics. |
+| `getOrderHistory(...)` | Legacy provider history. Binance returns bounded `allOrders`; Bitunix Spot returns one symbol-scoped page; Bitunix Futures reports unsupported. Use `getCanonicalOrderHistory()` for Futures canonical order history. |
+| `getMyTrades(...)` | Legacy trade-history operation. Binance supports a bounded symbol-scoped response; Bitunix Spot remains unsupported. Bitunix Futures returns one bounded array from its documented Futures execution-history endpoint, preserving exact provider fields; fee asset remains unavailable. Use `getFills()` for canonical Fill values. |
+| `getPrice({ symbol })` | Compatibility alias for `getPrices({ symbol })` on Binance, Bitunix Spot, and Bitunix Futures. |
+| `createOrder(input)` | Legacy Spot-shaped `Order` placement facade. Binance supports it behind safety gates; Bitunix Spot implements LIMIT base `quantity` and MARKET quote `quoteQuantity` behind explicit opt-in; Bitunix Futures reports unsupported. Use `createFuturesOrder()` with explicit Futures semantics. |
 | `getSymbolFilters({ symbol })` | Raw provider metadata retained for existing infrastructure adapters. It is not a normalized `TradingRules` value and is not part of the canonical method catalog. |
+
+## Dynamic order-price bounds
+
+The optional `getOrderPriceBounds({ symbol, side })` operation returns the broker's current normalized permitted price interval for the requested order side:
+
+- `{ status: "NOT_APPLICABLE" }` means the broker has authoritatively confirmed that no dynamic price interval applies to this market/order.
+- `{ status: "SUPPORTED", side, minPrice?, maxPrice?, observedAt, source }` provides exact decimal-string bounds derived from current authoritative reference-price evidence. Bounds are inclusive.
+- An unavailable, stale, malformed, unsupported or failed source must return a failed `BrokerOperationResult` with `BROKER_ERROR_CODES.ORDER_PRICE_BOUNDS_UNAVAILABLE`; it must not fabricate a bound or silently downgrade to a ticker value with different semantics.
+
+This operation is optional because providers without a documented dynamic price constraint need not implement it. Any consumer whose normalized market metadata advertises `DYNAMIC_PRICE_BAND` must fail closed before order mutation when this operation is absent or cannot provide authoritative bounds. Strategy/domain consumers use only the normalized interval and must not inspect provider filter names, wire fields, or error payloads. Provider registries and BrokerPort facades must forward this method whenever the selected adapter implements it; optional capability validation without facade forwarding is insufficient. If the adapter does not implement it, the registered facade must leave the method absent.
+
+### Canonical Binance order-history query semantics
+
+`getCanonicalOrderHistory()` remains one bounded, symbol-scoped query; it does not paginate automatically.
+
+- With `includeFollowingOrders` omitted or `false`, a supplied `orderId` preserves the established exact-order lookup behavior. This remains the default for existing reconnect/reconciliation callers.
+- With `includeFollowingOrders: true`, the caller must supply `orderId`. Binance treats this value as an inclusive lower-bound cursor, and the broker returns every canonical order from that bounded `allOrders` response rather than filtering to one exact ID.
+- Continue a pagination scan from the last returned order ID plus one. A short/empty page ends that one cursor scan; it does not prove account-wide, delisted-market, or retention-window completeness.
+- The option changes only read-only result selection. It does not change order placement, cancellation, mutation outcomes, or provider capabilities. Bitunix canonical order history remains explicitly unsupported.
+
+### Order quantity denomination
+
+- `quantity` always means base-asset units.
+- `quoteQuantity` means quote-asset units, is valid only for MARKET orders, and is mutually exclusive with `quantity`.
+- Binance maps `quoteQuantity` to its native `quoteOrderQty`; Bitunix maps LIMIT `quantity` and MARKET `quoteQuantity` directly to REST `volume`.
+- Providers must reject unsupported denominations. They must never estimate quote quantity from a ticker or execution price.
+- Bitunix order mutations remain disabled by default. `allowLiveOrderMutations: true` is an explicit opt-in, not production readiness or Harvester admission. `cancelAllOpenOrders({ symbol })` is limited to rows returned by the symbol-scoped current-order query; the exchange contract does not establish exhaustive coverage.
 
 There is no `getOrders()` alias. `getOpenOrders()` means the current open-order set; `getOrderHistory()` means a historical provider response. Similar names do not imply equivalent completeness, pagination, or result semantics.
 
 ### Provider-specific extensions
 
-Bitunix-only read operations remain inside `infrastructure/bitunix`: `getDeposits`, `getDepositAddress`, `getMatchingOrderDetails`, `getWithdrawalHistory`, `getExchangeRates`, `getOrderBook`, `getKlines`, and `getKlineHistory`. They are not promoted into the common Broker contract merely to make method names identical.
+Bitunix-only provider operations remain inside `infrastructure/bitunix`: reads `getDeposits`, `getDepositAddress`, `getMatchingOrderDetails`, `getWithdrawalHistory`, `getExchangeRates`, `getTokenNetworks`, `getUserInfo`, `getTaxFilingHistory`, `getOrderBook`, `getKlines`, and `getKlineHistory`; funds mutations `withdraw`, `cancelWithdrawal`, `transferInternally`, `cancelInternalTransfer`, and `transferFunds` are separately gated by `BitunixSpotConfig.allowLiveFundsMutations` (default false). These exchange-specific methods are not promoted into the common Broker contract merely to make method names identical.
 
-The Bitunix WebSocket RPC client is a provider-specific request/response transport. Its existence does not imply a continuous market or private user-data subscription.
+The Bitunix WebSocket RPC client is a provider-specific request/response transport. It exposes authenticated market/account reads plus symbol-scoped current orders, one-page order history, and matching-order detail. It does not imply account-wide order coverage, canonical fill completeness, a continuous market feed, or a private user-data subscription.
 
 ## 3. Results, errors, and mutation outcomes
 
@@ -165,7 +233,6 @@ HTTP/RPC conflicts and server failures, timeouts, connection loss after dispatch
 - Binance owns the WebSocket API and public Streams resources; disconnect must close provider-owned connections and stop subscriptions/user-data lifecycle resources.
 - Bitunix Spot uses stateless signed/unsigned REST requests for its supported operations. Its lifecycle flag is local adapter state; it does not create a persistent exchange connection.
 - Every successful subscription exposes cleanup. Disconnect cleans up provider-owned subscriptions. Unsupported Bitunix subscriptions return an explicit failed result and create no resource.
-- `CoreBroker` remains a compatibility base for existing provider and Market Simulator consumers. The structural Broker contract does not require inheritance; replacing or removing `CoreBroker` requires a separate consumer-backed migration.
 
 ## 6. Safety and ownership boundaries
 
@@ -173,3 +240,121 @@ HTTP/RPC conflicts and server failures, timeouts, connection loss after dispatch
 - REST/WS clients, authentication/signing, DTOs, protocol mapping, and provider-specific errors remain inside each provider infrastructure folder.
 - Harvester owns its application ports, adapters, registries, orchestration, and trading workflows. Brokers must not import or absorb them.
 - Providers may use different internal REST/WebSocket architectures while satisfying the same structural public contract.
+
+## User-data delivery channels
+
+Both providers expose the same `subscribeForUserData()` method and callback shape. Consumers never inspect provider classes or provider source code to choose a transport:
+
+```js
+await broker.subscribeForUserData({
+  symbols: ["BTCUSDT"],
+  trackedOrders: [],
+  onEvent,        // native exchange events
+  onObservation,  // non-authoritative polling observations
+  onStatus,       // lifecycle and health
+})
+```
+
+- **`onEvent`** is reserved for native exchange events. Binance uses its authenticated WebSocket user-data stream and returns `deliveryMode: "NATIVE_EVENTS"` with `nativePush: true`.
+- **`onObservation`** is reserved for explicitly scoped, non-authoritative observations. Bitunix Spot uses its private REST polling reconciler and returns `deliveryMode: "POLLING_OBSERVATIONS"` with `nativePush: false`. It requires a non-empty explicit `symbols` list and optionally accepts explicitly tracked order identities.
+- **`onStatus`** reports lifecycle and polling health. A polling status never upgrades observations into native events.
+- Bitunix advertises `OBSERVE_USER_DATA: SUPPORTED` while `SUBSCRIBE_USER_DATA: UNSUPPORTED`. Its `getAccountSnapshot()` remains unsupported. Polling observations are not canonical fills, cannot replay transient states, and cannot satisfy Harvester's authoritative account/user-data readiness gates.
+- Harvester routes the two callback channels independently. Its native event handler owns execution accounting; the observation handler is diagnostic-only and has no access to order accounting, the canonical event publisher, or trading readiness.
+
+A successful observation subscription is therefore not evidence that native user-data delivery or trading readiness is available.
+
+Binance declares `SUBSCRIBE_USER_DATA: SUPPORTED` and `OBSERVE_USER_DATA: UNSUPPORTED`: its authenticated native WebSocket events use `onEvent`, not a polling observation channel. Bitunix declares the inverse delivery capabilities and remains non-authoritative.
+
+The Binance subscription result retains the live `subscriptionId` getter and recovery acknowledgement controls from `UserDataSession`. Delivery metadata is attached without spreading/snapshotting the handle, so reconnects continue to expose the current remote subscription ID.
+
+## Bitunix USDT Futures provider — implementation status
+
+The `bitunix-futures` provider is a separate USDT-margined Futures adapter implemented in [PR #1806](https://github.com/45s/coinzilla/pull/1806), merged into `develop` as [`d6e98251363f8713ed1231a2eb4ac548c270eae8`](https://github.com/45s/coinzilla/commit/d6e98251363f8713ed1231a2eb4ac548c270eae8); implementation tracking [issue #1805](https://github.com/45s/coinzilla/issues/1805) is complete. This status describes implemented functionality and explicit limitations; it is not a production-readiness declaration. This status describes implemented functionality and explicit limitations; it is not a production-readiness declaration.
+
+### Common Broker methods
+
+| Method | Status | Evidence / limitation |
+|---|---|---|
+| `connect()` / `disconnect()` | Supported | Lifecycle cleanup for public/private WebSocket clients and listeners. |
+| `getBalances()` | Supported | Exact USDT free/locked projection; promotional bonus excluded. |
+| `getAccountSnapshot()` | Unsupported | Independent account, position, order and TP/SL reads have no shared source timestamp/version. |
+| `getServerTime()` | Unsupported | No verified Futures server-time endpoint. |
+| `getExchangeMarkets()` | Supported | Returns OPEN and API-enabled Futures contracts. |
+| `getOpenOrders()` | Unsupported | Use `getFuturesPendingOrders()`; the common legacy `Order[]` cannot preserve Futures semantics/completeness. |
+| `getCanonicalOrder()` | Supported | Detail lookup by exchange order ID or caller client ID; identity and symbol correlation enforced. |
+| `getCanonicalOrderHistory()` | Supported | One bounded symbol-scoped page; caller owns pagination and retention coverage. |
+| `getFills()` | Supported (bounded page) | Stable trade/order identity and exact quote notional; commission denomination is UNKNOWN because fee asset is absent. Complete account-wide history is not claimed. |
+| `getPrices()` | Supported | One-shot ticker with exact last and mark prices. |
+| `getCandles()` | Supported | Closed REST klines with exact decimals and documented interval-based close-time derivation. |
+| `createCanonicalOrder()` | Unsupported | Spot-shaped input cannot express Futures `tradeSide`, `positionId`, `reduceOnly` and hedge-mode semantics. |
+| `cancelOrder({ symbol, orderId })` | Supported behind gates | Explicit live opt-in, authenticated/reconciled private session, exact pending-order preflight, one-shot dispatch, matching CLOSE event and canonical readback. |
+| `cancelAllOpenOrders({ symbol? })` | Supported behind gates | One-shot symbol/account scope, preflight, matching CLOSE events and final pending-order readback; caller must enforce single-writer ownership. |
+| `subscribeForPrices()` | Supported | Public trade channel; exact price/quantity and exchange trade timestamp; no stable trade ID. |
+| `subscribeForCandles()` | Unsupported | Public kline payload lacks the documented candle-open timestamp required by the common contract. |
+| `subscribeForBookTicker()` | Supported | One-level depth channel; exact best bid/ask, local receipt timestamp and no source sequence. |
+| `subscribeForUserData()` | Supported (raw observations) | Native balance/position/order/TP-SL observations; no replay cursor, sequence or authoritative snapshot guarantee. |
+
+### Futures-specific reads
+
+- `getFuturesPendingOrders({ symbol?, orderId?, clientOrderId?, status?, startTime?, endTime?, limit?, skip? })`: one bounded pending-order page with exact decimals and Futures identity.
+- `getFuturesPendingTpSlOrders({ symbol?, positionId?, limit?, skip? })`: pending position TP/SL groups; exact trigger/quantity values, one bounded page.
+- `getFuturesTpSlOrderHistory({ symbol?, side?, positionMode?, startTime?, endTime?, limit?, skip? })`: bounded historical TP/SL page with exchange total and identity-preserving fields.
+- `getFuturesPositions({ symbol?, positionId? })` and `getFuturesPositionHistory(...)`: current and bounded historical position projections.
+- `getFuturesPositionMode()`, `getFuturesLeverageAndMarginMode({ symbol, marginCoin: "USDT" })`, and `getFuturesTradingSettings({ symbols? })`: authenticated account-setting reads.
+- `getFuturesFundingRate({ symbol })`, `getFuturesFundingRates()`, `getFuturesFundingRateHistory(...)`, and `getFuturesPositionTiers({ symbol })`: funding and risk-tier reads.
+- `getFuturesTradeHistory(...)`: one bounded raw execution-history page preserving exact fee and realized-PnL values and pagination metadata.
+- `getMyTrades({ symbol?, orderId?, positionId?, startTime?, endTime?, limit?, skip? })`: compatibility array projection over the same bounded Futures execution page; it does not claim complete account-wide history or commission denomination.
+
+### Futures-specific mutations
+
+All mutation flags default to false. These provider-specific operations do not change the exchange-neutral Broker order model.
+
+| Operation | Status and safety contract |
+|---|---|
+| `createFuturesOrder()` | MARKET/LIMIT placement with explicit Futures semantics, caller `clientId`, exact market-filter validation, private-session readiness and `allowLiveOrderMutations: true`. Placement is one-shot; mismatched or uncertain readback remains UNKNOWN. |
+| `modifyFuturesOrder()` | Identified pending LIMIT orders only; exact quantity and price; requires order-mutation opt-in/readiness, matching UPDATE event and final readback. |
+| `cancelOrder()` / `cancelAllOpenOrders()` | Require order-mutation opt-in/readiness; one-shot dispatch, matching CLOSE events and REST reconciliation. Never blindly retry. |
+| `closeFuturesPosition()`, `closeFuturesPositionBySide()`, `closeAllFuturesPositions()` | Require `allowLivePositionMutations: true` **and** an authenticated private session acknowledged after REST reconciliation. Exact position preflight, explicit account-wide confirmation, one-shot close and REST post-readback. |
+| `placeFuturesPositionTpSlOrder()` / `modifyFuturesPositionTpSlOrder()` | Position-level TP/SL only; exact open position and trigger validation; require matching private CREATE/UPDATE NEW event. |
+| `cancelFuturesPositionTpSlOrder()` / `cancelFuturesTpSlOrder()` | Exact symbol/order identity and matching private CLOSE event. Only CANCELED confirms user cancellation; SYSTEM_CANCELED, FAILED and FILLED remain distinct outcomes. A triggered child-order fill remains UNKNOWN. |
+| `setFuturesLeverage()`, `setFuturesMarginMode()`, `setFuturesPositionMode()` | Require `allowLiveAccountMutations: true`; reject unsafe exposure/pending-order/TP-SL preconditions; verify configuration through REST readback. Lost acknowledgements remain OUTCOME_UNKNOWN even if readback shows the requested setting. |
+| `adjustFuturesPositionMargin()` | Unsupported: no documented isolated-position-margin endpoint was found; do not emulate it with leverage or margin-mode changes. |
+
+Order-level TP/SL placement/modification remains unsupported because the documented child-order surface does not establish the required reduce-only/close-position guarantee. Attached TP/SL parameters on `createFuturesOrder()` and position-level TP/SL operations are separate, explicitly scoped capabilities.
+
+### WebSocket lifecycle and recovery
+
+- Public `trade` and `depth_book1` subscriptions share the public connection and return cleanup handles.
+- Private `balance`, `position`, `order` and `tpsl` subscriptions wait for login acknowledgement and emit raw observations through `onObservation`.
+- The client validates official channels, enforces documented outbound message/channel limits, sends heartbeat pings, detects missed pong, and uses bounded reconnect/resubscribe.
+- Every new private session starts with recovery required. Consumers must reconcile balances, positions, pending orders and TP/SL orders, then call `acknowledgeUserDataReconciliation({ reconciliationCompleted: true })`.
+- The acknowledgement is a consumer attestation, not proof of atomicity, event authority, sequence continuity or replay. Disconnect, reconnect and unsubscribe reset readiness.
+
+### Production status and limitations
+
+The REST client serializes dispatch conservatively and never automatically retries. State-changing requests are one-shot and explicitly marked `stateChanging: true`. Private observations are non-authoritative and non-replayable; complete account-wide fill history, atomic snapshots, gap-free recovery and process-restart recovery remain UNKNOWN. Bitunix Futures is LIVE-only; Bitunix does not provide a Futures TESTNET. Automated tests remain offline, and LIVE mutations are not permitted as implementation tests.
+
+The provider remains **NOT PRODUCTION READY** and must not be routed to Harvester or production execution. The remaining blockers are external protocol guarantees and verification, not a reason to fabricate support for unsupported common-model operations. See the [maintained Futures reference audit](./docs/bitunix-futures-reference-audit.md) and [issue #1805](https://github.com/45s/coinzilla/issues/1805).
+
+## Automated provider capability contract matrix
+
+The offline `src/broker/broker-capability-matrix.test.js` runs against all public provider IDs:
+
+| Provider | Product | Selected environment | Supported modes |
+| --- | --- | --- | --- |
+| `binance` | Spot | TESTNET | TESTNET, LIVE |
+| `bitunix` | Spot | LIVE | LIVE |
+| `bitunix-futures` | Futures | LIVE | LIVE |
+
+For every provider, the matrix checks that each canonical capability resolves to a valid status, omitted declarations remain `UNKNOWN`, supported declarations carry method/guarantee evidence, unsupported or unknown declarations carry a reason, and declared public methods exist on the adapter. The `UserDataSession` declaration is a lifecycle-session contract rather than a direct RPC method. The matrix also checks selected environment identity and explicit conditions for supported order-placement/cancellation mutations.
+
+This is a contract-declaration regression, not a live connectivity or account-permission test. It creates adapters without connecting and performs no exchange requests. Existing provider-specific behavioral conformance tests continue to verify the actual adapter operations.
+
+## Definite order-rejection error vocabulary
+
+Provider implementations translate documented, authoritative provider responses into the shared `BROKER_ERROR_CODES` exported by `@coinzilla/brokers`:
+
+- `DEFINITE_EXCHANGE_FILTER_REJECTED`: the provider definitively rejected the submitted order because an exchange constraint was not satisfied. The mutation outcome is `REJECTED`; callers may clean up only the exact unacknowledged pending intent after the rejection is durably recorded.
+- `POST_ONLY_WOULD_TAKE`: the provider definitively rejected a post-only order because it would immediately execute as taker.
+
+Provider-specific numeric codes, response fields and message parsing remain inside that provider's infrastructure adapter. Consumers must use the shared semantic code and mutation outcome; they must not inspect Binance/Bitunix response codes or messages. An explicit unknown outcome always takes precedence and must never be normalized into a definite rejection. Unrecognized or ambiguous provider errors retain their original error and existing unknown-outcome classification.

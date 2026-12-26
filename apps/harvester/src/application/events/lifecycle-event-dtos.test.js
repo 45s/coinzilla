@@ -157,6 +157,7 @@ test("exports stable names and source for the initial operational lifecycle cont
     RECOVERY_CYCLE_NOT_COMPLETED: "recovery.cycle_not_completed",
     ACCOUNT_SNAPSHOT_CAPTURED: "account.snapshot_captured",
     ACCOUNT_OPEN_ORDERS_CAPTURED: "account.open_orders_captured",
+    OPERATOR_BUY_CONTROL_COMPLETED: "harvester.operator_buy_control_completed",
   })
   assert.equal(HARVESTER_EVENT_SOURCE, "harvester")
   assert.ok(Object.isFrozen(HARVESTER_EVENT_NAMES))
@@ -511,6 +512,34 @@ test("maps order request and acknowledgement without leaking extra order propert
   })
 })
 
+test("preserves originating strategy and Position ownership in durable submission-requested events", () => {
+  const ownership = {
+    strategyId: "CG_coinGrabber",
+    positionId: "position:cg:dogeusdt",
+    purpose: "RECOVERY_SELL",
+  }
+  assert.deepEqual(mapOrderSubmissionRequestedData({
+    order: {
+      ...canonicalOrderFacts,
+      side: "SELL",
+      status: "PENDING",
+    },
+    ownership,
+  }), {
+    ok: true,
+    data: {
+      clientOrderId: "h-DOGEUSDT-1",
+      symbol: "DOGEUSDT",
+      side: "SELL",
+      type: "LIMIT_MAKER",
+      price: "99.9500",
+      quantity: "1.00",
+      status: "PENDING",
+      ownership,
+    },
+  })
+})
+
 test("rejects partial provider provenance and preserves a complete identity in order lifecycle DTOs", () => {
   const partialProviderValues = {
     providerInstanceId: "binanceTestnet",
@@ -572,7 +601,25 @@ test("maps local submission deferrals with a bounded reason and exact client-ord
       reason: "MARKET_BOOK_STALE",
     },
   })
+  const recoverySell = mapOrderSubmissionDeferredData({
+    order: {
+      ...canonicalOrderFacts,
+      side: "SELL",
+    },
+    reason: "UNOWNED_OPEN_ORDERS_PRESENT",
+    purpose: "RECOVERY_SELL",
+    registered: true,
+  })
+  assert.equal(recoverySell.ok, true)
+  assert.equal(recoverySell.data.purpose, "RECOVERY_SELL")
+  assert.equal(recoverySell.data.registered, true)
   assert.equal(mapOrderSubmissionDeferredData({
+    order: canonicalOrderFacts,
+    reason: "UNOWNED_OPEN_ORDERS_PRESENT",
+    purpose: "CONSERVATIVE_BUY",
+    registered: true,
+  }).ok, false)
+    assert.equal(mapOrderSubmissionDeferredData({
     order: canonicalOrderFacts,
     reason: "raw broker error with unbounded diagnostics",
   }).ok, false)
@@ -1065,10 +1112,14 @@ test("maps quantity-step dust with its rounded candidate", () => {
       quantity: "0.04",
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
-      evaluatedQuantity: "0" },
+      evaluatedQuantity: "0",
+      evaluatedPrice: "1.089",
+      evaluatedNotional: "0.005445" },
   })
-  assert.equal(result.ok, true)
-  assert.equal(result.data.dust.evaluatedQuantity, "0")
+  assert.equal(result.ok, true, "A valid quantity-step dust disposition must map successfully.")
+  assert.equal(result.data.dust.evaluatedQuantity, "0", "The rounded-down candidate quantity must remain exact in the mapped DTO.")
+  assert.equal(result.data.dust.evaluatedPrice, "1.089", "The exact price used for dust evaluation must survive lifecycle DTO mapping.")
+  assert.equal(result.data.dust.evaluatedNotional, "0.005445", "The exact notional used for dust evaluation must survive lifecycle DTO mapping.")
 })
 
 test("rejects a durable dust record without limiting-filter values", () => {
@@ -1106,6 +1157,131 @@ test("rejects completion events when retained quantity or profit proof is incons
     realizedNetProfit: "0.019" }).ok, false)
   assert.equal(mapRecoveryCycleCompletedData({ ...base,
     minProfit: "0.009" }).ok, false)
+})
+
+function mapRecoveryDustDtoForTest({ dust, freeQuantity = "1.04" }) {
+  const base = {
+    symbol: "DOGEUSDT",
+    marketId: "market:binance:DOGEUSDT",
+    freeQuantity,
+    keepQuantity: "1",
+    minProfit: "0.01",
+    realizedNetProfit: "0.01",
+  }
+  return mapRecoveryCycleCompletedData({
+    ...base,
+    dust: {
+      status: "EXCHANGE_CONSTRAINED_DUST",
+      quantity: "0.04",
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0",
+      ...dust,
+    },
+  })
+}
+
+test("maps a positive fee-adjusted candidate below one step as quantity-increment dust", () => {
+  const result = mapRecoveryDustDtoForTest({
+    dust: {
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0.05",
+    },
+  })
+
+  assert.equal(
+    result.ok,
+    true,
+    "A positive fee-adjusted candidate below the exchange quantity step must be accepted by the lifecycle DTO.",
+  )
+  assert.equal(
+    result.data.dust.evaluatedQuantity,
+    "0.05",
+    "The lifecycle DTO must preserve the exact positive sub-step candidate.",
+  )
+})
+
+function createInvalidRecoveryDustBoundaryCases() {
+  return [
+    {
+      dust: { quantity: "0" },
+      freeQuantity: "1",
+      message: "A dust disposition must never claim zero or negative retained inventory.",
+    },
+    {
+      dust: { evaluatedPrice: "0" },
+      message: "An optional decision-time evaluated price must remain strictly positive.",
+    },
+    {
+      dust: { evaluatedNotional: "-0.1" },
+      message: "An optional decision-time evaluated notional must not be negative.",
+    },
+  ]
+}
+
+function createInvalidRecoveryDustReasonCases() {
+  return [
+    {
+      dust: {
+        reason: "MIN_QUANTITY",
+        minimumQuantity: "0.1",
+        evaluatedQuantity: "0.1",
+      },
+      message: "MIN_QUANTITY evidence must prove the evaluated candidate is below the exchange minimum.",
+    },
+    {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.009",
+        evaluatedNotional: "0.004",
+      },
+      message: "MIN_NOTIONAL evidence must first prove the evaluated quantity satisfies minimum quantity.",
+    },
+    {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.04",
+        evaluatedNotional: "5",
+      },
+      message: "MIN_NOTIONAL evidence must prove the evaluated notional is below the exchange minimum.",
+    },
+    {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.04",
+        evaluatedNotional: "0",
+      },
+      message: "MIN_NOTIONAL evidence must record a positive evaluated notional when its evaluated quantity meets the positive minimum quantity.",
+    },
+    {
+      dust: {
+        reason: "QUANTITY_INCREMENT",
+        quantityStepSize: "0.1",
+        evaluatedQuantity: "0.1",
+      },
+      message: "QUANTITY_INCREMENT evidence must remain strictly below the exchange quantity step.",
+    },
+  ]
+}
+
+test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", () => {
+  const invalidCases = [
+    ...createInvalidRecoveryDustBoundaryCases(),
+    ...createInvalidRecoveryDustReasonCases(),
+  ]
+  for (const invalidCase of invalidCases) {
+    assert.equal(
+      mapRecoveryDustDtoForTest(invalidCase).ok,
+      false,
+      invalidCase.message,
+    )
+  }
 })
 
 test("maps duplicate Fill and recovery-cycle completion DTOs", () => {
@@ -1307,6 +1483,28 @@ test("maps complete account-wide open orders and classifies unowned orders witho
   assertAccountOpenOrderReadiness({ order })
 })
 
+test("maps a BLOCKED CLOSING open-order snapshot without implying an empty account", () => {
+  const result = mapAccountOpenOrdersCapturedData({
+    phase: "CLOSING",
+    observedAt: 1793830000001,
+    orders: [],
+    readiness: "BLOCKED",
+    blockReasons: ["CLOSING_OPEN_ORDERS_CAPTURE_FAILED"],
+  })
+
+  assert.deepEqual(result, {
+    ok: true,
+    data: {
+      phase: "CLOSING",
+      observedAt: 1793830000001,
+      readiness: "BLOCKED",
+      orderCount: 0,
+      orders: [],
+      blockReasons: ["CLOSING_OPEN_ORDERS_CAPTURE_FAILED"],
+    },
+  })
+})
+
 test("maps versioned broker execution evidence and rejects untrusted payloads", () => {
   const result = mapBrokerExecutionReportData({ evidence: {
     schemaVersion: 1,
@@ -1352,7 +1550,9 @@ test("strategy decision event retains reason and exact decision inputs", () => {
     strategy: "CONSERVATIVE",
     symbol: "DOGEUSDT",
     referencePrice: "100",
-    reason: "INITIAL_BUY",
+    reason: "BUY is eligible: no active owned order blocks the next cycle.",
+    reasonCode: "BUY_ORDER_ELIGIBLE",
+    explanation: "BUY is eligible because the market is active and no owned order blocks the next cycle.",
     inputs: {
       lastBuyPrice: null,
       activeOrderCount: 0,
@@ -1382,7 +1582,10 @@ test("strategy decision event retains reason and exact decision inputs", () => {
       quantity: "1" }],
   })
   assert.equal(result.ok, true)
-  assert.equal(result.data.reason, "INITIAL_BUY")
+  assert.equal(result.data.reason, "BUY is eligible: no active owned order blocks the next cycle.")
+  assert.equal(result.data.reasonCode, "BUY_ORDER_ELIGIBLE")
+  assert.equal(result.data.explanation,
+    "BUY is eligible because the market is active and no owned order blocks the next cycle.")
   assert.equal(result.data.inputs.freeQuoteBalance, "1000")
 })
 
@@ -1409,6 +1612,8 @@ test("maps the exact validated exchange trading rules as a bounded plain DTO", (
         quoteAsset: { code: "USDT" },
       },
       orderType: "LIMIT_MAKER",
+      metadataCapturedAt: 1234,
+      metadataVersion: "binance-exchange-info-v1",
       supportedOrderTypes: ["LIMIT", "LIMIT_MAKER", "MARKET"],
       tradingRules: { constraints: [
         { type: "PRICE_INCREMENT",
@@ -1421,6 +1626,8 @@ test("maps the exact validated exchange trading rules as a bounded plain DTO", (
     },
   })
   assert.equal(result.ok, true)
+  assert.equal(result.data.metadataCapturedAt, 1234)
+  assert.equal(result.data.metadataVersion, "binance-exchange-info-v1")
   assert.equal(result.data.constraints[0].amount, "0.00001")
   assert.equal(result.data.constraints[1].status, "UNSUPPORTED")
 })
@@ -1765,7 +1972,8 @@ test("omits negative-zero optional strategy decision inputs", () => {
     strategy: "CONSERVATIVE",
     symbol: "DOGEUSDT",
     referencePrice: "100",
-    reason: "INITIAL_BUY",
+    reason: "BUY is eligible: no active owned order blocks the next cycle.",
+    reasonCode: "BUY_ORDER_ELIGIBLE",
     inputs: {
       activeOrderCount: -0,
       activeBaseQuantity: -0,
@@ -1884,3 +2092,132 @@ test("rejects malformed provider identity tokens in lifecycle DTOs", () => {
     )
   }
 })
+
+
+function createRecoveryInventoryDispositionFixture() {
+  return {
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    reason: "MIN_NOTIONAL",
+    quantity: "1.8",
+    minimumQuantity: "1",
+    minimumNotional: "5",
+    quantityStepSize: "1",
+    evaluatedQuantity: "1",
+    evaluatedNotional: "0.05719",
+    evaluatedPrice: "0.05719",
+  }
+}
+
+function createRecoveryFilterSnapshotFixture() {
+  return {
+    capturedAt: 1234,
+    version: null,
+    evaluationTimestamp: 1000,
+    captureSource: "LOCAL_METADATA_CACHE",
+    available: true,
+    constraints: [
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: "1",
+        assetCode: "DOGE",
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: "1",
+        assetCode: "DOGE",
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: "5",
+        assetCode: "USDT",
+      },
+    ],
+  }
+}
+
+function createNoActionRecoveryDecisionFixture() {
+  return {
+    strategy: "CONSERVATIVE",
+    symbol: "DOGEUSDT",
+    referencePrice: "0.05719",
+    reason: "Residual inventory is below the exchange minimum notional and cannot be sold yet.",
+    reasonCode: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
+    inputs: {
+      activeBaseQuantity: "2.8",
+      keepQuantity: "1",
+      activeOrderCount: 0,
+      activeBuyCount: 0,
+      activeSellCount: 0,
+    },
+    actions: [],
+    recoveryEvidence: {
+      status: "EXCHANGE_CONSTRAINED_DUST",
+      reasonCode: "MIN_NOTIONAL",
+      reason: "Residual 1.8 DOGE is below the minimum notional of 5 USDT.",
+      activeQuantity: "2.8",
+      keepQuantity: "1",
+      residualQuantity: "1.8",
+      candidateQuantity: "1",
+      sellableQuantity: "0",
+      evaluatedPrice: "0.05719",
+      residualNotional: "0.102942",
+      candidateNotional: "0.05719",
+      sellableNotional: "0",
+      inventoryDisposition: createRecoveryInventoryDispositionFixture(),
+      plannedSell: null,
+      filterSnapshot: createRecoveryFilterSnapshotFixture(),
+    },
+  }
+}
+
+test("maps no-action recovery disposition and filter evidence into a durable strategy decision", () => {
+  const result = mapStrategyDecisionData(createNoActionRecoveryDecisionFixture())
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.actions.length, 0)
+  assert.equal(result.data.recoveryEvidence.residualQuantity, "1.8")
+  assert.equal(result.data.recoveryEvidence.inventoryDisposition.evaluatedPrice, "0.05719")
+  assert.equal(result.data.recoveryEvidence.filterSnapshot.capturedAt, 1234)
+  assert.equal(result.data.recoveryEvidence.filterSnapshot.constraints[2].value, "5")
+})
+
+
+test("preserves the registered order owner in applied Fill lifecycle facts", () => {
+  const { fill } = createCanonicalAppliedFill()
+  const ownership = {
+    strategyId: "legacy-position-reducer",
+    positionId: "position:lpr:dogeusdt",
+    purpose: "LPR_BUY",
+    cycleId: "cycle:lpr:dogeusdt:1",
+  }
+
+  const result = mapFillAppliedData({
+    fill,
+    ownership,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.strategyId, ownership.strategyId)
+  assert.equal(result.data.positionId, ownership.positionId)
+  assert.equal(result.data.purpose, ownership.purpose)
+  assert.equal(result.data.cycleId, ownership.cycleId)
+})
+
+test("retains canonical strategy identity in recovery-cycle completion lifecycle facts", () => {
+  const result = mapRecoveryCycleCompletedData({
+    strategyId: "CG_coinGrabber",
+    symbol: "DOGEUSDT",
+    marketId: "binance:DOGEUSDT",
+    freeQuantity: "1",
+    keepQuantity: "1",
+    minProfit: "0.01",
+    realizedNetProfit: "0.01",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.strategyId, "CG_coinGrabber")
+})
+

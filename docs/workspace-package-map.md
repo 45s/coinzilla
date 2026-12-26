@@ -15,10 +15,18 @@ This page describes the current `develop` workspace. Package manifests, source t
 
 ### `apps/harvester/` — `@coinzilla/harvester`
 
-Event-driven spot-trading application. Owns Conservative strategy workflows, Portfolio/RecoveryLedger state, order lifecycle coordination, startup/shutdown, and composition of Brokers, DB, Event Bus, Indicators, Journal and Notifiers. It consumes canonical Entities and domain-neutral Utils; DB owns persistence mechanics while Harvester owns its repository contracts and business meaning.
+Event-driven spot-trading application. Owns Conservative strategy workflows, Portfolio/RecoveryLedger state, order lifecycle coordination, startup/shutdown, and composition of Brokers, DB, Event Bus, Indicators, Journal and Notifiers. It also hosts the optional YouTube integration on its existing loopback API; YouTube owns no separate process or listener and remains isolated from trading decisions. It consumes canonical Entities and domain-neutral Utils; DB owns persistence mechanics while Harvester owns its repository contracts and business meaning.
 
 - Roadmap: [apps/harvester/ROADMAP.md](../apps/harvester/ROADMAP.md)
 - Operational guide: [apps/harvester/README.md](../apps/harvester/README.md)
+
+### `apps/dashboard/` — `@coinzilla/dashboard`
+
+Angular + TypeScript web client for the Coinzilla operational dashboard. The initial Overview screen is demo-only and has no backend or exchange connection. The dashboard must remain a client of authenticated application APIs and must not own trading decisions, direct database access or broker integration.
+
+- README: [Dashboard application guide](../apps/dashboard/README.md)
+- Roadmap: [Dashboard roadmap](../apps/dashboard/ROADMAP.md)
+- Agent instructions: [Dashboard AGENTS](../apps/dashboard/AGENTS.md)
 
 ## Shared packages
 
@@ -29,6 +37,13 @@ Exchange-facing broker implementations and normalized exchange adapters. Binance
 - Roadmap: [packages/brokers/ROADMAP.md](../packages/brokers/ROADMAP.md)
 - Unit tests: `pnpm --filter @coinzilla/brokers test`
 - Opt-in integration tests: `pnpm --filter @coinzilla/brokers test:integration`
+
+### `packages/google-services/` — `@coinzilla/google-services`
+
+Reusable Google OAuth 2.0 and Google Sheets API adapters. Consuming applications choose scopes and retain ownership of user identity, OAuth state, credential encryption/storage and business policy.
+
+- README: [Google Services package](../packages/google-services/README.md)
+- Roadmap: [Google Services roadmap](../packages/google-services/ROADMAP.md)
 
 ### `packages/db/` — `@coinzilla/db`
 
@@ -54,11 +69,7 @@ Durable JSONL event recording and recovery of persisted records. Journal stores 
 
 - Roadmap: [packages/journal/ROADMAP.md](../packages/journal/ROADMAP.md)
 
-### `packages/market-simulator/` — `@coinzilla/market-simulator`
-
 Offline historical market replay and simulated spot execution through the existing broker contract. No current application or production workflow consumes it, so it is a low-priority optional tool; enhancements are deferred until a concrete consumer exists. History and market metadata are supplied explicitly by the caller; do not assume a bundled market-history fixture.
-
-- Roadmap: [packages/market-simulator/ROADMAP.md](../packages/market-simulator/ROADMAP.md)
 
 ### `packages/notifiers/` — `@coinzilla/notifiers`
 

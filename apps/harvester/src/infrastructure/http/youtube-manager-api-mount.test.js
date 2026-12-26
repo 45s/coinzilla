@@ -1,0 +1,132 @@
+import assert from "node:assert/strict"
+import { mkdtemp, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import test from "node:test"
+import { EventBus } from "@coinzilla/event-bus"
+import { startTradingHistoryApi } from "../../bootstrap/trading-history/start-trading-history-api.js"
+import { startTradingHistoryApiServer } from "./trading-history-api.js"
+
+function createQueries() {
+  return Object.freeze({
+    getSummary: async () => ({
+      ok: true,
+      data: {},
+    }),
+    listOrders: async () => ({
+      ok: true,
+      data: [],
+    }),
+    getOrder: async () => ({
+      ok: true,
+      data: null,
+    }),
+    listFills: async () => ({
+      ok: true,
+      data: [],
+    }),
+    getFill: async () => ({
+      ok: true,
+      data: null,
+    }),
+    listCommissions: async () => ({
+      ok: true,
+      data: [],
+    }),
+  })
+}
+
+test("serves YouTube routes through the existing Harvester API listener", async () => {
+  let receivedServer
+  const api = await startTradingHistoryApiServer({
+    queries: createQueries(),
+    environment: "testnet",
+    port: 0,
+    youtubeManagerRequestHandler: async ({ request, response, server }) => {
+      receivedServer = server
+      response.writeHead(200, { "content-type": "application/json" })
+      response.end(JSON.stringify({
+        path: request.url,
+        sameListener: server.listening,
+      }))
+    },
+  })
+  try {
+    const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/session`)
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), {
+      path: "/api/v1/youtube-manager/session",
+      sameListener: true,
+    })
+    assert.ok(receivedServer, "The feature handler must receive the existing Harvester HTTP server.")
+    assert.equal(receivedServer.address().port, api.address.port)
+  } finally {
+    await api.close()
+  }
+})
+
+test("returns an explicit unavailable response when optional YouTube initialization failed", async () => {
+  const api = await startTradingHistoryApiServer({
+    queries: createQueries(),
+    environment: "testnet",
+    port: 0,
+  })
+  try {
+    const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/session`)
+    assert.equal(response.status, 503)
+    const body = await response.json()
+    assert.equal(body.ok, false)
+    assert.equal(body.error.code, "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE")
+  } finally {
+    await api.close()
+  }
+})
+
+test("starts YouTube Manager through Harvester composition without trading-history persistence", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-youtube-api-"))
+  const eventBus = new EventBus()
+  const pairingCode = "test-only-pairing-code-32-characters"
+  const api = await startTradingHistoryApi({
+    database: null,
+    eventBus,
+    env: {
+      TRADING_MODE: "testnet",
+      NODE_ENV: "test",
+      HARVESTER_API_PORT: "4201",
+      YOUTUBE_MANAGER_DATABASE_PATH: path.join(directory, "youtube-manager.sqlite"),
+      YOUTUBE_MANAGER_PAIRING_CODE: pairingCode,
+    },
+    logger: {
+      info() {},
+      warn() {},
+    },
+    startServer: (input) => startTradingHistoryApiServer({
+      ...input,
+      port: 0,
+    }),
+  })
+  try {
+    const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/health/ready`)
+    assert.equal(response.status, 200,
+      "YouTube readiness must depend on its own connected SQLite database, not trading-history persistence.")
+    const pairingResponse = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/pairing`, {
+      method: "POST",
+      headers: {
+        Origin: "http://127.0.0.1:4200",
+        "sec-fetch-site": "same-site",
+        "sec-fetch-mode": "cors",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ pairingCode }),
+    })
+    assert.equal(pairingResponse.status, 200,
+      "Harvester must pair the local Dashboard while its trading-history database is absent.")
+  } finally {
+    await api.close()
+    await eventBus.close()
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})

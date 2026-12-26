@@ -1,3 +1,13 @@
+/**
+ * Shared owned-order evidence collector.
+ *
+ * Fetches canonical order state, complete order history, and paginated fill
+ * history, then verifies identity, Journal parity, and cumulative execution.
+ * The collector keeps these reads under one completeness contract; follow-up
+ * decomposition should isolate provider pagination from Journal parity only
+ * after each failure boundary has direct regression coverage.
+ */
+
 import { CanonicalOrder, Fill, Order } from "@coinzilla/entities"
 import { addDecimal, compareDecimal } from "@coinzilla/utils"
 import { recoveryFailureError } from "./recovery-failure.js"
@@ -87,7 +97,12 @@ function assertJournalFillCommissionParity({
 
 function assertJournalFillParity({ fill, ownedOrder, journalFill }) {
   const mismatch = (field) => {
-    throw new Error(`Canonical REST fill conflicts with durable Journal ${field} for execution ${fill.id}`)
+    throw recoveryFailureError(
+      new Error(`Canonical REST fill conflicts with durable Journal ${field} for execution ${fill.id}`),
+      "ACCOUNTING_INTEGRITY",
+      "OWNED_ORDER_JOURNAL_FILL_PARITY",
+      false,
+    )
   }
   assertJournalFillIdentityParity({
     fill,
@@ -232,9 +247,79 @@ async function readCanonicalOrderHistory({ broker, ownedOrder }) {
   }
   
   const [historyOrder] = historyResult.data
-  validateCanonicalOrderHistory({ historyOrder, 
-    ownedOrder })
+  validateCanonicalOrderHistory({
+    historyOrder,
+    ownedOrder,
+  })
   return historyOrder
+}
+
+function assertMatchingOpenOrderIdentity({ openOrder, symbol, ownedOrder }) {
+  if (!openOrder) {
+    return
+  }
+  if (
+    openOrder.symbol.toUpperCase() !== symbol.toUpperCase() ||
+    openOrder.side !== ownedOrder.side ||
+    openOrder.type !== ownedOrder.type
+  ) {
+    throw recoveryFailureError(
+      new Error(`Open-order identity conflicts with canonical history for ${ownedOrder.brokerOrderId}`),
+      "OWNERSHIP_INTEGRITY",
+      "OWNED_OPEN_ORDER_IDENTITY",
+      false,
+    )
+  }
+}
+
+function assertOpenOrderHistoryParity({ openOrder, ownedOrder, historyOrder }) {
+  if (!openOrder) {
+    return
+  }
+  const hasInvalidStatus = !["NEW", "PARTIALLY_FILLED"].includes(openOrder.status)
+  const hasInvalidNewQuantity = openOrder.status === "NEW" &&
+    compareDecimal({
+      left: openOrder.executedQuantity,
+      right: "0",
+    }) !== 0
+  const hasInvalidPartialQuantity = openOrder.status === "PARTIALLY_FILLED" &&
+    compareDecimal({
+      left: openOrder.executedQuantity,
+      right: "0",
+    }) === 0
+  const hasOriginalQuantityMismatch = compareDecimal({
+    left: openOrder.originalQuantity,
+    right: ownedOrder.originalQuantity.amount,
+  }) !== 0
+  const exceedsCanonicalExecution = compareDecimal({
+    left: openOrder.executedQuantity,
+    right: historyOrder.executedQuantity.amount,
+  }) > 0
+  if (
+    hasInvalidStatus ||
+    hasInvalidNewQuantity ||
+    hasInvalidPartialQuantity ||
+    hasOriginalQuantityMismatch ||
+    exceedsCanonicalExecution
+  ) {
+    throw recoveryFailureError(
+      new Error(`Open-order snapshot conflicts with canonical history for ${ownedOrder.brokerOrderId}`),
+      "ACCOUNTING_INTEGRITY",
+      "OWNED_OPEN_ORDER_HISTORY_PARITY",
+      false,
+    )
+  }
+}
+
+function assertActiveHistoryHasOpenOrder({ historyOrder, openOrder, ownedOrder }) {
+  if (["OPEN", "PARTIALLY_FILLED"].includes(historyOrder.status) && !openOrder) {
+    throw recoveryFailureError(
+      new Error(`Owned order is active in history but missing from the open-order snapshot: ${ownedOrder.brokerOrderId}`),
+      "REST_RECONCILIATION",
+      "OWNED_OPEN_ORDER_SNAPSHOT_PARITY",
+      true,
+    )
+  }
 }
 
 function readMatchingOpenOrder({ openOrdersBySymbol, symbol, ownedOrder, historyOrder }) {
@@ -250,46 +335,21 @@ function readMatchingOpenOrder({ openOrdersBySymbol, symbol, ownedOrder, history
     )
   }
   const [openOrder] = matchingOpenOrders
-  if (openOrder && (
-    openOrder.symbol.toUpperCase() !== symbol.toUpperCase() ||
-    openOrder.side !== ownedOrder.side ||
-    openOrder.type !== ownedOrder.type
-  )) {
-    throw recoveryFailureError(
-      new Error(`Open-order identity conflicts with canonical history for ${ownedOrder.brokerOrderId}`),
-      "OWNERSHIP_INTEGRITY",
-      "OWNED_OPEN_ORDER_IDENTITY",
-      false,
-    )
-  }
-  
-  if (openOrder && (
-  
-    !["NEW", "PARTIALLY_FILLED"].includes(openOrder.status) ||
-    (openOrder.status === "NEW" && compareDecimal({ left: openOrder.executedQuantity, 
-      right: "0" }) !== 0) ||
-    (openOrder.status === "PARTIALLY_FILLED" && compareDecimal({ left: openOrder.executedQuantity, 
-      right: "0" }) === 0) ||
-    compareDecimal({ left: openOrder.originalQuantity, 
-      right: ownedOrder.originalQuantity.amount }) !== 0 ||
-    compareDecimal({ left: openOrder.executedQuantity, 
-      right: historyOrder.executedQuantity.amount }) > 0
-  )) {
-    throw recoveryFailureError(
-      new Error(`Open-order snapshot conflicts with canonical history for ${ownedOrder.brokerOrderId}`),
-      "ACCOUNTING_INTEGRITY",
-      "OWNED_OPEN_ORDER_HISTORY_PARITY",
-      false,
-    )
-  }
-  if (["OPEN", "PARTIALLY_FILLED"].includes(historyOrder.status) && !openOrder) {
-    throw recoveryFailureError(
-      new Error(`Owned order is active in history but missing from the open-order snapshot: ${ownedOrder.brokerOrderId}`),
-      "REST_RECONCILIATION",
-      "OWNED_OPEN_ORDER_SNAPSHOT_PARITY",
-      true,
-    )
-  }
+  assertMatchingOpenOrderIdentity({
+    openOrder,
+    symbol,
+    ownedOrder,
+  })
+  assertOpenOrderHistoryParity({
+    openOrder,
+    ownedOrder,
+    historyOrder,
+  })
+  assertActiveHistoryHasOpenOrder({
+    historyOrder,
+    openOrder,
+    ownedOrder,
+  })
   return openOrder
 }
 
@@ -359,7 +419,12 @@ function validateOwnedOrderFill({ fill, ownedOrder, journalFillsById, fillsById 
   }
   const previous = fillsById.get(fill.id)
   if (previous && JSON.stringify(previous.value) !== JSON.stringify(fill.value)) {
-    throw new Error(`REST returned conflicting payloads for execution ID ${fill.id}`)
+    throw recoveryFailureError(
+      new Error(`REST returned conflicting payloads for execution ID ${fill.id}`),
+      "ACCOUNTING_INTEGRITY",
+      "OWNED_ORDER_FILL_DUPLICATE_CONFLICT",
+      false,
+    )
   }
   fillsById.set(fill.id, fill)
 }
@@ -369,21 +434,41 @@ function advanceOwnedFillCursor({ fills, lastTradeId, ownedOrder }) {
   let pageLastTradeId
   for (const fill of fills) {
     if (typeof fill.tradeId !== "string" || !/^\d+$/.test(fill.tradeId)) {
-      throw new Error(`REST fill history cannot be paginated safely because trade ID is non-numeric for owned order ${ownedOrder.brokerOrderId}`)
+      throw recoveryFailureError(
+        new Error(`REST fill history cannot be paginated safely because trade ID is non-numeric for owned order ${ownedOrder.brokerOrderId}`),
+        "ACCOUNTING_INTEGRITY",
+        "OWNED_ORDER_FILL_PAGINATION_CURSOR_INVALID",
+        false,
+      )
     }
     const tradeId = BigInt(fill.tradeId)
     if (nextTradeId !== undefined && tradeId <= nextTradeId) {
-      throw new Error(`REST fill pagination did not advance strictly by trade ID for owned order ${ownedOrder.brokerOrderId}`)
+      throw recoveryFailureError(
+        new Error(`REST fill pagination did not advance strictly by trade ID for owned order ${ownedOrder.brokerOrderId}`),
+        "ACCOUNTING_INTEGRITY",
+        "OWNED_ORDER_FILL_PAGINATION_STALLED",
+        false,
+      )
     }
     nextTradeId = tradeId
     pageLastTradeId = tradeId
   }
   if (pageLastTradeId === undefined) {
-    throw new Error(`REST fill pagination returned a full empty page for owned order ${ownedOrder.brokerOrderId}`)
+    throw recoveryFailureError(
+      new Error(`REST fill pagination returned a full empty page for owned order ${ownedOrder.brokerOrderId}`),
+      "ACCOUNTING_INTEGRITY",
+      "OWNED_ORDER_FILL_PAGINATION_EMPTY_PAGE",
+      false,
+    )
   }
   const nextFromId = pageLastTradeId + 1n
   if (nextFromId > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new Error(`REST fill pagination trade ID exceeds the broker's safe cursor range for owned order ${ownedOrder.brokerOrderId}`)
+    throw recoveryFailureError(
+      new Error(`REST fill pagination trade ID exceeds the broker's safe cursor range for owned order ${ownedOrder.brokerOrderId}`),
+      "ACCOUNTING_INTEGRITY",
+      "OWNED_ORDER_FILL_PAGINATION_RANGE",
+      false,
+    )
   }
   return {
     lastTradeId: pageLastTradeId,
@@ -408,7 +493,12 @@ function validateOwnedOrderFillCoverage({ fillsById, fills, journalFillsById, hi
     .map((journalFill) => journalFill.fillId)
   for (const expectedFillId of expectedJournalFillIds) {
     if (!fillsById.has(expectedFillId)) {
-      throw new Error(`REST fill history is missing durable Journal execution ID ${expectedFillId}`)
+      throw recoveryFailureError(
+        new Error(`REST fill history is missing durable Journal execution ID ${expectedFillId}`),
+        "ACCOUNTING_INTEGRITY",
+        "OWNED_ORDER_FILL_JOURNAL_PARITY",
+        false,
+      )
     }
   }
   const reconciledQuantity = fills.reduce(
@@ -423,7 +513,12 @@ function validateOwnedOrderFillCoverage({ fillsById, fills, journalFillsById, hi
     left: reconciledQuantity,
     right: historyOrder.executedQuantity.amount,
   }) !== 0) {
-    throw new Error(`REST fill quantity does not reconcile with cumulative executed quantity for ${ownedOrder.brokerOrderId}`)
+    throw recoveryFailureError(
+      new Error(`REST fill quantity does not reconcile with cumulative executed quantity for ${ownedOrder.brokerOrderId}`),
+      "ACCOUNTING_INTEGRITY",
+      "OWNED_ORDER_FILL_QUANTITY_PARITY",
+      false,
+    )
   }
 }
 
@@ -467,11 +562,21 @@ async function readOwnedOrderFills({ broker, ownedOrder, journalFillsById }) {
     lastTradeId = nextLastTradeId
     fromId = nextFromId
     if (page === 9999) {
-      throw new Error(`REST fill history exceeded the maximum supported pagination depth for owned order ${ownedOrder.brokerOrderId}`)
+      throw recoveryFailureError(
+        new Error(`REST fill history exceeded the maximum supported pagination depth for owned order ${ownedOrder.brokerOrderId}`),
+        "ACCOUNTING_INTEGRITY",
+        "OWNED_ORDER_FILL_PAGINATION_LIMIT",
+        false,
+      )
     }
   }
   if (!fillsComplete) {
-    throw new Error(`REST fill history could not be proven complete for owned order ${ownedOrder.brokerOrderId}`)
+    throw recoveryFailureError(
+      new Error(`REST fill history could not be proven complete for owned order ${ownedOrder.brokerOrderId}`),
+      "REST_RECONCILIATION",
+      "OWNED_ORDER_FILL_HISTORY_INCOMPLETE",
+      true,
+    )
   }
   const fills = sortOwnedOrderFills({ fillsById })
   return { fillsById, 
@@ -549,6 +654,14 @@ async function collectOwnedOrderSnapshots({ broker, journalFillsById, ownedOrder
 /**
  * Collect and validate authoritative REST evidence for already-owned orders.
  * This workflow does not mutate the order registry or apply execution fills.
+ */
+/**
+ * Create a collector for complete canonical owned-order and fill-history snapshots.
+ *
+ * @param {object} options
+ * @param {object} options.broker - Broker adapter exposing open-order, canonical-history and fill-history reads.
+ * @param {Map<string, object>} [options.journalFillsById] - Durable Journal fill facts keyed by execution identity.
+ * @returns {(options: object) => Promise<object>} Collector that returns validated order/fill evidence or a structured failure.
  */
 export function makeCollectOwnedOrderSnapshots({ broker, journalFillsById } = {}) {
   return ({ ownedOrders } = {}) => collectOwnedOrderSnapshots({

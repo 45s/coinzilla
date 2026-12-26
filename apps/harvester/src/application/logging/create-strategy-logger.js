@@ -1,4 +1,4 @@
-import { strategyLogMarkers } from "./strategy-log-markers.js"
+import { isKnownStrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 const STRATEGY_LOG_METHODS = Object.freeze([
   "trace",
@@ -11,6 +11,14 @@ const STRATEGY_LOG_METHODS = Object.freeze([
   "system",
 ])
 
+function getCanonicalStrategyId(strategyId) {
+  try {
+    return normalizeStrategyId({ strategyId })
+  } catch {
+    return undefined
+  }
+}
+
 function createStrategyLogData({ data, strategyId } = {}) {
   if (data instanceof Error) {
     return {
@@ -20,11 +28,17 @@ function createStrategyLogData({ data, strategyId } = {}) {
     }
   }
   if (data && typeof data === "object" && !Array.isArray(data)) {
+    if (data.strategyOwnershipStatus === "UNRESOLVED") {
+      return {
+        ...data,
+        strategyId: null,
+      }
+    }
+    const dataStrategyId = getCanonicalStrategyId(data.strategyId)
+    const hasSupportedOwner = isKnownStrategyId({ strategyId: dataStrategyId })
     return {
       ...data,
-      strategyId: Object.hasOwn(strategyLogMarkers, data.strategyId)
-        ? data.strategyId
-        : strategyId,
+      strategyId: hasSupportedOwner ? dataStrategyId : strategyId,
     }
   }
   return {
@@ -38,7 +52,8 @@ export function createStrategyLogger({ logger, strategyId } = {}) {
   if (!logger || typeof logger !== "object") {
     throw new TypeError("Strategy logger requires a shared logger")
   }
-  if (!Object.hasOwn(strategyLogMarkers, strategyId)) {
+  const canonicalStrategyId = getCanonicalStrategyId(strategyId)
+  if (canonicalStrategyId === undefined || !isKnownStrategyId({ strategyId: canonicalStrategyId })) {
     throw new TypeError("Strategy logger requires a supported strategy ID")
   }
 
@@ -51,7 +66,7 @@ export function createStrategyLogger({ logger, strategyId } = {}) {
         }
         return logger[method](createStrategyLogData({
           data,
-          strategyId,
+          strategyId: canonicalStrategyId,
         }))
       },
     ]),

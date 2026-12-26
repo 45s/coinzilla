@@ -4,6 +4,7 @@ import { main as startMain } from "./index.js"
 import { appConfig as defaultAppConfig } from "../config/index.js"
 
 const disabledJournalService = () => ({
+  status: { enabled: false },
   ready: Promise.resolve({
     ok: true,
     disabled: true,
@@ -19,6 +20,14 @@ const disabledJournalService = () => ({
   }),
 })
 
+const NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS = {
+  setIntervalFn: ({ callback, intervalMs }) => ({
+    callback,
+    intervalMs,
+  }),
+  clearIntervalFn: () => {},
+}
+
 const main = (options = {}) => {
   const { createJournalService = disabledJournalService, env = {}, ...rest } = options
   return startMain({
@@ -29,6 +38,7 @@ const main = (options = {}) => {
         released: true,
       }),
     }),
+    ...NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS,
     createOperationalStateStore: () => ({
       verify: async () => ({
         ok: true,
@@ -104,6 +114,7 @@ function createMainProviderAccountStarter({
       providerRequired: input.providerRequired,
       marketDataProviderInstanceId: input.marketDataProviderInstanceId,
       marketDataSymbols: input.marketDataSymbols,
+      executionRoutes: input.executionRoutes,
     })
     if (input.providerIdentity.accountId === failAccountId) {
       const error = new Error("secondary account connection failed")
@@ -131,6 +142,8 @@ function createMainProviderAccountStarter({
         stopped.push(input.providerIdentity.providerInstanceId)
         return {
           ok: true,
+          status: "STOPPED",
+          data: { durableProcessStopAcknowledged: true },
         }
       },
     }
@@ -143,6 +156,54 @@ function resolveMarketDataSourceProvider({
 }) {
   return providerInstances.find(({ environment }) =>
     pair.tradingEnvironment === "both" || pair.tradingEnvironment === environment)
+}
+
+function resolveConfiguredLegacyPositionReducerRoutes(providerInstances) {
+  const configuredLegacyPositionReducerPairs = {}
+  const legacyPositionReducerRoutes = []
+  for (const [symbol, pair] of Object.entries(defaultAppConfig.strategies["legacy-position-reducer"].pairs)) {
+    const sourceProvider = resolveMarketDataSourceProvider({
+      pair,
+      providerInstances,
+    })
+    configuredLegacyPositionReducerPairs[symbol] = sourceProvider ? pair : {
+      ...pair,
+      enabled: false,
+    }
+    if (pair.enabled && sourceProvider) {
+      legacyPositionReducerRoutes.push({
+        symbol,
+        providerInstanceId: sourceProvider.providerInstanceId,
+      })
+    }
+  }
+  return {
+    configuredLegacyPositionReducerPairs,
+    legacyPositionReducerRoutes,
+  }
+}
+
+function assertLegacyPositionReducerProviderRouting({ started }) {
+  assert.equal(started[0].marketDataSymbols.includes("LINEAUSDT"), true,
+    "The TESTNET provider must receive the enabled LPR-only LINEAUSDT market-data subscription.")
+  assert.equal(started[1].marketDataSymbols.includes("LINEAUSDT"), false,
+    "The LIVE provider must never receive the TESTNET-only LINEAUSDT market-data subscription.")
+  assert.deepEqual(started[0].executionRoutes.filter(({ strategyId }) => strategyId === "legacy-position-reducer"), [
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "LINEAUSDT",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "ARBUSDT",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "ADAUSDT",
+    },
+  ], "The TESTNET account must receive all explicitly routed TESTNET LPR execution routes.")
+  assert.deepEqual(started[1].executionRoutes.filter(({ strategyId }) => strategyId === "legacy-position-reducer"), [],
+    "The LIVE account must not receive an RS route for TESTNET-only LINEAUSDT.")
 }
 
 function createMarketDataTestConfiguration(providerInstances) {
@@ -170,14 +231,43 @@ function createMarketDataTestConfiguration(providerInstances) {
         providerInstanceId: sourceProvider.providerInstanceId,
       }
     })
+  const {
+    configuredLegacyPositionReducerPairs,
+    legacyPositionReducerRoutes,
+  } = resolveConfiguredLegacyPositionReducerRoutes(providerInstances)
+  const executionRoutes = [
+    ...routes.map(({ symbol, providerInstanceId }) => ({
+      strategyId: "CG_coinGrabber",
+      symbol,
+      providerInstanceId,
+    })),
+    ...legacyPositionReducerRoutes.map(({ symbol, providerInstanceId }) => ({
+      strategyId: "legacy-position-reducer",
+      symbol,
+      providerInstanceId,
+    })),
+  ]
+  // Market data is symbol-scoped: when CG and LPR share a market, subscribe
+  // once through the same source provider while retaining both execution routes.
+  const marketDataRoutesBySymbol = new Map()
+  for (const route of [...routes, ...legacyPositionReducerRoutes]) {
+    const existingRoute = marketDataRoutesBySymbol.get(route.symbol)
+    if (existingRoute && existingRoute.providerInstanceId !== route.providerInstanceId) {
+      throw new Error(`Conflicting market-data providers for shared symbol ${route.symbol}`)
+    }
+    marketDataRoutesBySymbol.set(route.symbol, route)
+  }
+
   return {
     configuredPairs,
-    routes,
+    configuredLegacyPositionReducerPairs,
+    routes: [...marketDataRoutesBySymbol.values()],
+    executionRoutes,
   }
 }
 
 function createMainMultiProviderAppConfig(providerInstances) {
-  const { configuredPairs, routes } = createMarketDataTestConfiguration(providerInstances)
+  const { configuredPairs, configuredLegacyPositionReducerPairs, routes, executionRoutes } = createMarketDataTestConfiguration(providerInstances)
   return {
     ...defaultAppConfig,
     operatorControl: {
@@ -192,16 +282,16 @@ function createMainMultiProviderAppConfig(providerInstances) {
         ...defaultAppConfig.strategies.CG_coinGrabber,
         pairs: configuredPairs,
       },
+      "legacy-position-reducer": {
+        ...defaultAppConfig.strategies["legacy-position-reducer"],
+        pairs: configuredLegacyPositionReducerPairs,
+      },
     },
     marketDataRouting: {
       routes,
     },
     executionRouting: {
-      routes: routes.map(({ symbol, providerInstanceId }) => ({
-        strategyId: "CG_coinGrabber",
-        symbol,
-        providerInstanceId,
-      })),
+      routes: executionRoutes,
     },
     brokers: {
       instances: providerInstances,
@@ -367,6 +457,9 @@ test("starts configured provider accounts and acquires one process lock per acco
     ], "Each runtime must expose its configured market-data source instance")
     assert.equal(fixture.started[0].marketDataSymbols.includes("DOGEUSDT"), true)
     assert.equal(fixture.started[1].marketDataSymbols.includes("LINKFDUSD"), true)
+    assertLegacyPositionReducerProviderRouting({
+      started: fixture.started,
+    })
     assert.deepEqual(fixture.started.map(({ operatorControlEnabled }) => operatorControlEnabled), [
       true,
       false,
@@ -413,9 +506,9 @@ test("retains an account process lock when startup cleanup is unconfirmed", asyn
     await fixture.signalHandlers.get("SIGINT")()
     assert.deepEqual(fixture.stopped, ["binanceTestnetPrimary"], "Shutdown must stop the healthy account without stopping the failed account")
     assert.deepEqual(fixture.releasedLocks, [
-      "binanceTestnetPrimary",
       "binanceTestnetSecondary",
-    ], "Confirmed process shutdown must release both the retained failed-account lock and the healthy account lock")
+      "binanceTestnetPrimary",
+    ], "Confirmed process shutdown must release all account locks in reverse acquisition order after cleanup")
     assert.equal(process.exitCode, 0, "A clean shutdown after an isolated startup failure must exit successfully")
   } finally {
     process.exitCode = previousExitCode

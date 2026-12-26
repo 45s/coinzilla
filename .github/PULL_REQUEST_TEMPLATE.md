@@ -21,6 +21,13 @@ Examples:
 - **Roadmap ID(s):** <!-- e.g. FR-017; use N/A only when no roadmap item applies, and explain why. -->
 - **Invariant(s) protected:** <!-- State the concrete correctness/safety invariant(s), or explain why none apply. -->
 
+## Standards compliance
+
+- [ ] Consulted applicable repository/domain instructions and engineering standards.
+- [ ] Inspected existing implementation, consumers, tests and configuration; no policy was bypassed or weakened.
+- **Applicable standards:** <!-- List canonical documents or N/A with reason. -->
+- **Exceptions/conflicts:** <!-- None, or link the documented decision/blocker. -->
+
 ## Verification
 
 - [ ] Added or updated tests for behavior changes and relevant edge cases, or explained why tests are not applicable.
@@ -45,14 +52,17 @@ Examples:
 - **Tracking issue:** <!-- Link the live task contract and acceptance criteria. -->
 - **Commit sequence:** <!-- Summarize the meaningful test/implementation/docs increments; no unrelated or opaque bulk commit. -->
 - **Current checkpoint:** <!-- What is complete, what remains, and the next action? -->
+- [ ] The tracking issue and PR accurately reflect current scope, decisions, blockers, and verification. Add a handoff checkpoint when work is paused or ownership changes; no Preflight evidence comment is required.
+- **Latest issue checkpoint:** <!-- Link the meaningful finding/decision/handoff comment, or state that the current issue description is up to date and no separate event comment is needed. -->
 - **Handoff readiness:** <!-- Can another agent resume from this issue, PR, branch and canonical docs alone? Link the latest checkpoint comment. -->
 - **Known blockers / decisions:** <!-- State evidence and safe boundaries, or None. -->
 
 ## Completion report
 
+- **Final source commit:** <!-- Exact 40-character PR head SHA; CI validates this value. -->
+
 - **Implementation:** <!-- Concise summary and affected files. -->
 - **Risks / known limitations:** <!-- Include any remaining work or "None". -->
-- **Final source commit:** <!-- Exact SHA validated by CI. -->
 
 ## Design notes
 

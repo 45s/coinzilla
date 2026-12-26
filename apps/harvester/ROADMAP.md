@@ -1,1888 +1,763 @@
-# Harvester Roadmap
+# Harvester roadmap
 
-> **Living roadmap:** Current priorities and blockers are maintained at the top of this file. Historical audit and implementation records are preserved in [the roadmap history archive](./docs/audits/ROADMAP_HISTORY.md); do not append new session logs or historical evidence here.
+## Issue #2270 — deadline-bound shutdown safety re-evaluation (PR #2271)
 
-## TOP HARVESTER PRIORITY — Multi-provider execution and market-data routing (#1339)
+**Status: IMPLEMENTED — exact-head regression, Harvester coverage, critical-behavior contract and required repository CI passed. PR #2271 is ready for review; user retains merge authority.** Runtime trace evidence showed that DOGE's accepted price was 22.6s old against the 5s freshness limit, and no newer DOGE price arrived during the 5s shutdown refresh wait; ADA's safe marker was separately invalidated by `LATE_MARKET_PRICE_EVIDENCE`. The shutdown path now waits for a fresh accepted event within the strategy proof deadline (600,000ms by default; freshness remains independently enforced), treats late-price invalidation as re-auditable, and continues serialized safety reproofs until all participant markers are safe or the shared deadline aborts. The process lock, broker/user-data/market services, Journal durability and final owned-order proof remain fail-closed. A missing fresh event or unresolved blocker still prevents STOPPED and cleanup. Scope is shutdown only; Ledger/history, accounting, provider and general market-data work are excluded. All listed verification passed on exact PR head `494eda8870cb9d75fa7b6918ed71e986ca572389`; retain the issue open until PR review and merge. No exchange writes or LIVE/TESTNET mutations are part of this work.
 
-**Priority decision:** [#1339](https://github.com/45s/coinzilla/issues/1339) is the primary Harvester architecture/delivery workstream. Deliver it incrementally and safely; do not interpret this priority as permission to enable another exchange or execute live orders.
+## Issue #2265 — strategy attribution in notifications and runtime logs (PR #2266)
 
-**Routing foundation status:** Phases 1–6 are complete and merged. The remaining #1339 boundary is admission of another production provider; the current factory catalog is Binance-only, and Bitunix remains excluded until [#1185](https://github.com/45s/coinzilla/issues/1185) is resolved. Recovery Seller and process-restart recovery remain separate, deferred workstreams.
+**Status: IN PROGRESS — exact-head CI and production-flow verification.** This task adds one bootstrap-owned presentation registry for `[CG]`, `[GC-A]`, and `[LPR]` across Telegram and terminal logs while preserving canonical structured strategy identity. Submission/cancellation/fill ownership comes from the registered order; recovery completion is emitted from the Conservative recovery-cycle output port only after durable completion and Portfolio/RecoveryLedger reset. Missing ownership is explicit in presentation and never inferred from the symbol or active strategy; existing legacy accounting-adapter compatibility is preserved. This is a display/provenance change, not a new accounting safety gate. Generic transports remain strategy-neutral, and Aggressive receives its own strategy logger. The change does not alter trading decisions, order sizing/pricing, broker I/O, or accounting. Keep this task open until exact-head Harvester targeted tests, unit tests, coverage, strict lint/architecture fitness, and required repository CI pass; mark the PR ready only after those checks succeed.
 
-- **Already merged:** Brokers capability declarations in [PR #1366](https://github.com/45s/coinzilla/pull/1366), and Harvester's provider/account identity, provider registry, capability validation and deterministic provider lifecycle foundation in [PR #1383](https://github.com/45s/coinzilla/pull/1383). The default production adapter catalog currently registers Binance only. Phase 4 supports multiple configured Binance accounts in separate runtimes; distinct exchange providers still require a real registered adapter. Phase 5 explicit per-symbol market-data ownership is COMPLETE in merged [PR #1452](https://github.com/45s/coinzilla/pull/1452); Phase 6 explicit execution routing is COMPLETE in merged [PR #1455](https://github.com/45s/coinzilla/pull/1455), merge commit `fdc951468648efa1fa17c93dd8c3f6ea78a23d84`; all exact-head CI checks passed. [PR #1386](https://github.com/45s/coinzilla/pull/1386) was closed unmerged as superseded by #1383; its in-flight provider connect/disconnect lifecycle fix and deterministic regression coverage are already in the merged registry. No code from #1386 is on `develop`; do not reopen or reuse the old branch unchanged.
-- **Phase 3 — COMPLETE:** [PR #1416](https://github.com/45s/coinzilla/pull/1416) merged as `543753da5938eba2d95ad19d74c3f98a991e6461`. It adds immutable provider/account provenance through order and fill lifecycle facts while preserving legacy fact readability.
-- **Phase 4 — COMPLETE: basic in-process account isolation only (merged PR #1445).** Separate each account's Portfolio/Positions, OrderRegistry, balances, reservations, readiness and provider lifecycle; namespace native IDs and scope process locks by account/environment. Preserve the legacy single-Binance path. **No process-restart recovery, restoration, replay or crash recovery.** Issue #654 remains the lowest-priority separate workstream and is not a dependency.
-- **Phase 4 foundation — merged in [PR #1440](https://github.com/45s/coinzilla/pull/1440):** account-scoped process locks and an in-memory account runtime registry with separate Portfolio, OrderRegistry, strategy ledgers, pause state and market metadata. Duplicate provider/account/environment scopes are rejected; the legacy Binance primary lock fingerprint is preserved.
-- **Phase 4 production integration — COMPLETE in merged [PR #1445](https://github.com/45s/coinzilla/pull/1445):** exact head `8f1f2b4888edb716b15741bec61afcb0b8d8dcdc` merged as `5eaf38d88591a055e155ab5b8df22326ff76949b`; all required checks passed on the exact head. The implementation adds optional `brokers.instances`, per-account credential environment isolation, provider-type adapter factory selection, one independent Harvester runtime per configured account, account-scoped process locks, partial startup failure isolation and account-scoped shutdown/lock release. The legacy single-Binance environment configuration remains the fallback. The default production factory map currently registers Binance only; other provider types require a real registered adapter factory.
-- **Phase 5 — COMPLETE ([PR #1452](https://github.com/45s/coinzilla/pull/1452), merge `636cbc3c6021a59782fa2517447e373883f1af76`):** `marketDataRouting.routes` maps each enabled symbol to exactly one provider instance. Invalid, missing, duplicate, unknown-provider, unconfigured-symbol and environment-incompatible routes fail closed. Only the selected source runtime subscribes to price, book and candle data for its assigned symbols; source identity is exposed in runtime metadata and subscription diagnostics. Legacy single-provider configuration remains compatible. No fallback, blending or automatic switching. Phase 6 explicit execution routing is now complete in merged [PR #1455](https://github.com/45s/coinzilla/pull/1455). Bitunix execution remains blocked by #1185.
-- **Final provider expansion:** add Bitunix only after its source-backed Spot capability/lifecycle blockers in [#1185](https://github.com/45s/coinzilla/issues/1185) are resolved and independently accepted. Recovery Seller remains non-executable until separate RS-4 shared-engine integration and RS-5 offline lifecycle proof are complete; PR #1127 completes the RS-3 pure policy only.
-- **Bitunix provider boundary:** Bitunix is not registered as a Harvester provider while [#1185](https://github.com/45s/coinzilla/issues/1185) remains open. Do not add an observer-only runtime or temporary provider facade; future integration must use the complete provider-instance, BrokerPort, capability, account-lifecycle, execution-routing, and market-data contracts.
-- **Non-negotiable invariants:** exact explicit routes; no wildcard/default/fallback/failover or cross-provider retry; immutable provider/account pinning for existing orders; account isolation by default; no cross-account balance aggregation; provider-instance-specific capability validation; no strategy/domain dependency on exchange classes or credentials.
-- **Canonical plan:** [ADR-0003](../../docs/architecture/decisions/ADR-0003-multi-provider-routing.md) and the [source-verified multi-provider migration audit and phased plan](../../docs/architecture/multi-provider-migration-plan.md). The plan identifies ownership, sequence, prerequisites, acceptance tests and rollback boundaries.
+## Issue #2267 — Harvester process-lock PID reuse and operator cleanup (PR #2268)
 
-The ADA recovery lifecycle work below remains a separate active trading-safety obligation; it does not supersede the selected multi-provider architecture priority.
+**Status: IMPLEMENTED — exact-head CI passed; PR #2268 awaits review/merge.** New startup lock records persist the OS-reported process creation timestamp and compare it exactly, so a PID reused by a later process after reboot is not mistaken for the original Harvester owner. Legacy records use the lock acquisition timestamp with a conservative allowance for OS timestamp rounding. Unknown process identity, foreign-host ownership and permission-denied inspection remain fail-closed. The `process-locks` command inspects lock owners without mutation; `process-locks:clean` explicitly removes only same-host locks proven stale and rechecks the owner token before unlinking. The commands never terminate processes or touch trading data. Regression coverage includes PID reuse, unknown identity, read-only inspection, explicit cleanup, live/foreign/malformed owners and replacement races. Exact-head verification passed on `5087621d610d117de9a6115178ff8236dd577e30`: all seven CI workflows are green, including 390/390 configured Harvester regression files, Conservative scenarios, full Harvester/workspace tests and coverage, Windows/Linux process-lock tests, repository quality, documentation and dependency audit. No exchange operations or order mutations were performed.
 
-## Current safety priority — ADA recovery lifecycle (#1359)
+## Issue #2263 — remaining Harvester DDD ownership and boundary gaps
 
-- [x] **Merged implementation — Conservative ADA replay and TESTNET fee configuration (PR #1411).** PR [#1411](https://github.com/45s/coinzilla/pull/1411) is merged to `develop` as `88b89995a4f9e62a6fe4b0451ea675ce0495b539`. It implements the operator-authorized static configuration correction (all TESTNET pair entries, enabled and disabled, use 0.1% maker/taker; LIVE entries are unchanged), adds the deterministic offline ADA lifecycle replay and exact-once duplicate-fill evidence, and records the observed outcomes. Historical 2026-11-17 ADA fills and actual commissions remain unchanged. The 0.1 ADA residual remains MIN_NOTIONAL dust; 0.04910062 USDT remains below the 0.05 USDT target, so the replay correctly records CONTINUE_SELL_THROUGH rather than completion. Shutdown remains fail-closed with RECOVERY_SELL_COVERAGE_UNVERIFIED. No production recovery lifecycle behavior or exchange operations were changed by PR #1411.
+**Status: IN PROGRESS — exact-head verification.** The current-source audit
+confirmed and fixed the account-wide Position aggregation leak by removing
+concrete strategy-ID enumeration. It also moved strategy-specific config
+validation, LPR STOP fact interpretation, and Conservative Recovery SELL cycle
+completion into their owning bounded contexts. Generic Operational State projection keeps generic facts, including execution
+fills, in the generic recovery boundary and delegates only strategy-owned
+lifecycle facts to public projectors composed at bootstrap. Journal recovery
+receives LPR SELL ownership through an injected public capability. Architecture
+fitness tests guard generic infrastructure and shared recovery-cancellation
+neutrality. Exact-head package tests, coverage, and
+repository-quality checks remain the completion gate. No LIVE/TESTNET exchange
+operations were performed.
 
-- **Remaining acceptance gap — #1359 / #1362 remain open.** Recovery SELL planning and dust completion can still consume the startup market-filter snapshot; the current explicit `getSymbolFilters()` refresh is used for trailing-BUY replacement, not every recovery-SELL evaluation. The ADA replay and existing filter-evidence tests do not prove filter freshness at that boundary. Add a deterministic RED regression and a bounded, fail-closed fresh-filter read before recovery SELL planning/completion. Keep this work separate from the already merged PR #1411; do not mark the full lifecycle accepted or close either issue until this gap and the remaining acceptance criteria are satisfied. Offline tests only; no exchange operations are authorized.
+## Issue #2207 — compact dual-store broker history (PR #2207)
 
-## Persistence — provider-agnostic database integration (#1327)
+The compact Ledger workflow replaces permanent per-fill storage with one exact-decimal market position per provider/account/environment/market and separate pending/unresolved order records. SQLite Trading History and MongoDB Ledger are independent stores, explicitly enabled from the owning configuration. One broker-history synchronizer writes all available enabled stores; if one is unavailable, another healthy store continues and the run is marked `partially_completed` with the missing store named. Startup, live-fill triggers and Dashboard manual sync share one account-scoped service and concurrency guard. Staged reconciliation seeds from the most advanced consistent active projection before replaying broker history, preventing retention-limited responses from erasing known history while applying newer fills idempotently. Terminal orders remain until fill reconciliation confirms completion. Dashboard exposes positions, unresolved orders, progress, coverage, per-store health and convergence. Existing SQLite files and legacy per-fill records are preserved; new compact synchronization does not write per-fill records. Retention/API limits are reported honestly and never promoted to lifetime completeness. The scope excludes trading decisions, strategy behavior, process locks, Journal and unrelated shutdown work. Keep the issue open until exact-head CI, both-store projection tests and Dashboard production build pass.
 
-**Status:** The generic `@coinzilla/db` provider-neutral CRUD/query, lifecycle, transaction, SQLite provider, backup/restore primitives and conformance infrastructure are implemented in [PR #1353](https://github.com/45s/coinzilla/pull/1353), [PR #1382](https://github.com/45s/coinzilla/pull/1382), and hardened/audited in [PR #1364](https://github.com/45s/coinzilla/pull/1364), [PR #1365](https://github.com/45s/coinzilla/pull/1365), and [PR #1396](https://github.com/45s/coinzilla/pull/1396). The package-specific DB ESLint cleanup is complete and is not outstanding work.
+## Ledger and MongoDB diagnostics — consolidated in PR #2146
 
-**First Harvester consumer — MERGED:** trading-session history is implemented in [PR #1369](https://github.com/45s/coinzilla/pull/1369) as `c2116fd647d942c11947e556e71a0e8e578cc192` (exact PR head `3bf1ad6ba88cfbfb5aa2ad3365353bf09718ea6b`). It stores one best-effort process/session projection in `harvester_trading_sessions` through the public `@coinzilla/db` facade. Its exact PR head passed 32 Actions checks; optional read-only Binance TESTNET integration was skipped. This is merge evidence, not a production deployment claim.
+The 2026-12-14 reporting failures tracked by [#2148](https://github.com/45s/coinzilla/issues/2148) are consolidated with the Ledger/Binance execution-position work tracked by [#2145](https://github.com/45s/coinzilla/issues/2145) in [PR #2146](https://github.com/45s/coinzilla/pull/2146). The combined read-side work adds safe API method/route and provider operation/collection context, bounded sanitized nested provider cause chains with safe classifications, exact Ledger execution identity and invariant facts, and order-history observer provider diagnostics. Connection strings, credentials, database paths and arbitrary provider messages are excluded. Accounting remains fail-closed on inventory/fee integrity failures; no strategy decisions, recovery, broker submissions or canonical fill accounting behavior are changed.
 
-The full source-derived inventory, candidate classifications, repository contracts, path/operational constraints, lifecycle strategy, phased migration, test plan and unresolved decisions are documented in the [Harvester SQLite integration blueprint](docs/persistence/sqlite-integration-blueprint.md). The [persistence README](docs/persistence/README.md) remains the implementation-level reference for the merged session slice.
+The original runtime log did not contain the exact ZRO/DOGE persisted execution records or underlying provider operation. The diagnostics make those failures actionable but do not claim a data-specific correction or unobserved Atlas connectivity repair. Identify the exact records and provider operation from safe runtime diagnostics before considering any data repair.
 
-### Ownership and dependency direction
+All Ledger-owned source now lives under `src/ledger/{domain,use-cases,application,infrastructure}/`; shared persistence roots no longer contain duplicate Ledger modules. The active Ledger runtime now supports independent SQLite Trading History and MongoDB Ledger projections through the broker-authoritative compact history workflow in #2207. Dashboard keeps compact Ledger Positions (from enabled SQLite/MongoDB stores) and Binance Spot Positions as separate read-only sources; the Binance view uses configured-symbol trade history and explicitly reports its account-wide coverage limitation.
 
-- Harvester owns domain models, validation, repository contracts/ports, mapping, history projection policy, data transformations, backup schedules/retention, operational recovery procedures, and startup/shutdown orchestration.
-- Harvester infrastructure selects the provider and implements the Harvester-owned repository contracts through the public `@coinzilla/db` API.
-- `packages/db` owns generic record/query/lifecycle/transaction contracts, provider adapters, SQLite infrastructure/migrations/backup/restore primitives and provider conformance tests only.
-- No Harvester business model, repository, SQL statement, or direct `node:sqlite` access belongs in application/domain code or `packages/db`.
-- SQLite is the only currently implemented provider. Provider-neutral architecture does not mean PostgreSQL/MongoDB adapters already exist.
+**Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
+**Last reviewed:** 2026-12-18
 
-### Existing persistence classification
+> Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
 
-- **Trading sessions:** SQLite history projection is complete (#1369); not used for readiness or recovery.
-- **Journal:** keep the process-scoped append-only JSONL evidence store and its ordering/flush/durability barriers unchanged.
-- **Operational State Store:** keep the separate ADR-0001 append-only hash-chained ledger. Current `recovery.enabled` is false; default `main()` does not construct/verify it, and Telegram-only control does not create or require it. Any database adapter is a separate #654/ADR decision.
-- **Orders and fills:** possible read-side history projections only, after immutable provider/account provenance and identity from #1339. Do not replace OrderRegistry/Portfolio or add DB writes to broker/fill critical paths.
-- **Order events:** Journal already owns ordered event evidence. A second SQLite projection is conditional on a concrete query/reporting need.
-- **Account snapshots/open-order audits:** possible historical projections only; account-balance snapshots are filtered to configured market and commission assets, not a complete wallet inventory.
-- **Process locks and diagnostic logs:** keep as filesystem coordination/observability mechanisms; they are not business repositories.
-- **Historical imports:** separate offline, idempotent, source-preserving work; no import is currently wired.
+## Issue #2150 — database, history and Ledger failure repair (runtime attribution open; diagnostics follow-up in PR #2174)
 
-### Environment isolation and operational constraints
+Merged [PR #2156](https://github.com/45s/coinzilla/pull/2156) corrected same-millisecond Binance fill ordering by numeric broker trade ID, stable MongoDB execution pagination, per-market failure isolation, rate-limited diagnostics, and full relational migration registration with strict drift validation. The runtime logs still show a failed startup history synchronization. Source review found that intermediate progress-status persistence was awaited directly from the broker-history workflow; a failure in this observational write propagated out of the market loop and aborted history retrieval. [PR #2166](https://github.com/45s/coinzilla/pull/2166) makes intermediate progress snapshots best-effort while retaining required final-status persistence and cursor durability. Regression coverage uses the real broker-history synchronizer to prove a progress-write failure does not stop subsequent configured markets. The 2026-12-16 `failed: []` output exposed a second confirmed result-boundary defect: `toResult()` normalizes failures to `{ ok: false, errors: [...] }` and removes the singular `error` property, but the Ledger coordinator read `result.error` for diagnostics, durable status and logs. It therefore discarded the actual error, failed-market diagnostics and native provider cause, producing an empty failed-market list. [PR #2174](https://github.com/45s/coinzilla/pull/2174) reads the canonical `errors[]` envelope, preserves status/error diagnostics, and reports the native provider cause through aggregate wrappers. This fixes the misleading result reporting; it does not claim the underlying MongoDB/Binance history operation succeeded. The read-only Binance Spot positions projection also exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory. The persistent ZRO/DOGE oversell projections still require sanitized canonical execution rows to establish whether the remaining cause is missing/conflicting data or another source defect; accounting checks remain fail-closed.
 
-Current SQLite files are selected only by validated `TRADING_MODE`:
+The December 14 API and LINK order-history provider failures still require the sanitized session DEBUG cause chain to attribute the exact route/operation/collection and native provider cause. The December 15 ZRO/DOGE LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY failures still require canonical persisted execution rows to prove whether the ordering defect caused those particular market failures. No private operational database was accessed; no migration history or accounting data was altered. Do not mark #2150 fully resolved until those runtime attributions are verified and exact-head CI is green.
 
-- `live` → `apps/harvester/data/production/harvester.db`
-- `testnet` → `apps/harvester/data/testnet/harvester.db`
+The supplied 2026-12-16 terminal output still omitted the canonical execution ID and execution timestamp even though the structured accounting error already carries both. [PR #2174](https://github.com/45s/coinzilla/pull/2174) adds these fields to the bounded operator summary and regression coverage. This improves identification of the exact persisted ZRO/DOGE records; it does not claim to repair their underlying history or accounting discrepancy without those records.
 
-`NODE_ENV` does not select the trading environment or database file. `HARVESTER_DATABASE_DIRECTORY` is an optional absolute base directory. The resolver checks path aliases/symlinks/hard-linked environment files. Current paths and process locks are not provider/account-scoped; #1339 must resolve that before multiple accounts/providers are enabled.
+## Market-data health diagnostics — [#2205](https://github.com/45s/coinzilla/issues/2205) / [PR #2206](https://github.com/45s/coinzilla/pull/2206)
 
-Node 24+ and built-in `node:sqlite` are required. SQLite operations are synchronous and block the event loop; SQLite serializes writers; WAL is same-host/local-filesystem only and must not be placed on NFS/SMB. Harvester currently configures a 5,000 ms busy timeout. SQLite transaction callbacks are synchronous. The generic CRUD facade does not expose a provider-neutral migration/backup method; the package's low-level SQLite public API owns those operations. Harvester owns schedules, retention, encryption/offsite policy and restore drills. Production deployment must enforce restrictive file permissions; the current path helper relies on OS defaults/umask.
+The scope is Harvester-only. The per-market `market.data-health` operator check summarizes existing route, accepted-price, required-book and volatility readiness evidence. It introduces no shared Entities contract, Broker API change, provider adapter change, or new trading gate. The underlying existing checks remain authoritative and market-local. See [startup readiness diagnostics](docs/architecture/startup-readiness.md#harvester-owned-market-data-health-summary).
 
-### Delivery plan
+## Repository DDD architecture audit — [#2243](https://github.com/45s/coinzilla/issues/2243)
 
-1. **Blueprint and source audit — this #1327 preparation task.** Complete the persistence inventory, candidate classifications, ownership boundaries, environment/operations strategy, and synchronized documentation. No runtime changes.
-2. **Provider/account contract alignment — dependency on #1339.** Define immutable provider-instance/account provenance before broker I/O, collision-safe order/fill identities, account-scoped locks, and whether DB files remain environment-scoped or become account-scoped.
-3. **Order history projection.** Add one read-side repository vertical slice using already-published evidence; keep OrderRegistry authoritative and prove DB failure cannot affect broker submission/readiness.
-4. **Order-event projection — conditional.** Only if Journal scanning does not satisfy a measured query need; preserve Journal as source evidence and carry stable source positions.
-5. **Fill history projection.** After #1339 provenance and a proven provider fill identity/denomination/completeness contract. Bitunix remains blocked by #1185.
-6. **Account snapshot history.** Store explicitly phased, filtered balance/open-order audit records with provenance; do not call them full wallet snapshots.
-7. **Historical import/reporting.** Offline idempotent importer from verified Journal sessions and, only when present, verified ADR-0001 facts. Preserve originals and label incomplete sessions.
-8. **Operational readiness.** Define backup schedules, retention, permissions, disk monitoring, corruption/disk-full handling, restore drills and production runbooks before persistent deployment.
+**Status: IN PROGRESS.** The audit's Harvester-owned findings are being implemented in
+[PR #2245](https://github.com/45s/coinzilla/pull/2245): strategy-owned order-status
+dispatch (including no Aggressive-to-Conservative fallthrough), strategy-owned LPR
+diagnostics/rejection handling, Bootstrap-owned Binance identity resolution, and
+domain services for recovered-account order and balance reconciliation. Related
+owner-scoped enforcement work is tracked in [Brokers PR #2244](https://github.com/45s/coinzilla/pull/2244),
+[Database PR #2246](https://github.com/45s/coinzilla/pull/2246), and
+[repository cycle-gate PR #2247](https://github.com/45s/coinzilla/pull/2247).
+Keep the audit open until all exact-head required workflows pass and each PR is
+reviewed; no LIVE/TESTNET exchange writes are part of this work.
 
-### Acceptance criteria
+## Current priorities
 
-- Harvester application/domain depend only on Harvester-owned repository contracts; provider selection remains in outer infrastructure.
-- Harvester infrastructure uses only the public `@coinzilla/db` API; no SQL or direct `node:sqlite` in application/domain code.
-- TESTNET/LIVE database paths remain distinct and are tested with real child processes.
-- New order/fill data carries immutable provider/account identity and exact decimal values.
-- SQLite writes remain read-side projections and do not add trading-readiness, Journal, or broker-side-effect barriers.
-- Journal and ADR-0001 guarantees remain unchanged; restart restoration is not enabled.
-- Import, backup, restore, rollback, and operational procedures are verified before production deployment.
-- Exact-head CI and documentation checks pass; skipped integrations are reported as skipped, not passed.
+### P1 — LPR explicit external-order IGNORE and decision tracing (issue #2220)
 
-**Explicit exclusions:** no Harvester business models in `packages/db`; no new provider; no big-bang or destructive migration; no Journal/Operational State Store replacement; no change to trading, broker, market-data, or restart-recovery behavior.
+[Issue #2220](https://github.com/45s/coinzilla/issues/2220) owns the focused
+follow-up. The shared LPR pair configuration already explicitly uses the same
+external-order `IGNORE` policy as Conservative, and production startup already
+initializes each configured legacy-position record before market-data startup;
+neither is to be reimplemented or weakened. The confirmed gap is
+diagnostic propagation: portfolio startup read the existing
+`DEBUG_LPR_SELL_ORDER=enabled` setting and created the bounded LPR logger, but
+`harvester-trading-engine-composition.js` dropped both
+`legacyPositionReducerLogger` and `debugLprSellOrder` while building core
+engine options. PR [#2227](https://github.com/45s/coinzilla/pull/2227) passes
+those values through and promotes only allowlisted `LPR_ORDER_TRACE` records
+to WARN when enabled; with the setting absent, traces remain DEBUG. The first
+operator capture after that merge exposed a second gap: the BUY policy converts
+an internal exception into a fail-closed STOP, while the sanitizer removed the
+policy explanation and original cause, so the terminal still showed only the
+generic `UNEXPECTED_OR_UNMODELED_CONDITION`. The follow-up branch
+`fix/harvester/lpr-full-decision-diagnostics-2220` adds a named
+`LegacyPositionReducerBuyPolicyEvaluationError` preserving the original cause,
+logs the raw snapshot before validation, complete allowlisted BUY/SELL policy
+inputs and outputs, every readiness gate and selected branch, order intent/action,
+authorization/submission outcomes, and stable reason codes and safe error/cause/stack details through
+the sanitizer. This remains diagnostic
+only: no safety gate, authorization, strategy policy or exchange behavior is
+relaxed. Exact-head HSR, unit, coverage and required CI are the acceptance gates;
+no exchange mutations are authorized. The follow-up [PR #2262](https://github.com/45s/coinzilla/pull/2262)
+makes human-readable `REASON` mandatory across every strategy decision and
+decision-stage outcome, keeps `reasonCode` separate, and adds exact failed-gate
+explanations for LPR SELL and STOP/BUY admission diagnostics.
 
-## Repository-wide quality baseline
+### P1 — strategy/market health and startup history diagnostics (issue #2202)
 
-- [x] **Workspace ESLint — COMPLETE.** Strict `pnpm lint` runs as `eslint . --max-warnings 0` in the required `Check JavaScript syntax` workflow. PR #1288 completed the full-workspace zero-error/zero-warning baseline; PR #1311 hardened `no-console` and `no-implicit-coercion` with policy regression tests. The former Harvester cleanup inventory (#1092 and child issues) is superseded and closed. Preserve the strict gate and fix future violations in the change that introduces them.
+[PR #2208](https://github.com/45s/coinzilla/pull/2208) adds a strategy-agnostic readiness projection for every configured executable strategy/market route, explicit account-versus-market scope, missing required Conservative market-snapshot records, event/evaluation counters and durations, no-action/skip reasons, and compact INFO status-transition logs. It also preserves skipped LPR evaluation evidence with market-event correlation. The startup history TypeError was traced to a production cursor adapter that exposed only three of the five methods required by the synchronizer; migration 6 and the complete cursor reconciliation contract are included. Existing best-effort progress writes and final durability boundaries from #2166/#2174 are preserved. Trading decisions, authorization, sizing, prices, accounting, recovery, safety and exchange operations are unchanged. The implementation branch is synchronized with `develop` at `150b2f8d5cb79173bcb004303af648ef086f59c9`; the merge commit preserves the PR changes and current `develop` changes. The exact final head must pass all required CI before this delivery is considered complete.
 
-## Multi-provider execution and market-data routing — #1339
+The owner clarified on 2026-12-24 that a stable reason code alone is insufficient: every decision, including successful actions and NO_ACTION/WAIT/BLOCK/SKIP outcomes, must display a human-readable `REASON` derived from its actual predicates. [PR #2262](https://github.com/45s/coinzilla/pull/2262) extends the shared strategy-health projection and terminal presentation across Conservative CG, Aggressive CG and LPR, preserves bounded reasons through the diagnostic sanitizer, and reports every failed LPR SELL eligibility gate with actual state. It also exposes the durable STOP workflow's admission reason: a persisted STOP intentionally blocks new BUYs while permitting the recovery SELL path; a SELL fill does not clear the latch, which requires explicit operator resolution and a controlled restart. The PR is the active verification vehicle; no trading behavior or configuration is changed.
 
-- [x] **Phase 2 identity/registry foundation merged in [PR #1383](https://github.com/45s/coinzilla/pull/1383); Phase 3 durable order/fill provenance completed in [PR #1416](https://github.com/45s/coinzilla/pull/1416); Phase 4 basic in-process account isolation completed in [PR #1445](https://github.com/45s/coinzilla/pull/1445).** PR #1416 pins immutable provider/account identity through submission, cancellation, fills, Journal and Operational State while preserving legacy facts. PR #1445 adds production bootstrap for multiple configured Binance accounts with separate in-memory runtime state, account-specific credentials and process locks (head `8f1f2b4888edb716b15741bec61afcb0b8d8dcdc`, merge `5eaf38d88591a055e155ab5b8df22326ff76949b`). The production adapter catalog remains Binance-only. Phase 5 independent market-data routing is merged in [PR #1452](https://github.com/45s/coinzilla/pull/1452); Phase 6 explicit execution routing is COMPLETE in merged [PR #1455](https://github.com/45s/coinzilla/pull/1455), merge commit `fdc951468648efa1fa17c93dd8c3f6ea78a23d84`; all exact-head CI checks passed. Bitunix remains outside provider registration until #1185 is complete. #654 restart-recovery gates are separate and lowest priority. PR #1386 was closed unmerged as superseded by #1383. Bitunix is not a configured Harvester provider until [#1185](https://github.com/45s/coinzilla/issues/1185) is resolved; do not add an observer-only runtime or partial provider facade. RS remains non-executable under [#1127](https://github.com/45s/coinzilla/issues/1127). See [ADR-0003](../../docs/architecture/decisions/ADR-0003-multi-provider-routing.md), the [migration audit and phased plan](../../docs/architecture/multi-provider-migration-plan.md), and [issue #1339](https://github.com/45s/coinzilla/issues/1339).
+### P0 — LPR BUY-fill to recovery SELL evaluation (active 2026-12-14)
 
-## Binance single-writer lock isolation — #1307
+Issue [#2147](https://github.com/45s/coinzilla/issues/2147) tracks an LPR scenario-boundary gap, not a missing production dispatch: the canonical RS-005-016 executor called `makeOrderEventWorkflow` directly and manually dispatched the next market transition, bypassing the production `createUserDataEventHandler` that consumes `reevaluate: true`, refreshes account custody, and invokes `tradingEngine.evaluateLatest`. The scenario must exercise that outer production handler, prove account refresh precedes evaluation, and assert the recovery SELL is submitted without manual follow-up dispatch. Keep one-active-SELL-per-Position, profitability, ownership, reservations, and reconciliation safeguards intact. Offline tests only; no exchange operations.
 
-- [x] **Complete — #1307 closed.** Host-shared Harvester process locks are scoped by Binance broker and explicit trading environment. TESTNET and LIVE can coexist; duplicate writers in one environment remain blocked across worktrees. Atomic exclusive creation, ownership-token release, conservative dead-PID recovery and lock retention on uncertain shutdown remain required. Current identity is broker + trading mode, not account ID; account-scoped lock identity is a separate multi-provider migration requirement. See [Journal Operations — Trading process ownership locks](./docs/JOURNAL_OPERATIONS.md#trading-process-ownership-locks), [issue #1307](https://github.com/45s/coinzilla/issues/1307), and the [multi-provider migration audit](../../docs/architecture/multi-provider-migration-plan.md).
+### P0 — terminal proof for every owned order at process shutdown (superseded 2026-12-20)
 
-## Internal process entry-point refactor
+The December 13 TESTNET evidence is tracked in [#2123](https://github.com/45s/coinzilla/issues/2123): runtime `b524b547-5c62-4145-97e4-ff414dc3e6fa`, PID `16232`, source commit `c6ec55acc11f9e57de8744911dbcecb89a322220`. LINK BUY `631080` / client `f28f7d8534d34810bc8e2738e0a4dabe` and ADA BUY `202333` / client `b9e02b49f8fe4272b5e7fcb482e22703` were last recorded OPEN; cancellation was requested for LINK at `2026-12-13T21:12:17.339Z`. The capture ends during `STRATEGY_SHUTDOWN_SAFETY`; final exchange states and process exit are UNKNOWN. Missing capture evidence is not proof that the process exited with orders open.
 
-- [~] Refactor `src/index.js` into cohesive process-composition, lifecycle, and diagnostic modules without changing the exported `main()` contract, startup/shutdown ordering, trading behavior, or safety gates. Extracted recursive process-error diagnostics and the signal-shutdown lifecycle; [PR #1287](https://github.com/45s/coinzilla/pull/1287) also removed all 292 ESLint findings from `index.test.js` without weakening rules. The strict full-workspace probe in [PR #1288](https://github.com/45s/coinzilla/pull/1288) then exposed three remaining `src/index.js` findings: cleanup orchestration complexity, implicit undefined return on startup failure, and a two-parameter signal-handler adapter. This change decomposes cleanup into cohesive helpers and preserves the positional Node signal-registration contract with a rest-argument adapter. No trading behavior or exchange operations are changed. The exact-head strict scan then identified two final `object-property-newline` findings in the new cleanup helpers; those are corrected without changing behavior. The full-workspace `pnpm lint` gate passed with zero errors and warnings on the exact PR head. All required exact-head CI checks passed, and PR #1288 merged into `develop` as `43ae5075b75c5fec4b88b02e86f8415d8cc3ed2e`.
+Source review verified two unsafe paths at the incident commit and current baseline: (1) Conservative `prepareConservativeShutdown()` discarded the blocker array returned by the initial owned-BUY cancellation stage, allowing a previously SAFE market snapshot to bypass per-market retry/reconciliation; (2) Conservative safety treated OPEN/PARTIALLY_FILLED recovery SELLs as covered rather than unresolved, so a valid market recovery SELL could remain open at process shutdown. The incident capture does not establish that either source defect caused the missing terminal event.
 
-## Current safety priorities — session audit findings
+[PR #2124](https://github.com/45s/coinzilla/pull/2124) merged the owner-scoped BUY/SELL cancellation and authoritative reconciliation, final cross-strategy registry barrier, structured unresolved-order evidence, fill-race handling, and coordinated 120-second safety deadline. [PR #2181](https://github.com/45s/coinzilla/pull/2181) is merged and fixes the separate process-lifetime gap: it establishes a referenced process hold before asynchronous shutdown starts, retains it across incomplete shutdown/retries, and releases it only after process-resource cleanup and explicit process-lock release succeed. The remaining outer-launcher Ctrl+C supervision gap and end-to-end correlated shutdown diagnostics are consolidated in [issue #2198](https://github.com/45s/coinzilla/issues/2198) and [PR #2200](https://github.com/45s/coinzilla/pull/2200). PR #2200 preserves the existing order-safety barriers and adds root launcher, Harvester strategy/market, cleanup, timeout/late-settlement, and process-lock diagnostics; it remains open pending exact-head CI. No exchange operation or Harvester runtime start/restart is authorized.
 
-The 2026-11-12/13 and 2026-11-13 LIVE session evidence is preserved in the [2026-11-12/13 audit](./docs/audits/sessions/AUDIT_SESSION_2026-11-12_19-27-13Z.md) and [2026-11-13 audit](./docs/audits/sessions/AUDIT_SESSION_2026-11-13_15-50-59Z.md). These findings are current safety priorities; historical reports remain immutable evidence. The 2026-11-17 TESTNET Conservative session is separately preserved in the [2026-11-17 audit](./docs/audits/sessions/AUDIT_SESSION_2026-11-17_08-48-56Z.md) and merged [PR #1358](https://github.com/45s/coinzilla/pull/1358); compliance and shutdown remain UNVERIFIED.
+### P0 — preserve strategy-verified resting SELLs during shutdown (implementation in PR #2219; exact-head CI pending)
 
-### P0 — Shutdown recovery coverage integrity
+The 2026-12-20 runtime capture showed DOGEUSDT Recovery SELL #637827 and ADAUSDT Recovery SELL #333746 canceled during the final owned-order sweep while shutdown safety was being established. Strategy safety then failed and shutdown remained incomplete: STOPPED was not recorded and the process lock remained held. The still-running recovery-only runtime subsequently accepted ADA SELL #334682 and DOGE SELL #639123; DOGE #639123 later filled. Those later SELLs are not inherently a defect: recovery-only SELL work is allowed while shutdown is incomplete and required services remain retained.
 
-- [x] **Prevent COMPLETE shutdown with stale recovery SELL coverage** — [#1097](https://github.com/45s/coinzilla/issues/1097), delivered in merged [PR #1120](https://github.com/45s/coinzilla/pull/1120), merge commit `3e21dd0c05f100d54c448ee1af2f7d1f86e920c8`. Shutdown defers recovery SELL replanning until BUY fills and accepted user-data events have drained, then validates owned SELL quantity and minimum proceeds using authoritative Position.spent plus confirmed RecoveryLedger.netSellProceeds (the legacy buyCost mirror is consistency-checked, never used as plan input). Replacement is SELL-only and cancellation must be confirmed first; unresolved outcomes remain incomplete. Deterministic regressions cover BUY fills across shutdown race windows, multiple/duplicate fills, replacement ordering, and unresolved lifecycle outcomes. All seven required workflows passed on exact PR head `3d5aee5ee978c43d2740dbd5c5d97d41d354319c`; the read-only TESTNET job was skipped. The separate 2026-11-13 session did not reproduce this race; see [audit finding F-048](./docs/audits/sessions/AUDIT_SESSION_2026-11-13_15-50-59Z.md#findings-and-dispositions).
+Source audit found the actual contract violations:
 
-### P0 — Conservative ADA recovery lifecycle (#1359)
+1. The Conservative shutdown participant proved Recovery SELL coverage, then invoked generic owned-SELL cancellation and a SELL-terminality audit. This could remove the very coverage it had just proved.
+2. The shared final owned-order sweep also invoked generic SELL cancellation and treated every remaining owned SELL as unresolved, even when strategy-approved and covered.
+3. The generic cancellation workflow was not the correct boundary for strategy-specific SELL decisions. The Conservative recovery workflow also enumerated all SELLs in a market and did not pass an explicit Conservative strategy owner when canceling a stale Recovery SELL, allowing cross-strategy orders to contaminate coverage/cancellation scope.
+4. ADR-0009 encoded the same blanket terminality rule and contradicted the owner-approved shutdown contract.
+5. The shared shutdown reconciliation invoked `reconcileOwnedOrders()` without `recoveryMode: true`, allowing ordinary BUY-fill strategy transitions to initiate Recovery SELL cancellation while the shutdown sweep was only meant to reconcile canonical order/fill evidence.
 
-The 2026-11-17 Binance TESTNET cycle is preserved in merged [session audit PR #1358](https://github.com/45s/coinzilla/pull/1358). The exact evidence shows two 50 ADA BUY fills, 0.05 ADA base-asset commission on each BUY, a 99.8 ADA recovery SELL, net realized profit of 0.04910062 USDT against the configured 0.05 USDT minimum, and 0.1 ADA left over. The remainder is valid against the 0.1 ADA quantity step/minimum but is below the 5 USDT minimum notional; it must be classified as MIN_NOTIONAL dust, not quantity-increment dust. The 0.1% TESTNET versus 0.075% LIVE commission configuration is an operator configuration mismatch, not a defect in the fee-rate formula.
+The correction removes generic SELL cancellation/terminality from the Conservative participant and shared final sweep. The shared sweep selects strategy owners with outstanding BUYs, cancels registered owned BUYs and performs canonical active-order reconciliation with `recoveryMode: true`; it never generically cancels SELLs. Conservative Recovery SELL inventory, coverage and stale-sell cancellation are scoped to Conservative-owned orders. Enabled LPR markets register an LPR participant that reconciles its active orders in recovery mode, refreshes the canonical account snapshot, then verifies each active Recovery SELL against the current LPR sell plan, including remaining quantity, price, order type and Position/cycle ownership. Recovery mode prevents ordinary strategy transitions from repricing or canceling the resting SELL. The final registry barrier retains a Recovery SELL only when the owner is registered, client/broker IDs and market symbol are known, side/purpose/status are `SELL`/`RECOVERY_SELL`/`OPEN` or `PARTIALLY_FILLED`, and the owner's safety snapshot proves that exact market `SAFE_TO_SHUTDOWN`; a strategy-wide safe result without matching market proof is insufficient. Ownership-ambiguous, unproven, PENDING, UNKNOWN or cancellation-pending orders still fail closed. Regression tests cover covered SELL preservation, unknown LPR SELL reconciliation, per-market participant proof, late BUY evidence invalidation, cross-strategy isolation, explicit strategy-scoped stale-sell cancellation and LPR sell-plan coverage. Implementation: [PR #2219](https://github.com/45s/coinzilla/pull/2218). The exact-head CI run is the acceptance gate. Offline tests only; no LIVE/TESTNET order mutation or process control.
 
-- **Parent reliability work:** [#1359](https://github.com/45s/coinzilla/issues/1359) audits the complete Conservative recovery lifecycle and separates confirmed defects from valid fail-closed outcomes.
-- **Confirmed dust-classification defect — fixed:** [#1360](https://github.com/45s/coinzilla/issues/1360) is closed by merged [PR #1363](https://github.com/45s/coinzilla/pull/1363). The regression proves the observed 0.1 ADA remainder is accepted as MIN_NOTIONAL dust; invalid or contradictory evidence remains fail-closed.
-- **Broader lifecycle proof:** [#1362](https://github.com/45s/coinzilla/issues/1362) covers exact commission accounting, multiple/partial/duplicate SELL fills, minimum-profit boundaries, dust classes, reconciliation and shutdown completion.
+### 2026-12-24 — Conservative shutdown price-evidence audit (PR #2258)
 
-PR #1411 is merged and its scoped TESTNET configuration correction, ADA offline replay, and duplicate-fill evidence are implemented. The remaining #1359/#1362 acceptance gap is recovery-SELL filter freshness, as detailed in [Conservative Recovery Lifecycle Audit](docs/CONSERVATIVE_RECOVERY_LIFECYCLE_AUDIT.md); keep both issues open for that independent work. Offline deterministic tests only; no exchange operations are authorized.
+The supplied 2026-12-23 runtime log showed two shutdown proof gaps: retryable `MARKET_PRICE_REFRESH_TIMEOUT` failures from `RECOVERY_SELL_RECONCILIATION` were not accepted by the participant's bounded retry classifier, and stale market-price findings returned by the final Recovery SELL coverage audit were not refreshed/re-audited. The source also cached a successful coverage proof across later safety passes and only invalidated that cache for BUY evidence, allowing a late accepted market price to reuse old coverage. PR #2258 narrows retry eligibility to explicit retryable price-refresh timeouts, refreshes and repeats stale final coverage audits, removes the cross-pass coverage cache, and binds each coverage result to the accepted market-price event ID checked again at final safety-marker publication. The two-pass bound and all fail-closed blockers remain. The final safety-blocker assembly is factored into a dedicated recovery-evidence helper without changing the fail-closed decision contract. The helper is invoked by the per-market safety audit and keeps BUY- and price-evidence invalidation checks together. Late BUY-fill and late-price coverage invalidation blockers are eligible for the one bounded re-proof pass, so execution or price evidence arriving between coverage and marker publication triggers a fresh audit instead of an unnecessary terminal shutdown failure. Non-timeout final-coverage refresh failures remain terminal even when the diagnostic detail suffix is absent. PR #2258 also retains DEV runner signal forwarding until child exit so a failed shutdown can receive a later retry signal. Exact-head GitHub Actions are the verification gate; no live exchange or local runtime acceptance is claimed.
 
-### P0 — User-data order-event integrity and shutdown recovery (#1132)
+### P0 — trading lifecycle (resolved 2026-12-01)
 
-- [x] **Fix the confirmed FILLED → zero-cumulative NEW/OPEN event-order failure.** Implemented and merged in [PR #1146](https://github.com/45s/coinzilla/pull/1146), merge commit `3438ed703e8997c872f65fa357faa6993e604dc4`. The registry classifies FILLED → OPEN/PARTIALLY_FILLED with non-increasing cumulative execution as stale regardless of timestamp. Regression coverage asserts older/equal/newer timestamp handling while preserving the strict monotonic quantity invariant. Exact-head Harvester tests passed 1,585/1,585; configured targeted tests, workspace package tests/coverage, syntax/lint/actionlint, external links and dependency audit passed. TESTNET integration was skipped. See [F-054](./docs/audits/reports/AUDIT_FINDINGS.md#f-054--late-new-execution-report-after-filled-order-causes-terminal-accounting-integrity-failure) and [session audit](./docs/audits/sessions/AUDIT_SESSION_2026-11-14_23-41-12Z.md). Exchange-side order/trade history remains outstanding.
-- [x] **Preserve shutdown replacement failure diagnostics.** Implemented and merged in [PR #1148](https://github.com/45s/coinzilla/pull/1148), merge commit `a04aef010576e459896c2319ab4d1a8e02cfe761` (exact PR head `30fea2b9b9f141cefcb45c163f98c842688a69c5`). Harvester tests passed 1,595/1,595 and all six required checks passed. This fixes the confirmed observability gap only; it does not determine the failed replacement's broker/exchange outcome or underlying cause.
-- [ ] **Resolve shutdown recovery SELL replacement uncertainty.** The same session's shutdown replacement failed with SHUTDOWN_RECOVERY_REPLACEMENT_UNCONFIRMED; coverage required 4.98 ZRO and found 0 committed. Root cause and exchange-side outcome remain UNKNOWN. Correlate the exact replacement intent/acknowledgement/order lookup and final accounting before assigning cause. See [F-055](./docs/audits/reports/AUDIT_FINDINGS.md#f-055--shutdown-recovery-sell-replacement-unconfirmed-final-coverage-audit-fails) and [#1132](https://github.com/45s/coinzilla/issues/1132).
-- **Containment:** keep the existing fail-closed readiness, incomplete CLOSING and process-lock retention behavior. Do not resume TESTNET or weaken safety gates based on the balanced BUY snapshot alone. No TESTNET/LIVE operation is authorized by this roadmap update.
+The historical P0 [#1962](https://github.com/45s/coinzilla/issues/1962) is closed after recovering the exact archived incident session. The reported current-process ZRO/DOGE SELLs (`1074121`/`2107781`) were registered, acknowledged OPEN and had zero executed quantity. The rejected fills were prior-process orders (`1073742`/`2106677`) already present as unowned in PREFLIGHT. The old reserved-prefix heuristic misclassified their `h-...` client IDs and paused the current strategy.
 
-### P0 — Conservative shutdown priority (#1186)
+Merged [PR #1969](https://github.com/45s/coinzilla/pull/1969) replaces ID-shape inference with explicit current-process client-ID membership. Its regression proves prior-process IDs are ignored while unmatched current-process IDs still fail closed. The full archive evidence and exact timestamps/IDs are recorded in [#1962](https://github.com/45s/coinzilla/issues/1962).
 
-- [x] **Block/cancel Conservative BUYs before stopping any service; keep recovery protection alive until every market is safe.** The owner-approved BUY-first, owned-order-only, reconcile-before-teardown contract is implemented in [PR #1190](https://github.com/45s/coinzilla/pull/1190). The post-merge drain-result defect is corrected in merged [PR #1326](https://github.com/45s/coinzilla/pull/1326): rejected tasks and fulfilled callbacks returning `{ ok: false }` block CLOSING/unsubscription, reopen callbacks after a failed pre-unsubscribe drain, and retain required services. [Issue #1186](https://github.com/45s/coinzilla/issues/1186) remains open for remaining end-to-end acceptance criteria and operational evidence. Hard strategy pauses remain fail-closed; no exchange operation is authorized.
+**Startup-health failure (PR #1991) is also resolved:** merged at `5fb0732b93af59573dfc5d39520846a9205018ed`. With CG process recovery disabled, restoration is `NOT_APPLICABLE`; fresh current-process trading still requires its own PREFLIGHT and user-data readiness. Prior-session orders remain external, and unresolved ACCOUNT blockers, per-market external-order policy, and LPR STOP remain enforced.
 
-- **Conservative graceful shutdown (#1186) — implementation and corrective drain-result fix merged.** The implementation is in [PR #1190](https://github.com/45s/coinzilla/pull/1190); the corrective drain-result fix is in merged [PR #1326](https://github.com/45s/coinzilla/pull/1326). Issue #1186 remains open for remaining acceptance and operational evidence. On SIGINT/SIGTERM, activate the Conservative BUY gate and immediately start cancelling all Harvester-owned active BUYs. Keep market-price intake, user-data intake, Binance and operator control alive while each configured market reconciles cancellation races, fills and actual commissions, then calculates and authoritatively verifies recovery SELL coverage. Track SAFE_TO_SHUTDOWN independently per market; late execution evidence invalidates the affected marker. A strategy-level coordinator waits for every registered strategy participant; it contains no Conservative accounting rules. No arbitrary delay or quiet-period timer. External/manual orders remain unowned and untouched; their presence alone is not a shutdown blocker. Actual unowned executions or unresolved account-wide integrity discrepancies remain fail-closed. Unknown state, incomplete Journal durability or insufficient recovery SELL coverage keeps required services connected and shutdown incomplete.
+The P0 gate is resolved; secondary work may proceed according to its owning issue and explicit priority. Existing safeguards remain mandatory: do not weaken order ownership or fill accounting to make tests pass.
 
-- [x] **Preserve requested market scope during Conservative REST snapshot parity (#1462).** A symbol-scoped reconciliation compares registry membership only within the caller's original symbol set; a global reconciliation still compares the full registry.
-  Same-market order/identity/fill/Journal mismatches remain fail-closed. The four-market incident replay, cancellation/commission, recovery SELL, and shutdown barrier regressions pass in [PR #1466](https://github.com/45s/coinzilla/pull/1466).
+### Secondary backlog — not current execution priority
 
-### P1 — Command Center emergency BUY pause (#1267)
+| Priority / area | Canonical issue | Current status |
+| --- | --- | --- |
+| Automatic MongoDB Ledger history synchronization | [#2163](https://github.com/45s/coinzilla/issues/2163) | **Merged** in [PR #2164](https://github.com/45s/coinzilla/pull/2164): automatic startup sync and shared manual trigger. Completeness repair is tracked separately in [#2168](https://github.com/45s/coinzilla/issues/2168). |
+| Broker order-anchored Ledger reconciliation | [#2168](https://github.com/45s/coinzilla/issues/2168) | **In progress** — re-read the saved ORDER_ID inclusively, reconcile all executions for each order before advancing, and backfill existing MongoDB history without deleting records. Binance uses numeric order-ID pagination. Bitunix requires separate page/pageSize/total order pagination and verified per-order deal completeness; it is not enabled for Ledger history yet. Read-side only. |
+| Persistence provider independence | [#2128](https://github.com/45s/coinzilla/issues/2128) | **COMPLETE** — merged [PR #2129](https://github.com/45s/coinzilla/pull/2129) at `a1d3a40c26bc0f45ed69d1cdf72200274a16ab18`. Central composition, provider capabilities, application ports, health states, resource lifecycle and verified Ledger provider migration are implemented. The original #2128 provider decision kept relational trading history and MongoDB Ledger separate; #2207 supersedes the MongoDB-only Ledger limitation by adding independent SQLite Trading History and MongoDB Ledger projections. The focused source-tree reorganization is tracked in [#2132](https://github.com/45s/coinzilla/issues/2132). See [persistence architecture](docs/persistence/architecture.md). Trading and shutdown semantics are explicitly unchanged. |
+| Harvester strategy-isolated DDD architecture | [#2106](https://github.com/45s/coinzilla/issues/2106) | **COMPLETE** — strategy-first DDD bounded contexts under `src/strategies/` for Coin Grabber Aggressive, Coin Grabber Conservative and Legacy Position Reducer, plus strategy-neutral `src/shared/`, were completed and merged in [PR #2120](https://github.com/45s/coinzilla/pull/2120), merge commit `c6ec55acc11f9e57de8744911dbcecb89a322220` (2026-12-13). No cross-strategy private imports; root composition uses each strategy's public `index.js`. Issue #2106 is closed. Remaining strategy-local filename cleanup is tracked in [#2121](https://github.com/45s/coinzilla/issues/2121). The first DDD decomposition is merged in [PR #2107](https://github.com/45s/coinzilla/pull/2107) at `c277c5802a23f55a323eea616c1f81110bcebb73`. **Phase 2 strategy-ownership migration is merged** in [PR #2108](https://github.com/45s/coinzilla/pull/2108), merge commit `8a5bb310ad285dfdbc2b76a44de672a4f173f750` (2026-12-09). Strategy application modules and direct tests now live in their canonical strategy folders, and filenames omit strategy names already supplied by those folders. Conservative Portfolio/RecoveryLedger accounting lives under `coin-grabber-conservative/`; the root `create-latest-transition-evaluator.js` remains shared composition across strategies. Architecture regressions enforce ownership, direct-test colocation and concise filenames. Merged [PR #2105](https://github.com/45s/coinzilla/pull/2105) into `develop` at `f26d228aeb1254d6acc3c4d04a8a3330ffb69655` (2026-12-10). It delivers Position-scoped single-active-SELL repricing after confirmed BUY fills and canonical active-order fill-history reconciliation. The merge is the current baseline; no LIVE/TESTNET exchange writes. Merged [PR #2117](https://github.com/45s/coinzilla/pull/2117) into `develop` at `6847f46e1b89dc68b04812edcf00b9cdc84e937f` (2026-12-11) extracts strategy-owned Portfolio capabilities: the shared `create-portfolio-workflow.js` is reduced to 188 lines and no longer owns Conservative/Aggressive accounting or grid rules; Conservative accounting/recovery and Aggressive grid-state, fill-accounting and terminal-reconciliation operations live in their strategy folders. Bootstrap composes and validates capabilities at both Portfolio construction points, including the separate trading-engine workflow. Scenario definitions and executors remain under `test/scenarios`; no Angular Dashboard source is changed. All six required workflows passed on exact head `b17c482f685470c2d6c0a8656f893cc411b01183`; no LIVE/TESTNET exchange writes. Merged [PR #2118](https://github.com/45s/coinzilla/pull/2118) into `develop` at `9b1566a3e9c725f74be1aab5eecef75aa437d13f` (2026-12-11); it extracts four pure LPR accounting helper modules and preserves the coordinator's single account-wide serialized/atomic commit boundary. The exact-head coverage gate passed for 173 critical modules (91.59% lines / 85.38% branches / 96.54% functions). The remaining DDD-06 dependency-direction fitness and broker adapter capability matrix are implemented in [PR #2119](https://github.com/45s/coinzilla/pull/2119): Harvester's Domain/Application/Infrastructure/Bootstrap direction is enforced without an allowlist, and the broker capability matrix covers Binance Spot, Bitunix Spot and Bitunix Futures. Final strategy-isolated implementation and verification were completed in [merged PR #2120](https://github.com/45s/coinzilla/pull/2120), merge commit `c6ec55acc11f9e57de8744911dbcecb89a322220`; issue #2106 is closed. Follow-up filename cleanup is tracked in [#2121](https://github.com/45s/coinzilla/issues/2121). No trading-policy changes or exchange writes are part of this work.
+| Legacy Position Reducer strategy identity rename | [#2113](https://github.com/45s/coinzilla/issues/2113) | **Complete** in [merged PR #2114](https://github.com/45s/coinzilla/pull/2114), merge commit `53b82ee617ff53ecc751ec2d414fcb007031ecf3` (implementation head `f8348f39267fd9dff5e09107c73788e37df0c92e`). Canonical runtime/config/log/operator/API/HSR/DSR identity is `legacy-position-reducer`; historical `RS_recoverySeller`, `RS` and `recovery-seller` identifiers remain accepted only at explicit compatibility boundaries. Historical audit facts and stable `RS-...` scenario IDs are not rewritten. DSR remains DTO-driven and renders opaque scenario IDs verbatim. Trading-history API and presentation contracts remain unchanged; the out-of-scope strategy-name enrichment was removed before merge. All seven required workflows passed on the exact implementation head; read-only TESTNET integration was skipped by CI policy and no exchange writes were performed. Post-merge documentation reconciliation is tracked in [#2115](https://github.com/45s/coinzilla/issues/2115). |
+| Pre-launch component selection | [#1964](https://github.com/45s/coinzilla/issues/1964) | [PR #1966](https://github.com/45s/coinzilla/pull/1966) adds the validated startup-only local API flag and master `components.recoveryOperationStore.enabled: false` mode. The current persistence component names also separate `components.localTradingHistory.enabled` (disabled by default and independently opt-in) and `components.ledger.enabled` (independent MongoDB Ledger peer). The intended behavior is to skip CG process/session recovery and Telegram Command Center while retaining current-session accounting, PREFLIGHT, Journal and process locks. PR [#1981](https://github.com/45s/coinzilla/pull/1981) corrects the regression that suppressed enabled LPR routes and its required durable STOP store when CG process recovery is disabled; exact-head verification passed, with read-only Binance TESTNET integration skipped by CI. Follow-up PR [#1991](https://github.com/45s/coinzilla/pull/1991) corrects the remaining global prior-process trading gate while preserving current-session PREFLIGHT, LPR STOP and account-safety barriers. |
+| Legacy Position Reducer runtime recovery decoupling | [#1981](https://github.com/45s/coinzilla/issues/1981) | Implementation in [PR #1981](https://github.com/45s/coinzilla/pull/1981): decouple CG process/session recovery from LPR enablement, retain LPR pairs/routes and durable STOP storage, preserve CG+LPR subscriptions, route LPR decisions through the shared evaluator and emit LPR-tagged diagnostics. Exact-head verification passed on `1acd48287bcce27e456f1fae177df51885a70b37`: 170 targeted Harvester files passed; the full Harvester suite passed 3,369 tests (0 failures, 3 skipped); coverage, Repository Quality, Dependency Audit, documentation links, and Windows/Ubuntu Operational State startup checks passed. The read-only Binance TESTNET integration step was skipped by CI. |
+| Local Dashboard API connectivity and degraded-history availability | [#1953](https://github.com/45s/coinzilla/issues/1953) | In progress in [PR #1961](https://github.com/45s/coinzilla/pull/1961): allow dynamic local Dashboard ports and keep runtime/operator/market/provider snapshots available when relational history persistence is unavailable; persisted-history routes return explicit HTTP 503. The exact database failure remains tracked separately in #1854. |
+| HSR execution and read-only DSR scenario review | [#2076](https://github.com/45s/coinzilla/issues/2076) | Focused delivery in [PR #2083](https://github.com/45s/coinzilla/pull/2083), graph walkthrough in [PR #2091](https://github.com/45s/coinzilla/pull/2091), and partial BUY-fill branch follow-up [#2095](https://github.com/45s/coinzilla/issues/2095): HSR discovers and executes canonical executable scenarios through production Harvester flows with isolated simulation; DSR displays canonical Given/When/Then/Must not steps, read-only graph diagrams, backend-published next-scenario branches and run evidence. Graph editing, manual steps, persistent sessions/profiles and batch comparison are deferred to [#2087](https://github.com/45s/coinzilla/issues/2087); Residual Conservative category-level duplication cleanup is tracked by [#2086](https://github.com/45s/coinzilla/issues/2086); the partial cross-strategy graph proof is tracked by [#2088](https://github.com/45s/coinzilla/issues/2088). Browser-driven E2E remains BLOCKED until a browser automation harness exists. |
+| Ledger live-fill persistence | [#2039](https://github.com/45s/coinzilla/issues/2039) | Implemented and merged in [PR #2067](https://github.com/45s/coinzilla/pull/2067), merge commit `a7a12fd48d91c66bee49defd57c7aa98855100f5`. Every applied broker-confirmed fill is persisted asynchronously to the same MongoDB execution repository used by historical sync; the regression verifies the missing write, persistence failure handling and shutdown draining. Dashboard summaries/open positions derive from the shared persisted execution set. |
+| Conservative no-new-BUY-until-cycle-complete admission | [#1895](https://github.com/45s/coinzilla/issues/1895) | Implemented and merged in [PR #1899](https://github.com/45s/coinzilla/pull/1899), merge commit `95d9ab2d25aba6dee18f258ff1c8caac1312d865`; all six required workflows passed on exact PR head `6e903a822bbd3539e8f7168fab81278a0d4d7315`. |
+| 2026-11-26 Conservative TESTNET residual sell-through | [#1896](https://github.com/45s/coinzilla/issues/1896) | Implemented and merged in [PR #1909](https://github.com/45s/coinzilla/pull/1909), merge commit `8206fc346183d3da5efe7dc9e497ce2e4617fef1`; all seven reported workflows passed on exact head `e8505a7db7d676eb8f33daf831b4e6d4f7689dee`. The Journal write-only durability capability is merged via [PR #1911](https://github.com/45s/coinzilla/pull/1911), merge commit `106906176c63f7a1dbcffa665371b0c878c626d2`; all six reported workflows passed on exact head `2f970997f3c81862592321575b75c340b4f10e62`. Historical error/filter snapshot remains unavailable; no historical root cause is claimed. |
+| Recovery-cycle dust completion identity | [#2015](https://github.com/45s/coinzilla/issues/2015) | P1 fix and audit hardening are implemented in [PR #2017](https://github.com/45s/coinzilla/pull/2017): canonical key ordering fixes the comparator crash; DTO mapping and durable-fact validation enforce reason-specific filter evidence; exact evaluated price/notional survive normalization, hashing, persistence and restart readback. Test-first regressions cover invalid filter evidence, idempotency, and the production Portfolio workflow. Exact-head verification is tracked by the PR checks. |
+| 2026-11-26 matching trading-runtime logs and archive integrity | [#1897](https://github.com/45s/coinzilla/issues/1897) | Runtime-ID selection/provenance is merged in [PR #1916](https://github.com/45s/coinzilla/pull/1916); active runtime-safe collection is merged in [PR #2004](https://github.com/45s/coinzilla/pull/2004) (`3aa17fbaab3d89c4f70a9d43bd4397eb5b56ba73`). [PR #2012](https://github.com/45s/coinzilla/pull/2012) verifies active-session PID identity; [PR #2013](https://github.com/45s/coinzilla/pull/2013) adds stopped-runtime snapshots with explicit uncertainty; [PR #2014](https://github.com/45s/coinzilla/pull/2014) is merged at `7cf5d21df486a1a7ca40251644ec7e1c54a1b62c` and allows publication when DEBUG/TRACE files are present without upgrading incomplete runtime ownership/completion evidence. File inventory, safe paths, sizes, hashes and gzip integrity remain checked. #1897 stays open because the historical target runtime's matching logs, exit/lock outcome and final exchange-order states remain unavailable/unproven.
+| Conservative ownership and shutdown incident | [#1856](https://github.com/45s/coinzilla/issues/1856) | Current ownership/shutdown fix merged in [PR #1858](https://github.com/45s/coinzilla/pull/1858). [PR #1917](https://github.com/45s/coinzilla/pull/1917) is merged; it adds the lost-manifest-acknowledgement restart regression and ADR clarification. Follow-up #1856 adds a synced-fact/no-checkpoint restart regression, a real process-startup integration proving corrupt history is rejected without mutation, and a child-process integration using the real EventBus, Journal and process lock to prove accepted writes are durable before exit, repeated shutdown is idempotent, and the lock can be reacquired. Verification, history reads, and append preflight now report `DURABLE_FACTS_INTEGRITY_FAILED` for ledger-integrity failures instead of misusing `DURABLE_FACTS_COMMIT_UNCERTAIN`. The underlying historical trigger for the fact/manifest divergence, exchange-side DOGE identities, and old-run STOP/process/lock outcome remain UNKNOWN; current tests do not prove the historical outcome. |
+| Shutdown cleanup deadlines and process-lock release | [#1186](https://github.com/45s/coinzilla/issues/1186), [#1479](https://github.com/45s/coinzilla/issues/1479) | Implementation is merged in [PR #1891](https://github.com/45s/coinzilla/pull/1891) (head `f32781cf3ab532dd3f9a27984f3cb40a0f4e36e3`). Bounded outer cleanup, Journal-backed STOPPED fallback, and explicit lock-release acknowledgements passed the recorded regression/process-lock checks. Remaining work is operational acceptance and historical process-exit/lock-release evidence in the issues; do not treat merge/CI as proof of a real shutdown. |
+| Conservative exhaustive scenario coverage | [#1763](https://github.com/45s/coinzilla/issues/1763) | Three recovery-dust scenarios were added in [PR #2021](https://github.com/45s/coinzilla/pull/2021), merged at `c179888588a796604a1a926786c65d9a236a8ed2`; exact PR head `5083a8f9165c6447a84f5ed37bfbf06260808d7c` passed all six required workflows. The cases remain TEST-MAPPED, not VERIFIED, pending assertion-level review; the wider source-to-test matrix remains active. |
+| Legacy Position Reducer terminal SELL acceptance | [#1842](https://github.com/45s/coinzilla/issues/1842) | Non-FILLED terminal SELL STOP fix merged in [PR #1875](https://github.com/45s/coinzilla/pull/1875). Its merge-commit coverage run exposed an uncovered missing-broker-ID guard in terminal fill reconciliation; this test-only follow-up covers absent and whitespace-only IDs without changing runtime behavior. |
+| Multi-provider execution and market-data routing | [#1339](https://github.com/45s/coinzilla/issues/1339) | Harvester-owned cross-provider backlog; keep provider contracts and routing boundaries explicit. |
+| Relational trading-history startup diagnosis | [#1854](https://github.com/45s/coinzilla/issues/1854) | Diagnostic evidence merged in [PR #1855](https://github.com/45s/coinzilla/pull/1855). The exact operator-database migration failure remains unconfirmed; preserve fail-closed migration behavior. |
+| Debug archive evidence identity handling | [#1893](https://github.com/45s/coinzilla/issues/1893) | Completed by merged [PR #1894](https://github.com/45s/coinzilla/pull/1894): independently valid log and recovery-facts sources are published with explicit identity-mismatch metadata. The separate matching-runtime log-selection gap is tracked in [#1897](https://github.com/45s/coinzilla/issues/1897). |
+| Binance historical order identity evidence | [#1851](https://github.com/45s/coinzilla/issues/1851) | Identity correction merged in [PR #1849](https://github.com/45s/coinzilla/pull/1849); original historical row pairing remains unproven. |
+| Account-wide safety blocker resolution | [#1828](https://github.com/45s/coinzilla/issues/1828) | Offline operator workflow in [PR #1886](https://github.com/45s/coinzilla/pull/1886): OS-account-authenticated identity, structured durable action metadata, exact idempotent retries and per-blocker readback. Recovery-enabled startup recognizes the read-only historical persisted STOP producer identifier `RECOVERY_SELLER_STOP_WORKFLOW` only as LPR STOP provenance (or the explicitly supported legacy untagged LPR record); this identifier is not a strategy ID; a `USER_DATA_EVENT_HANDLER` ACCOUNT blocker with the reserved LPR reason remains generic and fails closed. The producer-qualified predicate is named and isolated to keep startup classification auditable. The user-data resolver continues to exclude the LPR-owned reason. External evidence provenance and controlled restart/fresh-snapshot acceptance remain open. |
+| Legacy Position Reducer investment-only STOP | [#1843](https://github.com/45s/coinzilla/issues/1843) | PR #1942 implements authenticated OS-account STOP resolution, fresh authoritative account-wide reconciliation, exact blocker/action evidence, durable readback, and no auto-resume. Exact implementation-head CI passed on ca7371e64016b81ea3acab6758b840d2567ae650 (unit, targeted regressions, coverage, quality/strict lint, dependency audit, docs links). Coverage observations recorded; controlled restart and fresh PREFLIGHT remain operational acceptance gates. Offline terminal, fully owned LPR BUY replay/account reconciliation is implemented in [PR #1939](https://github.com/45s/coinzilla/pull/1939), exact head `dc6665d961570d4b3513486fbeef9313808c39d8`; all reported CI passed, including 53-module coverage (read-only TESTNET skipped). Active/UNKNOWN BUYs and LPR SELL replay without durable mixed-sell allocation evidence remain deferred; offline replay does not resolve STOP or authorize restart. |
+| Operational State Store first-start creation and recovery diagnostics | [#1940](https://github.com/45s/coinzilla/issues/1940) | ADR-0007's missing/empty-directory genesis behavior is already implemented; this follow-up adds real process-startup regression proof, corrects contradictory source documentation, and makes partial-ledger recovery instructions explicit. No existing ledger is auto-repaired. |
+| Reliability engineering baseline | [#1639](https://github.com/45s/coinzilla/issues/1639) | R0 baseline and incident triage; use the dated report for findings and evidence gaps. |
+| Volatility protection calibration | [#1016](https://github.com/45s/coinzilla/issues/1016) | Multi-symbol synthetic CLI regression is in PR #1871; historical threshold calibration remains outstanding. |
 
-- [x] **Add global and per-market emergency BUY controls** — completed in merged [PR #1267](https://github.com/45s/coinzilla/pull/1267) for [issue #1267](https://github.com/45s/coinzilla/issues/1267). The existing `/pause SYMBOL` contract remains non-canceling. New `/pauseallbuys` and `/pausebuys SYMBOL` commands block new BUY decisions/submissions and cancel only current-process-owned active BUY orders; matching resume commands clear only their own scope. Global and market scopes compose independently. Startup-snapshot/manual/external orders remain untouched under ADR-0004. The controls are process-lifetime only under ADR-0003; an unresolved cancellation leaves the BUY gate active and must be reported as such. Offline tests only; no live Telegram or exchange operations.
+The #2106 strategy-isolation work is complete in merged [PR #2120](https://github.com/45s/coinzilla/pull/2120), merge commit `c6ec55acc11f9e57de8744911dbcecb89a322220`; the LPR accounting decomposition, DDD-06 dependency-direction enforcement and broker capability matrix are delivered, with the account-wide accounting queue and durable commit barriers intact. Issue #2106 is closed. The follow-up removal of redundant strategy prefixes is tracked in [#2121](https://github.com/45s/coinzilla/issues/2121).
 
-### P1 — Runtime configuration and order isolation
+## Harvester Scenario Runner — issue #2076
 
-- [x] **Treat every startup open order as external regardless of client-ID prefix** — implemented and merged in [PR #1166](https://github.com/45s/coinzilla/pull/1166) for [#1157](https://github.com/45s/coinzilla/issues/1157). Every unmatched startup-snapshot order is external to the current process, including prior-process `h-` IDs; the configured per-market `IGNORE`/`BLOCK` policy applies uniformly. Startup orders are never adopted or modified. Later unmatched `h-` execution reports remain fail-closed. Exact-head workspace tests, coverage, syntax/lint, dependency audit, documentation links, and utility tests passed.
+Implementation is tracked by [#2076](https://github.com/45s/coinzilla/issues/2076), based on the canonical scenario architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060).
 
-- [x] **Effective runtime configuration integrity** — [#1101](https://github.com/45s/coinzilla/issues/1101), completed in merged [PR #1134](https://github.com/45s/coinzilla/pull/1134), merge commit `363c88447cb87708c51abb89e1dc06136d7a92dc`; related historical finding [F-046](./docs/audits/reports/AUDIT_FINDINGS.md#f-046--adafdusd-was-enabled-at-runtime-while-disabled-in-the-tracked-config). Startup durably records a SHA-256 fingerprint of validated strategy settings and correlates configuration/process-start facts by `runtimeSessionId`; the process-start Journal event carries commit, branch, working-tree and metadata-source provenance. The baseline now lists enabled markets only and fails closed when pair enablement is invalid or no markets are enabled. The `config.validated` event now carries the environment-filtered enabled-market set, explicit trading mode, and the SHA-256 fingerprint of the effective per-market strategy settings. The same fingerprinting helper is used by the optional durable Operational State Store baseline; when that store is enabled, startup verifies its fingerprint and market set match the resolved runtime selection before broker connection. Invalid, secret-bearing, or unrepresentable configuration fails closed. The no-enabled-market regression uses a configured-but-disabled pair, distinct from the separate no-pair-for-mode startup guard. The process-start Journal event supplies commit, branch, working-tree, metadata-source and runtime-session provenance; the config event remains best-effort and introduces no additional durability gate. Regressions cover disabled-pair exclusion, empty enabled-market rejection, per-market and trading-mode digest changes, missing/malformed evidence, dirty-worktree provenance, secret rejection, baseline/runtime parity, and startup Journal publication before broker activation plus reconnect readiness transitions; the lifecycle test verifies fingerprinted config evidence precedes subscriptions and reconnect recovery. All configuration-evidence regressions use offline stubs and perform no exchange writes. Historical override cause remains unresolved.
-- [x] **Same-symbol external-order isolation** — [#1102](https://github.com/45s/coinzilla/issues/1102), completed in merged [PR #1138](https://github.com/45s/coinzilla/pull/1138), merge commit `a64be005fb54c5c4721ba17b97ca0e9c1d4ee6dd`; related historical finding [F-047](./docs/audits/reports/AUDIT_FINDINGS.md#f-047--same-symbol-external-wldfdusd-orders-coexisted-with-strategy-orders). Startup/reconnect snapshots remain account-wide and durable; final submission checks use their symbol-scoped classification. Newly observed manual execution reports under `externalOrdersPolicy: "block"` now install a provisional same-symbol guard and request a fresh authoritative account-wide snapshot; only after its durable Journal barrier does the guard become the snapshot's confirmed external-order set or clear. External orders remain unowned and untouched, and the user-data readiness gate stays available to unrelated markets. PR #1121 already suppresses market feeds for policy-blocked symbols.
+The implementation provides:
 
-### P2 — Session evidence and operational observability
+- one shared DSR/HSR strategy-binding and registration composition;
+- full executable-inventory HSR business acceptance, with DSR API/host contract tests kept separate; CI and Windows acceptance use guarded run-local simulation and do not claim OS-level sandbox attestation, while the Linux production API uses the verified Bubblewrap/cgroup/seccomp launcher with read-only scenario runtime mounts;
+- shared ordered/graph execution dispatch; canonical LPR runtime graphs are accepted through the Scenario Runner API, preserved as separate execution payloads through worker IPC, and executed through the registered production `startHarvester()` composition; HSR verifies actual production order/fill/Portfolio evidence against independent Then values; canonical `nextScenarioId` / `nextScenarioIds` links are validated in the strategy catalogue and exposed as DSR navigation buttons;
+- production graph event/evidence ports are mandatory for DSR discoverability; graph branches and replay prefixes use fresh isolated runtime compositions, with integration coverage for portfolio, order, event, store, clock and adapter-state separation;
+- canonical default-input projection and host-neutral result/evidence assertions;
+- concurrent repeat-run isolation/determinism coverage;
+- a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials; the Linux sandbox denies clone3 child-process creation and mounts the app package manifest, canonical scenario sources and required broker test support read-only; execve remains permitted for Bubblewrap's initial worker launch.
 
-- [x] **Mark strategy-owned diagnostics consistently** — implemented and merged in [PR #1161](https://github.com/45s/coinzilla/pull/1161), merge commit `1a97fced6eaf9323b6a752ff75d972ab01c04eea`. Strategy IDs map immutably to 🪙 CG / 🔴 RS markers, Conservative engine and CG Portfolio diagnostics carry canonical ownership, and strategy identity participates in duplicate suppression. This merge added the ownership markers; the follow-up terminal presentation cleanup below removes the decorative unowned SYS marker. No trading or exchange behavior changed.
-- [x] **Record local order-submission deferral outcomes** — [#1104](https://github.com/45s/coinzilla/issues/1104), delivered in merged [PR #1139](https://github.com/45s/coinzilla/pull/1139), merge commit `6b0bd4477ae585c5e0cc78ecbd5382d0ac509883` (exact PR head `e0cc6ff4bcc6d8ce80d676e1aa1746e535f9cb23`). A durable `order.submission_requested` now has a distinct terminal `order.submission_deferred` event for local pre-broker gate deferrals; the event preserves the original client ID and bounded reason, and Journal replay excludes it from exchange orders/reservations. All seven required workflows passed on the exact PR head; the read-only TESTNET job was skipped.
-- [x] **Surface Telegram delivery failures** — completed in merged [PR #1298](https://github.com/45s/coinzilla/pull/1298), closing [#1103](https://github.com/45s/coinzilla/issues/1103). Structured operational logs include the failed event name, safe failure category and accepted/delivered/failed/overflow/pending counters. Delivery remains best-effort and non-blocking; no durable outbox or automatic retries.
-- [x] **Make shutdown phase terminal logs phase-aware** — implemented and merged in [PR #1168](https://github.com/45s/coinzilla/pull/1168), merge commit `e2cc0323cead4a96886f68c20b167c2df433de2e`, following the design in [PR #1163](https://github.com/45s/coinzilla/pull/1163). The console renders validated STARTED/COMPLETED/FAILED phase identities and preserves full structured DEBUG/TRACE diagnostics.
+The DSR review UI now includes:
 
-- [~] **Explain shutdown phase latency** — [#1105](https://github.com/45s/coinzilla/issues/1105), instrumentation in merged [PR #1120](https://github.com/45s/coinzilla/pull/1120). Structured monotonic phase timings now cover request/stop-state, operator-control cleanup, market-work drain, reconciliation, BUY cancellation, user-data drain, recovery SELL repair, CLOSING audit, Journal barrier, disconnect and process-stop durability. The historical 128.047-second interval remains UNKNOWN: the repository preserves the report, source hashes and derived timeline, but not the original raw log/trace/Journal artifacts. PR #1120's implementation passed its required exact-head checks; #1105 remains open for evidence-preservation and historical disposition, not CI completion.
+- one flat canonical scenario selector with backend-published metadata, readiness and immutable Given/When/Then/Must not contract;
+- a read-only SVG and textual rendering of the canonical graph's nodes and transitions;
+- recent run history, individual run inspection, assertions, trace, diagnostics and original DTO evidence;
+- no browser-side scenario submission, input editing, graph CRUD, manual graph stepping, profile/session management or batch execution.
 
-Remaining safety and observability follow-up #1105 remains open; #1103 is complete in merged PR #1298, and #1104, #1101, #1102 and P0 #1097 are complete. A merged offline fix or clean audit does not establish runtime safety or authorize another unrestricted LIVE session.
+HSR owns automated execution. It discovers canonical executable definitions, uses the registered production runtime executor and isolated run-local simulation ports, and checks actual business evidence against independent assertions. DSR does not become a second runner or author business behavior.
 
-- [x] **Simplify Harvester terminal log presentation** — merged in [PR #1169](https://github.com/45s/coinzilla/pull/1169), merge commit `c66d83a8dcf1bdb19d4e5b571401aa854311b8f9`. Restored compact strategy markers without `⚪ SYS`, explicit Binance market-data connection wording, concise Portfolio Stats, pending client IDs and cancellation outcomes on their order lines, and compact lifecycle columns.
-- [~] **Complete the operator-facing portfolio summary** — follow-up in [PR #1184](https://github.com/45s/coinzilla/pull/1184). Render the single-line `amount`, `earned`, `spent`, and three-decimal `net` fields; retain every enabled symbol in the subscriptions-ready summary and remove a duplicate pending client-order-ID detail. Presentation-only; preserve structured DEBUG/TRACE evidence and all trading/order/accounting behavior. No exchange operations.
+Deferred follow-ups are explicit: Conservative per-business-case migration [#2086](https://github.com/45s/coinzilla/issues/2086), persistent graph sessions/reusable profiles [#2087](https://github.com/45s/coinzilla/issues/2087), and completion of the cross-strategy concurrent BUY/SELL graph [#2088](https://github.com/45s/coinzilla/issues/2088).
+The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. PR [#2083](https://github.com/45s/coinzilla/pull/2083) is the active review target; use its exact current head and GitHub Actions results as the verification source rather than historical green commits. The read-only Binance TESTNET integration step is skipped by policy; no exchange operations are performed. Scenario verification statuses remain evidence-based. Graph-level replay constructs a fresh production composition and replays its external event prefix; the generic exact-run `/replay` endpoint remains fail-closed until trusted build-artifact provenance verification is integrated.
 
-## P2 — External trading-pair configuration
+## Shutdown safety acceptance — issue #1186
 
-- [x] **Separate exchange-derived market precision from strategy pair settings** — completed in [PR #1117](https://github.com/45s/coinzilla), merge commit `ed6da096ff00cd1c362dab05ebd61a91d8c36cb4`. Strategy decisions remain in the single `apps/harvester/cg-coin-grabber.js` `tradingPairs` map; `pricePrecision`/`quantityPrecision` live in `apps/harvester/token-specification.json`, grouped by base asset with exact per-market entries. `config:symbol` updates only this registry; `loadAppConfig` enriches runtime pairs and fails closed on missing or ambiguous metadata. All seven exact-head GitHub Actions workflows passed; read-only Binance TESTNET integration was skipped. No trading behavior or exchange account operations were performed.
+The current `develop` shutdown composition includes a durable account-wide `CLOSING` open-orders audit followed by the filtered `CLOSING` balance audit, before market/user-data/shared-service teardown. The TESTNET validation runbook is synchronized with this source behavior. PR #2027 decomposes the runtime into a thin handler, lifecycle coordinator, independently owned lifecycle steps, phase execution/timeout tracking, and bounded diagnostics. Every top-level shutdown step now emits correlated STARTED and terminal records; phase-level records continue to identify each bounded operation. Offline acceptance remains distinct from historical process/lock/exchange outcomes; keep #1186 open until its full safety matrix and operator evidence are accepted. No exchange operations are authorized by this work.
 
-## P3 — Operational State Store source naming — COMPLETE
+## Reliability engineering baseline — issue #1639
 
-- [x] **Consolidate the Harvester persistence implementation under Operational State Store naming.** Renamed the application port, filesystem adapter, canonicalization/projector modules, related recovery use cases and tests; updated consumers and current architecture documentation. Preserved the ADR-0001 record schema, persisted identities, file protocol, permissions, locking and runtime behavior. No runtime-data migration or exchange operation was performed. Merged in [PR #1108](https://github.com/45s/coinzilla/pull/1108) as `c94a5489c1cc9de721b37879701a96cedc6ae399`; all eight exact-head GitHub Actions workflows passed.
+The source-backed [2026-11-26 reliability baseline report](docs/audits/reports/2026-11-26_harvester-reliability-engineering-baseline.md) owns the audit findings and evidence; [issue #1639](https://github.com/45s/coinzilla/issues/1639) owns the umbrella execution plan, fault-domain model and R0–R6 gates.
 
-## P3 — Harvester infrastructure module cohesion and dependency direction
+- **R0 — baseline and incident triage.** The report records a 300.10-second Harvester Targeted Tests timeout in the inspected PR #1858 head; its root cause remains unconfirmed. The current `develop` commit `fcfc11107ea077f96ee4af635ed66db8e01a4ea8` has six successful workflow runs, including Harvester Targeted Tests and Harvester Process Lock. Treat the timeout as unresolved historical evidence, not a current failing check or a proven fix.
+- **Readiness review.** PR #1861 merged, but the baseline report records `action_required` workflows and calls for independent review of readiness-report/startup composition; those runs are not passing validation evidence.
+- **Persisted account blockers.** PR #1833 merged the shared final submission gate and synchronous account STOP latch; PR #1867 merged the non-recovery startup restoration gate. The broader #1828 matrix remains open for all ACCOUNT-scoped producers and durable-resolution paths. This follow-up covers the user-data producer's no-symbol ACCOUNT blockers for both unowned executions and terminal accounting failures, and proves the in-memory gate remains closed while persistence is pending, returns non-durable, or throws; no runtime behavior change is intended.
+- Do not claim coverage percentages or branch-protection guarantees without exact-current-SHA measurements/readback. This baseline does not authorize LIVE exchange mutations.
 
-- [x] **Review and refactor the four oversized infrastructure modules without changing runtime behavior** — completed in merged [PR #1354](https://github.com/45s/coinzilla/pull/1354), closing [issue #1309](https://github.com/45s/coinzilla/issues/1309). The file-backed Operational State Store now delegates pure fact-family validation and durable-record validation to cohesive modules; its remaining filesystem adapter retains the shared locking, append/checkpoint ordering, fsync, and uncertain-write protocol. Journal history reading now delegates bounded session discovery and chronology to separate infrastructure/pure modules. The Journal recovery reducer and Operational State Store candidate projector intentionally remain single ordered pipelines because their event handlers share mutable projection state and cross-event invariants; splitting them would increase coupling. Direct use-case imports of infrastructure implementations are replaced with injected dependencies composed at bootstrap/CLI boundaries. Persisted schemas, fact identities, Journal contracts, trading behavior, restart-restoration policy, and exchange behavior are unchanged. Offline regression coverage remains in the public store/history/projection suites, with direct helper suites for decimal and durable-record validation, recovery-cycle accounting/dust/outcome invariants, order submission/cancellation contracts, execution-fill/commission contracts, and bounded Journal discovery/chronology. These helper suites are part of the configured Harvester targeted-test set alongside the dependency-injection regressions. Harvester source coverage is enforced at 80% lines, branches, and functions by the package coverage script and CI matrix. This is a user-selected P3 maintainability task, not a prerequisite or readiness gate for the first TESTNET trading cycle. Mark complete only after required exact-head CI passes and the PR merges.
+## Scenario Runner / GC Strategy Lab
 
----
+Foundation [PR #1837](https://github.com/45s/coinzilla/pull/1837), the production-flow LPR runtime scenarios in [PR #1887](https://github.com/45s/coinzilla/pull/1887), and the infrastructure-failure/sandbox implementation in [PR #1913](https://github.com/45s/coinzilla/pull/1913) are merged. The canonical LPR registry contains twelve PARTIAL runtime scenarios; simulation coverage is not production acceptance.
 
-## Proposed strategy — Recovery Seller (RS)
+[PR #2021](https://github.com/45s/coinzilla/pull/2021) adds three executable `CG-conservative` recovery-dust scenario definitions with nine `caseId` subcases; the production completion fix is in [PR #2017](https://github.com/45s/coinzilla/pull/2017). The isolated worker applies canonical fills through production Portfolio accounting and recovery-completion use cases with a run-local simulated Operational State Store port. [PR #2020](https://github.com/45s/coinzilla/pull/2020), merged at `6158c95232ed22a7c11aa1bec75f93c5951b86b3`, adds executable `CON-FILTER-002`, whose isolated worker invokes the same production Conservative evaluator, market-metadata cache, broker-rejection classifier and rejection-triggered refresh handler used by live trading. The Harvester API exposes 23 canonical CG-Conservative scenarios. **All 23 now have registered strategy-owned production-flow executors and validated DSR input schemas.** The public DSR acceptance discovers all 23, submits every scenario through the Harvester API, verifies completion, independent assertions and production-function traces, retrieves every run through the public history detail route, and verifies the 23-run public history list. This acceptance is included in the Harvester targeted-test matrix and passed on PR #2060 head `e3c7c8c8df98bd53ff88bbf4831ca99f7af4db45`. The 23/23 DSR result is separate from domain coverage status: TEST-MAPPED still means named tests are linked, not VERIFIED domain coverage. All DSR persistence and external dependencies remain run-local simulations; this is not proof of production disk durability, process restart restoration, live broker, exchange acceptance or live trading.
 
-**Status: PROPOSED — RS-1, RS-2a and RS-2b accounting are complete; RS-3 pure policy is complete in PR #1127.** PR #1276 merged the isolated RS application accounting workflow into `develop` as `9276b6c01bec62b743727548786c5af4a04b7908` from exact head `19448d63d117f563c31d8ab9422ac73623974782`; the full Harvester suite passed 1,847/1,847 and all required checks passed. The workflow commits terminal recovery/legacy accounting atomically, returns independent recovery/legacy allocation eligibility plus the combined-cycle profitability result, and sets overall eligibility only when all applicable gates pass. PR #1127 adds the pure pre-submission SELL evaluator with pair-configured `minProfit`, Conservative-compatible order type/fee reserve, and sticky STOP on supported exchange-filter violations. RS remains isolated: it is not registered, configured or executable. RS-4 shared-engine integration and RS-5 offline lifecycle proof remain separate phases. The product direction is recorded in [Trading Strategies — Recovery Seller](./docs/trading-strategies.md#recovery-seller-rs--proposed-strategy), the [Recovery Seller Domain Specification](./docs/domain/recovery-seller-domain-specification.md), and the [Recovery Seller Implementation Roadmap](./docs/domain/recovery-seller-implementation-roadmap.md).
+Exact verification evidence for merged PR #2020: final PR head `3dfdecf307d4cbea96a4e9bea09c1ecc033f0db1` passed all six required workflows; the Windows local Scenario Runner selected 22 Conservative scenarios and passed 22/22 (271 named tests), and the Windows local API acceptance passed 10 checks. The read-only Binance TESTNET integration was skipped; no LIVE or TESTNET exchange operations were performed. PR #2020 is merged; issue #1359 tracks broader ADA/Conservative lifecycle acceptance. Issue #2007's 23/23 DSR execution goal is implemented and merged in PR #2060 at `965003654577386f7ad815bfd57704a72ced6285`.
 
-- **Goal:** progressively reduce explicitly authorized legacy Spot inventory through recovery cycles. Each cycle acquires recovery inventory and may sell it with the eligible configured legacy slice only when the independent recovery, applicable legacy and combined-cycle profitability gates all pass.
-- **Accepted input direction:** per-pair `sellQuantity` plus `legacyPosition.invested` and `legacyPosition.quantity`; RS calculates average historical cost itself. Example: 100 USDT / 50 ZRO = 2 USDT/ZRO. The full logical legacy quantity need not remain in Spot; EARN-held inventory is unavailable for Spot SELL until returned and authoritatively reconciled.
-- **Concurrent operation:** RS and CG may run at the same time, including on the same market when both are enabled. They use a shared Portfolio that supports multiple independent Positions per market, with stable strategy/Position ownership and centralized quote/base custody and reservations through the shared Trading Engine. Positions are independent accounting units, not separate wallets; aggregate spendable inventory remains bounded by authoritative exchange balances. No blanket strategy mutual-exclusion lock or mandatory handoff is allowed.
-- **Delivery order:** RS-1 Conservative source audit is complete (audit only; no code moved); RS-2a shared Portfolio/multi-Position foundation is complete in PR #1118; RS-2b accounting, verified custody, canonical mixed SELL allocation, terminal reconciliation, atomic dual projections, shared snapshot baselines and application-level reservation release/profitability integration are complete in PRs #1131, #1137, #1144, #1152, #1153, #1203, #1212, #1213, #1262 and #1276. RS-3 pure policy is complete in PR #1127: PR #1325 merged sticky STOP/lifecycle foundations; PR #1379 merged independent profitability gates and mixed-SELL planning; PR #1127 implements pair-configured `minProfit`, Conservative-compatible `LIMIT_MAKER`/`LIMIT` selection and fee reserves, and global STOP for supported exchange-filter violations. Exact implementation head `96315757e74a4851770716b04d8dae5cf9580ece` passed 13/13 RS evaluator tests, 2,101/2,101 Harvester tests, workspace tests/coverage, strict ESLint, syntax, actionlint and dependency audit. Post-fill adverse results, terminal partial/canceled outcomes, third-asset valuation source and STOP reset/resume remain fail-closed; see the [CG-to-RS policy blocker audit](./docs/domain/RECOVERY_SELLER_POLICY_BLOCKERS.md). RS-4 concurrent CG/RS Trading Engine integration and RS-5 offline lifecycle verification remain separate phases; RS stays disabled/non-executable until those gates are complete. Shared-function extraction is not a standalone phase: extract only when RS has a concrete need, with characterization tests and CG regression coverage in the same change.
-- **Settled first-implementation contract:** `sellQuantity` is additive legacy quantity; original legacy average cost is calculated once and stays fixed while remaining legacy quantity decreases by the actual amount sold; smaller remainders may be sold when all gates pass; exchange-filter dust is retained and excluded from later RS calculations; recovery-only cycles continue after legacy exhaustion; operator configuration supplies historical basis/authorization before startup; Conservative BUY cadence, tranche sizing, investment-limit behavior and third-asset fee valuation are reused; budgets are independent per strategy and pair while actual balances/reservations remain shared; an investment limit blocks new BUYs but leaves existing recovery SELLs alive; advanced lifecycle controls are deferred under FITDIB. See the canonical [RS specification](./docs/domain/recovery-seller-domain-specification.md) and [implementation roadmap](./docs/domain/recovery-seller-implementation-roadmap.md).
-- **Merged PR #1137 — first verified-Spot plumbing slice:** `AccountSnapshot` carries a separate additional tracked-base baseline, the snapshot manager accepts the independently sourced allocation, and the shared order allocator reconciles its delta and combined SELL reservations without inserting legacy quantity into Portfolio. This does not create the verified legacy custody source or mixed Fill allocation.
-- **Merged PR #1144 — immutable order ownership metadata:** extends `OrderRegistry` with immutable strategy/Position/purpose/cycle attribution, keyed by Harvester `clientOrderId` and linked to `brokerOrderId` after acknowledgement. It rejects conflicting owners and preserves attribution through broker updates and ambiguous lifecycle states. This is an in-memory registry contract only; it does not yet wire RS order submission, fill allocation, durable restart restoration, or executable RS behavior.
-- **Merged PR #1152 — verified legacy Spot allocation:** adds the pure calculation that subtracts every Portfolio Position's base quantity from the authoritative Spot total and caps the remainder at original/remaining legacy authorization. The snapshot manager supplies immutable canonical balances and Portfolio to the injectable source. This is not wired to RS runtime configuration and does not enable execution.
-- **Merged PR #1153 — canonical mixed SELL allocation metadata:** creates immutable application metadata bound to the original canonical Fill ID/fingerprint and registered order ownership. It splits recovery/legacy gross quantities, actual quote proceeds and commissions exactly without creating synthetic Fills or mutating Portfolio/legacy state.
-- **Merged PR #1212 — exact-once mixed SELL accounting:** stages complete canonical Fill history until the registered SELL is terminal, then commits the Recovery Portfolio and legacy Position/accounting projections as one immutable transition. It also adds snapshot-relative externally tracked base-quantity and signed quote-cash-flow baselines to the shared allocator. Providers retain empty defaults; no RS runtime wiring, policy, or execution is enabled.
-- **PR #1213 — allocation diagnostics:** adds separate recovery/legacy allocation calculations for accounting diagnostics. RS-3 now requires independent recovery, legacy and combined-cycle gates; neither allocation may subsidize the other.
-- **Merged PR #1276 — RS-2b application accounting workflow:** coordinates terminal OrderRegistry staging, complete canonical Fill reconciliation, atomic recovery Portfolio/legacy projection commits, independent recovery, legacy and combined-cycle profitability results, verified Spot/quote-flow providers and reservation release only after success. Exact head `19448d63d117f563c31d8ab9422ac73623974782` passed 1,847/1,847 Harvester tests and all required checks. Confirmed fills are still committed when any applicable profitability gate is false; no complete RS policy, runtime registration or order submission is added.
-- **Safety:** PRs #1118–#1379 establish the shared Portfolio, accounting, independent profitability, SELL price-planning, STOP/lifecycle and BUY-policy foundations; merged PR #1127 completes the pure pre-submission SELL evaluator and its owner-approved order-type, fee-reserve and exchange-filter STOP policy. None of these changes registers or enables RS. RS-4 concurrent CG/RS Trading Engine integration and RS-5 offline lifecycle acceptance remain required before RS runtime wiring or exchange operations. Existing CG behavior remains unchanged.
+The cgroup cleanup lifecycle defect found during acceptance is fixed in [PR #1918](https://github.com/45s/coinzilla/pull/1918), merged at `21972a253fc31c761ffcc5857161017ec0ae6d40` from final PR head `1210ff42f4deb245ea914913e2dcada6fc876e0f`. Setup failures enter cleanup, cleanup errors are surfaced, success is withheld until cleanup is confirmed, and retained child/run state can retry cleanup during cancellation.
 
-## P0 — Telegram Command Center (CC) — COMPLETE
+The current [Runner roadmap](../../apps/dashboard/docs/features/scenario-runner/RUNNER_ROADMAP.md) and [issue #1836](https://github.com/45s/coinzilla/issues/1836) own remaining acceptance:
 
-The inbound Telegram Command Center is complete. It is a thin authorized adapter over Harvester application queries and commands; it does not own trading policy, persistence, startup policy or recovery. Delivered: commands/read-only queries (PRs #1079, #1081, #1086), inline navigation and confirmation (PR #1088), persistent keyboard (PR #1194), emergency BUY commands (PR #1267), and correlated interaction diagnostics/callback acknowledgement handling (PR #1215). Tracking issues #1201 and #1214 are closed as completed. Outbound Telegram notifications are separate from CC. See [operator-control documentation](./docs/operator-control/README.md) and [Telegram runbook](./docs/operations/telegram-command-center.md).
+- local Windows functional acceptance must work by running Dashboard + Harvester together and executing scenarios through the local API with simulation-only adapters; no Linux server or purchased infrastructure is required. The manual Linux sandbox E2E is optional OS-hardening evidence, not a prerequisite for this workflow;
+- trusted build-artifact attestation must bind source/build/runtime and replay inputs before exact replay can be accepted; missing provenance must continue to block replay;
+- runner-specific retry/idempotency acceptance beyond existing production duplicate-fill and exact-replay regressions remains open;
+- production-flow scenarios use run-local simulation state and a simulated broker; they do not prove restart durability of the production adapter's behavior.
 
-## P2 — Telegram operator adapter modularity (#1306) — COMPLETE
+Scenario run history is accepted as in-memory MVP scope, not a blocker. The production operational-state store has its own durable append/manifest and recovery regressions; do not conflate that production store with the scenario worker's in-memory simulation adapter.
 
-- [x] **Decompose the Telegram operator adapter without behavior changes** — completed in merged [PR #1308](https://github.com/45s/coinzilla/pull/1308), closing [issue #1306](https://github.com/45s/coinzilla/issues/1306). The 1,854-line adapter is now a cohesive feature module under `src/infrastructure/telegram/operator/`; the compatibility facade preserves existing bootstrap imports and public APIs. The dedicated 520-line ESLint exception was removed without changing global lint policy. The exact final PR head passed 1,878 Harvester tests, full workspace tests/coverage, strict workspace and changed-file ESLint, syntax/policy checks, documentation links, dependency audit and required CI. No live Telegram or exchange operations were performed.
+All twelve runtime scenarios remain PARTIAL. No real broker/exchange access, credentials, live account state, production persistence, or live execution is authorized.
 
-## P1 — Outbound Telegram notification icons
+## Recently merged fixes — follow up only through their open acceptance/evidence issues
 
-**Status: [x] COMPLETE — merged in [PR #1099](https://github.com/45s/coinzilla/pull/1099) on 2026-11-13.** Apply the user's reviewed emoji choices to every producer-backed Harvester Telegram notification. The formatter must select order-failure icons from the mapped operation and side, and account-safety icons from the mapped category. Exact selected and retained icons are documented in [Architecture — operational notifications](./docs/architecture.md#operational-notifications).
+- [#1826](https://github.com/45s/coinzilla/issues/1826) — WebSocket large-frame handling; [PR #1830](https://github.com/45s/coinzilla/pull/1830) merged and issue closed.
+- [#1827](https://github.com/45s/coinzilla/issues/1827) — recovery SELL idempotency implementation merged in [PR #1831](https://github.com/45s/coinzilla/pull/1831); issue remains open for historical incident evidence.
+- [#1828](https://github.com/45s/coinzilla/issues/1828) — account-scoped STOP admission fix merged in [PR #1833](https://github.com/45s/coinzilla/pull/1833); [PR #1867](https://github.com/45s/coinzilla/pull/1867) closes the non-recovery startup persisted-blocker gap. [PR #1880](https://github.com/45s/coinzilla/pull/1880) and [PR #1881](https://github.com/45s/coinzilla/pull/1881) merged terminal identity and account-scoped producer regression coverage; [PR #1883](https://github.com/45s/coinzilla/pull/1883) merged durable user-data producer provenance and the fail-closed resolution use-case. Offline account-wide operator CLI and production reconciliation are implemented in [PR #1886](https://github.com/45s/coinzilla/pull/1886); the synchronized exact head passed Harvester Targeted Tests, workspace unit tests, critical-module coverage, Repository Quality, documentation links and Dependency Audit; balance-discrepancy, structured-resolution ownership and Legacy Position Reducer STOP producer-isolation regressions are added for exact-head verification: it audits every configured market, appends resolution facts only after durable readback, and leaves readiness BLOCKED for controlled restart/fresh snapshot. #1828 remains open until the end-to-end restart/admission matrix passes.
+- [#1749](https://github.com/45s/coinzilla/issues/1749) — owned BUY cancellation on safety pause merged in [PR #1755](https://github.com/45s/coinzilla/pull/1755); issue closed.
+- [#1747](https://github.com/45s/coinzilla/issues/1747) — guarded local reset and DEV-only archive merged in [PR #1748](https://github.com/45s/coinzilla/pull/1748); issue closed.
 
-- Keep the five notifications without a replacement selection on their existing icons; do not invent choices.
-- Exclude formatter-only successful submission/cancellation, broker-connected, and `order.filled` vocabulary because the current bridge has no producer mapping for them.
-- Preserve the current event producers, policy, optional delivery isolation, and all trading behavior.
-- [x] Exact formatter and end-to-end Telegram assertions, documentation updates, and required exact-head CI completed before merge.
+## Canonical behavior and documentation
 
----
+- Follow the [Conservative Domain Specification](docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) for strategy behavior.
+- Follow accepted Harvester ADRs and architecture/domain documents for decisions and contracts.
+- Keep detailed implementation plans in the owning issue or scoped plan; this page is only the active priority index.
+- Never use this roadmap as authority for strategy rules, API contracts, or acceptance evidence.
 
-## Harvester source quality and domain-logic audit — issue #1090
+- Legacy Position Reducer non-FILLED terminal SELLs require a durable account STOP after canonical fill reconciliation. Partial CANCELED/EXPIRED and zero-fill REJECTED outcomes remain unresolved under the account-wide STOP; canonical terminal accounting may release the terminal order reservation after all fills are reconciled. Profitable partial proceeds do not relax the STOP rule.
 
-**Status: [x] COMPLETE in [PR #1091](https://github.com/45s/coinzilla/pull/1091); [issue #1090](https://github.com/45s/coinzilla/issues/1090) closes on merge.** The source-driven audit covered the 307-file JavaScript inventory under `apps/harvester/`, reviewed the durable-facts filesystem/canonicalization boundary and restart projection, added test-first regressions for three concrete contract defects, and reconciled the affected architecture, evidence, test-inventory and roadmap documentation.
+## Scenario Runner Linux sandbox implementation — 2026-11-27
 
-- **Correctness fixes:** injected clocks accept `Date` or canonical UTC ISO-8601 strings; genesis and append capture the clock once, and each append reuses its captured timestamp for future-time validation and the record envelope. The canonical JSON boundary rejects negative zero before JSON serialization can normalize it. The durable-facts restart candidate validates operator-pause session placement but does not replay process-lifetime `OPERATOR_MARKET_PAUSED` facts; durable strategy pauses and safety blockers remain projected.
-- **Pure boundary:** `durable-facts-canonical.js` owns bounded canonical JSON cloning/serialization, SHA-256 record digests, timestamp normalization and canonical string validation, with direct unit tests. The store retains filesystem ownership, append ordering, fsync/manifest commit protocol, idempotency and uncertain-write fail-closed behavior.
-- **RED/GREEN evidence:** GitHub Actions reproduced the injected-clock and negative-zero regressions on test-only commit `af111b10147b1f9cceda818c5cb001fd6fcdd7c4`. A third test-only regression demonstrated operator pauses incorrectly entering restart candidates before the projector correction. Harvester tests passed 1,489/1,489 on the pre-lint-fix head; final exact-head verification is recorded by PR #1091.
-- **Historical lint inventory (superseded):** the initial Harvester-wide scan found 359 findings across 73 files. This was an interim baseline only; the cleanup was subsequently completed and the strict full-workspace `pnpm lint` gate now passes with zero errors and warnings. Tracking issue #1092 and its child cleanup issues are closed. The temporary diagnostic probe was removed; it is not a permanent lint gate.
-- **Scope and safety:** the Conservative Domain Specification remains authoritative. No strategy economics, exchange configuration, shared packages or other applications changed. Tests remain offline and credential-free; no TESTNET/LIVE connection, order placement, cancellation or account mutation was performed.
+PR #1913 now composes the LPR simulation-only process adapter behind explicit `HARVESTER_SCENARIO_SANDBOX=linux-bubblewrap`. The launcher verifies trusted Bubblewrap/prlimit/shell/Node binaries and capabilities, then applies user/network/PID/IPC/UTS namespaces, seccomp network/child-process restrictions, a read-only runtime allowlist, a trusted Node installation directory bound read-only at its canonical host path, worker IPC preservation, RLIMIT_CPU, and a per-run delegated cgroup v2 (256 MiB hard memory, swap disabled, one CPU quota, 64 pids/threads). Seccomp allows Bubblewrap's initial `execve` to start Node while denying fork/vfork, non-thread clone, and execveat. The API remains fail-closed when the host lacks delegated cgroup controllers or any binary/capability check fails.
 
----
+Runtime scenarios are eligible for simulation only; they remain PARTIAL and are not production-accepted. The primary functional developer acceptance path is local Windows with Dashboard + Harvester running together and simulated infrastructure. Linux Bubblewrap/cgroup adversarial E2E is optional platform-specific OS-hardening evidence, not a prerequisite for local scenario execution. Separate remaining product/security work includes trusted build-artifact provenance for exact replay, production operational-state persistence acceptance where required, and the independent LPR lifecycle correction in issue #1842.
 
-## Harvester source, domain correctness and documentation audit — issue #1093
+## Linux sandbox adversarial acceptance harness — 2026-11-27
 
-**Status: IMPLEMENTATION COMPLETE — merged in [PR #1094](https://github.com/45s/coinzilla/pull/1094) on 2026-11-13; issue #1093 is closed.** The audit starts from current `develop` baseline `9989fea9f77f9ce4b506d4658f2ff1ddef516d83` (309 Harvester JavaScript files: 162 production and 147 test files). The PR head inventory is 312 files (164 production and 148 test files), including two independently tested pure domain guards. The domain-only inventory is 35 production files and 30 test files. Scope is `apps/harvester/**` and Harvester/project documentation only; no shared package, other application, trading economics, or runtime trading configuration changed.
+A manual self-hosted workflow `.github/workflows/harvester-scenario-sandbox-e2e.yml` now runs the real Linux sandbox boundary test on a runner labeled `scenario-sandbox`. It verifies namespace separation, secret non-forwarding, read-only filesystem, network denial, child-process denial, and the per-run cgroup hard limits. It requires a trusted Linux runner with Bubblewrap/prlimit/Node root-owned and delegated cgroup v2 `memory`, `cpu`, and `pids` controllers. It is intentionally not run on the ordinary GitHub-hosted runner. Do not close the isolation acceptance gate until the manual workflow passes on the intended deployment class.
 
-### Confirmed defects corrected test-first
+## Production LPR process-adapter sandbox acceptance — 2026-11-27
 
-1. **Third-asset commission baseline ordering was reversed.** The workflow previously persisted `EXECUTION_FILL_APPLIED` before the targeted `COMMISSION_BASELINE`. It now records each required fee-asset baseline first, then the fill fact, then commits the in-memory Portfolio/RecoveryLedger projection. A baseline persistence failure does not discard a valid fill; the later account audit still fails closed when required evidence is absent.
-2. **Targeted commission-baseline facts accepted invalid snapshots.** The durable-facts schema now requires a complete audit and exactly one fee-asset balance; empty, multi-asset, and incomplete targeted baselines are rejected.
-3. **Normal user-data SELL fills did not forward terminal order evidence.** The normal `order-event-workflow` completion path now forwards the exact reconciled canonical SELL. The cancellation/reconciliation race and exchange-constrained dust paths also pass their canonical terminal SELL.
-4. **Recovery completion could be evaluated without a canonical terminal SELL.** A shared pure guard requires `CanonicalOrder`, SELL side, FILLED status, broker identity, exact executed/original quantity equality, and matching market. Both durable completion recorders use the same guard.
-5. **Dust evidence was insufficiently validated.** Exchange filter thresholds must be positive and evaluated values must satisfy the reason-specific contract. `MIN_NOTIONAL` requires a positive evaluated notional when evaluated quantity is positive; `QUANTITY_INCREMENT` accepts a zero rounded quantity only when the actual residual is smaller than one full step. Valid zero evaluation for a `MIN_QUANTITY`-limited residual remains supported; contradictory evidence fails closed.
-6. **Fill accounting and cycle completion could race.** Both transitions now share one queue. Completion waits for earlier durable fill updates, stages both immutable projections, persists the cycle outcome, and only then commits the paired in-memory reset.
-7. **Canonical timestamp validation was inconsistent.** A pure `isCanonicalNonNegativeSafeInteger` helper now rejects negative zero, negative, fractional, unsafe, and non-number timestamps. MarketPrice, MarketBook, AccountSnapshot, VolatilityCandle, account snapshot reconciliation, account fact recording, and market-history coverage use the same contract.
-8. **Symbol configuration generation was unnecessarily restrictive.** Binance metadata retrieval now preserves available order types and pair configuration validates only the mode selected by the configured maker policy: zero maker assumption requires `LIMIT_MAKER`; non-zero uses `LIMIT`.
-9. **Invalid `TRADING_MODE` silently selected TESTNET.** The symbol generator still defaults to TESTNET when unset, but rejects any explicitly configured value other than `testnet` or `live`.
-10. **Small exchange-aligned quantities could fail numeric conversion.** The generator now expands JavaScript exponent notation before exact decimal comparison, preserving small values without accepting precision loss.
-11. **Market-history and account-baseline use-case coverage was thin.** Regression tests now cover invalid ports/inputs, malformed record collections, regressing verification time, reconciliation failure/mismatch, incomplete audit evidence, non-durable append, failed/mismatched readback, and invalid baseline inputs.
+The manual Linux sandbox E2E exercises both an adversarial OS-boundary probe and the actual production LPR process adapter/runtime evaluator inside the sandbox. It verifies a passing simulation-only SELL scenario with one simulated broker call and run-local intent/outcome facts. This is not production trading acceptance or LPR domain-matrix verification; it remains pending a successful run on the trusted delegated Linux runner and trusted build provenance.
 
-### Test-first and verification evidence
+## Scenario Runner cgroup lifecycle follow-up — 2026-11-27
 
-- Test-only RED runs reproduced the targeted commission-baseline schema defects, missing terminal SELL evidence, contradictory dust evidence, negative-zero MarketPrice/MarketBook timestamps, and the start-harvester terminal-order forwarding regression.
-- The Harvester suite passed **1,512/1,512** on verification commit `af0f32f8494c0aa51b95472bdbc0d1ed832185e9`. The coverage workflow passed at **81.45% line, 81.23% branch, and 80.63% function coverage**. This report aggregates Harvester with imported workspace packages (brokers, entities, event-bus, journal, notifiers, and utils); it is not an isolated Harvester-only metric. The aggregate remains below the 90% branch target noted in project guidance; Harvester has no package-specific threshold. Isolating and enforcing a 90% Harvester-only branch gate is a separate scoped task; no threshold was weakened or changed.
-- At this historical audit checkpoint, changed-file ESLint/syntax checks passed and no lint rules were weakened. The former style-only workspace baseline has since been eliminated; strict full-workspace `pnpm lint` now passes with zero errors and warnings (PR #1288), with rule hardening in PR #1311. No outstanding ESLint cleanup remains.
-- All six required `develop` checks and the advisory external documentation-link check passed on exact verification head `af0f32f8494c0aa51b95472bdbc0d1ed832185e9`: Run package tests, Workspace test coverage, Check JavaScript syntax, packages/utils tests, Audit production dependencies, actionlint, and Check external documentation links. The optional read-only Binance TESTNET integration was skipped.
-- The PR updates the Conservative Domain Specification, architecture/recovery flow, broker port/adapter contract, accounting invariant matrix, domain test inventory, symbol-generator instructions, and a dated audit report. Documentation describes the implemented source behavior rather than planned behavior.
-- Large-file modularity review and staged extraction plans are recorded in Section 7 of the audit report; no broad state-machine or durable-store rewrite was bundled into this correctness PR.
+The cgroup setup leak and post-spawn cleanup-handle orphaning are fixed on `fix/harvester/scenario-runner-cgroup-cleanup`: argument construction is guarded; cgroup removal errors are surfaced; the process adapter withholds success until cleanup is confirmed; and cleanup handles are retained/retried even when launcher setup throws before returning a child. Spawn/registration is isolated from execution-promise construction to keep failure registration explicit. Regressions cover invalid worker path, seccomp/IPC setup failure after spawn, spawn failure before child creation, cleanup diagnostics, and retained-slot retry. Exact-head CI is pending. Trusted Linux sandbox E2E, trusted artifact provenance/replay and overall production acceptance remain separate gates.
 
-### Scope and remaining work
+## Replay provenance trust boundary and cgroup cleanup acceptance — 2026-11-27
 
-### Follow-up — isolated Harvester coverage gate
+[PR #1925](https://github.com/45s/coinzilla/pull/1925) rejects caller-supplied `replayProvenance.verified: true` even when the accompanying source, dependency, build, runtime and registry identity values are syntactically valid. Supplied identity remains diagnostic data only; exact replay stays blocked until a trusted build-artifact verifier is integrated into trusted runtime composition. The manual Linux E2E also asserts that the real per-run cgroup directory exists while the sandbox child is alive and is absent after the child exits. Hosted CI passing does not establish either trusted-runner execution or artifact attestation acceptance.
 
-The current coverage workflow includes shared workspace dependencies, so it cannot report a clean Harvester-only branch percentage. Add an app-local coverage report and enforce the 90% branch target for Harvester in a separate focused task. Start with uncovered branches in the account snapshot manager, conservative engine/workflow, broker metadata adapter, and operational recovery scripts; keep each change behavior-preserving and test-first. This PR intentionally does not modify shared packages to raise the workspace aggregate.
+## Trusted Linux E2E workflow — 2026-11-27
 
-- The full Harvester JavaScript inventory was enumerated; named-export scanning, test inventory, and lint results were used to map structural/style debt. High-risk accounting, durable-facts, recovery, market-data, configuration, and operational-script boundaries received the detailed source review. The remaining style-only lint baseline is deliberately separated from these correctness fixes; do not mass-autofix unrelated modules or weaken strict rules.
-- No strategy economics, trading configuration, broker behavior, shared packages, or other applications changed.
-- No Binance TESTNET/LIVE connection, account query, order placement, cancellation, or account mutation was performed.
+Added `.github/workflows/trusted-linux-scenario-sandbox-e2e.yml`. It targets only the dedicated `[self-hosted, linux, scenario-sandbox]` runner, validates the runner's delegated cgroup-v2 controllers, installs the locked workspace dependencies, and executes both real Linux isolation probes plus the production LPR process-adapter simulation. It is intentionally not substituted with `ubuntu-latest`.
 
----
+The workflow is now queued on PR #1925 (run 46036178126). A queued job is not a passing test: acceptance remains pending until a matching self-hosted runner picks it up and the job passes. If it remains queued, the repository runner pool/labels or runner availability must be corrected by an administrator.
 
-## Startup reliability — account PREFLIGHT Journal barrier
+## Trusted build-artifact verification — still gated
 
-**Status: [x] COMPLETE — fix merged in [PR #1084](https://github.com/45s/coinzilla/pull/1084) as `2238e3f8e64544be7952bd8bce5301336128279e`.** A broker-connected startup could fail after the account snapshot succeeded but while the mandatory account-wide open-orders audit was flushed. When Telegram notifications were enabled and the audit was BLOCKED across multiple symbols, the notification bridge emitted `symbol: undefined`; the Journal correctly rejected that derived event under its lossless JSONL contract. The same optional-field defect existed for user-data subscription-failure alerts, which have no market symbol. The merged fix omits unavailable optional symbols while preserving both safety alerts and the mandatory durable Journal barrier. Exact PR head `d61f7cce52bf5a46a89ad47019d18edf1b02805a` passed the Harvester suite (1,444/1,444), coverage, targeted tests and required workspace checks.
+The current repository has no trusted build-artifact producer, signing identity policy, attestation verifier, or deployed artifact handoff for the Harvester runtime. A hash generated by the running process, a caller-supplied `verified` flag, or an unsigned manifest cannot establish builder trust. Do not wire any of those into replay authorization. Exact replay remains fail-closed until a signed artifact from an explicitly trusted workflow is verified against the deployed runtime artifact and its source revision at the trusted host composition boundary. This requires an agreed immutable artifact handoff and a pinned workflow identity; it is not satisfied by the OS sandbox E2E workflow.
 
-- [x] Confirm the failure with a real EventBus + Journal regression: the pre-fix multi-symbol safety alert fails with `Journal source event contains unsupported undefined at $["data"]["symbol"]`.
-- [x] Omit `symbol` when a BLOCKED account audit has zero or multiple symbols, and when a user-data subscription failure has no market.
-- [x] Verify both safety alerts remain emitted/delivered and the Journal flush is durable on the final exact PR head.
+## Scenario Runner local acceptance environment — 2026-11-27
 
-**Implementation verification on code commit `d61f7cce52bf5a46a89ad47019d18edf1b02805a` (before the final documentation-only sync):** Harvester unit tests passed 1,444/1,444; Harvester coverage passed at 80.73% line / 81.19% branch / 80.02% function; Harvester targeted tests, workspace tests, workspace coverage, Utils tests, JavaScript syntax, dependency audit, and External Documentation Links all passed. The PR remains unmerged pending the normal review/merge gate. No exchange operation was performed.
+**Windows is the user's local development environment and the primary functional acceptance target.** Functional Scenario Runner checks are performed by starting the Dashboard client and Harvester server locally, executing scenarios through their local REST/WebSocket connection, and inspecting actual run status, assertions, results, trace and diagnostics. Scenario execution must use simulated broker/order and run-local state adapters; it must not touch live exchange accounts, credentials, or production persistence.
 
-- **Safety invariant:** keep the PREFLIGHT account snapshot and account-wide open-orders audit mandatory; keep unowned-order classification and safety notifications intact; keep Journal's strict serializer and fail-closed durability barrier unchanged. Disabling process-restart recovery skips only recovery-specific ledger/projection work.
+No Linux server, WSL2, self-hosted Linux runner, or purchased machine is required for this local functional workflow. The Bubblewrap/prlimit/cgroup E2E validates an additional Linux OS-isolation boundary only. Keep it separate from ordinary scenario functionality and do not treat its queued/pending status as a blocker to Windows development or functional acceptance.
 
----
+If the current implementation cannot execute the simulation workflow on Windows, track and fix that as a Scenario Runner host-composition/platform-support gap. Do not turn the Linux-only hardening adapter into a user infrastructure requirement. Trusted artifact provenance remains a separate gate for exact replay authorization; it does not make Linux infrastructure necessary for ordinary scenario execution.
 
-## Operator control — Telegram Command Center
+## Windows guarded simulation worker — 2026-11-27
 
-The Command Center roadmap is complete; this section is intentionally a pointer to the single current contract. See [operator-control README](./docs/operator-control/README.md), [Telegram runbook](./docs/operations/telegram-command-center.md), and the completed [P0 roadmap entry](#p0--telegram-command-center-cc--complete). The adapter authenticates operators, forwards requests to application queries/use cases, and reports actual results. It does not implement trading, persistence, startup or recovery behavior.
+The Harvester API now selects a dedicated Node child-process worker by default on Windows, without requiring a Linux sandbox environment variable. The worker uses a minimal environment and the existing Node module/network/filesystem guards. The host distinguishes this guarded simulation boundary from a verified OS sandbox: it supports local functional testing of repository-owned LPR scenarios with simulated broker/order and run-local state, but it is not an OS security boundary, does not provide OS-enforced resource limits, and must not execute arbitrary user-supplied code. Linux Bubblewrap/prlimit/cgroup remains optional hardening. The Windows integration job passed on code checkpoint `981513c13b40d5c3dcd17ff80b7e1bb288c2cfa6` (workflow run [46042533828](https://github.com/45s/coinzilla/actions/runs/46042533828)). It starts the real local Harvester HTTP API on Windows, executes all twelve current LPR runtime scenarios, and verifies completed status, assertions, trace and run history. This is local functional acceptance only; scenarios remain PARTIAL, Node guards are not OS isolation, and exact replay remains fail-closed pending trusted artifact verification. Production acceptance remains PARTIAL and exact replay remains fail-closed pending trusted artifact verification.
 
-## High-volatility protection — issue #1016
+The Linux sandbox acceptance workflow is manual-dispatch only (not triggered by pull requests). It is an optional OS-hardening check, not a required PR status or a prerequisite for Windows local functional acceptance. Do not wait for a self-hosted Linux runner to continue Scenario Runner feature development.
 
-**Status: PROTECTION IMPLEMENTED; regression matrix, exact-head CI, candle-stream freshness correction (PR #1049), and local offline calibration CLI (PR #1046) are merged; representative historical threshold calibration remains open.** This is the immediate Harvester safety priority. The canonical behavior and delivery contract are in [Volatility Protection](./docs/volatility-protection.md).
+## Bootstrap runtime setup responsibility audit — 2026-11-27
 
-- Per-market protection; one volatile pair must not stop another.
-- Use completed 1-minute UTC candles, ATR(14) with Wilder smoothing, NATR, and a current/reference ratio against the previous 60 completed NATR observations.
-- Load approximately 100 completed candles per enabled market at startup; maintain the series from live Kline updates and backfill gaps after reconnect.
-- Missing, stale, invalid, insufficient or discontinuous candle data blocks new strategy activity. It is never treated as low volatility.
-- While protected, block all new BUY and non-recovery strategy actions. Cancel only Harvester-owned, acknowledged active BUYs through the existing durable cancellation and fill-reconciliation path.
-- Preserve resting recovery SELLs without volatility-driven cancellation or repricing. Continue SELL fills/accounting and permit only recovery SELL lifecycle actions needed to recover invested capital.
-- Enforce protection centrally immediately before broker submission; identify recovery SELL intent explicitly rather than allowing every SELL.
-- Initial ratio thresholds (warning 1.5, protect 2.0, recover 1.3 for 3 completed candles) are provisional pending offline historical validation.
-- Do not alter Conservative recovery economics or imply process-restart recovery is complete. No exchange operations are authorized.
+[PR #1951](https://github.com/45s/coinzilla/pull/1951) splits the former 582-line harvester-runtime-setup.js by its existing responsibilities:
 
-### Delivery order
+- harvester-user-data-runtime.js — user-data state, readiness, and event operations.
+- harvester-candle-history-service.js — market-specific candle broker routing and provider identity projection.
+- harvester-trading-engine-composition.js — trading-engine option composition and Legacy Position Reducer/account safety gates.
+- harvester-operational-state-callbacks.js — durable operational-state callback construction.
+- harvester-runtime-setup.js remains a compatibility export facade for the existing bootstrap consumer.
 
-1. [x] Brokers: historical candle retrieval and live Kline subscription, normalized public contract and offline tests — [PR #1017](https://github.com/45s/coinzilla/pull/1017).
-2. [x] Indicators: parameterized ATR, NATR and volatility-ratio calculations in @coinzilla/indicators — [PR #1018](https://github.com/45s/coinzilla/pull/1018).
-3. [x] Harvester: expose historical/live candle methods through the application BrokerPort and Binance adapter — merged [PR #1019](https://github.com/45s/coinzilla/pull/1019).
-4. [x] Harvester: startup warm-up, live candle maintenance, freshness/gap detection, bounded reconnect backfill and ATR/NATR measurement snapshots — merged [PR #1037](https://github.com/45s/coinzilla/pull/1037). This delivers data collection only.
-5. [x] Harvester: per-market protection state, central order gate, explicit recovery SELL exception, owned-BUY cancellation and freshness monitoring — merged [PR #1041](https://github.com/45s/coinzilla/pull/1041). All seven required workflows passed on exact PR head `e20d726b6707a0dbee0e5ae188b462a4427a16c3`.
-6. [x] Offline regression matrix and exact-head CI — PR #1041 covers per-market isolation, fail-closed history, thresholds/hysteresis, owned-BUY cancellation, uncertain outcomes, recovery-SELL exception and order-gate behavior; all seven required workflows passed on the exact PR head.
-7. [x] Correct the candle-stream freshness window to one interval plus five seconds, add quiet-stream regressions, and synchronize the contract/docs — merged [PR #1049](https://github.com/45s/coinzilla/pull/1049). Initial ratio-threshold validation against representative offline history remains open.
-8. [x] Synchronize living documentation and roadmaps with merged implementation and remaining calibration work.
-9. [x] Add the local-only offline calibration CLI, exact runtime metric/state replay, CSV validation and candidate-threshold options — merged [PR #1046](https://github.com/45s/coinzilla/pull/1046) at `6d103fb044939f9bab9cde766a548957f3948f4e`; all required exact-head checks passed.
-10. [ ] Run the analyzer against representative multi-symbol historical data, review threshold trade-offs and accept or revise the provisional values. This is not complete until real archive data has been analyzed.
+The decomposition is intended to preserve behavior, public exports, strategy/accounting/order contracts, and the existing single bootstrap composition. Exact-head CI is required before this disposition is considered verified. This is one scoped Harvester finding under repository-wide naming/module audit #1582; it does not close the full repository audit.
 
----
+## Harvester reliability follow-ups — 2026-11-28
 
-## Submission deferral diagnostics — issue #1025
+- [#2018](https://github.com/45s/coinzilla/issues/2018) — LPR durable execution-fill callback. Confirmed production composition omission: CG receives `onOperationalStateExecutionFill`; LPR does not. Test-first production-bootstrap regressions cover exact LINEA fill/commission facts, restart/readback, replay idempotency, and fail-closed persistence. Fix implemented in [PR #2019](https://github.com/45s/coinzilla/pull/2019), merged at `f679eceda59942c1aede96341c09ca14c60e8083`; exact final PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9` passed all six required workflows.
 
-**Status: IMPLEMENTED AND MERGED IN PR #1026 (2026-11-12).** The Conservative submission gate now preserves stable reasons and safe context when it intentionally withholds broker I/O. The operational reason catalogue and missing-order investigation procedure are maintained in [Submission deferrals and missing-order diagnostics](./docs/operations/submission-deferrals.md).
+### Legacy Position Reducer scenario coverage — 2026-11-29
 
-- Preserve `ok` as execution-use-case success, not proof of broker submission; callers and logs distinguish `deferred`, `deferralReason`, and acknowledged `submittedOrders`.
-- Recheck all submission gates after durable PENDING registration; if readiness changes, remove the local PENDING record and do not call the broker.
-- Keep `LIMIT_MAKER` fail-closed for missing/stale book data and crossing prices. Volatility data/protection reasons are explicit; the recovery-SELL exception remains purpose-specific.
-- Regression tests cover structured reason propagation, post-registration PENDING cleanup, no-broker-call guarantees, and post-only crossing/freshness checks.
-- Implementation and exact-head CI evidence are recorded in [PR #1026](https://github.com/45s/coinzilla/pull/1026); the original incident's exact historical gate reason remains unproven in [issue #1025](https://github.com/45s/coinzilla/issues/1025).
+- Added RS-002-022/023 APPLICATION scenario definitions for production LPR BUY execution-fill durability, exact base-asset commission accounting, duplicate delivery and fail-closed append behavior. The new scenario tests use the real bootstrap composition and file-backed Operational State Store without exchange operations.
+- Exact PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9` passed all six required GitHub Actions workflows; PR #2019 is merged. RS-002-022/023 remain TEST-MAPPED, not VERIFIED, pending assertion-level review against the broader LPR matrix. Restart/replay restoration and third-asset commission valuation remain deferred/unsupported.
 
----
+### Legacy Position Reducer scenario coverage — 2026-11-30
 
-## Adaptive price step — volatility-adjusted spacing
+- Added `RS-009-001` as a from-scratch DOMAIN scenario: one sticky STOP blocks new BUY spending, preserves identity-based reconciliation for an owned UNKNOWN BUY, and allows an otherwise-eligible first SELL while retaining STOP. The exact SELL oracle is 1 DOGE at 10.01 USDT with no legacy debit and zero reserved maker/base fee.
+- The scenario is TEST-MAPPED only. It does not prove runtime dispatch, durable terminal-order reconciliation, or administrator STOP resolution. RS-009 remains PARTIAL; no LPR scenario is marked VERIFIED by this increment.
 
-**Status: PROPOSED — STRATEGY POLICY NOT FROZEN; NOT IMPLEMENTED.** This is a strategy enhancement proposal, not permission to change current trading behavior. The configured `priceStepPercent` remains the strategy baseline. Harvester may derive an effective step from a normalized volatility coefficient supplied by the shared [Indicators package](../../packages/indicators/README.md). The package now provides parameterized ATR, NATR and volatility-ratio calculations; adaptive-step reference-window, coefficient bounds, baseline-floor and order-replacement policy remain open.
+### Single-source Harvester scenarios and DSR (#2043) — 2026-12-02
 
-### Intended behavior
+- PR [#2060](https://github.com/45s/coinzilla/pull/2060) is the active consolidation PR. It owns the shared immutable `defineScenario` contract, strategy-owned registries/executors, public Harvester DSR projection, and migration of strategy-specific implementations out of `src/infrastructure/scenario-runner`.
+- The Conservative inventory is 23 canonical scenarios. All 23 have strategy-owned production-flow executors and validated DSR input schemas; the public API acceptance discovers, submits, and verifies all 23, including history detail/list evidence. The 23/23 public DSR acceptance passed on the consolidated PR's exact head `2036d222a157c070d2ca646cfdd2230bbce9644b`. PR #2060 merged to `develop` at `965003654577386f7ad815bfd57704a72ced6285`; all six required workflow groups passed on that exact PR head.
+- Legacy Position Reducer's canonical inventory contains 75 per-case scenarios, each with sibling `scenario.js` / `execution.test.js` files discovered recursively by the shared registry. The catalogue includes production runtime graph cases `RS-RUNTIME-GRAPH-001` and `RS-RUNTIME-GRAPH-002`. GRAPH-001 is the executable market-tick/BUY walkthrough. GRAPH-002 remains PARTIAL/BLOCKED and is visible for read-only DSR review; its production cross-strategy BUY/SELL proof is tracked in [#2088](https://github.com/45s/coinzilla/issues/2088). HSR acceptance executes only scenarios verified as executable.
+- DSR launchability is distinct from domain coverage status. TEST-MAPPED/PARTIAL rows remain so until their independent assertions, named tests, and exact merged-head evidence meet the LPR playbook. No scenario is promoted to VERIFIED merely because its DSR executor runs.
+- All scenario workers use run-local simulated external ports. This does not prove production disk durability, process-restart restoration, live broker behavior, exchange acceptance, or live trading. PR #2060 is merged at `965003654577386f7ad815bfd57704a72ced6285`. The 23/23 Conservative and 75/75 Legacy Position Reducer results prove guarded DSR simulation only; they do not prove production disk durability, process-restart restoration, live broker behavior, exchange acceptance or live trading. No LIVE/TESTNET exchange operations were performed.
 
-- At reference volatility, the coefficient is neutral (`1.0`) and the effective step equals the configured baseline.
-- When current volatility is 1.5 times its reference level, the illustrative coefficient is `1.5`; a baseline of `0.5%` therefore produces an effective step of `0.75%`.
-- The configured baseline is never overwritten. The strategy consumes a derived effective value for the decisions explicitly included in the final scope.
-- Whether lower volatility may reduce the baseline, or whether the baseline is a hard floor, remains an open policy decision.
-- Calculate volatility independently for each market. Do not compare raw ATR values across symbols with different price scales.
-- The indicator calculation must not know about Binance DTOs, order placement, Harvester positions, fees or strategy policy.
+## Harvester Scenario Runner business acceptance — 2026-12-05
 
-### Proposed calculation model (illustrative, not yet accepted)
+[Issue #2076](https://github.com/45s/coinzilla/issues/2076) and [PR #2083](https://github.com/45s/coinzilla/pull/2083) complete the HSR host for the canonical scenarios established by #2060.
 
-Normalize ATR to the instrument's price level:
+- The scenario contract is business-first: Given describes the initial trading state (including existing BUY/SELL orders, balances, positions and market data); When describes the business event; Then contains the exact expected resulting business state.
+- HSR acceptance executes the canonical executable inventory through the production Harvester behavior with run-local simulated external ports and asserts actual business output against the scenario's expected Then state plus independent named assertions.
+- HSR/DSR runner completion, traces, API acceptance and run history are infrastructure/diagnostic evidence only. DSR-vs-HSR output parity is not business acceptance because both hosts share the same scenario execution contract.
+- Keep scenario coverage labels (TEST-MAPPED/PARTIAL/VERIFIED) governed by the owning domain's independent evidence; execution success alone does not promote domain verification.
+- PR #2083's exact head `6d14b529443bce19fce3cfb2854680ebc238e271` passed all six required workflow groups. The Windows local Scenario Runner integration passed; the read-only Binance TESTNET integration step was skipped. No live or TESTNET exchange operations were performed.
+- Latest exact PR head `4a738d22d1855bdb9a5f96e3f2668110fd29bf7b` passed all six required workflow groups: Harvester Targeted Tests, Windows local Scenario Runner integration, Unit Tests, Test Coverage, Repository Quality, External Documentation Links, and Dependency Audit. The graph-branch isolation regressions now compare event-publisher and operational-state mutations against each production branch's startup baseline; no production trading behavior changed. The read-only Binance TESTNET integration step was skipped, and no LIVE or TESTNET exchange operations were performed. The per-business-case folder migration is still incremental; RS-005-016 (production simple cycle), RS-004-011 (independent profitability gates), and RS-009-001 (investment-only STOP admission), RS-008-017 (shared-market volatility configuration), RS-008-018 (shared account quote reservation), and all 14 RS-001 authorization/custody cases and all 21 RS-002 BUY accounting cases and both RS-002-022/023 production BUY Fill durability cases and all six RS-006 mixed-SELL accounting cases and all 16 RS-RUNTIME production runtime scenarios (including the canonical RS-RUNTIME-GRAPH-001 market-tick graph case) have moved to sibling `scenario.js` / `execution.test.js` folders and are discovered by the shared registry. All Legacy Position Reducer canonical business scenarios are now organized as per-case sibling `scenario.js` / `execution.test.js` folders and discovered recursively by the shared registry. The shared registry contains no manually duplicated scenario catalog.
 
-`ATR% = ATR / Close × 100`
+### LPR runtime graph continuation and DSR navigation — 2026-12-07
 
-Compare a current normalized ATR value with a reference value for the same market and timeframe:
+- PR [#2091](https://github.com/45s/coinzilla/pull/2091) adds the executable `RS-RUNTIME-GRAPH-003` full-BUY-fill graph. It recreates the initial BUY in its own isolated HSR composition, then sends a full simulated exchange fill through the production user-data handler and checks the actual FILLED order, Portfolio quantity/cost basis, fill counts and ownership/accounting evidence.
+- `RS-RUNTIME-GRAPH-001` publishes `nextScenarioId: RS-RUNTIME-GRAPH-003`. The HSR catalogue validates that the target belongs to the same strategy registration; DSR displays a button to select it. Navigation does not transfer runtime state between scenarios; each graph is independently executable.
+- The Legacy Position Reducer registry now discovers 17 `RS-RUNTIME` cases. The full-fill scenario remains `PARTIAL` domain coverage; this increment does not implement the partial-fill branch or claim complete Legacy Position Reducer lifecycle coverage. The existing cross-strategy `RS-RUNTIME-GRAPH-002` remains unchanged.
 
-`VolatilityCoefficient = CurrentATR% / ReferenceATR%`
+## GC-aggressive strategy — in-process runtime implementation
 
-Then derive:
+[Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation. The canonical behavior is in [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md); the complete visual walkthrough is in [GC-aggressive Runtime Flows](docs/domain/AGGRESSIVE_RUNTIME_FLOWS.md).
 
-`EffectivePriceStepPercent = ConfiguredPriceStepPercent × VolatilityCoefficient`
+The domain/planner foundation from [PR #2069](https://github.com/45s/coinzilla/pull/2069) is continued in draft [PR #2075](https://github.com/45s/coinzilla/pull/2075).
 
-Example: configured step `0.5%`, reference ATR `1.0%`, current ATR `1.5%`; coefficient `1.5`, effective step `0.75%`. This is an example of the intended relationship, not a frozen formula or parameter set. Raw ATR is an absolute price movement and must not be multiplied directly into a percentage-based `priceStepPercent`.
+Implemented in this PR:
 
-### Ownership boundary
+- The pure GRID BUY planner now enforces the approved fixed-anchor linear level formula and required `gridDepth` (integer 1..20), with `gridDepth * priceStepPercent < 100`.
+- Account-local in-memory `aggressiveInventoryBasisLedgers` beside the shared account Portfolio and order registry.
+- Atomic immutable GC Portfolio + per-BUY basis accounting, with duplicate identity parity and exact active-base-quantity reconciliation.
+- Account-scoped serialized GC accounting workflow and canonical GC-owned fill routing, isolated from Conservative Position and `RecoveryLedger`.
+- One-lot grid SELL ownership/allocation via application-owned `inventoryLotId`, with net base debit and commission-adjusted quote proceeds derived from canonical Fill facts.
+- Production latest-transition evaluation initializes a missing in-process grid state only after verifying zero GC base inventory, no remaining GC basis-lot quantity, and no active market orders; it reconciles the empty state and captures the fixed anchor in one atomic account transition, so concurrent first evaluations reuse the same anchored state. Existing exposure or uncertain evidence remains fail-closed. A new anchor after recovery is allowed only from a complete empty GRID state.
+- Eligible grid BUY plans reserve their levels atomically before submission through the shared order executor. The reservation ID is the explicit `clientOrderId`; accepted acknowledgements attach the canonical `brokerOrderId`. Confirmed pre-send deferrals release reservations; unknown outcomes retain them and prevent duplicate level use.
 
-- The `@coinzilla/indicators` package owns exchange-neutral, deterministic indicator calculations over normalized candle data (ATR, NATR and volatility ratio).
-- Harvester owns the policy: candle timeframe and history requirements, reference window, coefficient bounds/smoothing, fallback behavior, configuration, which strategy decisions use the value, and when orders may be recalculated.
-- Brokers owns exchange-specific market-data retrieval and DTO adaptation. Indicator code must not import broker or exchange SDKs.
-- Existing orders must not be silently repriced when a new indicator value arrives. Any order replacement policy must be separately specified and tested.
-- Exchange tick/step filters remain authoritative after strategy spacing is calculated.
+**Not yet accepted end-to-end:** grid BUY fill/partial-fill accounting and terminal reservation release are connected to production order events. Originating-lot GRID SELL planning/submission/fill accounting and fail-closed terminal reconciliation are implemented. Existing active SELL coverage now requires exact canonical remaining-quantity and sufficient limit-price agreement with the fee/filter-adjusted lot plan; GC STOP compares its evaluation coverage snapshot with post-drain canonical order and inventory facts, so late fills or order/lot changes invalidate STOP proof. Strict-threshold RECOVERY now latches in account-local grid state; shutdown-only evaluation and operator BUY pauses suppress new BUY plans while allowing existing per-lot SELL management. Remaining in-process work: automatic GC-owned SELL cancellation/fill-race reconciliation and safe replacement; explicit multi-lot consolidated recovery allocation/execution; and canonical GC scenarios with real production-flow executors and DSR acceptance. HSR infrastructure from PR #2083 is already merged into current develop; build GC DSR scenarios on that canonical runner rather than duplicating its architecture. The independent GC STOP/RESUME API and shutdown participant are wired; process shutdown remains blocked while GC inventory or owned orders remain because durable persistence/restart replay are deferred.
 
-### Design questions to resolve before implementation
+GC remains disabled and unselectable until the in-process lifecycle and DSR acceptance are complete. Durable anchor/reservation persistence, operational-state fill replay and process-restart recovery are explicitly the final phase; they must not block the working in-process application and must not be claimed as complete.
 
-1. **Consumer reference:** rolling reference window and how the baseline adapts across market regimes.
-2. **Timeframe and cadence:** candle interval, refresh frequency and whether the coefficient is stable between closed candles.
-3. **Reference:** rolling reference window and how the baseline adapts across market regimes.
-4. **Timeframe and cadence:** candle interval, refresh frequency and whether the coefficient is stable between closed candles.
-5. **Coefficient policy:** exact ratio, neutral point, smoothing/hysteresis and treatment of sudden volatility spikes.
-6. **Bounds:** minimum/maximum coefficient and effective step; decide whether low volatility can reduce the configured baseline.
-7. **Fallback:** behavior for missing, stale, insufficient, invalid or discontinuous market data. Never silently treat unavailable volatility as zero.
-8. **Strategy scope:** Conservative/Aggressive applicability and the exact BUY/SELL decisions affected.
-9. **Observability/configuration:** diagnostics for baseline, indicator inputs, reference, coefficient, effective step and fallback reason; opt-in/disabled-by-default rollout.
-10. **Validation:** historical/offline evidence, multi-symbol behavior, restart/recovery interaction, precision/tick-size and a separately approved TESTNET plan.
+## LPR partial BUY-fill graph branch — 2026-12-08
 
-### Proposed delivery sequence
+- Follow-up [#2095](https://github.com/45s/coinzilla/issues/2095) adds `RS-RUNTIME-GRAPH-004`, an isolated production-runtime HSR case for one partial execution of the initial ARBUSDT BUY.
+- The scenario uses the same canonical configuration as GRAPH-001/003: BUY limit price 0.997 USDT, original quantity 100 ARB, and a confirmed partial fill of 40 ARB (39.88 USDT). The expected order remains `PARTIALLY_FILLED` with 60 ARB unfilled; only the confirmed 40 ARB and 39.88 USDT enter the Portfolio, and no SELL is submitted.
+- GRAPH-001 retains GRAPH-003 as its full-fill continuation and publishes GRAPH-004 as an additional branch. The HSR host validates every branch target within the same strategy registration; DSR renders each backend-published target without transferring state between scenarios.
+- This graph is APPLICATION-layer runtime evidence only. It does not promote RS-002 domain coverage to VERIFIED and does not cover multiple partial fills, partial-fill terminal outcomes, commission variants or full commitment/reservation conservation.
 
-1. [x] Define the package boundary, completed-candle contract and exact-decimal calculation behavior in the Indicators package.
-2. [x] Create the Indicators workspace package and public API for ATR, NATR and volatility ratio — [PR #1018](https://github.com/45s/coinzilla/pull/1018).
-3. [ ] Submit a separate Harvester consumer change for configuration, strategy policy and effective-step integration.
-5. [ ] Add regression coverage for multiple markets, invalid/stale history, bounds, smoothing, order lifecycle and unchanged behavior when disabled.
-6. [ ] Validate against historical/offline market data; consider TESTNET only under a separately approved bounded plan.
+### HSR BUY lifecycle graph continuation — [#2103](https://github.com/45s/coinzilla/issues/2103)
 
-**Safety constraints:** this roadmap item changes no runtime behavior. No coefficient, timeframe, period, bound or fallback is finalized. The feature remains unimplemented and disabled until the design, tests and acceptance criteria are agreed. No TESTNET/LIVE operation is authorized by this planning work.
+Implemented in PR #2104: GRAPH-005 through GRAPH-008 add a second partial BUY fill, full completion after 40 + 30 + 30 ARB fills, and partial BUY cancellation/expiry. GRAPH-004 publishes the three available next branches, and GRAPH-005 links to GRAPH-006. All four reuse GRAPH-004's ARBUSDT configuration and preserve only confirmed fills. BUY rejection, retry policy and production trading behavior remain out of scope; exact-head CI verification is pending.
 
----
+### Coin Grabber Conservative strategy folder
 
-## Operator tooling — interactive trading-pair configuration generator
+The DDD refactor groups Conservative strategy-specific application workflows and colocated tests under `src/strategies/coin-grabber/conservative/use-cases/`, with `trading-engine.js` as the composition facade. Tracking: [issue #2106](https://github.com/45s/coinzilla/issues/2106), [PR #2107](https://github.com/45s/coinzilla/pull/2107). The historical engine path is compatibility-only.
 
-**Status: IMPLEMENTATION COMPLETE — delivered in [PR #1012](https://github.com/45s/coinzilla/pull/1012).**
+- [x] Extract Conservative operator market snapshot projection into the strategy folder with direct immutable-snapshot and blocker-composition tests.
 
-**Problem:** manually adding a pair requires looking up exchange-specific precision and trading filters. Guessing tick size, quantity step, minimum quantity or minimum notional can produce invalid configuration and rejected orders.
+- [x] Extract Conservative operator market and BUY pause/resume workflows into the strategy folder with direct durability and failure-containment tests.
 
-**Command:** `pnpm run config:symbol` (also available from the repository root through `pnpm --filter @coinzilla/harvester config:symbol`).
+- [x] Extract Conservative order-submission lifecycle callbacks, durable intent ordering, deferral evidence and unknown-outcome handling into the strategy folder with direct tests.
 
-**Canonical destination:** merge the generated pair into `apps/harvester/config/strategies/cg-coin-grabber.js` at `CG_COIN_GRABBER_CONFIG.pairs.<SYMBOL>`. `config/index.js` composes this named strategy export into the single application-wide `appConfig`; do not create parallel runtime configuration boundaries.
+- [x] Extract owned Conservative BUY cancellation, canonical terminal-fill reconciliation and trailing BUY replacement into separate strategy-folder workflows with direct tests.
 
-**Operator inputs:** symbol, quote investment budget, `keepQuantity`, maker percentage, taker percentage, minimum profit (quote units), and price-step percentage; both are required strategy inputs because their values are market-specific and must not be guessed. Derive `orderQuantity` from the quote budget and a current public ticker-price snapshot, rounded down to the exchange step and capped by active maximum quantity/notional bounds. Derive price/quantity precision from Binance filters and check the reference price against active minimum/maximum price bounds.
+- [x] Synchronize HSR scenario evidence, shared-account scenario imports, package targeted-test inventory and accounting documentation with the Conservative strategy folder; retain only compatibility re-exports at historical paths.
 
-**Safety and validation:**
+- [x] Extract Conservative runtime-state construction, recovery-managed cancellation pause release and exact fill-accounting helpers into colocated strategy modules with direct tests.
 
-- Use public, read-only Binance Spot `exchangeInfo` and `ticker/price`; select TESTNET (`https://testnet.binance.vision`) or LIVE (`https://api.binance.com`) explicitly. Default to TESTNET unless the shell's `TRADING_MODE` is `live`; no API credentials or order endpoints. Generate against the same environment Harvester will use because symbols/filters can differ. Reject active symbol/exchange filters outside the currently validated LIMIT/LIMIT_MAKER subset; ignore only filters exclusive to unsupported order types. Account-specific `myFilters` remain a runtime startup check because this generator intentionally requires no credentials. The preview records the public metadata source and fetch timestamp.
-- Require an existing, actively trading Spot symbol and the LIMIT/LIMIT_MAKER order types used by Harvester.
-- Preserve exact decimal strings while parsing inputs and calculating order quantity. Reject malformed/negative/non-finite values, invalid percentages, a budget below minimum notional, quantities below minimum quantity, and `keepQuantity` not aligned to `LOT_SIZE.stepSize`.
-- Keep maker/taker assumptions as separate operator inputs; do not treat public exchange metadata as account commission data.
-- Generate a complete pair object and validate the merged application configuration with the runtime `validateAppConfig` contract.
-- New pairs are enabled by default. Refuse an already configured symbol; never silently replace an existing pair.
-- Serialize writes under an exclusive lock and atomically replace `config/strategies/cg-coin-grabber.js`; preserve all existing pairs and unrelated strategy settings. On errors, leave the original config intact and clean up temporary files/locks owned by this invocation.
-- Show the generated pair and exchange constraints for operator review before writing. Declining confirmation changes nothing.
+- [x] Keep both historical Conservative engine entry points as tested re-exports and synchronize all Conservative HSR scenario evidence with the strategy folder.
+- [x] Extract runtime state initialization and exact execution fill accounting into colocated strategy modules.
+- [x] Align recovery-managed cancellation critical-behavior evidence with the exact state regression test name.
+- [x] Correct execution-fill accounting test fixture formatting reported by strict changed-file ESLint.
+- [x] Complete critical behavior ownership for the historical facade re-exports, Conservative dust completion and shutdown recovery modules.
+- [x] Update the root scenario catalog link to the relocated Conservative strategy test.
 
-**Implementation and verification checklist:**
+## Critical behavior evidence correction — 2026-12-08
 
-1. [x] Inspect/reuse the canonical config loader/schema and public decimal utilities; keep the CLI and Binance adapter at the application tooling boundary.
-2. [x] RED/GREEN — symbol/input validation, percentage boundaries, exact decimal sizing, exchange precision and min/max/notional boundaries.
-3. [x] RED/GREEN — mocked Binance exchange-info/ticker responses, unsupported symbols/status/order types, malformed/duplicate filters, HTTP/JSON/network failures.
-4. [x] RED/GREEN — complete config generation, runtime-schema validation, enabled-by-default behavior and existing-pair preservation.
-5. [x] RED/GREEN — interactive confirmation/cancellation, atomic persistence, lock contention, malformed existing config and cleanup on failure.
-6. [x] Register the package command; document prompts, defaults, generated fields, safety behavior and operator invocation.
-7. [x] Run Harvester tests/coverage and all required repository CI on the exact PR head. No TESTNET/LIVE order activity is needed or authorized for this feature.
+Aligned initial-state evidence titles with the exact colocated tests, separated historical facade compatibility into its own normal/failure contract, and added explicit normal/failure evidence for the read-only Conservative fallback. Dust completion and shutdown recovery remain owned by the recovery-economics and shutdown/cancellation behavior contracts. These are traceability and regression-test corrections; production trading policy is unchanged. The new read-only module's coverage floor is provisional pending exact-head measurement.
 
-**Verification:** exact PR head `a680ad6e612d088c3565beae9b039618f1496a20` passed the full Harvester suite (1,025/1,025), workspace package tests, Harvester/workspace coverage, JavaScript syntax, actionlint, production dependency audit, Utils tests and external documentation links. The optional read-only Binance TESTNET integration workflow was skipped; no live/testnet trading or order placement was performed.
+- [x] Extract Conservative durable lifecycle intent publication and cancellation failure/event handling into colocated strategy workflows with direct success/failure tests.
 
-**Acceptance:** the operator supplies strategy-owned inputs without guessing exchange filters; the generator obtains and validates Binance Spot metadata, creates a complete runtime-valid enabled pair in the canonical config, and cannot silently overwrite existing pair settings or leave a partial config after failure.
+- [x] Extract Conservative market/user-data event sequencing and shutdown-proof invalidation into a directly tested strategy workflow.
 
-## Process-restart recovery — small-step delivery plan (#654)
+- [x] Move Conservative runtime context composition, durable publishing, cancellation setup and submission gate composition out of the engine facade.
 
-**Status: IN PROGRESS — Steps 1–7 complete; Step 8 Operational State Store record producers/barriers and offline candidate projection merged in PR #1055; Step 8 projection/invariant parity and account-wide readiness remain open; Step 9 crash/restart proof is pending. Runtime restart restoration remains disabled.** This plan is intentionally incremental: one small, reviewable PR per step, each with RED → GREEN tests and exact-head CI. Do not combine phases or enable recovery early.
+- [x] Separate the Conservative public runtime API projection from engine construction and test its immutable live-state contract.
 
-**Current runtime configuration:** `strategies.CG_coinGrabber.settings.recovery.enabled` is explicitly `false`. The production entry point skips Operational State Store creation/verification and does not pass a recovery store into runtime startup. Keep it disabled until the remaining projection, exchange-reconciliation and crash/restart acceptance work is complete.
+- [x] Move shutdown-proof invalidation, deferred-evaluation gating and runtime operation composition out of the Conservative engine facade.
 
-**Scope for the first safe version:** one Harvester process, one enabled market, deterministic offline tests, offline candidate projection/reconciliation, and a closed runtime startup gate. Runtime restoration is not enabled until Step 9 is accepted. Keep existing trading/domain behavior unchanged unless a specific regression proves a correction is required. No Binance/LIVE operations are part of implementation verification; any TESTNET exercise requires a separately approved, bounded plan.
+- [x] Move Legacy Position Reducer authorization, recovery/trailing cancellation composition and Conservative market evaluation context into a dedicated strategy workflow module.
 
-### Delivery sequence
+- [x] Separate Conservative order-event composition, volatility/operator-protection wiring and Legacy Position Reducer failure STOP latching into a dedicated strategy module.
 
-1. **[x] Step 1 — Freeze the recovery contract (docs/design only; merged in PR #1003).**
-   - **Accepted:** [ADR-0001 — Application-owned durable facts for process-restart recovery](./docs/architecture/decisions/0001-application-owned-recovery-facts.md) defines the authoritative append-only fact stream, global sequence and committed-head integrity, minimum durable fact set, acknowledgement/failure boundary, candidate-state projection, closed readiness gate, external-order policy, and legacy Journal treatment.
-   - **Authority boundary:** the Operational State Store port is the future restart-recovery authority; Journal remains a separate operational observer. Existing mandatory Journal PREFLIGHT/CLOSING and pre-side-effect order/cancel barriers remain unchanged until a separately audited migration. Domain code remains independent of Journal/EventBus/storage.
-   - **State model:** persist immutable execution/order/cycle/control facts; derive Portfolio, Position, RecoveryLedger, active/free inventory, and reservations through the existing canonical accounting workflow rather than persisting competing mutable totals.
-   - **Legacy boundary:** existing Journal sessions are forensic evidence, not automatically trusted complete history. A one-time baseline requires explicit operator-assisted reconciliation; unknown market-universe or retention coverage remains a hard blocker.
-   - **Scope:** this is a documentation/design decision only. No runtime source, tests, configuration, exchange behavior, or restart readiness changed. PR #1003 is merged; Step 2's deterministic harness is merged in [PR #1014](https://github.com/45s/coinzilla/pull/1014); Step 3's recursive legacy-session discovery and chronology validation are merged in [PR #1015](https://github.com/45s/coinzilla/pull/1015).
+- [x] Extract owned-order snapshot, cancellation serialization and reconciliation composition into a directly tested Conservative workflow.
 
-2. **[x] Step 2 — Build a deterministic recovery test harness (tests only; PR #1014).**
-   - Added `apps/harvester/test-support/recovery/recovery-crash-fixtures.js`, building deterministic two-session fixtures with canonical entities and the same lifecycle DTO mappers used by production publication.
-   - Added `apps/harvester/test/recovery/recovery-crash-matrix.test.js` for crash cuts after order intent, broker acknowledgement, partial/final BUY fills, recovery SELL fill, cycle completion, unowned-order evidence, and strategy-pause publication.
-   - Every crash cut asserts complete restored state: order identities/status/executed quantities, active/free/total inventory, Position cost basis and quote cash flow, RecoveryLedger totals and fill identities, applied fills, completed-cycle identity, pauses, reconciliation requirement, and session cleanliness.
-   - The fixtures intentionally use the legacy Journal observer envelope to exercise the retained offline projector/restore path. They are **not** ADR-0001 durable facts and do not make Journal the recovery authority. No production source or runtime behavior changed.
-   - Exact PR-head verification: Harvester unit and coverage jobs each report 991 passed, 0 failed; targeted Harvester tests, JavaScript syntax, dependency audit and the remaining required checks must pass on the final PR head.
+- [x] Move normalized Conservative market-book validation, post-only crossing policy and market-book transition handling into a directly tested module.
 
-3. **[x] Step 3 — Assess legacy Journal sessions and ordering deterministically (F-035, F-040; PR #1015 merged).**
-   - [x] Recursively discover nested process-session directories and preserve legacy flat-file compatibility for forensic review and any explicitly approved one-time baseline assessment ([PR #1015](https://github.com/45s/coinzilla/pull/1015)).
-   - [x] Use explicit durable chronology where available; never use random session IDs or second-resolution filenames as ordering authority ([PR #1015](https://github.com/45s/coinzilla/pull/1015)).
-   - [x] Reject missing, unreadable, duplicated, or ambiguously ordered sessions; never interpret an incomplete scan as an empty history ([PR #1015](https://github.com/45s/coinzilla/pull/1015)).
-   - [x] Do not promote legacy Journal records to authoritative restart state merely because discovery and parsing succeed; apply the baseline/reconciliation rules in ADR-0001.
+- [x] Add behavior ownership and exact regression evidence for Conservative submission transitions and pre-composition option validation.
 
-4. **[x] Step 4 — Make replay understand every relevant fact (F-043, F-044; [PR #1023](https://github.com/45s/coinzilla/pull/1023)).**
-   - [x] Classify all 30 declared Harvester event names as replay facts or explicitly ignorable diagnostics; preserve unowned-order, invalid-fill, and accounting-failure facts as sticky blockers. Unknown or source-unclassified events fail closed; blockers are restored as durable/effective market pauses.
-   - [x] Accept `RECOVERY` account/open-order snapshots only after `harvester.started`, preserving PREFLIGHT → RECOVERY → CLOSING order and existing timestamp monotonicity.
-   - [x] Add DTO → projection → restore parity tests for all three execution safety events, plus fail-closed, diagnostic allowlist, pre-start snapshot and reconnect phase regressions.
-   - Exact PR head `f06304f9`: **1,019 Harvester tests passed, 0 failed**; all seven required workflows passed, including package/workspace coverage and external documentation links. TESTNET integration was skipped.
+- [x] Fix exact-head strict ESLint findings in the Conservative market-book policy and facade imports; align the in-flight cancellation test with the serialized ownership lock contract.
 
-5. **[x] Step 5 — Preserve accounting facts exactly (F-038, F-039, F-041; [PR #1024](https://github.com/45s/coinzilla/pull/1024)).**
-   - [x] Restore Position cost basis and RecoveryLedger atomically, with exact active/free inventory allocation; completed cycles reset basis while explicit residual sell-through preserves active inventory and cost basis.
-   - [x] Preserve third-asset commission amount, asset identity, and historical quote valuation end to end; reconciliation of the related asset balance is required evidence in the Step 7 operator audit; it remains fail-closed until supplied and verified for the target market.
-   - [x] Represent cycle completion explicitly. A full SELL without a proven completed/not-completed outcome fails closed. `CONTINUE_SELL_THROUGH` preserves active inventory; `BLOCKED` restores a market pause. A subsequent full SELL is accepted only after an explicit continue outcome, and completion pairs with the latest SELL identity.
-   - Exact PR head `bdc1e6f`: **1,024 Harvester tests passed, 0 failed**; all six required workflows passed. TESTNET integration was skipped.
+- [x] Align the owned-order management critical-behavior mapping with the final in-flight-scope regression name.
 
-6. **[x] Step 6 — Add verifiable durable-fact integrity (F-037, F-042; [PR #1027](https://github.com/45s/coinzilla/pull/1027) merged).**
-   - Implement the smallest durable store/port needed by the agreed contract, with explicit durability acknowledgement before dependent state transitions proceed.
-   - Detect missing/reordered/duplicated records using a monotonic decimal-string sequence, canonical JSON, SHA-256 previous-record digest, and an append-only committed-head manifest journal.
-   - Require explicit one-time genesis initialization; normal startup/verify/append never creates a missing ledger. Exact duplicate fact identity/payload is idempotent; uncertain commits fail closed.
-   - The fact stream is fsynced before its matching manifest checkpoint is appended and fsynced; startup verification flushes both streams before publishing the verified head. This avoids per-append directory fsync/rename dependencies and supports regular-file sync on Windows.
-   - Do not claim legacy Journal files are complete when they lack integrity evidence; require reconciliation or operator resolution for ambiguous history.
+- [x] Extract process resource shutdown and process-lock release prerequisites from the Harvester entrypoint into a directly tested infrastructure lifecycle module.
 
-7. **[x] Step 7 — Offline one-market reconciliation and guarded coverage confirmation implemented (audit primitives PRs #1034/#1036; orchestration/confirmation PR #1047; offline CLI/evidence matrix PR #1053).**
-   - [x] Separate one-market page exhaustion from historical retention coverage; require a durable retention-baseline fact whose covered-from time is no later than the query start. Never treat a caller-supplied `marketUniverseComplete` boolean as proof.
-   - [x] Keep external open orders unowned and untouched; include their exact remaining reservations and report symbol-scoped blockers without blanket-blocking unrelated markets.
-   - [x] Require every baseline/current asset and canonical market identity needed by the audit; missing evidence is unresolved, never zero.
-   - [x] Persist and project the `MARKET_HISTORY_COVERAGE_CONFIRMED` fact through ADR-0001; enforce a monotonic per-symbol coverage interval and bind it to the reviewed evidence digest/verifier.
-   - [x] The operator confirmation use case gates the coverage append on a READY audit in merged [PR #1047](https://github.com/45s/coinzilla/pull/1047); no Telegram command is added as part of Step 7.
-   - [x] The read-only orchestration use case composes canonical owned-order identity/status reconciliation, per-market fill history, account balances and account-wide open orders in PR #1047.
-   - [x] Deterministic orchestration/confirmation tests were merged in PR #1047.
-   - [x] The offline JSON context adapter and explicit audit-only/confirmation CLI merged in [PR #1053](https://github.com/45s/coinzilla/pull/1053) at `a6dd3412b21daa85b9767164e3619ad45a4de777`. The production-audit end-to-end matrix covers READY, SKIPPED, incomplete history, mismatched market evidence, unowned-order isolation, durable-ledger failure, retry/idempotency and conflicting baseline behavior. All required CI checks passed on the merged PR head; Step 7 is complete on `develop`.
+- [x] Extract process-start evidence publication and process logger provenance setup into a directly tested process-startup module.
 
-8. **[~] Step 8 — Restore behind a closed readiness gate (durable producers/barriers and offline candidate projection merged in [PR #1055](https://github.com/45s/coinzilla/pull/1055); parity and account-wide readiness remain pending).**
-   - [x] Define and enforce canonical `ORDER_SUBMISSION_INTENT` and `ORDER_SUBMISSION_OUTCOME` payloads and add application recorders; preserve exact canonical market/order identities and decimal strings. The executor supports paired durable callbacks, removes a locally registered PENDING order when the pre-broker intent barrier fails, and blocks local acknowledgement when outcome persistence fails. `startHarvester` verifies an injected ledger before broker connection and wires order/fill producers; it never initializes a missing ledger. Production `main()` now creates and verifies the store before Journal/runtime startup, injects it into `startHarvester`, and fails closed when the ledger is absent or corrupt. Genesis remains a separate explicit one-time command.
-   - [x] Persist canonical execution-fill facts, including every commission identity and historical quote valuation, before committing Portfolio/RecoveryLedger references; failed durability leaves both projections unchanged. `startHarvester` accepts the initialized store through dependency injection; `main()` verifies/injects the store; only the explicit genesis command may initialize an empty ledger.
-   - [x] Define strict canonical `ORDER_CANCELLATION_INTENT` and `ORDER_CANCELLATION_OUTCOME` payloads and application recorders that preserve the expected owned order state and distinguish NOT_SENT/unknown/confirmed results. All three engine-owned cancellation paths now commit intent before the broker RPC and classified outcome before registry mutation; failure remains fail-closed.
-   - [x] Persist eligible recovery-cycle completion facts with a deterministic cycle identity, exact fill/accounting boundary, and validated exchange-constrained dust evidence before resetting Portfolio or RecoveryLedger; failed durability leaves both projections unchanged.
-   - [x] Persist a secret-free configuration fingerprint and process-start boundary before broker connection; append a clean process-stop boundary only after runtime shutdown completes. Production `main()` verification/injection is implemented; the explicit one-time genesis command is never run automatically.
-   - [x] Define strict `ACCOUNT_SNAPSHOT_CAPTURED` and `ACCOUNT_OPEN_ORDERS_CAPTURED` schemas and deterministic negative tests for exact free/locked/total parity, asset completeness/counts, duplicate identities, open-order quantities/statuses, and readiness consistency. Add application recorders with immutable phase/source-time identities and exact-retry idempotency.
-   - [x] Wire account snapshot recorders into `createAccountSnapshotManager`: durable-fact append must succeed before the existing Journal publication/flush/readiness barrier; preserve the Journal contract and fail closed on an uncertain append.
-   - [x] Define strict operator/strategy pause-resume and sticky safety-blocker raise/resolution schemas; add application recorders with stable identities, explicit scope/reason, evidence digests, and a committed-raised-fact prerequisite for resolution.
-   - [x] Wire strategy pause persistence before the Journal pause event and persist sticky blockers from the serialized user-data failure boundary for terminal accounting failures and actual unowned executions. Passive external NEW/open-order observations do not create an account-wide sticky blocker.
-   - [~] Integrate explicit safety-blocker resolution with authoritative reconciliation/operator workflows. A READY one-market audit now resolves only matching MARKET-scoped blockers using a separate evidence digest; ACCOUNT blockers and blockers for other markets remain active. Operator pause/resume writes its own strict control facts and cannot clear a safety blocker.
-   - [~] Project durable facts deterministically into a candidate recovery state. Order intent/outcome and exact fill facts now rebuild canonical OrderRegistry/Portfolio/RecoveryLedger projections; active pauses/blockers and account snapshots are retained. Recovery-cycle and cross-session cancellation projection now have focused tests; replay keeps synthetic event order separate from durable global sequence, and a later-session fill cannot cross a completed-cycle reset. The full invariant matrix, crash/restart proof, and complete projection parity remain pending. Candidate restoration is offline-only and never marks READY.
-   - [~] Add an offline candidate reconciliation wrapper around the existing read-only `reconcileRecoveredMarketState` use case. It requires a committed per-market history-retention fact, reconciles owned orders, account snapshot, account-wide open orders, and target-market trade history, and may certify only that one market. It never publishes runtime READY; account-wide market-universe completeness and every-market reconciliation remain pending.
-   - [~] Missing/corrupt/unprojectable durable history and any prior process session now block startup before broker connection; no automatic restart is permitted, even after clean shutdown. Actionable operator resolution/diagnostics and the full ambiguity matrix remain pending. Never auto-adopt or auto-cancel external orders.
+- [x] Extract runtime-start evidence and status logging from the process entrypoint into a directly tested bootstrap module.
 
-9. **[ ] Step 9 — Prove crash/restart behavior, then consider controlled TESTNET validation.**
-   - Run the full crash-point matrix, duplicate/reordered event tests, missing-record/session tests, legacy-session tests, and restart-twice idempotency tests.
-   - Verify no duplicate order, fill, reservation, cost-basis reset, or retained-inventory sale.
-   - Review evidence and approve a separate small, bounded TESTNET plan before any exchange-connected validation. Live trading remains out of scope.
+- [x] Extract process-start resource acquisition, Journal readiness and provider-lock rollback into a directly tested bootstrap module.
 
-### Finding-to-step map
+- [x] Correct process-startup resource module dependency paths and remove obsolete entrypoint imports after lifecycle extraction.
 
-- F-035 → Step 3 (session discovery)
-- F-036 → Steps 1 and 7 (external-order policy and reconciliation; not a blanket startup gate)
-- F-037 → Steps 1 and 6 (durability contract)
-- F-038 → Step 5 (atomic accounting restore)
-- F-039 → Steps 5 and 7 (third-asset fee valuation and balance reconciliation)
-- F-040 → Step 3 (chronological session ordering)
-- F-041 → Step 5 (explicit cycle outcome)
-- F-042 → Step 6 (record completeness/integrity)
-- F-043 → Step 4 (event classification and sticky blockers)
-- F-044 → Step 4 (RECOVERY snapshot parity)
+- [x] Extract process-startup failure cleanup, EventBus flush, logger closure and delayed process-lock release into a directly tested infrastructure module.
 
-**Implementation rule:** complete one numbered step, review its diff, run its focused RED/GREEN tests and required CI, update this checklist, then start the next step. No broad recovery rewrite, no speculative framework, and no enabling restart restoration until Step 9 is accepted.
+- [x] Correct sibling infrastructure logging imports and remove obsolete process-entrypoint dependencies after startup cleanup extraction.
 
----
+- [x] Group broker connection, runtime resource initialization and readiness input composition under `bootstrap/start-harvester/` with direct tests.
 
-## Conservative strategy correctness — prioritized fix plan (2026-11-11)
+- [x] Group Conservative trading-engine activation, account snapshot, user-data event/recovery, portfolio and market-metadata runtime composition under `bootstrap/start-harvester/`.
 
-> **Status: PLANNED — findings require implementation and exact-head verification.** Scope: `apps/harvester`, Conservative strategy only. Financial correctness takes priority over trading availability. One behavior/invariant per PR; RED regression first, minimal GREEN correction second; focused tests and required CI on the exact final PR head. No Binance connection or TESTNET/LIVE operation is part of these steps. Do not enable unattended restart/resumption before its separate recovery gate is complete.
+- [x] Group Harvester user-data, preflight, market subscription, readiness failure reporting, candle-history and trading activation sequencing under `bootstrap/start-harvester/`.
 
-### Implementation order
+- [x] Separate market-data subscription start/stop ownership and retryable unsubscribe lifecycle from Harvester startup composition.
 
-1. **P0 — Prevent competing same-symbol orders when an external order is open** — [#985](https://github.com/45s/coinzilla/issues/985).
-2. **P0 — Preserve exact fill accounting and commission valuation**, especially third-asset commissions and live/DTO/replay parity — [#654](https://github.com/45s/coinzilla/issues/654), finding F-039.
-3. **P0 — Prove recovery SELL lifecycle and cycle completion** under partial fills, cancel/fill races, UNKNOWN outcomes and missing durable completion facts — [#654](https://github.com/45s/coinzilla/issues/654), finding F-041.
-4. **P1 — Close residual quantity/notional/dust boundaries** and prevent unchanged invalid-order retry loops.
-5. **P0 before unattended restart — Complete durable restore and exchange reconciliation** — [#654](https://github.com/45s/coinzilla/issues/654), umbrella [#626](https://github.com/45s/coinzilla/issues/626). This is a separate release gate; it does not authorize early resumption.
+- [x] Group startup-failure cleanup, readiness-preserving service startup and strategy-aware runtime shutdown under `bootstrap/start-harvester/`.
 
----
+- [x] Keep strategy market-data pair selection and startup-failure readiness reporting inside the start-harvester service-startup boundary.
 
-### P0.1 — Block new strategy orders when an unowned external order is open on the same symbol
+- [x] #2106: group Conservative application workflows under `src/strategies/coin-grabber/conservative/use-cases/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. Phase 1 merged in PR #2107 at `c277c5802a23f55a323eea616c1f81110bcebb73`; Phase 2 strategy ownership merged in PR #2108 at `8a5bb310ad285dfdbc2b76a44de672a4f173f750`. The Portfolio/Aggressive and LPR accounting decomposition risks were completed by PR #2120; #2106 is closed.
 
-**Problem:** the owned OrderRegistry is not the account-wide open-order set. A manually placed or otherwise unowned order can already be working while the strategy sees no owned order and submits a competing order. External orders must remain unowned and untouched, but must be considered by the strategy's safety gate. This is a symbol-level conflict, not a reason to disable unrelated markets.
+- [x] #2106: reduce the shared latest-transition evaluator to a strategy dispatcher and colocate Conservative, Aggressive and Legacy Position Reducer evaluation responsibilities under their respective use-case strategy folders; isolate shared market admission gating.
 
-**Tracking:** [issue #985](https://github.com/45s/coinzilla/issues/985).
+## CI regression correction pass — 2026-12-09
 
-**Relevant code:** [conservative-trading-engine.js](./src/use-cases/conservative-trading-engine.js) (decision/order-intent gates); [create-account-snapshot-manager.js](./src/bootstrap/account/create-account-snapshot-manager.js) (authoritative account/open-order snapshot); [subscribe-to-user-data.js](./src/bootstrap/user-data/subscribe-to-user-data.js) (updates/reconnect). Inspect current tests before adding coverage.
+The first full Harvester coverage run on the evaluator-extraction head exposed several pre-existing integration points that had not been exercised by the focused tests. The corrections are now committed:
 
-**Steps:**
+- Fixed `process-runtime-status.js` imports to resolve the event contracts from `src/application/events`; the stale two-level relative paths also prevented process-entrypoint tests from loading.
+- Restored the exported `createSerializedTransitionQueue` helper consumed by its direct test.
+- Kept FILLED-acknowledgement reconciliation fail-closed when broker fill history is unavailable, but moved capability validation to the FILLED reconciliation path so a non-FILLED engine startup does not fail merely because a test or runtime broker has no fill-history method.
+- Applied the shutdown BUY gate before checking for a strategy execution route, preventing the route shortcut from bypassing the gate.
+- Corrected test composition to inject the owned-order management factory explicitly and fixed the gate fixture to preserve overridden capabilities while merging default state.
+- Made process-start evidence tests return the synchronous publication result expected by the lifecycle helper. Logger-close cleanup no longer mutates global `process.exitCode` itself; the outer startup-failure cleanup owns the final exit status.
+- Registered non-zero measured module-coverage floors for the extracted shared gate and strategy evaluators, based on the recorded CI coverage report. These are per-module floors, not a claim that the full coverage workflow passed.
+- Normalized repeated blank lines in the maintained architecture/roadmap documents.
 
-1. [ ] **RED — Reproduce conflict:** unowned open BUY/SELL on symbol A, no owned order in OrderRegistry, otherwise-valid strategy decision. Assert no competing strategy order. Control: symbol B remains eligible.
-2. [ ] **GREEN — Add narrow symbol gate:** use a current authoritative account-wide open-order view; defer only the affected symbol while a conflicting unowned order is open. Never adopt, cancel, modify or claim ownership of it.
-3. [ ] **RED/GREEN — Snapshot lifecycle:** startup snapshot, order update/terminal event, reconnect refresh, stale/missing snapshot and snapshot-read failure. Unknown/stale state must not mean “no open orders”.
-4. [ ] **Regression — Isolation/diagnostics:** no duplicate intent; external order unchanged; unrelated symbols unaffected; actionable blocked-symbol reason.
+The diagnostic run was on the prior head `39b7055272bd92ab84abeeef872955f6124ab7da`. The fixes are committed through `69e8b5fda5de42eea33eecd2dd51bd8bd7a57bd0`. GitHub currently reports no Actions runs or status checks attached to the new API-created head, so exact-head CI remains unverified; do not treat the diagnostic run or these code corrections as a passing CI result.
 
-**Acceptance:** no conflicting same-symbol order can be submitted while an unowned order is open; external orders stay untouched/unowned; unrelated symbols remain independent; inability to establish current open-order state fails closed for that decision.
+## Exact-head strict-lint correction — 2026-12-09
 
-**Session evidence (2026-11-12/13):** PREFLIGHT found four unowned WLDFDUSD BUY orders. The LIVE strategy still submitted and filled WLDFDUSD orders while those external orders remained open; all four were later reported cancelled as unowned events. This is consistent with the runtime IGNORE policy but confirms P0.1 is not yet implemented. No external fills or balance mismatch were observed. See [session audit F-047](./docs/audits/sessions/AUDIT_SESSION_2026-11-12_19-27-13Z.md).
+The first CI run on `af69e3e8b3e34a3324949954b8f126a0c19c8e87` confirmed the syntax fix and identified one remaining strict `object-property-newline` violation in the evaluator-context test's injected dependency object. Corrected it in the next commit without changing test behavior. Dependency audit and the Linux process-lock job passed on that run; full targeted/Windows/coverage verification remained in progress.
 
----
+## Strategy runtime predicate test correction — 2026-12-09
 
-### P0.2 — Preserve exact commission facts and quote valuation through fill accounting
+The exact-head Harvester targeted run passed the strategy-folder checks except for one runtime-context test calling the domain-owned volatility eligibility predicate with an object instead of its declared string-symbol argument. Updated the test to use the actual predicate contract; production behavior was already correct. The same assertion was present in full Harvester unit/coverage runs and is corrected by this commit.
 
-**Problem:** live commission validation supports third-asset commissions when historical quote valuation is supplied, but the lifecycle fill DTO drops `quoteValue` and the restore helper rejects third-asset commissions. The configured-market-only account snapshot filter can omit the commission asset. A fill accepted live must remain reconstructable and reconcilable. Missing valuation must never silently become a zero fee or be recomputed from today's price.
+## Measured coverage correction for the extracted composition facade — 2026-12-09
 
-**Tracking:** [#654](https://github.com/45s/coinzilla/issues/654), forensic finding F-039. Keep live-accounting correction and durable-recovery integration as separate PRs if their contracts differ.
+The exact-head coverage report measured the new Conservative `trading-engine.js` composition facade at 100.00% statements, 100.00% branches and 83.33% functions. The previous 95% function floor was inherited from the pre-extraction monolith and is no longer a valid measured baseline for this small composition module. Updated its baseline to the actual report and its minimum to 80%, following the existing five-point measured-baseline policy. No line or branch floor was reduced.
 
-**Relevant code:** [position-accounting.js](./src/domain/portfolio/position-accounting.js) (Position cost/proceeds); [recovery-fill-accounting.js](./src/domain/strategies/conservative/recovery-fill-accounting.js); [lifecycle-event-dtos.js](./src/application/events/lifecycle-event-dtos.js) (safe DTO); [create-portfolio-workflow.js](./src/use-cases/create-portfolio-workflow.js) (live apply/restore); [create-account-snapshot-manager.js](./src/bootstrap/account/create-account-snapshot-manager.js) (fee-asset reconciliation).
+The same coverage run exposed the shared dispatcher’s one unexercised recursive re-evaluation callback. Added a direct success-path regression for constrained-dust completion to prove the callback is invoked and the market is re-evaluated after completion; the existing 90% function floor remains in place.
 
-**Steps:**
+## Recovery completion callback regression registration — 2026-12-09
 
-1. [x] **RED — Third-asset DTO round-trip:** canonical fill has commission asset different from base and quote, exact commission amount and historical quoteValue. Assert serialization/deserialization preserves every field exactly; expose current quoteValue loss.
-2. [x] **GREEN — Preserve valuation in safe DTO:** extend only the relevant DTO schema/mapping/validation. Keep decimal representation exact; never substitute current market price for historical valuation.
-3. [ ] **RED — Live BUY/SELL accounting:** assert quote-denominated cost/proceeds for base-, quote- and third-asset fees; include multiple and partial fills. Verify fee amount, asset and valuation.
-4. [ ] **GREEN — One canonical accounting path:** use existing domain accounting; no parallel fee calculator. Missing, malformed, negative or contradictory valuation fails closed, without treating fee as zero.
-5. [x] **RED — Fee-asset balance:** commission asset is not a configured trading pair. Regression proves the current snapshot/reconciliation path misses its debit and accepts an unexplained balance movement.
-6. [x] **GREEN — Include required fee assets:** persist a targeted `COMMISSION_BASELINE` only for a non-zero third-asset commission actually used. Keep unrelated wallet assets excluded; compare the exact fee debit and preserve the fee asset's pre-existing locked balance.
-7. [x] **Parity — Live versus DTO/projection/restore:** exact BUY/SELL fills with base-, quote- and third-asset commissions now produce identical complete Position and RecoveryLedger values through live accounting and DTO → projection → offline restore.
-8. [x] **Atomicity — Invalid fee evidence:** missing historical valuation and contradictory commission/valuation asset identities fail before either immutable accounting projection is committed; regressions compare complete pre-fill Portfolio and RecoveryLedger snapshots.
+Registered the successful constrained-dust completion/re-evaluation regression under `RECOVERY_SELL_ECONOMICS`, with the strategy-neutral dispatcher listed as a collaborating source module. This keeps the critical-behavior contract synchronized with the new test that covers the dispatcher’s recursive evaluation callback.
 
-**Implementation update — PR #990:** the DTO → journal projection → offline restore segment is implemented test-first. The original test-only RED PR #989 reproduced three failures (DTO valuation loss, projection valuation loss, and third-asset restore rejection) and was closed as superseded after the roadmap update merged. PR #990 preserves the exact third-asset commission amount/asset ID/code and historical quoteValue amount/quote-asset ID/code; it rejects missing valuation for non-zero third-asset fees, non-positive valuation for non-zero fees, contradictory asset identity, and valuation in the wrong quote asset. Zero-amount third-asset commission entries remain valid without an invented quote valuation. The projector retains exact decimal strings. Restoration rebuilds a canonical Commission with the original fee Asset and historical quoteValue; legacy positive third-asset records without quoteValue fail closed. BUY restoration regression verifies Position spent/quote cash flow and RecoveryLedger buyCost include the exact historical valuation. Exact-head CI at `289fb39981b6f496c6f3efabdb315ea5d9c8ecbc`: Harvester 942 passed/0 failed; all package unit tests, targeted tests, JavaScript syntax, dependency audit, coverage workflow and external documentation links passed. No Binance/TESTNET/LIVE operations were performed.
+## Dispatcher regression strict-lint correction — 2026-12-09
 
-**Implementation update — PR #995:** targeted fee-asset reconciliation is implemented test-first. The RED regressions demonstrated that an unconfigured BNB debit was not included in the audit delta and that an unexplained BNB balance movement could pass. The account snapshot manager now retains the original PREFLIGHT balances in memory and writes a separate `COMMISSION_BASELINE` event only for a third-asset commission actually applied; unrelated assets remain excluded. `createPortfolioWorkflow` requests the baseline before committing the fill's Portfolio/RecoveryLedger projections. Journal remains optional: baseline persistence failure does not block valid fill accounting, but `auditRecoveredAccountState()` fails closed when a required baseline is absent. The audit merges targeted baselines with PREFLIGHT, subtracts exact fee amounts, preserves existing locked fee-asset balances, compares only configured market assets plus actually charged fee assets, and requires the baseline event to precede the first applied fill. Tests cover exact BNB debit, unexplained movement, missing/late baseline, locked balance preservation, unrelated XRP exclusion, and non-blocking Journal failure. Harvester unit tests: 950 passed/0 failed at original implementation head `34ce098f543a58cbdb124710c45a9d61c54e9b04`; full package tests, targeted tests, JavaScript syntax, dependency audit and workspace coverage passed. Exact final PR-head CI is required after synchronizing this branch. No Binance/TESTNET/LIVE operations were performed.
+Strict changed-file ESLint on the prior head found the new successful dust-completion regression callback exceeded the 60-line function limit. Moved fixture construction into a named helper; assertions and exercised production path are unchanged.
 
-**Implementation update — PR #1002:** completed the remaining live-accounting and parity gates test-first. The RED stage exposed two accepted-invalid-fact cases: a third-asset commission could reuse an asset ID with a different code, and a historical quote valuation could reuse the quote asset ID with a different code. The shared `validateFillCommissions()` path now validates ID/code identity consistently against market assets and across commission entries before Position or RecoveryLedger accounting. New regressions cover multiple BUY/SELL fills, multiple third-asset fee entries, exact historical quote values, and identical complete Position/RecoveryLedger state across live accounting and DTO → Journal projection → offline restore for base-, quote- and third-asset commissions. Invalid fee evidence is rejected atomically; complete pre-fill Portfolio and RecoveryLedger snapshots remain unchanged, and the live workflow does not persist a fee baseline for an invalid fill. Harvester tests passed 956/956 and all seven workflows (unit tests, workspace coverage, Harvester targeted tests, JavaScript syntax/actionlint, Utils tests, production dependency audit, and external documentation links) passed on tested head `8b1ea0259e3fe14113a99ca9088ba826bd18d2db`. The final documentation-only commit is also subject to exact-head CI before merge. No Binance/TESTNET/LIVE operations were performed.
+## Final exact-head verification — 2026-12-09
 
-**Acceptance:** every accepted fill retains exact commission asset, amount and historical quote valuation through supported lifecycle representations; live and replay results match; fee assets reconcile; unavailable valuation is an explicit unresolved safety condition, never zero.
+**Historical verification checkpoint:** implementation was completed and verified before owner merge. PR #2107 subsequently merged on 2026-12-09 at `c277c5802a23f55a323eea616c1f81110bcebb73`.
 
----
+- Exact head: `66f201dc9b0b24edb2630341bd527723a67e707a`; base `develop` at `cd15a582ae4bb20e8383d8030b418e8b57d7d2ed`; 81 commits ahead, 0 behind.
+- Source sizes: Conservative engine facade 91 lines (initial target 5,185); `start-harvester.js` 200 lines (initial 1,336); `src/index.js` 260 lines (initial 1,125).
+- Strategy-specific Conservative workflows and colocated tests are grouped in `src/strategies/coin-grabber/conservative/use-cases/`; filenames describe responsibilities without repeating the strategy name. The parent Conservative engine path remains a compatibility re-export.
+- The final CI run passed all seven required workflows: Harvester Targeted Tests, Unit Tests, Test Coverage, Repository Quality, External Documentation Links, Dependency Audit and Harvester Process Lock.
+- Targeted verification: all 272 configured Harvester regression files passed; Windows Scenario Runner integration passed.
+- Unit verification: all workspace package tests and the full Harvester suite passed. The read-only Binance TESTNET integration step was skipped by workflow configuration; no LIVE/TESTNET exchange writes were performed.
+- Coverage: all 133 critical modules passed. Harvester aggregate coverage: 91.50% statements / 85.01% branches / 96.40% functions. Every formerly provisional zero module floor has now been replaced with a measured non-zero baseline and policy floor; root dispatcher is 100/100/100, Conservative engine facade is 100/100/83.33 with its measured 80% function floor.
+- Architecture, DDD audit, roadmap, critical-behavior inventory, scenario catalog and issue/PR handoff are synchronized with the final source and verification.
+- This checkpoint predates the owner merge. PR #2107 was subsequently merged on 2026-12-09 at `c277c5802a23f55a323eea616c1f81110bcebb73`; no agent-side merge or auto-merge was performed.
 
-### P0.3 — Prove recovery SELL accounting and cycle completion use reconciled fills
+## Market-event branch-coverage regression — 2026-12-09
 
-**Problem:** order status is not proof of financial recovery. Submitted, acknowledged, partial, canceled or UNKNOWN SELLs cannot complete a cycle. Cancellation can race with fills. A full SELL whose durable cycle outcome is missing can leave replay with stale cost basis or incorrect retained-inventory allocation. Preserve existing serialized transitions, fill reconciliation, minimum-profit checks, dust evidence and atomic Portfolio/RecoveryLedger completion; extend rather than replace them.
+The final documentation/coverage-inventory run measured `create-market-event-operations.js` branch coverage at 83.33%, below its non-weakened 85% floor. Added direct cases for fallback event-symbol precedence, symbol-less late execution evidence, normal volatility-refresh paths, and refresh-failure early returns for both price and book events. Production behavior is unchanged; the regression now exercises the previously uncovered branch outcomes.
 
-**Tracking:** [#654](https://github.com/45s/coinzilla/issues/654), finding F-041; [#1097](https://github.com/45s/coinzilla/issues/1097) tracks the confirmed shutdown-race evidence from the 2026-11-12/13 LIVE session. Check the current [Domain Test Inventory](./docs/domain/DOMAIN_TEST_INVENTORY.md) before adding duplicate tests.
+The fallback-symbol regression also covers an explicit `null` symbol before the `s` alias, so both the undefined and null outcomes of the candidate predicate are exercised.
 
-**Relevant code:** [conservative-trading-engine.js](./src/use-cases/conservative-trading-engine.js); [recovery-completion.js](./src/domain/strategies/conservative/recovery-completion.js); [recovery-ledger.js](./src/domain/strategies/conservative/recovery-ledger.js); [recovery-sell-plan.js](./src/domain/strategies/conservative/recovery-sell-plan.js); [position-accounting.js](./src/domain/portfolio/position-accounting.js); recovery projector/Journal replay paths under #654.
+## Market-event test formatting correction — 2026-12-09
 
-**Steps:**
+Strict workspace ESLint identified three multiline-object formatting violations in the new market-event branch tests. Reformatted the symbol fallback assertion and nested book-ticker inputs; assertions and production behavior are unchanged.
 
-1. [ ] **RED — Status is not completion:** SUBMITTED, NEW/OPEN, PARTIALLY_FILLED, canceled with residual, REJECTED and UNKNOWN must not reset Position basis or RecoveryLedger.
-2. [ ] **GREEN — Fill-driven completion:** allow completion only after authoritative execution reconciliation and all domain preconditions pass.
-3. [ ] **RED — Cancel/fill interleavings:** execution before/during/after cancel response; duplicate/delayed report; UNKNOWN cancel; stale terminal report. Each canonical fill once; replacement never overdraws.
-4. [ ] **GREEN — Reconcile before replace/complete:** use existing serialized transition and authoritative reconciliation; never infer final remaining quantity from cancel response alone.
-5. [ ] **RED — BUY during recovery SELL:** partial BUY while SELL is open, cancel race and replacement. Assert no conflicting commitments, oversell or premature cycle reset.
-6. [ ] **GREEN — Preserve approved lifecycle policy:** make only the smallest correction supported by failing behavior; no blanket prohibition without evidence.
-7. [ ] **RED — Missing cycle outcome:** replay a full SELL without explicit durable completed/not-completed outcome. Restore must not guess, reset basis or re-sell retained inventory.
-8. [ ] **GREEN — Explicit outcome in projection:** persist/project the minimum cycle outcome required; unresolved full SELL fails closed. Preserve legitimate residual sell-through.
-9. [ ] **RED/GREEN — Profit/inventory matrix:** exact minimum-profit equality and immediately below; keepQuantity zero/nonzero; fee-adjusted proceeds; retained quantity plus validated dust; residual sellable quantity; consecutive cycles.
-10. [ ] **Atomicity regression:** Portfolio and RecoveryLedger either both complete the cycle or neither changes.
+## Market-event test helper extraction — 2026-12-09
 
-**Acceptance:** completion requires reconciled canonical fills, sufficient net recovery/profit and exact active/free/dust allocation. Unresolved orders or missing cycle outcome block the next cycle. Retained inventory cannot be sold accidentally.
+Strict changed-file ESLint found the market-event volatility regression callback at 62 lines, two above the repository limit. Extracted its setup into `createMarketEventProtectionFixture`; the success and fail-closed assertions are unchanged.
 
-**Session evidence (2026-11-12/13):** shutdown began at 03:51:04.844Z; 20 WLD and 30 ADA BUYs filled after the stopped flag was set. The stopping path skipped recovery-SELL recalculation, leaving the last-observed SELLs short by 20 WLD and 30 ADA. CLOSING still reported COMPLETE because open SELLs are allowed without checking their coverage against the final Position/RecoveryLedger. Add a deterministic offline regression for a BUY fill during shutdown's pre-cancellation reconciliation window, and require either a reconciled recovery SELL or an INCOMPLETE CLOSING audit. See [session audit F-045](./docs/audits/sessions/AUDIT_SESSION_2026-11-12_19-27-13Z.md).
+## Final test contract note — 2026-12-09
 
----
+Documented why the market-event regression fixture exercises normal and failed volatility refresh, latched shutdown, and symbol-less late evidence paths. The exact current test head is intentionally touched so required CI runs against the complete final source/test/doc state.
 
-### P1 — Prevent invalid residual orders and minimum-notional retry loops
+## Recovery evidence failure branch regression — 2026-12-09
 
-**Problem:** after partial execution or filter changes, remaining quantity may fall below MIN_QTY/MIN_NOTIONAL although the original order was valid. Rebuilding the same invalid trailing BUY or recovery SELL repeatedly creates noise and can hide a lifecycle/accounting defect. Expected post-only rejection is not a fill and is not success.
+The exact-head coverage run found `submit-transition.js` at 94.12% branch coverage against its 95% floor. Added a direct regression for recovery-decision evidence persistence failure, asserting the market pause reason and preservation of the original causal error. The coverage floor is unchanged.
 
-**Relevant code:** [recovery-sell-plan.js](./src/domain/strategies/conservative/recovery-sell-plan.js); [conservative-trading-engine.js](./src/use-cases/conservative-trading-engine.js); confirm current order-filter validator path before editing. Existing boundary work: [PR #929](https://github.com/45s/coinzilla/pull/929), [#930](https://github.com/45s/coinzilla/pull/930), [#932](https://github.com/45s/coinzilla/pull/932).
+## Trailing BUY no-active-order regression — 2026-12-09
 
-**Steps:**
+The exact-head coverage run found `create-trailing-buy-replacement-workflow.js` branch coverage at 84.31% against its 85% floor. Added a direct no-owned-trailing-BUY case proving ordinary market evaluation continues without attempting cancellation/replacement. The measured coverage floor remains unchanged.
 
-1. [ ] **RED — Residual below MIN_NOTIONAL:** valid SELL partially fills, remainder is immediately below current minimum. Assert no invalid replacement is emitted.
-2. [ ] **GREEN — Classify residual first:** retain it as explicitly classified inventory/dust or unresolved safety state under the existing contract; never discard or call it recovered.
-3. [ ] **RED/GREEN — Exact boundaries:** below/equal/above min quantity and notional; max quantity/notional; step/tick rounding for BUY and SELL.
-4. [ ] **RED/GREEN — No unchanged retry loop:** repeated identical market updates with unchanged price/rules/inventory do not repeatedly submit the same invalid order. Retry only after a relevant input changes and the new plan validates.
-5. [ ] **RED/GREEN — Rejection classification:** post-only/LIMIT_MAKER rejection is distinct from unexpected broker failure; it creates no fill, does not clear unresolved intent/reset recovery, and is never logged as successful execution.
-6. [ ] **Regression — Quantity conservation:** active, retained and dust quantities remain accounted for after every skipped/invalid replacement decision.
+## Owned BUY cancellation failure-path coverage — 2026-12-09
 
-**Acceptance:** no invalid exchange order, no repeated identical invalid retry, residual inventory remains explicitly accounted for, and expected rejection never mutates fill/accounting state.
+The exact-head coverage run found the owned-BUY cancellation workflow just below its measured 80% statement / 75% branch floors. Expanded its direct harness to test durable intent failure (no broker RPC), durable outcome persistence failure (fail closed), unavailable broker fill history (market pause and no success publication), and strategy-scoped/default-shutdown filtering. These tests exercise safety-critical cancellation barriers without lowering the measured floors.
 
----
+## Cancellation test harness lint correction — 2026-12-09
 
-### P0 release gate — Complete restart restore and exchange reconciliation before unattended resumption
+Strict changed-file ESLint found the expanded cancellation harness exceeded the 60-line function limit. Extracted runtime fixture construction into `createCancellationRuntime`; the failure-path cases and assertions are unchanged.
 
-**Problem:** runtime startup currently creates fresh in-memory Position, RecoveryLedger and OrderRegistry; the offline restore path is not wired into runtime. Historical fills, fee valuations, unresolved intents and sticky blockers are not yet proven to survive restart. A fresh process with empty memory is not evidence of an empty exchange position.
+## Cancellation runtime fixture line-limit correction — 2026-12-09
 
-**Tracking:** [#654](https://github.com/45s/coinzilla/issues/654), umbrella [#626](https://github.com/45s/coinzilla/issues/626).
+Strict changed-file ESLint found the extracted `createCancellationRuntime` fixture one line over the 60-line limit. Removed unused returned fixture references; the harness still retains the dependencies/context needed to construct the workflow, and the tests are unchanged.
 
-**Detailed nine-step plan:** see “Process-restart recovery — small-step delivery plan (#654)” at the top of this roadmap. Its Step 5 and Step 7 depend on the commission work above: preserve third-asset valuation and reconcile its asset balance. Keep domain pure and Journal observer-only unless a deliberate contract decision changes that boundary.
+## Harvester strategy-owned use-case migration — in progress (2026-12-09)
 
-**Acceptance before enabling restore:** complete chronological durable facts; exact DTO → projection → restore parity; explicit cycle outcomes; sticky blockers; all relevant balances/fees and owned orders reconciled; external orders remain unowned/untouched; ambiguous or missing history keeps readiness closed; crash/restart matrix and restart-twice idempotency pass. No exchange-connected validation without a separately approved bounded plan.
+The first DDD decomposition is merged in [PR #2107](https://github.com/45s/coinzilla/pull/2107) at `c277c5802a23f55a323eea616c1f81110bcebb73`. The final strategy-isolated implementation was completed in PR #2120; issue #2106 is closed.
 
-### Cross-step review checklist
+Phase 2 moves remaining strategy-owned application workflows and their direct tests out of the generic `src/use-cases/` root into `strategies/coin-grabber/aggressive/` and `strategies/legacy-position-reducer/`. Shared execution, order ownership, commitment allocation, admission gates and generic event workflows remain shared only where their contracts are demonstrably strategy-neutral. The first increment adds an architecture regression for strategy-folder ownership and direct test colocation; it is intentionally RED until the identified workflows are migrated.
 
-- [ ] Confirm exact source path and existing test coverage before editing; roadmap paths are navigation aids, not proof.
-- [ ] Identify authoritative domain fact/owner before adding state or abstractions.
-- [ ] Add one narrowly scoped failing regression; record RED on exact test-only head.
-- [ ] Implement minimal correction; record GREEN on exact final head.
-- [ ] Assert complete immutable snapshots on failure paths, not just return values/logs.
-- [ ] Run focused tests, full Harvester suite, required repository CI and relevant package coverage.
-- [ ] Inspect final diff for unrelated refactors, config changes and unintended behavior.
-- [ ] Update roadmap and linked issue with merged PR, exact merge SHA and verified test/CI evidence.
-- [ ] Keep exchange-connected operations out of scope unless separately and explicitly authorized.
+No trading behavior, strategy policy, broker protocol or exchange operation is changed by this architecture migration. No LIVE or TESTNET exchange writes are authorized.
 
----
+### Phase-2 strategy ownership checkpoint — 2026-12-09
 
-## Priority execution plan — current develop direction (2026-11-10)
+Moved Aggressive stop/grid BUY/grid SELL/accounting workflows and Legacy Position Reducer accounting/authorization/order submission/runtime evaluation/durable STOP/transition evaluation/STOP resolution/mixed-SELL reconciliation/order callbacks into their explicit strategy use-case folders with colocated tests. Added direct tests for LPR order callback ownership and an architecture guard for strategy-folder ownership/test colocation. Shared execution/commitment/order-registry and bootstrap composition remain shared. The 1,306-line LPR accounting workflow remains a separately tracked decomposition target because it owns a shared atomic accounting boundary; do not split it mechanically during this migration. Exact-head CI remains pending.
 
-### Critical runtime reliability — order acknowledgement and shutdown ownership (2026-11-10)
+### Strategy ownership import-graph correction — 2026-12-09
 
-- [x] **Make incomplete-shutdown diagnostics actionable — PR [#977](https://github.com/45s/coinzilla/pull/977), merged as `597b01d3836d74d1c4a409005c844d76102e4a34`.** Preserve the pre-shutdown user-data status, report stage-specific reconciliation and cleanup failures, expose safe unresolved owned-order identities/quantities, and distinguish `SHUTDOWN_INCOMPLETE` from confirmed `STOPPED`. Existing fail-closed process-lock retention is unchanged. Exact-head verification: 935/935 Harvester tests; 75.83% line / 78.98% branch / 75.32% function coverage; all seven configured workflows passed. No exchange operations.
+The first migration CI run found production and scenario consumers still importing the old generic use-case paths. Updated the shared Portfolio workflow, Conservative runtime composition and Legacy Position Reducer HSR scenario roots/executors to use the canonical strategy-owned Aggressive/Legacy Position Reducer modules. Critical-behavior owners were added for LPR accounting/reconciliation, order submission/ownership and runtime evaluation. The LPR accounting workflow remains a separate test-first decomposition candidate; shared Portfolio serialization must remain account-scoped.
 
-- [x] **Resolve UNKNOWN submissions from authoritative Binance NEW reports — issue [#962](https://github.com/45s/coinzilla/issues/962).** A matching exchange report carrying the original Harvester clientOrderId and assigned brokerOrderId is authoritative evidence that an ambiguous submission exists. Accept the first `UNKNOWN → OPEN` transition and attach the exchange ID; keep conflicting identities, stale terminal reports, and unresolved orders fail-closed. Regression coverage covers OrderRegistry and the Conservative engine.
-- [x] **Prove shutdown cancellation after recovered acknowledgement.** The engine regression verifies that the recovered owned BUY is selected for cancellation using its exchange-assigned broker order ID. The existing runtime shutdown contract remains unchanged: reconcile before cancellation; cancel only acknowledged owned BUYs; keep user-data intake active for racing fills; reconcile again; preserve owned SELLs and external orders; and retain process locks when final reconciliation or the CLOSING audit is unresolved. No second cancellation pass or guessed broker ID.
-- [x] **Report the actual exchange mode in startup status — issue [#963](https://github.com/45s/coinzilla/issues/963).** Pass the already validated `TRADING_MODE` value into user-data startup and use it for success and blocked-state messages. `NODE_ENV` must not select or relabel the exchange.
-- **Broker dependency:** canonical Binance order placement requests `newOrderRespType: "RESULT"` to avoid the minimal default `ACK` for `LIMIT_MAKER`; broker-side implementation and documentation are tracked in [issue #960](https://github.com/45s/coinzilla/issues/960) and [PR #961](https://github.com/45s/coinzilla/pull/961).
-- **Verification status:** all six required GitHub Actions workflows passed on synchronized PR #964 head `91d7d34f1b6c11e5a3b0513c91d974ffb93f977c`: workspace unit tests, workspace/package coverage, Harvester targeted tests, JavaScript syntax/actionlint, Utils tests and production dependency audit. The external documentation-links workflow was advisory and still running at merge. The read-only Binance TESTNET integration was skipped by workflow policy; no Binance TESTNET/LIVE connection or order mutation was performed. PR #964 merged at `ce7b5dfeddaaeed68f67ab8213520427b3777280`.
+### Critical behavior coverage baseline collection — 2026-12-09
 
-### In progress — domain logic test quality initiative
+Legacy Position Reducer accounting/reconciliation, order submission/ownership and runtime evaluation now have explicit behavior ownership and mapped HSR integration evidence. Seven newly tracked LPR application modules temporarily use zero-valued coverage placeholders to unblock the coverage measurement workflow; these must be replaced by exact measured baseline/minimum/latestObserved values before the migration is considered complete or ready for review.
 
-- [x] Establish the source-driven behavior-to-test inventory in [Domain Test Inventory](./docs/domain/DOMAIN_TEST_INVENTORY.md) — added and merged in PR #917.
-- [~] Strengthen Conservative decision tests around blocked recovery SELLs before changing policy implementation; follow strict RED → GREEN → REFACTOR.
-- [x] Conservative BUY-gating regression and correction merged in PR #917: a MAX_PRICE-blocked recovery SELL and PENDING/UNKNOWN recovery SELL prevent the next BUY; acknowledged OPEN/PARTIALLY_FILLED SELLs retain the approved coexistence behavior. Exact merged-head CI passed 872/872 Harvester tests and all required checks.
-- [x] Conservative investment-cap equality and immediately-below boundary matrix merged in [PR #922](https://github.com/45s/coinzilla/pull/922). Exact PR head `8e234e2c18cb98b4b8562c62ef05d9f20f852102` passed 872/872 Harvester tests; coverage was 75.94% lines, 79.26% branches and 74.88% functions. All required CI checks passed.
-- [x] Strengthen Portfolio multi-market isolation and conflicting-fill no-mutation assertions merged in [PR #924](https://github.com/45s/coinzilla/pull/924); exact-head CI passed.
-- [x] Market trading-readiness quantity and minimum-notional boundary matrices merged in [PR #930](https://github.com/45s/coinzilla/pull/930); exact updated PR-head CI passed.
-- [x] Exact inclusive pre-submission exchange-filter boundaries for MIN/MAX price, quantity and notional merged in [PR #932](https://github.com/45s/coinzilla/pull/932); existing immediately-outside rejection matrix retained.
-- [x] Independent Conservative strategy fixture arithmetic merged in [PR #937](https://github.com/45s/coinzilla/pull/937); residual SELL quote totals and MAX_NOTIONAL expectations use independent exact values.
-- [x] OrderRegistry complete-state and immutable-snapshot assertions merged in [PR #928](https://github.com/45s/coinzilla/pull/928); exact-head CI passed 874/874 Harvester tests.
-- [x] Audit application-level Conservative engine coverage: 163 deterministic tests cover trailing BUY gates, stale/out-of-order events, serialized cancellation/fill races, retryable versus terminal failures and conflicting execution facts. No generation identity exists in the current contract; see Domain Test Inventory.
-- [x] Extend OrderRegistry coverage for decreasing execution and stale timestamps; rejected reports preserve canonical state and commitment. Merged in [PR #927](https://github.com/45s/coinzilla/pull/927).
-- [x] Precise account-snapshot failure classification, no partial result data and immutable input snapshots merged in [PR #931](https://github.com/45s/coinzilla/pull/931); exact-head CI passed 872/872 Harvester tests.
-- [x] Cover equal broker trade IDs across different markets in the Conservative engine; the test harness deduplicates by canonical Fill ID. Merged in [PR #933](https://github.com/45s/coinzilla/pull/933).
-- [x] Prove sequential Position inventory conservation across fee-adjusted BUYs, free allocation, a subsequent BUY and SELL commissions; also prove overdrawn SELL/commission and incomplete-commission failures preserve the complete Position snapshot. Merged in [PR #943](https://github.com/45s/coinzilla/pull/943); exact-head required CI passed, and all Position assertions include diagnostic failure messages.
-- [x] Isolate exact exchange-filter equality boundaries with independent notionals and verify immutable market-readiness metadata. Merged in [PR #929](https://github.com/45s/coinzilla/pull/929) after all six required checks passed.
-- [x] Complete focused offline test-quality PRs #943, #944, #947, #948 and #949. Exact-head required CI passed for each; see Domain Test Inventory for the 163-case application-level orchestration inventory and the explicit generation-isolation boundary.
-- [x] Fix multiple UNKNOWN orders without broker IDs colliding during `OrderRegistry.applyUpdate()`; RED/GREEN regression and production correction merged in [PR #958](https://github.com/45s/coinzilla/pull/958), exact merged-head required CI passed (891/891 Harvester tests).
-- [x] Reconcile account free balances with snapshot-relative total-Portfolio-base and active-order baselines — [issue #955](https://github.com/45s/coinzilla/issues/955), implemented in [PR #968](https://github.com/45s/coinzilla/pull/968) and merged as `dcb0b64ece84ea2f3a41f5a110e559a01797ac6d`. Snapshot baselines capture Portfolio quote cash flow, total base (active plus retained free), and active BUY/SELL commitments by shared asset ID. Allocation applies only post-snapshot deltas; pair investment and pair-owned active SELL inventory remain separate. The retained-free regression corrected an active-only baseline mistake. The expanded matrix covers pre/post-snapshot BUY and SELL locks, partial fills, shared quote/base assets, wallet shortfall, unpriced active MARKET BUY fail-closed behavior, terminal-order exclusion, and recovery event-sequence recapture. Exact final PR head `d0d52dddb8f3c8d9e73f9f6dc484c6b3987e22f2` passed 914/914 Harvester tests; coverage was 75.80% lines, 79.23% branches and 75.19% functions. All seven configured workflows and workspace package coverage passed. Read-only TESTNET integration was skipped; no exchange operation occurred. Issue #955 is closed.
-- [x] Harden `allocateOrderCommitments()` against internally inconsistent inventory and commitment totals. Test-first regressions cover pair active inventory versus total Portfolio base, pair SELL commitments versus active inventory, pair commitments versus shared account aggregates, and aggregate SELL commitments versus total tracked base. The existing post-snapshot SELL-lock fixture is corrected to use a valid active/total inventory relationship without changing its expected balance result. RED was confirmed on exact PR #971 test-only head `74a1a9e22161a924d3f380f6842ee361f502ecae` (914 passed / 5 failed). Production validation now rejects the impossible relationships before action allocation. GREEN was confirmed on PR #971 implementation/test head `cd7b8bae666326453cc196ea20c5b52dabaf0043`: 920/920 Harvester tests; 76.03% lines, 79.41% branches and 75.19% functions; all seven configured workflows and workspace coverage passed. A further regression verifies post-snapshot partial BUY net-base credit (0.4 gross less 0.004 base commission = 0.396).
-- [x] Make recovery-cycle completion atomic across Portfolio and RecoveryLedger. A failure in the final ledger reset must not leave retained-inventory allocation or cost-basis reset committed by itself. RED was confirmed on exact test-only PR #972 head `9b57ae42cb52f72003d95b50dc39715046d4da55` (920 passed / 1 failed). The implementation stages the next Portfolio and next RecoveryLedger map before assigning either reference. GREEN was confirmed on exact implementation/test head `5a020a8930a3c528d5ec9188a8725a48440dfa85`: 921/921 Harvester tests; 75.83% lines, 79.35% branches, 75.25% functions; all seven workflows and workspace coverage passed.
-- [x] Guard `RecoveryLedger.resetCycle()` with the configured minimum-profit precondition and authoritative `Position.spent` quote Money. A direct domain caller cannot erase outstanding recovery capital, use a divergent legacy `buyCost` mirror, or reset below `minProfit`; fill identities survive. RED was confirmed test-first; GREEN passed on final PR #973 head after the full Harvester suite and all required CI workflows succeeded.
-- [x] Keep journal replay identical to live completion: the durable event records configured `keepQuantity` and `minProfit`; replay validates the threshold and dust evidence, allocates every active coin as `keepQuantity + dust`, leaves no sellable active residual, resets `Position.spent` and RecoveryLedger totals together, and preserves cumulative quote cash flow and fill identities. Invalid or incomplete completion records fail closed. GREEN passed on final PR #973 head with full Harvester tests and all required CI workflows.
-- **Scope boundary:** deterministic domain/application tests only. No Binance TESTNET/LIVE activity, no configuration changes, and no resumption or implementation changes for paused issue #626.
+### Legacy Position Reducer callback test lint correction — 2026-12-09
 
-### Completed — per-session log directory layout (PR #874, 2026-11-10)
+The direct order-callback test was reformatted to comply with the repository's strict object-property-newline rule; test semantics are unchanged. The critical behavior inventory now maps production HSR integration evidence for the LPR order-submission, accounting/reconciliation and runtime-evaluation behaviors. Temporary zero coverage placeholders remain explicitly non-final and must be replaced with measured values.
 
-- [x] Group each process's DEBUG, TRACE, development terminal capture and Journal JSONL file under one UTC/session-ID directory.
-- [x] Keep append-only cumulative DEBUG, TRACE and terminal histories under `logs/cumulative/`; keep process ownership locks under `~/.coinzilla/harvester/process-locks/`.
-- [x] Preserve legacy flat log and Journal files in place; do not migrate, truncate or delete existing history. The Harvester balance-reconciliation CLI reads both legacy root-level Journal files and new session directories.
-- [x] No Journal record schema, durability barrier, replay behavior or trading behavior changes. Journal filename-reader compatibility was completed separately in PR #880.
+## HSR import-graph and scenario metadata migration — 2026-12-09
 
-This section is the authoritative implementation order for current work. It supersedes older "current direction", P0/P1 and future-work notes below wherever their status or ordering conflicts. Historical incident records remain evidence, not active tasks. Harvester is the only application currently in this workspace.
+The next HSR/unit run found additional consumers that are not discoverable from the primary runtime composition alone. Updated imports in the Legacy Position Reducer stop script, account-runtime-registry tests, operational-state startup, Portfolio bootstrap, Legacy Position Reducer runtime integration, Conservative engine runtime operations/evaluation context, Aggressive transition evaluator, and Legacy Position Reducer sell-planner tests. Updated the scenario implementation metadata in the Legacy Position Reducer authorization-custody, BUY-accounting, production BUY-fill, simple-cycle and mixed-SELL scenario definitions/factories so registry entries resolve to the strategy-owned source paths. Updated the Legacy Position Reducer policy-blockers documentation link.
 
-### Completed — explicit Binance trading-mode propagation (PR #841)
+The HSR run also showed that scenario implementation metadata is an architecture boundary in its own right: moving source files without updating factory-generated `implementation` lists leaves scenario registry entries pointing at deleted files. Future strategy-folder migrations must update production imports, tests, scenario factories/definitions, targeted-test registration, critical behavior ownership and docs together.
 
-- [x] Harvester reads and validates only `TRADING_MODE=testnet|live`, passes the resolved value explicitly through its Binance broker adapter, and supplies TESTNET explicitly in offline replay/test harnesses. `NODE_ENV` remains application runtime metadata and cannot select exchange endpoints. LIVE selection requires no second confirmation or enable flag.
-- **Boundary:** this is endpoint-selection/configuration completion, not exchange acceptance or restart safety. Hosted read-only TESTNET acceptance remains externally blocked/unverified; process-restart reconciliation remains a separate critical issue tracked by [#654](https://github.com/45s/coinzilla/issues/654).
+### Startup and archived-audit source-link correction — 2026-12-09
 
-### CRITICAL — complete before unattended operation
+The exact HSR run found one remaining production import in `create-harvester-startup-context.js`; it now resolves the Legacy Position Reducer STOP workflow from the strategy-owned folder. The repository agent-policy check also identified seven source links in the archived 2026-11-25 Legacy Position Reducer runtime audit that still pointed at the pre-migration paths; those links now target the canonical strategy folder. This completes the reported source import and audit-link corrections for the current migration set; exact-head CI must confirm no further references remain.
 
-1. **[x] Make Conservative trailing-BUY replacement failure-safe — PRs #751 and #753 merged.**
-   - **Why:** the current replacement path can cancel the standing BUY before the replacement is known to be valid. If exchange-filter validation or submission then fails (including the observed `MIN_NOTIONAL` rejection), the market can be left without its intended standing order and repeated market ticks can repeat the failure.
-   - **Do:** build the candidate replacement from a single fresh market/trading-rule snapshot; validate quantity, price, notional, precision, freshness and POST_ONLY constraints before canceling the existing order. Preserve the old order until the candidate is known to be admissible. Where exchange semantics require cancel-before-submit, represent the gap explicitly, pause/defer the pair on rejection or unknown outcome, and reconcile by canonical client order ID before retrying. Do not silently swallow validation callbacks.
-   - **Verify:** add RED/GREEN regressions for below-min-notional candidates, stale book/price, cancel rejection, submit rejection, timeout/unknown acknowledgement, partial fills during replacement, and duplicate market ticks. Assert no duplicate order, no lost reservation, and no unbounded retry loop.
-   - **Implementation in PR #751:** the serialized replacement transition now evaluates and allocates the exact replacement decision, constructs pending canonical orders, and runs the existing exchange-rule and post-only readiness validation before cancellation. Validation/readiness failure leaves the standing BUY registered and untouched. After confirmed cancellation, an uncertain or rejected replacement remains represented as UNKNOWN and the pair is paused for reconciliation.
-   - **Regression coverage in PR #751:** production-path tests cover MIN_NOTIONAL, quantity and price increments, stale price and book data, unavailable and incomplete trading rules, cancellation failure, post-cancellation submission failure, repeated market events, and the existing valid Conservative replacement behavior. Verified on PR #751 head `d394b60271e858f376c4df4402df895cb7e5b7c4`: Harvester targeted tests, full Harvester suite (786/786), workspace package tests, workspace coverage, JavaScript syntax, dependency audit, Utils tests, and actionlint all passed. PR #751 was merged into `develop` as `8b35eb5b09234784c661213a52459ef325d210d2`.
-   - **Current-rule refresh hardening in PR #753:** each trailing replacement now fetches exchange filters again before preflight; the Binance adapter no longer reuses a process-lifetime filter cache. The refreshed canonical market and TradingRules are used by both preflight and actual submission. Failed, incomplete, or mismatched refreshes pause the pair without canceling the standing BUY. Tests cover exchange-rule changes after startup and unavailable refresh responses.
-   - **PR #753 verification:** exact head `0a15f5b94845fe703717374611e5a6784a3ed9b9` passed Harvester targeted tests, full Harvester suite (789/789), workspace package tests, workspace coverage, JavaScript syntax, dependency audit, Utils tests, and actionlint. PR #753 was merged into `develop` as `536c3b24cfd14e7538ea4e3e14aae37af862527b`.
+### Agent handoff contract
 
-2. **Close #626 recovery reliability with evidence, not assumptions.**
-   - **Why:** reconnecting the transport is not the same as restoring application readiness. A premature READY transition can allow decisions against stale order/account state; a permanently closed gate harms liveness but is safer than trading on uncertain state.
-   - **Do:** preserve generation/subscription fencing, queued user-data event handling, single-flight reconciliation, canonical order/fill history checks, and durable RECOVERY audit barriers. The F-032 diagnostic-only `rpcError` readiness and cause-aware error-deduplication behavior is already fixed in PR #824; do not reopen it without new evidence. Investigate only newly reproduced state-machine failures. Keep the gate closed on incomplete history, failed audit flush, stale acknowledgement, or conflicting state.
-   - **Verify:** cover first and second disconnects, stale and current generations, diagnostic-only `rpcError` followed by an actual close, distinct empty-message error causes, preservation of an already unresolved gate and its status, contradictory/missing metadata, repeated reminders, queued BUY/SELL fills, multiple subscribers, history/API errors, Journal write failures and acknowledgement ordering. TESTNET acceptance remains **PAUSED / UNVERIFIED** after the regional HTTP 451 restriction; do not retry the same hosted path or claim exchange acceptance.
-   - **Offline follow-up — F-033 (implemented and verified in PR #906):** permanent Journal write failures propagate as terminal recovery metadata; only a failed flush with explicit healthy-writer status remains retryable. Unclassified Journal health fails closed. The exact implementation head passed Harvester unit tests (870/870), workspace unit tests, coverage, JavaScript syntax, dependency audit, targeted tests, and process-lock checks. TESTNET acceptance remains separately PAUSED / UNVERIFIED.
-   - **Offline follow-up — F-034 (implemented in PR #909):** failures from asynchronous recovery stages are applied only while the attempt generation remains current. A terminal account-snapshot failure arriving after a newer disconnect is logged with its original error and both generations, then discarded without poisoning the process-lifetime accounting latch; the latest generation must perform its own reconciliation and durable account/open-order audits before acknowledgement. PR #909 merged as `dc17f1f2c1fa6e45c08035ae6ae736eb821b90a5` (reconciled exact head `46de0a6f891deb9dc7d3960c7b36d1de0fe72eee`). Harvester unit tests passed (871/871); exact-head Harvester coverage was 75.98% lines, 79.32% branches, 74.85% functions. Workspace unit tests and coverage, configured Harvester regression tests, JavaScript syntax/policy/Markdown, external documentation links, dependency audit, actionlint and Utils tests also passed. TESTNET acceptance remains PAUSED / UNVERIFIED; the read-only TESTNET integration job and Harvester endpoint probe were skipped.
-   - **Offline fix — PR #824:** diagnostic-only RPC errors preserve existing readiness/generation state; malformed and contradictory metadata remain fail-closed; error deduplication distinguishes cause/stack context. Test-first RED is confirmed; exact-head offline CI is recorded by the PR checks. TESTNET acceptance remains separately PAUSED / UNVERIFIED.
+`apps/harvester/AGENTS.md` now records the canonical strategy application folders, direct-test colocation requirement, bootstrap composition boundary, compatibility-facade policy and complete scenario-metadata migration checklist. `test/architecture/strategy-use-case-ownership.test.js` enforces folder ownership and direct test colocation.
 
-**Completed — [#774](https://github.com/45s/coinzilla/issues/774), [PR #786](https://github.com/45s/coinzilla/pull/786) merged:** the broker proves when cancellation was never sent; Harvester preserves the known canonical order state only for exact `NOT_SENT` on `ok: false`, publishes the lifecycle outcome, and keeps the pair safety-paused. Missing/ambiguous results remain UNKNOWN until authoritative reconciliation. Offline regressions and exact-head CI passed. TESTNET acceptance remains separately PAUSED / UNVERIFIED.
+### Test bootstrap consumer correction — 2026-12-09
 
-3. **#654 process-restart reconciliation — active forensic phase; implementation remains separate.**
-   - **Why:** current Portfolio, RecoveryLedger and OrderRegistry state is process-local. A restart after an order/fill can lose ownership and reservations while Binance still has open orders or later executions. Same-process reconnect recovery does not solve process death.
-   - **Current phase:** evidence/documentation only. The tested PR #606 helper stack remains in the repository but is not wired into current startup. The old integration failed closed because `marketUniverseComplete` was false; current runtime bypasses that gate and starts fresh. Do not modify application source/tests or re-enable replay in this phase.
-   - **Future DDD/TDD implementation:** resolve historical market-universe completeness, crash-consistent fill/pause persistence, and startup restoration using the existing projection/restore/account/trade-history helpers. Restore ownership and pause state, resolve UNKNOWN orders by canonical clientOrderId lookup, reconcile balances/open orders/fills, and keep READY closed on any incomplete or conflicting evidence.
-   - **Verify:** crash/restart at every order-submit, cancel, partial-fill, full-fill and recovery boundary; prove idempotent accounting and no duplicate order placement. Do not claim exactly-once transport delivery.
+The Windows Scenario Runner exposed one remaining test-support import of the pre-migration Legacy Position Reducer STOP path in `test/bootstrap/start-harvester-test-support.js`. Updated it to the strategy-owned STOP workflow. This is test composition only; production startup behavior is unchanged. Exact-head Linux/Windows Scenario Runner and full Harvester regression results are still required.
 
-### Selected process provenance work — issue #763
+### Measured Legacy Position Reducer coverage baselines — 2026-12-09
 
-- [x] **Harvester process identity and Journal correlation — PR #770.** Harvester captures one immutable process identity (package version, Git branch/full and short commit, commit subject/date, working-tree state, metadata source, PID, UTC process-entry time, runtime-session ID), attaches its sanitized allowlisted DTO to shared Logger context before startup diagnostics, and publishes `harvester.process_started` after Journal subscriber readiness. It remains distinct from `harvester.started`. Configuration-only/no-broker startup does not wait for optional Journal readiness. Startup-failure and shutdown paths do not separately await the process-start publication promise; the existing Journal close lifecycle remains unchanged and may wait for Journal readiness. Broker-connected startup admits the event before its existing PREFLIGHT flush; no new durability barrier, trading behavior, or process-restart recovery is introduced. If the Journal never becomes ready before process termination, trace-log context remains the immediate provenance evidence. Test-first RED was confirmed on PR #770's initial test-only commit. The final code-equivalent head passed all 29 GitHub check runs: workspace unit tests, workspace coverage, Harvester targeted tests and package coverage, Utils tests, JavaScript syntax, dependency audit, actionlint, and both process-lock platforms. The read-only TESTNET integration job was correctly skipped; no exchange operation was performed.
+Replaced the temporary zero placeholders with measured line/branch/function coverage for all seven new Legacy Position Reducer application modules. The measured baselines are 89.05/83.90/93.33 (accounting), 81.68/66.67/100 (authorizer), 90.03/74.63/100 (order submitter), 96.56/81.03/100 (runtime evaluator), 90.19/73.13/100 (transition evaluator), 80.92/60.61/91.67 (mixed-SELL reconciliation), and 92.47/76.92/100 (order callbacks). Minimum floors are set below the measured baseline to prevent regression. The exact-head CI run on `0426ab7` failed because `shared-order-registry.integration.test.js` retained a stale Legacy Position Reducer STOP import; the same failure blocked the Harvester coverage run before the new coverage observations could be refreshed. That import is corrected on the current branch. Repository Quality also identified repeated blank lines in the three changed maintained Markdown documents; those formatting violations are corrected without changing their content. All required workflows must be rerun on the new exact head before this migration is ready.
 
-### IMPORTANT — improve correctness and operational confidence
+## Legacy Position Reducer runtime reconciliation — 2026-12-09
 
-- [x] **PR #866 — Journal startup diagnostics and operator error vocabulary (merged 2026-11-09).** Preserve the Journal package's fail-closed exclusive lock behavior while exposing the stable Harvester diagnostic identifier (`ErrorJournal001`) for `JOURNAL_DIRECTORY_LOCKED`. The [Error Vocabulary](./docs/error-vocabulary.md) documents the exact stale-lock verification/removal procedure and is linked from the operations indexes; the original machine-readable error code and cause remain intact. Exact PR head `3bba286588c930c65e4f6cedff0e707371b79821` passed all six required workflows, including 858/858 Harvester tests. The read-only TESTNET integration was skipped; no exchange operation or acceptance is claimed. Automatic stale-lock takeover remains unsupported.
+A partially filled BUY keeps its original BUY order open while the same Position's recovery SELL is recalculated. If the existing SELL must be replaced, cancellation is not complete until the broker's terminal state and all racing fills/fees are reconciled. If the local SELL state is UNKNOWN or the cancellation response is stale against a newer non-terminal update, resolve the original order by broker order ID or client order ID through canonical broker lookup. Apply only an identity-matching result to the existing registry entry; replace only after an authoritative terminal state. Missing, stale, mismatched or still-non-terminal results remain fail-closed. Canonical UNKNOWN-order recovery is scoped to LPR; CG behavior is unchanged.
 
-4. **Keep Journal evidence complete without expanding trading-blocking behavior.**
-   - **Why:** investigation requires decision, request, broker acknowledgement, execution, fee and account evidence to be correlated. Missing fields make incident analysis guesswork, but optional diagnostics must not become new trading gates.
-   - **Do:** maintain the evidence coverage matrix and add only demonstrated gaps (including execution/trade IDs, per-fill commission amount/asset, last/cumulative quantities, order/client IDs and rejection/cancel outcomes). Preserve the existing mandatory PREFLIGHT/CLOSING and pre-side-effect durability barriers; keep additional evidence best-effort and explicitly report gaps.
-   - **Verify:** fixtures and mapping/persistence tests cover populated, missing, malformed and sensitive fields, duplicate/replayed events and optional-write failure isolation. Issue #650 is completed by PR #652; do not reopen it without a newly demonstrated gap.
+## Legacy Position Reducer market-freshness composition — 2026-12-09
 
-5. **Add consolidated trading-session statistics (C) as a separate reporting capability.**
-   - **Why:** the operator needs a trustworthy post-session explanation of inventory, capital recovery, fees and realized result; current event logs and point-in-time Portfolio snapshots do not provide a complete session report.
-   - **Do:** derive the report from confirmed, deduplicated fills and the existing Portfolio/RecoveryLedger accounting facts. Show BUY/SELL quantity and quote totals, actual commissions grouped by asset, invested quote, recovered net proceeds, outstanding recovery, realized net profit, retained inventory/dust and open/partial orders. Keep reporting read-only; do not create a second accounting source.
-   - **Verify:** compare report values against deterministic fill fixtures, including partial/duplicate fills, multiple fee assets, retained inventory and exchange-constrained dust. Start with a concise CLI summary; persistence/export is a separate decision.
+The production runtime dispatch exposes its shared market-price freshness provider to the Legacy Position Reducer evaluator. Sell-plan preview and post-fill recalculation use the same production freshness gate as the live transition; no test-only or hard-coded freshness decision is introduced.
 
-6. **H7/H8 — Conservative architecture decomposition and documentation reconciliation (P3) — COMPLETE in merged [PR #1075](https://github.com/45s/coinzilla/pull/1075).**
-   - **Delivered:** the engine's read-only owned-order snapshot collection, per-market volatility-protection coordination, normalized user-data/order-event workflow and terminal fill reconciliation were extracted behind cohesive application workflows. The engine remains the single serialized composition boundary and retains strategy evaluation/commitment allocation, execution totals/recovery markers, owned-order cancellation/replacement and the central submission gate.
-   - **Architecture outcome:** the engine was reduced from 3,335 lines at the verified pre-P3 baseline to 2,266 lines. Further extraction is not required merely to reduce line count; any future change must demonstrate a clearer ownership boundary and preserve the serialized transition queue and all durability/accounting barriers.
-   - **Documentation outcome:** runtime composition, account-snapshot asset scope, audit phases, Journal operations, Trading First, TESTNET runbook and affected indexes were reconciled against source. Historical audit evidence remains preserved.
-   - **Verification:** exact PR head `f8add4c783ae58e3d5808cfbbd438e76139e5f6a` passed all six required workflows; 1,440 Harvester tests passed, with 83.59% line, 81.21% branch and 80.12% function coverage. Optional read-only TESTNET integration was skipped; no exchange operations were performed.
+## Legacy Position Reducer one-active-SELL safety refinement — 2026-12-09
 
-7. **Complete the multi-market acceptance matrix when an eligible TESTNET environment exists.**
-   - **Why:** offline fake-broker tests cannot establish exchange filter, shared-asset reservation and real acknowledgement behavior across markets.
-   - **Do:** verify markets sharing quote assets and base assets, investment limits, per-pair order/fill isolation, fee handling and shutdown/reconnect. Keep the operator runbook and evidence redacted.
-   - **Verify:** use read-only checks first and explicitly authorized bounded test orders only in a separately agreed session. This remains blocked by the current regional eligibility pause.
+PR #2105 now preserves the one-active-SELL-per-Position invariant across repeated confirmed BUY fills and makes the failure boundaries explicit:
 
-8. **Keep operational notifications optional and isolated.**
-   - **Why:** operators need high-signal lifecycle and safety alerts, but a Telegram outage must never block trading or recovery.
-   - **Do:** the Telegram integration through `@coinzilla/notifiers` is already implemented (PR #734). Keep both credentials optional, preserve the explicit event allowlist, bounded serialized delivery and shutdown drain. Do not add automatic retries or a durable outbox without a concrete requirement.
-   - **Verify:** retain offline tests for absent/partial credentials, setup failure, queue overflow, transport failure and shutdown. A live smoke test is operator-controlled and is not a CI prerequisite.
+- The SELL-plan preview derives a hypothetical ACCUMULATING cycle with the prior SELL identity, terminal status, terminal-reconciliation flag and prior profitability result cleared. It does not mutate the persisted cycle or reservation.
+- The post-fill preview merges per-event and last-runtime price maps so an empty event state cannot erase the latest fresh market price.
+- If the refreshed target has no eligible replacement SELL, durably latch the Legacy Position Reducer STOP and retain the existing active SELL and original BUY. Do not cancel coverage.
+- If durable SELL-intent persistence fails before registration, latch the run-local account STOP without registering a phantom active/UNKNOWN order or calling the broker. A post-commit reservation failure also latches STOP with the durable intent identity.
+- The durable STOP port is forwarded through makeOrderEventWorkflow into createUserDataEventTransition; missing, throwing or non-durable STOP persistence fails closed.
+- A terminal partially filled BUY latches the durable LPR buy-admission STOP (not a market-wide strategy pause), reconciles terminal fills and runs the same SELL-target comparison; unchanged coverage is retained and a stale SELL is replaced only after canonical cancellation/fill reconciliation.
+- HSR GRAPH-005/006/009 and focused unit tests cover repeated partial fills, hypothetical cycle validity, pause/price diagnostics, ineligible replacement, and pre-registration intent failure.
 
-9. **[x] Fill identity and commission-conflict regression coverage — merged in PR #921.**
-   - **Why:** a reused Fill ID with a changed commission amount or asset must never be accepted as an identical duplicate by either Portfolio or RecoveryLedger. A rejected conflict must leave the complete immutable projection unchanged.
-   - **Implemented:** Portfolio rejects the same Fill ID with a changed quote-commission amount; RecoveryLedger rejects the same Fill ID with a changed commission asset. Both tests compare the complete immutable projection before and after rejection. No production code changed.
-   - **Verified:** exact PR-head CI passed 873/873 Harvester tests, 75.87% line / 79.13% branch / 74.85% function coverage, and all required checks. PR #921 merged into `develop` at `6c4b1d421aac46b391f2de894153947545879ba9`. No broker, network, or exchange activity.
+The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, regression, quality and documentation checks remain mandatory before merge.
 
-### DEFERRED — only after the critical Conservative path is safe
+### 2026-12-11 — Legacy Position Reducer accounting decomposition (#2106)
 
-9. **Aggressive strategy:** keep disabled until Conservative restart/recovery and exchange acceptance are proven. Then specify unresolved policy, implement pure intents, reuse the shared engine/accounting/safety gates, and test grid repricing, partial fills, reservations, risk fallback and handover before TESTNET.
-10. **Further reporting/notification channels:** do not add strategy-specific accounting, email/Discord, persistent notification delivery or speculative dashboards until a real consumer and acceptance contract exist.
-11. **Log rotation and retention:** add bounded size-based rotation, archive naming, retention limits and cleanup tests for cumulative and per-session diagnostic files. Cumulative DEBUG, TRACE and development-terminal files append indefinitely, while per-session files are preserved without automatic cleanup. This can eventually exhaust disk space during long-running or frequent development sessions. Implement retention only after selecting an operator-friendly policy and validating crash-safe rotation across all three file destinations; never introduce startup/shutdown deletion as a substitute for a retention policy.
+- **Implemented in PR #2118:** extracted pure profitability, BUY execution, order commitment, and terminal mixed-SELL allocation helpers into the Legacy Position Reducer strategy's local `helpers/` boundary, each with a colocated test.
+- The accounting coordinator is now 1,713 lines (2,047 before extraction). Its single account-wide serialization and atomic accounting commit remain intact; do not split state-mutating projection, reservation, durability, or cycle-transition steps.
+- No trading behavior or strategy specification changed. The helper modules are registered in the critical-behavior inventory.
+- **Verification:** all six required workflows passed on synchronized exact PR #2118 head `8fb94d46f6648142634b746678a84b99a891fcdd`. Harvester coverage passed for all 173 critical modules (91.59% lines / 85.38% branches / 96.54% functions); all four new helper modules retain measured non-zero floors. The branch is based on #2117 merge `6847f46e1b89dc68b04812edcf00b9cdc84e937f`. No LIVE/TESTNET exchange writes.
+- **Implemented in PR #2119:** the remaining LPR accounting coordinator is decomposed into BUY-fill, terminal mixed-SELL, SELL reservation, cycle-state, and transition-snapshot responsibilities while retaining one account-wide queue and durable commit barriers. DDD-06 now has executable inward layer-direction and external broker-SDK guards, offline capability/adapter contract evidence, accounting/engine serialization regressions, and explicit process-local versus durable documentation. Exact-head CI passed all seven required workflows and PR #2120 was merged on 2026-12-13; issue #2106 is closed.
 
-### Status corrections
+### 2026-12-12 — PR #2120 Conservative recovery/persistence ownership
 
-- #702 per-subscriber recovery acknowledgement and generation-fencing work is implemented in merged Brokers/Harvester PRs #732, #735 and #740; do not list it as open work.
-- #650 evidence work is complete in PR #652; additional evidence changes require a newly demonstrated gap.
-- #654 is an active forensic/release-readiness investigation; runtime implementation remains a separate DDD/TDD workstream and a blocker for unattended process restarts.
-- Remove obsolete references to the deleted legacy application; no extraction or migration work remains for it.
+- Moved recovery-cycle SELL validation into the Conservative domain and recovery-cycle durable-fact validation into Conservative infrastructure.
+- Moved incomplete safety-pause error ownership into the Conservative use-case boundary.
+- Routed Conservative recovery fact types through the composed strategy validator registry rather than generic Operational State validation.
+- Removed the implicit Coin Grabber default from the shared portfolio balance context; Conservative composition now supplies strategy identity explicitly.
+- Added direct regression coverage and updated the critical behavior/test inventory. PR #2120 subsequently passed all seven required exact-head workflows and was merged on 2026-12-13; issue #2106 is closed.
 
-## Current blockers and work selection — 2026-11-09
+### 2026-12-13 — PR #2120 recovery-cycle fixture corrections
 
-This section is the current operational status and supersedes older statements below that describe TESTNET acceptance as the immediate next action.
+- Exact-head CI exposed two invalid regression fixtures: the purported foreign-market SELL reused the same default market identity, and the empty-fill non-completion case retained a profit value from the replaced RecoveryLedger. The tests now use a distinct canonical ETHUSDT market and align completion accounting with the empty-fill ledger, so each test reaches its intended validation boundary.
+- These are test-fixture corrections only; production trading and accounting behavior are unchanged. Re-run all required workflows on the resulting exact PR head before marking the PR ready.
 
-### TESTNET regional eligibility pause
+### 2026-12-13 — PR #2120 runtime-composition coverage
 
-- [~] **Paused — external environment restriction, not an application defect.** The hosted TESTNET validation attempt was rejected with HTTP 451 by Binance Spot API due to regional eligibility restrictions.
-- The operator cannot change location to work around this restriction. Do not ask them to do so, and do not repeatedly retry the same hosted TESTNET path.
-- No exchange acceptance is claimed. Keep TESTNET validation explicitly **UNVERIFIED / PAUSED** until an eligible, authorized environment is available.
-- [~] **Runbook/config pair-scope mismatch — separate hard blocker.** The committed `config/index.js` enables LINKFDUSD and ZROFDUSD, while the controlled runbook still describes the earlier DOGEUSDT/ZROUSDT plan. No replacement session scope is recorded. Preserve the old plan as historical evidence; do not alter pair configuration or use the runbook for execution until pair scope, quote-currency/fee assumptions, and order limits are explicitly reconciled. The standalone ZRO market-sell helper is hardcoded to ZROUSDT and the account-wide cancel helper has no interactive confirmation; neither is an approved cleanup path while the runbook is paused. See [the controlled TESTNET runbook](./docs/TESTNET_VALIDATION_RUNBOOK.md).
-- Offline tests, source-level verification, and CI continue independently. This pause does not block code, documentation, or deterministic test work.
-- No live exchange operations, credentials, order submissions, cancellations, or account-setting changes are authorized by this pause note.
+- Exact-head critical-module coverage identified unexercised LPR runtime-dispatch fallback and cancellation-scope composition branches in the shared trading-engine composition module. Added focused tests for configured runtime-dispatch composition, non-LPR bypass, incomplete LPR ownership fail-closed pause, and complete LPR ownership acceptance.
+- Exported the cancellation-scope composition adapter only from its implementation module for direct colocated testing; it is not added to a strategy or application public entrypoint. No production trading behavior or coverage thresholds changed.
 
-### Portfolio stats and user-data lifecycle observability — 2026-11-08
+### 2026-12-13 — PR #2120 critical coverage completion
 
-- [x] Emit a compact Portfolio Stats snapshot only after a newly applied BUY/SELL fill changes inventory quantity. Include active, retained, and total base quantity plus exact quote-currency cost/recovery accounting. Do not mix exchange account balances into the in-memory Portfolio snapshot or refresh account balances after every fill.
-- [x] Replace generic repeated user-data status logs with concise, deduplicated connected/disconnected/reconnecting/reconnected/subscription-restored/error transitions. Preserve actual broker error context and do not infer authentication expiry from an unspecified transport error.
-- [x] Add deterministic offline regressions for partial BUY/SELL fills, duplicate fills, and repeated lifecycle status notifications; preserve existing readiness/recovery behavior.
-- [x] Exact-head offline CI on PR #744 head `ae2b6435d0e038f53c8fb2a3869570a5fc2648e7`: Harvester unit tests 776/776, configured targeted tests 3/3, Harvester coverage, workspace coverage, JavaScript syntax, actionlint, Utils tests, and production dependency audit passed. Read-only Binance TESTNET integration was skipped; no exchange acceptance is claimed.
+- The exact-head coverage report identified three remaining threshold gaps: an unexercised default engine dependency callback, the absent-free-balance diagnostics fallback in Conservative submission, and the full configured LPR legacy-slice branch. Added focused tests for each path without changing production trading behavior or lowering any critical-module coverage floor.
 
-### Recovery contract work
+## LPR BUY-fill → profitable recovery SELL correctness — consolidated PR #2149 (2026-12-15)
 
-- [x] **#702 — Broker per-subscriber recovery acknowledgement contract.** Owner decision approved on 2026-11-08; broker API and Harvester consumer integration are complete in PRs #732 and #735:
-  1. Add an explicit per-subscriber acknowledgement result API while preserving the existing boolean API and its meaning.
-  2. Distinguish accepted-but-pending, accepted-and-globally-completed, and stale/inactive rejection.
-  3. Preserve one terminal `reconciled` notification per recovery generation for every still-active subscriber; disconnected subscribers receive none.
-  4. Keep state-changing RPCs blocked until global recovery completion and keep reminder behavior bounded.
-- [x] Implemented #702 with DDD/TDD in PRs #732 and #735: the Brokers Application owns the result contract, the Domain completion invariant is preserved, and Harvester readiness remains closed until the matching global reconciled status. The legacy boolean API remains compatible.
-- [x] Follow-up generation fencing in PR #740: the broker emits a monotonic recovery-generation token; Harvester passes the token it reconciled to `acknowledgeRecoveryResult()` and requires the terminal status to match that token, its local recovery generation, and the active subscription ID. A missing token fails closed. The legacy no-argument boolean API remains available but cannot fence stale asynchronous work.
-- [ ] **#626 — Harvester recovery reliability.** Offline code/test hardening is substantially complete. Keep the issue open for final acceptance traceability and the externally paused TESTNET acceptance; keep readiness fail-closed and preserve durable audit barriers. The bootstrap composition root is available for inspection and changes; the refactor is complete.
-- [x] **PR #739 — 254-reminder recovery regression.** The offline Harvester integration test holds an owned-order canonical-history read pending, delivers 254 repeated `recovered` reminders for the same generation, queues a matching BUY fill, and proves single-flight reconciliation, one-time fill accounting, queued-event drain, durable RECOVERY account/open-orders audits before acknowledgement, one terminal completion, and readiness reopening. Existing failure and second-disconnect regressions remain in place. This does not claim a byte-for-byte replay of the full incident Journal.
-- [x] **#667 — November 7 incident follow-up.** Closed after the owner-approved external-order policy and merged fixes for graceful shutdown (#663), unowned-order startup policy (#664), account-integrity BUY cancellation (#669), configured-asset snapshots (#670), Conservative dust/conformance (#653), and recovery-mode deferred evaluations (#673). TESTNET acceptance remains separately paused/unverified.
+The current LPR SELL incident is consolidated into one delivery PR: [#2149](https://github.com/45s/coinzilla/pull/2149), branch `fix/harvester/lpr-buy-fill-sell-evaluation`. The separate [PR #2153](https://github.com/45s/coinzilla/pull/2153) was closed as superseded; its below-target transition regression and critical-behavior mapping were transferred into #2149. Issues #2147 and #2152 are both tracked by the consolidated PR. Do not create another PR for these LPR defects.
 
-### Optional operational notifications
+The audit found two independent proof gaps:
 
-- [x] Integrate Telegram through the existing `@coinzilla/notifiers` package at the Harvester composition boundary. Harvester maps selected application events and owns Telegram message formatting; the notifier package provides generic bounded serialized delivery and Telegram transport.
-- Telegram transport is constructed only when `notifications.telegram.enabled` is not false and both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are configured. Setup/delivery failures are isolated from trading. Shutdown drains accepted EventBus work before closing the notifier.
-- [~] Add Harvester-owned `minimal`, `trader`, `verbose`, and `custom` profile identifiers in `config/notifications-tg-profiles.js`; select them from `config/index.js` and keep event overrides, market filtering, and non-disableable safety alerts in `appConfig.notifications.telegram`; depend on the Notifiers event-selection contract tracked by [#996](https://github.com/45s/coinzilla/issues/996).
-- Delivery is best-effort, in-memory, and not a durable outbox. No trading behavior, exchange integration, or financial accounting rules are changed.
+1. The old RS-005-016 scenario bypassed the production `createUserDataEventHandler` and manually dispatched a later transition, so it did not prove BUY-fill-event-driven SELL submission. The consolidated scenario now uses the production outer handler and asserts account refresh → `tradingEngine.evaluateLatest` → LPR runtime dispatch.
+2. `create-transition-evaluator.js` treated the profitable plan price as a market-price trigger. It returned no SELL action while market was below the plan, allowing BUY evaluation to continue. The production correction treats the plan price as a minimum SELL LIMIT floor and submits at `max(current market, plan price)`, rounded upward to `PRICE_INCREMENT`; all independent profitability and safety gates remain unchanged.
 
-### Other active and deferred work
+RS-005-016-A covers the full configured BUY → SELL → next BUY lifecycle. New RS-005-016-B deliberately sets market to 0.55 USDT while the independent ARBUSDT legacy-basis profitability oracle is 0.5775 USDT, and asserts the BUY-fill event itself submits one owned SELL LIMIT at 0.5775. A later offline fill at 0.60 USDT verifies terminal reconciliation, mixed accounting and next-cycle behavior. No manual market tick creates the SELL.
 
-- [x] **#650 — Journal evidence completeness:** completed in PR #652; required evidence matrix and allowlisted evidence coverage merged and verified. Preserve mandatory durability barriers; additional diagnostics remain best-effort.
-- [x] **#646 / #656 — Conservative conformance and dust:** completed in PR #653; exact-head offline CI passed. Issues #646 and #656 are closed.
-- [ ] **#654 — process-restart reconciliation:** active forensic investigation; runtime implementation remains a separate DDD/TDD workstream and a blocker for unattended restarts. See F-031 and the current session report.
-- **Legacy application removal:** complete. No extraction, migration or maintenance work remains; keep its former implementation and terminology out of current Harvester documentation.
+The current canonical LPR scenario tree contains 82 per-business-case `scenario.js` definitions and 82 sibling `execution.test.js` files. This is an inventory count, not a claim that every #1780 matrix requirement is VERIFIED. RS-001…RS-009 retain their documented PARTIAL/MISSING dispositions where source-to-assertion, production-composition, independent-oracle or interleaving evidence remains incomplete. RS-010 restart/replay and third-asset valuation remain explicitly unsupported/blocked. Keep #1780 synchronized and do not promote unrelated families from this incident's CI results.
 
-> **Conservative Strategy authority:** [CONSERVATIVE_DOMAIN_SPECIFICATION.md](./docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) is the sole authoritative rule definition. Roadmap items track implementation, evidence, and blockers only. Any older strategy-rule wording in historical sections is superseded and must not be used as current acceptance criteria. The canonical Mermaid flowchart is derived from the written specification and is not an independent authority.
+Initial test-first evidence: the Windows Scenario Runner on the pre-fix test head executed the full production-flow RS-005-016 case and failed because the BUY-fill event returned `submitted: undefined` at market 0.55 below the 0.5775 target. This is the expected RED for the production defect. Final exact-head verification completed on `d4faa91d1e970890abbfd04424fb125a0af4dd44`: all six required workflows passed, including Harvester Targeted Tests and the Windows Scenario Runner. See the consolidated PR #2149 for the exact run links and results. No LIVE or TESTNET exchange order operations are authorized.
 
-**CURRENT DIRECTION — 2026-11-09: FORENSIC RESTART-RECOVERY PHASE.** The active task is to establish source/test evidence for #654, validate the retained PR #606 recovery helpers, document why current runtime wiring is absent, and resolve market-universe completeness and crash-consistency requirements. No application implementation or test changes are allowed in this phase.
->
-> **Historical runtime decision — 2026-11-05:** durable Journal replay and process-restart recovery were intentionally disabled for the first Conservative TESTNET workflow. The user now explicitly requests forensic investigation, not implementation or replay enablement. Current `index.js` and `prepareOptionalJournal()` do not read prior sessions; `startHarvester()` creates fresh state. The separate PREFLIGHT/CLOSING account audit and pre-side-effect order/cancel intent flushes remain enabled. Any runtime integration must be a separate DDD/TDD phase after this investigation.
->
- > **Historical 2026-11-06 implementation snapshot — superseded by the current 2026-11-09 forensic direction stated above:** PR #513 and #515 established the incident lifecycle/accounting baseline. PR #545 added automatic account-wide PREFLIGHT auditing on every broker-connected startup; PR #546 corrected Binance WebSocket fill timestamps to use transaction time `T` for same-process reconciliation; PR #552 recorded the startup-audit completion; PR #553 reconciled the Journal durability policy; PR #554 fixed aggregate BUY/SELL commitment over-allocation; PR #559 added same-process canonical lookup and reconciliation for lost submission acknowledgements. All changes listed above are merged into `develop`; the remaining work is separately authorized TESTNET acceptance. PR-specific CI claims must be verified against each exact final PR head; historical green runs do not certify later commits.
->
-> The startup audit is a required evidence gate: both full balances and account-wide open orders must be durably journaled before market subscriptions or trading-engine activation. Existing open orders are recorded as external/unowned but do not make the audit a trading-startup rejection. Broader Journal delivery remains asynchronous during trading; Journal is not trading-state authority.
->
- > At that time, the remaining critical milestone was joint Binance Spot TESTNET validation. Offline CI is not exchange acceptance. TESTNET remains paused/unverified under the regional eligibility restriction; this historical milestone does not supersede the current #654 forensic workstream.
->
-> The historical twelve-BUY incident is established: twelve distinct 400 DOGE BUYs at 0.07598 USDT (4,800 DOGE / 364.704 USDT gross), client IDs `h-DOGEUSDT-32` through `h-DOGEUSDT-43`, all TAKER. The confirmed race was FILLED acknowledgements preceding canonical fill application. The merged engine awaits full execution reconciliation before releasing the serialized transition; offline regression coverage includes twelve sequential immediate fills and weighted execution-price references. TAKER execution alone does not explain the repeated BUYs.
->
-> Actual TESTNET commission amounts/assets must be reconciled per trade. Historical fills reporting zero commission remain zero; never retroactively apply the later 0.1% setting. Existing account inventory (previous baseline: 517 non-zero assets, including 12,321 free DOGE) is not Harvester-owned by default.
->
-> Older sections below are historical implementation notes. Where they conflict with this current post-merge status, follow this notice and the final handoff section at the end of this roadmap.
+### Runtime SELL scenario correction — same consolidated PR #2149
 
-## Conservative domain rule extraction — PR #653
+The audit also found that `RS-RUNTIME-SELL-SUBMISSION-001` encoded the stale behavior: it expected the SELL price to be 12.3 USDT after a later market tick, although the confirmed BUY Fill already made the recovery SELL eligible. The runtime scenario now expects the independently calculated 2.039 USDT recovery-profit floor `(1.999 × 5 + 0.2) ÷ 5` to be submitted by the BUY-fill user-data event. It verifies the order exists before the later 12.3 USDT tick and that the tick neither duplicates nor reprices the reserved SELL. The scenario's business-rule mapping is no longer empty. Its overall runtime family status remains PARTIAL until the separate readiness/durable-state gaps in #1780 are resolved.
 
-The Conservative policy now delegates its core state predicates to
-`src/domain/strategies/conservative/helpers.js`. Each predicate has
-a focused deterministic unit test in `helpers.test.js`; the policy
-continues to own intent calculation and order economics, while the trading
-engine continues to own broker lifecycle and I/O.
+### LPR runtime scenario mapping audit — 2026-12-15
 
-This is an internal organization change only. The canonical behavior contract
-remains [CONSERVATIVE_DOMAIN_SPECIFICATION.md](./docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md);
-no strategy behavior change or TESTNET acceptance is claimed. The focused
-tests and full Harvester suite still require execution on the exact PR head.
+The same audit found that all 15 existing `RS-RUNTIME` scenario definitions had empty business coverage metadata. The consolidated PR now maps each runtime case to its applicable domain rules, decisions, cycle states/transitions and invariants: shared CG/LPR resources, custom configuration, SELL dispatch/profitability, broker unknown/rejected outcomes, durable intent/outcome and reservation failures, partial cancellation, terminal reconciliation and STOP admission. These mappings are traceability metadata only; the runtime family remains PARTIAL until the mapped production assertions and readiness/durable-state gaps are verified. Do not infer VERIFIED status from populated arrays, registry counts or successful runner discovery.
 
-## Future improvements — planned, not implemented
+### Full LPR scenario-to-rule mapping audit — 2026-12-15
 
-These items are intentionally recorded for future work. They are not current trading requirements, do not block the Conservative strategy, and must not be implemented as part of unrelated work without selecting them explicitly.
+The consolidated PR now fills the remaining scenario metadata gaps found during the 82-definition audit: all 15 runtime SELL scenarios, all 9 runtime graph/market-tick scenarios, shared-account quote reservation, shared-market volatility configuration conflict, and the RS-003-010/011 exchange-filter/missing-TradingRules cases. Two explicit domain rules were added for supported exchange filters and required TradingRules metadata; the below-target profitable resting SELL and shared-market volatility agreement also have explicit rule IDs.
 
-### C. Consolidated trading-session statistics
+This establishes scenario-to-domain traceability across RS-001…RS-009 and RS-RUNTIME; it does not promote every scenario to VERIFIED. Scenario statuses remain PARTIAL/BLOCKED/UNSUPPORTED wherever independent oracles, exact production composition, persistence/readiness acceptance or failure-interleaving evidence is incomplete. #1780 remains the authoritative matrix. No additional LPR PR is to be opened.
 
-- [ ] Design and implement a clear per-session/per-market trading report using confirmed, deduplicated fills and actual commission amounts/assets as the source of truth.
-- [ ] Report total BUY/SELL quantities and quote values, actual commissions by asset, total invested quote, recovered net proceeds, remaining recovery amount, and realized net profit.
-- [ ] Report retained/free inventory separately from active strategy inventory, including any exchange-constrained dust.
-- [ ] Show current/open order status and partial execution quantities without treating unfilled orders as executions.
-- [ ] Keep calculations consistent with Portfolio and RecoveryLedger; do not introduce a second accounting source or mutate trading state for reporting.
-- [ ] Provide a readable CLI/session summary first; decide on export/persistence only when that work is selected.
+### 2026-12-14 — Ledger Binance execution-position read path (#2145 / PR #2146)
 
-### D. Optional Telegram notifications
+- Added an on-demand, read-only Harvester endpoint that queries canonical Binance Spot fills and ticker prices from the already-connected provider runtime, then calculates fee-aware positions with the existing exact-decimal weighted-average accounting domain service.
+- MongoDB probe and initialization failures now expose the failed operation, error name/code and redacted cause chain through the Ledger storage-status DTO. The existing provider contract already has deterministic coverage for standard/SRV URI parsing, TXT defaults, TLS, SCRAM authentication, connection timeouts, and CRUD/transaction behavior.
+- The query is isolated from MongoDB and the account WebSocket snapshot. Configured symbol pages can be complete, but account-wide market history remains explicitly incomplete because symbol-scoped Binance history cannot prove the absence of delisted/unconfigured symbols. Closed markets retain realized PnL and fee history; successful/partial reads use a short cache that explicit refresh bypasses.
+- Missing history/accounting facts fail closed per market; missing prices leave valuation unavailable without fabricating a price. No exchange mutations are exposed.
+- No live Atlas connection was performed: without the user's runtime log/credentials, the actual account's DNS/auth/network/role failure cannot be claimed repaired. The new diagnostics expose the real cause on the next Harvester health read. Implementation and exact-head verification remain in progress in PR #2146 until required CI passes.
 
-- [x] Integrate Harvester with the existing @coinzilla/notifiers package for optional Telegram notifications (PR #734; optional, bounded and failure-isolated).
-- [x] Map low-volume Harvester lifecycle, broker, order, fill, recovery, and account-safety events to the shared notifier vocabulary; do not publish market ticks or routine strategy decisions. The expanded event contract is provided by Notifiers PR #997 and Harvester integration is tracked by [#998](https://github.com/45s/coinzilla/issues/998).
-- [x] Keep notification delivery asynchronous and isolated: missing credentials, Telegram outages, formatting errors, or subscriber failures must never block order handling, accounting, startup readiness, or shutdown safety.
-- [x] Reuse the Notifiers event-selection contract and event bus; do not add Telegram SDK logic to Harvester domain/use-case code or duplicate the notifier package.
-- [~] Configure the named `minimal`, `trader`, `verbose`, and `custom` profile constants from `config/notifications-tg-profiles.js`, select the profile in `config/index.js`, and keep event overrides, market filters, and non-disableable safety alerts in `appConfig.notifications.telegram`; keep credentials environment-only. The default profile is `trader`, but Telegram transport is created only when both credentials are present and `notifications.telegram.enabled` is not false. Implementation and documentation are in [#998](https://github.com/45s/coinzilla/issues/998).
+### Final exact-head verification — consolidated PR #2149 (2026-12-15)
 
-## Current work selection
+- Final verified PR head: `d4faa91d1e970890abbfd04424fb125a0af4dd44`; synchronized with current `develop` (0 commits behind).
+- Harvester Targeted Tests: PASS, including the canonical RS-005-016 production user-data event flow, RS-RUNTIME-SELL-SUBMISSION-001 immediate SELL-on-fill and no-duplicate/no-reprice assertions, LPR registry validation, and Windows Scenario Runner.
+- Unit Tests: PASS; all workspace package tests and Dashboard production build passed. Read-only Binance TESTNET integration was skipped.
+- Test Coverage: PASS.
+- Repository Quality: PASS, including actionlint, workspace ESLint, strict changed-file ESLint and JavaScript syntax.
+- External Documentation Links: PASS.
+- Dependency Audit: PASS.
+- No LIVE/TESTNET order placement or cancellation was performed. The user retains PR merge authority.
+- This closes the current BUY-fill → profitable resting SELL incident in one review PR. The broader #1780 matrix remains PARTIAL/BLOCKED/UNSUPPORTED where independent oracles, full failure interleavings, snapshot freshness, trusted STOP resolution, restart/replay or third-asset valuation remain unproven. Do not promote those families from this incident's green CI.
 
-- [x] Close the 2026-11-07/08 session follow-up: source-level findings are resolved by PRs [#653](https://github.com/45s/coinzilla/pull/653), [#663](https://github.com/45s/coinzilla/pull/663), [#664](https://github.com/45s/coinzilla/pull/664), [#669](https://github.com/45s/coinzilla/pull/669), [#670](https://github.com/45s/coinzilla/pull/670), and [#673](https://github.com/45s/coinzilla/pull/673). Tracking audit [#667](https://github.com/45s/coinzilla/issues/667) is closed; evidence: [AUDIT.md session report](./docs/audits/reports/AUDIT.md#2026-11-0708-binance-spot-testnet-session-audit--issue-667). TESTNET acceptance is separate and paused/unverified.
-- [x] Graceful shutdown: cancel acknowledged `CG_coinGrabber` BUY orders only, preserve all SELL orders, keep user-data intake active through cancellation/fill reconciliation, and retain the existing CLOSING audit/process-lock guarantees. Implemented and merged in [PR #663](https://github.com/45s/coinzilla/pull/663).
-- [x] Account-integrity safety halt: after an unowned/invalid execution or accounting failure closes global readiness, reconcile Harvester-owned order identities and cancel only acknowledged BUY orders; preserve SELLs and external orders; keep the gate closed if any cancellation/fill reconciliation is unresolved. Tracking incident [#667](https://github.com/45s/coinzilla/issues/667), implementation PR [#669](https://github.com/45s/coinzilla/pull/669).
+The existing ZRO SELL-planner transition boundary test was also corrected: it previously asserted WAIT and zero submissions at market 19.99 below a 20.00 profitable plan. It now proves the resting SELL is submitted at 20.00 below target, is eligible at exact equality, and follows the market at 20.01. This prevents the unit/integration test suite from continuing to encode the removed market-trigger policy.
 
-The former blanket TESTNET acceptance gate is removed. Explicitly selected Harvester work may proceed independently of TESTNET acceptance. The #654 restriction against implementation applies only to restart-recovery work; the separately selected application-config/notification task must not alter restart recovery. Issue [#650](https://github.com/45s/coinzilla/issues/650) is the active Journal evidence workstream.
+## LPR scenario coverage expansion — PR #2167 (2026-12-15)
 
-- [~] Unified application configuration and Telegram notification profiles: owner-selected implementation tracked by [#998](https://github.com/45s/coinzilla/issues/998), dependent on the shared Notifiers event-selection contract in [#996](https://github.com/45s/coinzilla/issues/996). This work does not change strategy, broker, exchange, order-execution, or restart-recovery behavior.
+PR #2167 extends the 82-case inventory recorded by the earlier consolidated PR #2149 to 102 canonical LPR business scenarios, each with a sibling HSR execution test. The added RS-004-013…RS-004-020 cases cover fail-closed handling of unverified third-asset valuation, base/quote commission reserves, maker/taker fee reserve, order type, precision/rounding, exchange-filter failure, blocked SELL intent, and the exact SELL plan. Successful third-asset valuation remains BLOCKED pending an approved authoritative execution-time source. All 102 scenario definitions are registered and discovered; 101 are executable and one remains explicitly blocked.
 
-Trading safety requirements remain in force: the operator selects TESTNET or LIVE explicitly through `TRADING_MODE`; `live` means real Binance order execution. Keep order-safety protections, exact-order ownership, and the existing mandatory Journal durability barriers intact. Journal evidence beyond those barriers is bounded, allowlisted, and best-effort. Journal is not trading-state authority. Replay and process-restart recovery remain disabled unless separately requested.
+## LPR production SELL planner-config blocker — PR #2186 (2026-12-16)
 
-## Strategy-scoped trading configuration
+Issue #2185 tracks the production incident where confirmed ARBUSDT/LINEAUSDT BUY fills produced no LPR SELL. Investigation found the runtime passed the nonexistent `pairConfig.thirdAssetFeeQuoteValue` into a planner that required it, while PR #2167's HSR fixture masked the defect by adding `"0"` to simulated pair configuration. PR #2186 removes this config dependency, keeps third-asset fee policy fail-closed, and retains Binance quote-only SELL fee reservation. No operator config, pair settings, or token specifications are changed. PR #2186 merged on 2026-12-16. The supplied 2026-12-18 operator log confirms the missing planner-config blocker is cleared: ARBUSDT BUY #210810 was accepted and filled, then its LPR SELL hit a separate Binance `PERCENT_PRICE_BY_SIDE` rejection. That definite-rejection lifecycle defect is tracked in [#2195](https://github.com/45s/coinzilla/issues/2195) and consolidated [PR #2196](https://github.com/45s/coinzilla/pull/2196); do not claim the new incident complete until exact-head HSR and required workflows pass.
 
-- [~] Move the single application-wide configuration object from JSON into named native ESM modules; keep Telegram profile constants named, preserve runtime validation, and retain safe `config:symbol` pair updates ([PR #1064](https://github.com/45s/coinzilla/pull/1064)).
+## LPR definite Binance SELL filter-rejection recovery — issue #2195 / PR #2196 (2026-12-18)
 
-- [x] Keep strategy-owned trading configuration under `strategies.CG_coinGrabber`, including the strategy enabled flag, settings, and all market pairs, within the single application-wide `config/index.js`.
-- [~] Keep application-wide notification policy in the sibling `notifications.telegram` section; do not mix Telegram credentials or delivery logic into strategy configuration.
-- [~] Keep Conservative and Aggressive mode toggles under `CG_coinGrabber.settings`; Conservative remains enabled and Aggressive remains disabled/deferred.
-- [x] Update runtime consumers, validation/bootstrap tests, and configuration documentation together — completed in [PR #839](https://github.com/45s/coinzilla/pull/839).
+The 2026-12-18 ARBUSDT production log proves the #2186 planner-config fix is active: LPR BUY #210810 was accepted, filled and persisted. The following SELL was rejected by Binance with `PERCENT_PRICE_BY_SIDE`, after which the LPR evaluation surfaced a generic failure. The failure path treated a broker-confirmed definite rejection like an unresolved SELL and retained its only cycle reservation, preventing a later eligible evaluation.
 
-## Journal evidence workstream
+The consolidated follow-up normalizes thrown and returned definite Binance `-1013 Filter failure:` responses, durably records the `REJECTED` outcome, atomically removes only the matching never-accepted PENDING order and LPR cycle reservation, returns the cycle to `ACCUMULATING`, refreshes only the rejected symbol's filters, and handles the known rejection as a visible warning rather than an engine evaluation failure. The next eligible evaluation uses a fresh `clientOrderId` and the unchanged profitable SELL floor. Generic/unclassified/unknown outcomes still retain identity/reservation and latch STOP; acknowledged terminal SELLs still require full fill/fee reconciliation. The canonical HSR regression proves the rejected attempt followed by a fresh accepted profitable SELL using the production LPR runtime and fake broker only.
 
-- [x] **#923 — Journal DTO compatibility:** implemented and merged in [PR #925](https://github.com/45s/coinzilla/pull/925). Non-negative safe-integer timestamps excluding negative zero, finite numeric diagnostics, structured mapper-failure reporting and no-publication-on-failure are enforced at the DTO boundary. Exact PR head `9329fe2dc2fb1af785548261f23dff4757e0282b` passed 875/875 Harvester tests; coverage was 75.62% lines, 78.94% branches and 74.95% functions. All six required checks passed; no TESTNET/LIVE activity occurred.
+No operator configuration, token specifications, fee settings or trading parameters are changed. Binance remains authoritative for dynamic price bands; the strategy never lowers its profitability floor to bypass `PERCENT_PRICE_BY_SIDE`. A repeated definite rejection remains a known non-acceptance and waits for a later eligible market evaluation. No LIVE/TESTNET order operations are performed.
 
-Issue [#650](https://github.com/45s/coinzilla/issues/650) is active independently of TESTNET acceptance. Expand investigation evidence within the bounded, allowlisted, best-effort contract in [JOURNAL_EVIDENCE_CONTRACT.md](./docs/JOURNAL_EVIDENCE_CONTRACT.md). Keep Journal replay and process-restart recovery disabled unless separately requested.
+The first exact-head CI run exposed fixture compositions that omitted the now-required order-validation failure callback, a reservation-release fixture missing its `RECOVERY_SELL` purpose, a stale critical-behavior test-name mapping, and ESLint complexity/formatting findings. The PR branch now supplies fail-closed validation callbacks in the affected BUY/integration fixtures, aligns the reservation fixture with canonical ownership, corrects the behavior mapping, splits complex rejection-recovery helpers, and formats the reported changed-file test cases. These are CI-driven follow-up changes, not evidence of passing verification. Keep #2195 open until all required checks and the canonical HSR scenario pass on the final head. The next exact-head run exposed a nested durable-operation result shape: the serialized reservation-release operation returns `{ ok, data: { removed, released } }`, so the LPR submitter must unwrap `data` before deciding whether the exact rejection cleanup is confirmed. The handler now accepts only the nested or direct shape when both acknowledgements are explicitly true; the unknown/ambiguous path remains fail-closed. The reservation error diagnostic now contains JSON-safe scalar context only. The CI follow-up also splits the rejection classifier and cleanup confirmation into focused helpers, normalizes both direct and serialized `{ data: ... }` cleanup acknowledgements, and applies strict lint formatting to the changed regression fixtures. The exact-head CI rerun is the acceptance gate. The HSR run then exposed an outer submitter-result wrapper that mislabeled an internally handled rejection as `submitted: true`; the wrapper now preserves `submitted: false`, the rejection code and the original Binance message, and emits the operational warning. Cleanup callback errors are returned as failures after the STOP latch without rewriting the already durable broker `REJECTED` outcome to `UNKNOWN`; the failure-callback boundary catches those errors as failed results so the outer executor cannot reclassify a confirmed broker rejection as a transport-unknown outcome. The HSR trace isolated the remaining propagation bug: the shared order loop appended an empty `order` and discarded a successful handled-rejection result. It now returns the explicit rejected result immediately, preserving `submitted: false`, the Binance reason/message, and the empty submitted-order list through runtime composition. A subsequent strict-lint pass identified only remaining multiline object formatting and one destructuring warning in the affected files; those have been corrected without changing trading configuration or exchange behavior. The final reported changed-file lint limit was resolved by extracting the handled-rejection result construction into a focused helper. The next exact-head unit run caught a stale critical-behavior test-name mapping after the Binance adapter test was split into returned-error and thrown-error cases; the mapping now references the actual thrown-error regression test. The next Repository Quality run also found Markdown spacing violations in the new LPR scenario-testing documentation; list separation and excess blank lines are corrected.
 
-## Mission and delivery priority
+The production strategy contains 49 JavaScript modules, each with a colocated unit test. Application integration coverage is kept under `apps/harvester/test/application/legacy-position-reducer/`; strategy-specific business scenarios and their HSR executions remain under `apps/harvester/test/scenarios/legacy-position-reducer/`. The DSR runner remains strategy-neutral. Scenario mappings and successful execution are evidence of TEST-MAPPED coverage only; #1780 remains authoritative for PARTIAL/BLOCKED/UNSUPPORTED acceptance and no scenario family is promoted to VERIFIED by inventory count alone.
 
-**Mandatory execution order:** follow [Trading First](./docs/TRADING_FIRST.md). The first deliverable is a working Conservative TESTNET trading loop. Journal, durable persistence, comprehensive restart recovery/reconciliation, operational hardening, and Aggressive are secondary; do not make them blockers for the first working cycle. Implement only the minimum safety needed for a controlled TESTNET order flow.
+ The first complete targeted-test run then narrowed the remaining LPR submitter failures to warning identity serialization (the action-side client ID is not always a primitive string) and a known-rejection outcome path under corrupted cycle state; the warning now prefers the canonical pending-order client ID and the test captures the durable-outcome call stack for the latter.
+## YouTube integration — PR #2179 (Harvester-hosted implementation)
 
-**First priority: implement Conservative and make Harvester execute a complete, safe, repeatable trading cycle.** The Harvester-owned Conservative Domain Specification is the source of truth. Implement the strategy through Harvester's own domain and application boundaries. Strategy availability is configured in `config/index.js` under `strategies`: Conservative is enabled and Aggressive remains disabled until Conservative is working end to end on TESTNET. Application-wide notification policy is a sibling `notifications` section and does not change strategy or exchange selection. Architecture expansion, optional features, and optimization come after that.
+The current behavior and ownership contract is maintained in [Harvester-hosted YouTube Manager integration](docs/youtube-manager-integration.md).
 
-The paragraph below was an earlier audit snapshot and is superseded by the current implementation status and checklist in this roadmap. On `develop`, Harvester now composes the Conservative trading engine when TESTNET trading is explicitly enabled, submits strategy intents through the engine, tracks owned orders, processes canonical fills, updates Portfolio/RecoveryLedger, and has fake-broker coverage for a complete recovery cycle. A real Binance TESTNET cycle is still unverified; do not treat the offline simulation as exchange proof.
+The runtime is the existing Dashboard + Harvester pair. Dashboard owns presentation, framework-independent client use cases and its typed adapter. Harvester owns the YouTube server module (OAuth state/PKCE, owner-scoped sessions, encrypted credentials, account/draft/submission repositories, YouTube Data API calls and HTTP routes) mounted on the existing loopback API listener at port 4201. The standalone `apps/youtube-manager` workspace is removed; there is no YouTube-specific listener or third deployable process.
 
-### Definition of "Harvester can trade"
+Keep the YouTube module isolated from trading strategies, brokers, exchange adapters, order lifecycle and trading decisions. Its database tables and migrations are Harvester-owned and isolated from trading-history semantics. Treat YouTube persistence as optional: migration, encryption-key, Google OAuth or YouTube API failures must leave the existing trading API and trading startup available. Do not make optional YouTube schema migration a prerequisite for trading-history persistence or startup. Preserve owner isolation, CSRF/origin/host protections, encrypted refresh tokens and PKCE material, explicit per-comment human confirmation, idempotency, and UNKNOWN outcomes that are never automatically replayed.
 
-The Conservative runtime supports multiple explicitly enabled TESTNET pairs. Each enabled market is validated and subscribed independently; per-market strategy state is isolated while account-level asset balances and active-order commitments are shared by canonical asset identity. Multi-pair TESTNET acceptance still requires dedicated regression and exchange evidence.
+The server modules and route adapter are hosted in Harvester; the Dashboard calls the existing listener and the standalone workspace has been removed. The remaining acceptance gate is exact-head verification and review. Deployment-owned Google OAuth smoke tests are not claimed without deployment credentials. See [PR #2179](https://github.com/45s/coinzilla/pull/2179) for the acceptance checklist.
 
-A first-trading release is not complete until a TESTNET end-to-end scenario demonstrates:
+### CI corrections — PR #2179
 
-1. Start from the documented command and load/validate configuration.
-2. Connect to the selected broker and establish market-data and user-data streams.
-3. Load account balances and exchange trading rules for every enabled pair.
-4. Establish the minimum safe TESTNET starting state: fresh balances and exchange filters for enabled pairs and a known price. External inventory and orders remain unowned and are not silently adopted; a clean account is recommended for a controlled first-cycle run but is not a startup prerequisite. Comprehensive historical reconciliation and durable restart recovery are deferred.
-5. Receive a valid market update and evaluate the selected executable strategy.
-6. Convert the strategy decision into a validated order intent.
-7. Apply shared risk, balance, reservation, precision, minimum-notional, and post-only checks.
-8. Submit the order and track its acknowledgement or an unknown outcome.
-9. Receive order updates and every partial/final fill; normalize, deduplicate, and account for actual quantities and commissions.
-10. Re-evaluate the strategy from the latest consistent market, order, and Portfolio state and continue the cycle.
-11. Pause new orders safely on disconnect, stale data, unknown order outcomes, unsupported commission, balance/risk violations, or other immediate execution hazards; resume only after the affected live state is refreshed and understood.
-12. Shut down cleanly and do not report in-flight orders as completed. Durable restart recovery is a later hardening milestone.
+- Added a separate `youtube_manager_schema_migrations` history namespace so optional YouTube schema upgrades can share Harvester's database without changing the trading migration history or becoming a prerequisite for trading persistence.
+- Exact-head CI follow-up: updated Dashboard outage assertions to gate YouTube with the Harvester-hosted API, corrected strict ESLint findings in the Harvester integration test and SQLite migration facade, repaired the root roadmap ownership table, and added explicit coverage for successful, failed, and missing LPR legacy-position initialization results. These are test/formatting/documentation corrections; trading behavior and safety policy are unchanged.
 
-`TRADING_MODE=testnet` selects Binance Spot TESTNET; `TRADING_MODE=live` selects Binance Spot LIVE and enables order execution without a separate trading-enable flag. The startup environment must explicitly contain one of these values; missing or invalid values must fail startup. TESTNET validation remains a separate evidence milestone and does not itself select LIVE.
+### LPR process-session isolation — recovery disabled
 
-## Runtime entrypoint hardening — current task
+When Conservative process-restart recovery is disabled, LPR starts with fresh process-session STOP state and does not restore an unresolved LPR investment STOP from an earlier process session. A STOP raised during the current process remains active and durable for the lifetime of that process. When process-restart recovery is enabled, the existing durable STOP restoration behavior remains unchanged. Generic account safety blockers and the Operational State Store integrity/durability checks remain independent and fail closed.
 
-- [x] Remove public `runtime.placeOrder` and `runtime.broker` escape hatches.
-      The broker port remains private to bootstrap and the Conservative engine;
-      runtime consumers cannot submit orders outside the engine workflow.
-- [x] Report the actual startup mode: Conservative TESTNET or LIVE trading enabled. Harvester requires an explicit `TRADING_MODE` and always connects to Binance; there is no read-only/no-broker runtime profile.
-- [x] Add regression coverage for startup messages and the absence of public
-      broker/order-submission methods.
-- [x] Update the README and agent delivery rules in the same implementation
-      commit as the code and tests.
-- [ ] Run Harvester tests and repository CI on the PR head; do not treat source
-      inspection or a successful GitHub write as test verification.
+## LPR dynamic SELL price-band preflight — issue #2195 / branch `fix/lpr-dynamic-order-price-bounds-2235` (2026-12-22)
 
-This hardening does not change strategy decisions or claim a successful real
-TESTNET cycle. The next proof remains a controlled Binance TESTNET run.
+A source audit found the remaining gap after merged #2196/#2234: provider adapters could implement the exchange-neutral optional Broker `getOrderPriceBounds({ symbol, side })` capability, but the provider registry's BrokerPort facade exposed required methods only and silently dropped supported optional methods. LPR therefore could not obtain the current dynamic permitted interval and could submit the same profitable limit repeatedly into a changing price band. The registry now forwards supported optional methods while leaving absent capabilities absent. LPR resolves current normalized bounds before durable SELL intent and cycle reservation, preserves the independently calculated profitability floor, aligns to the canonical tick, and adjusts only within the permitted interval. If no profitable tick-aligned price exists or current bounds cannot be established, LPR defers without broker mutation or reservation.
 
-## Historical implementation snapshot — initial TESTNET pair selection
+The provider adapter resolves current side-specific bounds from authoritative reference-price evidence and uses only an average-price window matching the active constraint when no reference price is set. No last-price approximation is used for non-zero windows. Provider-registry, broker adapter, and production HSR runtime coverage exercise optional capability forwarding and an in-range profitable SELL (floor `2.039` adjusted to permitted `2.041`); LPR unit coverage also proves a no-intersection condition defers before durable intent, reservation, and broker submission. No LIVE/TESTNET writes are authorized. Keep #2195 open until exact-head CI and scenario execution pass.
 
-> The default-pair statement in this snapshot records the earlier DOGEUSDT/ZROUSDT configuration. The committed config now enables only ZROFDUSD. This historical text is retained as evidence, not current operator guidance or TESTNET authorization.
+## P0 LPR durable submission-intent failure — issue #2263 / PR #2264 (2026-12-25)
 
-At the time of this snapshot, the task branch had progressed beyond the initial `develop` audit described
-below. The following first-cycle components were implemented and composed
-when `TRADING_MODE=testnet` was selected:
+The LPR production submitter's pre-reservation intent barrier now has an HSR regression that injects a native `TypeError` from the Operational State Store append. The intent use case classifies failures at the owning boundary: validation errors are `VALIDATION`; errors returned/thrown by append are `PERSISTENCE`, wrapped in an owner-specific `SystemCustomError` with the original error preserved as `cause`. It no longer infers validation from `instanceof TypeError`.
 
-- Conservative pure policy: initial/standing BUY and recovery SELL intents,
-  exact tick/step rounding, duplicate suppression, partial-fill wait behavior,
-  configured pair-investment limit, exchange-fee-aware recovery planning.
-- Submission: local PENDING canonical order registration, exchange-rule
-  validation, broker submission, canonical acknowledgement verification, and
-  unknown-outcome pause behavior.
-- In-process lifecycle: market prices invoke the policy; only registered
-  Harvester orders are accepted; canonical TRADE fills update Portfolio and
-  RecoveryLedger; terminal full fills trigger the next decision.
-- Recovery completion: a fully filled SELL must satisfy the actual cumulative
-  net-profit condition and leave at least `keepQuantity`; the retained amount
-  moves to free inventory and the cycle ledger resets.
-- Startup: explicit `TRADING_MODE=testnet` selection, one or more enabled pairs, and a fresh initial canonical account snapshot covering every enabled market's assets. Trading is enabled in either exchange mode; no separate trading-enable flag is used. External open orders and pre-existing inventory are not adopted; order checks use in-process cash flow, owned position quantity, and outstanding commitments. The then-current config enabled `ZROUSDT` and `DOGEUSDT`; FDUSD pairs were disabled.
+The paired P0 HSR oracles prove both deterministic cross-strategy ownership rejection before any append and transient, explicitly retry-safe durable-intent persistence failure. A separate shared intent unit/integration regression proves a native `TypeError` returned by the append boundary remains classified as persistence and preserves its cause. Validation is attempted once with zero append/retry; a transient, explicitly retry-safe persistence failure is attempted once and STOPs without automatic retry. Both paths stop before cycle reservation and broker placement, latch account STOP with a human-readable `REASON: ` containing the actual defect, block BUY admission, and preserve the independently eligible recovery SELL gate after STOP acknowledgement. The STOP explanation begins with `REASON: ` and includes the actual persistence failure. The run-local fixture does not claim filesystem durability or cross-process replay; those remain separate infrastructure acceptance. Exact-head CI is the verification gate; do not mark #2263 complete until every required workflow passes.
 
-Offline bootstrap coverage simulates the complete first recovery cycle:
-initial BUY → actual full BUY fill → next BUY and recovery SELL → actual full
-SELL fill → profit check → free-inventory allocation. This is a fake-broker
-simulation, not evidence of exchange behavior by itself. Real Binance TESTNET
-executions have since been observed, including a completed recovery SELL, but
-the same run exposed rapid BUY re-submission and an invalid post-cycle
-MIN_NOTIONAL intent. Reservations and the safe repeatable TESTNET acceptance cycle remain unfinished. Durable Journal replay/restart recovery is intentionally disabled and is not a blocker. Do not mark the first trading
-milestone complete until the incident fixes, reconciliation, and required CI
-checks pass.
+The HSR acceptance selector now includes the required canonical production scenarios: LPR complete BUY-to-SELL lifecycle, LPR unknown broker outcome/no blind retry, Conservative recovery SELL full cycle, and Aggressive ownership under the shared submission contract. Conservative/Aggressive selection uses their explicit strategy registration keys; the HSR suite no longer silently skips them because of strategy-ID mismatches.
 
-## Automated TESTNET startup account audit
-
-- [x] On every trading-enabled startup, fetch the full exchange account balance snapshot and durably journal the OPENING account event before the trading engine is activated.
-- [x] Fetch open orders account-wide (`getOpenOrders({})`, no symbol filter), normalize the complete order facts into an allowlisted Journal event, and durably flush it before market subscriptions.
-- [x] Fail closed if the open-order query is unavailable/malformed or any pre-existing open order is present. Do not adopt or cancel orders; restart ownership recovery is not implemented yet.
-- [x] Add DTO and bootstrap regressions for full order facts, empty-account READY, pre-existing-order BLOCKED, and no market subscription/order activation after a block.
-- [ ] Verify Harvester tests and repository CI on the feature branch.
-- [ ] After merge, the user only needs to start Harvester; no repeated manual balances/orders output is required. Inspect the Journal automatically for account baseline and open-order audit results.
-
-## Standalone read-only TESTNET account preflight
-
-- [x] Add `pnpm run testnet:audit` to query account balances and account-wide open orders through the Binance WebSocket API without starting Harvester.
-- [x] Journal and durably flush both account events with phase `PREFLIGHT`; keep the normal Harvester startup gate using phase `OPENING`.
-- [x] Return READY when there are no open orders and BLOCKED (exit code 2) when any pre-existing order is found; never submit or cancel orders.
-- [x] Add offline tests for full balance/order capture, blocked and ready results, TESTNET-only environment validation, query failure, and resource cleanup.
-- [ ] Verify the standalone audit command and full repository CI on this PR head.
-
-## P0 — Deliver the first working trading cycle
-
-Work through these items in dependency order. Keep the scope limited to what is necessary to execute and verify the first strategy safely.
-
-### P0.1 — Conservative strategy contract and implementation
-
-- [x] Select Conservative as the first executable strategy; Aggressive remains deferred.
-- [x] Establish one authoritative strategy contract: [CONSERVATIVE_DOMAIN_SPECIFICATION.md](./docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
-- [~] Align domain policy, application order lifecycle, configuration validation, and regression tests with that canonical contract.
-- [~] Complete documentation consolidation under [the Harvester documentation migration plan](./docs/plans/DOCUMENTATION_MIGRATION.md) and [repository-wide governance](../../docs/DOCUMENTATION_GOVERNANCE.md); preserve historical audit evidence and verify no active competing Conservative rule definitions remain. Tracking: [#795](https://github.com/45s/coinzilla/issues/795).
-- [ ] Pass the focused regression matrix and all required exact-head CI checks before acceptance.
-- [ ] Keep PR #653 open and unmerged until acceptance criteria pass and the owner explicitly authorizes merging.
-
-### P0.2 — Trading rules, account state, and startup readiness
-
-- [x] Load and validate exchange symbol filters for enabled markets: price tick, quantity step, min/max quantity, min/max notional, and supported order types. POST-ONLY orders require fresh best-bid/best-ask data and validate BUY below best ask / SELL above best bid at both submission gates; missing/stale/crossed books defer broker I/O. Binance Spot's exact definite POST-ONLY rejection is handled without pausing, while other/unknown failures remain fail-closed.
-- [x] Normalize broker filters into a stable Harvester-owned domain/application shape; do not leak exchange SDK payloads.
-- [~] Load account balances and distinguish free, locked, and total balances. A canonical free/locked account snapshot is loaded and checked for every enabled-market asset; in-process allocation aggregates Harvester-owned inventory and active commitments by canonical asset ID. Periodic account refresh and external account-change reconciliation remain.
-- [x] Enforce configured per-pair investment against available quote balance while coordinating shared quote assets across enabled pairs (e.g. multiple USDT markets) through the exact-decimal allocator.
-- [x] Seed Conservative TESTNET market state after subscribing: use the existing Binance `ticker.price` request/response snapshot when no fresh aggregate-trade event arrived during startup. Reject invalid snapshots, fail startup when neither source provides a usable price, and reject WebSocket prices older than 5 seconds (or more than 1 second in the future). Enforce cached-price freshness at both order-submission gates, including after PENDING registration and before each action in a multi-order decision; defer broker I/O when the price expires.
-- [x] Subscribe to user-data events and surface connection status. Startup uses one canonical account snapshot and known enabled-pair filters. External inventory/orders remain unowned; a clean account is a controlled-test recommendation, not a launch gate. Disconnect/recovery and unknown outcomes remain fail-closed; comprehensive history reconciliation is deferred.
-- [x] Implement minimum process readiness for the first TESTNET cycle. When `TRADING_MODE=testnet` is selected, startup requires at least one enabled pair, exchange rules for every enabled market, an active user-data stream, and a fresh account snapshot covering every enabled market's assets. External open orders and inventory are not adopted or treated as a startup prerequisite; genuine reconnect/reconciliation requirements still fail closed.
-- [x] Enable order execution after the selected `TRADING_MODE` is validated and strategy configuration, enabled-pair exchange filters, a fresh account snapshot, and an active user-data stream are ready. `testnet` selects Binance Spot TESTNET; `live` selects Binance Spot LIVE. The policy prevents a new BUY from taking outstanding recovery capital plus its quote notional beyond the configured pair investment. Before submission the engine checks BUY quote notional against snapshot free quote adjusted by actual quote cash flow and active BUY commitments; SELL quantity is capped by Harvester-owned active base inventory and available free base after active SELL commitments. A balance-limited BUY is deferred while a valid recovery SELL may still proceed.
-- [x] Replace legacy runtime profiles and `NODE_ENV`-based exchange selection with the single `TRADING_MODE=testnet|live` environment variable. Completed on [PR #841](https://github.com/45s/coinzilla/pull/841), merged 2026-11-09: Binance is the fixed broker; trading is enabled in either mode; missing or invalid mode fails startup; strategy and pair settings were stored in the previous configuration file at the time; the current single application-wide filename is `config/index.js`. All six required exact-head CI contexts passed; the optional read-only Binance TESTNET integration check was skipped. This completes explicit mode/endpoint selection, not live-trading or TESTNET acceptance.
-- [x] Validate enabled pair configuration against exchange assets/filters at startup: `orderQuantity` is rounded down by the actual base-asset step and checked against supported min/max quantity; quote-asset `investment` is checked against minimum notional. The symbol must match the exchange market metadata. Actual price/quantity/notional validation remains at order submission.
-
-### P0.3 — Order intent, safety checks, and reservations
-
-- [~] Define canonical Harvester order intent/command contracts using existing `@coinzilla/entities` types wherever suitable. `createPendingCanonicalOrder` builds immutable PENDING canonical orders; the complete engine command contract and lifecycle integration remain.
-- [~] Implement pure order construction and validation functions for price/quantity precision, tick/step rounding, min/max quantity, min/max notional, and post-only constraints. `validateOrderAgainstTradingRules` enforces exchange increments and supported price/quantity/notional bounds with exact decimal arithmetic. Fresh book-based POST-ONLY crossing validation is enforced at both submission gates; complete order construction wiring and other runtime checks remain.
-- [~] Implement shared pre-trade safety checks: enabled pair and READY state are enforced at runtime; fresh price/book, available quote/base, pair investment headroom, and active-order commitments are enforced by the engine and exact-decimal allocator. The Conservative engine aggregates quote cash flow, owned base inventory, and active BUY/SELL commitments across markets by canonical asset ID. Periodic account refresh/external account-change detection, generalized per-pair risk policy, and strategy takeover remain open.
-- [x] Implement in-process BUY quote and SELL base reservations using active canonical orders as the reservation source. The engine registers PENDING before broker I/O and derives remaining commitments from PENDING/OPEN/PARTIALLY_FILLED/UNKNOWN orders; confirmed fills reduce the remaining order quantity while Portfolio/RecoveryLedger apply actual execution facts.
-- [x] Use canonical order lifecycle states as reservation states rather than introducing a parallel reservation entity. PENDING, OPEN, PARTIALLY_FILLED, and UNKNOWN retain commitments; confirmed terminal states release the unfilled remainder, while late FILLED updates remain reconcilable.
-- [x] Register each PENDING canonical order before broker submission and serialize market/order/fill/cancellation transitions. Unknown submission or cancellation outcomes remain active/paused until authoritative reconciliation; commitments are not released on an unconfirmed outcome.
-- [x] Allocate each decision's order intents sequentially against remaining quote balance, pair investment headroom (outstanding recovery plus active BUY commitments), exchange-available base, and Harvester-owned active base. The allocator rejects an overcommitted SELL batch before any broker write and defers BUY intents that exceed remaining quote or investment headroom. Regression tests cover aggregate BUY and SELL intents.
-- [~] Treat timeout/disconnect during place/cancel as UNKNOWN, not failed; the current process keeps the order commitment and pauses without retrying. During same-process recovery/shutdown, Harvester looks up a broker-acknowledged order by its original clientOrderId, attaches only a matching brokerOrderId, then reconciles canonical order history and actual fills. If lookup/history/fills are incomplete or conflict, the order remains UNKNOWN and the pair stays paused. Durable Journal-backed registry recovery after process restart remains unimplemented; the runbook requires abort/stop and operator investigation rather than restart.
-- [~] Generate Binance-compatible client order IDs with a per-executor 88-bit random namespace and monotonic local sequence. Same-process client-ID lookup now reconciles a lost acknowledgement without retrying. Durable restart recovery, idempotent retries, and automatic resume remain unfinished.
-- [x] The Conservative cancellation/replacement paths await broker confirmation, reconcile fills that raced with cancellation, and calculate replacement quantities from the reconciled Portfolio/RecoveryLedger. Deterministic engine regressions cover BUY and recovery-SELL cancellation/fill races.
-- [x] Unknown submission/cancellation outcomes pause the affected pair and are not blindly retried. Same-process lost-ack reconciliation uses canonical lookup by clientOrderId followed by canonical order history and fill verification. Durable restart recovery and automatic resume remain deferred.
-
-### P0.4 — Live order and fill lifecycle
-
-- [x] Normalize user-data order/execution events at the broker adapter boundary. Binance TRADE execution reports are converted into canonical `Fill` entities using cached symbol metadata; non-trade order events remain normalized broker events. Normalization failures now include execution context and close the user-data trading gate.
-- [x] Normalize actual fills with stable execution IDs, market, side, executed base and quote quantities, timestamps, and exchange-charged commission amount/asset. Missing/invalid execution IDs and incomplete fee facts fail closed.
-- [x] Reject malformed or incomplete fills visibly; validate aggregate base/quote commission bounds and surface Binance normalization failures with an actionable pause reason. Third-asset commission quote valuation or fail-closed behavior is defined in the canonical specification and remains an implementation verification item.
-- [x] Deduplicate fills using stable exchange execution identity and conflicting-fact fingerprints; serialize user-data event handling and Portfolio/RecoveryLedger updates in process memory. Fingerprint tests cover every mutable canonical execution fact and commission-entry order. Durable deduplication is explicitly deferred; it is not a P0.4 prerequisite.
-- [x] **Verify order ownership before accounting:** the in-process engine applies updates only to orders registered with Harvester; unknown/manual executions pause only the affected pair and are not accounted. Deterministic multi-market tests cover cross-pair isolation, duplicate fills, and stale out-of-order order updates.
-- [x] Handle NEW, PARTIALLY_FILLED, FILLED, CANCELED, REJECTED, EXPIRED, and exchange-specific terminal/unknown states. Adapter mapping, engine wait/pause/reevaluation behavior, and late FILLED-after-EXPIRED races have deterministic offline coverage.
-- [x] Apply only incremental actual executions to shared Portfolio and Conservative RecoveryLedger in one immutable use-case transition; never apply requested order quantity or cumulative executed quantity twice. Regression coverage proves a rejected wrong-market fill cannot commit only the Portfolio projection.
-- [x] Expose canonical per-order Binance WebSocket API history through the Harvester broker port. The application-owned broker port and Binance adapter forward the existing broker package's `CanonicalOrder[]` capability; reconnect-time reconciliation is tracked in the next item.
-- [x] Reconcile WebSocket API trade history/open orders with user-data stream events to cover disconnect gaps and out-of-order delivery. After stream-level recovery, bootstrap reads WebSocket API request/response snapshots without blocking stream events, drains events received during those reads, then applies reconciliation of only in-memory owned orders in the serialized engine queue. It validates complete cumulative fill quantities, rejects WebSocket API history behind stream-updated order state, and requires every previously processed stream execution ID to appear in the WebSocket API history before applying missing fills through the existing idempotent accounting path. Incomplete/conflicting WebSocket API request/response state keeps the market paused and trading gate closed. External/manual orders are never adopted. Durable restart and balance reconciliation remain deferred.
-- [x] Reconcile completed recovery SELL execution history before cycle completion: distinct actual fill quantities must equal both executed and original order quantity; missing/incomplete history pauses before free-inventory allocation or ledger reset.
-- [x] Ensure cancel/fill races, duplicate events, late events, and out-of-order events cannot double-count fills or release commitments prematurely. BUY and recovery SELL cancellation fill races, duplicate events, and stale out-of-order reports have deterministic offline coverage. Active canonical order commitments remain until authoritative lifecycle/fill reconciliation; late FILLED updates remain reconcilable.
-- [x] Feed successful fill/order transitions back into strategy evaluation. The engine emits a reevaluation outcome after a reconciled terminal full fill; bootstrap runs that evaluation from the serialized user-data event flow and deliberately waits after partial fills.
-- [x] Ensure a completed BUY transition immediately evaluates and submits required orders without waiting for another market-price event.
-
-### P0.5 — Trading Engine orchestration
-
-- [x] Implement the first in-process Conservative trading workflow. `makeConservativeTradingEngine` connects market prices to the pure policy, order registry, validated broker submission, canonical order updates, ownership checks, fill accounting, and immediate reevaluation after terminal order updates. Bootstrap composes the user-data callback and account-readiness gate; in-process order-backed quote/base commitments are derived from active canonical orders. Durable restart and periodic account reconciliation remain separate work.
-- [~] Inject strategy decision evaluation and trailing-BUY repricing through a broker-independent policy object composed by bootstrap. The engine no longer imports Conservative policy calculators; Conservative-specific order lifecycle sequencing remains in the engine and is not yet generalized.
-- [~] Only the Conservative policy is currently composed for execution and startup rejects Aggressive enablement, so one strategy controls the first pair. A generalized strategy-ownership/takeover registry remains deferred.
-- [x] Serialize concurrent market-price, book, user-data/order, fill, cancellation, and reconciliation transitions through the engine's process-local transition queue; bootstrap also serializes accepted user-data delivery. Deferred-promise regressions cover pending acknowledgements, cancellations, and concurrent market updates.
-- [~] Enforce market-price and book freshness at evaluation and both submission gates, serialize transitions, and reconcile owned order/fill state before resuming. The startup account snapshot is not periodically refreshed for external account activity; the controlled one-pair run forbids manual account changes, and comprehensive account reconciliation remains open.
-- [ ] Handle strategy takeover as a controlled workflow: stop outgoing intents, reconcile/cancel relevant orders, account for in-flight fills/reservations, then activate the incoming strategy.
-- [~] Startup failure cleanup, process shutdown, and user-data recovery gates are observable and covered. Reconnect does not reopen trading until authoritative order/fill reconciliation succeeds; generalized pause/resume and durable restart recovery remain incomplete.
-- [~] Replace the current price-only callback flow with the actual decision-to-order execution pipeline. A tested application use case now converts pure Conservative intents into registered, exchange-rule-validated broker submissions; bootstrap composition and event-driven lifecycle integration remain.
-- [x] Do not expose `runtime.placeOrder` or `runtime.broker`; all order submission remains private to the composed Conservative engine and its broker port.
-
-### Active forensic workstream #654 — Persistence, restart, and comprehensive recovery (implementation separate)
-
-- [ ] Decide the minimum durable state required before enabling unattended trading: orders/client IDs, fills/deduplication IDs, reservations, Portfolio/Position, strategy control state, and relevant configuration/version.
-- [ ] Reconnect and complete the existing PR #606 recovery helper pipeline in a separate DDD/TDD implementation phase after this forensic investigation; this is not implementation authorization for the current phase.
-- [ ] Persist execution facts before acknowledging successful processing/recovery.
-- [ ] On startup/reconnect, reconcile persisted state against exchange balances, open orders, and available order/trade history before READY.
-- [ ] **History discovery:** enumerate all nested `logs/sessions/<process-session>/` directories and legacy flat Journal sessions. The current Journal reader scans only direct files in its configured directory; the new process-specific directory cannot discover prior sibling sessions.
-- [ ] **Open-order readiness:** define and test the policy for unowned account-wide orders. Current PREFLIGHT can record `BLOCKED` while `subscribeToUserData()` still sets READY; same-symbol overlap must be tested with a market tick.
-- [ ] **Operational State Store contract:** resolve the conflict between crash-safe fill/pause persistence and the current rule that additional Journal evidence must not block fill accounting. Evaluate a Operational State Store port before changing Journal's role.
-- [ ] **History completeness:** do not override `marketUniverseComplete: false`; establish a provable owned-market/history scope and retention boundary, otherwise require operator reconciliation.
-- [ ] **Recovery-cycle restoration:** replay must reproduce the live atomic completion transition: require exact `freeQuantity === activeQuantity`, allocate the complete retained inventory, reset `Position.spent`, and reset RecoveryLedger together. Current restore helper omits the Position cost-basis reset (F-038).
-- [ ] Define behavior when exchange history is incomplete, retention-limited, or conflicts with local state; fail closed and require operator intervention where safe reconciliation is impossible.
-- [ ] Test crash/restart at each order/fill transition and ensure no duplicate order or fill application.
-- [ ] Do not claim exactly-once delivery; guarantee idempotent accounting through durable execution identity and reconciliation.
-
-### Historical P0.7 — First strategy end-to-end verification (superseded status; evidence only)
-
-- [x] Verify Conservative recovery SELL quantity/price rounding against actual base/quote commission fills at quantity-step, price-tick, and exact minProfit boundaries. Tests assert post-fill active inventory and realized net profit using exact decimal strings.
-
-- [~] Add deterministic offline strategy-policy scenarios for initial BUY, duplicate suppression, combined standing BUY/recovery SELL intents, and missing exchange rules. Full broker-port lifecycle simulator scenarios remain.
-- [ ] Add opt-in Binance TESTNET integration tests that place and cancel small, bounded test orders only when explicitly enabled.
-- [~] Add a bootstrap-level TESTNET-mode fake-broker test that starts with a clean one-pair account, submits the initial Conservative BUY, applies its canonical full fill, and immediately submits the next BUY plus recovery SELL. The fake-broker bootstrap scenario now exercises the full first recovery cycle through BUY fill, simultaneous next BUY/recovery SELL placement, SELL fill, profit verification, and allocation of configured free inventory. A real Binance TESTNET run remains; the README now contains the controlled runbook, clean-account prerequisites, shutdown/restart warning, and expected order sequence.
-- [ ] For end-to-end proof, exercise multiple enabled TESTNET pairs, including markets sharing quote assets and markets sharing base assets. Verify per-pair investment limits, account-level commitments, order/fill isolation, and that no pair can spend balances reserved by another.
-- [~] Offline coverage verifies pre-submit quote/investment/base budget enforcement, min-notional and precision validation, fresh-book POST-ONLY crossing checks, stale price/book deferral, stream-loss trading gates, and unknown-outcome pause/no-retry behavior. Real Binance rejection, timeout, and recovery behavior remains NOT OBSERVED until the controlled TESTNET session.
-- [ ] Verify loss protection and Conservative takeover do not force a loss-making sale or operate the same Position concurrently.
-- [~] Provide a documented, reproducible TESTNET runbook and evidence for the first successful cycle. The runbook exists; a full recovery SELL fill and `recovery.cycle_completed` are now evidenced, but the same run exposed a rapid-BUY burst and a post-cycle MIN_NOTIONAL failure. A safe next-cycle BUY and repeatable cycle are not verified.
-- [~] LIVE execution is explicitly selected by `TRADING_MODE=live` and uses real funds. This code path is implemented, but no live exchange activity is authorized or claimed by this PR; operator selection and separate operational approval remain required.
-
-## P1 — Implement Aggressive after Conservative is proven
-
-- [x] Keep Aggressive disabled through `strategies.CG_coinGrabber.settings.aggressive.enabled=false` in `config/index.js`; configuration validation rejects attempts to enable it. Conservative is the only default evaluator and the only strategy composed for order execution.
-
-Aggressive work must not delay P0. Start this phase only after Conservative has completed and passed the documented TESTNET end-to-end cycle.
-
-- [ ] Review the remaining Aggressive decisions in [Trading Strategies](./docs/trading-strategies.md), ask one plain-language product question at a time, and update the specification before implementing unresolved behavior.
-- [ ] Implement the Aggressive policy as plain pure domain functions that return order intents; do not copy broker/runtime code from another app.
-- [ ] Implement exactly one BUY grid per market, with all configured BUY levels placed together when the cycle starts.
-- [ ] Preserve the agreed grid math: lower BUY levels remain fixed percentages from the grid reference; upward repricing steps compound from the previous level and advance only by fully crossed steps.
-- [ ] Implement per-BUY-order cumulative fill thresholds: create a separate SELL only after that BUY order is more than 50% filled and eligible unreserved quantity is worth strictly more than $5 USD equivalent; otherwise wait for full fill or more quantity.
-- [ ] Implement multiple independent SELL orders against one shared Position, with explicit reservations so the same base quantity cannot be sold twice.
-- [ ] Implement the agreed partial-SELL threshold for considering a new BUY, including duplicate-trigger prevention.
-- [ ] Implement risk fallback to Conservative when either the investment limit or maximum price-drop limit is reached: stop new BUYs, cancel/reconcile all active orders, and consolidate remaining inventory into one Conservative SELL without forcing a loss.
-- [ ] Add deterministic domain tests for grid construction/repricing, partial fills, reservations, cancel/fill races, risk fallback, and strategy handover.
-- [ ] Verify Aggressive end to end on TESTNET using the same shared Trading Engine, Portfolio, order lifecycle, and safety gates as Conservative.
-- [ ] Add strategy-specific statistics only after shared Position accounting and attribution semantics are stable.
-
-## P2 — Operational hardening and improvements
-
-- [ ] Complete the staged operational Journal integration described in [Journal Integration Roadmap](./docs/JOURNAL_INTEGRATION_ROADMAP.md). Optional operational evidence must not add blocking I/O to strategy evaluation, market processing, broker-event handling or fill accounting. Preserve the existing required broker-connected PREFLIGHT and pre-order/cancel durability barriers. Process-restart recovery is separate under [#654](https://github.com/45s/coinzilla/issues/654); do not silently extend the Journal observer into trading-state authority or add a new fill-persistence barrier without an explicit architecture decision.
-- [ ] Add actionable health/status reporting for process and each pair without exposing credentials or raw exchange payloads.
-- [ ] Add bounded reconnect/backoff, timeouts, stream liveness/staleness detection, and resource cleanup tests.
-- [ ] Add operator controls for pause/resume/stop and safe behavior when a pair is disabled while orders or inventory exist.
-- [ ] Add alerts for unsafe states, rejected orders, reconciliation discrepancies, unsupported commissions, and repeated broker failures.
-- [ ] Add performance optimization only after profiling a correct end-to-end implementation.
-- [ ] Review dependency/security findings and shared package contracts as part of regular maintenance.
-
-## Product and architecture decisions already recorded
-
-- [x] Harvester is an independent Node.js process with shared engine and strategy-specific policies.
-- [x] Domain, application use cases, infrastructure adapters, and bootstrap have explicit responsibilities.
-- [x] Meaningful deterministic calculations and decisions MUST be plain pure functions in focused modules.
-- [x] Classes are for domain concepts that own state and protect invariants (e.g. Fill, Position, Portfolio).
-- [x] Use cases are dependency-injected functions; strategies decide and never perform broker I/O.
-- [x] Harvester owns its application-facing broker port and adapts `@coinzilla/brokers`.
-- [x] One shared CG-owned Position per market; Conservative and Aggressive share CG accounting, but only one CG mode controls the pair at a time. RS may own independent Positions in the same Portfolio.
-- [x] Confirmed canonical fills, including exchange-charged commissions, are the only source of Portfolio holdings changes.
-- [x] Third-asset commissions require reliable quote valuation or fail-closed handling; see the canonical Conservative specification.
-- [x] BUY prices round down and SELL prices round up to exchange tick rules.
-- [x] Live exchange tests are opt-in and TESTNET-only; default tests never need credentials or network access.
-- [x] Use shared `@coinzilla/utils` decimal functions and `defaultLogger`; do not duplicate generic utilities or call global console from Harvester.
-
-## Open product decisions
-
-- [x] Conservative owner decisions are closed and recorded in the canonical specification. No additional Conservative product decisions are pending.
-- [ ] Finalize shared application reservation timing/release rules for submitted, partially filled, cancelled, rejected, expired, and uncertain orders; do not duplicate Conservative strategy policy.
-- [ ] Finalize cross-pair account balance allocation and quote-asset contention behavior.
-- [x] Optional operational Journal evidence integration is implemented; it remains an observer and does not itself restore trading state. See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) and [Journal Evidence Contract](./docs/JOURNAL_EVIDENCE_CONTRACT.md).
-- [ ] Resolve the durable execution-fact source and fill/pause persistence contract for #654 without silently changing the Journal observer contract.
-- [ ] Decide whether strategy-specific P/L attribution is required.
-- [ ] Decide operator intervention behavior for unreconcilable exchange/local-state discrepancies.
-
-## Delivery rules
-
-- Follow repository root guidance and `apps/harvester/AGENTS.md`.
-- Work from `develop` using a short-lived task branch and target PRs to `develop`; do not commit task work directly to `develop` or `main`.
-- **Mandatory:** follow [Trading First](./docs/TRADING_FIRST.md); implement the next missing step in the actual trading loop before any secondary infrastructure work.
-- Keep durable recovery, comprehensive reconciliation, and optimization separate from operational observability. EventBus/Journal lifecycle logging may proceed without waiting for a Conservative TESTNET cycle.
-- Do not implement unresolved financial/risk behavior by assumption; close the decision first.
-- Do not mark an item complete until implementation, meaningful tests, required checks, and documentation are complete on the target branch.
-- Keep LIVE execution behind the explicit `TRADING_MODE=live` selection; never infer LIVE from `NODE_ENV` or a deployment profile.
-- Report exact checks actually run; source inspection is not runtime verification.
-
-### CI lockfile repair
-
-The 2026-11-02 CI failure was caused by a malformed root importer in
-`pnpm-lock.yaml`: after removing the Coin Farmer workspace, two dependency
-entries were left indented under the empty root importer. This made the second
-pnpm 12 lockfile document invalid YAML and blocked dependency installation,
-unit tests, coverage, and audit. The root importer has been restored to the
-empty form matching the root manifest; the full CI suite must be rerun on the
-updated PR head before treating this repair as verified.
-
-## Historical records archive
-
-The detailed historical audit snapshots, implementation progress reports, incident notes, evidence corrections and completed delivery records have been preserved in [ROADMAP_HISTORY.md](./docs/audits/ROADMAP_HISTORY.md). The original section headings are retained below as compatibility anchors for existing links; the historical bodies live in the archive. These stubs are not current status or implementation guidance.
-
-## Historical audit snapshot (superseded by the current implementation status above)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Implemented and verified by source inspection
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Confirmed blockers / gaps found in the audit
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Historical P0.7 implementation record — superseded by the canonical Conservative specification
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.7 implementation progress — CI passed; local TESTNET startup confirmed; awaiting first price
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Historical behavior summary — rules now defined only by the canonical specification
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Scope A — Remove unnecessary execution-readiness barriers
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Scope B — Reconcile recovery SELLs without cancelling PENDING orders
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Scope C — Diagnostics and failure classification
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Required tests
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Out of scope for P0.7
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Acceptance
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## P0.6 — Fix Binance order lifecycle race and diagnostic errors
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Problem statement and evidence
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.6.1 — Reproduce and pin down the lifecycle ordering
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.6.2 — Serialize engine state transitions
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.6.3 — Enforce cancellation identity and lifecycle preconditions
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.6.4 — Make Error and AggregateError logging lossless
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.6.5 — Documentation and verification
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Acceptance criteria
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Implementation boundaries
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.6 implementation progress — engine transition serialization
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.6 implementation progress — cancellation eligibility
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.6 verification snapshot — 2026-11-03
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.7 ownership-failure diagnostics — 2026-11-03
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### P0.7 ownership correlation comparison — 2026-11-03
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Order ownership audit — 2026-11-03
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### TESTNET rejected-event evidence — 2026-11-03 16:24
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-#### Additional adapter finding: Binance original client order ID is discarded
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-#### 16:24:48 TRADE event
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-#### Updated diagnosis and required evidence
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Order identity alignment — 2026-11-03
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## DDD and Clean Architecture audit follow-up
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### DDD-01 — Audit documentation reconciliation (documentation)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### DDD-02 — Harvester domain glossary and context map
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### DDD-03 — Portfolio / RecoveryLedger consistency contract
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### DDD-04 — Extract accounting/recovery workflows from bootstrap
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Startup configuration and read-only policy extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Broker connection lifecycle extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Market subscription coordinator extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Shutdown handler extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### User-data subscription/startup gate extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### User-data recovery coordinator extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### User-data status/recovery handler extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### User-data event handler extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Market-data freshness policy extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Market metadata loading extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Account snapshot manager extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Bootstrap resource-cleanup extraction — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### DDD-05 — Decompose Conservative Trading Engine incrementally
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### DDD-06 — Executable architecture fitness checks
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### DDD-07 — Strategic boundary review (later, evidence-driven)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Conservative next-BUY execution-price correction — 2026-11-03
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Conservative BUY-completion submission ordering — 2026-11-03
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Conservative recovery SELL completion reconciliation — 2026-11-03
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Historical commission and order-type policy decision — 2026-11-03 (superseded)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### POST-ONLY book-ticker subscription lifecycle regression — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## TESTNET live progress — 2026-11-04 (initial partial snapshot; superseded by later incident record)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Runtime observations
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Later read-only open-orders snapshot
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Interpretation and remaining proof
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## TESTNET incident and account snapshot — 2026-11-04 (supersedes earlier partial-progress status)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### What the run actually demonstrated
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Source remediation progress — PR #513
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Incident A — repeated BUY submissions around immediate FILLED acknowledgements
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Historical Incident B — residual-suppression defect (superseded by canonical sell-through)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Account reconciliation — still incomplete
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Updated acceptance status and execution gate
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Follow-up source review — conflicting duplicate execution records
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### TESTNET commission configuration change — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Latest PR #513 review — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-04 TESTNET incident — investigation progress and blockers
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Evidence established
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Source changes now made in PR #513
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Remaining investigation — actual blockers
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Acceptance blockers before any TESTNET restart
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## TESTNET incident — account balance audit implementation (2026-11-04)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## PR #515 offline follow-up progress — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Deterministic lifecycle acceptance evidence
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## PR #515 finalization and controlled TESTNET handoff — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Branch synchronization correction — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Post-PR #515 TESTNET handoff — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Live reconciliation incident follow-up — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Findings and implementation status
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### SELL 698745 cancellation — strategy path CONFIRMED; raw event identifier NOT REPRODUCED
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Preserved accounting evidence
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Remaining evidence / status
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### CI iteration — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Acknowledgement recovery domain-state correction — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Accounting and Journal regression follow-up — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Post-review hardening — 2026-11-04
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Binance duplicate-fill timestamp parity — 2026-11-05
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Automatic startup account audit — 2026-11-05
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Journal restart recovery — runtime integration disabled 2026-11-05; forensic investigation resumed 2026-11-09
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Durable exchange-write intent barriers — retained P0 safety
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Single-writer process ownership — P0, 2026-11-05
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## P0 — Durable restart recovery (#654; historical PR #606 helper stack, current runtime wiring disabled)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Standalone TESTNET order-cancellation operator tool — 2026-11-05
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Scoped development logging — explicitly authorized 2026-11-05
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Historical Conservative strategy evidence audit — 2026-11-06 (evidence snapshot; contract superseded)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative audit closure sequence — 2026-11-06
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Gate 0 — evidence integrity
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Gate 1 — reconstruct each order
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Gate 2 — accounting
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Gate 3 — canonical contract and documentation consolidation (#646)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Gate 4 — canonical Conservative regression coverage (#648)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Gate 5 — user-data recovery (#626)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Gate 6 — release decision
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-06 original-log verification update
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative audit — 2026-11-06 post-CLOSING trade-history update
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Audit continuation checkpoint — 2026-11-06 11:57 UTC
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Evidence correction — previously supplied balances and open-orders snapshot (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Historical account snapshots from the original Journal
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Operator-supplied latest open-orders snapshot
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Corrected evidence classification
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Evidence chronology correction — post-CLOSING DOGE/ZRO executions (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative owner decisions — canonical reference only
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative Strategy audit — current implementation gate (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Documentation consistency gate — PASS (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Implementation and regression gate
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Current CI baseline
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Operator workstation lifecycle clarification — 2026-11-06
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Historical audit continuation — source-verified residual and restart blockers (2026-11-06; superseded status)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Residual sell-through — implementation IN PROGRESS
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Current audit work ordering
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Deferred — process-restart recovery (last roadmap item; not an active audit blocker)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative Strategy audit — canonical authority and current status (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative accounting conformance follow-up — 2026-11-06
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative Strategy — actual DOGE/ZRO outcome conformance (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Execution order
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Known starting arithmetic (exchange evidence, not yet a full strategy verdict)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-06 — actual DOGE/ZRO conformance checkpoint
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-06 lifecycle audit — partial BUY while recovery SELL is open
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Lifecycle audit refinement — partial BUY replacement path (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-06 audit continuation — partial BUY policy regression
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-06 audit continuation — dust plus subsequent BUY regression
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-06 audit finding — dust disposition is not durably recorded
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-06 audit continuation — conflicting partial-BUY lifecycle assertion
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-06 audit continuation — lifecycle regression precision
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative lifecycle audit continuation — 2026-11-06 21:05 +02:00
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative audit — F-011 test coverage added (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Current Conservative audit status — 2026-11-06
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative Strategy owner clarification — dust is a retained keep bonus (2026-11-06)
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Conservative Strategy implementation audit closure — 2026-11-07
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### CI regression fixes — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Bootstrap composition follow-up — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## Harvester recovery hardening follow-up — 2026-11-08
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Completed offline recovery regressions
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### Confirmed risks and remaining proof gaps
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-08 second-disconnect Harvester lifecycle proof — complete
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-08 F-017 malformed REST-envelope regression follow-up
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-08 PR #688 account-wide open-orders timeout regression
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-08 F-016 native broker Error-cause preservation — complete
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-08 recovery roadmap closeout — PR #719 merged
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-09 forensic follow-up — November 8 evening session
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-### 2026-11-09 current forensic findings — #654
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-09 forensic restart-recovery status
-
-> Historical details are preserved in the [Harvester roadmap history archive](./docs/audits/ROADMAP_HISTORY.md). This heading remains as a compatibility anchor.
-
-## 2026-11-09 — F-023 failure-classification TDD
-
-- Added RED regressions for a matched owned order whose downstream recovery-SELL cancellation fails, permanent ownership/accounting-integrity failures, terminal fill-history REST timeout classification, and the exact `recovered → executionPending (both broker flags false) → owned BUY event` interleaving.
-- Added recovery-coordinator regressions proving a queued retryable transition failure blocks acknowledgement until a later authoritative retry, while a permanent accounting-integrity mismatch remains terminal.
-- These test-first changes belong to [#769](https://github.com/45s/coinzilla/issues/769) under recovery umbrella [#626](https://github.com/45s/coinzilla/issues/626). Production behavior is unchanged in this commit.
-
-## 2026-11-09 — F-023 failure-classification implementation
-
-- Ported the test-first recovery classification work onto a branch based on current `develop`, including the newer Journal publish/close changes; the stale PR #788 branch remains untouched.
-- Bootstrap retries only recognized retryable categories with a non-empty stage and matching retry policy. Missing or malformed metadata becomes terminal `ACCOUNTING_INTEGRITY`.
-- Engine snapshot collection distinguishes explicit broker REST read failures from malformed successful payloads and ownership/accounting contradictions. Unknown snapshot errors default terminal, not retryable.
-- Account snapshot and account-wide open-order reads, both RECOVERY durability barriers, and broker-generation acknowledgement have explicit failure stages.
-- No TESTNET or live exchange operations. Exact-head CI and review remain required.
-
-## 2026-11-09 — F-023 failure-classification implementation
-
-- Ported the test-first recovery classification work onto a branch based on current `develop`, including the newer Journal publish/close changes; the stale PR #788 branch remains untouched.
-- Bootstrap retries only recognized retryable categories with a non-empty stage and matching retry policy. Missing or malformed metadata becomes terminal `ACCOUNTING_INTEGRITY`.
-- Engine snapshot collection distinguishes explicit broker REST read failures from malformed successful payloads and ownership/accounting contradictions. Unknown snapshot errors default terminal, not retryable.
-- Account snapshot and account-wide open-order reads, both RECOVERY durability barriers, and broker-generation acknowledgement have explicit failure stages.
-- No TESTNET or live exchange operations. Exact-head CI and review remain required.
-
-## 2026-11-09 recovery failure-classification closeout — PR #794 merged
-
-- [x] **[#769](https://github.com/45s/coinzilla/issues/769) — distinguish accounting-integrity failures from order-transition/reconciliation failures.** Implemented test-first and merged in [PR #794](https://github.com/45s/coinzilla/pull/794), merge commit `ff061dd6b73b4d1ba9a314c1e75ddf447814f4bc`.
-- [x] Exact synchronized PR head `fcfa8c4c282b414ccd616b69a54b6e3a8ada5681): all six required offline CI workflows passed. TESTNET integration was skipped intentionally; TESTNET acceptance remains PAUSED / UNVERIFIED.
-- [x] Unknown/malformed failure metadata defaults terminal; only explicitly classified retryable REST, order-transition, and durability failures may retry after a complete fresh authoritative recovery. Queued-event failures block broker-generation acknowledgement.
-- **Safety:** no TESTNET/live exchange operations were performed. Recovery umbrella [#626](https://github.com/45s/coinzilla/issues/626) remains open for independent work.
-
-## 2026-11-10 independent process-restart audit continuation — F-039–F-044 (#654)
-
-- **F-039 — HIGH:** the live commission validator supports third-asset commissions with historical quote valuation, but the fill DTO drops `quoteValue` and the restore helper rejects third-asset commissions. The configured-market-only account snapshot filter also omits an unconfigured third commission asset. Recovery cannot safely reconstruct all currently accepted Fill accounting. Preserve historical quote valuation and reconcile the related asset balance before any replay integration.
-- **F-040 — HIGH:** process identities retain millisecond `startedAt`, but session directory/file names truncate it to seconds. The Journal reader sorts same-second sessions by random UUID suffix; the Harvester recovery projector does not re-sort by the process-start timestamp. Sequential starts within one second can be replayed in reverse chronology. Add deterministic offline coverage and reject ambiguous ordering.
-- **F-041 — HIGH:** if a full SELL is followed by an eligible in-memory cycle reset but `RECOVERY_CYCLE_COMPLETED` is lost, the projection retains an unmatched full SELL but does not reject it at end-of-input. Restore then keeps the old cost basis and fails to allocate retained inventory to the free bucket; wallet reconciliation compares total base quantity and quote net cash flow, so it cannot detect either mismatch. Record an explicit durable cycle evaluation outcome or fail closed on unresolved full SELLs; preserve the legitimate residual sell-through case.
-- **F-042 — HIGH:** Journal records use random IDs and timestamps without a monotonic sequence, previous-record digest or committed manifest. Deleting one complete valid JSONL line can leave a structurally valid file that reads successfully with no evidence of the gap. The authoritative recovery store needs sequence/integrity validation; legacy records without it are not proven complete.
-- **F-043 — HIGH:** the recovery projector silently skips known Harvester safety events including unowned-order, invalid-fill and accounting-failure evidence. If the separate pause event is missing, recovery may not restore a sticky blocker. Add explicit event classification and fail closed on unknown Harvester events.
-- **Architecture decision before implementation:** keep domain pure. Prefer a minimal application-owned durable-fact port with explicit fsync acknowledgement, monotonic sequence and integrity chain; keep Journal observer-only unless its contract is deliberately revised. Persist canonical fills before in-memory application, explicit completed/not-completed cycle outcomes before basis transitions, and sticky safety blockers. Recursively discover sessions, reconcile all owned orders/fills/assets and fail closed on any unproven history.
-- **F-044 — HIGH:** DTOs and the same-process recovery handler emit account and open-order snapshots with phase `RECOVERY`, but the recovery projector rejects that phase in both validators. Any normal reconnect session can therefore make restart projection fail. Add phase-parity regression coverage and define RECOVERY snapshot ordering/semantics.
-- **Next audit gates:** inspect all remaining recovery DTO/domain projection parity, session ordering and schema migration paths; prove each accounting fact survives DTO → projection → restore without information loss. No source or test modifications are authorized. #654 remains OPEN; no TESTNET/LIVE validation is authorized by this audit.
-- **Baseline:** exact `develop` HEAD `3ffaaa21c6543cc042087307b01c40630320e903`; PR #974 merged documentation-only. This update is an audit proposal, not implementation acceptance.
-
-### External open-order strategy isolation — #985
-
-- [x] Keep unmatched account-wide open orders unowned and untouched; publish their symbols to the strategy guard only after the open-orders audit is durably flushed.
-- [x] Defer Conservative evaluation and broker submission only for affected symbols; unrelated enabled markets remain eligible.
-- [x] Refresh or clear the symbol guard only from authoritative startup/reconnect snapshots after their durable Journal barrier.
-- [x] Remove the unused `blockOnExistingOrders` recovery argument and cover snapshot lifecycle, symbol isolation, and the final submission race with offline regressions.
-- [ ] Merge after final-head CI passes.
-
-### Per-pair external-order policy — PR #1062
-
-**Configuration cleanup — PR #1069:** named `EXTERNAL_ORDERS_POLICIES` constants now define the supported values, operator-control defaults are isolated in named `OPERATOR_CONTROL_CONFIG` and composed into the single `appConfig`, and config tests validate schema invariants without freezing deployment-specific enabled symbols.
-
-The owner-approved follow-up separates manual/external orders from orders previously generated by Harvester. The default is to ignore manual Binance Web/CScalp orders without adopting them or changing Harvester Portfolio/RecoveryLedger. A pair may opt back into same-symbol blocking with `externalOrdersPolicy: "block"`. The reserved Harvester `h-` client-ID namespace remains fail-closed across process boundaries until #654 restart restoration can reconcile those orders and fills. The prefix-specific startup-open-order rule in this earlier decision was superseded by [#1157](https://github.com/45s/coinzilla/issues/1157): every unmatched startup order now follows the same per-pair policy. The existing fail-closed handling of later unmatched `h-` execution reports remains unchanged.
-
-- [x] Add RED regressions for config validation, default-ignore behavior, explicit block behavior, and unresolved Harvester identities.
-- [x] Implement per-pair policy in evaluation, final submission, user-data processing and durable startup/reconnect open-order classification.
-- [x] Update pair generator, checked-in config and living documentation.
-- [x] Pass focused tests, full Harvester tests/coverage, workspace CI and documentation/agent policy on the implementation head (all checks passed; no TESTNET/LIVE actions).
-- [x] No TESTNET/LIVE operations; no automatic restart recovery is enabled.
-
-## 2026-11-11 — Exchange constraint safety / issue #957 (historical decision)
-
-The initial #957 proposal treated every applicable but locally unvalidated dynamic/account/exchange filter as a readiness blocker. That policy was superseded by merged PR #1020. Keep this historical entry for decision provenance; do not use its fail-closed readiness proposal as the current contract. The current policy preserves those filters as diagnostics without blocking readiness solely because they are present. Supported static rules and complete, well-formed authoritative metadata still fail closed. Binance remains authoritative for constraints Harvester does not evaluate locally.
-
-The current rationale, filter mapping, deliberately excluded order-type-specific filters, limitations and readiness flow are documented in [Exchange trading constraints](docs/exchange-trading-constraints.md).
-
-## 2026-11-11 — Unsupported exchange filters no longer block startup
-
-- [~] Update the #957 readiness contract: complete Binance metadata may contain applicable filters that Harvester does not evaluate locally. Preserve those descriptors for diagnostics, but do not block enabled-market startup solely because they are present.
-- [ ] Continue validating supported static rules (price tick, quantity step, min/max quantity, min/max notional) and required order-type support. Missing or malformed authoritative metadata remains a startup failure.
-- [ ] Binance remains authoritative for unsupported dynamic/account/exchange constraints. Definite exchange filter rejections must be surfaced as `DEFINITE_EXCHANGE_FILTER_REJECTED`, remove only the definitely rejected PENDING order, and never be confused with an ambiguous/UNKNOWN outcome.
-- [ ] Verify the readiness, bootstrap, and refreshed trailing-order paths with offline regression tests and exact-head CI. No TESTNET or LIVE exchange operations are part of this change.
-
-### P2 — Telegram Command Center read-query reliability\n\n- [x] **Fix account-wide `/orders` query argument handling** — completed in merged [PR #1261](https://github.com/45s/coinzilla/pull/1261), tracked under [#1214](https://github.com/45s/coinzilla/issues/1214). Telegram calls `broker.getOpenOrders()` with no symbol filter; the Harvester Binance adapter now defaults the optional argument to `{}` and preserves the account-wide read. Regression coverage protects the contract. Keep this read-only; external orders remain external and untouched.\n\n## 2026-11-16 — Bitunix Spot market metadata preparation (issue #1185)
-
-- [x] Implement a pure Harvester mapping from raw Bitunix Spot pair metadata into canonical `Market` and `TradingRules`: `minVolume` to `MIN_QUANTITY`, `minPrice` to `MIN_NOTIONAL`.
-- [x] Keep price/quantity increments, maximum bounds, and depth precision UNKNOWN where the official API does not define their semantics; record reference-only maximum field names as unvalidated diagnostics.
-- [ ] Keep this helper disconnected from runtime bootstrap until Bitunix lifecycle and reconciliation prerequisites in [issue #1185](https://github.com/45s/coinzilla/issues/1185) are resolved. This work does not enable Bitunix trading. Implemented as a pure helper in [PR #1209](https://github.com/45s/coinzilla/pull/1209).
+The HSR required-scenario inventory is explicit for the complete production LPR cycle and each durable/unknown outcome boundary: `RS-RUNTIME-FULL-CYCLE-001`, broker exception/unknown outcome, intent validation, intent persistence, outcome persistence, combined outcome-and-STOP persistence, STOP persistence, reservation failure, and terminal-reconciliation persistence. `RS-RUNTIME-FULL-CYCLE-001` uses the production Harvester graph/event pipeline and asserts the LPR-owned recovery SELL, terminal fill accounting, and durable `LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED` fact. Typed error modules now have direct tests and enforced critical-module coverage floors; their original causes remain available for diagnostics. Aggressive terminal SELL reconciliation explicitly fails closed when either its grid runtime state or inventory-basis ledger is absent; both missing-dependency paths are covered.

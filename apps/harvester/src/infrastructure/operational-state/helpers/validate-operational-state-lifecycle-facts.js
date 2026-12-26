@@ -1,3 +1,4 @@
+import { hasControlCharacters } from "../../security/local-operator-identity.js"
 import {
   requireNonEmptyString,
   sha256OperationalStateValue,
@@ -67,9 +68,47 @@ export function validateOperatorBuyControlFact({ factType, canonicalData, factId
   }
 }
 
+function hasOnlyStrategyPauseErrorFields(error) {
+  const allowedFields = new Set(["name", "message", "code"])
+  return Object.keys(error).every((key) => allowedFields.has(key))
+}
+
+function isValidStrategyPauseErrorName(name) {
+  return typeof name === "string" && name.length > 0 && name.length <= 80
+}
+
+function isValidStrategyPauseErrorMessage(message) {
+  return typeof message === "string" && message.length <= 240
+}
+
+function isValidStrategyPauseErrorCode(code) {
+  return code === undefined ||
+    (typeof code === "string" && code.length <= 80) ||
+    Number.isSafeInteger(code)
+}
+
+function validateStrategyPauseErrorEvidence({ factType, error } = {}) {
+  if (error === undefined) {
+    return
+  }
+  if (factType !== "STRATEGY_MARKET_PAUSED") {
+    throw new TypeError("Strategy pause error evidence must be a bounded sanitized name/message/code object")
+  }
+  if (!error || typeof error !== "object" || Array.isArray(error)) {
+    throw new TypeError("Strategy pause error evidence must be a bounded sanitized name/message/code object")
+  }
+  const { name, message, code } = error
+  if (!hasOnlyStrategyPauseErrorFields(error) ||
+      !isValidStrategyPauseErrorName(name) ||
+      !isValidStrategyPauseErrorMessage(message) ||
+      !isValidStrategyPauseErrorCode(code)) {
+    throw new TypeError("Strategy pause error evidence must be a bounded sanitized name/message/code object")
+  }
+}
+
 export function validateStrategyMarketControlFact({ factType, canonicalData, factId }) {
   if (factType === "STRATEGY_MARKET_PAUSED" || factType === "STRATEGY_MARKET_RESUMED") {
-    const allowedFields = new Set(["symbol", "reason"])
+    const allowedFields = new Set(["symbol", "reason", "error"])
     if (Object.keys(canonicalData).some((key) => !allowedFields.has(key))) {
       throw new TypeError("Strategy market-control fact contains unsupported fields")
     }
@@ -77,8 +116,13 @@ export function validateStrategyMarketControlFact({ factType, canonicalData, fac
       throw new TypeError("Strategy market-control symbol must be canonical uppercase alphanumeric")
     }
     requireNonEmptyString({ value: canonicalData.reason,
-field: "data.reason",
-maxLength: 256 })
+      field: "data.reason",
+      maxLength: 256 })
+    const { error } = canonicalData
+    validateStrategyPauseErrorEvidence({
+      factType,
+      error,
+    })
     const prefix = factType === "STRATEGY_MARKET_PAUSED" ? "strategy-market-paused:" : "strategy-market-resumed:"
     if (!factId.startsWith(prefix) || factId.length === prefix.length) {
       throw new TypeError("Strategy market-control factId must include its unique transition identity")
@@ -125,9 +169,16 @@ export function validateSafetyBlockerRaisedFact({ factType, canonicalData, factI
   if (factType !== "SAFETY_BLOCKER_RAISED") {
     return
   }
-  const allowedFields = new Set(["blockerId", "scope", "symbol", "reason", "evidenceDigest"])
+  const allowedFields = new Set(["blockerId", "producer", "scope", "symbol", "reason", "evidenceDigest"])
   if (Object.keys(canonicalData).some((key) => !allowedFields.has(key))) {
     throw new TypeError("Safety-blocker fact contains unsupported fields")
+  }
+  if (canonicalData.producer !== undefined) {
+    requireNonEmptyString({
+      value: canonicalData.producer,
+      field: "data.producer",
+      maxLength: 128,
+    })
   }
   validateSafetyBlockerScope({ canonicalData })
   const reason = requireNonEmptyString({ value: canonicalData.reason,
@@ -139,26 +190,132 @@ export function validateSafetyBlockerRaisedFact({ factType, canonicalData, factI
     reason })
 }
 
-export function validateSafetyBlockerResolvedFact({ factType, canonicalData, factId }) {
-  if (factType === "SAFETY_BLOCKER_RESOLVED") {
-    const allowedFields = new Set(["blockerId", "resolvedBy", "resolution", "evidenceDigest"])
-    if (Object.keys(canonicalData).some((key) => !allowedFields.has(key))) {
-      throw new TypeError("Safety-blocker resolution contains unsupported fields")
-    }
-    if (typeof canonicalData.blockerId !== "string" || !SHA256_PATTERN.test(canonicalData.blockerId) ||
-        factId !== `safety-blocker-resolved:${  canonicalData.blockerId}`) {
-      throw new TypeError("Safety-blocker resolution factId must match its blocker identity")
-    }
-    requireNonEmptyString({ value: canonicalData.resolvedBy,
-field: "data.resolvedBy",
-maxLength: MAX_FACT_ID_LENGTH })
-    if (!["AUTHORITATIVE_RECONCILIATION", "OPERATOR_ACTION"].includes(canonicalData.resolution)) {
-      throw new TypeError("Safety-blocker resolution must identify authoritative reconciliation or operator action")
-    }
-    if (typeof canonicalData.evidenceDigest !== "string" || !SHA256_PATTERN.test(canonicalData.evidenceDigest)) {
-      throw new TypeError("Safety-blocker resolution evidenceDigest must be a SHA-256 digest")
-    }
+const SAFETY_BLOCKER_RESOLVED_FIELDS = Object.freeze([
+  "blockerId",
+  "resolvedBy",
+  "resolution",
+  "evidenceDigest",
+  "operatorId",
+  "operatorAuthMethod",
+  "actionId",
+  "resolutionReason",
+  "actionBlockerIds",
+])
+
+function validateResolvedBlockerIdentity({ canonicalData, factId }) {
+  if (typeof canonicalData.blockerId !== "string" ||
+      !SHA256_PATTERN.test(canonicalData.blockerId) ||
+      factId !== `safety-blocker-resolved:${canonicalData.blockerId}`) {
+    throw new TypeError("Safety-blocker resolution factId must match its blocker identity")
   }
+}
+
+function validateResolvedBlockerActor(canonicalData) {
+  requireNonEmptyString({
+    value: canonicalData.resolvedBy,
+    field: "data.resolvedBy",
+    maxLength: MAX_FACT_ID_LENGTH,
+  })
+}
+
+function validateResolvedBlockerType(canonicalData) {
+  if (!["AUTHORITATIVE_RECONCILIATION", "OPERATOR_ACTION"].includes(canonicalData.resolution)) {
+    throw new TypeError("Safety-blocker resolution must identify authoritative reconciliation or operator action")
+  }
+}
+
+function validateResolvedBlockerEvidence(canonicalData) {
+  if (typeof canonicalData.evidenceDigest !== "string" || !SHA256_PATTERN.test(canonicalData.evidenceDigest)) {
+    throw new TypeError("Safety-blocker resolution evidenceDigest must be a SHA-256 digest")
+  }
+}
+
+function hasStructuredOperatorMetadata(canonicalData) {
+  return [
+    canonicalData.operatorId,
+    canonicalData.operatorAuthMethod,
+    canonicalData.actionId,
+    canonicalData.resolutionReason,
+    canonicalData.actionBlockerIds,
+  ].some((value) => value !== undefined)
+}
+
+function validateAuthoritativeResolutionMetadata(canonicalData) {
+  if (hasStructuredOperatorMetadata(canonicalData)) {
+    throw new TypeError("Authoritative reconciliation facts must not contain operator-action metadata")
+  }
+}
+
+function validateStructuredOperatorIdentity(canonicalData) {
+  if (typeof canonicalData.operatorId !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._@-]{2,127}$/.test(canonicalData.operatorId) ||
+      canonicalData.operatorAuthMethod !== "OS_ACCOUNT") {
+    throw new TypeError("Operator-action resolution requires a canonical authenticated OS operator identity")
+  }
+}
+
+function validateStructuredOperatorAction(canonicalData) {
+  const expectedResolvedBy = `operator:${canonicalData.operatorId}:${canonicalData.actionId}`
+  if (typeof canonicalData.actionId !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:@-]{7,127}$/.test(canonicalData.actionId) ||
+      canonicalData.resolvedBy !== expectedResolvedBy) {
+    throw new TypeError("Operator-action resolution requires a canonical unique action ID")
+  }
+}
+
+function validateStructuredOperatorReason(canonicalData) {
+  if (typeof canonicalData.resolutionReason !== "string" ||
+      canonicalData.resolutionReason.trim() !== canonicalData.resolutionReason ||
+      canonicalData.resolutionReason.length < 8 ||
+      canonicalData.resolutionReason.length > 512 ||
+      hasControlCharacters(canonicalData.resolutionReason)) {
+    throw new TypeError("Operator-action resolution requires a printable 8-512 character reason")
+  }
+}
+
+function validateStructuredOperatorBlockerSet(canonicalData) {
+  const blockerIds = canonicalData.actionBlockerIds
+  const validBlockerIds = Array.isArray(blockerIds) &&
+    blockerIds.length > 0 &&
+    blockerIds.length <= 256 &&
+    blockerIds.every((blockerId) => typeof blockerId === "string" && SHA256_PATTERN.test(blockerId))
+  const uniqueAndSorted = validBlockerIds &&
+    new Set(blockerIds).size === blockerIds.length &&
+    blockerIds.join("\\0") === [...blockerIds].sort().join("\\0")
+  if (!uniqueAndSorted || !blockerIds.includes(canonicalData.blockerId)) {
+    throw new TypeError("Operator-action resolution requires a canonical complete blocker set")
+  }
+}
+
+function validateStructuredOperatorResolution(canonicalData) {
+  validateStructuredOperatorIdentity(canonicalData)
+  validateStructuredOperatorAction(canonicalData)
+  validateStructuredOperatorReason(canonicalData)
+  validateStructuredOperatorBlockerSet(canonicalData)
+}
+
+export function validateSafetyBlockerResolvedFact({ factType, canonicalData, factId }) {
+  if (factType !== "SAFETY_BLOCKER_RESOLVED") {
+    return
+  }
+  if (Object.keys(canonicalData).some((key) => !SAFETY_BLOCKER_RESOLVED_FIELDS.includes(key))) {
+    throw new TypeError("Safety-blocker resolution contains unsupported fields")
+  }
+  validateResolvedBlockerIdentity({
+    canonicalData,
+    factId,
+  })
+  validateResolvedBlockerActor(canonicalData)
+  validateResolvedBlockerType(canonicalData)
+  validateResolvedBlockerEvidence(canonicalData)
+  if (canonicalData.resolution === "AUTHORITATIVE_RECONCILIATION") {
+    validateAuthoritativeResolutionMetadata(canonicalData)
+    return
+  }
+  if (!hasStructuredOperatorMetadata(canonicalData)) {
+    return
+  }
+  validateStructuredOperatorResolution(canonicalData)
 }
 
 export function validateLedgerInitializedFact({ factType, canonicalData }) {
@@ -192,9 +349,72 @@ maxLength: 64 })
   }
 }
 
+function validateDurableProcessIdentityEnvelope({ processIdentity, runtimeSessionId } = {}) {
+  if (!processIdentity || typeof processIdentity !== "object" || Array.isArray(processIdentity)) {
+    throw new TypeError("Process-start processIdentity must be an object")
+  }
+  const allowedFields = new Set(["application", "version", "runtimeSessionId", "processId", "startedAt", "source"])
+  if (Object.keys(processIdentity).some((key) => !allowedFields.has(key))) {
+    throw new TypeError("Process-start processIdentity contains unsupported fields")
+  }
+  if (processIdentity.application !== "harvester" ||
+      processIdentity.runtimeSessionId !== runtimeSessionId) {
+    throw new TypeError("Process-start processIdentity must match its Harvester runtime session")
+  }
+  requireNonEmptyString({
+    value: processIdentity.version,
+    field: "data.processIdentity.version",
+    maxLength: 80,
+  })
+  if (!Number.isSafeInteger(processIdentity.processId) || processIdentity.processId <= 0) {
+    throw new TypeError("Process-start processIdentity.processId must be a positive safe integer")
+  }
+  const { startedAt, source } = processIdentity
+  if (typeof startedAt !== "string") {
+    throw new TypeError("Process-start processIdentity.startedAt must be a canonical UTC timestamp")
+  }
+  const startedAtDate = new Date(startedAt)
+  if (Number.isNaN(startedAtDate.getTime()) || startedAtDate.toISOString() !== startedAt) {
+    throw new TypeError("Process-start processIdentity.startedAt must be a canonical UTC timestamp")
+  }
+  return source
+}
+
+function validateDurableProcessIdentitySource({ source } = {}) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) {
+    throw new TypeError("Process-start processIdentity.source must be an object")
+  }
+  const allowedSourceFields = new Set(["branch", "commit", "workingTree", "metadataSource"])
+  if (Object.keys(source).some((key) => !allowedSourceFields.has(key))) {
+    throw new TypeError("Process-start processIdentity.source contains unsupported fields")
+  }
+  const { branch, commit, workingTree, metadataSource } = source
+  if (branch !== null &&
+      (typeof branch !== "string" || branch.trim() !== branch || branch.length > 160)) {
+    throw new TypeError("Process-start processIdentity.source.branch must be a canonical string or null")
+  }
+  if (commit !== null &&
+      (typeof commit !== "string" || !/^[a-f0-9]{40,64}$/.test(commit))) {
+    throw new TypeError("Process-start processIdentity.source.commit must be a lowercase Git SHA or null")
+  }
+  if (!["clean", "dirty", "unknown"].includes(workingTree) ||
+      !["git", "environment", "unavailable"].includes(metadataSource)) {
+    throw new TypeError("Process-start processIdentity source status is invalid")
+  }
+}
+
+function validateDurableProcessIdentity({ processIdentity, runtimeSessionId } = {}) {
+  const source = validateDurableProcessIdentityEnvelope({
+    processIdentity,
+    runtimeSessionId,
+  })
+  validateDurableProcessIdentitySource({ source })
+}
+
+
 export function validateProcessStartedFact({ factType, canonicalData, factId, runtimeSessionId }) {
   if (factType === "PROCESS_STARTED") {
-    const allowedFields = new Set(["configurationFingerprint", "strategyName", "markets", "tradingEnabled"])
+    const allowedFields = new Set(["configurationFingerprint", "strategyName", "markets", "tradingEnabled", "processIdentity"])
     if (Object.keys(canonicalData).some((key) => !allowedFields.has(key))) {
       throw new TypeError("Process-start fact contains unsupported fields")
     }
@@ -215,6 +435,12 @@ maxLength: 64 })
     }
     if (factId !== `process-started:${  runtimeSessionId}`) {
       throw new TypeError("Process-start factId must match its runtime session identity")
+    }
+    if (canonicalData.processIdentity !== undefined) {
+      validateDurableProcessIdentity({
+        processIdentity: canonicalData.processIdentity,
+        runtimeSessionId,
+      })
     }
   }
 }

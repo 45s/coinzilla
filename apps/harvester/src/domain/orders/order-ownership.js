@@ -1,11 +1,15 @@
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
+
 function validateOwnershipShape({ ownership } = {}) {
   if (!ownership || typeof ownership !== "object" || Array.isArray(ownership)) {
     throw new TypeError("Order ownership must be an object")
   }
-  for (const field of ["strategyId", "positionId"]) {
-    if (typeof ownership[field] !== "string" || !ownership[field].trim()) {
-      throw new TypeError(`Order ownership requires a non-empty ${field}`)
-    }
+  const strategyId = normalizeStrategyId({
+    strategyId: ownership.strategyId,
+    errorMessage: "Order ownership requires a non-empty strategyId",
+  })
+  if (typeof ownership.positionId !== "string" || !ownership.positionId.trim()) {
+    throw new TypeError("Order ownership requires a non-empty positionId")
   }
   if (typeof ownership.purpose !== "string" || !ownership.purpose.trim()) {
     throw new TypeError("Order ownership requires a non-empty purpose")
@@ -14,6 +18,11 @@ function validateOwnershipShape({ ownership } = {}) {
       (typeof ownership.cycleId !== "string" || !ownership.cycleId.trim())) {
     throw new TypeError("Order ownership cycleId must be a non-empty string when provided")
   }
+  if (ownership.inventoryLotId !== undefined &&
+      (typeof ownership.inventoryLotId !== "string" || !ownership.inventoryLotId.trim())) {
+    throw new TypeError("Order ownership inventoryLotId must be a non-empty string when provided")
+  }
+  return strategyId
 }
 
 function validateOwnershipIdentity({ ownership, clientOrderId, brokerOrderId } = {}) {
@@ -38,7 +47,7 @@ function validateOwnershipIdentity({ ownership, clientOrderId, brokerOrderId } =
  * @returns {object} Immutable order ownership record.
  */
 export function createOrderOwnership({ ownership, clientOrderId, brokerOrderId } = {}) {
-  validateOwnershipShape({ ownership })
+  const strategyId = validateOwnershipShape({ ownership })
   validateOwnershipIdentity({
     ownership,
     clientOrderId,
@@ -47,7 +56,7 @@ export function createOrderOwnership({ ownership, clientOrderId, brokerOrderId }
 
   const normalized = {
     clientOrderId,
-    strategyId: ownership.strategyId.trim(),
+    strategyId,
     positionId: ownership.positionId.trim(),
   }
   if (brokerOrderId !== undefined) {
@@ -56,6 +65,9 @@ export function createOrderOwnership({ ownership, clientOrderId, brokerOrderId }
   normalized.purpose = ownership.purpose.trim()
   if (typeof ownership.cycleId === "string") {
     normalized.cycleId = ownership.cycleId.trim()
+  }
+  if (typeof ownership.inventoryLotId === "string") {
+    normalized.inventoryLotId = ownership.inventoryLotId.trim()
   }
   return Object.freeze(normalized)
 }
@@ -84,13 +96,16 @@ export function validateOrderOwnerships({ orders, ownerships } = {}) {
     })
   })
   const clientOrderIds = normalizedOwnerships.map((ownership) => ownership.clientOrderId)
-  const brokerOrderIds = normalizedOwnerships
-    .map((ownership) => ownership.brokerOrderId)
-    .filter((id) => id !== undefined)
+  const brokerOrderKeys = normalizedOwnerships
+    .filter((ownership) => ownership.brokerOrderId !== undefined)
+    .map((ownership) => {
+      const order = orders.find((item) => item.clientOrderId === ownership.clientOrderId)
+      return `${order.market.id}:${ownership.brokerOrderId}`
+    })
   if (new Set(clientOrderIds).size !== clientOrderIds.length) {
     throw new TypeError("OrderRegistry cannot contain duplicate ownership clientOrderIds")
   }
-  if (new Set(brokerOrderIds).size !== brokerOrderIds.length) {
+  if (new Set(brokerOrderKeys).size !== brokerOrderKeys.length) {
     throw new TypeError("OrderRegistry cannot contain duplicate ownership brokerOrderIds")
   }
   return Object.freeze(normalizedOwnerships)
@@ -105,7 +120,7 @@ export function validateOrderOwnerships({ orders, ownerships } = {}) {
  * @param {string} [options.brokerOrderId]
  * @returns {object|undefined} Matching immutable ownership record.
  */
-export function findOrderOwnership({ ownerships, clientOrderId, brokerOrderId } = {}) {
+function validateOwnershipLookup({ clientOrderId, brokerOrderId }) {
   if (clientOrderId === undefined && brokerOrderId === undefined) {
     throw new TypeError("OrderRegistry.getOwnership requires clientOrderId or brokerOrderId")
   }
@@ -115,13 +130,33 @@ export function findOrderOwnership({ ownerships, clientOrderId, brokerOrderId } 
   if (brokerOrderId !== undefined && (typeof brokerOrderId !== "string" || !brokerOrderId.trim())) {
     throw new TypeError("OrderRegistry.getOwnership brokerOrderId must be a non-empty string")
   }
+}
 
-  const byClientOrderId = clientOrderId === undefined
+function findOwnershipByClientId({ ownerships, clientOrderId }) {
+  return clientOrderId === undefined
     ? undefined
     : ownerships.find((ownership) => ownership.clientOrderId === clientOrderId)
-  const byBrokerOrderId = brokerOrderId === undefined
+}
+
+function findOwnershipByBrokerId({ ownerships, brokerOrderId }) {
+  return brokerOrderId === undefined
     ? undefined
     : ownerships.find((ownership) => ownership.brokerOrderId === brokerOrderId)
+}
+
+export function findOrderOwnership({ ownerships, clientOrderId, brokerOrderId } = {}) {
+  validateOwnershipLookup({
+    clientOrderId,
+    brokerOrderId,
+  })
+  const byClientOrderId = findOwnershipByClientId({
+    ownerships,
+    clientOrderId,
+  })
+  const byBrokerOrderId = findOwnershipByBrokerId({
+    ownerships,
+    brokerOrderId,
+  })
   if (clientOrderId !== undefined && brokerOrderId !== undefined &&
       byClientOrderId !== byBrokerOrderId) {
     throw new Error("Order ownership clientOrderId and brokerOrderId identify different registered orders")
