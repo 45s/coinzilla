@@ -1,7 +1,13 @@
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
-import { Asset, Balance, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import { Asset,
+  Balance,
+  CanonicalOrder,
+  Fill,
+  Market,
+  Money,
+  Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { createAccountSnapshotManager } from "./create-account-snapshot-manager.js"
 import { calculateVerifiedLegacySpotAllocation } from "../../strategies/legacy-position-reducer/domain/legacy-spot-allocation.js"
@@ -77,7 +83,9 @@ const createFixture = ({
   logger = {},
   monotonicNow,
 } = {}) => {
-  const { baseAsset, quoteAsset, market } = createFixtureMarket()
+  const { baseAsset,
+    quoteAsset,
+    market } = createFixtureMarket()
   const state = {
     accountSnapshots,
     accountSnapshotError,
@@ -174,7 +182,8 @@ test("captures configured-asset balances and durably publishes the account audit
 })
 
 
-function createCommissionAssetBalance({ asset, amount } = {}) {
+function createCommissionAssetBalance({ asset,
+  amount } = {}) {
   return new Balance({
     free: new Quantity({ amount,
 asset }),
@@ -183,7 +192,11 @@ asset }),
   })
 }
 
-function createCommissionAssetSnapshot({ market, sourceTime, bnb, xrp, bnbAmount } = {}) {
+function createCommissionAssetSnapshot({ market,
+  sourceTime,
+  bnb,
+  xrp,
+  bnbAmount } = {}) {
   return createAccountSnapshot({
     market,
     sourceTime,
@@ -221,7 +234,8 @@ bnbAmount: "0.9999" }),
   }
 }
 
-async function assertCommissionBaselinePublished({ fixture, bnb }) {
+async function assertCommissionBaselinePublished({ fixture,
+  bnb }) {
   const baseline = await fixture.manager.publishCommissionAssetBaseline({
     assetId: bnb.id,
     assetCode: bnb.code,
@@ -292,7 +306,12 @@ test("fails closed when an actual commission asset has no PREFLIGHT balance", as
   assert.equal(fixture.publishedEvents.length, 1)
 })
 
-function createPartialActiveOrder({ market, side, clientOrderId, price, originalQuantity, executedQuantity } = {}) {
+function createPartialActiveOrder({ market,
+  side,
+  clientOrderId,
+  price,
+  originalQuantity,
+  executedQuantity } = {}) {
   return new CanonicalOrder({
     clientOrderId,
     brokerOrderId: `${clientOrderId}-broker`,
@@ -352,7 +371,8 @@ activeOrders }
 
 test("captures Portfolio and active-order baselines at the account snapshot boundary", async () => {
   const fixtureMarket = createFixtureMarket().market
-  const { portfolio, activeOrders } = createPortfolioAndActiveOrderBaseline({ market: fixtureMarket })
+  const { portfolio,
+    activeOrders } = createPortfolioAndActiveOrderBaseline({ market: fixtureMarket })
   const fixture = createFixture({
     accountSnapshots: [createAccountSnapshot({ market: fixtureMarket,
 sourceTime: 100 })],
@@ -620,7 +640,8 @@ test("records unowned open orders as blocked and scopes the strategy gate to the
 })
 
 
-async function assertAccountSnapshotTimeout({ fixture, timeout }) {
+async function assertAccountSnapshotTimeout({ fixture,
+  timeout }) {
   await assert.rejects(
     fixture.manager.publishAccountSnapshot({
       phase: "RECOVERY",
@@ -1165,7 +1186,8 @@ test("publishes only the verified legacy Spot quantity into the separate account
         sourceTime: 104,
       }),
     ],
-    additionalTrackedBaseQuantityProvider: ({ balances, portfolio }) =>
+    additionalTrackedBaseQuantityProvider: ({ balances,
+      portfolio }) =>
       calculateVerifiedLegacySpotAllocation({
         balances,
         portfolio,
@@ -1267,9 +1289,21 @@ test("exposes immutable readiness snapshots before any account audit has complet
     getHasCanonicalOwnershipReconciliation: () => true,
   })
   assert.deepEqual(manager.getReadinessSnapshot(), {
-    preflight: { completed: false, durable: false, sourceTime: null, balanceCount: 0 },
-    openOrders: { completed: false, durable: false, phase: null, observedAt: null, orderCount: null, readiness: "UNKNOWN", blockReasons: [], unownedSymbols: [], preflight: null },
-    currentAccount: { sourceTime: null, balanceCount: null },
+    preflight: { completed: false,
+      durable: false,
+      sourceTime: null,
+      balanceCount: 0 },
+    openOrders: { completed: false,
+      durable: false,
+      phase: null,
+      observedAt: null,
+      orderCount: null,
+      readiness: "UNKNOWN",
+      blockReasons: [],
+      unownedSymbols: [],
+      preflight: null },
+    currentAccount: { sourceTime: null,
+      balanceCount: null },
   })
   assert.equal(manager.hasUnownedOpenOrdersForSymbol({ symbol: "BTCUSDT" }), false)
   assert.equal(manager.hasUnownedOpenOrdersForSymbol({}), false)

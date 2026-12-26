@@ -1,8 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { EVENT, mapFact } from "./map-operational-state-fact.js"
+import { EVENT,
+  mapFact } from "./map-operational-state-fact.js"
 
-function map({ record, state = {} }) {
+function map({ record,
+  state = {} }) {
   return mapFact({
     record: {
       factId: "fact-1",
@@ -135,30 +137,92 @@ test("strategy projectors own strategy-specific facts before generic mapping", (
 
 
 test("maps cancellation intents and terminal or uncertain cancellation outcomes", () => {
-  const orderIntents = new Map([["client-1", { clientOrderId: "client-1", symbol: "BTCUSDT", side: "BUY", type: "LIMIT", price: "10", quantity: "1" }]])
+  const orderIntents = new Map([["client-1", { clientOrderId: "client-1",
+    symbol: "BTCUSDT",
+    side: "BUY",
+    type: "LIMIT",
+    price: "10",
+    quantity: "1" }]])
   const cancellationIntents = new Map()
-  const intent = { clientOrderId: "client-1", symbol: "BTCUSDT", side: "BUY", type: "LIMIT", price: "10", quantity: "1", brokerOrderId: "broker-1", executedQuantity: "0", reason: "USER_REQUESTED", status: "OPEN" }
-  assert.equal(map({ record: { factType: "ORDER_CANCELLATION_INTENT", data: intent }, state: { orderIntents, cancellationIntents } })[0].name, EVENT.CANCEL_REQUESTED)
-  assert.throws(() => map({ record: { factType: "ORDER_CANCELLATION_INTENT", data: intent }, state: { orderIntents, cancellationIntents } }), (error) => error.code === "HARVESTER_OPERATIONAL_STATE_DUPLICATE_PENDING_CANCELLATION")
-  const canceled = map({ record: { factType: "ORDER_CANCELLATION_OUTCOME", data: { ...intent, outcome: "CANCELED" } }, state: { orderIntents, cancellationIntents } })
+  const intent = { clientOrderId: "client-1",
+    symbol: "BTCUSDT",
+    side: "BUY",
+    type: "LIMIT",
+    price: "10",
+    quantity: "1",
+    brokerOrderId: "broker-1",
+    executedQuantity: "0",
+    reason: "USER_REQUESTED",
+    status: "OPEN" }
+  assert.equal(map({ record: { factType: "ORDER_CANCELLATION_INTENT",
+    data: intent },
+    state: { orderIntents,
+    cancellationIntents } })[0].name, EVENT.CANCEL_REQUESTED)
+  assert.throws(() => map({ record: { factType: "ORDER_CANCELLATION_INTENT",
+    data: intent },
+    state: { orderIntents,
+    cancellationIntents } }), (error) => error.code === "HARVESTER_OPERATIONAL_STATE_DUPLICATE_PENDING_CANCELLATION")
+  const canceled = map({ record: { factType: "ORDER_CANCELLATION_OUTCOME",
+    data: { ...intent,
+    outcome: "CANCELED" } },
+    state: { orderIntents,
+    cancellationIntents } })
   assert.equal(canceled[0].name, EVENT.CANCELLED)
   cancellationIntents.set("client-1", intent)
-  const unknown = map({ record: { factType: "ORDER_CANCELLATION_OUTCOME", data: { ...intent, outcome: "UNKNOWN" } }, state: { orderIntents, cancellationIntents } })
+  const unknown = map({ record: { factType: "ORDER_CANCELLATION_OUTCOME",
+    data: { ...intent,
+    outcome: "UNKNOWN" } },
+    state: { orderIntents,
+    cancellationIntents } })
   assert.equal(unknown[0].name, EVENT.CANCEL_FAILED)
 })
 
 test("maps fills without optional provenance and validates provider-attributed fills", () => {
-  const fill = { fillId: "fill-1", tradeId: "trade-1", brokerOrderId: "broker-1", clientOrderId: null, symbol: "BTCUSDT", side: "BUY", price: "10", quantity: "1", quoteQuantity: "10", liquidityRole: "MAKER", executedAt: null, commissionStatus: "COMPLETE", commissions: [{ amount: "0.1", assetId: "asset:BNB", assetCode: "BNB", quoteValue: null }] }
-  const mapped = map({ record: { factType: "EXECUTION_FILL_APPLIED", data: fill } })
+  const fill = { fillId: "fill-1",
+    tradeId: "trade-1",
+    brokerOrderId: "broker-1",
+    clientOrderId: null,
+    symbol: "BTCUSDT",
+    side: "BUY",
+    price: "10",
+    quantity: "1",
+    quoteQuantity: "10",
+    liquidityRole: "MAKER",
+    executedAt: null,
+    commissionStatus: "COMPLETE",
+    commissions: [{ amount: "0.1",
+    assetId: "asset:BNB",
+    assetCode: "BNB",
+    quoteValue: null }] }
+  const mapped = map({ record: { factType: "EXECUTION_FILL_APPLIED",
+    data: fill } })
   assert.equal(mapped[0].data.commissions[0].asset, "BNB")
-  const providerFill = { ...fill, clientOrderId: "client-1", providerInstanceId: "binance-primary", providerType: "binance", accountId: "account-1" }
-  const orderIntents = new Map([["client-1", { clientOrderId: "client-1", providerInstanceId: "binance-primary", providerType: "binance", accountId: "account-1", symbol: "BTCUSDT", side: "BUY" }]])
-  assert.equal(map({ record: { factType: "EXECUTION_FILL_APPLIED", data: providerFill }, state: { orderIntents } })[0].name, EVENT.FILL_APPLIED)
-  assert.throws(() => map({ record: { factType: "EXECUTION_FILL_APPLIED", data: providerFill } }), (error) => error.code === "HARVESTER_OPERATIONAL_STATE_FILL_WITHOUT_INTENT")
+  const providerFill = { ...fill,
+    clientOrderId: "client-1",
+    providerInstanceId: "binance-primary",
+    providerType: "binance",
+    accountId: "account-1" }
+  const orderIntents = new Map([["client-1", { clientOrderId: "client-1",
+    providerInstanceId: "binance-primary",
+    providerType: "binance",
+    accountId: "account-1",
+    symbol: "BTCUSDT",
+    side: "BUY" }]])
+  assert.equal(map({ record: { factType: "EXECUTION_FILL_APPLIED",
+    data: providerFill },
+    state: { orderIntents } })[0].name, EVENT.FILL_APPLIED)
+  assert.throws(() => map({ record: { factType: "EXECUTION_FILL_APPLIED",
+    data: providerFill } }), (error) => error.code === "HARVESTER_OPERATIONAL_STATE_FILL_WITHOUT_INTENT")
 })
 
 test("allows strategy decorators to replace generic mappings and preserves unknown facts", () => {
-  const events = map({ record: { factType: "UNKNOWN_FACT", data: {} }, state: { strategyProjectors: [{ mapFact: () => [], decorateMappedFact: () => [{ name: "decorated", data: {} }] }] } })
-  assert.deepEqual(events, [{ name: "decorated", data: {} }])
-  assert.deepEqual(map({ record: { factType: "UNKNOWN_FACT", data: {} } }), [])
+  const events = map({ record: { factType: "UNKNOWN_FACT",
+    data: {} },
+    state: { strategyProjectors: [{ mapFact: () => [],
+    decorateMappedFact: () => [{ name: "decorated",
+    data: {} }] }] } })
+  assert.deepEqual(events, [{ name: "decorated",
+    data: {} }])
+  assert.deepEqual(map({ record: { factType: "UNKNOWN_FACT",
+    data: {} } }), [])
 })
