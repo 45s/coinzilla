@@ -419,20 +419,44 @@ export function handleCancelledEvent({ data, name, sequence, state }) {
 }
 
 
-export function handleCancelFailedEvent({
-     data,
-    name,
-    sequence,
-    state 
-  }) {
+function reconcileFailedCancellationBrokerIdentity({ data, order, state }) {
+  if (data.brokerOrderId === undefined) {
+    return
+  }
+  const brokerOrderId = requireString({
+    value: data.brokerOrderId,
+    field: "brokerOrderId",
+  })
+  if (order.brokerOrderId === undefined) {
+    const existingOwner = state.clientIdByBrokerId.get(brokerOrderId)
+    if (existingOwner && existingOwner !== order.clientOrderId) {
+      throw new JournalProjectionError({
+        code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+        message: "Cancellation failure brokerOrderId is already owned by another clientOrderId",
+      })
+    }
+    order.brokerOrderId = brokerOrderId
+    order.submissionOutcome = "ACKNOWLEDGED"
+    order.exchangeStatusHint = "UNKNOWN"
+    state.clientIdByBrokerId.set(brokerOrderId, order.clientOrderId)
+  } else if (order.brokerOrderId !== brokerOrderId) {
+    throw new JournalProjectionError({
+      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
+      message: "Cancellation failure changed brokerOrderId",
+    })
+  }
+}
+
+
+export function handleCancelFailedEvent({ data, name, sequence, state }) {
   const clientOrderId = requireString({
-     value: data.clientOrderId,
-field: "clientOrderId" 
+    value: data.clientOrderId,
+    field: "clientOrderId",
   })
   const order = requireProjectedOrder({
-     state,
-clientOrderId,
-eventName: name 
+    state,
+    clientOrderId,
+    eventName: name,
   })
   if (order.submissionOutcome === "REJECTED") {
     throw new JournalProjectionError({
@@ -455,30 +479,7 @@ eventName: name
     fields: ["providerInstanceId", "providerType", "accountId", "symbol", "side"],
     message: "Cancellation failure conflicts with the owned order identity",
   })
-  if (data.brokerOrderId !== undefined) {
-    const brokerOrderId = requireString({
-     value: data.brokerOrderId,
-field: "brokerOrderId" 
-  })
-    if (order.brokerOrderId === undefined) {
-      const existingOwner = state.clientIdByBrokerId.get(brokerOrderId)
-      if (existingOwner && existingOwner !== order.clientOrderId) {
-        throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
-      message: "Cancellation failure brokerOrderId is already owned by another clientOrderId",
-    })
-      }
-      order.brokerOrderId = brokerOrderId
-      order.submissionOutcome = "ACKNOWLEDGED"
-      order.exchangeStatusHint = "UNKNOWN"
-      state.clientIdByBrokerId.set(brokerOrderId, order.clientOrderId)
-    } else if (order.brokerOrderId !== brokerOrderId) {
-      throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.ORDER_LIFECYCLE_INVALID,
-      message: "Cancellation failure changed brokerOrderId",
-    })
-    }
-  }
+  reconcileFailedCancellationBrokerIdentity({ data, order, state })
   order.cancellationState = "UNKNOWN"
   order.cancellationSequence = sequence
   order.recoveryStatus = "UNKNOWN"
