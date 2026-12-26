@@ -731,11 +731,12 @@ function writeBoundedStandardConsoleRecord({
     ? ` ${JSON.stringify(details)}`
     : ""
   const availableDetailsLength = Math.max(0, MAX_CONSOLE_LINE_LENGTH - plainPrefix.length - 1)
-  const suffix = serializedDetails.length > availableDetailsLength
-    ? availableDetailsLength > 3
+  let suffix = serializedDetails
+  if (serializedDetails.length > availableDetailsLength) {
+    suffix = availableDetailsLength > 3
       ? `${serializedDetails.slice(0, availableDetailsLength - 3)}...`
       : ""
-    : serializedDetails
+  }
   const plainLine = `${plainPrefix}${suffix}`
   const boundedLine = plainLine.length > MAX_CONSOLE_LINE_LENGTH
     ? `${plainLine.slice(0, MAX_CONSOLE_LINE_LENGTH - 3)}...`

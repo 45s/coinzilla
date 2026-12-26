@@ -51,7 +51,10 @@ export function createOrderLifecycleLogData({
   status,
   detail,
 } = {}) {
-  validateOrderLifecycleLogInput({ order, status })
+  validateOrderLifecycleLogInput({
+    order,
+    status,
+  })
   const quantity = order.originalQuantity?.amount ?? "0"
   const executedQuantity = order.executedQuantity?.amount ?? "0"
   const remainingQuantity = subtractDecimal({
@@ -121,7 +124,10 @@ export function getOrderLifecycleStatus({ order, previousOrder } = {}) {
   if (!order || typeof order.status !== "string") {
     return undefined
   }
-  if (previousOrder && !hasOrderLifecycleChanged({ order, previousOrder })) {
+  if (previousOrder && !hasOrderLifecycleChanged({
+    order,
+    previousOrder,
+  })) {
     return undefined
   }
   return mapOrderStatusToLifecycleStatus(order.status)

@@ -206,7 +206,10 @@ function createPolicyFilteredNotificationEventBus({ eventBus, policy } = {}) {
     subscribe: ({ name, handler }) => eventBus.subscribe({
       name,
       handler: async (event) => {
-        if (!policy.shouldNotify({ name: event.name, data: event.data })) {
+        if (!policy.shouldNotify({
+          name: event.name,
+          data: event.data,
+        })) {
           return
         }
         await handler(event)
@@ -271,7 +274,10 @@ export async function subscribeHarvesterTelegramNotifications({
 } = {}) {
   const policy = resolveTelegramNotificationPolicy({ telegramConfig })
   const notificationSubscriber = subscribeTelegramNotifications({
-    eventBus: createPolicyFilteredNotificationEventBus({ eventBus, policy }),
+    eventBus: createPolicyFilteredNotificationEventBus({
+      eventBus,
+      policy,
+    }),
     notifier,
     logger,
     eventNames: policy.eventNames,
@@ -280,7 +286,11 @@ export async function subscribeHarvesterTelegramNotifications({
   const subscriptions = []
 
   try {
-    subscribeHarvesterEventMappings({ eventBus, policy, subscriptions })
+    subscribeHarvesterEventMappings({
+      eventBus,
+      policy,
+      subscriptions,
+    })
   } catch (error) {
     for (const subscription of subscriptions) {
       subscription.unsubscribe()
@@ -296,7 +306,10 @@ export async function subscribeHarvesterTelegramNotifications({
   }
 
   return Object.freeze({
-    close: () => closeTelegramSubscriptions({ subscriptions, notificationSubscriber }),
+    close: () => closeTelegramSubscriptions({
+      subscriptions,
+      notificationSubscriber,
+    }),
     getDiagnostics: notificationSubscriber.getDiagnostics,
     supportedEventNames: HARVESTER_TELEGRAM_NOTIFICATION_EVENTS,
   })
