@@ -144,16 +144,29 @@ test("rejects malformed position, market, pair and canonical market snapshots", 
     /stable positionId/,
   )
   assert.throws(
-    () => validate({ marketPrice: { ...marketPrice, symbol: "" } }),
+    () => validate({
+      marketPrice: {
+        ...marketPrice,
+        symbol: "",
+      },
+    }),
     /market symbol/,
   )
   assert.throws(
-    () => validate({ marketPrice: { ...marketPrice, price: "0" } }),
+    () => validate({
+      marketPrice: {
+        ...marketPrice,
+        price: "0",
+      },
+    }),
     /greater than zero/,
   )
   assert.throws(
     () => validate({
-      pairConfig: { ...pairConfig, priceStepPercent: "100" },
+      pairConfig: {
+        ...pairConfig,
+        priceStepPercent: "100",
+      },
     }),
     /less than 100/,
   )

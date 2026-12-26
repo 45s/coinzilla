@@ -25,7 +25,10 @@ function createState() {
     strategySafetyPauseStatuses: new Map([["BTCUSDT", {
       reason: "ORDER_SUBMISSION_UNKNOWN",
       status: "INCOMPLETE",
-      unresolvedOrders: [{ clientOrderId: "pending-1", status: "UNKNOWN" }],
+      unresolvedOrders: [{
+        clientOrderId: "pending-1",
+        status: "UNKNOWN",
+      }],
       pauseFactPersisted: true,
       blockerPersisted: false,
       incompleteReasons: ["order outcome is unknown"],
@@ -54,7 +57,10 @@ test("projects bounded market, pause, order, coverage and external blocker diagn
     journalDurable: false,
     coverageResult: {
       ok: false,
-      errors: [{ code: "STALE_PRICE", reason: "price evidence is stale" }],
+      errors: [{
+        code: "STALE_PRICE",
+        reason: "price evidence is stale",
+      }],
       data: {
         covered: false,
         failureStage: "PRICE_VALIDATION",
@@ -66,7 +72,9 @@ test("projects bounded market, pause, order, coverage and external blocker diagn
           keepQuantity: "0.1",
           sellableQuantity: "0.9",
         }],
-        marketPriceEventIds: { [symbol]: "coverage-event" },
+        marketPriceEventIds: {
+          [symbol]: "coverage-event",
+        },
         buyEvidenceSignature: getBuyEvidenceSignatureFromState({ state, symbol }),
       },
     },
