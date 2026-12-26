@@ -1098,7 +1098,11 @@
         "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
         "src/use-cases/create-market-price-transition-handler.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js",
-        "src/strategies/coin-grabber/conservative/domain/strategy-error.js"
+        "src/strategies/coin-grabber/conservative/domain/strategy-error.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6741,7 +6745,11 @@
         "src/bootstrap/subscriptions/market-price-initial-seeding.js",
         "src/bootstrap/subscriptions/market-data-routing.js",
         "src/bootstrap/subscriptions/market-data-source-identity.js",
-        "src/bootstrap/subscriptions/strategy-evaluation.js"
+        "src/bootstrap/subscriptions/strategy-evaluation.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
