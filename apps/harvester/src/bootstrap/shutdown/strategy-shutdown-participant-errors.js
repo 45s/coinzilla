@@ -1,8 +1,13 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
 class StrategyShutdownError extends SystemCustomError {
-  constructor({ message, code, context = {}, cause } = {}) {
-    super(message, { code, context, ...(cause === undefined ? {} : { cause }) })
+  constructor({ message,
+    code,
+    context = {},
+    cause } = {}) {
+    super(message, { code,
+      context,
+      ...(cause === undefined ? {} : { cause }) })
     this.name = "StrategyShutdownError"
   }
 }

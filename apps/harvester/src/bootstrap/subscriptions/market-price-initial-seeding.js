@@ -17,10 +17,7 @@ class MarketPriceSeedError extends SystemCustomError {
   }
 }
 
-async function getInitialMarketPriceEvent({ broker,
-  sourceIdentity,
-  symbol,
-  now }) {
+async function getInitialMarketPriceEvent({ broker, sourceIdentity, symbol, now }) {
   let result
   try {
     result = await broker.getPrices({ symbol })
@@ -37,11 +34,7 @@ async function getInitialMarketPriceEvent({ broker,
     })
   }
   const priceEvent = attachMarketDataSourceIdentity({
-    event: {
-      symbol: result.data.symbol,
-      price: result.data.price,
-      timestamp: now(),
-    },
+    event: { symbol: result.data.symbol, price: result.data.price, timestamp: now() },
     sourceIdentity,
   })
   const marketPrice = createMarketPrice({ priceEvent })
@@ -55,29 +48,11 @@ async function getInitialMarketPriceEvent({ broker,
   return priceEvent
 }
 
-async function processInitialMarketPrice({ context,
-  reportPriceError,
-  symbol,
-  pairConfig,
-  priceEvent,
-  intakeState }) {
-  recordStrategyMarketEvent({
-    executionRoutes: context.executionRoutes,
-    symbol,
-    intakeState,
-    now: context.now,
-  })
+async function processInitialMarketPrice({ context, reportPriceError, symbol, pairConfig, priceEvent, intakeState }) {
+  recordStrategyMarketEvent({ executionRoutes: context.executionRoutes, symbol, intakeState, now: context.now })
   const startedAt = globalThis.performance?.now?.() ?? Date.now()
-  const processed = await context.processMarketPrice({
-    symbol,
-    priceEvent,
-    pairConfig,
-    settings: context.settings,
-  })
-  const durationMs = Math.max(
-    0,
-    Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
-  )
+  const processed = await context.processMarketPrice({ symbol, priceEvent, pairConfig, settings: context.settings })
+  const durationMs = Math.max(0, Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt))
   logMarketPriceEvaluation({
     logger: context.logger,
     symbol,
@@ -90,15 +65,59 @@ async function processInitialMarketPrice({ context,
     priceFresh: true,
   })
   if (!processed.ok) {
-    reportPriceError({ symbol,
-errors: processed.errors })
+    reportPriceError({ symbol, errors: processed.errors })
     return
   }
   intakeState.initialPriceSeeded = true
 }
 
-export async function seedMissingInitialPrices({ context,
-  reportPriceError }) {
+function reportMissingMarketIntakeState({ context, symbol }) {
+  const error = new MarketPriceSeedError({
+    message: `Missing market-price intake state for enabled pair ${symbol}`,
+    code: MARKET_PRICE_SEED_ERROR_CODES.INTAKE_STATE_MISSING,
+    symbol,
+  })
+  if (!context.allowPartialMarketData) {
+    throw error
+  }
+  context.logger.error?.({
+    message: "Initial market-price seed cannot start without market intake state; execution route remains blocked",
+    symbol,
+    error,
+  })
+  return false
+}
+
+async function seedMarketPair({ context, reportPriceError, symbol, pairConfig, intakeState, now }) {
+  if (!intakeState.marketPriceSubscriptionReady) {
+    return false
+  }
+  if (intakeState.latestWebSocketPriceTask) {
+    await intakeState.latestWebSocketPriceTask
+  }
+  if (intakeState.hasFreshWebSocketPrice) {
+    return true
+  }
+  try {
+    const { broker, sourceIdentity } = resolveMarketDataBroker({ context, symbol })
+    const priceEvent = await getInitialMarketPriceEvent({ broker, sourceIdentity, symbol, now })
+    await processInitialMarketPrice({ context, reportPriceError, symbol, pairConfig, priceEvent, intakeState })
+    return true
+  } catch (error) {
+    context.logger.error?.({
+      message: "Initial market-price seed failed; execution route remains blocked",
+      symbol,
+      providerInstanceId: context.marketDataSources?.[symbol] ?? context.providerInstanceId ?? null,
+      error,
+    })
+    if (!context.allowPartialMarketData) {
+      throw error
+    }
+    return false
+  }
+}
+
+export async function seedMissingInitialPrices({ context, reportPriceError }) {
   const { pairs, marketPriceIntake, now } = context
   const failedSymbols = []
   for (const [symbol, pairConfig] of Object.entries(pairs)) {
@@ -106,59 +125,11 @@ export async function seedMissingInitialPrices({ context,
       continue
     }
     const intakeState = marketPriceIntake.get(symbol)
-    if (!intakeState) {
-      const error = new MarketPriceSeedError({
-        message: `Missing market-price intake state for enabled pair ${symbol}`,
-        code: MARKET_PRICE_SEED_ERROR_CODES.INTAKE_STATE_MISSING,
-        symbol,
-      })
-      if (!context.allowPartialMarketData) {
-        throw error
-      }
+    const seeded = intakeState
+      ? await seedMarketPair({ context, reportPriceError, symbol, pairConfig, intakeState, now })
+      : reportMissingMarketIntakeState({ context, symbol })
+    if (!seeded) {
       failedSymbols.push(symbol)
-      context.logger.error?.({
-        message: "Initial market-price seed cannot start without market intake state; execution route remains blocked",
-        symbol,
-        error,
-      })
-      continue
-    }
-    if (!intakeState.marketPriceSubscriptionReady) {
-      failedSymbols.push(symbol)
-      continue
-    }
-    if (intakeState.latestWebSocketPriceTask) {
-      await intakeState.latestWebSocketPriceTask
-    }
-    if (intakeState.hasFreshWebSocketPrice) {
-      continue
-    }
-    try {
-      const { broker, sourceIdentity } = resolveMarketDataBroker({ context,
-  symbol })
-      const priceEvent = await getInitialMarketPriceEvent({
-        broker,
-        sourceIdentity,
-        symbol,
-        now,
-      })
-      await processInitialMarketPrice({ context,
-  reportPriceError,
-  symbol,
-  pairConfig,
-  priceEvent,
-  intakeState })
-    } catch (error) {
-      failedSymbols.push(symbol)
-      context.logger.error?.({
-        message: "Initial market-price seed failed; execution route remains blocked",
-        symbol,
-        providerInstanceId: context.marketDataSources?.[symbol] ?? context.providerInstanceId ?? null,
-        error,
-      })
-      if (!context.allowPartialMarketData) {
-        throw error
-      }
     }
   }
   return failedSymbols
