@@ -27,7 +27,7 @@ function resolveAuditFlushFailure({ flushed, stage }) {
 }
 
 
-function createAuditFlushError({
+export function createAuditFlushError({
   flushed,
   message,
   stage,
