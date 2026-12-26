@@ -6723,7 +6723,8 @@
         "src/bootstrap/subscriptions/market-data-health.js",
         "src/bootstrap/subscriptions/market-price-intake.js",
         "src/bootstrap/subscriptions/market-data-subscriptions.js",
-        "src/bootstrap/subscriptions/market-price-initial-seeding.js"
+        "src/bootstrap/subscriptions/market-price-initial-seeding.js",
+        "src/bootstrap/subscriptions/market-data-routing.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -12152,6 +12153,15 @@
     },
     {
       "path": "src/bootstrap/subscriptions/market-price-initial-seeding.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-routing.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
