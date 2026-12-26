@@ -6,16 +6,25 @@ import { drainUserData } from "./user-data-drain.js"
 
 test("reports an unconfirmed user-data drain", async () => {
   const blockers = await drainUserData({
-    drainUserDataEvents: async () => ({ ok: false, errors: [] }),
+    drainUserDataEvents: async () => ({
+      ok: false,
+      errors: [],
+    }),
     stageDiagnostics: new Map(),
   })
   assert.deepEqual(blockers, ["USER_DATA_DRAIN:UNCONFIRMED"])
 })
 
 test("preserves structured user-data drain failures", async () => {
-  const failure = Object.assign(new Error("drain failed"), { code: "STREAM_UNAVAILABLE" })
+  const failure = Object.assign(
+    new Error("drain failed"),
+    { code: "STREAM_UNAVAILABLE" },
+  )
   const blockers = await drainUserData({
-    drainUserDataEvents: async () => ({ ok: false, errors: [failure] }),
+    drainUserDataEvents: async () => ({
+      ok: false,
+      errors: [failure],
+    }),
     stageDiagnostics: new Map(),
   })
   assert.deepEqual(blockers, ["USER_DATA_DRAIN:STREAM_UNAVAILABLE"])
@@ -55,7 +64,12 @@ test("reports a missing journal flush capability", async () => {
 
 test("accepts a durable journal flush", async () => {
   const result = await flushJournal({
-    eventPublisher: { flush: async () => ({ ok: true, durable: true }) },
+    eventPublisher: {
+      flush: async () => ({
+        ok: true,
+        durable: true,
+      }),
+    },
     stageDiagnostics: new Map(),
   })
   assert.equal(result.durable, true)
@@ -64,7 +78,13 @@ test("accepts a durable journal flush", async () => {
 
 test("reports a non-durable journal flush without errors", async () => {
   const result = await flushJournal({
-    eventPublisher: { flush: async () => ({ ok: false, durable: false, errors: [] }) },
+    eventPublisher: {
+      flush: async () => ({
+        ok: false,
+        durable: false,
+        errors: [],
+      }),
+    },
     stageDiagnostics: new Map(),
   })
   assert.equal(result.durable, false)
@@ -72,9 +92,18 @@ test("reports a non-durable journal flush without errors", async () => {
 })
 
 test("preserves structured journal flush failures", async () => {
-  const failure = Object.assign(new Error("flush failed"), { code: "JOURNAL_IO_FAILURE" })
+  const failure = Object.assign(
+    new Error("flush failed"),
+    { code: "JOURNAL_IO_FAILURE" },
+  )
   const result = await flushJournal({
-    eventPublisher: { flush: async () => ({ ok: false, durable: false, errors: [failure] }) },
+    eventPublisher: {
+      flush: async () => ({
+        ok: false,
+        durable: false,
+        errors: [failure],
+      }),
+    },
     stageDiagnostics: new Map(),
   })
   assert.deepEqual(result.blockers, ["JOURNAL_IO_FAILURE"])
@@ -97,7 +126,12 @@ test("propagates an aborted journal flush", async () => {
   controller.abort(new Error("flush aborted"))
   await assert.rejects(
     flushJournal({
-      eventPublisher: { flush: async () => ({ ok: true, durable: true }) },
+      eventPublisher: {
+        flush: async () => ({
+          ok: true,
+          durable: true,
+        }),
+      },
       signal: controller.signal,
       stageDiagnostics: new Map(),
     }),

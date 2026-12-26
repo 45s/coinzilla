@@ -29,10 +29,10 @@ const CANCELLATION_FAILURE_OUTCOMES = new Map([
   ["EXPIRED", "UNCONFIRMED"],
 ])
 
-function requireRecord({ record,
-  index }) {
-  if (!record || typeof record !== "object" || Array.isArray(record) ||
-
+function mapFill({ data }) {
+  return {
+    fillId: data.fillId,
+    tradeId: data.tradeId,
     brokerOrderId: data.brokerOrderId,
     ...(data.clientOrderId == null ? {} : { clientOrderId: data.clientOrderId }),
     ...(data.providerInstanceId === undefined ? {} : {

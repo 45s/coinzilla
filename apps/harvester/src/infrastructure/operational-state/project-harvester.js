@@ -3,9 +3,10 @@ import { createOperationalStateIntegrityError } from "./operational-state-integr
 import { projectHarvesterJournalRecovery } from "../journal/project-harvester-journal-recovery.js"
 import { EVENT, mapFact } from "./map-operational-state-fact.js"
 
-
-
-
+function requireRecord({ record,
+  index }) {
+  if (!record || typeof record !== "object" || Array.isArray(record) ||
+      typeof record.factId !== "string" || !record.factId.trim() ||
       typeof record.factType !== "string" || !record.factType.trim() ||
       typeof record.runtimeSessionId !== "string" || !record.runtimeSessionId.trim() ||
       typeof record.sequence !== "string" || !/^(0|[1-9][0-9]*)$/.test(record.sequence) ||
@@ -30,10 +31,6 @@ data },
   }
 }
 
-function mapFill({ data }) {
-  return {
-    fillId: data.fillId,
-    tradeId: data.tradeId,
 
 /**
  * Project the application-owned durable stream into the existing canonical

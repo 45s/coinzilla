@@ -26,7 +26,10 @@ test("account snapshot facts map to the canonical account snapshot event", () =>
         data,
       },
     }),
-    [{ name: EVENT.ACCOUNT_SNAPSHOT, data }],
+    [{
+      name: EVENT.ACCOUNT_SNAPSHOT,
+      data,
+    }],
   )
 })
 
