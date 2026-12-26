@@ -6,6 +6,35 @@ import { EVENT, mapFact } from "./map-operational-state-fact.js"
 
 
 
+      typeof record.factType !== "string" || !record.factType.trim() ||
+      typeof record.runtimeSessionId !== "string" || !record.runtimeSessionId.trim() ||
+      typeof record.sequence !== "string" || !/^(0|[1-9][0-9]*)$/.test(record.sequence) ||
+      !record.data || typeof record.data !== "object" || Array.isArray(record.data)) {
+    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_COMMITTED_ENVELOPE_INVALID",
+message: `Operational State Store record ${index} has an invalid committed envelope`,
+context: { index } })
+  }
+  return record
+}
+
+function makeEventRecord({ sessionId,
+  lineNumber,
+  name,
+  data }) {
+  return {
+    position: { fileName: sessionId,
+lineNumber },
+    payload: { source: "harvester",
+name,
+data },
+  }
+}
+
+function mapFill({ data }) {
+  return {
+    fillId: data.fillId,
+    tradeId: data.tradeId,
+
 /**
  * Project the application-owned durable stream into the existing canonical
  * recovery reducer. The Journal is not read or trusted here: this adapter

@@ -1,7 +1,6 @@
 import { redactScenarioEvidence } from "./redact-scenario-evidence.js"
 import {
   notify,
-  resolveWaiter,
   snapshot,
   transitionRun,
 } from "./run-records.js"

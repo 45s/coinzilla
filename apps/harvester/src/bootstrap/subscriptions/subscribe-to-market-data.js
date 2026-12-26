@@ -21,11 +21,12 @@ import {
 function logSystem({ logger,
   ...data }) {
   if (typeof logger?.system === "function") {
-  return Object.freeze({
-    ...event,
-    ...sourceIdentity,
-  })
+    logger.system(data)
+    return
+  }
+  logger?.info?.(data)
 }
+
 
 
 function getObservationTime(now) {

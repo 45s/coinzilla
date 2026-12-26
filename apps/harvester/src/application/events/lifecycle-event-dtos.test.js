@@ -2226,7 +2226,10 @@ test("retains canonical strategy identity in recovery-cycle completion lifecycle
 
 test("rejects unstable strategy decision reason codes", () => {
   assert.throws(
-    () => requireReasonCode({ value: "lower-case reason", field: "reason" }),
+    () => requireReasonCode({
+      value: "lower-case reason",
+      field: "reason",
+    }),
     /stable uppercase reason code/,
   )
 })

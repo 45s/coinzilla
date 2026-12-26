@@ -1,7 +1,5 @@
 import {
-  createJsonDigest,
   createReplayBlockDiagnostic,
-  createScenarioIdentity,
   normalizeExecutionPayload,
   normalizeReplayProvenance,
 } from "./replay-provenance.js"
@@ -18,7 +16,6 @@ import {
   pruneHistory,
   resolveWaiter,
   retryUnconfirmedCleanup,
-  scheduleQueuedRuns,
   startExecution,
 } from "./execution-lifecycle.js"
 import {

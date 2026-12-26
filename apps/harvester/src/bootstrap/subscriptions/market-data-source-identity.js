@@ -1,9 +1,3 @@
-    logger.system(data)
-    return
-  }
-  logger?.info?.(data)
-}
-
 function resolveMarketDataIdentityField({
   value,
   expectedValue,
@@ -82,3 +76,8 @@ export function attachMarketDataSourceIdentity({ event, sourceIdentity }) {
       throw new Error(`Market-data event ${field} does not match its subscribed provider source`)
     }
   }
+  return Object.freeze({
+    ...event,
+    ...sourceIdentity,
+  })
+}

@@ -10,8 +10,19 @@ import {
 test("strategy evaluation maps successful decisions into a stable health result", () => {
   const result = resolveStrategyEvaluation({
     strategyId: "conservative",
-    processed: { ok: true, data: { decision: { action: "BUY", reasonCode: "BUY_SIGNAL", explanation: "Entry conditions are satisfied.", evaluationId: "eval-1" } } },
+    processed: {
+      ok: true,
+      data: {
+        decision: {
+          action: "BUY",
+          reasonCode: "BUY_SIGNAL",
+          explanation: "Entry conditions are satisfied.",
+          evaluationId: "eval-1",
+        },
+      },
+    },
   })
+
   assert.equal(result.status, "READY")
   assert.equal(result.action, "BUY")
   assert.equal(result.reasonCode, "BUY_SIGNAL")
@@ -21,19 +32,62 @@ test("strategy evaluation maps successful decisions into a stable health result"
 })
 
 test("strategy evaluation distinguishes failed, blocked, waiting, skipped and idle outcomes", () => {
-  const resolve = (processed) => resolveStrategyEvaluation({ strategyId: "conservative", processed })
-  assert.equal(resolve({ ok: false, errors: [{ code: "EVALUATION_FAILED" }] }).status, "FAILED")
-  assert.equal(resolve({ ok: true, data: { decision: { outcome: "BLOCKED" } } }).status, "BLOCKED")
-  assert.equal(resolve({ ok: true, data: { decision: { outcome: "WAIT" } } }).status, "WAITING")
-  assert.equal(resolve({ ok: true, data: { decision: { outcome: "SKIPPED" } } }).status, "SKIPPED")
-  assert.equal(resolve({ ok: true, data: { decision: { action: "NO_ACTION" } } }).status, "IDLE")
+  const resolve = (processed) => resolveStrategyEvaluation({
+    strategyId: "conservative",
+    processed,
+  })
+
+  assert.equal(
+    resolve({
+      ok: false,
+      errors: [{ code: "EVALUATION_FAILED" }],
+    }).status,
+    "FAILED",
+  )
+  assert.equal(
+    resolve({
+      ok: true,
+      data: { decision: { outcome: "BLOCKED" } },
+    }).status,
+    "BLOCKED",
+  )
+  assert.equal(
+    resolve({
+      ok: true,
+      data: { decision: { outcome: "WAIT" } },
+    }).status,
+    "WAITING",
+  )
+  assert.equal(
+    resolve({
+      ok: true,
+      data: { decision: { outcome: "SKIPPED" } },
+    }).status,
+    "SKIPPED",
+  )
+  assert.equal(
+    resolve({
+      ok: true,
+      data: { decision: { action: "NO_ACTION" } },
+    }).status,
+    "IDLE",
+  )
 })
 
 test("strategy evaluation does not expose unsafe reason strings", () => {
   const result = resolveStrategyEvaluation({
     strategyId: "conservative",
-    processed: { ok: true, data: { decision: { action: "WAIT", explanation: "api_key=secret-value" } } },
+    processed: {
+      ok: true,
+      data: {
+        decision: {
+          action: "WAIT",
+          explanation: "api_key=secret-value",
+        },
+      },
+    },
   })
+
   assert.notEqual(result.reason, "api_key=secret-value")
   assert.equal(isSafeReasonCode("SAFE_REASON_1"), true)
   assert.equal(isSafeReasonCode("secret-value"), false)
@@ -42,7 +96,27 @@ test("strategy evaluation does not expose unsafe reason strings", () => {
 })
 
 test("strategy action resolution supports multiple action sides and missing decisions", () => {
-  assert.equal(resolveStrategyAction({ decision: { actions: [{ side: "BUY" }, { side: "SELL" }] }, hasDecision: true }), "BUY+SELL")
-  assert.equal(resolveStrategyAction({ decision: null, hasDecision: true }), "NO_ACTION")
-  assert.equal(resolveStrategyAction({ decision: null, hasDecision: false }), null)
+  assert.equal(
+    resolveStrategyAction({
+      decision: {
+        actions: [{ side: "BUY" }, { side: "SELL" }],
+      },
+      hasDecision: true,
+    }),
+    "BUY+SELL",
+  )
+  assert.equal(
+    resolveStrategyAction({
+      decision: null,
+      hasDecision: true,
+    }),
+    "NO_ACTION",
+  )
+  assert.equal(
+    resolveStrategyAction({
+      decision: null,
+      hasDecision: false,
+    }),
+    null,
+  )
 })

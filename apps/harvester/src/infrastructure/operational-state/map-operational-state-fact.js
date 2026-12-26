@@ -32,35 +32,7 @@ const CANCELLATION_FAILURE_OUTCOMES = new Map([
 function requireRecord({ record,
   index }) {
   if (!record || typeof record !== "object" || Array.isArray(record) ||
-      typeof record.factId !== "string" || !record.factId.trim() ||
-      typeof record.factType !== "string" || !record.factType.trim() ||
-      typeof record.runtimeSessionId !== "string" || !record.runtimeSessionId.trim() ||
-      typeof record.sequence !== "string" || !/^(0|[1-9][0-9]*)$/.test(record.sequence) ||
-      !record.data || typeof record.data !== "object" || Array.isArray(record.data)) {
-    throw createOperationalStateIntegrityError({ code: "HARVESTER_OPERATIONAL_STATE_COMMITTED_ENVELOPE_INVALID",
-message: `Operational State Store record ${index} has an invalid committed envelope`,
-context: { index } })
-  }
-  return record
-}
 
-function makeEventRecord({ sessionId,
-  lineNumber,
-  name,
-  data }) {
-  return {
-    position: { fileName: sessionId,
-lineNumber },
-    payload: { source: "harvester",
-name,
-data },
-  }
-}
-
-function mapFill({ data }) {
-  return {
-    fillId: data.fillId,
-    tradeId: data.tradeId,
     brokerOrderId: data.brokerOrderId,
     ...(data.clientOrderId == null ? {} : { clientOrderId: data.clientOrderId }),
     ...(data.providerInstanceId === undefined ? {} : {
@@ -383,3 +355,4 @@ export function mapFact({ record,
   }
   return genericEvents
 }
+
