@@ -206,7 +206,11 @@ async function inspectLock({
   })
 }
 
-async function readLockDirectory({\n    lockDirectory,\n    writeOutput,\n    writeError,\n  }) {
+async function readLockDirectory({
+  lockDirectory,
+  writeOutput,
+  writeError,
+}) {
   let stats
   try {
     stats = await lstat(lockDirectory)

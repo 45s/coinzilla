@@ -218,7 +218,10 @@ function getExpectedProcessStartTime(existingOwner) {
 }
 
 function isStaleLockOwner({ existingOwner, hostname, checkProcessAlive }) {
-  if (!hasValidStaleLockIdentity({\n    existingOwner,\n    hostname,\n  })) {
+  if (!hasValidStaleLockIdentity({
+    existingOwner,
+    hostname,
+  })) {
     return false
   }
   const processStart = getExpectedProcessStartTime(existingOwner)
