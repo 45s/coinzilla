@@ -1319,3 +1319,8 @@ The stable `application/events/lifecycle-event-dtos.js` module is a public compa
 ## Startup readiness report module ownership
 
 The public `application/operator/create-harvester-readiness-report.js` remains the read-only report composition boundary. Its implementation is divided by responsibility: process/runtime checks, account preflight/open-order/safety/user-data checks, market stream checks, volatility checks, market readiness assembly, and report summary/facts. Shared readiness primitives contain immutable projection, timestamp, identity and check construction only. These modules consume existing snapshots and do not authorize trading, restore process state, perform broker I/O, or replace the existing user-data and market submission gates.
+
+
+## Journal recovery projection ownership
+
+The public `infrastructure/journal/project-harvester-journal-recovery.js` entry point composes event handlers from the `infrastructure/journal/projection/` modules. Event contracts and shared validation/ownership primitives are separated from session lifecycle, account snapshots, open-order snapshots, order lifecycle, fills, recovery cycles and strategy-safety events. Each handler remains a deterministic projection of the existing journal event contract; event ordering, ownership validation, exact-decimal accounting, duplicate-fill handling and projection result semantics remain unchanged.
