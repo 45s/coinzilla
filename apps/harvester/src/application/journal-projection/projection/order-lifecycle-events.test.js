@@ -142,3 +142,24 @@ test("rejects cancellation without intent, inactive status, and executed-quantit
   regression.ordersByClientId.get("client-1").cumulativeFillQuantity = "0.5"
   assert.throws(() => cancel(regression, { executedQuantity: "0.2" }), /behind journaled fills/)
 })
+
+
+test("records an unconfirmed cancellation without repeating broker identity", () => {
+  const pending = state()
+  request(pending)
+  acknowledge(pending)
+  cancel(pending)
+  handleCancelFailedEvent({
+    data: {
+      ...intent(),
+      outcome: "NOT_CANCELED",
+    },
+    name: "order.cancel_failed",
+    sequence: 4,
+    state: pending,
+  })
+  assert.equal(pending.ordersByClientId.get("client-1").cancellationState, "UNKNOWN",
+    "A cancellation failure may rely on the broker identity already durably associated with the order.")
+  assert.equal(pending.ordersByClientId.get("client-1").requiresExchangeReconciliation, true,
+    "An unconfirmed cancellation must continue requiring authoritative exchange reconciliation.")
+})
