@@ -473,11 +473,13 @@ async function prepareActiveRuntimeFixture({ fixture } = {}) {
   const facts = (await readFile(factsPath, "utf8")).trim().split("\n").map((line) => JSON.parse(line))
   facts[0].data.processIdentity.processId = process.pid
   await writeFile(factsPath, jsonLines(facts), "utf8")
+  const processStartedAt = readHarvesterProcessStartedAt(process.pid)
+  assert.ok(processStartedAt, "The active archive fixture requires a trustworthy OS process-start timestamp.")
   const lockOwner = {
     pid: process.pid,
     hostname: os.hostname(),
-    startedAt: identity.startedAt,
-    processStartedAt: readHarvesterProcessStartedAt(process.pid),
+    startedAt: new Date().toISOString(),
+    processStartedAt,
     token: "active-test-lock-token",
   }
   const lockFingerprint = "a".repeat(64)
