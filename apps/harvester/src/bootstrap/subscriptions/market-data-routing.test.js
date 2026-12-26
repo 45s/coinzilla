@@ -68,7 +68,7 @@ test("market-data routing rejects a broker that violates configured account iden
       context,
       symbol: "BTCUSDT",
     }),
-    /configured account/,
+    /account identity/,
   )
 })
 

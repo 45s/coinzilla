@@ -1,13 +1,5 @@
-function logSystem({ logger,
-  ...data }) {
-  if (typeof logger?.system === "function") {
-    logger.system(data)
-    return
-  }
-  logger?.info?.(data)
-}
-
 import { toResult } from "@coinzilla/utils"
+import { logSystem } from "./market-data-logging.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import {

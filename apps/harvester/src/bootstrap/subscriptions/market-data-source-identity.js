@@ -8,7 +8,7 @@ function resolveMarketDataIdentityField({
   if (typeof resolved !== "string" || !resolved.trim()) {
     throw new TypeError(`Market-data broker must expose a ${field}`)
   }
-  if (expectedValue && resolved !== expectedValue) {
+  if (expectedValue !== undefined && expectedValue !== null && resolved !== expectedValue) {
     throw new Error(`Market-data route expected ${field} ${expectedValue}, received ${resolved}`)
   }
   if (allowedValues && !allowedValues.includes(resolved)) {
@@ -24,12 +24,18 @@ export function resolveMarketDataSourceIdentity({
   expectedAccountId,
   expectedEnvironment,
 }) {
-  const hasExpectedIdentity = Boolean(
-    expectedProviderInstanceId && expectedProviderType && expectedEnvironment,
-  )
-  const hasBrokerIdentity = Boolean(
-    broker.providerInstanceId && broker.providerType && broker.environment,
-  )
+  const hasExpectedIdentity = [
+    expectedProviderInstanceId,
+    expectedProviderType,
+    expectedAccountId,
+    expectedEnvironment,
+  ].some((value) => value !== undefined && value !== null)
+  const hasBrokerIdentity = [
+    broker.providerInstanceId,
+    broker.providerType,
+    broker.accountId,
+    broker.environment,
+  ].some((value) => value !== undefined && value !== null)
   if (!hasExpectedIdentity && !hasBrokerIdentity) {
     return undefined
   }

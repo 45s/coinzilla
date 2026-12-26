@@ -57,6 +57,15 @@ test("market-data source identity rejects provider, account and environment mism
       broker: createBroker({ environment: "sandbox" }),
       ...expected,
     }),
+    /expected environment testnet/,
+  )
+  assert.throws(
+    () => resolveMarketDataSourceIdentity({
+      broker: createBroker({ environment: "sandbox" }),
+      expectedProviderInstanceId: expected.expectedProviderInstanceId,
+      expectedProviderType: expected.expectedProviderType,
+      expectedAccountId: expected.expectedAccountId,
+    }),
     /LIVE or TESTNET/,
   )
 })
@@ -68,7 +77,7 @@ test("market-data source identity remains absent only when neither route nor bro
   )
   assert.throws(
     () => resolveMarketDataSourceIdentity({
-      broker: { providerInstanceId: "partial" },
+      broker: { providerType: "binance" },
     }),
     /providerInstanceId/,
   )
