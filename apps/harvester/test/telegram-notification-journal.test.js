@@ -6,6 +6,7 @@ import path from "node:path"
 import { EventBus } from "@coinzilla/event-bus"
 import { Journal } from "@coinzilla/journal"
 import { subscribeHarvesterTelegramNotifications } from "../src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js"
+import { HARVESTER_EVENT_NAMES, HARVESTER_EVENT_SOURCE } from "../src/application/events/event-names.js"
 
 function publishSafetyAlertEvents(eventBus) {
   const published = eventBus.publish({
@@ -45,30 +46,28 @@ function assertSafetyNotificationDelivery({ safetyAlerts, notificationsSent }) {
   assert.equal(notificationsSent.length, 2, "Both safety alerts must produce Telegram notifications.");
 }
 
-test("durably journals a blocked multi-symbol open-orders Telegram safety alert", async () => {
+async function createDurableJournalFixture() {
   const directory = await mkdtemp(path.join(tmpdir(), "harvester-telegram-journal-"))
   const eventBus = new EventBus()
   const journal = new Journal({
     eventBus,
     directory,
   })
+  let journalStarted = false
+  let notifications
+  let safetyAlertSubscription
   const notificationsSent = []
   const safetyAlerts = []
-  let notifications
-  let journalStarted = false
-  let safetyAlertSubscription
 
   try {
     const started = await journal.start()
     assert.equal(started.ok, true, "The real Journal must start before the notification bridge is exercised.")
     journalStarted = true
-
     safetyAlertSubscription = eventBus.subscribe({
       name: "account.safety_alert",
       handler: (event) => safetyAlerts.push(event),
     })
     assert.equal(safetyAlertSubscription.ok, true, "The test must observe the derived account safety alert.")
-
     notifications = await subscribeHarvesterTelegramNotifications({
       eventBus,
       notifier: {
@@ -82,45 +81,201 @@ test("durably journals a blocked multi-symbol open-orders Telegram safety alert"
       },
       logger: { error() {} },
     })
-
-    const { published, subscriptionFailurePublished } = publishSafetyAlertEvents(eventBus);
-    assert.equal(published.ok, true, "The account-wide open-orders audit event must be accepted by EventBus.");
-    assert.equal(subscriptionFailurePublished.ok, true, "A market-independent subscription failure must be accepted by EventBus.");
-
-    const drained = await eventBus.flush()
-    assert.equal(drained.ok, true, "The original audit and its derived Telegram safety alert must finish delivery.")
-
-    const flushed = await journal.flush()
-    assert.equal(
-      flushed.ok,
-      true,
-      `The Journal must accept and durably flush the multi-symbol safety alert instead of rejecting an undefined symbol: ${ 
-        flushed.errors?.[0]?.message ?? "unknown Journal failure"}`,
-    )
-    assert.equal(flushed.durable, true, "A successful startup audit flush must confirm durable Journal persistence.")
-
-    assertSafetyNotificationDelivery({ safetyAlerts,
-notificationsSent });
-
-    await notifications.close()
-    notifications = null
-    safetyAlertSubscription.subscription.unsubscribe()
-    safetyAlertSubscription = null
-    const closed = await journal.close()
-    journalStarted = false
-    assert.equal(closed.ok, true, "The Journal must close cleanly after the durable safety alert is recorded.")
-    const busClosed = await eventBus.close()
-    assert.equal(busClosed.ok, true, "The EventBus must close after the Journal has unsubscribed.")
-  } finally {
-    if (notifications) {
-      await notifications.close()
+    return {
+      directory,
+      eventBus,
+      journal,
+      notifications,
+      safetyAlertSubscription,
+      notificationsSent,
+      safetyAlerts,
     }
+  } catch (error) {
+    await notifications?.close()
     safetyAlertSubscription?.subscription?.unsubscribe()
     if (journalStarted) {
       await journal.close()
     }
     await eventBus.close()
-    await rm(directory, { recursive: true,
-force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+    throw error
+  }
+}
+
+async function verifyDurableJournalFixture(fixture) {
+  const { published, subscriptionFailurePublished } = publishSafetyAlertEvents(fixture.eventBus)
+  assert.equal(published.ok, true, "The account-wide open-orders audit event must be accepted by EventBus.")
+  assert.equal(subscriptionFailurePublished.ok, true, "A market-independent subscription failure must be accepted by EventBus.")
+  const drained = await fixture.eventBus.flush()
+  assert.equal(drained.ok, true, "The original audit and its derived Telegram safety alert must finish delivery.")
+  const flushed = await fixture.journal.flush()
+  assert.equal(
+    flushed.ok,
+    true,
+    `The Journal must accept and durably flush the multi-symbol safety alert: ${flushed.errors?.[0]?.message ?? "unknown Journal failure"}`,
+  )
+  assert.equal(flushed.durable, true, "A successful startup audit flush must confirm durable Journal persistence.")
+  assertSafetyNotificationDelivery({
+    safetyAlerts: fixture.safetyAlerts,
+    notificationsSent: fixture.notificationsSent,
+  })
+}
+
+async function closeDurableJournalFixture(fixture) {
+  await fixture.notifications.close()
+  fixture.safetyAlertSubscription.subscription.unsubscribe()
+  const closed = await fixture.journal.close()
+  assert.equal(closed.ok, true, "The Journal must close cleanly after the durable safety alert is recorded.")
+  const busClosed = await fixture.eventBus.close()
+  assert.equal(busClosed.ok, true, "The EventBus must close after the Journal has unsubscribed.")
+  await rm(fixture.directory, {
+    recursive: true,
+    force: true,
+  })
+}
+
+test("durably journals a blocked multi-symbol open-orders Telegram safety alert", async () => {
+  const fixture = await createDurableJournalFixture()
+  try {
+    await verifyDurableJournalFixture(fixture)
+  } finally {
+    await closeDurableJournalFixture(fixture)
+  }
+})
+
+
+const STRATEGY_OWNERSHIP_LIFECYCLE_EVENTS = [
+    {
+      name: HARVESTER_EVENT_NAMES.ORDER_SUBMITTED,
+      data: {
+        clientOrderId: "cg-buy-client",
+        brokerOrderId: "cg-buy-broker",
+        symbol: "ARBUSDT",
+        side: "BUY",
+        price: "0.1079",
+        quantity: "100",
+        ownership: {
+          strategyId: "CG_coinGrabber",
+          positionId: "position:cg:arb",
+          purpose: "CONSERVATIVE_BUY",
+        },
+      },
+    },
+    {
+      name: HARVESTER_EVENT_NAMES.ORDER_CANCELLED,
+      data: {
+        clientOrderId: "aggressive-sell-client",
+        brokerOrderId: "aggressive-sell-broker",
+        symbol: "ARBUSDT",
+        side: "SELL",
+        executedQuantity: "25",
+        ownership: {
+          strategyId: "GC-aggressive",
+          positionId: "position:aggressive:arb",
+          purpose: "AGGRESSIVE_SELL",
+        },
+      },
+    },
+    {
+      name: HARVESTER_EVENT_NAMES.FILL_APPLIED,
+      data: {
+        fillId: "lpr-fill-1",
+        tradeId: "lpr-trade-1",
+        clientOrderId: "lpr-buy-client",
+        brokerOrderId: "lpr-buy-broker",
+        symbol: "ARBUSDT",
+        side: "BUY",
+        price: "0.1079",
+        quantity: "100",
+        strategyId: "legacy-position-reducer",
+        positionId: "position:lpr:arb",
+        purpose: "LPR_BUY",
+      },
+    },
+    {
+      name: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_COMPLETED,
+      data: {
+        strategyId: "CG_coinGrabber",
+        symbol: "ARBUSDT",
+        realizedNetProfit: "0.03134",
+        freeQuantity: "2",
+      },
+    },
+    {
+      name: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED,
+      data: {
+        clientOrderId: "unowned-buy-client",
+        symbol: "ARBUSDT",
+        side: "BUY",
+        outcome: "REJECTED",
+        error: {
+          name: "Error",
+          message: "rejected",
+        },
+      },
+    },
+]
+
+function publishStrategyOwnershipLifecycleEvents(eventBus) {
+  for (const event of STRATEGY_OWNERSHIP_LIFECYCLE_EVENTS) {
+    const result = eventBus.publish({
+      ...event,
+      source: HARVESTER_EVENT_SOURCE,
+    })
+    assert.equal(result.ok, true, `Event ${event.name} must be accepted by EventBus.`)
+  }
+}
+
+function assertStrategyOwnershipNotifications(notificationsSent) {
+  assert.ok(
+    notificationsSent.some((message) => message.includes("🟢 [CG] BUY ARB/USDT ORDER SUBMITTED @ 0.1079 × 100")),
+    "BUY submission must display the strategy that registered the order.",
+  )
+  assert.ok(
+    notificationsSent.some((message) => message.includes("✖️ [GC-A] SELL ARB/USDT ORDER CANCELLED · Filled 25")),
+    "Cancellation must display the original order owner, not the currently active strategy for ARBUSDT.",
+  )
+  assert.ok(
+    notificationsSent.some((message) => message.includes("✔️ [LPR] FILL RECEIVED · ARB/USDT @ 0.1079 × 100")),
+    "Fill notification must retain the strategy identity persisted with its original order.",
+  )
+  assert.ok(
+    notificationsSent.some((message) => message.includes("💰 [CG] BOT RECOVERY COMPLETED · ARBUSDT recovery completed; net profit 0.03134; retained quantity 2")),
+    "Recovery completion must display the owner of the completed recovery cycle.",
+  )
+  assert.ok(
+    notificationsSent.some((message) => message.includes("❌ [STRATEGY UNRESOLVED] BUY ARB/USDT FAILED · rejected")),
+    "A failed order without trustworthy ownership must be explicit and must never be assigned by symbol.",
+  )
+}
+
+test("preserves actual strategy ownership in Telegram order, fill, cancellation and recovery notifications", async () => {
+  const eventBus = new EventBus()
+  const notificationsSent = []
+  const notifications = await subscribeHarvesterTelegramNotifications({
+    eventBus,
+    notifier: {
+      async sendMessage(message) {
+        notificationsSent.push(message)
+      },
+    },
+    telegramConfig: {
+      enabled: true,
+      profile: "trader",
+    },
+    logger: { error() {} },
+  })
+
+  try {
+    publishStrategyOwnershipLifecycleEvents(eventBus)
+    const flushed = await eventBus.flush()
+    assert.equal(flushed.ok, true, "Every mapped event and Telegram delivery must finish before assertions.")
+    assertStrategyOwnershipNotifications(notificationsSent)
+  } finally {
+    await notifications.close()
+    await eventBus.close()
   }
 })

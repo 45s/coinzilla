@@ -334,9 +334,9 @@ test("sends allowlisted Harvester lifecycle, pause, fill, and recovery notificat
   assert.equal(sentMessages.length, 6, "Telegram must receive startup, pause, canonical fill, recovery completion, and shutdown notifications")
   assert.ok(sentMessages.includes("🚀 BOT STARTED"), "A successful Harvester startup must use the selected start icon")
   assert.ok(sentMessages.includes("⏸️ DOGE/USDT PAUSED · accounting safety halt"), "A market pause must render the exact selected pause icon and preserve its reason")
-  assert.ok(sentMessages.includes("✔️ FILL RECEIVED · DOGE/USDT @ 0.075 × 400\n#trade-123"), "A canonical BUY fill must retain its side and render the selected BUY-fill icon")
-  assert.ok(sentMessages.includes("💸 FILL RECEIVED · DOGE/USDT @ 0.076 × 399\n#trade-124"), "A canonical SELL fill must retain its side and render the selected SELL-fill icon")
-  assert.ok(sentMessages.includes("💰 BOT RECOVERY COMPLETED · DOGEUSDT recovery completed; net profit 0.25; retained quantity 1"), "A completed recovery cycle must render the selected money-bag icon")
+  assert.ok(sentMessages.includes("✔️ [STRATEGY UNRESOLVED] FILL RECEIVED · DOGE/USDT @ 0.075 × 400\n#trade-123"), "A canonical BUY fill without registered ownership must show the selected icon and unresolved label.")
+  assert.ok(sentMessages.includes("💸 [STRATEGY UNRESOLVED] FILL RECEIVED · DOGE/USDT @ 0.076 × 399\n#trade-124"), "A canonical SELL fill without registered ownership must show the selected icon and unresolved label.")
+  assert.ok(sentMessages.includes("💰 [STRATEGY UNRESOLVED] BOT RECOVERY COMPLETED · DOGEUSDT recovery completed; net profit 0.25; retained quantity 1"), "A recovery cycle without an owner must show the selected icon and unresolved label.")
   assert.ok(sentMessages.some((message) => message.startsWith("🔒 BOT STOPPED")), "A confirmed Harvester shutdown must render the selected lock icon")
   assert.deepEqual(loggerErrors, [], "Successful optional Telegram delivery must not create application error diagnostics")
 })
@@ -680,7 +680,7 @@ error() {} },
   assert.ok(sentMessages.some((message) => message.startsWith("🚨 ACCOUNT SAFETY") && message.includes("user-data-execution-normalization-failed")), "An execution-normalization failure must use the selected siren icon.")
   assert.ok(sentMessages.some((message) => message.startsWith("🚨 ACCOUNT SAFETY") && message.includes("user-data-stream-error")), "A user-data RPC stream error must use the selected siren icon.")
   assert.equal(sentMessages.some((message) => message.includes("recovering") || message.includes("market-price")), false, "Retry progress and non-user-data status events must not create notification noise.")
-  assert.ok(sentMessages.some((message) => message.startsWith("🚨 ACCOUNT SAFETY") && message.includes("recovery-cycle-blocked") && message.includes("RECOVERY_SELL_FAILED_MIN_PROFIT")), "The undecided blocked recovery alert must retain its existing siren icon.")
+  assert.ok(sentMessages.some((message) => message.startsWith("🚨 [STRATEGY UNRESOLVED] ACCOUNT SAFETY") && message.includes("recovery-cycle-blocked") && message.includes("RECOVERY_SELL_FAILED_MIN_PROFIT")), "The undecided blocked recovery alert must retain its existing siren icon.")
   assert.equal(sentMessages.some((message) => message.includes("CONTINUE_SELL_THROUGH")), false, "Expected residual sell-through must not generate a false safety alarm.")
 })
 
@@ -795,10 +795,10 @@ function assertCriticalTelegramFailureNotifications({ sentMessages }) {
     "🛠️ BOT STARTUP FAILED",
     "💤 BINANCE DISCONNECTED",
     "🚨 ACCOUNT SAFETY",
-    "❌ BUY ETH/USDT FAILED",
-    "❌ SELL ETH/USDT FAILED",
-    "🚫 BUY ETH/USDT FAILED",
-    "⛔ SELL ETH/USDT FAILED",
+    "❌ [STRATEGY UNRESOLVED] BUY ETH/USDT FAILED",
+    "❌ [STRATEGY UNRESOLVED] SELL ETH/USDT FAILED",
+    "🚫 [STRATEGY UNRESOLVED] BUY ETH/USDT FAILED",
+    "⛔ [STRATEGY UNRESOLVED] SELL ETH/USDT FAILED",
     "⚠️ ACCOUNT SAFETY",
   ]
   for (const prefix of prefixes) {

@@ -28,6 +28,12 @@ function createStrategyLogData({ data, strategyId } = {}) {
     }
   }
   if (data && typeof data === "object" && !Array.isArray(data)) {
+    if (data.strategyOwnershipStatus === "UNRESOLVED") {
+      return {
+        ...data,
+        strategyId: null,
+      }
+    }
     const dataStrategyId = getCanonicalStrategyId(data.strategyId)
     const hasSupportedOwner = isKnownStrategyId({ strategyId: dataStrategyId })
     return {

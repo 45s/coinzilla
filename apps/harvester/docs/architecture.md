@@ -39,6 +39,28 @@ The architecture fitness evaluator in `scripts/ddd-layer-boundaries.js` and Harv
 
 **LPR / Legacy Position Reducer is the only strategy identity for this bounded context.** Recovery Seller is a deprecated historical name for LPR, not a separate strategy. A recovery SELL is an order purpose (`RECOVERY_SELL`), never a strategy. Ownership follows the producer: Conservative recovery SELLs carry Conservative strategy and Position ownership; Aggressive orders carry Aggressive Position and originating inventory-lot ownership where required; LPR recovery SELLs carry canonical LPR strategy, Position and cycle ownership. The strategy-neutral submission contract dispatches to each strategy's public ownership validator and rejects mismatches before durable intent or broker I/O. Historical Recovery Seller strategy/fact identifiers are read-only compatibility values normalized at explicit persistence/replay boundaries; new runtime metadata and writes use canonical LPR identity.
 
+## Strategy attribution in notifications and runtime logs
+
+The short strategy labels are presentation metadata, not strategy identities. The bootstrap-owned `strategy-metadata.js` registry is the single source for Telegram labels and terminal log markers:
+
+| Canonical `strategyId` | Telegram label | Runtime marker |
+|---|---|---|
+| `CG_coinGrabber` | `[CG]` | `🟡 [CG]` |
+| `GC-aggressive` | `[GC-A]` | `🟠 [GC-A]` |
+| `legacy-position-reducer` | `[LPR]` | `🟣 [LPR]` |
+
+Historical Recovery Seller IDs are normalized to canonical LPR only at the existing identity boundary; the display label never replaces or mutates the persisted `strategyId`.
+
+Ownership must come from the actual order/cycle:
+
+- Submission and cancellation use the canonical `order.submitted` / `order.cancelled` event names directly; the bridge must not republish either event under its own source name.
+- Submission and cancellation notifications use the `ownership.strategyId` carried by the acknowledged order lifecycle fact.
+- Applied-fill and execution-accounting-failure facts carry the ownership resolved from the OrderRegistry for that exact broker/client order identity. The Journal recovery projector validates this provenance against the registered order.
+- Recovery completion is emitted by the Conservative recovery-cycle use case through an injected `onRecoveryCycleCompleted` output port, after the durable completion fact and Portfolio/RecoveryLedger reset. Bootstrap maps the canonical Conservative owner into `RECOVERY_CYCLE_COMPLETED`; notification publication failure is diagnostic-only and cannot undo the completed cycle.
+- When registry ownership is missing, the order-event workflow emits `ORDER_STRATEGY_OWNERSHIP_UNRESOLVED` with `strategyId: null`; the display layer uses `[STRATEGY UNRESOLVED]` and never guesses from symbol, active configuration, or order purpose. Existing legacy accounting-adapter fallback behavior is preserved; presentation attribution does not change accounting policy.
+
+The shared console transport consumes injected strategy markers; the Telegram bridge consumes lifecycle event DTOs. Neither generic transport owns strategy IDs or trading policy. Bootstrap composes a distinct strategy logger for Aggressive instead of reusing the Conservative logger. These presentation changes do not alter decisions, sizing, pricing, broker I/O, or accounting semantics.
+
 ## Human-readable decision REASON contract
 
 Every meaningful decision and outcome across Conservative, Aggressive, LPR and shared execution must expose a human-readable `REASON`, not only a reason code. This includes no-action outcomes, BUY/SELL eligibility, order construction, recovery SELL calculation, ownership and inventory checks, submission, deferral, rejection, retry/pausing, cancellation/replacement, reconciliation and state transitions. The explanation identifies the decision, the actual predicate or condition, material input values/thresholds, and what prevented an action. Structured diagnostics and terminal logs preserve the same explanation; reason codes remain machine-readable metadata and never substitute for the explanation.

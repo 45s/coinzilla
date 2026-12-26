@@ -2745,6 +2745,9 @@ test("publishes a Fill only after the accounting workflow commits it", async () 
     executedAt: 2,
     commissions: [],
     commissionStatus: "COMPLETE",
+    strategyId: "CG_coinGrabber",
+    positionId: '["binance:DOGEUSDT","CG_coinGrabber"]',
+    purpose: "CONSERVATIVE_BUY",
   })
 })
 

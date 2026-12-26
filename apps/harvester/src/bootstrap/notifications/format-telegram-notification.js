@@ -1,3 +1,5 @@
+import { getStrategyNotificationLabel } from "../strategy-metadata.js"
+
 const MAX_FIELD_LENGTH = 320
 
 function text({ value, fallback = "n/a", maxLength = MAX_FIELD_LENGTH }) {
@@ -113,6 +115,17 @@ function accountSafetyIcon(category) {
     : "⚠️"
 }
 
+function strategyLabel(data) {
+  return getStrategyNotificationLabel({
+    strategyId: data.strategyId ?? data.ownership?.strategyId,
+  }) ?? "[STRATEGY UNRESOLVED]"
+}
+
+function optionalStrategyLabel(data) {
+  const label = getStrategyNotificationLabel({ strategyId: data.strategyId })
+  return label ? ` ${label}` : ""
+}
+
 function orderId(data) {
   const id = data.brokerOrderId ?? data.orderId ?? data.clientOrderId
   return id === undefined || id === null ? null : `#${text({
@@ -124,7 +137,7 @@ function orderId(data) {
 
 function compactOrder({ data, icon, status = "" }) {
   const direction = side(data.side)
-  const heading = `${icon ?? direction.icon} ${direction.label} ${symbol(data.symbol)}${status ? ` ${status}` : ""}`
+  const heading = `${icon ?? direction.icon} ${strategyLabel(data)} ${direction.label} ${symbol(data.symbol)}${status ? ` ${status}` : ""}`
   const price = data.price === undefined ? null : `@ ${text({
     value: data.price,
     fallback: "n/a",
@@ -159,7 +172,7 @@ const formatters = Object.freeze({
   })
     const trade = fill.tradeId ?? fill.id
     return [
-      `${fillIcon(data.side)} FILL RECEIVED · ${symbol(data.symbol)} @ ${price} × ${quantity}`,
+      `${fillIcon(data.side)} ${strategyLabel(data)} FILL RECEIVED · ${symbol(data.symbol)} @ ${price} × ${quantity}`,
       trade === undefined || trade === null ? null : `#${text({
     value: trade,
     fallback: "n/a",
@@ -167,7 +180,7 @@ const formatters = Object.freeze({
   })}`,
     ].filter(Boolean).join("\n")
   },
-  "bot.pair_paused": ({ data }) => `${NOTIFICATION_ICONS.marketPaused} ${symbol(data.symbol)} PAUSED · ${text({
+  "bot.pair_paused": ({ data }) => `${NOTIFICATION_ICONS.marketPaused}${optionalStrategyLabel(data)} ${symbol(data.symbol)} PAUSED · ${text({
     value: data.message ?? data.reason,
   })}`,
   "bot.user_data_ready": ({ data }) => `${NOTIFICATION_ICONS.userDataReady} USER-DATA READY · ${text({
@@ -175,10 +188,10 @@ const formatters = Object.freeze({
     fallback: "UNKNOWN",
     maxLength: 64,
   }).toUpperCase()}`,
-  "bot.recovery_failed": ({ data }) => `🚨 BOT RECOVERY FAILED · ${text({
+  "bot.recovery_failed": ({ data }) => `🚨 ${strategyLabel(data)} BOT RECOVERY FAILED · ${text({
     value: data.message ?? data.reason,
   })}`,
-  "bot.recovery_completed": ({ data }) => `${NOTIFICATION_ICONS.recoveryCompleted} BOT RECOVERY COMPLETED · ${text({
+  "bot.recovery_completed": ({ data }) => `${NOTIFICATION_ICONS.recoveryCompleted} ${strategyLabel(data)} BOT RECOVERY COMPLETED · ${text({
     value: data.message ?? data.summary,
     fallback: "Recovery completed",
   })}`,
@@ -214,14 +227,14 @@ const formatters = Object.freeze({
     status: "ORDER SUBMITTED",
   }),
   "order.cancelled": ({ data }) => [
-    `✖️ ${side(data.side).label} ${symbol(data.symbol)} ORDER CANCELLED · Filled ${text({
+    `✖️ ${strategyLabel(data)} ${side(data.side).label} ${symbol(data.symbol)} ORDER CANCELLED · Filled ${text({
     value: data.executedQuantity,
     fallback: "0",
     maxLength: 96,
   })}`,
     orderId(data),
   ].filter(Boolean).join("\n"),
-  "order.failed": ({ data }) => `${orderFailureIcon(data)} ${side(data.side).label} ${symbol(data.symbol)} FAILED · ${text({
+  "order.failed": ({ data }) => `${orderFailureIcon(data)} ${strategyLabel(data)} ${side(data.side).label} ${symbol(data.symbol)} FAILED · ${text({
     value: data.error?.message ?? data.message ?? data.reason,
   })}`,
   "account.safety_alert": ({ data }) => {
@@ -231,7 +244,8 @@ const formatters = Object.freeze({
     value: data.message ?? data.reason,
   })}`
     }
-    return `${icon} ACCOUNT SAFETY · ${symbol(data.symbol)} · ${text({
+    const label = data.category === "recovery-cycle-blocked" ? ` ${strategyLabel(data)}` : ""
+    return `${icon}${label} ACCOUNT SAFETY · ${symbol(data.symbol)} · ${text({
     value: data.category,
     fallback: "safety",
     maxLength: 64,

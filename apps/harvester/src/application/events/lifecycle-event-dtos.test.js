@@ -2183,3 +2183,41 @@ test("maps no-action recovery disposition and filter evidence into a durable str
   assert.equal(result.data.recoveryEvidence.filterSnapshot.capturedAt, 1234)
   assert.equal(result.data.recoveryEvidence.filterSnapshot.constraints[2].value, "5")
 })
+
+
+test("preserves the registered order owner in applied Fill lifecycle facts", () => {
+  const { fill } = createCanonicalAppliedFill()
+  const ownership = {
+    strategyId: "legacy-position-reducer",
+    positionId: "position:lpr:dogeusdt",
+    purpose: "LPR_BUY",
+    cycleId: "cycle:lpr:dogeusdt:1",
+  }
+
+  const result = mapFillAppliedData({
+    fill,
+    ownership,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.strategyId, ownership.strategyId)
+  assert.equal(result.data.positionId, ownership.positionId)
+  assert.equal(result.data.purpose, ownership.purpose)
+  assert.equal(result.data.cycleId, ownership.cycleId)
+})
+
+test("retains canonical strategy identity in recovery-cycle completion lifecycle facts", () => {
+  const result = mapRecoveryCycleCompletedData({
+    strategyId: "CG_coinGrabber",
+    symbol: "DOGEUSDT",
+    marketId: "binance:DOGEUSDT",
+    freeQuantity: "1",
+    keepQuantity: "1",
+    minProfit: "0.01",
+    realizedNetProfit: "0.01",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.strategyId, "CG_coinGrabber")
+})
+

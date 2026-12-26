@@ -10,6 +10,7 @@ import {
 } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
 import { handleLegacyPositionReducerOrderStatus } from "../strategies/legacy-position-reducer/index.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
@@ -1114,7 +1115,8 @@ test("reports a stale cancellation after FILLED as an informational ignored even
   assert.equal(systemLogs.length, 1, "The contradictory exchange observation must remain visible as one system diagnostic.")
   assert.equal(systemLogs[0].lifecycleStatus, "STALE_CANCEL_IGNORED")
   assert.equal(systemLogs[0].orderStatus, "FILLED", "The diagnostic must name the current reconciled state.")
-  assert.equal(systemLogs[0].strategyId, undefined, "A system diagnostic must not impersonate a strategy event.")
+  assert.equal(systemLogs[0].strategyId, null, "A system diagnostic must not impersonate a strategy event.")
+  assert.equal(systemLogs[0].strategyOwnershipStatus, "UNRESOLVED")
 })
 
 
@@ -2669,3 +2671,95 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
     "An Aggressive-owned SELL must be handled by its strategy adapter and must never trigger Conservative recovery-cycle completion.",
   )
 })
+
+test("logs unresolved fill ownership without changing the existing legacy accounting fallback", async () => {
+  const order = makeOrder()
+  const fill = makeFill()
+  const loggerCalls = []
+  const { workflow, calls } = makeWorkflow({
+    registry: createLifecycleRegistry({ currentOrder: order }),
+    logger: {
+      error(data) {
+        loggerCalls.push(data)
+      },
+    },
+  })
+
+  const result = await workflow.processExecutionFillTransition({
+    order,
+    fill,
+  })
+
+  assert.equal(result.ok, true, "Presentation attribution must not change legacy accounting-adapter behavior.")
+  assert.ok(
+    loggerCalls.some((record) =>
+      record.message === "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED" &&
+      record.strategyOwnershipStatus === "UNRESOLVED" &&
+      record.strategyId === null,
+    ),
+    "Unresolved ownership must be explicit without inventing a strategy identity.",
+  )
+  assert.ok(
+    calls.published.some((event) => event.name === HARVESTER_EVENT_NAMES.FILL_APPLIED),
+    "A successfully accounted legacy fill must retain its normal lifecycle publication.",
+  )
+})
+test("publishes applied fill lifecycle facts with the exact strategy owner registered for the order", async () => {
+  const cases = [
+    {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId: "position:cg:doge",
+      purpose: "CONSERVATIVE_BUY",
+    },
+    {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "position:lpr:doge",
+      purpose: "RECOVERY_BUY",
+      cycleId: "cycle:lpr:doge:1",
+    },
+  ]
+
+  for (const ownership of cases) {
+    const order = makeOrder({
+      clientOrderId: `owned-${ownership.strategyId}`,
+      brokerOrderId: `broker-owned-${ownership.strategyId}`,
+    })
+    const fill = makeFill({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    const registry = createLifecycleRegistry({
+      currentOrder: order,
+      ownership,
+    })
+    const { workflow, calls } = makeWorkflow({
+      registry,
+      ...(ownership.strategyId === StrategyId.LEGACY_POSITION_REDUCER
+        ? {
+          updateLegacyPositionReducerAccounting: async () => toResult({
+            data: {
+              applied: true,
+              duplicate: false,
+            },
+          }),
+        }
+        : {}),
+    })
+
+    const result = await workflow.processExecutionFillTransition({
+      order,
+      fill,
+    })
+    assert.equal(result.ok, true, `${ownership.strategyId} must apply its own registered fill.`)
+
+    const fillEvent = calls.published.find(({ name }) =>
+      name === HARVESTER_EVENT_NAMES.FILL_APPLIED,
+    )
+    assert.ok(fillEvent, "An applied fill must publish its lifecycle fact.")
+    assert.equal(fillEvent.data.strategyId, ownership.strategyId)
+    assert.equal(fillEvent.data.positionId, ownership.positionId)
+    assert.equal(fillEvent.data.purpose, ownership.purpose)
+    assert.equal(fillEvent.data.cycleId, ownership.cycleId)
+  }
+})
+
