@@ -123,7 +123,11 @@ test("rejects invalid non-completion reasons and stale SELL identity", () => {
   ]
   for (const [data, expected] of cases) {
     const order = data.outcome === "BLOCKED"
-      ? { clientOrderId: "sell-1", brokerOrderId: "broker-1", outcome: "BLOCKED" }
+      ? {
+        clientOrderId: "sell-1",
+        brokerOrderId: "broker-1",
+        outcome: "BLOCKED",
+      }
       : undefined
     assert.throws(() => handleRecoveryNotCompletedEvent({
       data,
