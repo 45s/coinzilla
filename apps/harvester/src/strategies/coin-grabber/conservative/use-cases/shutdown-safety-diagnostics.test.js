@@ -75,7 +75,10 @@ test("projects bounded market, pause, order, coverage and external blocker diagn
         marketPriceEventIds: {
           [symbol]: "coverage-event",
         },
-        buyEvidenceSignature: getBuyEvidenceSignatureFromState({ state, symbol }),
+        buyEvidenceSignature: getBuyEvidenceSignatureFromState({
+          state,
+          symbol,
+        }),
       },
     },
     externalBlockers: [

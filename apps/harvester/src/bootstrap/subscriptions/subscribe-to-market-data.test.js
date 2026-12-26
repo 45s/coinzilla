@@ -57,6 +57,18 @@ function createMarketProcessors({ calls,
   }
 }
 
+function resolveFixtureSourceIdentity({
+  marketDataProviderIdentities,
+  marketDataEnvironment,
+}) {
+  return marketDataProviderIdentities?.BTCUSDT ?? {
+    providerInstanceId: "binance-testnet-primary",
+    providerType: "binance",
+    accountId: "account-primary",
+    environment: marketDataEnvironment ?? "testnet",
+  }
+}
+
 const createFixture = ({
   tradingEnabled = false,
   pairs = { BTCUSDT: { enabled: true,
@@ -80,7 +92,10 @@ const createFixture = ({
   const marketPriceIntake = new Map()
   const broker = createBrokerFixture({
     calls,
-    sourceIdentity: resolveFixtureSourceIdentity({ marketDataProviderIdentities, marketDataEnvironment }),
+    sourceIdentity: resolveFixtureSourceIdentity({
+      marketDataProviderIdentities,
+      marketDataEnvironment,
+    }),
     subscribeForPrices,
     subscribeForBookTicker,
     getPrices,
