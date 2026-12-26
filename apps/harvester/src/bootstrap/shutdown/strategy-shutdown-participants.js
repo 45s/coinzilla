@@ -39,18 +39,6 @@ function getPendingParticipantOperations({ activeParticipantWaits,
   )
 }
 
-function getPendingParticipantOperations({ activeParticipantWaits,
-  now } = {}) {
-  return Object.freeze(
-    [...activeParticipantWaits.keys()].map((strategyId) =>
-      getPendingParticipantWait({
-        activeParticipantWaits,
-        strategyId,
-        now,
-      })),
-  )
-}
-
 export async function waitForStrategyShutdownParticipants({
   participants,
   signal,
