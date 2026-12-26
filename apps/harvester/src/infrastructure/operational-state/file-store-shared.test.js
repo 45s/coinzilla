@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { SystemCustomError } from "@coinzilla/utils"
-import { createOperationalStateStoreError } from "./file-store-shared.js"
+import { createOperationalStateStoreError, syncOperationalStateDirectory } from "./file-store-shared.js"
 
 test("uses a typed operational-state error and preserves its cause", () => {
   const cause = new Error("filesystem unavailable")
@@ -18,4 +18,29 @@ test("uses a typed operational-state error and preserves its cause", () => {
     "The error must preserve its stable failure code.")
   assert.equal(error.cause, cause,
     "The typed error must preserve the underlying filesystem failure.")
+})
+
+
+test("uses the default operational-state error code when no code is supplied", () => {
+  const error = createOperationalStateStoreError({
+    message: "Operational State Store failed",
+  })
+  assert.equal(error.code, "OPERATIONAL_STATE_STORE_FAILED")
+  assert.equal(error.cause, undefined)
+})
+
+test("skips directory fsync when POSIX mode bits are unavailable", async () => {
+  let opened = false
+  await syncOperationalStateDirectory({
+    store: {
+      fileSystem: {
+        open: async () => {
+          opened = true
+        },
+      },
+    },
+    directory: "/tmp/operational-state",
+    supportsPosixModeBits: false,
+  })
+  assert.equal(opened, false)
 })
