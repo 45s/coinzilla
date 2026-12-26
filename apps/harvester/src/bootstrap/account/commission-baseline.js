@@ -3,7 +3,7 @@ import { withRecoveryFailure } from "./audit-persistence.js"
 import { publishAccountSnapshot } from "./snapshot.js"
 
 
-function getConfiguredAccountAssetCodes({ marketMetadata }) {
+export function getConfiguredAccountAssetCodes({ marketMetadata }) {
   return [...new Set([...marketMetadata.values()].flatMap(({ market }) => [
     market.baseAsset.code,
     market.quoteAsset.code,
