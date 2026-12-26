@@ -144,7 +144,10 @@ data: { durable: true } }
       assert.equal(minProfit, "5")
       assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).spent.amount, "0")
       assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0")
-      return { ok: true, data: { published: true } }
+      return {
+        ok: true,
+        data: { published: true },
+      }
     },
   })
 
