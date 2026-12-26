@@ -128,7 +128,9 @@ function readRecoveryCompletionDetails({ data }) {
   }) < 0) {
     throw new RangeError("Recovery-cycle realizedNetProfit does not meet minProfit")
   }
-  const dust = requireRecoveryDust({ value: data.dust })
+  const dust = requireRecoveryDust({
+     value: data.dust 
+  })
   const expectedFreeQuantity = addDecimal({
     left: keepQuantity,
     right: dust?.quantity ?? "0",
@@ -142,7 +144,15 @@ function readRecoveryCompletionDetails({ data }) {
       message: "Recovery-cycle freeQuantity must equal keepQuantity plus validated dust",
     })
   }
-  return { symbol, marketId, freeQuantity, keepQuantity, minProfit, realizedNetProfit, dust }
+  return {
+     symbol,
+    marketId,
+    freeQuantity,
+    keepQuantity,
+    minProfit,
+    realizedNetProfit,
+    dust 
+  }
 }
 
 
@@ -172,7 +182,9 @@ function recordRecoveryCycleCompletion({ details, completedSellOrder, sequence, 
     keepQuantity: details.keepQuantity,
     minProfit: details.minProfit,
     realizedNetProfit: details.realizedNetProfit,
-    ...(details.dust === undefined ? {} : { dust: details.dust }),
+    ...(details.dust === undefined ? {} : {
+     dust: details.dust 
+  }),
     completedOrderClientId: completedSellOrder.clientOrderId,
     completedOrderBrokerOrderId: completedSellOrder.brokerOrderId,
     sequence,
