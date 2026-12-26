@@ -1,14 +1,7 @@
 import { AccountSnapshot } from "../../domain/account/account-snapshot.js"
 import { withRecoveryFailure } from "./audit-persistence.js"
 import { publishAccountSnapshot } from "./snapshot.js"
-
-
-export function getConfiguredAccountAssetCodes({ marketMetadata }) {
-  return [...new Set([...marketMetadata.values()].flatMap(({ market }) => [
-    market.baseAsset.code,
-    market.quoteAsset.code,
-  ]))]
-}
+import { getConfiguredAccountAssetCodes } from "./account-assets.js"
 
 
 function validateCommissionAssetIdentity({ assetId, assetCode }) {

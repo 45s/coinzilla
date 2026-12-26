@@ -1756,7 +1756,8 @@
         "src/bootstrap/account/snapshot.js",
         "src/bootstrap/account/commission-baseline.js",
         "src/bootstrap/account/open-order-classification.js",
-        "src/bootstrap/account/open-order-audit.js"
+        "src/bootstrap/account/open-order-audit.js",
+        "src/bootstrap/account/account-assets.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2322,7 +2323,8 @@
         "src/bootstrap/account/snapshot.js",
         "src/bootstrap/account/commission-baseline.js",
         "src/bootstrap/account/open-order-classification.js",
-        "src/bootstrap/account/open-order-audit.js"
+        "src/bootstrap/account/open-order-audit.js",
+        "src/bootstrap/account/account-assets.js"
       ],
       "tests": [
         {
@@ -12088,6 +12090,15 @@
     },
     {
       "path": "src/application/journal-projection/project-harvester-journal-recovery.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/account-assets.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
