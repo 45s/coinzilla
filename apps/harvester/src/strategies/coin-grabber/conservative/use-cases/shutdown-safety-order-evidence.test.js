@@ -80,11 +80,17 @@ test("creates a stable buy evidence signature independent of registry order", ()
     ["buy-2", { strategyId: StrategyId.COIN_GRABBER }],
   ])
   const a = getBuyEvidenceSignatureFromState({
-    state: createState({ orders: [first, second], ownershipByClientOrderId: ownership }),
+    state: createState({
+      orders: [first, second],
+      ownershipByClientOrderId: ownership,
+    }),
     symbol: "BTCUSDT",
   })
   const b = getBuyEvidenceSignatureFromState({
-    state: createState({ orders: [second, first], ownershipByClientOrderId: ownership }),
+    state: createState({
+      orders: [second, first],
+      ownershipByClientOrderId: ownership,
+    }),
     symbol: "BTCUSDT",
   })
   assert.equal(a, b)
