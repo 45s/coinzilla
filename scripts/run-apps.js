@@ -48,7 +48,7 @@ for (const name of selected) {
     launchCommand = resolveAppProcessCommand({
       platform: process.platform,
       nodeExecutable: process.execPath,
-      packageManagerScript: process.env.npm_execpath,
+      packageManagerPath: process.env.npm_execpath,
       packageManagerArguments: commands[name],
     })
   } catch (error) {
