@@ -4,7 +4,10 @@ import { writeFileSync } from "node:fs"
 import { mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { acquireHarvesterProcessLock } from "./acquire-harvester-process-lock.js"
+import {
+  acquireHarvesterProcessLock,
+  readHarvesterProcessStartedAt,
+} from "./acquire-harvester-process-lock.js"
 
 const createTempDirectory = () => mkdtemp(path.join(os.tmpdir(), "harvester-process-lock-"))
 
@@ -105,10 +108,10 @@ test("acquires an exclusive lock and releases it idempotently", async () => {
   try {
     const acquired = await acquireHarvesterProcessLock({
       directory,
-      pid: 101,
+      pid: process.pid,
       hostname: "test-host",
       startedAt: "2026-11-05T00:00:00.000Z",
-      processStartedAt: null,
+      processStartedAt: readHarvesterProcessStartedAt(process.pid),
       token: "owner-token",
     })
     assert.equal(acquired.ok, true, "Process-lock safety regression: expected acquired.ok to equal true.")
@@ -119,7 +122,7 @@ test("acquires an exclusive lock and releases it idempotently", async () => {
       startedAt: "2026-11-05T00:00:00.000Z",
       processStartedAt: null,
       token: "owner-token",
-    }, "Process-lock safety regression: expected owner to deeply equal {\n      pid: 101,\n      hostname: \"test-host\",\n      startedAt: \"2026-11-05T00:00:00.000Z\",\n      token: \"owner-token\",\n    }.")
+    }, "Process-lock safety regression: expected persisted owner metadata to match the current process identity.")
 
     assert.deepEqual(await acquired.release(), { ok: true,
 released: true }, "Process-lock safety regression: expected await acquired.release() to deeply equal { ok: true,\nreleased: true }.")
