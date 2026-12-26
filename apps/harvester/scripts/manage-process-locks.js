@@ -78,13 +78,13 @@ async function inspectLockOwner({ filename, lockPath, hostname }) {
   } catch (error) {
     return {
       owner: null,
-      blocked: createBlockedRecord({ filename, owner: undefined, reason: error.message }),
+      blocked: createBlockedRecord({\n        filename,\n        owner: undefined,\n        reason: error.message,\n      }),
     }
   }
   if (owner.hostname.toLowerCase() !== hostname.toLowerCase()) {
     return {
       owner: null,
-      blocked: createBlockedRecord({ filename, owner, reason: "foreign host" }),
+      blocked: createBlockedRecord({\n        filename,\n        owner,\n        reason: "foreign host",\n      }),
     }
   }
   return {
@@ -135,7 +135,7 @@ async function removeStaleLock({
       pid: owner.pid,
       host: owner.hostname,
       status: removed ? "REMOVED" : "RETAINED",
-      reason: removed ? undefined : "owner changed or could not be proven stale",
+      reason: removed\n        ? undefined\n        : "owner changed or could not be proven stale",
     }
   } catch (error) {
     return {
@@ -220,7 +220,7 @@ async function readLockDirectory({ lockDirectory, writeOutput, writeError }) {
     .sort()
 }
 
-export async function runHarvesterProcessLockCommand({
+async function writeLockResults({ locks, lockDirectory, removeStale, writeOutput }) {\n  writeOutput(JSON.stringify({\n    directory: lockDirectory,\n    mode: removeStale ? "remove-stale" : "inspect",\n    locks,\n  }, null, 2))\n  return locks.some((lock) => [\n    "BLOCKED",\n    "ACTIVE_OR_UNKNOWN",\n    "RETAINED",\n  ].includes(lock.status)) ? 2 : 0\n}\n\nexport async function runHarvesterProcessLockCommand({
   args = process.argv.slice(2),
   lockDirectory = DEFAULT_LOCK_DIRECTORY,
   hostname = os.hostname(),
