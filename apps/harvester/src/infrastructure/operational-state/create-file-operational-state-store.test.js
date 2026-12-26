@@ -1073,3 +1073,195 @@ test("directory fsync failure prevents durable genesis acknowledgement", async (
   assert.equal((await store.verify()).ok, false,
     "The store must remain fenced after the uncertain initialization outcome")
 })
+
+
+function createVerificationStat({ symbolicLink = false, directory = false, file = false, mode = 0o600 } = {}) {
+  return {
+    mode,
+    isSymbolicLink: () => symbolicLink,
+    isDirectory: () => directory,
+    isFile: () => file,
+  }
+}
+
+
+async function createVerificationFixture(t) {
+  const directory = await createDirectory()
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const overrides = {
+    lstat: new Map(),
+    readdir: new Map(),
+  }
+  const fileSystem = {
+    ...fsPromises,
+    lstat: async (target) => overrides.lstat.get(target) ?? fsPromises.lstat(target),
+    readdir: async (target) => overrides.readdir.get(target) ?? fsPromises.readdir(target),
+  }
+  const store = createStore(directory, { fileSystem })
+  const initialized = await store.initialize()
+  assert.equal(initialized.ok, true, "The verification fixture must start with a valid durable ledger.")
+  return {
+    directory,
+    store,
+    overrides,
+    factsPath: path.join(directory, "facts.jsonl"),
+    manifestPath: path.join(directory, "manifest.jsonl"),
+  }
+}
+
+
+async function assertVerificationFails({ store, expectedMessage }) {
+  const verification = await store.verify()
+  assert.equal(verification.ok, false)
+  assert.match(verification.errors[0].message, expectedMessage)
+}
+
+
+test("rejects invalid Operational State Store context configuration", () => {
+  assert.throws(
+    () => createStore("/tmp/invalid-schema", { schemaVersion: 0 }),
+    /schemaVersion must be a positive safe integer/,
+  )
+  assert.throws(
+    () => createStore("/tmp/invalid-clock", { now: 123 }),
+    /now must be a function/,
+  )
+  assert.throws(
+    () => createStore("/tmp/invalid-filesystem", {
+      fileSystem: { ...fsPromises, open: undefined },
+    }),
+    /fileSystem requires open/,
+  )
+})
+
+
+test("verification rejects a symlink store directory", async (t) => {
+  const fixture = await createVerificationFixture(t)
+  fixture.overrides.lstat.set(
+    fixture.directory,
+    createVerificationStat({ symbolicLink: true }),
+  )
+  await assertVerificationFails({
+    store: fixture.store,
+    expectedMessage: /real directory, not a symlink/,
+  })
+})
+
+
+test("verification rejects a non-directory store path", async (t) => {
+  const fixture = await createVerificationFixture(t)
+  fixture.overrides.lstat.set(
+    fixture.directory,
+    createVerificationStat({ directory: false }),
+  )
+  await assertVerificationFails({
+    store: fixture.store,
+    expectedMessage: /real directory, not a symlink/,
+  })
+})
+
+
+test("verification rejects non-private directory permissions", async (t) => {
+  if (process.platform === "win32") {
+    t.skip("POSIX directory permissions are not available on Windows.")
+    return
+  }
+  const fixture = await createVerificationFixture(t)
+  fixture.overrides.lstat.set(
+    fixture.directory,
+    createVerificationStat({ directory: true, mode: 0o755 }),
+  )
+  await assertVerificationFails({
+    store: fixture.store,
+    expectedMessage: /directory permissions must be private/,
+  })
+})
+
+
+test("verification rejects unexpected store directory entries", async (t) => {
+  const fixture = await createVerificationFixture(t)
+  fixture.overrides.readdir.set(
+    fixture.directory,
+    ["facts.jsonl", "manifest.jsonl", "unexpected.tmp"],
+  )
+  await assertVerificationFails({
+    store: fixture.store,
+    expectedMessage: /unexpected file/,
+  })
+})
+
+
+test("verification rejects symlink record streams", async (t) => {
+  const fixture = await createVerificationFixture(t)
+  fixture.overrides.lstat.set(
+    fixture.factsPath,
+    createVerificationStat({ symbolicLink: true }),
+  )
+  await assertVerificationFails({
+    store: fixture.store,
+    expectedMessage: /regular files, not symlinks/,
+  })
+})
+
+
+test("verification rejects non-file record streams", async (t) => {
+  const fixture = await createVerificationFixture(t)
+  fixture.overrides.lstat.set(
+    fixture.manifestPath,
+    createVerificationStat({ file: false }),
+  )
+  await assertVerificationFails({
+    store: fixture.store,
+    expectedMessage: /regular files, not symlinks/,
+  })
+})
+
+
+test("verification rejects non-private record stream permissions", async (t) => {
+  if (process.platform === "win32") {
+    t.skip("POSIX file permissions are not available on Windows.")
+    return
+  }
+  const fixture = await createVerificationFixture(t)
+  fixture.overrides.lstat.set(
+    fixture.factsPath,
+    createVerificationStat({ file: true, mode: 0o644 }),
+  )
+  await assertVerificationFails({
+    store: fixture.store,
+    expectedMessage: /private file permissions/,
+  })
+})
+
+
+test("verification rejects duplicate fact identities after validating both hash chains", async (t) => {
+  const directory = await createDirectory()
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = createStore(directory)
+  await store.initialize()
+  await store.append(operatorPause())
+  await store.append(operatorPause({
+    factId: "operator-control:request-2",
+    data: {
+      requestId: "request-2",
+      actorId: "telegram-actor-1",
+      symbol: "BTCUSDT",
+    },
+  }))
+  const records = (await readLines(store.logPath)).map(JSON.parse)
+  const checkpoints = await readManifestRecords(directory)
+  records[2].factId = records[1].factId
+  records[2].data = records[1].data
+  records[2].digest = digestRecord(records[2])
+  checkpoints[2].lastCommittedDigest = records[2].digest
+  checkpoints[2].digest = digestRecord(checkpoints[2])
+  await writeFile(store.logPath, records.map(canonicalStringify).join("\n") + "\n")
+  await writeFile(
+    path.join(directory, "manifest.jsonl"),
+    checkpoints.map(canonicalStringify).join("\n") + "\n",
+  )
+  await assertVerificationFails({
+    store,
+    expectedMessage: /record identity is duplicated/,
+  })
+})
