@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
 import test from "node:test"
 import {
+  acquireHarvesterProcessLock,
   isHarvesterProcessAlive,
   readHarvesterProcessStartedAt,
 } from "./acquire-harvester-process-lock.js"
@@ -103,4 +107,34 @@ test("allows OS timestamp rounding for legacy locks without persisted process id
     true,
     "A process started within OS timestamp precision of a legacy lock must be retained conservatively.",
   )
+})
+
+test("persists the operating-system process creation timestamp in each new lock", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-process-identity-"))
+  try {
+    const acquired = await acquireHarvesterProcessLock({
+      directory,
+    })
+    assert.equal(
+      acquired.ok,
+      true,
+      "A process with a readable OS identity must acquire its process lock.",
+    )
+    const owner = JSON.parse(await readFile(acquired.lockPath, "utf8"))
+    assert.equal(
+      owner.processStartedAt,
+      readHarvesterProcessStartedAt(process.pid),
+      "New lock ownership must persist the exact OS process creation timestamp.",
+    )
+    assert.equal(
+      (await acquired.release()).ok,
+      true,
+      "The process identity fixture must release its lock cleanly.",
+    )
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
 })
