@@ -172,10 +172,10 @@ async function initializeOperationalStateStoreIfEmpty({ store, assertStoreWritab
       })
     }
     if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
-      throw createOperationalStateStoreError(
-        "Operational State Store path must be a real directory, not a symlink",
-        "DURABLE_FACTS_DIRECTORY_INVALID",
-      )
+      throw createOperationalStateStoreError({
+        message: "Operational State Store path must be a real directory, not a symlink",
+        code: "DURABLE_FACTS_DIRECTORY_INVALID",
+      })
     }
     const entries = await store.fileSystem.readdir(store.absoluteDirectory)
     if (entries.length === 0) {
@@ -190,11 +190,11 @@ async function initializeOperationalStateStoreIfEmpty({ store, assertStoreWritab
       entries.includes(FACTS_FILE_NAME) &&
       entries.includes(MANIFEST_FILE_NAME)
     if (!hasBothStreams) {
-      throw createOperationalStateStoreError(
-        "Operational State Store directory must contain exactly facts.jsonl and manifest.jsonl; " +
+      throw createOperationalStateStoreError({
+        message: "Operational State Store directory must contain exactly facts.jsonl and manifest.jsonl; " +
           "refusing to initialize or overwrite unexpected or partial contents",
-        "DURABLE_FACTS_LEDGER_INCOMPLETE",
-      )
+        code: "DURABLE_FACTS_LEDGER_INCOMPLETE",
+      })
     }
     return toResult({
       data: {
