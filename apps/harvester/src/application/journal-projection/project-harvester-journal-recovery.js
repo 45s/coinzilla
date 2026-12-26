@@ -146,7 +146,11 @@ function prepareJournalRecoveryRecord({ record, payload, name, state }) {
       message: "Journal session contains recognized events after harvester.stopped",
     })
   }
-  if (handleSessionLifecycleEvent({ name, data, session })) {
+  if (handleSessionLifecycleEvent({
+     name,
+    data,
+    session 
+  })) {
     return undefined
   }
   if (session.closingSnapshotCount > 0) {
@@ -158,7 +162,11 @@ function prepareJournalRecoveryRecord({ record, payload, name, state }) {
   if (TRADING_ACTIVITY_EVENTS.has(name)) {
     session.hasTradingActivity = true
   }
-  return { data, fileName, session }
+  return {
+     data,
+    fileName,
+    session 
+  }
 }
 
 
@@ -195,10 +203,18 @@ function processJournalRecoveryRecord({ record, sequence, state }) {
   if (typeof name !== "string") {
     throw new TypeError("Journal event name must be a string")
   }
-  if (isIgnoredJournalRecoveryEvent({ name, payload })) {
+  if (isIgnoredJournalRecoveryEvent({
+     name,
+    payload 
+  })) {
     return
   }
-  const context = prepareJournalRecoveryRecord({ record, payload, name, state })
+  const context = prepareJournalRecoveryRecord({
+     record,
+    payload,
+    name,
+    state 
+  })
   if (context) {
     dispatchJournalRecoveryEvent({
       ...context,
