@@ -418,6 +418,38 @@ function traceTransitionRecordsWithoutLogger(logger) {
   })
 }
 
+test("keeps transition traces safe when optional transition facts are absent", () => {
+  const { logger, records } = createTraceLogger()
+  traceTransitionInput({
+    logger,
+    input: undefined,
+  })
+  traceTransitionStart({
+    logger,
+    input: undefined,
+  })
+  traceTransitionError({
+    logger,
+    input: {
+      symbol: "ZROUSDT",
+    },
+    error: undefined,
+  })
+
+  const transitionInput = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.input")
+  const transitionStart = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.start")
+  const transitionError = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE transition.error")
+  assert.equal(transitionInput.symbol, undefined,
+    "An absent transition input must not prevent the optional transition trace from being recorded.")
+  assert.equal(transitionStart.symbol, undefined,
+    "An absent transition input must not prevent the transition-start trace from being recorded.")
+  assert.equal(transitionError.reason, "The LPR transition failed without an error message.",
+    "An absent transition error must produce the stable fallback diagnostic rather than an incidental exception.")
+})
+
 test("keeps optional LPR trace transport inert when logger or debug method is absent", () => {
   for (const logger of [undefined, {}]) {
     assert.doesNotThrow(() => {
