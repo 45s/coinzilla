@@ -19,7 +19,7 @@ export function resolveAppProcessCommand({
       throw new TypeError("The Windows app launcher requires npm_execpath from the invoking pnpm script; run the command through pnpm instead of invoking scripts/run-apps.js directly.")
     }
 
-    if (/\\.exe$/i.test(packageManagerScript)) {
+    if (/\.exe$/i.test(packageManagerScript)) {
       return {
         command: packageManagerScript,
         args: packageManagerArguments,
@@ -27,7 +27,7 @@ export function resolveAppProcessCommand({
       }
     }
 
-    if (/\\.(?:cjs|mjs|js)$/i.test(packageManagerScript)) {
+    if (/\.(?:cjs|mjs|js)$/i.test(packageManagerScript)) {
       if (typeof nodeExecutable !== "string" || nodeExecutable.trim() === "") {
         throw new TypeError("nodeExecutable must be provided when invoking the pnpm JavaScript CLI on Windows.")
       }
