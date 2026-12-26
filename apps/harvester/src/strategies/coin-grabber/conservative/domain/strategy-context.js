@@ -183,7 +183,7 @@ function resolveStrategyActiveOrderFlags({
   }
 }
 
-function validateStrategyInput(input) {
+export function validateStrategyInput(input) {
   validateStrategyInputShape(input)
   const {
     marketPrice,
@@ -242,7 +242,7 @@ function validateRecoveryAccounting({
   }
 }
 
-function resolveAccountingState({
+export function resolveAccountingState({
   context,
   recoveryLedger,
 }) {

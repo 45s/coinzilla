@@ -45,7 +45,12 @@ function describeBuyDisposition(disposition) {
   }
 }
 
-function getDecisionReason({ context, accounting, sellDecision, buyDecision }) {
+export function getDecisionReason({
+  context,
+  accounting,
+  sellDecision,
+  buyDecision,
+}) {
   const reasons = []
   if (sellDecision.action) {
     const sellableQuantity = subtractDecimal({
@@ -97,7 +102,13 @@ function getDecisionReason({ context, accounting, sellDecision, buyDecision }) {
   return reasons.join(" ")
 }
 
-function getDecisionReasonCode({ actions, context, accounting, sellDecision, buyDecision }) {
+export function getDecisionReasonCode({
+  actions,
+  context,
+  accounting,
+  sellDecision,
+  buyDecision,
+}) {
   if (actions.length > 0) {
     const sides = [...new Set(actions.map((action) => action.side))]
     return sides.length > 1 ? "BUY_AND_SELL_ORDERS_ELIGIBLE" : `${sides[0]}_ORDER_ELIGIBLE`
