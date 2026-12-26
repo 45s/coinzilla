@@ -125,7 +125,7 @@ async function handleConsoleAndScenarioRoutes({
   })
 }
 
-async function handleEarlyRequestRoutes({
+export async function handleEarlyRequestRoutes({
   request,
   response,
   url,
@@ -181,7 +181,7 @@ async function handleEarlyRequestRoutes({
   })
 }
 
-async function handleOptionalYoutubeManagerRequest({
+export async function handleOptionalYoutubeManagerRequest({
   request,
   response,
   youtubeManagerRequestHandler,

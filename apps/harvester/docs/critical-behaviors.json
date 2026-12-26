@@ -94,7 +94,12 @@
     "src/application/operator/readiness-report-primitives.js",
     "src/application/journal-projection/",
     "src/infrastructure/process/",
-    "src/bootstrap/subscriptions/"
+    "src/bootstrap/subscriptions/",
+    "src/infrastructure/http/trading-history-api.js",
+    "src/infrastructure/http/trading-history-api-http.js",
+    "src/infrastructure/http/trading-history-api-failure-logging.js",
+    "src/infrastructure/http/trading-history-api-ledger-routes.js",
+    "src/infrastructure/http/trading-history-api-auxiliary-routes.js"
   ],
   "behaviors": [
     {
@@ -12219,6 +12224,168 @@
     },
     {
       "path": "src/infrastructure/process/shutdown-step-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-input.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-cycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-planning.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-http.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-failure-logging.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-ledger-routes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-source-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/strategy-evaluation.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

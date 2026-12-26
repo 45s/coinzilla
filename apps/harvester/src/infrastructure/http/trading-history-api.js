@@ -1,5 +1,6 @@
 import { createServer } from "node:http"
 import { attachTradingHistoryWebSocket } from "./trading-history-websocket.js"
+import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
 import { handleEarlyRequestRoutes, handleOptionalYoutubeManagerRequest } from "./trading-history-api-auxiliary-routes.js"
 import {
   API_PREFIX,
@@ -14,7 +15,6 @@ import {
 } from "./trading-history-api-http.js"
 import { logRequestFailure, logRequestRecovery } from "./trading-history-api-failure-logging.js"
 import {
-  LEDGER_ROUTE,
   handleLedgerRequest,
 } from "./trading-history-api-ledger-routes.js"
 const METADATA_ROUTE = `${API_PREFIX}/metadata`

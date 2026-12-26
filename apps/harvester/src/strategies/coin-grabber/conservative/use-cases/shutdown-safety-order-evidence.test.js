@@ -46,7 +46,10 @@ test("separates Conservative-owned, other-strategy and unverified market orders"
     ]),
   })
 
-  const evidence = getMarketOrderOwnershipEvidence({ state, symbol: "BTCUSDT" })
+  const evidence = getMarketOrderOwnershipEvidence({
+    state,
+    symbol: "BTCUSDT",
+  })
   assert.deepEqual(evidence.conservativeOwnedOrders, [owned])
   assert.deepEqual(evidence.otherStrategyOrderFacts.map(({ order }) => order), [other])
   assert.deepEqual(evidence.ownershipUnverifiedOrders, [unknown])
