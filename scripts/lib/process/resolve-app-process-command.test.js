@@ -32,6 +32,47 @@ test("invokes the pnpm JavaScript CLI directly on Windows", () => {
   )
 })
 
+test("invokes the native pnpm executable directly on Windows", () => {
+  const packageManagerExecutable = "C:\\Users\\runneradmin\\setup-pnpm\\pnpm.exe"
+  const packageManagerArguments = ["--filter", "@coinzilla/harvester", "dev"]
+
+  const command = resolveAppProcessCommand({
+    platform: "win32",
+    nodeExecutable: "C:\\Program Files\\nodejs\\node.exe",
+    packageManagerScript: packageManagerExecutable,
+    packageManagerArguments,
+  })
+
+  assert.equal(
+    command.command,
+    packageManagerExecutable,
+    "When npm_execpath is a native pnpm.exe, Windows must execute it directly rather than pass it to Node or a command shell.",
+  )
+  assert.deepEqual(
+    command.args,
+    packageManagerArguments,
+    "Direct pnpm.exe invocation must preserve every original workspace argument.",
+  )
+  assert.equal(
+    command.shell,
+    false,
+    "A native pnpm executable must run without an intermediate CMD shell.",
+  )
+})
+
+test("rejects Windows batch-script package-manager shims", () => {
+  assert.throws(
+    () => resolveAppProcessCommand({
+      platform: "win32",
+      nodeExecutable: "C:\\Program Files\\nodejs\\node.exe",
+      packageManagerScript: "C:\\Users\\operator\\pnpm.cmd",
+      packageManagerArguments: ["--filter", "@coinzilla/harvester", "dev"],
+    }),
+    /batch|direct executable|JavaScript CLI/i,
+    "The root launcher must reject batch shims instead of recreating the interactive CMD shutdown prompt.",
+  )
+})
+
 test("fails explicitly when Windows has no pnpm JavaScript CLI path", () => {
   assert.throws(
     () => resolveAppProcessCommand({
@@ -72,7 +113,7 @@ test("keeps POSIX app launches on pnpm without a shell wrapper", () => {
   )
 })
 
-test("pnpm script exposes a JavaScript CLI path for Windows root launches", {
+test("pnpm script exposes a direct executable path for Windows root launches", {
   skip: process.platform !== "win32",
 }, () => {
   assert.equal(
@@ -82,7 +123,12 @@ test("pnpm script exposes a JavaScript CLI path for Windows root launches", {
   )
   assert.match(
     process.env.npm_execpath,
-    /\\.(?:cjs|js)$/i,
-    "npm_execpath must identify the pnpm JavaScript CLI rather than a Windows batch wrapper.",
+    /\\.(?:cjs|mjs|js|exe)$/i,
+    "npm_execpath must identify a directly executable pnpm binary or JavaScript CLI rather than a Windows batch wrapper.",
+  )
+  assert.doesNotMatch(
+    process.env.npm_execpath,
+    /\\.(?:cmd|bat)$/i,
+    "pnpm must not expose a batch wrapper as the executable used by the root process supervisor.",
   )
 })
