@@ -4,36 +4,36 @@
  * @param {object} options
  * @param {NodeJS.Platform} options.platform
  * @param {string} [options.nodeExecutable]
- * @param {string} [options.packageManagerScript]
+ * @param {string} [options.packageManagerPath]
  * @param {string[]} options.packageManagerArguments
  * @returns {{ command: string, args: string[], shell: false }}
  */
 export function resolveAppProcessCommand({
   platform,
   nodeExecutable,
-  packageManagerScript,
+  packageManagerPath,
   packageManagerArguments,
 } = {}) {
   if (platform === "win32") {
-    if (typeof packageManagerScript !== "string" || packageManagerScript.trim() === "") {
+    if (typeof packageManagerPath !== "string" || packageManagerPath.trim() === "") {
       throw new TypeError("The Windows app launcher requires npm_execpath from the invoking pnpm script; run the command through pnpm instead of invoking scripts/run-apps.js directly.")
     }
 
-    if (/\.exe$/i.test(packageManagerScript)) {
+    if (/\.exe$/i.test(packageManagerPath)) {
       return {
-        command: packageManagerScript,
+        command: packageManagerPath,
         args: packageManagerArguments,
         shell: false,
       }
     }
 
-    if (/\.(?:cjs|mjs|js)$/i.test(packageManagerScript)) {
+    if (/\.(?:cjs|mjs|js)$/i.test(packageManagerPath)) {
       if (typeof nodeExecutable !== "string" || nodeExecutable.trim() === "") {
         throw new TypeError("nodeExecutable must be provided when invoking the pnpm JavaScript CLI on Windows.")
       }
       return {
         command: nodeExecutable,
-        args: [packageManagerScript, ...packageManagerArguments],
+        args: [packageManagerPath, ...packageManagerArguments],
         shell: false,
       }
     }
