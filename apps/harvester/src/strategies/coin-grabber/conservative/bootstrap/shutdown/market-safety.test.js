@@ -98,7 +98,8 @@ function snapshot({
 test("uses the Conservative typed error and preserves structured blockers", () => {
   const error = createMarketSafetyError({
     symbol: "BTCUSDT",
-    blockers: ["OPEN_ORDER_UNKNOWN"],
+    blockers: "OPEN_ORDER_UNKNOWN",
+    blockerCount: 1,
   })
   assert.ok(error instanceof ConservativeStrategyError,
     "An unproven Conservative shutdown must use its owning typed error.")
