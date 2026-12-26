@@ -520,7 +520,10 @@ function validateSubmitterOptions({
   }
 }
 
-function createAcknowledgedOrderCallback({ executionCallbacks, eventPublisher } = {}) {
+function createAcknowledgedOrderCallback({
+  executionCallbacks,
+  eventPublisher,
+} = {}) {
   return async ({ order, ownership } = {}) => {
     const result = await executionCallbacks.onAcknowledgedOrder({ order, ownership })
     publishLifecycleEvent({

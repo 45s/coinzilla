@@ -143,13 +143,20 @@ function createSubmitterResult([submit, workflow, durableFacts]) {
   }
 }
 
-function createDurableFactCallback({ durableFacts, type, callback } = {}) {
+function createDurableFactCallback({
+  durableFacts,
+  type,
+  callback,
+} = {}) {
   if (callback) {
     return callback
   }
   return async (fact) => {
     durableFacts.push({ type, fact })
-    return { ok: true, data: { durable: true } }
+    return {
+      ok: true,
+      data: { durable: true },
+    }
   }
 }
 
