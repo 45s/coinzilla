@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { logSystem, runPostStopResourcesCleanup } from "./harvester-shutdown-cleanup.js"
+import { logSystem,
+  runPostStopResourcesCleanup } from "./harvester-shutdown-cleanup.js"
 
 function dependencies(overrides = {}) {
   return {
@@ -8,11 +9,15 @@ function dependencies(overrides = {}) {
     runtimeSessionId: "session-1",
     eventBus: { flush: async () => ({ ok: true }) },
     telegramNotifications: { close: async () => ({ ok: true }) },
-    logger: { system() {}, info() {}, error() {}, debug() {} },
+    logger: { system() {},
+      info() {},
+      error() {},
+      debug() {} },
     logTelegramNotificationSummary() {},
     closeObservability: async () => [],
     closeLogger: async () => ({ ok: true }),
-    processLock: { release: async () => ({ ok: true, released: true }) },
+    processLock: { release: async () => ({ ok: true,
+      released: true }) },
     cleanupTimeoutMs: 1_000,
     observabilityCleanupTimeoutMs: 1_000,
     setTimeoutFn: setTimeout,
@@ -38,7 +43,8 @@ test("completes delivery, observability and explicit process-lock cleanup in ord
     telegramNotifications: { close: async () => { calls.push("telegram"); return { ok: true } } },
     closeObservability: async () => { calls.push("observability"); return [] },
     closeLogger: async () => { calls.push("logger"); return { ok: true } },
-    processLock: { release: async () => { calls.push("lock"); return { ok: true, released: true } } },
+    processLock: { release: async () => { calls.push("lock"); return { ok: true,
+      released: true } } },
   })
   assert.equal(await runPostStopResourcesCleanup(input), true)
   assert.deepEqual(calls, ["flush", "telegram", "observability", "logger", "lock"])
@@ -79,7 +85,10 @@ test("requires an explicit process logger close and accepts an absent process lo
 
 test("logs through the system channel with an info fallback", () => {
   const entries = []
-  logSystem({ logger: { system: (entry) => entries.push(entry), info: () => assert.fail() }, message: "system" })
-  logSystem({ logger: { info: (entry) => entries.push(entry) }, message: "info" })
+  logSystem({ logger: { system: (entry) => entries.push(entry),
+    info: () => assert.fail() },
+    message: "system" })
+  logSystem({ logger: { info: (entry) => entries.push(entry) },
+    message: "info" })
   assert.deepEqual(entries, [{ message: "system" }, { message: "info" }])
 })

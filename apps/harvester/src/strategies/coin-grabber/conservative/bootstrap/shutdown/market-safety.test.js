@@ -1,7 +1,9 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { ConservativeStrategyError, CONSERVATIVE_STRATEGY_ERROR_CODES } from "../../domain/strategy-error.js"
-import { createMarketSafetyError, secureMarket } from "./market-safety.js"
+import { ConservativeStrategyError,
+  CONSERVATIVE_STRATEGY_ERROR_CODES } from "../../domain/strategy-error.js"
+import { createMarketSafetyError,
+  secureMarket } from "./market-safety.js"
 
 function diagnostics() {
   const value = new Map()
@@ -16,10 +18,15 @@ function engine(overrides = {}) {
     reconcileOwnedOrders: async () => ({ ok: true }),
     cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
     reconcileRecoverySellsForShutdown: async () => ({ ok: true }),
-    auditShutdownRecoverySellCoverage: async () => ({ ok: true, data: { covered: true, findings: [] } }),
+    auditShutdownRecoverySellCoverage: async () => ({ ok: true,
+      data: { covered: true,
+      findings: [] } }),
     getOrders: () => [],
     getOrderOwnership: () => undefined,
-    auditShutdownSafety: async ({ externalBlockers }) => ({ ok: true, data: { revision: 1, markets: [{ symbol: "BTCUSDT", blockers: externalBlockers }] } }),
+    auditShutdownSafety: async ({ externalBlockers }) => ({ ok: true,
+      data: { revision: 1,
+      markets: [{ symbol: "BTCUSDT",
+      blockers: externalBlockers }] } }),
     ...overrides,
   }
 }
@@ -27,10 +34,13 @@ function engine(overrides = {}) {
 function dependencies(overrides = {}) {
   return {
     engine: engine(),
-    eventPublisher: { flush: async () => ({ ok: true, durable: true }) },
+    eventPublisher: { flush: async () => ({ ok: true,
+      durable: true }) },
     drainUserDataEvents: async () => ({ ok: true }),
     getShutdownBlockers: () => [],
-    logger: { info() {}, error() {}, debug() {} },
+    logger: { info() {},
+      error() {},
+      debug() {} },
     symbol: "BTCUSDT",
     initialDrainBlockers: [],
     stageDiagnostics: diagnostics(),
@@ -39,35 +49,51 @@ function dependencies(overrides = {}) {
 }
 
 test("uses the Conservative typed error for unproven market shutdown safety", () => {
-  const error = createMarketSafetyError({ symbol: "BTCUSDT", blockers: ["OPEN_ORDER_UNKNOWN"] })
+  const error = createMarketSafetyError({ symbol: "BTCUSDT",
+    blockers: ["OPEN_ORDER_UNKNOWN"] })
   assert.ok(error instanceof ConservativeStrategyError)
   assert.equal(error.code, CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_UNPROVEN)
-  assert.deepEqual(error.context, { symbol: "BTCUSDT", blockers: ["OPEN_ORDER_UNKNOWN"] })
+  assert.deepEqual(error.context, { symbol: "BTCUSDT",
+    blockers: ["OPEN_ORDER_UNKNOWN"] })
 })
 
 test("secures a market only after order, recovery, coverage, Journal and safety evidence succeed", async () => {
   const result = await secureMarket(dependencies())
-  assert.deepEqual(result, { ok: true, blockers: [] })
+  assert.deepEqual(result, { ok: true,
+    blockers: [] })
 })
 
 test("keeps the market blocked when safety evidence is absent or contains blockers", async () => {
-  const missing = await secureMarket(dependencies({ engine: engine({ auditShutdownSafety: async () => ({ ok: true, data: { revision: 2, markets: [] } }) }) }))
-  assert.deepEqual(missing, { ok: false, blockers: ["MARKET_SAFETY_MARKER_MISSING"] })
-  const blocked = await secureMarket(dependencies({ engine: engine({ auditShutdownSafety: async () => ({ ok: true, data: { revision: 3, markets: [{ symbol: "BTCUSDT", blockers: ["OPEN_ORDER_UNKNOWN"] }] } }) }) }))
-  assert.deepEqual(blocked, { ok: false, blockers: ["OPEN_ORDER_UNKNOWN"] })
+  const missing = await secureMarket(dependencies({ engine: engine({ auditShutdownSafety: async () => ({ ok: true,
+    data: { revision: 2,
+    markets: [] } }) }) }))
+  assert.deepEqual(missing, { ok: false,
+    blockers: ["MARKET_SAFETY_MARKER_MISSING"] })
+  const blocked = await secureMarket(dependencies({ engine: engine({ auditShutdownSafety: async () => ({ ok: true,
+    data: { revision: 3,
+    markets: [{ symbol: "BTCUSDT",
+    blockers: ["OPEN_ORDER_UNKNOWN"] }] } }) }) }))
+  assert.deepEqual(blocked, { ok: false,
+    blockers: ["OPEN_ORDER_UNKNOWN"] })
 })
 
 test("records audit failures and converts thrown external blocker inspection into safety evidence", async () => {
   const errors = []
   const failed = await secureMarket(dependencies({
-    logger: { error: (entry) => errors.push(entry), debug() {}, info() {} },
-    engine: engine({ auditShutdownSafety: async () => ({ ok: false, errors: [new Error("audit failed")] }) }),
+    logger: { error: (entry) => errors.push(entry),
+      debug() {},
+      info() {} },
+    engine: engine({ auditShutdownSafety: async () => ({ ok: false,
+      errors: [new Error("audit failed")] }) }),
   }))
   assert.equal(failed.ok, false)
   assert.equal(errors.length, 1)
   const external = await secureMarket(dependencies({
     getShutdownBlockers: () => { throw new Error("blocker inspection failed") },
-    engine: engine({ auditShutdownSafety: async ({ externalBlockers }) => ({ ok: true, data: { revision: 4, markets: [{ symbol: "BTCUSDT", blockers: externalBlockers }] } }) }),
+    engine: engine({ auditShutdownSafety: async ({ externalBlockers }) => ({ ok: true,
+      data: { revision: 4,
+      markets: [{ symbol: "BTCUSDT",
+      blockers: externalBlockers }] } }) }),
   }))
   assert.equal(external.ok, false)
   assert.match(external.blockers[0], /SHUTDOWN_BLOCKER_INSPECTION/)
