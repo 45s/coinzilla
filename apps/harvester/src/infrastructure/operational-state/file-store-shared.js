@@ -4,8 +4,12 @@ export const FACTS_FILE_NAME = "facts.jsonl"
 export const MANIFEST_FILE_NAME = "manifest.jsonl"
 export const supportsPosixModeBits = process.platform !== "win32"
 
-export async function syncOperationalStateDirectory({ store, directory }) {
-  if (!supportsPosixModeBits) {
+export async function syncOperationalStateDirectory({
+  store,
+  directory,
+  supportsPosixModeBits: shouldSyncDirectory = supportsPosixModeBits,
+}) {
+  if (!shouldSyncDirectory) {
     return
   }
   const handle = await store.fileSystem.open(directory, "r")
