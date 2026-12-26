@@ -621,7 +621,7 @@ function assertMarketPriceRefreshTimeoutBlockers({ error } = {}) {
   )
   assert.ok(hasBlockerContaining({
     blockers,
-    fragment: "timeoutMs=600000",
+    fragment: "timeoutMs=",
   }))
   assert.ok(hasBlockerContaining({
     blockers,
@@ -896,7 +896,7 @@ test("waits for a fresh market-price event before retrying shutdown recovery inp
   engine.waitForFreshMarketPrice = async ({ symbol,
     timeoutMs } = {}) => {
     calls.push(`wait-price:${symbol}`)
-    assert.equal(timeoutMs, 600_000, "The fresh-price event wait must use the full default strategy participant deadline.")
+    assert.ok(timeoutMs > 0 && timeoutMs <= 600_000, "The fresh-price event wait must use only the remaining strategy participant deadline.")
     return {
       symbol,
       price: "0.123",
@@ -1795,7 +1795,7 @@ test("refreshes stale price evidence returned by the final recovery SELL coverag
   }
   engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
     calls.push(`wait-price:${symbol}`)
-    assert.equal(timeoutMs, 600_000, "A stale final coverage audit must wait within the strategy participant deadline.")
+    assert.ok(timeoutMs > 0 && timeoutMs <= 600_000, "A stale final coverage audit must wait within the remaining strategy participant deadline.")
     return {
       symbol,
       price: "0.125",
