@@ -2960,7 +2960,9 @@
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
-        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js"
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+        "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participants.js"
       ],
       "tests": [
         {
@@ -6344,7 +6346,9 @@
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
         "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
-        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js"
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+        "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participants.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -12162,6 +12166,24 @@
     },
     {
       "path": "src/bootstrap/subscriptions/market-data-routing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participants.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
