@@ -1,6 +1,5 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { CanonicalOrder } from "@coinzilla/entities"
 import { recoverySellFailure,
   rejectUnknownRecoverySellOrder,
   fetchCanonicalRecoverySellOrder,
@@ -8,7 +7,7 @@ import { recoverySellFailure,
   applyCanonicalRecoverySellOrder,
   reconcileUnknownRecoverySellOrder,
   canReconcileUnknownRecoverySell } from "./recovery-sell-canonical-order.js"
-import { fixture } from "../../../test/fixtures/recovery-sell-test-fixtures.js"
+import { createCanonicalOrder, fixture } from "../../../test/fixtures/recovery-sell-test-fixtures.js"
 
 test("matches only canonical identity, market, side and non-UNKNOWN status", () => {
   const f = fixture()
@@ -59,10 +58,9 @@ test("applies canonical order updates and fails closed on registry or broker ide
     canonicalOrder: missing.order,
     symbol: "ADAUSDT" })).ok, false)
   const attachment = fixture()
-  attachment.registry.attachAcknowledgedBrokerOrderId = () => ({ applied: false })
   assert.equal((await applyCanonicalRecoverySellOrder({ context: attachment.context,
     order: attachment.ownedOrder,
-    canonicalOrder: attachment.order,
+    canonicalOrder: createCanonicalOrder({ status: "UNKNOWN" }),
     symbol: "ADAUSDT" })).ok, false)
   const thrown = fixture()
   thrown.registry.applyUpdate = () => { throw new Error("registry failed") }

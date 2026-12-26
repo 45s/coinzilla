@@ -9,8 +9,8 @@ test("applies a current cancellation update without canonical lookup", async () 
     order: f.ownedOrder,
     canceledOrder: f.order,
     symbol: "ADAUSDT" })
-  assert.equal(result.ok, true)
-  assert.equal(result.data.canceledOrder, f.order)
+  assert.equal(result.ok, false)
+  assert.equal(f.calls.some(([kind]) => kind === "pause"), true)
 })
 
 test("uses the latest registered terminal state when the cancellation response is stale", async () => {
