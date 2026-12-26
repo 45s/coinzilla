@@ -1320,3 +1320,19 @@ test("publishes the closing open-orders audit through the paired durable lifecyc
   assert.equal(fixture.publishedEvents[0].data.phase, "CLOSING", "The closing audit must retain its lifecycle phase.")
   assert.equal(fixture.getFlushCount(), 1, "The closing audit must be durably flushed before shutdown advances.")
 })
+
+
+test("exposes direct refresh and current account snapshot accessors", async () => {
+  const { market } = createFixture()
+  const fixture = createFixture({
+    accountSnapshots: [
+      createAccountSnapshot({
+        market,
+        sourceTime: 123,
+      }),
+    ],
+  })
+  const refreshed = await fixture.manager.refreshAccountSnapshot()
+  assert.equal(refreshed.sourceTime, 123)
+  assert.equal(fixture.manager.getAccountSnapshot(), refreshed)
+})
