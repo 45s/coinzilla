@@ -1323,7 +1323,7 @@ The public `application/operator/create-harvester-readiness-report.js` remains t
 
 ## Journal recovery projection ownership
 
-The public `infrastructure/journal/project-harvester-journal-recovery.js` entry point composes event handlers from the `infrastructure/journal/projection/` modules. Event contracts and shared validation/ownership primitives are separated from session lifecycle, account snapshots, open-order snapshots, order lifecycle, fills, recovery cycles and strategy-safety events. Each handler remains a deterministic projection of the existing journal event contract; event ordering, ownership validation, exact-decimal accounting, duplicate-fill handling and projection result semantics remain unchanged.
+The projection implementation lives in `application/journal-projection/`, where its event contracts, validation primitives and session/account/open-order/order/fill/recovery/safety handlers form a pure application service. `infrastructure/journal/project-harvester-journal-recovery.js` remains a compatibility facade for existing infrastructure callers. The application projection depends only on shared domain contracts and pure utilities; it performs no journal I/O. Event ordering, ownership validation, exact-decimal accounting, duplicate-fill handling and projection result semantics remain unchanged.
 
 
 ## Conservative shutdown responsibility boundaries

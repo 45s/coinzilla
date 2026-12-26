@@ -84,7 +84,6 @@
     "src/bootstrap/config/resolve-harvester-options.js",
     "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
     "src/application/events/lifecycle-event-dtos/",
-    "src/infrastructure/journal/projection/",
     "src/application/operator/create-account-readiness-checks.js",
     "src/application/operator/create-process-readiness-checks.js",
     "src/application/operator/create-market-stream-checks.js",
@@ -92,7 +91,8 @@
     "src/application/operator/create-market-readiness-report.js",
     "src/application/operator/create-readiness-report-summary.js",
     "src/application/operator/create-runtime-readiness-checks.js",
-    "src/application/operator/readiness-report-primitives.js"
+    "src/application/operator/readiness-report-primitives.js",
+    "src/application/journal-projection/"
   ],
   "behaviors": [
     {
@@ -3621,7 +3621,8 @@
         "src/infrastructure/journal/projection/order-lifecycle-events.js",
         "src/infrastructure/journal/projection/fill-events.js",
         "src/infrastructure/journal/projection/recovery-cycle-events.js",
-        "src/infrastructure/journal/projection/strategy-safety-events.js"
+        "src/infrastructure/journal/projection/strategy-safety-events.js",
+        "src/application/journal-projection/project-harvester-journal-recovery.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -12078,6 +12079,15 @@
     },
     {
       "path": "src/use-cases/execute-strategy-decision/broker-order-placement.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/project-harvester-journal-recovery.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
