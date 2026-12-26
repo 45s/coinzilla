@@ -2181,6 +2181,13 @@ function resolveHarvesterProcessLockNamespace(lockName) {
 }
 
 
+function createProcessIdentityProbe(isProcessAlive) {
+  if (isProcessAlive === isHarvesterProcessAlive) {
+    return isProcessAlive
+  }
+  return ({ pid }) => isProcessAlive(pid)
+}
+
 async function readActiveProcessLockEntry({ entry, lockDirectory, hostname, isProcessAlive } = {}) {
   const filename = path.join(lockDirectory, entry.name)
   const owner = await readHarvesterProcessLockOwner({
@@ -2195,7 +2202,8 @@ async function readActiveProcessLockEntry({ entry, lockDirectory, hostname, isPr
       : owner.startedAt,
     allowClockSkew: !hasProcessStartIdentity,
   }
-  if (!isProcessAlive(processIdentity)) {
+  const processIdentityProbe = createProcessIdentityProbe(isProcessAlive)
+  if (!processIdentityProbe(processIdentity)) {
     return null
   }
   const lockNamespace = resolveHarvesterProcessLockNamespace(entry.name)
