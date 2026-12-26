@@ -36,12 +36,15 @@ function getMarketBlockers({ snapshot,
 
 export function createMarketSafetyError({ symbol,
   blockers } = {}) {
-  return new ConservativeStrategyError({
+  const error = new ConservativeStrategyError({
     message: `Conservative shutdown safety is not proven for ${symbol}: ${blockers.join(", ")}`,
     code: CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_UNPROVEN,
     context: { symbol,
-      blockers },
+      blockers: blockers.join(", ") },
   })
+  error.symbol = symbol
+  error.blockers = blockers
+  return error
 }
 
 
