@@ -71,3 +71,18 @@ test("keeps POSIX app launches on pnpm without a shell wrapper", () => {
     "POSIX app launches must continue without an intermediate shell.",
   )
 })
+
+test("pnpm script exposes a JavaScript CLI path for Windows root launches", {
+  skip: process.platform !== "win32",
+}, () => {
+  assert.equal(
+    typeof process.env.npm_execpath,
+    "string",
+    "A pnpm script on Windows must expose npm_execpath so the root launcher can bypass pnpm.cmd.",
+  )
+  assert.match(
+    process.env.npm_execpath,
+    /\\.(?:cjs|js)$/i,
+    "npm_execpath must identify the pnpm JavaScript CLI rather than a Windows batch wrapper.",
+  )
+})
