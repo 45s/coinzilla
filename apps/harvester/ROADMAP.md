@@ -1,8 +1,9 @@
+# Harvester roadmap
+
 ## Issue #2276 — Harvester DDD boundaries, god-file decomposition and strict quality enforcement
 
 **Status: IN PROGRESS — audit and responsibility-based refactoring.** Current base: `391fb658d71e0ee7aa86bc5f0e17b015d2f2637b`; branch: `refactor/harvester-ddd-modularity-eslint-2276`. The existing DDD fitness suite enforces inward layer dependencies, generic/shared strategy neutrality, strategy isolation, public-entrypoint composition and strategy-owned use cases without exception allowlists. The static import analyzer covers imports, re-exports, literal dynamic imports and literal `require`; computed imports remain a manual/runtime review responsibility. The current audit identified multiple multi-responsibility DTO/readiness/replay/shutdown/account orchestration modules above 1,000 lines. First decomposition: lifecycle event DTO mapping is split into cohesive runtime, strategy decision, order lifecycle, execution evidence, recovery, account and market modules while retaining the original public facade and contracts. The repository already enforces strict changed-file ESLint thresholds (complexity 15, function length 60, statements 30, depth 3, nested callbacks 2); preserve those thresholds and do not lower or bypass the workspace policy. Continue auditing each large module by responsibility and preserve all trading, accounting, durability and shutdown behavior. No exchange operations or LIVE/TESTNET mutations.
 
-# Harvester roadmap
 
 ## Issue #2270 — deadline-bound shutdown safety re-evaluation (PR #2271)
 
