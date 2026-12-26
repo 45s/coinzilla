@@ -7,7 +7,7 @@ import { handleSubmissionRequestedEvent, handleSubmittedEvent, handleSubmissionF
 import { handleFillAppliedEvent } from "./projection/fill-events.js"
 import { handleRecoveryCompletedEvent, handleRecoveryNotCompletedEvent } from "./projection/recovery-cycle-events.js"
 import { handleStrategyPausedEvent, handleExecutionSafetyEvent } from "./projection/strategy-safety-events.js"
-import { requireString } from "./projection/projection-primitives.js"
+import { requireString, requireObject } from "./projection/projection-primitives.js"
 
 
 // Explicitly non-authoritative telemetry/lifecycle diagnostics. Canonical order,
