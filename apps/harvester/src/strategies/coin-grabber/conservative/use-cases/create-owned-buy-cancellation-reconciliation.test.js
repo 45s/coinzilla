@@ -1,8 +1,15 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import {
+  applyOwnedBuyCancellationToRegistry,
   createBuyCancellationFailure,
+  getActiveBuyOrdersToCancel,
+  getUnknownOwnedBuyOrders,
+  invokeOwnedBuyCancellation,
+  prepareOwnedBuyCancellation,
   publishOwnedBuyCancellationResult,
+  reconcileOwnedBuyCancellationFills,
   validateOwnedBuyCancellationResponse,
 } from "./create-owned-buy-cancellation-reconciliation.js"
 
@@ -132,3 +139,313 @@ errors: [input.error] }
   assert.equal(failure.error, result.errors[0], "The safety handler must receive the same typed NOT_SENT error.")
 })
 
+
+
+const baseAsset = new Asset({ id: "ada", code: "ADA" })
+const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+const market = new Market({ venue: "binance", symbol: "ADAUSDT", baseAsset, quoteAsset })
+
+function createCanonicalBuyOrder({ status = "OPEN", clientOrderId = "buy-1", brokerOrderId = "broker-1", executed = "0" } = {}) {
+  return new CanonicalOrder({
+    clientOrderId,
+    brokerOrderId,
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "1", asset: quoteAsset }),
+    originalQuantity: new Quantity({ amount: "1", asset: baseAsset }),
+    executedQuantity: new Quantity({ amount: executed, asset: baseAsset }),
+    status,
+    createdAt: 1,
+  })
+}
+
+function createCanonicalBuyFill({ tradeId = "trade-1", clientOrderId = "buy-1", brokerOrderId = "broker-1", quantity = "0.1", executedAt = 1 } = {}) {
+  return new Fill({
+    tradeId,
+    clientOrderId,
+    brokerOrderId,
+    market,
+    side: "BUY",
+    price: new Money({ amount: "1", asset: quoteAsset }),
+    quantity: new Quantity({ amount: quantity, asset: baseAsset }),
+    quoteQuantity: new Money({ amount: quantity, asset: quoteAsset }),
+    executedAt,
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+test("filters unknown and active owned BUY orders by optional market and strategy identity", () => {
+  const ownedOpen = createCanonicalBuyOrder({ status: "OPEN" })
+  const ownedUnknown = createCanonicalBuyOrder({ status: "UNKNOWN", clientOrderId: "buy-unknown" })
+  const otherStrategy = createCanonicalBuyOrder({ status: "UNKNOWN", clientOrderId: "other" })
+  const state = {
+    registry: {
+      orders: [ownedOpen, ownedUnknown, otherStrategy],
+      getOwnership: ({ clientOrderId }) => ({
+        strategyId: clientOrderId === "other" ? "legacy-position-reducer" : "coin-grabber",
+      }),
+      getActiveOrders: () => [ownedOpen, otherStrategy],
+    },
+  }
+
+  assert.deepEqual(getUnknownOwnedBuyOrders({
+    state,
+    symbol: "ADAUSDT",
+    strategyId: "coin-grabber",
+  }), [ownedUnknown])
+  assert.deepEqual(getActiveBuyOrdersToCancel({
+    state,
+    onlySymbol: "ADAUSDT",
+    strategyId: "coin-grabber",
+  }), [ownedOpen])
+})
+
+test("blocks cancellation when eligibility or durable intent preparation fails", async () => {
+  const order = createCanonicalBuyOrder()
+  const eligibilityError = new Error("market is unsafe")
+  const blocked = await prepareOwnedBuyCancellation({
+    context: {
+      ensureCancellationEligible: async () => ({ ok: false, errors: [eligibilityError] }),
+      publishDurableIntent: async () => { throw new Error("must not publish") },
+      pause: async () => undefined,
+    },
+    order,
+    reason: "PROCESS_SHUTDOWN",
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(blocked.ok, false)
+  assert.equal(blocked.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INELIGIBLE")
+  assert.equal(blocked.errors[0], eligibilityError)
+
+  const intentError = new Error("Journal not durable")
+  let pauseInput
+  const intentFailure = await prepareOwnedBuyCancellation({
+    context: {
+      ensureCancellationEligible: async () => ({ ok: true }),
+      publishDurableIntent: async () => ({ ok: false, errors: [intentError] }),
+      pause: async (input) => { pauseInput = input },
+    },
+    order,
+    reason: "PROCESS_SHUTDOWN",
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: true,
+  })
+  assert.equal(intentFailure.ok, false)
+  assert.equal(intentFailure.errors[0].name, "ConservativeDurableIntentPublicationError")
+  assert.equal(intentFailure.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE")
+  assert.equal(pauseInput.reasonCode, intentFailure.reasonCode)
+  assert.equal(pauseInput.error, intentFailure.errors[0])
+})
+
+test("marks a thrown broker cancellation as unknown and validates terminal response identity", async () => {
+  const order = createCanonicalBuyOrder()
+  const cause = new Error("broker transport lost")
+  let unknownInput
+  const invoked = await invokeOwnedBuyCancellation({
+    context: {
+      cancelOrderWithOperationalState: async () => { throw cause },
+      markCancellationUnknown: async (input) => {
+        unknownInput = input
+        return { ok: false, errors: [input.error] }
+      },
+    },
+    order,
+    reason: "PROCESS_SHUTDOWN",
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: true,
+  })
+  assert.equal(unknownInput.error, cause)
+  assert.equal(unknownInput.pauseOnFailure, true)
+  assert.equal(invoked.ok, false)
+
+  let mismatchInput
+  const mismatch = await validateOwnedBuyCancellationResponse({
+    context: {
+      markCancellationUnknown: async (input) => {
+        mismatchInput = input
+        return { ok: false, errors: [input.error] }
+      },
+      markCancellationFailure: async (input) => ({ ok: false, errors: [input.error] }),
+    },
+    order,
+    result: { ok: true, data: createCanonicalBuyOrder({ status: "CANCELED", clientOrderId: "different" }) },
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: true,
+  })
+  assert.equal(mismatch.ok, false)
+  assert.equal(mismatch.reasonCode, "SHUTDOWN_BUY_CANCELLATION_IDENTITY_MISMATCH")
+  assert.equal(mismatchInput.pauseOnFailure, true)
+
+  const openResponse = await validateOwnedBuyCancellationResponse({
+    context: {
+      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
+      markCancellationFailure: async (input) => ({ ok: false, errors: [input.error] }),
+    },
+    order,
+    result: { ok: true, data: createCanonicalBuyOrder({ status: "OPEN" }) },
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(openResponse.ok, false)
+  assert.equal(openResponse.reasonCode, "SHUTDOWN_BUY_CANCELLATION_UNCONFIRMED")
+
+  const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
+  const accepted = await validateOwnedBuyCancellationResponse({
+    context: {},
+    order,
+    result: { ok: true, data: canceled },
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(accepted.ok, true)
+  assert.equal(accepted.data, canceled)
+})
+
+test("applies cancellation registry updates and fails closed on unknown, stale, or thrown transitions", async () => {
+  const order = createCanonicalBuyOrder()
+  const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
+  const filled = createCanonicalBuyOrder({ status: "FILLED", executed: "1" })
+  const alreadyFilled = await applyOwnedBuyCancellationToRegistry({
+    context: { state: { registry: { getOrder: () => filled } } },
+    order,
+    cancellation: canceled,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(alreadyFilled.data.reconciledOrder, filled)
+
+  let unknownReason
+  const unknown = await applyOwnedBuyCancellationToRegistry({
+    context: {
+      state: {
+        registry: {
+          getOrder: () => order,
+          applyUpdate: () => ({ unknown: true }),
+        },
+      },
+      markCancellationUnknown: async (input) => {
+        unknownReason = input.reason
+        return { ok: false, errors: [input.error] }
+      },
+    },
+    order,
+    cancellation: canceled,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(unknown.ok, false)
+  assert.equal(unknownReason, "SHUTDOWN_BUY_CANCELLATION_NOT_REGISTERED")
+
+  const thrown = await applyOwnedBuyCancellationToRegistry({
+    context: {
+      state: {
+        registry: {
+          getOrder: () => order,
+          applyUpdate: () => { throw new Error("registry transition failed") },
+        },
+      },
+      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
+    },
+    order,
+    cancellation: canceled,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(thrown.ok, false)
+
+  const stale = await applyOwnedBuyCancellationToRegistry({
+    context: {
+      state: {
+        registry: {
+          getOrder: () => order,
+          applyUpdate: () => ({ stale: true, registry: { getOrder: () => order } }),
+        },
+      },
+      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
+    },
+    order,
+    cancellation: createCanonicalBuyOrder({ status: "OPEN" }),
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(stale.ok, false)
+})
+
+test("reconciles cancellation fills and reports retrieval, identity, quantity, and accounting failures", async () => {
+  const order = createCanonicalBuyOrder({ executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const retrievalError = new Error("fill history unavailable")
+  let pauseCalls = 0
+  const failedRead = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: { getFills: async () => { throw retrievalError } },
+      pause: async () => { pauseCalls += 1 },
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: true,
+  })
+  assert.equal(failedRead.ok, false)
+  assert.equal(failedRead.errors[0], retrievalError)
+  assert.equal(pauseCalls, 1)
+
+  const identityMismatch = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
+      pause: async () => { pauseCalls += 1 },
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(identityMismatch.ok, false)
+  assert.equal(identityMismatch.reasonCode, "SHUTDOWN_BUY_FILL_IDENTITY_MISMATCH")
+
+  const quantityMismatch = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: { getFills: async () => ({ ok: true, data: [] }) },
+      pause: async () => undefined,
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(quantityMismatch.ok, false)
+  assert.equal(quantityMismatch.pauseReason, "SHUTDOWN_BUY_EXECUTED_QUANTITY_MISMATCH")
+
+  const processingFailure = new Error("fill accounting failed")
+  const processed = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill()] }) },
+      state: { registry: { getOrder: () => order } },
+      processExecutionFillTransition: async () => ({ ok: false, errors: [processingFailure] }),
+      pause: async () => undefined,
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(processed.ok, false)
+  assert.equal(processed.errors[0], processingFailure)
+
+  const reconciled = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill()] }) },
+      state: { registry: { getOrder: () => order } },
+      processExecutionFillTransition: async () => ({ ok: true }),
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(reconciled.ok, true)
+  assert.equal(reconciled.data.reconciled, 1)
+})
