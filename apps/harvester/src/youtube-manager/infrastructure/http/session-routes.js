@@ -140,6 +140,26 @@ allowedOrigins }),
   })
 }
 
+function sendLogoutFailure({ request, response, error, allowedOrigins } = {}) {
+  logYoutubeManagerRouteFailure({
+    request,
+    error,
+    operation: "revoke-session",
+  })
+  sendError({
+    request,
+    response,
+    statusCode: 503,
+    code: "SESSION_UNAVAILABLE",
+    message: "The session could not be revoked.",
+    reason: resolveYoutubeManagerSafeFailureReason(error),
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
+  })
+}
+
 export async function handleLogoutRequest({ request, response, server, resolveSession, revokeSession, allowedOrigins }) {
   if (!hasValidLocalRequestContext({ request,
 server,
@@ -174,20 +194,11 @@ allowedOrigins }),
   try {
     await revokeSession(request)
   } catch (error) {
-    logYoutubeManagerRouteFailure({
-      request,
-      error,
-      operation: "revoke-session",
-    })
-    sendError({
+    sendLogoutFailure({
       request,
       response,
-      statusCode: 503,
-      code: "SESSION_UNAVAILABLE",
-      message: "The session could not be revoked.",
-      reason: resolveYoutubeManagerSafeFailureReason(error),
-      headers: corsHeaders({ origin: request.headers.origin,
-allowedOrigins }),
+      error,
+      allowedOrigins,
     })
     return
   }
