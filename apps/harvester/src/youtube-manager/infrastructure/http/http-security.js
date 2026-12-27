@@ -1,5 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto"
-import { toYoutubeManagerSafeDiagnostic } from "../../application/errors/youtube-manager-initialization-error.js"
+import {
+  toYoutubeManagerSafeDiagnostic,
+  toYoutubeManagerSafeErrorSummary,
+} from "../../application/errors/youtube-manager-initialization-error.js"
 import { corsHeaders, sendError } from "./http-response.js"
 import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 
@@ -216,7 +219,7 @@ export function handleRequestFailure({ request, response, error, logger } = {}) 
       operation: "http-request",
       errorCode: diagnostic.code,
       reason: diagnostic.reason,
-      error,
+      error: toYoutubeManagerSafeErrorSummary(error),
     })
   } catch {
     // Diagnostic logging must never mask the original request failure.
