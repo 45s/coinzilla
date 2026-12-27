@@ -22,7 +22,7 @@ export function matchesOwnedBuyExecutionIdentity({
     (fill.clientOrderId === undefined || fill.clientOrderId === order.clientOrderId)
 }
 
-function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
+export function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
   return (state.registry.orders ?? []).filter((order) => {
     const ownership = state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
