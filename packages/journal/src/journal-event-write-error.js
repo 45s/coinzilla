@@ -19,7 +19,7 @@ export class JournalEventWriteError extends SystemCustomError {
     const eventId = typeof event?.id === "string" ? event.id : null
     const eventName = typeof event?.name === "string" ? event.name : null
     const normalizedPhase = phase === "SERIALIZE" ? "SERIALIZE" : "APPEND"
-    const operation = normalizedPhase === "SERIALIZE" ? "serialize" : "append"
+    const operation = normalizedPhase === "SERIALIZE" ? "serialize-event" : "append-event"
 
     const message = createWriteErrorMessage({
       operation,
@@ -32,12 +32,13 @@ export class JournalEventWriteError extends SystemCustomError {
       cause,
       code,
       context: {
+        component: "Journal",
+        operation,
         eventId,
         eventName,
         phase: normalizedPhase,
       },
     })
-    this.reasonCode = code
     this.explanation = explanation
   }
 }
@@ -61,5 +62,29 @@ export class JournalEventAppendError extends JournalEventWriteError {
       cause,
       code: JOURNAL_EVENT_WRITE_ERROR_CODES.APPEND_FAILED,
     })
+  }
+}
+
+
+export class JournalSessionSyncError extends SystemCustomError {
+  constructor({ operation, cause } = {}) {
+    const normalizedOperation = typeof operation === "string" && operation.trim() !== ""
+      ? operation
+      : "flush-session"
+    const causeMessage = cause instanceof Error
+      ? cause.message
+      : "unknown underlying failure"
+    const message = `Journal could not sync its active session during ${normalizedOperation}: ${causeMessage}`
+    super(message, {
+      code: "JOURNAL_SESSION_SYNC_FAILED",
+      context: {
+        component: "Journal",
+        operation: "sync-session",
+        phase: "SYNC",
+        trigger: normalizedOperation,
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
+    this.explanation = `REASON: Journal could not confirm durable session data during ${normalizedOperation}; the durability barrier failed closed. The original sync failure is retained as cause.`
   }
 }
