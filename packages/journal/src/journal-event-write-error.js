@@ -21,23 +21,26 @@ export class JournalEventWriteError extends SystemCustomError {
     const normalizedPhase = phase === "SERIALIZE" ? "SERIALIZE" : "APPEND"
     const operation = normalizedPhase === "SERIALIZE" ? "serialize" : "append"
 
-    super(
-      createWriteErrorMessage({
-        operation,
-        eventName,
+    const message = createWriteErrorMessage({
+      operation,
+      eventName,
+      eventId,
+      cause,
+    })
+    const explanation = `REASON: ${message}. The original storage/serialization cause is retained for diagnosis.`
+    super(message, {
+      cause,
+      code,
+      context: {
         eventId,
-        cause,
-      }),
-      {
-        cause,
-        code,
-        context: {
-          eventId,
-          eventName,
-          phase: normalizedPhase,
-        },
+        eventName,
+        phase: normalizedPhase,
+        reasonCode: code,
+        explanation,
       },
-    )
+    })
+    this.reasonCode = code
+    this.explanation = explanation
   }
 }
 
