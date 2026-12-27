@@ -3,7 +3,12 @@ import { SystemCustomError } from "@coinzilla/utils"
 const REQUIRED_YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 
 export class YouTubeManagerOAuthError extends SystemCustomError {
-  constructor({ code, message, cause, dashboardOrigin }) {
+  constructor({
+                code,
+                message,
+                cause,
+                dashboardOrigin,
+              }) {
     super(message, {
       code,
       context: {
@@ -17,7 +22,10 @@ export class YouTubeManagerOAuthError extends SystemCustomError {
   }
 }
 
-async function revokeUnpersistedRefreshToken({ googleOAuth, refreshToken }) {
+async function revokeUnpersistedRefreshToken({
+                                               googleOAuth,
+                                               refreshToken,
+                                             }) {
   if (!refreshToken) {return null}
   try {
     await googleOAuth.revokeToken({ token: refreshToken })
@@ -27,7 +35,12 @@ async function revokeUnpersistedRefreshToken({ googleOAuth, refreshToken }) {
   }
 }
 
-async function persistAuthorizedAccount({ tokens, transaction, googleOAuth, accounts }) {
+async function persistAuthorizedAccount({
+                                          tokens,
+                                          transaction,
+                                          googleOAuth,
+                                          accounts,
+                                        }) {
   if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
     const revokeFailure = await revokeUnpersistedRefreshToken({ googleOAuth,
 refreshToken: tokens.refreshToken })
@@ -69,7 +82,11 @@ refreshToken: tokens.refreshToken })
   }
 }
 
-async function exchangeAuthorizationCode({ code, transaction, googleOAuth }) {
+async function exchangeAuthorizationCode({
+                                           code,
+                                           transaction,
+                                           googleOAuth,
+                                         }) {
   try {
     return await googleOAuth.exchangeAuthorizationCode({
       code,
@@ -85,9 +102,19 @@ async function exchangeAuthorizationCode({ code, transaction, googleOAuth }) {
   }
 }
 
-async function linkAuthorizationAccount({ tokens, transaction, googleOAuth, accounts }) {
+async function linkAuthorizationAccount({
+                                          tokens,
+                                          transaction,
+                                          googleOAuth,
+                                          accounts,
+                                        }) {
   try {
-    return await persistAuthorizedAccount({ tokens, transaction, googleOAuth, accounts })
+    return await persistAuthorizedAccount({
+                                            tokens,
+                                            transaction,
+                                            googleOAuth,
+                                            accounts,
+                                          })
   } catch (cause) {
     if (cause instanceof YouTubeManagerOAuthError) {
       cause.dashboardOrigin = transaction.dashboardOrigin
@@ -139,14 +166,28 @@ async function completeAuthorization({
       dashboardOrigin: transaction.dashboardOrigin,
     })
   }
-  const tokens = await exchangeAuthorizationCode({ code, transaction, googleOAuth })
-  const linkedAccount = await linkAuthorizationAccount({ tokens, transaction, googleOAuth, accounts })
+  const tokens = await exchangeAuthorizationCode({
+                                                   code,
+                                                   transaction,
+                                                   googleOAuth,
+                                                 })
+  const linkedAccount = await linkAuthorizationAccount({
+                                                         tokens,
+                                                         transaction,
+                                                         googleOAuth,
+                                                         accounts,
+                                                       })
   return Object.freeze({
     accountId: linkedAccount.accountId,
     dashboardOrigin: transaction.dashboardOrigin,
   })
 }
-async function getAccessToken({ ownerId, accountId, googleOAuth, accounts }) {
+async function getAccessToken({
+                                ownerId,
+                                accountId,
+                                googleOAuth,
+                                accounts,
+                              }) {
   const refreshToken = accounts.getRefreshToken({ ownerId,
 accountId })
   if (!refreshToken) {
@@ -201,7 +242,12 @@ refreshToken: tokens.refreshToken })
   })
 }
 
-async function disconnectAccount({ ownerId, accountId, googleOAuth, accounts }) {
+async function disconnectAccount({
+                                   ownerId,
+                                   accountId,
+                                   googleOAuth,
+                                   accounts,
+                                 }) {
   const refreshToken = accounts.getRefreshToken({ ownerId,
 accountId })
   if (refreshToken) {
@@ -235,7 +281,10 @@ export function createGoogleAccountUseCases({
   }
 
   return Object.freeze({
-    async beginAuthorization({ ownerId, dashboardOrigin }) {
+    async beginAuthorization({
+                               ownerId,
+                               dashboardOrigin,
+                             }) {
       if (typeof ownerId !== "string" || ownerId.trim() === ""
         || typeof dashboardOrigin !== "string" || dashboardOrigin.trim() === "") {
         throw new YouTubeManagerOAuthError({
@@ -261,19 +310,28 @@ dashboardOrigin })
 
     listAccounts: ({ ownerId }) => accounts.list({ ownerId }),
 
-    markAccountReauthorizationRequired: ({ ownerId, accountId }) => (
+    markAccountReauthorizationRequired: ({
+                                           ownerId,
+                                           accountId,
+                                         }) => (
       accounts.markReauthorizationRequired({ ownerId,
 accountId })
     ),
 
-    getAccessToken: ({ ownerId, accountId }) => getAccessToken({
+    getAccessToken: ({
+                       ownerId,
+                       accountId,
+                     }) => getAccessToken({
       ownerId,
       accountId,
       googleOAuth,
       accounts,
     }),
 
-    disconnectAccount: ({ ownerId, accountId }) => disconnectAccount({
+    disconnectAccount: ({
+                          ownerId,
+                          accountId,
+                        }) => disconnectAccount({
       ownerId,
       accountId,
       googleOAuth,
