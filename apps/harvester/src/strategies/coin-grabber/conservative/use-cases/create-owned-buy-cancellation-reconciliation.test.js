@@ -25,7 +25,7 @@ test("retains per-market cancellation reason and REASON explanation in failure r
   assert.equal(result.errors[0], error, "The failure result must retain the exact underlying typed error.")
 })
 
-test("returns a typed failure when a BUY order reaches another terminal state during cancellation", () => {
+test("records a typed FILLED-during-cancellation decision and completes after fill reconciliation", () => {
   let publishedFailure
   const reconciledOrder = {
     market: { symbol: "ADAUSDT" },
@@ -48,11 +48,13 @@ test("returns a typed failure when a BUY order reaches another terminal state du
     reasonPrefix: "SHUTDOWN",
   })
 
-  assert.equal(result.ok, false, "A FILLED terminal state must not be reported as successful cancellation.")
-  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_BROKER_CANCELLATION_INTERRUPTED_BY_ORDER_STATE", "The failure must expose its stable terminal-state code.")
-  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INTERRUPTED_BY_FILLED", "The failure must expose the exact shutdown decision reason.")
-  assert.match(result.explanation, /^REASON: /, "The failure must explain why cancellation was not successful.")
-  assert.equal(publishedFailure.error, result.errors[0], "The failure event must carry the same typed error returned to the workflow.")
+  assert.equal(result.ok, true, "A broker-confirmed FILLED state completes cancellation reconciliation without claiming the order was cancelled.")
+  assert.equal(result.data.canceled, 0, "A FILLED order must not be counted as cancelled.")
+  assert.equal(result.data.reconciled, 1, "The confirmed fill must be retained in the reconciliation result.")
+  assert.equal(result.decisionError.code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_BROKER_CANCELLATION_INTERRUPTED_BY_ORDER_STATE", "The terminal-state decision must expose its stable typed code.")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INTERRUPTED_BY_FILLED", "The result must expose the exact shutdown decision reason.")
+  assert.match(result.explanation, /^REASON: /, "The result must explain why the order was not counted as cancelled.")
+  assert.equal(publishedFailure.error, result.decisionError, "The lifecycle failure event must carry the same typed decision diagnostic.")
 })
 
 test("wraps generic broker cancellation failures with typed order context and a stable reason", async () => {
