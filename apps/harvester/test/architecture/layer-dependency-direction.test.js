@@ -124,6 +124,33 @@ test("shared modules never import strategy implementations", async () => {
     "Strategy implementations may be composed only at the root bootstrap boundary, never from shared modules.",
   )
 })
+function findRootBootstrapStrategyImportViolations({ module }) {
+  const violations = []
+  for (const { specifier, kind } of extractModuleImports(module)) {
+    if (specifier.includes("/strategies/") && !specifier.endsWith("/index.js")) {
+      violations.push({ file: module.file, specifier, kind })
+    }
+  }
+  return violations
+}
+
+test("root bootstrap composes strategies only through public entrypoints", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = []
+  for (const module of modules) {
+    if (!module.file.startsWith("apps/harvester/src/bootstrap/")) {
+      continue
+    }
+    violations.push(...findRootBootstrapStrategyImportViolations({ module }))
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    "Root bootstrap may wire strategy capabilities only through each strategy's public index.js.",
+  )
+})
+
 test("Journal and Operational State communicate only through Journal application contracts", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = []
