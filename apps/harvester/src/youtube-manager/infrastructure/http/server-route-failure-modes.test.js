@@ -416,8 +416,8 @@ test("returns a safe native failure code without exposing private exception deta
       assert.equal(response.status, 503)
       const body = await response.json()
       assert.equal(body.error.code, "ACCOUNTS_UNAVAILABLE")
-      assert.equal(body.error.reason, "SQLITE_CANTOPEN",
-        "The response should expose the safe native failure code.")
+      assert.equal(body.error.reason, "The underlying operation failed with SQLITE_CANTOPEN. See the Harvester log entry for component=youtube-manager to inspect the underlying cause.",
+        "The response should expose a safe, actionable reason without revealing the native exception message.")
       assert.equal(JSON.stringify(body).includes("private database path and credentials"), false,
         "The response must not disclose the native exception message.")
     },
@@ -465,7 +465,7 @@ test("logs readiness-check exceptions and returns only a safe native reason code
       assert.equal(response.status, 503)
       const body = await response.json()
       assert.equal(body.error.code, "YOUTUBE_MANAGER_READINESS_CHECK_FAILED")
-      assert.equal(body.error.reason, "SQLITE_CANTOPEN")
+      assert.equal(body.error.reason, "The underlying operation failed with SQLITE_CANTOPEN. See the Harvester log entry for component=youtube-manager to inspect the underlying cause.")
       assert.equal(JSON.stringify(body).includes("private database path"), false)
     },
   })
