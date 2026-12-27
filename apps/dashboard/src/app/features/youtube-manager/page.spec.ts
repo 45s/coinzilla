@@ -173,6 +173,16 @@ describe('YouTubeManagerComponent', () => {
     );
   });
 
+  it('explains missing historical encryption keys after an OAuth callback', async () => {
+    fixture.destroy();
+    platform.readOAuthCallbackResult.mockReturnValue(
+      'authorization_failed:YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE',
+    );
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('YOUTUBE_MANAGER_CREDENTIAL_KEYS'));
+  });
+
   it('displays the safe error message returned by the local service', async () => {
     api.listAccounts.mockRejectedValue(new HttpErrorResponse({
       status: 503,
