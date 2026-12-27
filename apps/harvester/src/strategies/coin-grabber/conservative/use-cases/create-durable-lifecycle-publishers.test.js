@@ -626,7 +626,8 @@ nodeTest("wraps a throwing publisher capability accessor with a typed publicatio
     },
     flushWrites: async () => {
       flushCalls += 1
-      return { ok: true, durable: true }
+      return { ok: true,
+durable: true }
     },
   }
   const publishDurableIntent = createDurableIntentPublisher({
