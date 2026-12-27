@@ -1,7 +1,7 @@
 import { createLegacyPositionReducerAccountingError } from "../domain/accounting-error.js"
 
-import { requireNonEmptyString, sha256OperationalStateValue } from "../../../operation-state/infrastructure/operational-state-canonical.js"
-import { MAX_FACT_ID_LENGTH } from "../../../operation-state/infrastructure/helpers/operational-state-fact-schema.js"
+import { requireNonEmptyString, sha256OperationalStateValue } from "../../../shared/infrastructure/durable-fact-canonical.js"
+import { MAX_FACT_ID_LENGTH } from "../../../shared/domain/durable-fact-schema.js"
 
 function createReconciliationFactId({ factType, marketId, cycleId, sellOrderClientId, sellOrderBrokerOrderId }) {
   const identity = JSON.stringify([
