@@ -8,7 +8,6 @@ import {
   assertScenarioReadAllowed,
   resolveScenarioReadPath,
   isAllowedScenarioReadPath,
-  describeBlockedScenarioRead,
   installGlobalNetworkGuards,
   installScenarioModuleGuards,
   isWritableOpenFlags,
