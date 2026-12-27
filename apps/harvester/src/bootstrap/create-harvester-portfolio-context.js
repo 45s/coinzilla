@@ -149,6 +149,9 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
     onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
     onOperationalStateLegacyPositionReducerMixedSellReconciled: startup.onOperationalStateLegacyPositionReducerMixedSellReconciled,
   })
+  const onRecoveryCycleCompleted = createRecoveryCycleCompletedPublisher({
+    eventPublisher: startup.eventPublisher,
+  })
   const context = {
     accountRuntime,
     accountRuntimeRegistry,
@@ -164,14 +167,12 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
         logger: startup.logger,
         strategyId: StrategyId.COIN_GRABBER,
       }),
-      createPortfolioCapabilities: createStrategyPortfolioCapabilitiesFactory({ startup }),
+      createPortfolioCapabilities: createStrategyPortfolioCapabilitiesFactory({
+        startup,
+        onRecoveryCycleCompleted,
+      }),
       onCommissionAsset: startup.onCommissionAsset,
       onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
-      onOperationalStateRecoveryCycleCompleted: startup.onOperationalStateRecoveryCycleCompleted,
-      onOperationalStateRecoveryCycleNotCompleted: startup.onOperationalStateRecoveryCycleNotCompleted,
-      onRecoveryCycleCompleted: createRecoveryCycleCompletedPublisher({
-        eventPublisher: startup.eventPublisher,
-      }),
     }),
     recoveredState: accountRuntime.state,
     marketMetadata: accountRuntime.marketMetadata,
