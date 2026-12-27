@@ -15,13 +15,13 @@ import path from "node:path"
 import os from "node:os"
 import { fileURLToPath } from "node:url"
 import { resolveOperationalStateDirectory } from "../../src/operation-state/infrastructure/resolve-directory.js"
-import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
+import { assertHarvesterProcessStopped } from "../assert-harvester-process-stopped.js"
 import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, verifyArchiveFiles } from "../archive-files.js"
 import { publishHarvesterArchive } from "../archive-publishing.js"
 import { readRecoveryFactsCheckpoint } from "../archive-recovery-facts.js"
 import { createHarvesterArchiveCliIdentity } from "../archive-cli-identity.js"
 import { assertPathsDoNotOverlap } from "../archive-paths.js"
-import { runArchiveGit } from "./archive-git.js"
+import { runArchiveGit } from "../archive-git.js"
 import {
   UUID_PATTERN,
   createHarvesterArchiveDirectoryName,
