@@ -82,6 +82,44 @@ test("returns an explicit unavailable response when optional YouTube initializat
   }
 })
 
+test("composes a specific missing-pairing reason without requiring Trading History persistence", async () => {
+  const eventBus = new EventBus()
+  let serverInput
+  const api = await startTradingHistoryApi({
+    database: null,
+    eventBus,
+    env: {
+      TRADING_MODE: "testnet",
+      NODE_ENV: "test",
+    },
+    logger: {
+      info() {},
+      warn() {},
+    },
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: { address: "127.0.0.1", port: 4201 },
+        close: async () => {},
+      }
+    },
+  })
+  try {
+    assert.equal(serverInput.youtubeManagerRequestHandler, undefined)
+    assert.deepEqual(serverInput.youtubeManagerAvailability, {
+      state: "unavailable",
+      error: {
+        code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
+        message: "YouTube Manager pairing is not configured.",
+        reason: "Set YOUTUBE_MANAGER_PAIRING_CODE to a deployment-managed secret containing 32–512 characters.",
+      },
+    })
+  } finally {
+    await api.close()
+    await eventBus.close()
+  }
+})
+
 test("returns the feature-owned initialization code and safe reason when YouTube is unavailable", async () => {
   const api = await startTradingHistoryApiServer({
     queries: createQueries(),
