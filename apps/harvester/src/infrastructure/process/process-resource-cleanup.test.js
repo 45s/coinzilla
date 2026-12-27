@@ -3,6 +3,8 @@ import nodeTest from "node:test"
 import {
   classifyJournalFlushFailure,
   closeJournalService,
+  logSystem,
+  logTelegramNotificationSummary,
   releaseProcessLock,
 } from "./process-resource-cleanup.js"
 
@@ -82,4 +84,41 @@ nodeTest("releases the process lock only after all resource acknowledgements are
   })
   assert.equal(releaseCalls, 1, "The lock should be released exactly once after all prerequisites pass.")
   assert.deepEqual(errors, [], "Confirmed lock release must not report cleanup errors.")
+})
+
+
+nodeTest("logs system messages through the system logger or its info fallback", () => {
+  const calls = []
+  logSystem({
+    logger: { system: (message) => calls.push(["system", message]) },
+    message: "shutdown started",
+  })
+  logSystem({
+    logger: { info: (message) => calls.push(["info", message]) },
+    message: "shutdown fallback",
+  })
+  assert.deepEqual(calls, [
+    ["system", "shutdown started"],
+    ["info", "shutdown fallback"],
+  ])
+})
+
+nodeTest("keeps optional Telegram diagnostics isolated from shutdown", () => {
+  const calls = []
+  logTelegramNotificationSummary({
+    notifications: { getDiagnostics: () => ({ delivered: 2 }) },
+    logger: { info: (entry) => calls.push(entry) },
+  })
+  logTelegramNotificationSummary({
+    notifications: {},
+    logger: { info: () => calls.push("must not log") },
+  })
+  logTelegramNotificationSummary({
+    notifications: { getDiagnostics: () => { throw new Error("diagnostics unavailable") } },
+    logger: { info: () => calls.push("must not escape") },
+  })
+  assert.deepEqual(calls, [{
+    message: "Telegram notification delivery summary",
+    delivered: 2,
+  }])
 })
