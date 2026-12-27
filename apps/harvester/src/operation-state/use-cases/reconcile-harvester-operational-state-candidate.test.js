@@ -24,6 +24,7 @@ const strategyProjectors = createHarvesterOperationalStateProjectors()
 function projectCandidateOperationalState({ records: factRecords } = {}) {
   return projectHarvesterOperationalState({
     records: factRecords,
+    strategyReplayAdapters,
     validateStrategySubmissionOwnership,
     strategyProjectors,
   })
@@ -324,6 +325,7 @@ test("rejects each missing candidate-reconciliation capability before reading du
     operationalStateStore: makeStore(records()),
     projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
       records: factRecords,
+      strategyReplayAdapters,
       validateStrategySubmissionOwnership,
       strategyProjectors,
     }),
