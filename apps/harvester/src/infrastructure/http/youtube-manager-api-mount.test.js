@@ -65,6 +65,25 @@ test("serves YouTube routes through the existing Harvester API listener", async 
   }
 })
 
+test("serves the Harvester API on IPv6 loopback for localhost Dashboard requests", async () => {
+  const api = await startTradingHistoryApiServer({
+    queries: createQueries(),
+    environment: "testnet",
+    port: 0,
+  })
+  try {
+    const response = await fetch(
+      `http://[::1]:${api.address.port}/api/v1/youtube-manager/health/ready`,
+      { headers: { origin: "http://localhost:4200" } },
+    )
+    assert.equal(response.status, 503)
+    assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:4200")
+    assert.equal((await response.json()).error.code, "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE")
+  } finally {
+    await api.close()
+  }
+})
+
 test("returns an explicit unavailable response when optional YouTube initialization failed", async () => {
   const api = await startTradingHistoryApiServer({
     queries: createQueries(),
