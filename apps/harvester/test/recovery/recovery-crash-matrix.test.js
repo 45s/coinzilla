@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { projectHarvesterJournalRecovery } from "../../src/journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
+import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutAdapters } from "../../src/journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
 import { restoreHarvesterJournalState } from "../../src/journal/application/restore-state.js"
 import { createHarvesterJournalReplayAdapters } from "../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { createRecoveryCrashFixture } from "../../test-support/recovery/recovery-crash-fixtures.js"
@@ -68,6 +68,8 @@ function createRestoredSnapshotSummary({ state, projection }) {
 }
 
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const projectHarvesterJournalRecovery = (options = {}) =>
+  projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters: strategyReplayAdapters, ...options })
 
 function restoreSnapshot({ fixture, recordCount }) {
   const records = fixture.records.slice(0, recordCount)
