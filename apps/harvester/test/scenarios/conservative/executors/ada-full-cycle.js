@@ -1,1 +1,1 @@
-export { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle/scenario.js"
+export { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle/execute-ada-full-recovery-cycle.js"
