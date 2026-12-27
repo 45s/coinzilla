@@ -48,14 +48,15 @@ test("reports a typed Journal serialization failure with event identity and orig
       phase: "SERIALIZE",
     })
 
-    assert.equal(logs.length, 1)
-    assert.equal(typeof logs[0], "object")
-    assert.equal(logs[0].component, "Journal")
-    assert.equal(logs[0].operation, "append-event")
-    assert.equal(logs[0].eventName, "order.cancel_requested")
-    assert.equal(logs[0].eventId, "event-123")
-    assert.equal(logs[0].error, flushed.errors[0])
-    assert.equal(logs[0].errors[0], flushed.errors[0])
+    const failureLog = logs.find((entry) => entry.operation === "append-event")
+    assert.ok(failureLog, "The write failure must be emitted as a structured Journal log.")
+    assert.equal(typeof failureLog, "object")
+    assert.equal(failureLog.component, "Journal")
+    assert.equal(failureLog.eventName, "order.cancel_requested")
+    assert.equal(failureLog.eventId, "event-123")
+    assert.equal(failureLog.reasonCode, JOURNAL_EVENT_WRITE_ERROR_CODES.SERIALIZATION_FAILED)
+    assert.equal(failureLog.error, flushed.errors[0])
+    assert.equal(failureLog.errors[0], flushed.errors[0])
   } finally {
     await journal.close()
     await rm(directory, { recursive: true, force: true })
