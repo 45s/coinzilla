@@ -4,6 +4,10 @@
 
 Journal and Operational State are independent bounded contexts under `src/journal/` and `src/operation-state/`. Their real application, infrastructure and use-case layers live inside the owning context; process startup and cross-strategy composition remain under `src/bootstrap/`, with Operational State startup orchestration under `src/bootstrap/operational-state/`. Journal is optional evidence/projection infrastructure and never trading-state authority. Operational State owns durable facts and retains verified-read and fail-closed semantics. See [Harvester DDD architecture](./architecture.md#journal-and-operational-state-bounded-contexts).
 
+## YouTube Manager bounded-context ownership
+
+The optional YouTube feature is owned by `src/youtube-manager/{domain,application,bootstrap,infrastructure}/`. It uses a dedicated SQLite database and shares only the Harvester loopback HTTP listener; Trading History does not own or initialize YouTube services or persistence. Error types and safe diagnostic mapping are feature-owned. See [Harvester DDD architecture](./architecture.md#youtube-manager-bounded-context) and [YouTube Manager integration](./youtube-manager-integration.md).
+
 ## Strategy identity and recovery SELL terminology
 
 LPR / Legacy Position Reducer is the sole canonical identity for the legacy position-reduction strategy. Recovery Seller is a deprecated historical name for LPR, not a separate strategy. A recovery SELL (`RECOVERY_SELL`) is an order purpose that may be produced by Conservative, Aggressive or LPR; ownership always remains with the strategy that produced the order. Current runtime decisions, logs, telemetry and new persisted facts use canonical strategy IDs.
