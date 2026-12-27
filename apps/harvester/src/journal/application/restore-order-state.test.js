@@ -13,6 +13,7 @@ const strategyReplayAdapters = {
     : null,
   createTrailingBuySymbols: () => new Set(),
   restoreOrderCancellation: restoreConservativeOrderCancellationState,
+  createRestoredState: () => ({}),
 }
 
 function createOrder({
