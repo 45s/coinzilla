@@ -69,6 +69,7 @@ test("omits unavailable ownership when the account registry cannot resolve it", 
       order,
       reason: "PROCESS_SHUTDOWN",
       reasonSuffix: "NOT_DURABLE",
+      explanation: "REASON: cancellation intent was not durable.",
       state,
     })
     assert.equal(error.reasonCode, "SHUTDOWN_NOT_DURABLE")
