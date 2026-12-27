@@ -276,32 +276,50 @@ async function markOwnedBuyCancellationFailure({
   }
 }
 
-export async function validateOwnedBuyCancellationResponse({ context, order, result, reasonPrefix, pauseOnFailure }) {
+function createUnconfirmedCancellationResponseError({ order, reasonPrefix, result } = {}) {
+  return result?.errors?.[0] ?? createOwnedBuyReconciliationError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
+    operation: "validate-broker-cancellation-response",
+    order,
+    reasonCode: `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`,
+    explanation: `REASON: Broker did not confirm a canonical BUY cancellation during ${reasonPrefix}; the exchange outcome must be reconciled before shutdown can proceed.`,
+  })
+}
+
+function markCancellationResponseFailure({ context, order, reasonPrefix, pauseOnFailure, error, reasonSuffix, unknown, result }) {
+  return markOwnedBuyCancellationFailure({
+    context,
+    order,
+    reasonPrefix,
+    reasonSuffix,
+    error,
+    pauseOnFailure,
+    unknown,
+    result,
+  })
+}
+
+export async function validateOwnedBuyCancellationResponse({
+  context,
+  order,
+  result,
+  reasonPrefix,
+  pauseOnFailure,
+}) {
   if (!result?.ok || !(result.data instanceof CanonicalOrder)) {
-    const error = result?.errors?.[0] ?? createOwnedBuyReconciliationError({
-      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
-      operation: "validate-broker-cancellation-response",
-      order,
-      reasonCode: `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`,
-      explanation: `REASON: Broker did not confirm a canonical BUY cancellation during ${reasonPrefix}; the exchange outcome must be reconciled before shutdown can proceed.`,
-    })
-    const reasonSuffix = isNotSentCancellationResult(result) ? "NOT_SENT" : "UNCONFIRMED"
-    return markOwnedBuyCancellationFailure({
+    return markCancellationResponseFailure({
       context,
       order,
       reasonPrefix,
-      reasonSuffix,
-      error,
+      reasonSuffix: isNotSentCancellationResult(result) ? "NOT_SENT" : "UNCONFIRMED",
+      error: createUnconfirmedCancellationResponseError({ order, reasonPrefix, result }),
       pauseOnFailure,
       result,
     })
   }
   const cancellation = result.data
-  if (!matchesOwnedBuyCancellationIdentity({
-    cancellation,
-    order,
-  })) {
-    return markOwnedBuyCancellationFailure({
+  if (!matchesOwnedBuyCancellationIdentity({ cancellation, order })) {
+    return markCancellationResponseFailure({
       context,
       order,
       reasonPrefix,
@@ -318,7 +336,7 @@ export async function validateOwnedBuyCancellationResponse({ context, order, res
     })
   }
   if (!isTerminalOwnedBuyCancellation(cancellation)) {
-    return markOwnedBuyCancellationFailure({
+    return markCancellationResponseFailure({
       context,
       order,
       reasonPrefix,
@@ -334,98 +352,110 @@ export async function validateOwnedBuyCancellationResponse({ context, order, res
       unknown: true,
     })
   }
-  return {
-    ok: true,
-    data: cancellation,
-  }
+  return { ok: true, data: cancellation }
 }
-export async function applyOwnedBuyCancellationToRegistry({ context, order, cancellation, reasonPrefix, pauseOnFailure }) {
-  let update
-  let reconciledOrder
+
+function createRegistryReconciliationError({ order, reasonPrefix, operation, reasonSuffix, explanation, cause, state } = {}) {
+  return createOwnedBuyReconciliationError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
+    operation,
+    order,
+    reasonCode: `${reasonPrefix}_${reasonSuffix}`,
+    explanation,
+    cause,
+    state,
+  })
+}
+
+function resolveCurrentRegistryOrder({ registry, order }) {
+  return registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  })
+}
+
+function applyCancellationRegistryUpdate({ context, order, cancellation, reasonPrefix }) {
   try {
-    const currentOrder = context.state.registry.getOrder({
-      clientOrderId: order.clientOrderId,
+    const currentOrder = resolveCurrentRegistryOrder({
+      registry: context.state.registry,
+      order,
     })
     if (currentOrder?.status === "FILLED" && cancellation.status === "CANCELED") {
+      return { ok: true, data: { reconciledOrder: currentOrder } }
+    }
+    const update = context.state.registry.applyUpdate({ order: cancellation })
+    if (update.unknown) {
       return {
-        ok: true,
-        data: {
-          reconciledOrder: currentOrder,
-        },
+        ok: false,
+        error: createRegistryReconciliationError({
+          order,
+          reasonPrefix,
+          operation: "verify-cancellation-order-ownership",
+          reasonSuffix: "BUY_CANCELLATION_NOT_REGISTERED",
+          explanation: "REASON: BUY cancellation response is not registered as a Harvester-owned order; no unowned order state may be adopted.",
+          state: context.state,
+        }),
       }
     }
-    update = context.state.registry.applyUpdate({
-      order: cancellation,
+    context.state.registry = update.registry
+    const reconciledOrder = resolveCurrentRegistryOrder({
+      registry: context.state.registry,
+      order,
     })
-    if (!update.unknown) {
-      context.state.registry = update.registry
-      reconciledOrder = context.state.registry.getOrder({
-        clientOrderId: order.clientOrderId,
-      })
+    if (update.stale && !["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder?.status)) {
+      return {
+        ok: false,
+        error: createRegistryReconciliationError({
+          order,
+          reasonPrefix,
+          operation: "verify-cancellation-registry-transition",
+          reasonSuffix: "BUY_CANCELLATION_UNCONFIRMED",
+          explanation: "REASON: BUY cancellation response is stale and the owned order remains open; authoritative reconciliation is required.",
+          state: context.state,
+        }),
+      }
     }
+    return { ok: true, data: { reconciledOrder } }
   } catch (cause) {
-    const typedError = createOwnedBuyReconciliationError({
-      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
-      operation: "apply-broker-cancellation-to-order-registry",
-      order,
-      reasonCode: `${reasonPrefix}_BUY_CANCELLATION_RECONCILIATION_FAILED`,
-      explanation: `REASON: The order registry failed while applying or verifying the broker cancellation during ${reasonPrefix}; the cancellation remains unconfirmed.`,
-      cause,
-      state: context.state,
-    })
-    return context.markCancellationUnknown({
-      symbol: order.market.symbol,
-      order,
-      reason: typedError.reasonCode,
-      reasonCode: typedError.reasonCode,
-      explanation: typedError.explanation,
-      error: typedError,
-      pauseOnFailure,
-    })
+    return {
+      ok: false,
+      error: createRegistryReconciliationError({
+        order,
+        reasonPrefix,
+        operation: "apply-broker-cancellation-to-order-registry",
+        reasonSuffix: "BUY_CANCELLATION_RECONCILIATION_FAILED",
+        explanation: `REASON: The order registry failed while applying or verifying the broker cancellation during ${reasonPrefix}; the cancellation remains unconfirmed.`,
+        cause,
+        state: context.state,
+      }),
+    }
   }
-  if (update.unknown) {
-    const error = createOwnedBuyReconciliationError({
-      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
-      operation: "verify-cancellation-order-ownership",
-      order,
-      reasonCode: `${reasonPrefix}_BUY_CANCELLATION_NOT_REGISTERED`,
-      explanation: "REASON: BUY cancellation response is not registered as a Harvester-owned order; no unowned order state may be adopted.",
-      state: context.state,
-    })
-    return context.markCancellationUnknown({
-      symbol: order.market.symbol,
-      order,
-      reason: error.reasonCode,
-      reasonCode: error.reasonCode,
-      explanation: error.explanation,
-      error,
-      pauseOnFailure,
-    })
+}
+
+export async function applyOwnedBuyCancellationToRegistry({
+  context,
+  order,
+  cancellation,
+  reasonPrefix,
+  pauseOnFailure,
+}) {
+  const result = applyCancellationRegistryUpdate({
+    context,
+    order,
+    cancellation,
+    reasonPrefix,
+  })
+  if (result.ok) {
+    return result
   }
-  if (update.stale && !["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder?.status)) {
-    const error = createOwnedBuyReconciliationError({
-      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
-      operation: "verify-cancellation-registry-transition",
-      order,
-      reasonCode: `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`,
-      explanation: "REASON: BUY cancellation response is stale and the owned order remains open; authoritative reconciliation is required.",
-      state: context.state,
-    })
-    return context.markCancellationUnknown({
-      symbol: order.market.symbol,
-      order: reconciledOrder,
-      reason: error.reasonCode,
-      reasonCode: error.reasonCode,
-      explanation: error.explanation,
-      error,
-    })
-  }
-  return {
-    ok: true,
-    data: {
-      reconciledOrder,
-    },
-  }
+  return context.markCancellationUnknown({
+    symbol: order.market.symbol,
+    order,
+    reason: result.error.reasonCode,
+    reasonCode: result.error.reasonCode,
+    explanation: result.error.explanation,
+    error: result.error,
+    pauseOnFailure,
+  })
 }
 
 export async function reconcileOwnedBuyCancellationFills(input = {}) {
