@@ -1,4 +1,5 @@
 import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js"
+import { resolveSafeDashboardOrigins } from "../infrastructure/config/resolve-server-config.js"
 import {
   YoutubeManagerInitializationError,
   toYoutubeManagerSafeDiagnostic,
@@ -58,11 +59,15 @@ export async function initializeOptionalYoutubeManager({
   logger,
   createFeature = createYoutubeManagerFeature,
 } = {}) {
+  const dashboardOrigins = resolveSafeDashboardOrigins({ env })
   const pairingAvailability = resolvePairingAvailability({ env })
   if (pairingAvailability) {
     return Object.freeze({
       feature: null,
-      availability: Object.freeze(pairingAvailability),
+      availability: Object.freeze({
+        ...pairingAvailability,
+        dashboardOrigins,
+      }),
     })
   }
   try {
@@ -75,6 +80,7 @@ export async function initializeOptionalYoutubeManager({
       availability: Object.freeze({
         state: "available",
         error: null,
+        dashboardOrigins,
       }),
     })
   } catch (cause) {
@@ -96,6 +102,7 @@ export async function initializeOptionalYoutubeManager({
       availability: Object.freeze({
         state: "unavailable",
         error: diagnostic,
+        dashboardOrigins,
       }),
     })
   }
