@@ -449,3 +449,34 @@ test("reconciles cancellation fills and reports retrieval, identity, quantity, a
   assert.equal(reconciled.ok, true)
   assert.equal(reconciled.data.reconciled, 1)
 })
+
+
+test("publishes confirmed cancellation and already-terminal non-FILLED outcomes without false cancellation counts", () => {
+  let canceledOrder
+  const context = {
+    publishOrderCancelled: ({ order }) => { canceledOrder = order },
+    publishOrderCancelFailed: () => undefined,
+  }
+  const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
+  const canceledResult = publishOwnedBuyCancellationResult({
+    context,
+    reconciledOrder: canceled,
+    fills: { data: { reconciled: 0 } },
+    reasonPrefix: "SHUTDOWN",
+  })
+  assert.equal(canceledResult.ok, true)
+  assert.equal(canceledResult.data.canceled, 1)
+  assert.equal(canceledOrder, canceled)
+
+  const rejected = createCanonicalBuyOrder({ status: "REJECTED" })
+  const rejectedResult = publishOwnedBuyCancellationResult({
+    context,
+    reconciledOrder: rejected,
+    fills: { data: { reconciled: 0 } },
+    reasonPrefix: "SHUTDOWN",
+  })
+  assert.equal(rejectedResult.ok, true)
+  assert.equal(rejectedResult.data.canceled, 0)
+  assert.match(rejectedResult.explanation, /terminal state REJECTED/)
+  assert.equal(rejectedResult.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INTERRUPTED_BY_REJECTED")
+})
