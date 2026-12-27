@@ -60,7 +60,8 @@ nodeTest("rejects pending asynchronous recovery intent publication without flush
     },
   })
   assert.equal(result.ok, false, "Pending recovery cancellation intent must fail closed.")
-  assert.equal(result.errors[0].message, "Durable recovery lifecycle intent publication must complete synchronously before Journal flush")
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "Pending durable intent must return the Conservative-owned custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_ASYNC_PUBLICATION_NOT_ALLOWED", "Pending durable intent must expose its stable failure code.")
   assert.equal(flushCalls, 0, "Pending publication must never be reported as durably flushed.")
 })
 
@@ -110,7 +111,8 @@ nodeTest("fails closed when the durable Journal flush capability is unavailable"
   })
 
   assert.equal(result.ok, false)
-  assert.match(result.errors[0].message, /durable Journal write-only flush capability/)
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "Missing Journal flush capability must return the owning custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_JOURNAL_FLUSH_UNAVAILABLE", "Missing Journal flush capability must expose its stable code.")
 })
 
 nodeTest("propagates durable Journal flush failures without claiming intent durability", async () => {
@@ -135,7 +137,9 @@ nodeTest("propagates durable Journal flush failures without claiming intent dura
   })
 
   assert.equal(result.ok, false)
-  assert.equal(result.errors[0], flushError)
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "A failed Journal flush must be wrapped in the owning custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_JOURNAL_FLUSH_FAILED", "A failed Journal flush must expose its stable failure code.")
+  assert.equal(result.errors[0].cause, flushError, "The custom error must preserve the original Journal flush failure as its cause.")
 })
 
 nodeTest("omits recovery-cycle facts when completion data or required accounting facts are absent", () => {
@@ -268,7 +272,9 @@ nodeTest("returns the original lifecycle publication failure without attempting 
   })
 
   assert.equal(result.ok, false, "A rejected lifecycle publication must remain a failed durable-intent result.")
-  assert.equal(result.errors[0], publicationError, "The original publication error must be preserved.")
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "A rejected lifecycle publication must use the owning custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_EVENT_PUBLICATION_FAILED", "A rejected lifecycle publication must expose its stable failure code.")
+  assert.equal(result.errors[0].cause, publicationError, "The custom error must preserve the original publication failure as its cause.")
   assert.equal(flushCalls, 0, "A failed publication must never be followed by a durable flush.")
 })
 
@@ -314,7 +320,9 @@ nodeTest("propagates an explicitly failed durable Journal flush result", async (
   })
 
   assert.equal(result.ok, false, "An explicitly failed Journal flush must remain a failed intent result.")
-  assert.equal(result.errors[0], flushError, "The original durable flush error must be preserved.")
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "A failed durable flush result must use the owning custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_JOURNAL_FLUSH_FAILED", "A failed durable flush result must expose its stable code.")
+  assert.equal(result.errors[0].cause, flushError, "A failed durable flush result must preserve its original cause.")
 })
 
 nodeTest("fails closed when the durable Journal flush completes without a durability acknowledgement", async () => {
@@ -339,11 +347,9 @@ nodeTest("fails closed when the durable Journal flush completes without a durabi
   })
 
   assert.equal(result.ok, false, "A successful but non-durable flush must not authorize a trading intent.")
-  assert.match(
-    result.errors[0].message,
-    /not durably journaled/,
-    "The failure must explain that the intent was not durably journaled.",
-  )
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "A missing durable acknowledgement must use the owning custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_JOURNAL_ACKNOWLEDGEMENT_MISSING", "A missing durable acknowledgement must expose its stable failure code.")
+  assert.match(result.errors[0].explanation, /^REASON: /, "A missing durable acknowledgement must explain why the broker operation is blocked.")
 })
 
 nodeTest("preserves thrown durable Journal flush failures", async () => {
@@ -368,7 +374,9 @@ nodeTest("preserves thrown durable Journal flush failures", async () => {
   })
 
   assert.equal(result.ok, false, "A thrown durable flush failure must be converted into a failed intent result.")
-  assert.equal(result.errors[0], flushError, "The thrown flush error must remain the original cause.")
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "A thrown Journal flush failure must use the owning custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_JOURNAL_FLUSH_FAILED", "A thrown Journal flush failure must expose its stable code.")
+  assert.equal(result.errors[0].cause, flushError, "A thrown Journal flush failure must preserve the original cause.")
 })
 
 nodeTest("classifies an asynchronous shutdown cancellation intent with a stable reason and order context", async () => {
