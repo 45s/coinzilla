@@ -517,16 +517,34 @@ export function publishOwnedBuyCancellationResult({ context, reconciledOrder, fi
       },
     })
   }
-  const error = new Error(`The BUY order reached ${reconciledOrder.status} before ${reasonPrefix} cancellation completed`)
+  const reasonCode = `${reasonPrefix}_BUY_CANCELLATION_INTERRUPTED_BY_${reconciledOrder.status}`
+  const explanation = `REASON: BUY cancellation for ${reconciledOrder.market.symbol} did not complete because the broker order reached ${reconciledOrder.status}; the terminal order state must be reconciled before treating cancellation as successful.`
+  const error = createConservativeDurableIntentPublicationError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_INTERRUPTED_BY_ORDER_STATE,
+    message: explanation,
+    explanation,
+    reasonCode,
+    context: {
+      component: "ConservativeOrderCancellationWorkflow",
+      operation: "publish-owned-buy-cancellation-result",
+      eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_FAILED,
+      symbol: reconciledOrder.market.symbol,
+      side: reconciledOrder.side,
+      clientOrderId: reconciledOrder.clientOrderId,
+      ...(reconciledOrder.brokerOrderId === undefined ? {} : { brokerOrderId: reconciledOrder.brokerOrderId }),
+      strategyId: StrategyId.COIN_GRABBER,
+      orderStatus: reconciledOrder.status,
+    },
+  })
   context.publishOrderCancelFailed({
     order: reconciledOrder,
     outcome: `${reconciledOrder.status}_DURING_${reasonPrefix}`,
     error,
   })
-  return toResult({
-    data: {
-      canceled: 0,
-      reconciled: fills.data?.reconciled ?? 0,
-    },
-  })
+  return {
+    ...toResult({ errors: [error] }),
+    reasonCode,
+    pauseReason: reasonCode,
+    explanation,
+  }
 }
