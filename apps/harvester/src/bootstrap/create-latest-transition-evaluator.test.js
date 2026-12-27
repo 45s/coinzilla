@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 
-import { createLatestTransitionEvaluator } from "../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
 import {
   captureAggressiveGridAnchor,
   createAggressiveGridRuntimeState,
