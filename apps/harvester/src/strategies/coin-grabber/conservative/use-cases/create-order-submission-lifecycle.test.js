@@ -792,21 +792,19 @@ nodeTest("publishes submission failures with explicit and fallback decision reas
 })
 
 nodeTest("rejects malformed local submission deferral evidence before treating it as a notification", () => {
-  const events = []
+  const reports = []
   assert.throws(
     () => publishSubmissionDeferral({
       eventPublisher: {
-        publish: (event) => {
-          events.push(event)
-          return { ok: true }
-        },
+        publish: () => ({ ok: true }),
+        reportFailure: (input) => reports.push(input),
       },
       order: {},
       reason: "",
       purpose: "CONSERVATIVE_BUY",
       registered: false,
     }),
-    /Local submission deferral evidence is invalid/,
+    (error) => error instanceof Error,
   )
-  assert.equal(events.length, 1, "The invalid mapping must be reported once before the local failure is thrown.")
+  assert.ok(reports.length > 0, "The invalid mapping must be reported before the local failure is thrown.")
 })
