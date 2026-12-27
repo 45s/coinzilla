@@ -97,7 +97,7 @@ function isPersistenceSourcePath({ identifier } = {}) {
     return false
   }
   const normalized = identifier.split(String.fromCharCode(92)).join("/")
-  if (normalized.endsWith("/apps/harvester/src/journal/infrastructure/project-harvester-journal-recovery.js")) {
+  if (normalized.endsWith("/apps/harvester/src/journal/application/project-harvester-journal-recovery.js")) {
     return false
   }
   return normalized.includes("/packages/db/") ||
