@@ -1,6 +1,6 @@
 import { toResult } from "@coinzilla/utils"
 import { makeOrderEventWorkflow } from "../use-cases/order-event-workflow.js"
-import { createHarvesterOrderEventAdapters } from "../shared/bootstrap/create-harvester-order-event-adapters.js"
+import { createHarvesterOrderEventAdapters } from "./create-harvester-order-event-adapters.js"
 
 function createLegacyPositionReducerStopLatch({ dependencies } = {}) {
   return ({ order, reason, error } = {}) => {
