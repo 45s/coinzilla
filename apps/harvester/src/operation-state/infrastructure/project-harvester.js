@@ -1,6 +1,6 @@
 import { toResult } from "@coinzilla/utils"
 import { createOperationalStateIntegrityError } from "./operational-state-integrity-error.js"
-import { projectHarvesterJournalRecovery } from "../../journal/index.js"
+import { projectHarvesterJournalRecovery } from "../../journal/application/index.js"
 import {
   createOperationalProjectionState,
   processOperationalStateRecord,
