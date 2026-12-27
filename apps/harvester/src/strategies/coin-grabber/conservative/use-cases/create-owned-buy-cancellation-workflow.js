@@ -394,7 +394,8 @@ function createDurableIntentFailure({ intent, order, reason, reasonCode }) {
       },
       ...(underlyingError === undefined ? {} : { cause: underlyingError }),
     })
-  return { error, explanation }
+  return { error,
+explanation }
 }
 
 async function prepareOwnedBuyCancellation({ context, order, reason, reasonPrefix, pauseOnFailure }) {
