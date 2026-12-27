@@ -349,7 +349,14 @@ test("records the exact build revision on Scenario Runner records", async () => 
 })
 
 
-test("does not stamp Scenario Runner records with an invalid configured source revision", async () => {
+test("falls back to checked-out source provenance when configured build metadata is invalid", async () => {
+  const repositoryHead = execFileSync("git", [
+    "-C", resolve(process.cwd(), "../.."), "rev-parse", "--verify", "HEAD",
+  ], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  }).trim()
+  const expectedRevision = process.env.COINZILLA_SOURCE_REVISION ?? repositoryHead
   const database = createDatabase()
   const eventBus = new EventBus()
   let serverInput
@@ -379,8 +386,8 @@ test("does not stamp Scenario Runner records with an invalid configured source r
     scenarioId: "not-registered",
     input: {},
   })
-  assert.equal(blocked.sourceRevision, null,
-    "Invalid build metadata must never be reported as the running source revision.")
+  assert.equal(blocked.sourceRevision, expectedRevision,
+    "Invalid feature build metadata must fall back to trusted process metadata or the checked-out commit.")
   await service.close()
   await eventBus.close()
 })
