@@ -135,7 +135,7 @@ test("composes a specific missing-pairing reason without requiring Trading Histo
     assert.equal(serverInput.youtubeManagerRequestHandler, undefined)
     assert.deepEqual(serverInput.youtubeManagerAvailability, {
       state: "unavailable",
-      dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
+      dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"],
       error: {
         code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
         message: "YouTube Manager pairing is not configured.",
