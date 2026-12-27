@@ -40,7 +40,7 @@ function logInitializationFailure({ logger, error, diagnostic } = {}) {
       errorName: error?.name ?? "Error",
       errorCode: diagnostic.code,
       reason: diagnostic.reason,
-      error: toYoutubeManagerSafeErrorSummary(error),
+      error: toYoutubeManagerSafeErrorSummary({ error }),
     })
   } catch {
     // Optional feature diagnostics must never interrupt Harvester startup.
@@ -79,7 +79,7 @@ export async function initializeOptionalYoutubeManager({
         stage: "application",
         cause,
       })
-    const diagnostic = toYoutubeManagerSafeDiagnostic(error)
+    const diagnostic = toYoutubeManagerSafeDiagnostic({ error })
     logInitializationFailure({
       logger,
       error,
