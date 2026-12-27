@@ -41,6 +41,7 @@ test("fails closed when asynchronous session storage is unavailable", async () =
         error: {
           code: "SESSION_UNAVAILABLE",
           message: "Authentication is temporarily unavailable.",
+          reason: "The underlying operation failed. See the Harvester log entry for component=youtube-manager to inspect the cause.",
         },
       })
       assert.equal(response.headers.get("cache-control"), "no-store")
