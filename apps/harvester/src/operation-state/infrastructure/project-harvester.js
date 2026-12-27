@@ -100,6 +100,7 @@ strategyProjectors })
     const projected = projectHarvesterJournalRecovery({
       records: syntheticRecords,
       validateStrategySubmissionOwnership,
+      isStrategyManagedSellOrder: strategyReplayAdapters?.isStrategyManagedSellOrder,
       strategyProjectionAdapters: strategyReplayAdapters,
     })
     if (projected?.ok !== true) {
