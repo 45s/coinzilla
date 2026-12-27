@@ -14,10 +14,11 @@ export function validateLegacyPositionReducerStopRaisedFact({ canonicalData, ope
     reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"
   const isLprProducer = producer === "LEGACY_POSITION_REDUCER_STOP_WORKFLOW" ||
     producer === "RECOVERY_SELLER_STOP_WORKFLOW"
-  if (!isLprReason && !isLprProducer) return
+  if (!isLprReason && !isLprProducer) {return}
 
   if (operation === "append") {
-    validateLegacyPositionReducerStopRaised({ producer, reason })
+    validateLegacyPositionReducerStopRaised({ producer,
+reason })
     return
   }
   if (!isLegacyPositionReducerStopBlocker({ data: canonicalData })) {
@@ -26,16 +27,18 @@ export function validateLegacyPositionReducerStopRaisedFact({ canonicalData, ope
       code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.STOP_RAISED_FACT_INVALID,
       stage: "LPR_STOP_FACT_PROJECTION",
       operation: "validateLegacyPositionReducerStopRaisedFact",
-      context: { producer: producer ?? null, reason },
+      context: { producer: producer ?? null,
+reason },
     })
   }
 }
 
 export function rejectLegacyPositionReducerHistoricalMixedSellAppend({ factType, operation } = {}) {
-  if (factType !== "RECOVERY_SELLER_MIXED_SELL_RECONCILED" || operation !== "append") return
+  if (factType !== "RECOVERY_SELLER_MIXED_SELL_RECONCILED" || operation !== "append") {return}
   throw createLegacyPositionReducerAccountingError({
     reason: "RECONCILIATION_INVALID",
     message: "Historical LPR reconciliation fact identifiers are read-only; new writes must use the canonical Legacy Position Reducer fact type",
-    context: { factType, operation },
+    context: { factType,
+operation },
   })
 }

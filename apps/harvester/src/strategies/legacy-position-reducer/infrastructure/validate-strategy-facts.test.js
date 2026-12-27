@@ -12,11 +12,13 @@ test("accepts the canonical LPR STOP blocker on append and replay", () => {
   }
 
   assert.doesNotThrow(
-    () => validateLegacyPositionReducerStopRaisedFact({ canonicalData, operation: "append" }),
+    () => validateLegacyPositionReducerStopRaisedFact({ canonicalData,
+operation: "append" }),
     "The LPR-owned STOP producer may append its canonical blocker reason.",
   )
   assert.doesNotThrow(
-    () => validateLegacyPositionReducerStopRaisedFact({ canonicalData, operation: "read" }),
+    () => validateLegacyPositionReducerStopRaisedFact({ canonicalData,
+operation: "read" }),
     "The LPR-owned canonical STOP blocker remains valid during replay.",
   )
 })

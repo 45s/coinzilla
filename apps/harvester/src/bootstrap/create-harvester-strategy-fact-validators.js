@@ -27,7 +27,8 @@ export function createHarvesterStrategyFactValidators() {
       factId,
       runtimeSessionId,
       operation = "read" } = {}) {
-      validateLegacyPositionReducerHistoricalMixedSellAppend({ factType, operation })
+      validateLegacyPositionReducerHistoricalMixedSellAppend({ factType,
+operation })
       const validator = STRATEGY_FACT_VALIDATORS[factType]
       if (typeof validator !== "function") {
         throw new TypeError(`No owning strategy fact validator is registered for ${factType}`)
