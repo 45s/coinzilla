@@ -1,9 +1,8 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import {
-  CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
-  createConservativeDurableIntentPublicationError,
-} from "./durable-intent-publication-error.js"
+import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-publication-error.js"
+import { createCancellationBoundaryError } from "./owned-buy-cancellation-errors.js"
+import { reportCancellationBoundaryFailure } from "./create-owned-buy-cancellation-durability.js"
 import { getBuyCancellationReasonPrefix } from "./owned-buy-cancellation-reason.js"
 import {
   getUnknownOwnedBuyOrders,
@@ -274,18 +273,44 @@ async function cancelActiveOwnedBuyOrders({
 }
 async function cancelOwnedBuyOrdersTransition({ context, options }) {
   const reason = options.reason === undefined ? "PROCESS_SHUTDOWN" : options.reason
-  const reasonPrefix = getBuyCancellationReasonPrefix({
-    reason,
-  })
+  const reasonPrefix = getBuyCancellationReasonPrefix({ reason })
   const unresolvedUnknownBuyOrders = getUnknownOwnedBuyOrders({
     state: context.state,
     symbol: options.symbol,
     strategyId: options.strategyId ?? StrategyId.COIN_GRABBER,
   })
   if (unresolvedUnknownBuyOrders.length > 0) {
-    return toResult({
-      errors: [new Error("Owned BUY cancellation remains unresolved; authoritative reconciliation is required")],
+    const errors = unresolvedUnknownBuyOrders.map((order) => {
+      const explanation = `REASON: Owned BUY order ${order.clientOrderId} on ${order.market.symbol} remains in an unknown state; authoritative reconciliation is required before another cancellation attempt.`
+      const error = createCancellationBoundaryError({
+        code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
+        operation: "inspect-unknown-owned-buy-orders",
+        order,
+        reason,
+        reasonSuffix: "BUY_CANCELLATION_UNRESOLVED_REQUIRES_RECONCILIATION",
+        state: context.state,
+        explanation,
+      })
+      reportCancellationBoundaryFailure({ logger: context.logger, error })
+      return error
     })
+    const failureReasons = errors.map((error) => ({
+      symbol: error.context.symbol,
+      clientOrderId: error.context.clientOrderId,
+      reasonCode: error.reasonCode,
+      explanation: error.explanation,
+    }))
+    const failed = toResult({ errors })
+    return {
+      ...failed,
+      failureReasons,
+      ...(failureReasons.length === 1
+        ? {
+          reasonCode: failureReasons[0].reasonCode,
+          explanation: failureReasons[0].explanation,
+        }
+        : {}),
+    }
   }
   const activeBuyOrders = getActiveBuyOrdersToCancel({
     state: context.state,
