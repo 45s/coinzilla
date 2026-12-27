@@ -151,7 +151,8 @@ async function publishStrategySafetyPauseEvent({
       explanation: `REASON: The strategy safety-pause event publisher is unavailable for ${symbol}; BUY cancellation was not sent.`,
     })
   }
-  const dataResult = mapStrategySafetyPauseEvent({ state,
+  const dataResult = mapStrategySafetyPauseEvent({
+    state,
 order,
 reason,
 logger })
