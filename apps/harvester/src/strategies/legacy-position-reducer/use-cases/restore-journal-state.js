@@ -203,30 +203,50 @@ function isLegacyPositionReducerJournalMode({ strategyMode }) {
   )
 }
 
+function getExplicitLegacyPositionReducerStrategyId({ item, matchingOrder }) {
+  return (
+    item?.strategyId ??
+    matchingOrder?.strategyId ??
+    matchingOrder?.ownership?.strategyId
+  )
+}
+
+function getLegacyPositionReducerPurposeEvidence({ item, matchingOrder }) {
+  return {
+    purpose: item?.purpose ?? matchingOrder?.purpose,
+    cycleId:
+      item?.cycleId ??
+      matchingOrder?.cycleId ??
+      matchingOrder?.ownership?.cycleId,
+  }
+}
+
+function hasExplicitStrategyIdentity(strategyId) {
+  return typeof strategyId === "string" && strategyId.trim().length > 0
+}
+
 export function resolveLegacyPositionReducerJournalStrategyId({
   item,
   matchingOrder,
   strategyMode,
 } = {}) {
-  const explicitStrategyId =
-    item?.strategyId ??
-    matchingOrder?.strategyId ??
-    matchingOrder?.ownership?.strategyId
-  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
+  const explicitStrategyId = getExplicitLegacyPositionReducerStrategyId({
+    item,
+    matchingOrder,
+  })
+  if (hasExplicitStrategyIdentity(explicitStrategyId)) {
     return resolveExplicitLegacyPositionReducerStrategyId({
       explicitStrategyId,
     })
   }
-  const purpose = item?.purpose ?? matchingOrder?.purpose
-  const cycleId =
-    item?.cycleId ??
-    matchingOrder?.cycleId ??
-    matchingOrder?.ownership?.cycleId
-  return (
-    hasLegacyPositionReducerRecoveryPurpose({ purpose,
-cycleId }) ||
-    isLegacyPositionReducerJournalMode({ strategyMode })
-  )
+  const purposeEvidence = getLegacyPositionReducerPurposeEvidence({
+    item,
+    matchingOrder,
+  })
+  const hasRecoveryPurpose =
+    hasLegacyPositionReducerRecoveryPurpose(purposeEvidence)
+  const hasLegacyMode = isLegacyPositionReducerJournalMode({ strategyMode })
+  return hasRecoveryPurpose || hasLegacyMode
     ? StrategyId.LEGACY_POSITION_REDUCER
     : undefined
 }
