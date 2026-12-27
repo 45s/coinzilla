@@ -399,7 +399,7 @@ test("rejects unsupported API content types and oversized JSON bodies", async ()
   })
 })
 
-test("returns a safe native failure code while retaining the original operation error in logs", async () => {
+test("returns a safe native failure code without exposing private exception details", async () => {
   const storageFailure = Object.assign(new Error("private database path and credentials"), {
     code: "SQLITE_CANTOPEN",
   })
