@@ -215,17 +215,30 @@ function classifyCancellationResponse({
   }
 }
 
-async function handleCancellationRpcException({ error, callback, order, reason }) {
+async function handleCancellationRpcException({ error, callback, order, reason, logger, state }) {
+  const brokerError = createCancellationBoundaryError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_FAILED,
+    operation: "cancel-owned-buy-order",
+    order,
+    reason,
+    reasonSuffix: "BUY_CANCELLATION_UNCONFIRMED",
+    state,
+    cause: error,
+    explanation: `REASON: The broker cancellation request failed for ${order.market.symbol}; exchange outcome is unknown and authoritative reconciliation is required.`,
+  })
+  reportCancellationBoundaryFailure({ logger, error: brokerError })
   const recorded = await persistCancellationOutcome({
     callback,
     order,
     reason,
     outcome: "OUTCOME_UNKNOWN",
+    logger,
+    state,
   })
   return recorded ?? {
     ok: false,
     cancellationOutcome: "OUTCOME_UNKNOWN",
-    errors: [error],
+    errors: [brokerError],
   }
 }
 
@@ -234,29 +247,43 @@ async function persistCancellationClassification({
   order,
   reason,
   cancelResult,
+  logger,
+  state,
 }) {
-  if (!callback) {
-    return cancelResult
-  }
-  const classification = classifyCancellationResponse({
-    cancelResult,
-    order,
-  })
-  const outcomeFailure = await persistCancellationOutcome({
-    callback,
-    order,
-    canceledOrder: classification.canceledOrder,
-    reason,
-    outcome: classification.outcome,
-  })
-  if (outcomeFailure) {
-    return outcomeFailure
-  }
-  if (["UNKNOWN", "UNCONFIRMED"].includes(classification.outcome)) {
-    return {
-      ok: false,
-      cancellationOutcome: "OUTCOME_UNKNOWN",
-      errors: [new Error("Broker cancellation response did not confirm the owned order identity and terminal state")],
+  if (callback) {
+    const classification = classifyCancellationResponse({
+      cancelResult,
+      order,
+    })
+    const outcomeFailure = await persistCancellationOutcome({
+      callback,
+      order,
+      canceledOrder: classification.canceledOrder,
+      reason,
+      outcome: classification.outcome,
+      logger,
+      state,
+    })
+    if (outcomeFailure) {
+      return outcomeFailure
+    }
+    if (["UNKNOWN", "UNCONFIRMED"].includes(classification.outcome)) {
+      const error = createCancellationBoundaryError({
+        code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
+        operation: "classify-broker-cancellation-outcome",
+        order,
+        reason,
+        reasonSuffix: "BUY_CANCELLATION_UNCONFIRMED",
+        state,
+        cause: cancelResult?.errors?.[0],
+        explanation: `REASON: The broker cancellation response did not confirm the owned order identity and terminal state for ${order.market.symbol}; authoritative reconciliation is required.`,
+      })
+      reportCancellationBoundaryFailure({ logger, error })
+      return {
+        ok: false,
+        cancellationOutcome: "OUTCOME_UNKNOWN",
+        errors: [error],
+      }
     }
   }
   return cancelResult
@@ -276,7 +303,13 @@ function requiresStrategySafetyPauseBoundary({ state, symbol, reason }) {
     state.strategySafetyPauseStatuses.get(symbol)?.status === "CANCELLING"
 }
 
-async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order, reason }) {
+async function ensureStrategySafetyPauseAtBrokerBoundary({
+  state,
+  eventPublisher,
+  order,
+  reason,
+  logger,
+}) {
   const { symbol } = order.market
   const status = state.strategySafetyPauseStatuses.get(symbol)
   // Explicit safety-pause cancellations and durable CANCELLING status both
@@ -290,21 +323,56 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher
   }
   state.paused.add(symbol)
   state.durablePausedMarkets.add(symbol)
+  const reasonSuffix = "BUY_CANCEL_SAFETY_PAUSE_NOT_DURABLE"
   if (status?.pauseFactPersisted !== true) {
-    return createPauseBoundaryNotSentResult(new Error("Strategy safety pause fact is not durably committed at the BUY cancellation boundary"))
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
+      operation: "verify-strategy-safety-pause-fact",
+      order,
+      reason,
+      reasonSuffix,
+      eventName: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+      state,
+      explanation: `REASON: The durable strategy safety-pause fact is not committed for ${symbol}; BUY cancellation was not sent.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
+    return createPauseBoundaryNotSentResult(error)
   }
   if (status.pauseEventPublished === true) {
     return undefined
   }
   if (typeof eventPublisher?.publish !== "function") {
-    return createPauseBoundaryNotSentResult(new Error("Strategy safety pause event publisher is unavailable at the broker cancellation boundary"))
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_EVENT_PUBLISHER_UNAVAILABLE,
+      operation: "publish-strategy-safety-pause-event",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_SAFETY_PAUSE_EVENT_NOT_PUBLISHED",
+      eventName: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+      state,
+      explanation: `REASON: The strategy safety-pause event publisher is unavailable for ${symbol}; BUY cancellation was not sent.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
+    return createPauseBoundaryNotSentResult(error)
   }
   const dataResult = mapStrategyPausedData({
     symbol,
     reason: status.reason,
   })
   if (!dataResult.ok) {
-    return createPauseBoundaryNotSentResult(dataResult.errors)
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_EVENT_INVALID,
+      operation: "map-strategy-safety-pause-event",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_SAFETY_PAUSE_EVENT_NOT_PUBLISHED",
+      eventName: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+      state,
+      cause: dataResult.errors?.[0],
+      explanation: `REASON: The strategy safety-pause event could not be mapped for ${symbol}; BUY cancellation was not sent.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
+    return createPauseBoundaryNotSentResult(error)
   }
   try {
     const publication = await eventPublisher.publish({
@@ -313,18 +381,38 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher
       data: dataResult.data,
     })
     if (publication?.ok !== true) {
-      return createPauseBoundaryNotSentResult(publication?.errors ?? new Error("Strategy safety pause event was not acknowledged before BUY cancellation"))
+      const error = createCancellationBoundaryError({
+        code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_EVENT_NOT_ACKNOWLEDGED,
+        operation: "publish-strategy-safety-pause-event",
+        order,
+        reason,
+        reasonSuffix: "BUY_CANCEL_SAFETY_PAUSE_EVENT_NOT_PUBLISHED",
+        eventName: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+        state,
+        cause: publication?.errors?.[0],
+        explanation: `REASON: The strategy safety-pause event was not acknowledged for ${symbol}; BUY cancellation was not sent.`,
+      })
+      reportCancellationBoundaryFailure({ logger, error })
+      return createPauseBoundaryNotSentResult(error)
     }
     state.strategySafetyPauseStatuses.set(symbol, Object.freeze({
       ...status,
       pauseEventPublished: true,
     }))
-  } catch (error) {
-    return {
-      ok: false,
-      cancellationOutcome: "NOT_SENT",
-      errors: [error],
-    }
+  } catch (cause) {
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_EVENT_PUBLICATION_FAILED,
+      operation: "publish-strategy-safety-pause-event",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_SAFETY_PAUSE_EVENT_NOT_PUBLISHED",
+      eventName: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+      state,
+      cause,
+      explanation: `REASON: The strategy safety-pause event publisher threw for ${symbol}; BUY cancellation was not sent.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
+    return createPauseBoundaryNotSentResult(error)
   }
   return undefined
 }
@@ -341,6 +429,8 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
     callback: onOperationalStateCancellationIntent,
     order,
     reason,
+    logger,
+    state,
   })
   if (intentFailure) {
     return intentFailure
@@ -350,6 +440,7 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
     eventPublisher: dependencies.eventPublisher,
     order,
     reason,
+    logger,
   })
   if (pauseGate) {
     const recordedOutcome = await persistCancellationOutcome({
@@ -357,6 +448,8 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
       order,
       reason,
       outcome: "NOT_SENT",
+      logger,
+      state,
     })
     return recordedOutcome ?? pauseGate
   }
@@ -375,6 +468,8 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
       callback: onOperationalStateCancellationOutcome,
       order,
       reason,
+      logger,
+      state,
     })
   }
   return persistCancellationClassification({
@@ -382,6 +477,8 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
     order,
     reason,
     cancelResult,
+    logger,
+    state,
   })
 }
 
