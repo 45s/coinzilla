@@ -82,7 +82,7 @@ export function toYoutubeManagerSafeDiagnostic(error, {
     && typeof error.message === "string") {
     return Object.freeze({
       code: error.code,
-      message: error.message,
+      message: redactDiagnosticText(error.message),
       reason: redactDiagnosticText(error.reason ?? error.cause?.message ?? error.message),
     })
   }
