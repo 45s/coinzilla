@@ -39,7 +39,8 @@ subscription: { unsubscribe() {} } }
       id: "event-456",
       name: "strategy.paused",
       source: "harvester",
-      data: { symbol: "ADAUSDT", reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE" },
+      data: { symbol: "ADAUSDT",
+reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE" },
     })
 
     const flushed = await journal.flushWrites()
