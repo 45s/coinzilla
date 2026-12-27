@@ -1,7 +1,9 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterJournalRecovery } from "./project-harvester-journal-recovery-with-deferrals.js"
+import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
+const strategyProjectionAdapters = createHarvesterJournalReplayAdapters()
 const provider = {
   providerInstanceId: "binanceTestnet",
   providerType: "binance",
@@ -75,7 +77,7 @@ const fill = (identity = provider) => record({
 })
 
 test("replays the original provider identity across order submission and execution fill", () => {
-  const result = projectHarvesterJournalRecovery({
+  const result = projectHarvesterJournalRecovery({ strategyProjectionAdapters,
     records: [submissionRequested(), submitted(), fill()],
   })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
