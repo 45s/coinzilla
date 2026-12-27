@@ -6,7 +6,7 @@ import { RecoveryLedger, recordRecoveryCycleCompleted } from "../strategies/coin
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { createFileOperationalStateStore } from "../operation-state/infrastructure/create-file-store.js"
 import { createConservativePortfolioWorkflow } from "../../test-support/conservative-portfolio-workflow.js"
-import { createHarvesterStrategyFactValidators } from "../../bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategyFactValidators } from "../bootstrap/create-harvester-strategy-fact-validators.js"
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
