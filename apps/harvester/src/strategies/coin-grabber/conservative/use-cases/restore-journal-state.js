@@ -95,3 +95,79 @@ export function createConservativeTrailingBuySymbols({
   }
   return trailingBuySymbols
 }
+
+
+function pauseDurableMarket({ symbol, durablePausedMarkets, pausedMarkets }) {
+  durablePausedMarkets.add(symbol)
+  pausedMarkets.add(symbol)
+}
+
+function pauseRecoveryManagedMarket({ symbol, state, pausedMarkets }) {
+  state.recoveryManagedPausedMarkets.add(symbol)
+  pausedMarkets.add(symbol)
+}
+
+function markPendingRecoveryCancellation({ order, state, durablePausedMarkets, pausedMarkets }) {
+  if (order.cancellationReason === "BUY_FILLED_RECALCULATE_RECOVERY_SELL" && order.side === "SELL") {
+    state.replacementIntents.add(order.symbol)
+    state.recoveryManagedCancellationClientOrderIds.add(order.clientOrderId)
+    pauseRecoveryManagedMarket({ symbol: order.symbol, state, pausedMarkets })
+    return
+  }
+  if (order.cancellationReason === "TRAILING_BUY_REPRICE" && order.side === "BUY") {
+    state.trailingBuyRepriceIntents.add(order.symbol)
+    state.recoveryManagedCancellationClientOrderIds.add(order.clientOrderId)
+    pauseRecoveryManagedMarket({ symbol: order.symbol, state, pausedMarkets })
+    return
+  }
+  pauseDurableMarket({ symbol: order.symbol, durablePausedMarkets, pausedMarkets })
+}
+
+function getReplacementSide({ order }) {
+  if (order.cancellationReason === "TRAILING_BUY_REPRICE") return "BUY"
+  if (order.cancellationReason === "BUY_FILLED_RECALCULATE_RECOVERY_SELL") return "SELL"
+  return undefined
+}
+
+function markConfirmedRecoveryCancellation({
+  order, state, latestSubmissionSequenceBySymbolSide, durablePausedMarkets, pausedMarkets,
+}) {
+  const replacementSide = getReplacementSide({ order })
+  if (!replacementSide) {
+    pauseDurableMarket({ symbol: order.symbol, durablePausedMarkets, pausedMarkets })
+    return
+  }
+  const latestReplacementSequence = latestSubmissionSequenceBySymbolSide.get(
+    `${order.symbol}:${replacementSide}`,
+  ) ?? -1
+  if (order.cancellationSequence <= latestReplacementSequence) return
+  if (replacementSide === "BUY") {
+    state.trailingBuyRepriceIntents.add(order.symbol)
+    state.recoveryManagedCancellationClientOrderIds.add(order.clientOrderId)
+  } else {
+    state.replacementIntents.add(order.symbol)
+  }
+  pauseRecoveryManagedMarket({ symbol: order.symbol, state, pausedMarkets })
+}
+
+export function restoreConservativeOrderCancellationState({
+  order, state, latestSubmissionSequenceBySymbolSide, durablePausedMarkets, pausedMarkets,
+}) {
+  if (order.cancellationState === "NONE") {
+    state.unrequestedTerminalOrderClientIds.add(order.clientOrderId)
+  }
+  if (order.cancellationState === "CANCELED" &&
+      compareDecimal({ left: order.cumulativeFillQuantity, right: "0" }) > 0) {
+    pauseDurableMarket({ symbol: order.symbol, durablePausedMarkets, pausedMarkets })
+  }
+  if (["REQUESTED", "UNKNOWN"].includes(order.cancellationState)) {
+    markPendingRecoveryCancellation({ order, state, durablePausedMarkets, pausedMarkets })
+    return
+  }
+  if (order.cancellationState === "CANCELED" &&
+      compareDecimal({ left: order.cumulativeFillQuantity, right: "0" }) === 0) {
+    markConfirmedRecoveryCancellation({
+      order, state, latestSubmissionSequenceBySymbolSide, durablePausedMarkets, pausedMarkets,
+    })
+  }
+}
