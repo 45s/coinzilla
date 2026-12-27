@@ -13,32 +13,17 @@ function createCancellationBoundaryContext({
     clientOrderId: order?.clientOrderId,
     brokerOrderId: order?.brokerOrderId,
   })
-  const context = {
+  return {
     component: "ConservativeOrderCancellationWorkflow",
     operation,
+    ...(eventName === undefined ? {} : { eventName }),
+    ...(symbol === undefined ? {} : { symbol }),
+    ...(order?.side === undefined ? {} : { side: order.side }),
+    ...(order?.clientOrderId === undefined ? {} : { clientOrderId: order.clientOrderId }),
+    ...(order?.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
+    ...(ownership?.strategyId === undefined ? {} : { strategyId: ownership.strategyId }),
+    ...(reason === undefined ? {} : { intentReason: reason }),
   }
-  if (eventName !== undefined) {
-    context.eventName = eventName
-  }
-  if (symbol !== undefined) {
-    context.symbol = symbol
-  }
-  if (order?.side !== undefined) {
-    context.side = order.side
-  }
-  if (order?.clientOrderId !== undefined) {
-    context.clientOrderId = order.clientOrderId
-  }
-  if (order?.brokerOrderId !== undefined) {
-    context.brokerOrderId = order.brokerOrderId
-  }
-  if (ownership?.strategyId !== undefined) {
-    context.strategyId = ownership.strategyId
-  }
-  if (reason !== undefined) {
-    context.intentReason = reason
-  }
-  return context
 }
 
 export function createCancellationBoundaryError({
