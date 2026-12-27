@@ -326,7 +326,7 @@ export function projectHarvesterJournalRecovery({
      data: createJournalRecoveryProjectionData({ state, strategyProjectionAdapters }) 
   })
   } catch (error) {
-    if (error?.name === "ConservativeRecoveryCycleProjectionError") {
+    if (error?.name === "StrategyRecoveryCycleProjectionError") {
       return toResult({
         error: new JournalProjectionError({
           code: JOURNAL_PROJECTION_ERROR_CODES.RECOVERY_CYCLE_INVALID,
