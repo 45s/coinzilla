@@ -323,6 +323,8 @@ function handleUpgrade({ request, socket, head, clients, exchangeAccounts, reque
   sendInitialExchangeAccountSnapshot({
     client,
     exchangeAccounts,
+    sendJson,
+    closeClient,
   })
   requestBotsSnapshot?.({ type: "bots.snapshot" })
   if (head.length > 0) {
