@@ -355,13 +355,20 @@ export async function validateOwnedBuyCancellationResponse({
       order,
       reasonPrefix,
       reasonSuffix: isNotSentCancellationResult(result) ? "NOT_SENT" : "UNCONFIRMED",
-      error: createUnconfirmedCancellationResponseError({ order, reasonPrefix, result }),
+      error: createUnconfirmedCancellationResponseError({
+        order,
+        reasonPrefix,
+        result,
+      }),
       pauseOnFailure,
       result,
     })
   }
   const cancellation = result.data
-  if (!matchesOwnedBuyCancellationIdentity({ cancellation, order })) {
+  if (!matchesOwnedBuyCancellationIdentity({
+    cancellation,
+    order,
+  })) {
     return markCancellationResponseFailure({
       context,
       order,
@@ -395,7 +402,10 @@ export async function validateOwnedBuyCancellationResponse({
       unknown: true,
     })
   }
-  return { ok: true, data: cancellation }
+  return {
+    ok: true,
+    data: cancellation,
+  }
 }
 
 function createRegistryReconciliationError({ order, reasonPrefix, operation, reasonSuffix, explanation, cause, state } = {}) {
@@ -423,7 +433,10 @@ function applyCancellationRegistryUpdate({ context, order, cancellation, reasonP
       order,
     })
     if (currentOrder?.status === "FILLED" && cancellation.status === "CANCELED") {
-      return { ok: true, data: { reconciledOrder: currentOrder } }
+      return {
+        ok: true,
+        data: { reconciledOrder: currentOrder },
+      }
     }
     const update = context.state.registry.applyUpdate({ order: cancellation })
     if (update.unknown) {
@@ -457,7 +470,10 @@ function applyCancellationRegistryUpdate({ context, order, cancellation, reasonP
         }),
       }
     }
-    return { ok: true, data: { reconciledOrder } }
+    return {
+      ok: true,
+      data: { reconciledOrder },
+    }
   } catch (cause) {
     return {
       ok: false,

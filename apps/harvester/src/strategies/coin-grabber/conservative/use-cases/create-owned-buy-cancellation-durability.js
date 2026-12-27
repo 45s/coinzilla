@@ -38,7 +38,10 @@ async function persistCancellationIntent({ callback, order, reason, logger, stat
       state,
       explanation: `REASON: Operational State cancellation-intent persistence is unavailable for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({
+      logger,
+      error,
+    })
     return createPauseBoundaryNotSentResult(error)
   }
   let intentResult

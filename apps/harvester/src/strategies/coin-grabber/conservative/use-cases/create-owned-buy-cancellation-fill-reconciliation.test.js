@@ -9,8 +9,14 @@ import {
 } from "@coinzilla/entities"
 import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-fill-reconciliation.js"
 
-const baseAsset = new Asset({ id: "ada", code: "ADA" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+const baseAsset = new Asset({
+  id: "ada",
+  code: "ADA",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
 const market = new Market({
   venue: "binance",
   symbol: "ADAUSDT",
@@ -25,9 +31,18 @@ function createFill({ clientOrderId = "buy-1", brokerOrderId = "broker-1", side 
     brokerOrderId,
     market,
     side,
-    price: new Money({ amount: "1", asset: quoteAsset }),
-    quantity: new Quantity({ amount: "0.1", asset: baseAsset }),
-    quoteQuantity: new Money({ amount: "0.1", asset: quoteAsset }),
+    price: new Money({
+      amount: "1",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "0.1",
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "0.1",
+      asset: quoteAsset,
+    }),
     executedAt: 1,
     commissions: [],
     commissionStatus: "COMPLETE",
@@ -41,7 +56,10 @@ test("matches BUY fill identity against the canonical owned order", () => {
     market,
     side: "BUY",
   }
-  assert.equal(matchesOwnedBuyExecutionIdentity({ fill: createFill(), order }), true)
+  assert.equal(matchesOwnedBuyExecutionIdentity({
+    fill: createFill(),
+    order,
+  }), true)
   assert.equal(matchesOwnedBuyExecutionIdentity({
     fill: createFill({ brokerOrderId: "different-broker-order" }),
     order,

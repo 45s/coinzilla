@@ -730,8 +730,14 @@ test("preserves failure-state callback exceptions after an unknown broker cancel
 })
 
 test("retains fill-history and safety-pause failures when both boundaries fail", async () => {
-  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED", executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const order = createCanonicalBuyOrder({
+    status: "PARTIALLY_FILLED",
+    executed: "0.1",
+  })
+  const cancellation = createCanonicalBuyOrder({
+    status: "CANCELED",
+    executed: "0.1",
+  })
   const historyCause = new Error("broker fill history unavailable")
   const pauseCause = new Error("safety-pause persistence unavailable")
   const result = await reconcileOwnedBuyCancellationFills({

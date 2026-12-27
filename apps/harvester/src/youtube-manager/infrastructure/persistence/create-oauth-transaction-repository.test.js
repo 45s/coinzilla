@@ -100,7 +100,10 @@ redirectUri: "http://localhost/callback" }),
 test("preserves credential decryption failures when consuming encrypted OAuth state", async () => {
   const database = await createYoutubeManagerTestDatabase({ filename: ":memory:" })
   try {
-    const original = createOAuthTransactionRepository({ database, cipher: createCipher("v1") })
+    const original = createOAuthTransactionRepository({
+      database,
+      cipher: createCipher("v1"),
+    })
     const created = await original.create({
       ownerId: "local-owner",
       redirectUri: "http://localhost:4300/api/v1/oauth/callback",

@@ -118,7 +118,10 @@ test("preserves authenticated-decryption failures as the native cause", () => {
   const failure = (() => {
     try {
       cipher.decrypt({
-        envelope: { ...envelope, tag: Buffer.alloc(16).toString("base64url") },
+        envelope: {
+          ...envelope,
+          tag: Buffer.alloc(16).toString("base64url"),
+        },
         associatedData: "owner-1:account-1",
       })
     } catch (error) {

@@ -681,24 +681,23 @@ nodeTest("wraps broker cancellation exceptions and retains unknown-outcome reaso
 
 nodeTest("does not report cancellation success when the final registry read loses the terminal order", async () => {
   const harness = createCancellationHarness({ active: true })
-  const registry = harness.state.registry
+  const { registry } = harness.state
   const originalGetOrder = registry.getOrder.bind(registry)
+  const originalApplyUpdate = registry.applyUpdate.bind(registry)
   let reads = 0
-  harness.state.registry = new Proxy(registry, {
-    get(target, property) {
-      if (property === "getOrder") {
-        return (input) => {
-          reads += 1
-          if (reads === 3) {
-            return undefined
-          }
-          return originalGetOrder(input)
-        }
-      }
-      const value = Reflect.get(target, property, target)
-      return typeof value === "function" ? value.bind(target) : value
-    },
+  const registryWithFinalReadFailure = Object.create(registry)
+  registryWithFinalReadFailure.getOrder = (input) => {
+    reads += 1
+    if (reads === 3) {
+      return undefined
+    }
+    return originalGetOrder(input)
+  }
+  registryWithFinalReadFailure.applyUpdate = (input) => ({
+    ...originalApplyUpdate(input),
+    registry: registryWithFinalReadFailure,
   })
+  harness.state.registry = registryWithFinalReadFailure
 
   const result = await harness.cancelOwnedBuyOrders({
     reason: "PROCESS_SHUTDOWN",

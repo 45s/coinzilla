@@ -54,17 +54,26 @@ function createDuplicateFillFailure({ order, reasonPrefix } = {}) {
 }
 
 function validateAndIndexOwnedBuyFill({ fill, order, reasonPrefix, fillsById }) {
-  if (!matchesOwnedBuyExecutionIdentity({ fill, order })) {
+  if (!matchesOwnedBuyExecutionIdentity({
+    fill,
+    order,
+  })) {
     return {
       ok: false,
-      error: createFillIdentityFailure({ order, reasonPrefix }),
+      error: createFillIdentityFailure({
+        order,
+        reasonPrefix,
+      }),
     }
   }
   const previous = fillsById.get(fill.id)
   if (previous && JSON.stringify(previous.value) !== JSON.stringify(fill.value)) {
     return {
       ok: false,
-      error: createDuplicateFillFailure({ order, reasonPrefix }),
+      error: createDuplicateFillFailure({
+        order,
+        reasonPrefix,
+      }),
     }
   }
   if (!previous) {
@@ -160,7 +169,11 @@ async function applyOwnedBuyExecutionFills({ context, order, fills, reasonPrefix
       }
       reconciled += 1
     } catch (cause) {
-      const error = createBuyFillAccountingFailure({ order, reasonPrefix, cause })
+      const error = createBuyFillAccountingFailure({
+        order,
+        reasonPrefix,
+        cause,
+      })
       return {
         ok: false,
         errors: [error],
@@ -303,7 +316,10 @@ export async function reconcileOwnedBuyCancellationFillsInternal({
   pauseOnFailure,
   createFailure,
 }) {
-  const fillsResult = await readOwnedBuyExecutionHistory({ context, order })
+  const fillsResult = await readOwnedBuyExecutionHistory({
+    context,
+    order,
+  })
   const validation = validateOwnedBuyExecutionHistory({
     order,
     fillsResult,

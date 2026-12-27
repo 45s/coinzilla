@@ -71,7 +71,10 @@ test("retains both broker and Operational State errors when cancellation outcome
 
   const result = await command({
     order: {
-      market: { symbol: "ADAUSDT", id: "ada-usdt" },
+      market: {
+        symbol: "ADAUSDT",
+        id: "ada-usdt",
+      },
       side: "BUY",
       clientOrderId: "shutdown-buy-2",
       brokerOrderId: "broker-buy-2",

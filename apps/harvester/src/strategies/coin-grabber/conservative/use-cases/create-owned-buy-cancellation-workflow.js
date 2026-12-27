@@ -96,6 +96,16 @@ async function reconcileSingleOwnedBuyCancellation({ context, order, cancellatio
   })
 }
 
+function getCancellationWorkflowFailureReasonSuffix(phase) {
+  if (phase === "PREPARE") {
+    return "BUY_CANCELLATION_PREPARATION_FAILED"
+  }
+  if (phase === "BROKER_CANCELLATION") {
+    return "BUY_CANCELLATION_OUTCOME_UNCONFIRMED"
+  }
+  return "BUY_CANCELLATION_RECONCILIATION_FAILED"
+}
+
 async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix }) {
   let phase = "PREPARE"
   try {
@@ -131,11 +141,7 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix 
       operation: "execute-owned-buy-cancellation-workflow",
       order,
       reason,
-      reasonSuffix: phase === "PREPARE"
-        ? "BUY_CANCELLATION_PREPARATION_FAILED"
-        : phase === "BROKER_CANCELLATION"
-          ? "BUY_CANCELLATION_OUTCOME_UNCONFIRMED"
-          : "BUY_CANCELLATION_RECONCILIATION_FAILED",
+      reasonSuffix: getCancellationWorkflowFailureReasonSuffix(phase),
       cause,
       state: context.state,
       explanation: `REASON: Owned BUY cancellation workflow failed during ${phase.toLowerCase()} for ${order.market.symbol}; shutdown must retain the order as unresolved until authoritative reconciliation succeeds.`,
@@ -205,7 +211,10 @@ function resolveCancelledOrderFromRegistry({ context, order, reason } = {}) {
       && reconciledOrder?.side === order.side
     const terminal = ["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder?.status)
     if (identityMatches && terminal) {
-      return { ok: true, data: reconciledOrder }
+      return {
+        ok: true,
+        data: reconciledOrder,
+      }
     }
     return {
       ok: false,

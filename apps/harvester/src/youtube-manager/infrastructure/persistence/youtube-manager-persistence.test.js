@@ -32,8 +32,14 @@ test("creates the YouTube schema in an independent database without trading-hist
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
     assert.deepEqual(migrations, [
-      { version: 1, name: "harvester-youtube-manager" },
-      { version: 2, name: "youtube-submission-error-explanations" },
+      {
+        version: 1,
+        name: "harvester-youtube-manager",
+      },
+      {
+        version: 2,
+        name: "youtube-submission-error-explanations",
+      },
     ])
     const submissionColumns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)
