@@ -3685,11 +3685,14 @@
         "src/journal/application/projection/open-order-snapshot-events.js",
         "src/journal/application/projection/order-lifecycle-events.js",
         "src/journal/application/projection/fill-events.js",
-        "src/journal/application/projection/recovery-cycle-events.js",
         "src/journal/application/projection/strategy-safety-events.js",
         "src/journal/application/journal-projection-error.js",
         "src/journal/application/index.js",
-        "src/journal/application/restore-order-state.js"
+        "src/journal/application/restore-order-state.js",
+        "src/strategies/coin-grabber/conservative/use-cases/project-journal-recovery-cycles.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/resolve-journal-strategy.js",
+        "src/shared/domain/durable-fact-decimal-validation.js",
+        "src/shared/domain/durable-fact-schema.js"
       ],
       "integrationRequired": true,
       "tests": [
