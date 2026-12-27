@@ -7,7 +7,7 @@ import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { projectHarvesterJournalRecovery } from "../journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
 import { restoreHarvesterJournalState } from "../journal/application/restore-state.js"
 import { auditRecoveredAccountState } from "./audit-recovered-account-state.js"
-import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { isLegacyPositionReducerOrder } from "../strategies/legacy-position-reducer/index.js"
 
