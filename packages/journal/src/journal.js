@@ -761,11 +761,11 @@ durable: true })
   }
 
   reportError({
-                message,
-                errors = [],
-                error,
-                ...context,
-              } = {}) {
+    message,
+    errors = [],
+    error,
+    ...context
+  } = {}) {
     try {
       this.logger.error?.({
         message,
