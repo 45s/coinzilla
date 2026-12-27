@@ -20,6 +20,7 @@ const projectHarvesterJournalRecovery = (options = {}) =>
   projectHarvesterJournalRecoveryWithoutPolicy({
     validateStrategySubmissionOwnership,
     isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
+    strategyProjectionAdapters: strategyReplayAdapters,
     ...options,
   })
 const restoreHarvesterJournalState = (options = {}) =>
