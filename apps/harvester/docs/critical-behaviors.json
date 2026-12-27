@@ -3335,7 +3335,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
         "src/infrastructure/process/harvester-shutdown-cleanup.js",
         "src/infrastructure/process/harvester-shutdown-events.js",
-        "src/infrastructure/process/process-resource-cleanup.js"
+        "src/infrastructure/process/process-resource-cleanup.js",
+        "src/bootstrap/start-harvester-local-api.js"
       ],
       "tests": [
         {
@@ -6508,7 +6509,8 @@
         "src/infrastructure/http/trading-history-api-failure-logging.js",
         "src/infrastructure/http/trading-history-api-ledger-routes.js",
         "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
-        "src/bootstrap/trading-history/start-trading-history-api.js"
+        "src/bootstrap/trading-history/start-trading-history-api.js",
+        "src/infrastructure/http/trading-history-api-server.js"
       ],
       "tests": [
         {
