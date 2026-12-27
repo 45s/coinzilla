@@ -536,7 +536,16 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
       logger,
       state,
     })
-    return recordedOutcome ?? pauseGate
+    if (recordedOutcome?.ok === false) {
+      return {
+        ...recordedOutcome,
+        errors: [
+          ...(pauseGate.errors ?? []),
+          ...(recordedOutcome.errors ?? []),
+        ],
+      }
+    }
+    return pauseGate
   }
   return executeBrokerCancellation({
     broker,
