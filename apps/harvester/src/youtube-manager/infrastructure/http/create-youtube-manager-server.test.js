@@ -94,7 +94,7 @@ test("fails readiness closed when the database readiness probe throws", async ()
         error: {
           code: "YOUTUBE_MANAGER_READINESS_CHECK_FAILED",
           message: "YouTube Manager readiness check failed.",
-          reason: "See the Harvester log entry for component=youtube-manager to inspect the underlying cause.",
+          reason: "The underlying operation failed. See the Harvester log entry for component=youtube-manager to inspect the cause.",
         },
       }, "Probe exceptions must retain a stable error identity without leaking raw exception details.")
     },
