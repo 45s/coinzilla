@@ -133,7 +133,7 @@ export const scenario = defineScenario({
       "src/use-cases/create-portfolio-workflow.js",
       "src/use-cases/record-execution-fill.js",
       "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
-      "src/infrastructure/operational-state/project-harvester.js",
+      "src/operation-state/infrastructure/project-harvester.js",
     ],
     relatedExistingTests: [
       {
