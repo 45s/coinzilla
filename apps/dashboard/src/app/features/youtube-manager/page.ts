@@ -181,8 +181,12 @@ export class YouTubeManagerComponent {
       this.accounts.set(data.accounts);
       this.drafts.set(data.drafts);
       this.submissions.set(data.submissions);
-      if (!this.selectedAccountId() || !data.accounts.some((account) => account.id === this.selectedAccountId() && account.status === 'connected')) {
-        this.selectedAccountId.set(data.accounts.find((account) => account.status === 'connected')?.id ?? '');
+      const selectedAccountId = this.selectedAccountId();
+      if (
+        selectedAccountId
+        && !data.accounts.some((account) => account.id === selectedAccountId && account.status === 'connected')
+      ) {
+        this.selectedAccountId.set('');
       }
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'YouTube Manager data could not be loaded.'));
