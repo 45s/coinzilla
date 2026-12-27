@@ -1,4 +1,4 @@
-import { MARKET, validateStrategySubmissionOwnership, strategyProjectors, MIN_PROFIT, compareDecimal, multiplyDecimal, subtractDecimal, StrategyId, projectHarvesterOperationalState } from "./shared.js"
+import { MARKET, validateStrategySubmissionOwnership, strategyProjectors, strategyReplayAdapters, MIN_PROFIT, compareDecimal, multiplyDecimal, subtractDecimal, StrategyId, projectHarvesterOperationalState } from "./shared.js"
 import { createScenarioOperationalStateStore, readOperationalStateRecords, createScenarioRunStore, createAppRuntime } from "./runtime.js"
 import { createAssertion, createTraceStep, persistProcessStart, executeBuyStage, executeSellStage } from "./execution.js"
 
@@ -239,6 +239,7 @@ export async function calculateCompletionProjection({ store, buyFill, sellFill }
     records: restartedRecords,
     validateStrategySubmissionOwnership,
     strategyProjectors,
+    strategyReplayAdapters,
   })
   if (projected?.ok !== true) {
     throw projected?.errors?.[0] ?? new Error("Fresh production projection rejected the ADA recovery facts")
