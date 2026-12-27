@@ -753,7 +753,8 @@ nodeTest("returns owner-specific fallback errors for rejected or non-durable sub
   const missingAcknowledgement = await persistSubmissionEvidence({
     publication: { ok: true },
     eventPublisher: {
-      flushWrites: async () => ({ ok: true, durable: false }),
+      flushWrites: async () => ({ ok: true,
+durable: false }),
     },
   })
   assert.equal(missingAcknowledgement.code, "HARVESTER_CONSERVATIVE_LIFECYCLE_EVIDENCE_NOT_DURABLE")
