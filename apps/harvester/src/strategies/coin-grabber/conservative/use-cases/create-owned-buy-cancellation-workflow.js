@@ -810,7 +810,8 @@ function resolveCancellationFailureDetails({
     `${reasonPrefix}_BUY_CANCELLATION_${reasonSuffix}`
   const explanation = error?.explanation ?? result?.explanation ??
     `REASON: BUY cancellation for ${order.market.symbol} was blocked because ${reasonCode}.`
-  return { reasonCode, explanation }
+  return { reasonCode,
+explanation }
 }
 
 async function markOwnedBuyCancellationFailure({

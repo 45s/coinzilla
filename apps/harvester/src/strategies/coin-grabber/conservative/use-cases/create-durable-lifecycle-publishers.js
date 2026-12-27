@@ -43,7 +43,8 @@ function createDurableIntentError({
     code,
     message: explanation,
     explanation,
-    context: createDurableIntentContext({ eventName, data }),
+    context: createDurableIntentContext({ eventName,
+data }),
     ...(reasonCode === undefined ? {} : { reasonCode }),
     ...(cause === undefined ? {} : { cause }),
   })
@@ -94,7 +95,9 @@ function observeDurableIntentPublication({
       // this synchronous safety boundary has already failed closed.
       void Promise.resolve(published).catch(() => undefined)
     }
-    return createAsyncPublicationResult({ eventName, data, reasonCode })
+    return createAsyncPublicationResult({ eventName,
+data,
+reasonCode })
   }
   if (published?.ok === false) {
     return createRejectedPublicationResult({
