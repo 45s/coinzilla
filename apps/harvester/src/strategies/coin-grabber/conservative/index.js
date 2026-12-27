@@ -41,3 +41,5 @@ export { validateConservativeConfiguration, selectConservativePairsForTradingMod
 export { completeConservativeFilledRecoverySell, markConservativeRecoverySellPending } from "./use-cases/complete-filled-recovery-sell.js"
 
 export { restoreConservativeOrderCancellationState } from "./use-cases/restore-journal-state.js"
+
+export { resolveConservativeJournalStrategyId } from "./use-cases/restore-journal-state.js"
