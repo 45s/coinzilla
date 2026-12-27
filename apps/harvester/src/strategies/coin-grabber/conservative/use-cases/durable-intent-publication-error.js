@@ -24,17 +24,23 @@ export class ConservativeDurableIntentPublicationError extends SystemCustomError
     explanation,
     cause,
   } = {}) {
-    ensure.oneOf({ value: code, values: ALLOWED_CODES, name: "code" })
-    ensure.nonEmptyString({ value: message, name: "message" })
-    ensure.plainObject({ value: context, name: "context" })
+    ensure.oneOf({ value: code,
+values: ALLOWED_CODES,
+name: "code" })
+    ensure.nonEmptyString({ value: message,
+name: "message" })
+    ensure.plainObject({ value: context,
+name: "context" })
     if (explanation !== undefined) {
-      ensure.nonEmptyString({ value: explanation, name: "explanation" })
+      ensure.nonEmptyString({ value: explanation,
+name: "explanation" })
       if (!explanation.startsWith("REASON: ")) {
         throw new TypeError("explanation must start with REASON:")
       }
     }
     if (reasonCode !== undefined) {
-      ensure.nonEmptyString({ value: reasonCode, name: "reasonCode" })
+      ensure.nonEmptyString({ value: reasonCode,
+name: "reasonCode" })
     }
 
     super(message, {
