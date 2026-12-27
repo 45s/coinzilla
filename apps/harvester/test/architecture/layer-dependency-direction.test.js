@@ -292,6 +292,26 @@ test("strategy-owned domain and use-case modules do not remain in generic roots"
 })
 
 
+test("strategy contexts do not import private Operational State infrastructure", async () => {
+  const strategyRoots = [
+    "strategies/coin-grabber/aggressive",
+    "strategies/coin-grabber/conservative",
+    "strategies/legacy-position-reducer",
+  ]
+  const strategyModules = (await Promise.all(strategyRoots.map((relativeRoot) =>
+    collectProductionModules({ directory: path.join(sourceRoot, relativeRoot) }),
+  ))).flat()
+  const violations = strategyModules
+    .filter(({ source }) => /from ["'][^"']*\\/operation-state\\/infrastructure\\//.test(source))
+    .map(({ file }) => file)
+    .sort()
+  assert.deepEqual(
+    violations,
+    [],
+    "Strategy-owned fact validation must use shared contracts or injected capabilities, never private Operational State infrastructure.",
+  )
+})
+
 test("Journal application owns generic replay contracts, not strategy-specific replay policy", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
   const journalApplication = modules.filter(({ file }) =>
