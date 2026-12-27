@@ -206,7 +206,11 @@ function validateStickySafetyBlockers({ stickySafetyBlockers }) {
   }
 }
 
-function validateProjectionData({ projection, marketMetadata, strategyReplayAdapters }) {
+function validateProjectionData({
+    projection,
+    marketMetadata,
+    strategyReplayAdapters,
+  }) {
   if (projection?.ok !== true || !projection.data) {
     throw new TypeError("restoreHarvesterJournalState requires a successful recovery projection")
   }
@@ -235,9 +239,11 @@ function validateProjectionData({ projection, marketMetadata, strategyReplayAdap
 function createPortfolioEvents({ data, strategyReplayAdapters }) {
   const strategyEvents = strategyReplayAdapters.createReplayEvents({ data })
   const portfolioEvents = [
-    ...data.fills.map((fill) => ({ type: "fill",
-sequence: fill.sequence,
-value: fill })),
+    ...data.fills.map((fill) => ({
+      type: "fill",
+      sequence: fill.sequence,
+      value: fill,
+    })),
     ...strategyEvents,
   ]
   if (portfolioEvents.some((event) => !Number.isSafeInteger(event.sequence) || event.sequence < 0)) {
@@ -296,10 +302,12 @@ function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters,
       })
       continue
     }
-    strategyReplayAdapters.replayStrategyEvent({ item,
-sequence,
-market,
-state })
+    strategyReplayAdapters.replayStrategyEvent({
+      item,
+      sequence,
+      market,
+      state,
+    })
   }
   return state
 }
@@ -339,9 +347,11 @@ function createRestoredJournalStateResult({
   durablePausedMarkets,
 }) {
   return Object.freeze({
-    ...strategyReplayAdapters.createRestoredState({ replayState,
-orderState,
-projectionData: data }),
+    ...strategyReplayAdapters.createRestoredState({
+      replayState,
+      orderState,
+      projectionData: data,
+    }),
     portfolio: replayState.portfolio,
     orderRegistry,
     journalFills: Object.freeze([...data.fills]),
