@@ -130,8 +130,9 @@ const facts = [
 test("projects immutable provider provenance into the offline order candidate", () => {
   const result = projectHarvesterOperationalState({
     strategyReplayAdapters,
-records: facts,
-    strategyProjectors: createHarvesterOperationalStateProjectors() })
+    records: facts,
+    strategyProjectors: createHarvesterOperationalStateProjectors(),
+  })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.deepEqual([
     result.data.orders[0].providerInstanceId,
