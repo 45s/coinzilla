@@ -323,8 +323,8 @@ function createPauseBoundaryNotSentResult(errors) {
     cancellationOutcome: "NOT_SENT",
     errors: failures,
     ...(error?.reasonCode === undefined ? {} : {
-    pauseReason: error.reasonCode,
-    reasonCode: error.reasonCode,
+      pauseReason: error.reasonCode,
+      reasonCode: error.reasonCode,
     }),
     ...(error?.explanation === undefined ? {} : { explanation: error.explanation }),
   }
@@ -363,8 +363,10 @@ function createSafetyPauseBoundaryFailure({
     cause,
     explanation,
   })
-  reportCancellationBoundaryFailure({ logger,
-  error })
+  reportCancellationBoundaryFailure({
+    logger,
+    error,
+  })
   return createPauseBoundaryNotSentResult(error)
 }
 
@@ -467,10 +469,12 @@ async function publishStrategySafetyPauseEvent({
       explanation: `REASON: The strategy safety-pause event publisher is unavailable for ${symbol}; BUY cancellation was not sent.`,
     })
   }
-  const dataResult = mapStrategySafetyPauseEvent({ state,
+  const dataResult = mapStrategySafetyPauseEvent({
+    state,
     order,
     reason,
-  logger })
+    logger,
+  })
   if (dataResult?.ok === false) {
     return dataResult
   }
@@ -607,9 +611,9 @@ async function cancelOrderWithOperationalStateTransition({
       return {
         ...recordedOutcome,
         errors: [
-        ...(pauseGate.errors ?? []),
-        ...(recordedOutcome.errors ?? []),
-        ],
+                                ...(pauseGate.errors ?? []),
+                                ...(recordedOutcome.errors ?? []),
+                                ],
       }
     }
     return pauseGate
