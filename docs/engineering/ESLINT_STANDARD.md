@@ -91,13 +91,14 @@ The canonical workspace thresholds are not changed by this policy. The strict va
 | `max-statements` | Warning, 50 | **Error, 30** |
 | `max-depth` | Error, 4 | **Error, 3** |
 | `max-nested-callbacks` | Error, 3 | **Error, 2** |
+| `max-lines` | Not configured | **Harvester changed production JavaScript: Error, 600 counted lines** |
 
-The strict runner inherits the root `eslint.config.js` using the ESLint API and overlays only these six rule values. It does not maintain a second flat configuration. All canonical plugins, parsers, language options, globals, ignores, file patterns, and unrelated rules remain active. Any warning or error from the effective configuration fails the changed-file gate.
+The strict runner inherits the root `eslint.config.js` using the ESLint API and overlays the six general strict thresholds plus one Harvester-only production module-size rule. It does not maintain a second flat configuration. The `max-lines` rule applies only to changed/new JavaScript under `apps/harvester/`, excluding `*.test.js` and `*.spec.js`; it skips blank/comment lines and does not affect other workspaces. All canonical plugins, parsers, language options, globals, ignores, file patterns, and unrelated rules remain active. Any warning or error from the effective configuration fails the changed-file gate.
 
 ### 7.2 Which files are subject to each policy
 
 - **Workspace policy:** every JavaScript file ESLint processes in the repository, including untouched legacy files. The existing `pnpm lint` command and its zero-warning behavior remain unchanged.
-- **Strict changed-file policy:** every added, modified, copied, or renamed `.js`, `.mjs`, or `.cjs` file in a pull request targeting `develop`. For a rename or copy, ESLint checks the destination path. A modified legacy file is not grandfathered.
+- **Strict changed-file policy:** every added, modified, copied, or renamed `.js`, `.mjs`, or `.cjs` file in a pull request targeting `develop`. For a rename or copy, ESLint checks the destination path. A modified legacy file is not grandfathered. Harvester production JavaScript additionally receives the 600-counted-line module-size ceiling; Harvester test files and unrelated workspaces do not.
 - **Deleted files:** excluded; ESLint must not be asked to lint a path that no longer exists.
 - **Untouched legacy files:** receive only the existing workspace policy until they are changed.
 

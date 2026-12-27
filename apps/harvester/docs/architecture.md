@@ -1309,3 +1309,43 @@ Required Conservative engine snapshots are enumerated from the configured Conser
 The market-data handler records per-route event/evaluation evidence and emits INFO only when a strategy/market status or reason changes; detailed evaluations remain DEBUG. LPR skipped evaluations are preserved in the combined strategy result and carry the engine market-event identity and stable skip reason. These are diagnostic projections only: they do not alter strategy decisions, authorization, order sizing/pricing, broker submission, accounting, recovery or safety gates.
 
 Startup order/trade history synchronization uses a provider/account/environment/symbol-scoped relational cursor with a durable reconciliation version. The production cursor adapter implements all five methods required by the synchronizer. An unreconciled cursor triggers the existing full-history reconciliation path; the version advances only after the order and trade pages complete. Migration 6 adds the version column with default zero. This closes the production adapter/validation mismatch that previously caused startup history synchronization to fail before market retrieval. Intermediate progress writes remain best-effort; final status and cursor durability are unchanged.
+
+## Lifecycle event DTO ownership
+
+The stable `application/events/lifecycle-event-dtos.js` module is a public compatibility facade only. Mapper implementations are grouped by event responsibility under `application/events/lifecycle-event-dtos/`: runtime lifecycle, strategy decision and recovery evidence, order lifecycle, execution evidence, recovery-cycle, account-audit, and market-evidence events. Shared validation, exact-decimal normalization, provider provenance and safe error mapping live in `validation-primitives.js`. Consumers continue importing the same named exports from the facade; event names, DTO shapes, validation, redaction and failure semantics are unchanged. Keep new mappers in the module that owns their event contract rather than expanding the facade or creating one mapper per file.
+
+## Startup readiness report module ownership
+
+The public `application/operator/create-harvester-readiness-report.js` remains the read-only report composition boundary. Its implementation is divided by responsibility: process/runtime checks, account preflight/open-order/safety/user-data checks, market stream checks, volatility checks, market readiness assembly, and report summary/facts. Shared readiness primitives contain immutable projection, timestamp, identity and check construction only. These modules consume existing snapshots and do not authorize trading, restore process state, perform broker I/O, or replace the existing user-data and market submission gates.
+
+## Journal recovery projection ownership
+
+The projection implementation lives in `application/journal-projection/`, where its event contracts, validation primitives and session/account/open-order/order/fill/recovery/safety handlers form a pure application service. `infrastructure/journal/project-harvester-journal-recovery.js` remains a compatibility facade for existing infrastructure callers. The application projection depends only on shared domain contracts and pure utilities; it performs no journal I/O. Event ordering, ownership validation, exact-decimal accounting, duplicate-fill handling and projection result semantics remain unchanged.
+
+## Conservative shutdown responsibility boundaries
+
+The Conservative shutdown participant remains the strategy-owned composition entry point. Its internal workflow is separated into stage execution/diagnostics, user-data draining, Journal durability flushing, recovery-sell reconciliation, recovery-sell coverage proof, and market-safety assessment. Shared shutdown limits are explicit. Dependencies flow toward these focused capabilities; the participant coordinates them without moving policy into shared strategy code or changing shutdown ordering, retry rules, cancellation behavior, durability barriers, or safety proofs.
+
+## Account snapshot manager responsibility boundaries
+
+The bootstrap account snapshot manager remains the lifecycle composition entry point. Balance snapshot acquisition/baselines, commission-asset baseline capture, account/open-order audit durability, open-order identity/classification, and open-order publication are separated into focused modules. The manager composes these capabilities while preserving the existing PREFLIGHT/RECOVERY/CLOSING audit barriers, exact account snapshot baselines, ownership classification, external-order observation and public manager contract.
+
+## Strategy decision execution responsibility boundaries
+
+The public `use-cases/execute-strategy-decision.js` remains the strategy-neutral application use-case entry point. Its implementation is separated into execution-context validation, durable submission outcome persistence, submission deferral, submission-intent preparation/registration, broker-outcome classification, and broker order placement. The use-case composes these responsibilities; strategy policy remains supplied through the execution context, and durable-intent-before-broker ordering, idempotency, ownership validation, failure classification and acknowledgement checks remain unchanged.
+
+### Shared Recovery SELL cancellation ownership
+
+The shared application coordinator owns cancellation ordering and lifecycle composition. Durable intent/broker cancellation lives in `src/shared/application/recovery-sell-cancellation-command.js`, while acknowledged cancellation application and terminal lifecycle completion live in `src/shared/application/recovery-sell-cancellation-application.js`. Canonical broker/client/market identity checks, UNKNOWN-order canonical lookup, and strategy-ownership eligibility are isolated in `src/shared/application/recovery-sell-canonical-order.js` and `src/shared/application/recovery-sell-stale-order-reconciliation.js`; strategy-specific authorization and terminal completion remain injected by the owning strategy. The extracted module does not own strategy policy or financial accounting.
+
+### Operational State projection responsibilities
+
+`project-harvester.js` is the public projection coordinator. Fact validation/state transitions live in `project-harvester-facts.js`; deterministic synthetic Journal record generation from projected sessions lives in `project-harvester-session-records.js`. Neither module restores trading state or bypasses exchange reconciliation.
+
+### Harvester process shutdown responsibilities
+
+`harvester-process-shutdown.js` coordinates runtime stop and the overall shutdown attempt. `harvester-shutdown-events.js` owns the final stopped-event prerequisite/publication contract; `harvester-shutdown-cleanup.js` owns post-stop delivery, observability and process-lock cleanup. All three preserve the existing ordered, fail-closed shutdown lifecycle.
+
+### Legacy Position Reducer order submission responsibilities
+
+`create-order-submitter.js` composes the LPR submission port. Durable submission intent, pending SELL reservation, unresolved outcomes and failure callbacks are owned by `submission-reservation.js`; action validation, broker execution, price-bound resolution and execution diagnostics are owned by `submission-execution.js`. Both remain strategy-local and do not move policy or accounting into shared application code.

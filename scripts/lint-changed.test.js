@@ -151,9 +151,18 @@ test("strict policy inherits the canonical workspace rules and overrides only ap
   const strict = createStrictESLint({
     cwd: repositoryRoot,
   });
-  const [workspaceConfig, strictConfig] = await Promise.all([
+  const [
+    workspaceConfig,
+    strictConfig,
+    harvesterStrictConfig,
+    unrelatedStrictConfig,
+    harvesterTestStrictConfig,
+  ] = await Promise.all([
     workspace.calculateConfigForFile("scripts/eslint-policy.test.js"),
     strict.calculateConfigForFile("scripts/eslint-policy.test.js"),
+    strict.calculateConfigForFile("apps/harvester/src/strict-policy-fixture.js"),
+    strict.calculateConfigForFile("packages/utils/src/strict-policy-fixture.js"),
+    strict.calculateConfigForFile("apps/harvester/src/strict-policy-fixture.test.js"),
   ]);
 
   assert.deepEqual(workspaceConfig.rules.complexity, [2, { max: 20 }], "The existing workspace complexity threshold must remain 20.");
@@ -170,6 +179,17 @@ test("strict policy inherits the canonical workspace rules and overrides only ap
   assert.deepEqual(strictConfig.rules["max-statements"], [2, 30], "Changed files must use the strict 30-statement limit.");
   assert.deepEqual(strictConfig.rules["max-depth"], [2, 3], "Changed files must use the strict three-level nesting limit.");
   assert.deepEqual(strictConfig.rules["max-nested-callbacks"], [2, 2], "Changed files must use the strict two-level callback limit.");
+  assert.deepEqual(harvesterStrictConfig.rules["max-lines"], [
+    2,
+    {
+      max: 600,
+      skipBlankLines: true,
+      skipComments: true,
+    },
+  ], "Changed Harvester production JavaScript must have a 600-line responsibility-size ceiling.");
+  assert.deepEqual(unrelatedStrictConfig.rules["max-lines"], workspaceConfig.rules["max-lines"], "The Harvester file-size policy must not affect other workspaces.");
+  assert.deepEqual(harvesterTestStrictConfig.rules["max-lines"], workspaceConfig.rules["max-lines"], "The production file-size policy must not constrain test-suite files.");
+
   assert.deepEqual(strictConfig.rules.eqeqeq, workspaceConfig.rules.eqeqeq, "Unrelated canonical rules must be inherited unchanged.");
   assert.deepEqual(strictConfig.languageOptions.globals, workspaceConfig.languageOptions.globals, "Canonical runtime globals must be inherited unchanged.");
 });
@@ -557,4 +577,40 @@ test("the existing workspace lint command and workflow remain independent", asyn
   const workflow = await readFile(join(repositoryRoot, ".github/workflows/quality-gate.yml"), "utf8");
   assert.equal(packageJson.scripts.lint, "eslint . --max-warnings 0", "The canonical full-workspace lint script must remain byte-for-byte unchanged.");
   assert.match(workflow, /name: Enforce zero-warning full-workspace ESLint\s+run: pnpm lint/, "The existing full-workspace CI step must remain present.");
+});
+
+test("strict lint rejects Harvester production modules above 600 counted lines", async () => {
+  const source = [...Array(601).keys()]
+    .map((index) => `export const value${index} = ${index};`)
+    .join("\n");
+  const messages = await lintStrict({
+    source,
+    fileName: "apps/harvester/src/oversized-production-fixture.js",
+  });
+  assert.ok(hasRule({
+    messages,
+    ruleId: "max-lines",
+  }), "A Harvester production module above 600 counted lines must fail.");
+});
+
+test("Harvester production file-size policy does not leak into other workspaces or tests", async () => {
+  const source = [...Array(601).keys()]
+    .map((index) => `export const value${index} = ${index};`)
+    .join("\n");
+  const unrelatedMessages = await lintStrict({
+    source,
+    fileName: "packages/utils/src/oversized-fixture.js",
+  });
+  const testMessages = await lintStrict({
+    source,
+    fileName: "apps/harvester/src/oversized-fixture.test.js",
+  });
+  assert.equal(hasRule({
+    messages: unrelatedMessages,
+    ruleId: "max-lines",
+  }), false);
+  assert.equal(hasRule({
+    messages: testMessages,
+    ruleId: "max-lines",
+  }), false);
 });

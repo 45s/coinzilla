@@ -82,7 +82,24 @@
     "src/ledger/infrastructure/",
     "src/application/providers/",
     "src/bootstrap/config/resolve-harvester-options.js",
-    "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js"
+    "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
+    "src/application/events/lifecycle-event-dtos/",
+    "src/application/operator/create-account-readiness-checks.js",
+    "src/application/operator/create-process-readiness-checks.js",
+    "src/application/operator/create-market-stream-checks.js",
+    "src/application/operator/create-market-volatility-checks.js",
+    "src/application/operator/create-market-readiness-report.js",
+    "src/application/operator/create-readiness-report-summary.js",
+    "src/application/operator/create-runtime-readiness-checks.js",
+    "src/application/operator/readiness-report-primitives.js",
+    "src/application/journal-projection/",
+    "src/infrastructure/process/",
+    "src/bootstrap/subscriptions/",
+    "src/infrastructure/http/trading-history-api.js",
+    "src/infrastructure/http/trading-history-api-http.js",
+    "src/infrastructure/http/trading-history-api-failure-logging.js",
+    "src/infrastructure/http/trading-history-api-ledger-routes.js",
+    "src/infrastructure/http/trading-history-api-auxiliary-routes.js"
   ],
   "behaviors": [
     {
@@ -121,7 +138,15 @@
         "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.js",
         "src/use-cases/errors/strategy-decision-execution-error.js",
         "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
-        "src/use-cases/order-event-workflow.js"
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execute-strategy-decision/execution-context.js",
+        "src/use-cases/execute-strategy-decision/submission-outcome.js",
+        "src/use-cases/execute-strategy-decision/submission-deferral.js",
+        "src/use-cases/execute-strategy-decision/submission-intent.js",
+        "src/use-cases/execute-strategy-decision/broker-submission-outcomes.js",
+        "src/use-cases/execute-strategy-decision/broker-order-placement.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -656,10 +681,14 @@
         "src/use-cases/fetch-account-trade-history.js",
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
+        "src/shared/application/recovery-sell-canonical-order.js",
+        "src/shared/application/recovery-sell-stale-order-reconciliation.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-acknowledged-fill-reconciliation-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-execution-fill-accounting.js",
-        "src/shared/domain/orders/recovery-sell-cancellation-error.js"
+        "src/shared/domain/orders/recovery-sell-cancellation-error.js",
+        "src/shared/application/recovery-sell-cancellation-command.js",
+        "src/shared/application/recovery-sell-cancellation-application.js"
       ],
       "runtimeStatus": "active",
       "tests": [
@@ -817,11 +846,15 @@
         "src/domain/portfolio/portfolio.js",
         "src/domain/portfolio/position-accounting.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
+        "src/shared/application/recovery-sell-canonical-order.js",
+        "src/shared/application/recovery-sell-stale-order-reconciliation.js",
         "src/shared/domain/initial-buy-price.js",
         "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.js",
         "src/strategies/coin-grabber/conservative/domain/recovery-ledger.js",
         "src/strategies/coin-grabber/conservative/domain/sell-fee-rate.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
+        "src/shared/application/recovery-sell-cancellation-command.js",
+        "src/shared/application/recovery-sell-cancellation-application.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -902,6 +935,8 @@
         "src/domain/portfolio/position.js",
         "src/shared/domain/strategy-ids.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
+        "src/shared/application/recovery-sell-canonical-order.js",
+        "src/shared/application/recovery-sell-stale-order-reconciliation.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-portfolio-capabilities.js",
@@ -909,7 +944,9 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-trading-accounting-workflow.js",
         "src/use-cases/create-portfolio-workflow.js",
         "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js",
-        "src/use-cases/strategy-account-balance-context.js"
+        "src/use-cases/strategy-account-balance-context.js",
+        "src/shared/application/recovery-sell-cancellation-command.js",
+        "src/shared/application/recovery-sell-cancellation-application.js"
       ],
       "tests": [
         {
@@ -1066,6 +1103,8 @@
         "src/shared/application/create-submission-gate.js",
         "src/strategies/coin-grabber/conservative/domain/state-predicates.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
+        "src/shared/application/recovery-sell-canonical-order.js",
+        "src/shared/application/recovery-sell-stale-order-reconciliation.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-replacement-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-market-event-operations.js",
@@ -1080,7 +1119,13 @@
         "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
         "src/use-cases/create-market-price-transition-handler.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-order-status-workflow.js",
-        "src/strategies/coin-grabber/conservative/domain/strategy-error.js"
+        "src/strategies/coin-grabber/conservative/domain/strategy-error.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
+        "src/shared/application/recovery-sell-cancellation-command.js",
+        "src/shared/application/recovery-sell-cancellation-application.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1626,13 +1671,17 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.js",
         "src/shared/bootstrap/create-harvester-trading-engine.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
+        "src/shared/application/recovery-sell-canonical-order.js",
+        "src/shared/application/recovery-sell-stale-order-reconciliation.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-state.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-cancellation-event-handlers.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
-        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js"
+        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js",
+        "src/shared/application/recovery-sell-cancellation-command.js",
+        "src/shared/application/recovery-sell-cancellation-application.js"
       ],
       "tests": [
         {
@@ -1735,7 +1784,13 @@
         "src/bootstrap/providers/resolve-execution-symbols-by-provider.js",
         "src/bootstrap/providers/resolve-market-data-symbols-by-provider.js",
         "src/bootstrap/providers/resolve-binance-provider-identity.js",
-        "src/bootstrap/providers/resolve-provider-instances.js"
+        "src/bootstrap/providers/resolve-provider-instances.js",
+        "src/bootstrap/account/audit-persistence.js",
+        "src/bootstrap/account/snapshot.js",
+        "src/bootstrap/account/commission-baseline.js",
+        "src/bootstrap/account/open-order-classification.js",
+        "src/bootstrap/account/open-order-audit.js",
+        "src/bootstrap/account/account-assets.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1902,7 +1957,24 @@
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
-        "src/infrastructure/operational-state/operational-state-integrity-error.js"
+        "src/infrastructure/operational-state/operational-state-integrity-error.js",
+        "src/application/events/lifecycle-event-dtos/validation-primitives.js",
+        "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
+        "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
+        "src/application/events/lifecycle-event-dtos/strategy-decision-primitives.js",
+        "src/application/events/lifecycle-event-dtos/strategy-recovery-evidence.js",
+        "src/application/events/lifecycle-event-dtos/order-lifecycle-events.js",
+        "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
+        "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
+        "src/application/events/lifecycle-event-dtos/account-audit-events.js",
+        "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js",
+        "src/infrastructure/operational-state/project-harvester-facts.js",
+        "src/infrastructure/operational-state/project-harvester-session-records.js",
+        "src/infrastructure/operational-state/file-store-append.js",
+        "src/infrastructure/operational-state/file-store-context.js",
+        "src/infrastructure/operational-state/file-store-initialization.js",
+        "src/infrastructure/operational-state/file-store-shared.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2286,7 +2358,13 @@
         "src/bootstrap/start-harvester.js",
         "src/bootstrap/shutdown/create-shutdown-coordinator.js",
         "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
-        "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js"
+        "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js",
+        "src/bootstrap/account/audit-persistence.js",
+        "src/bootstrap/account/snapshot.js",
+        "src/bootstrap/account/commission-baseline.js",
+        "src/bootstrap/account/open-order-classification.js",
+        "src/bootstrap/account/open-order-audit.js",
+        "src/bootstrap/account/account-assets.js"
       ],
       "tests": [
         {
@@ -2590,7 +2668,10 @@
         "src/use-cases/resolve-offline-user-data-account-blockers.js",
         "src/use-cases/resolve-user-data-account-blockers.helpers.js",
         "src/use-cases/resolve-user-data-account-blockers.js",
-        "src/use-cases/errors/account-blocker-resolution-error.js"
+        "src/use-cases/errors/account-blocker-resolution-error.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js",
+        "src/infrastructure/operational-state/project-harvester-facts.js",
+        "src/infrastructure/operational-state/project-harvester-session-records.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2913,7 +2994,23 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
         "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
-        "src/use-cases/create-market-price-transition-handler.js"
+        "src/use-cases/create-market-price-transition-handler.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/user-data-drain.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/journal-flush.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+        "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+        "src/infrastructure/process/shutdown-step-execution.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
+        "src/infrastructure/process/harvester-shutdown-cleanup.js",
+        "src/infrastructure/process/harvester-shutdown-events.js"
       ],
       "tests": [
         {
@@ -3347,7 +3444,10 @@
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
         "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
-        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js"
+        "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
+        "src/infrastructure/operational-state/map-operational-state-fact.js",
+        "src/infrastructure/operational-state/project-harvester-facts.js",
+        "src/infrastructure/operational-state/project-harvester-session-records.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -3569,7 +3669,18 @@
         "src/infrastructure/journal/project-harvester-journal-recovery.js",
         "src/shared/application/restore-harvester-journal-state.js",
         "src/use-cases/audit-recovered-account-state.js",
-        "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.js"
+        "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.js",
+        "src/application/journal-projection/projection/projection-primitives.js",
+        "src/application/journal-projection/projection/event-contracts.js",
+        "src/application/journal-projection/projection/session-lifecycle.js",
+        "src/application/journal-projection/projection/account-snapshot-events.js",
+        "src/application/journal-projection/projection/open-order-snapshot-events.js",
+        "src/application/journal-projection/projection/order-lifecycle-events.js",
+        "src/application/journal-projection/projection/fill-events.js",
+        "src/application/journal-projection/projection/recovery-cycle-events.js",
+        "src/application/journal-projection/projection/strategy-safety-events.js",
+        "src/application/journal-projection/project-harvester-journal-recovery.js",
+        "src/application/journal-projection/journal-projection-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -4011,7 +4122,13 @@
         "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
         "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
         "src/use-cases/execute-strategy-decision.js",
-        "src/use-cases/order-event-workflow.js"
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execute-strategy-decision/execution-context.js",
+        "src/use-cases/execute-strategy-decision/submission-outcome.js",
+        "src/use-cases/execute-strategy-decision/submission-deferral.js",
+        "src/use-cases/execute-strategy-decision/submission-intent.js",
+        "src/use-cases/execute-strategy-decision/broker-submission-outcomes.js",
+        "src/use-cases/execute-strategy-decision/broker-order-placement.js"
       ],
       "tests": [
         {
@@ -4906,7 +5023,9 @@
         "src/use-cases/record-order-submission-intent.js",
         "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
-        "src/use-cases/order-event-workflow.js"
+        "src/use-cases/order-event-workflow.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -5528,6 +5647,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
+        "src/shared/application/recovery-sell-canonical-order.js",
+        "src/shared/application/recovery-sell-stale-order-reconciliation.js",
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-event-workflow.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
@@ -5541,7 +5662,14 @@
         "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js",
         "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js",
         "src/strategies/legacy-position-reducer/use-cases/unknown-sell-reconciliation-policy.js",
-        "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.js"
+        "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-input.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-cycle.js",
+        "src/strategies/legacy-position-reducer/domain/buy-decision-planning.js",
+        "src/shared/application/recovery-sell-cancellation-command.js",
+        "src/shared/application/recovery-sell-cancellation-application.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -5993,7 +6121,12 @@
         "src/use-cases/synchronize-account-history/index.js",
         "src/use-cases/synchronize-account-history/wait-before-request.js",
         "src/use-cases/trading-history/queries.js",
-        "src/use-cases/trading-history/query-error.js"
+        "src/use-cases/trading-history/query-error.js",
+        "src/infrastructure/http/trading-history-api.js",
+        "src/infrastructure/http/trading-history-api-http.js",
+        "src/infrastructure/http/trading-history-api-failure-logging.js",
+        "src/infrastructure/http/trading-history-api-ledger-routes.js",
+        "src/infrastructure/http/trading-history-api-auxiliary-routes.js"
       ],
       "tests": [
         {
@@ -6267,13 +6400,28 @@
         "src/shared/application/create-owned-buy-shutdown-workflow.js",
         "src/shared/application/create-owned-order-shutdown-workflow.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
+        "src/shared/application/recovery-sell-canonical-order.js",
+        "src/shared/application/recovery-sell-stale-order-reconciliation.js",
         "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
         "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
         "src/use-cases/create-market-price-transition-handler.js",
-        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js"
+        "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/user-data-drain.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/journal-flush.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+        "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
+        "src/shared/application/recovery-sell-cancellation-command.js",
+        "src/shared/application/recovery-sell-cancellation-application.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6484,7 +6632,9 @@
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
         "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
         "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
-        "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js"
+        "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -6629,7 +6779,38 @@
         "src/application/events/lifecycle-event-dtos.js",
         "src/use-cases/publish-strategy-decision.js",
         "src/use-cases/create-candle-history-service.js",
-        "src/use-cases/operator-control/read-operator-state.js"
+        "src/use-cases/operator-control/read-operator-state.js",
+        "src/application/events/lifecycle-event-dtos/validation-primitives.js",
+        "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
+        "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
+        "src/application/events/lifecycle-event-dtos/strategy-decision-primitives.js",
+        "src/application/events/lifecycle-event-dtos/strategy-recovery-evidence.js",
+        "src/application/events/lifecycle-event-dtos/order-lifecycle-events.js",
+        "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
+        "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
+        "src/application/events/lifecycle-event-dtos/account-audit-events.js",
+        "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
+        "src/application/operator/create-account-readiness-checks.js",
+        "src/application/operator/create-process-readiness-checks.js",
+        "src/application/operator/create-market-stream-checks.js",
+        "src/application/operator/create-market-volatility-checks.js",
+        "src/application/operator/create-market-readiness-report.js",
+        "src/application/operator/create-readiness-report-summary.js",
+        "src/application/operator/create-runtime-readiness-checks.js",
+        "src/application/operator/readiness-report-primitives.js",
+        "src/bootstrap/subscriptions/market-data-health.js",
+        "src/bootstrap/subscriptions/market-price-intake.js",
+        "src/bootstrap/subscriptions/market-data-subscriptions.js",
+        "src/bootstrap/subscriptions/market-price-initial-seeding.js",
+        "src/bootstrap/subscriptions/market-data-routing.js",
+        "src/bootstrap/subscriptions/market-data-source-identity.js",
+        "src/bootstrap/subscriptions/strategy-evaluation.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+        "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
+        "src/bootstrap/subscriptions/market-data-logging.js",
+        "src/bootstrap/subscriptions/market-data-routing-error.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -6968,7 +7149,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: strategy.js 95.05/89.61/100; inventory-basis.js 90.76/71.11/96.97; sell-plan.js 100/100/100; resolve-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline. The nine modules added to the critical behavior inventory by PR #2208 use measured provenance: seven modules present in develop were baselined from exact develop source SHA be421c1df40e08cf435724968a5198aa0e060c08 in Test Coverage workflow run 50535174132 (Harvester job 155930318932): create-harvester-readiness-report.js 96.82/92.17/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 91.12/77.36/90; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 92.05/72/100; relational-migrations.js 95.28/84.38/100; create-startup-exchange-history-synchronizer.js 100/87.88/100. The start-harvester/readiness.js module exists in develop but was not emitted in that develop coverage report, so it is explicitly initialized as a newly enforced critical module with an 80/80/80 floor. create-strategy-health-report.js is new in PR #2208 and uses the same 80/80/80 initial floor. Exact-head coverage refreshes latestObserved; these floors are not lowered to accommodate implementation coverage. Latest implementation measurements were captured on PR head ab4527940adca2623e17399ff77a16c05c697280 in Test Coverage workflow run 50574762791 (Harvester job 156054661685): create-harvester-readiness-report.js 97.53/93.07/100; create-strategy-health-report.js 95.52/87.02/97.22; create-startup-exchange-history-synchronizer.js 100/90.91/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 90.96/79.91/92.86; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 93.18/77.78/100; relational-migrations.js 95.40/84.85/100. start-harvester/readiness.js was not emitted as a coverage row and retains its explicit 80/80/80 initial floor; it is not represented as having a measured latestObserved value. The three additional ledger-history modules introduced into the critical inventory by PR #2207 (ledger-history-cursor-repository.js, ledger-store-coordinator.js, and account-history-synchronization-error.js) are initialized as new critical modules with the required 80/80/80 floors; exact-head coverage will populate latestObserved without lowering those floors. The six additional persistence modules enrolled by PR #2207 (execution and order-history ports, execution repository, compact position repository, Ledger persistence preparation and live-execution subscription) also start with explicit 80/80/80 floors; exact-head coverage must satisfy those floors rather than weakening them. The 19 additional production modules identified by release PR #2273 were measured on exact develop source SHA ed88143345fad52fbd65158af1730306ed939142 in Test Coverage workflow run 51901942820 (Harvester job 160467208874). Their per-module measured baselines, latest observations and five-point policy floors are recorded individually in moduleCoverage; no floor is below the measured-baseline policy. The new TRADING_SESSION_PROVENANCE behavior is enrolled with its two focused use-case tests."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: strategy.js 95.05/89.61/100; inventory-basis.js 90.76/71.11/96.97; sell-plan.js 100/100/100; resolve-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline. The nine modules added to the critical behavior inventory by PR #2208 use measured provenance: seven modules present in develop were baselined from exact develop source SHA be421c1df40e08cf435724968a5198aa0e060c08 in Test Coverage workflow run 50535174132 (Harvester job 155930318932): create-harvester-readiness-report.js 96.82/92.17/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 91.12/77.36/90; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 92.05/72/100; relational-migrations.js 95.28/84.38/100; create-startup-exchange-history-synchronizer.js 100/87.88/100. The start-harvester/readiness.js module exists in develop but was not emitted in that develop coverage report, so it is explicitly initialized as a newly enforced critical module with an 80/80/80 floor. create-strategy-health-report.js is new in PR #2208 and uses the same 80/80/80 initial floor. Exact-head coverage refreshes latestObserved; these floors are not lowered to accommodate implementation coverage. Latest implementation measurements were captured on PR head ab4527940adca2623e17399ff77a16c05c697280 in Test Coverage workflow run 50574762791 (Harvester job 156054661685): create-harvester-readiness-report.js 97.53/93.07/100; create-strategy-health-report.js 95.52/87.02/97.22; create-startup-exchange-history-synchronizer.js 100/90.91/100; startup-readiness-audit.js 100/100/100; subscribe-to-market-data.js 90.96/79.91/92.86; subscribe-to-user-data.js 95.82/89.90/100; history-sync-cursor-repository.js 93.18/77.78/100; relational-migrations.js 95.40/84.85/100. start-harvester/readiness.js was not emitted as a coverage row and retains its explicit 80/80/80 initial floor; it is not represented as having a measured latestObserved value. The three additional ledger-history modules introduced into the critical inventory by PR #2207 (ledger-history-cursor-repository.js, ledger-store-coordinator.js, and account-history-synchronization-error.js) are initialized as new critical modules with the required 80/80/80 floors; exact-head coverage will populate latestObserved without lowering those floors. The six additional persistence modules enrolled by PR #2207 (execution and order-history ports, execution repository, compact position repository, Ledger persistence preparation and live-execution subscription) also start with explicit 80/80/80 floors; exact-head coverage must satisfy those floors rather than weakening them. The 19 additional production modules identified by release PR #2273 were measured on exact develop source SHA ed88143345fad52fbd65158af1730306ed939142 in Test Coverage workflow run 51901942820 (Harvester job 160467208874). Their per-module measured baselines, latest observations and five-point policy floors are recorded individually in moduleCoverage; no floor is below the measured-baseline policy. The new TRADING_SESSION_PROVENANCE behavior is enrolled with its two focused use-case tests. The Recovery SELL canonical identity/UNKNOWN-order reconciliation module was extracted in PR #2276 and is enrolled as a new critical module with an 80/80/80 minimum; exact-head coverage must meet this floor and populate latestObserved. The canonical-order and stale-cancellation reconciliation modules are separately enrolled with 80/80/80 floors; exact-head coverage must satisfy both without lowering existing floors. The Recovery SELL cancellation command and terminal-application modules are separately enrolled with 80/80/80 floors and must meet them on exact-head coverage. Operational-state fact projection and synthetic session-record generation were separated in PR #2276; both modules have explicit 80/80/80 critical coverage floors. Post-stop delivery/observability/process-lock cleanup and stopped-event publication were isolated in PR #2276 with separate 80/80/80 critical coverage floors. Legacy Position Reducer submission reservation/durable-intent callbacks and submission execution/diagnostics were separated in PR #2276 with 80/80/80 critical coverage floors."
   },
   "moduleCoverage": [
     {
@@ -11595,6 +11776,825 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/validation-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-decision-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-recovery-evidence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/order-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/account-audit-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-account-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-process-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-market-stream-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-market-volatility-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-market-readiness-report.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-readiness-report-summary.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-runtime-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/readiness-report-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/projection-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/event-contracts.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/session-lifecycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/account-snapshot-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/open-order-snapshot-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/order-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/fill-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/recovery-cycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/projection/strategy-safety-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/user-data-drain.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/journal-flush.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/audit-persistence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/snapshot.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/commission-baseline.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/open-order-classification.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/open-order-audit.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/execution-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-outcome.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-deferral.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-intent.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/broker-submission-outcomes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/broker-order-placement.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/project-harvester-journal-recovery.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/account-assets.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/map-operational-state-fact.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-health.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-price-intake.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-subscriptions.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-price-initial-seeding.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-routing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/process/shutdown-step-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-input.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-cycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-planning.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-http.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-failure-logging.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-ledger-routes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-source-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/strategy-evaluation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-logging.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/application/recovery-sell-canonical-order.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/application/recovery-sell-stale-order-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/application/recovery-sell-cancellation-command.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/application/recovery-sell-cancellation-application.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/project-harvester-facts.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/project-harvester-session-records.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/process/harvester-shutdown-cleanup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/process/harvester-shutdown-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/journal-projection/journal-projection-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-routing-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/file-store-append.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/file-store-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/file-store-initialization.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/file-store-shared.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     }
   ],

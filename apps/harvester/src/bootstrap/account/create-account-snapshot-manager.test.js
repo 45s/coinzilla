@@ -1,7 +1,13 @@
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
-import { Asset, Balance, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import { Asset,
+  Balance,
+  CanonicalOrder,
+  Fill,
+  Market,
+  Money,
+  Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { createAccountSnapshotManager } from "./create-account-snapshot-manager.js"
 import { calculateVerifiedLegacySpotAllocation } from "../../strategies/legacy-position-reducer/domain/legacy-spot-allocation.js"
@@ -73,11 +79,14 @@ const createFixture = ({
   additionalTrackedBaseQuantityProvider,
   additionalTrackedQuoteCashFlow = [],
   additionalTrackedQuoteCashFlowProvider,
+  useDefaultTrackedAllocationProviders = false,
   operationalStateStore,
   logger = {},
   monotonicNow,
 } = {}) => {
-  const { baseAsset, quoteAsset, market } = createFixtureMarket()
+  const { baseAsset,
+    quoteAsset,
+    market } = createFixtureMarket()
   const state = {
     accountSnapshots,
     accountSnapshotError,
@@ -94,8 +103,10 @@ const createFixture = ({
     eventPublisher: createFixtureEventPublisher({ state }),
     marketMetadata: new Map([[market.symbol, { market }]]),
     getPortfolio: () => portfolio,
-    getAdditionalTrackedBaseQuantity: additionalTrackedBaseQuantityProvider ?? (() => additionalTrackedBaseQuantity),
-    getAdditionalTrackedQuoteCashFlow: additionalTrackedQuoteCashFlowProvider ?? (() => additionalTrackedQuoteCashFlow),
+    ...(useDefaultTrackedAllocationProviders ? {} : {
+      getAdditionalTrackedBaseQuantity: additionalTrackedBaseQuantityProvider ?? (() => additionalTrackedBaseQuantity),
+      getAdditionalTrackedQuoteCashFlow: additionalTrackedQuoteCashFlowProvider ?? (() => additionalTrackedQuoteCashFlow),
+    }),
     getTradingEngine: () => ({ getActiveOrders: () => activeOrders }),
     getRecoveredState: () => ({ orderRegistry: { orders: [] } }),
     getHasCanonicalOwnershipReconciliation: () => false,
@@ -174,7 +185,8 @@ test("captures configured-asset balances and durably publishes the account audit
 })
 
 
-function createCommissionAssetBalance({ asset, amount } = {}) {
+function createCommissionAssetBalance({ asset,
+  amount } = {}) {
   return new Balance({
     free: new Quantity({ amount,
 asset }),
@@ -183,7 +195,11 @@ asset }),
   })
 }
 
-function createCommissionAssetSnapshot({ market, sourceTime, bnb, xrp, bnbAmount } = {}) {
+function createCommissionAssetSnapshot({ market,
+  sourceTime,
+  bnb,
+  xrp,
+  bnbAmount } = {}) {
   return createAccountSnapshot({
     market,
     sourceTime,
@@ -221,7 +237,8 @@ bnbAmount: "0.9999" }),
   }
 }
 
-async function assertCommissionBaselinePublished({ fixture, bnb }) {
+async function assertCommissionBaselinePublished({ fixture,
+  bnb }) {
   const baseline = await fixture.manager.publishCommissionAssetBaseline({
     assetId: bnb.id,
     assetCode: bnb.code,
@@ -292,7 +309,12 @@ test("fails closed when an actual commission asset has no PREFLIGHT balance", as
   assert.equal(fixture.publishedEvents.length, 1)
 })
 
-function createPartialActiveOrder({ market, side, clientOrderId, price, originalQuantity, executedQuantity } = {}) {
+function createPartialActiveOrder({ market,
+  side,
+  clientOrderId,
+  price,
+  originalQuantity,
+  executedQuantity } = {}) {
   return new CanonicalOrder({
     clientOrderId,
     brokerOrderId: `${clientOrderId}-broker`,
@@ -352,7 +374,8 @@ activeOrders }
 
 test("captures Portfolio and active-order baselines at the account snapshot boundary", async () => {
   const fixtureMarket = createFixtureMarket().market
-  const { portfolio, activeOrders } = createPortfolioAndActiveOrderBaseline({ market: fixtureMarket })
+  const { portfolio,
+    activeOrders } = createPortfolioAndActiveOrderBaseline({ market: fixtureMarket })
   const fixture = createFixture({
     accountSnapshots: [createAccountSnapshot({ market: fixtureMarket,
 sourceTime: 100 })],
@@ -620,7 +643,8 @@ test("records unowned open orders as blocked and scopes the strategy gate to the
 })
 
 
-async function assertAccountSnapshotTimeout({ fixture, timeout }) {
+async function assertAccountSnapshotTimeout({ fixture,
+  timeout }) {
   await assert.rejects(
     fixture.manager.publishAccountSnapshot({
       phase: "RECOVERY",
@@ -1165,7 +1189,8 @@ test("publishes only the verified legacy Spot quantity into the separate account
         sourceTime: 104,
       }),
     ],
-    additionalTrackedBaseQuantityProvider: ({ balances, portfolio }) =>
+    additionalTrackedBaseQuantityProvider: ({ balances,
+      portfolio }) =>
       calculateVerifiedLegacySpotAllocation({
         balances,
         portfolio,
@@ -1239,3 +1264,98 @@ test("captures separately tracked legacy quote proceeds in the shared snapshot c
   )
 })
 
+
+
+test("uses empty defaults for additional tracked account allocations", async () => {
+  const { market } = createFixtureMarket()
+  const fixture = createFixture({
+    accountSnapshots: [
+      createAccountSnapshot({
+        market,
+        sourceTime: 105,
+      }),
+    ],
+    useDefaultTrackedAllocationProviders: true,
+  })
+
+  const snapshot = await fixture.manager.publishAccountSnapshot({
+    phase: "PREFLIGHT",
+  })
+
+  assert.ok(snapshot, "The account snapshot must succeed when optional tracked-allocation providers are omitted.")
+  assert.equal(fixture.publishedEvents.length, 1)
+})
+
+test("rejects a non-function additional tracked base quantity provider", () => {
+  assert.throws(
+    () => createAccountSnapshotManager({ getAdditionalTrackedBaseQuantity: null }),
+    /getAdditionalTrackedBaseQuantity to be a function/,
+  )
+})
+
+test("rejects a non-function additional tracked quote cash-flow provider", () => {
+  assert.throws(
+    () => createAccountSnapshotManager({ getAdditionalTrackedQuoteCashFlow: null }),
+    /getAdditionalTrackedQuoteCashFlow to be a function/,
+  )
+})
+
+
+test("exposes immutable readiness snapshots before any account audit has completed", () => {
+  const manager = createAccountSnapshotManager({
+    broker: {},
+    eventPublisher: {},
+    marketMetadata: new Map(),
+    getPortfolio: () => [],
+    getTradingEngine: () => ({}),
+    getRecoveredState: () => ({}),
+    getHasCanonicalOwnershipReconciliation: () => true,
+  })
+  assert.deepEqual(manager.getReadinessSnapshot(), {
+    preflight: { completed: false,
+      durable: false,
+      sourceTime: null,
+      balanceCount: 0 },
+    openOrders: { completed: false,
+      durable: false,
+      phase: null,
+      observedAt: null,
+      orderCount: null,
+      readiness: "UNKNOWN",
+      blockReasons: [],
+      unownedSymbols: [],
+      preflight: null },
+    currentAccount: { sourceTime: null,
+      balanceCount: null },
+  })
+  assert.equal(manager.hasUnownedOpenOrdersForSymbol({ symbol: "BTCUSDT" }), false)
+  assert.equal(manager.hasUnownedOpenOrdersForSymbol({}), false)
+})
+
+
+test("publishes the closing open-orders audit through the paired durable lifecycle boundary", async () => {
+  const fixture = createFixture({ openOrders: [] })
+  const orders = await fixture.manager.publishClosingOpenOrdersSnapshot({
+    ownershipReconciled: true,
+  })
+  assert.deepEqual(orders, [], "The closing snapshot must return the exact broker open-order collection.")
+  assert.equal(fixture.publishedEvents.length, 1, "The closing snapshot must publish one account-wide open-orders event.")
+  assert.equal(fixture.publishedEvents[0].data.phase, "CLOSING", "The closing audit must retain its lifecycle phase.")
+  assert.equal(fixture.getFlushCount(), 1, "The closing audit must be durably flushed before shutdown advances.")
+})
+
+
+test("exposes direct refresh and current account snapshot accessors", async () => {
+  const { market } = createFixture()
+  const fixture = createFixture({
+    accountSnapshots: [
+      createAccountSnapshot({
+        market,
+        sourceTime: 123,
+      }),
+    ],
+  })
+  const refreshed = await fixture.manager.refreshAccountSnapshot()
+  assert.equal(refreshed.sourceTime, 123)
+  assert.equal(fixture.manager.getAccountSnapshot(), refreshed)
+})

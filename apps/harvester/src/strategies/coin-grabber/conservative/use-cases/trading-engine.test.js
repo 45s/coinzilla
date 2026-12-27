@@ -12342,8 +12342,12 @@ test("maintains recovery SELL coverage when a late owned SELL fill leaves sellab
 test("does not treat a stale recovery SELL cancellation response as terminal", async () => {
   const { harness } = await prepareLateSellShutdownScenario({
     fillFraction: "0.5",
-    cancelUpdatedAt: () => 2,
+    cancelUpdatedAt: ({ order }) => order.updatedAt - 1,
   })
+  const latestSellOrder = harness.engine.getOrders().find((order) =>
+    order.side === "SELL")
+  assert.equal(latestSellOrder.status, "PARTIALLY_FILLED")
+  assert.equal(latestSellOrder.updatedAt, 3)
   const recoveryReconciliation = await harness.engine.reconcileRecoverySellsForShutdown({
     symbols: ["DOGEUSDT"],
   })
