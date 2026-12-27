@@ -50,6 +50,7 @@ describe('YouTubeManagerComponent', () => {
     listDrafts: ReturnType<typeof vi.fn>;
     listSubmissions: ReturnType<typeof vi.fn>;
     submitDraft: ReturnType<typeof vi.fn>;
+    createDraft: ReturnType<typeof vi.fn>;
   };
   let platform: {
     confirm: ReturnType<typeof vi.fn>;
@@ -65,6 +66,7 @@ describe('YouTubeManagerComponent', () => {
       listDrafts: vi.fn().mockResolvedValue({ drafts: [draft] }),
       listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
       submitDraft: vi.fn().mockResolvedValue({ submission: unknownSubmission }),
+      createDraft: vi.fn().mockRejectedValue(new Error('The YouTube Manager session is missing its CSRF token. Pair the Dashboard again.')),
     };
     platform = {
       confirm: vi.fn().mockReturnValue(false),
@@ -156,6 +158,19 @@ describe('YouTubeManagerComponent', () => {
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
     await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('YouTube comment permission was not granted'));
+  });
+
+  it('surfaces feature-owned browser client errors instead of replacing them with generic fallbacks', async () => {
+    const component = fixture.componentInstance;
+    component.selectedAccountId.set('account-1');
+    component.videoUrl.set('https://youtu.be/abcdefghijk');
+    component.commentBody.set('one manually assigned comment');
+
+    await component.createDraft();
+
+    expect(component.errorMessage()).toBe(
+      'The YouTube Manager session is missing its CSRF token. Pair the Dashboard again.',
+    );
   });
 
   it('displays the safe error message returned by the local service', async () => {
