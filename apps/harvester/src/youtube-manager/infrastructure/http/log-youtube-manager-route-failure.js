@@ -18,6 +18,12 @@ function resolveRoute(request) {
  *
  * @param {{ request?: object, error: unknown, operation: string, logger?: object }} input
  */
+function resolveSafeErrorCode(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(value)
+    ? value
+    : undefined
+}
+
 export function logYoutubeManagerRouteFailure({
   request,
   error,
@@ -37,13 +43,8 @@ export function logYoutubeManagerRouteFailure({
       method: request?.method ?? "unknown",
       route: resolveRoute(request),
       errorName: error?.name ?? "Error",
-      errorCode: typeof error?.code === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(error.code)
-        ? error.code
-        : "YOUTUBE_MANAGER_REQUEST_FAILED",
-      causeCode: typeof error?.cause?.code === "string"
-        && /^[A-Za-z0-9_.-]{1,80}$/.test(error.cause.code)
-        ? error.cause.code
-        : undefined,
+      errorCode: resolveSafeErrorCode(error?.code) ?? "YOUTUBE_MANAGER_REQUEST_FAILED",
+      causeCode: resolveSafeErrorCode(error?.cause?.code),
       reason: diagnostic.reason,
       error: toYoutubeManagerSafeErrorSummary({ error }),
     })
