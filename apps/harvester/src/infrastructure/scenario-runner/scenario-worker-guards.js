@@ -97,7 +97,7 @@ function isPersistenceSourcePath({ identifier } = {}) {
     return false
   }
   const normalized = identifier.split(String.fromCharCode(92)).join("/")
-  if (normalized.endsWith("/apps/harvester/src/infrastructure/journal/project-harvester-journal-recovery.js")) {
+  if (normalized.endsWith("/apps/harvester/src/journal/infrastructure/project-harvester-journal-recovery.js")) {
     return false
   }
   return normalized.includes("/packages/db/") ||
@@ -105,8 +105,8 @@ function isPersistenceSourcePath({ identifier } = {}) {
     normalized.includes("/node_modules/@coinzilla/db/") ||
     normalized.includes("/node_modules/@coinzilla/journal/") ||
     normalized.includes("/apps/harvester/src/infrastructure/persistence/") ||
-    normalized.includes("/apps/harvester/src/infrastructure/journal/") ||
-    normalized.includes("/apps/harvester/src/infrastructure/operational-state/create-file-store.js")
+    normalized.includes("/apps/harvester/src/journal/infrastructure/") ||
+    normalized.includes("/apps/harvester/src/operation-state/infrastructure/create-file-store.js")
 }
 
 
