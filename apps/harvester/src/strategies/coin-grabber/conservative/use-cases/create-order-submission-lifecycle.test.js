@@ -773,13 +773,11 @@ nodeTest("publishes submission failures with explicit and fallback decision reas
   publishSubmissionFailure({
     eventPublisher,
     order,
-    ownership: { strategyId: StrategyId.COIN_GRABBER },
     outcome: "UNKNOWN",
   })
   publishSubmissionFailure({
     eventPublisher,
     order,
-    ownership: { strategyId: StrategyId.COIN_GRABBER },
     outcome: "REJECTED",
     error: new Error("filter rejected"),
     reasonCode: "EXCHANGE_FILTER_REJECTED",
@@ -816,7 +814,11 @@ nodeTest("fails closed when a definite broker rejection cannot release its pendi
   const callbacks = createSubmissionFailureCallbacks({
     state: {
       registry: {
-        getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+        getOwnership: () => ({
+          strategyId: StrategyId.COIN_GRABBER,
+          positionId: "position-1",
+          purpose: "CONSERVATIVE_BUY",
+        }),
         removePending: () => ({ removed: false }),
       },
       books: new Map(),
