@@ -143,11 +143,15 @@ describe('YouTubeManagerComponent', () => {
         error: {
           code: 'OAUTH_UNAVAILABLE',
           message: 'Google authorization is temporarily unavailable.',
+          reason: 'The credential store could not be opened.',
         },
       },
     }));
     await fixture.componentInstance.refreshData();
-    expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
+    expect(fixture.componentInstance.errorMessage()).toBe(
+      'Google authorization is temporarily unavailable. REASON: The credential store could not be opened.',
+      'Dashboard errors must preserve the safe operation reason returned by Harvester.',
+    );
   });
 
   it('describes the optional Harvester-hosted feature when its API is unavailable', async () => {
@@ -159,7 +163,8 @@ describe('YouTubeManagerComponent', () => {
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Start Harvester and verify the optional YouTube Manager configuration');
+    expect(text).toContain('The optional YouTube Manager feature could not be initialized.');
+    expect(text).toContain('does not depend on Trading History');
     expect(text).not.toContain('isolated YouTube Manager service');
     expect(text).not.toContain('does not use Harvester');
   });
