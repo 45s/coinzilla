@@ -7,8 +7,8 @@ import os from "node:os"
 import path from "node:path"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { recordOrderSubmissionIntent } from "./record-order-submission-intent.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../bootstrap/create-harvester-strategy-fact-validators.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
