@@ -1,4 +1,4 @@
-export function createPausedMarketState({ data, stickySafetyBlockers, recoveryCycleEvaluations, marketMetadata, configuredMarketSymbols }) {
+export function createPausedMarketState({ data, stickySafetyBlockers, strategyPausedMarkets, marketMetadata, configuredMarketSymbols }) {
   const accountScopedBlockers = stickySafetyBlockers.filter(({ scope }) => scope === "ACCOUNT")
   const accountBlockedSymbols = accountScopedBlockers.length > 0
     ? configuredMarketSymbols({ marketMetadata })
@@ -10,7 +10,7 @@ export function createPausedMarketState({ data, stickySafetyBlockers, recoveryCy
     ...data.pausedMarkets.map(({ symbol }) => symbol),
     ...stickySafetyBlockers.filter(({ scope }) => scope !== "ACCOUNT").map(({ symbol }) => symbol),
     ...accountBlockedSymbols,
-    ...recoveryCycleEvaluations.filter(({ outcome }) => outcome === "BLOCKED").map(({ symbol }) => symbol),
+    ...strategyPausedMarkets,
   ])
   return {
     durablePausedMarkets,
