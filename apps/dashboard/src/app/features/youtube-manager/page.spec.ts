@@ -100,6 +100,18 @@ describe('YouTubeManagerComponent', () => {
     expect(api.listDrafts).toHaveBeenCalledTimes(1);
   });
 
+  it('requires explicit account assignment instead of selecting the first connected account', () => {
+    const component = fixture.componentInstance;
+    expect(component.selectedAccountId()).toBe('');
+    component.videoUrl.set('https://youtu.be/abcdefghijk');
+    component.commentBody.set('one manually assigned comment');
+    expect(component.canCreateDraft()).toBe(false);
+
+    component.updateSelectedAccount({ target: { value: 'account-1' } } as unknown as Event);
+    expect(component.selectedAccountId()).toBe('account-1');
+    expect(component.canCreateDraft()).toBe(true);
+  });
+
   it('requires a separate browser confirmation for each individual public comment', async () => {
     const confirm = platform.confirm;
     confirm.mockReturnValueOnce(false).mockReturnValueOnce(true);
