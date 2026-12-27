@@ -151,6 +151,24 @@ test("strategy-owned filenames rely on their bounded-context folder for strategy
     "Every strategy folder supplies its identity; domain, use-case, bootstrap and infrastructure filenames must describe responsibility without repeating the strategy name.",
   )
 })
+test("generic account runtime registry owns only account-wide state", async () => {
+  const source = await readFile(path.join(sourceRoot, "application/providers/account-runtime-registry.js"), "utf8")
+  assert.doesNotMatch(
+    source,
+    /StrategyId|Conservative|Aggressive|LegacyPositionReducer|recoveryLedgers|legacyPositions|legacyPositionReducer/,
+    "The account runtime registry must not declare or validate strategy-owned state; strategies create and own their own accounting state.",
+  )
+})
+
+test("generic Portfolio workflow does not own Conservative recovery accounting state", async () => {
+  const source = await readFile(path.join(sourceRoot, "use-cases/create-portfolio-workflow.js"), "utf8")
+  assert.doesNotMatch(
+    source,
+    /RecoveryLedger|recoveryLedgers|initialRecoveryLedgers|Conservative/,
+    "The account Portfolio workflow owns only the shared Portfolio and transition queue; Conservative owns RecoveryLedger state.",
+  )
+})
+
 test("shared Portfolio workflow delegates strategy capabilities without owning strategy implementation", async () => {
   const source = await readFile(path.join(sourceRoot, "use-cases/create-portfolio-workflow.js"), "utf8")
   assert.equal(
