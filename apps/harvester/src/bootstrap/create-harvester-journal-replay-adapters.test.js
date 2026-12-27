@@ -374,3 +374,53 @@ test("rejects replay when no item, order, or session can establish a strategy ow
     "Missing replay evidence must fail closed instead of guessing a strategy.",
   )
 })
+
+
+test("rejects conflicting purpose evidence from the journal item and its projected order", () => {
+  const fixture = createLegacyFillReplayFixture()
+  assert.throws(
+    () => fixture.adapters.replayFill({
+      item: {
+        fillId: fixture.fill.id,
+        purpose: "CONSERVATIVE_BUY",
+      },
+      fill: fixture.fill,
+      sequence: 1,
+      market: fixture.market,
+      state: fixture.state,
+      sessions: [],
+      orders: [{
+        fillIds: [fixture.fill.id],
+        purpose: "RECOVERY_BUY",
+      }],
+    }),
+    /purpose evidence resolves to multiple strategy owners/,
+  )
+})
+
+test("rejects unsupported explicit strategy identities and malformed recovery projections", () => {
+  const fixture = createLegacyFillReplayFixture()
+  assert.throws(
+    () => fixture.adapters.replayFill({
+      item: {
+        strategyId: "future-strategy",
+        fillId: fixture.fill.id,
+      },
+      fill: fixture.fill,
+      sequence: 1,
+      market: fixture.market,
+      state: fixture.state,
+      sessions: [],
+      orders: [],
+    }),
+    /No strategy journal replay adapter/,
+  )
+  assert.throws(
+    () => fixture.adapters.validateStrategyProjection({
+      data: { recoveryCycles: {} },
+      marketMetadata: new Map(),
+      requireMarket: false,
+    }),
+    /recovery projection cycles must be an array/,
+  )
+})
