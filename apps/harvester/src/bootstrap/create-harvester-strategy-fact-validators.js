@@ -1,6 +1,6 @@
 import {
   validateLegacyPositionReducerStopRaisedFact,
-  validateLegacyPositionReducerHistoricalMixedSellAppend,
+  rejectLegacyPositionReducerHistoricalMixedSellAppend,
   validateLegacyPositionReducerMixedSellReconciledFact,
 } from "../strategies/legacy-position-reducer/index.js"
 import {
@@ -27,7 +27,7 @@ export function createHarvesterStrategyFactValidators() {
       factId,
       runtimeSessionId,
       operation = "read" } = {}) {
-      validateLegacyPositionReducerHistoricalMixedSellAppend({ factType,
+      rejectLegacyPositionReducerHistoricalMixedSellAppend({ factType,
 operation })
       const validator = STRATEGY_FACT_VALIDATORS[factType]
       if (typeof validator !== "function") {
