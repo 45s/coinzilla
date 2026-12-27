@@ -35,14 +35,14 @@ import { recordOrderCancellationOutcome } from "../../../../src/use-cases/record
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../../../src/use-cases/record-safety-control-facts.js"
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
 import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
-import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import { projectHarvesterOperationalState } from "../../../../src/operation-state/infrastructure/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterOperationalStateProjectors } from "../../../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
   normalizeOperationalStateRecordedAt,
-} from "../../../../src/infrastructure/operational-state/operational-state-canonical.js"
+} from "../../../../src/operation-state/infrastructure/operational-state-canonical.js"
 
 const BASE_ASSET = new Asset({
   id: "scenario:ADA",
