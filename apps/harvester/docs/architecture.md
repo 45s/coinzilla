@@ -24,6 +24,29 @@ Only layers with real responsibilities are present. Journal's projection/replay 
 
 Neither context imports the other's private infrastructure. Cross-context calls use application-level contracts. Journal remains optional evidence/projection infrastructure and is not trading-state authority. Operational State remains the durable fact authority with verified reads, genesis-on-missing/empty semantics, and fail-closed handling of partial or corrupt state. Strategy-specific replay and restoration policy stays in its strategy-owned context. The generic account runtime registry owns the shared account Portfolio, OrderRegistry, metadata, serialization queue and strategy-neutral account lifecycle/evidence collections; it does not declare Conservative RecoveryLedger or LPR position/execution/reservation/cycle state. The generic Portfolio workflow similarly owns only the shared Portfolio transition boundary. Conservative capabilities create and retain RecoveryLedger state; LPR accounting creates and retains its own position, execution, reservation and cycle maps while forwarding only shared Portfolio, OrderRegistry and queue operations. Recovery-cycle persistence and publication callbacks are composed directly into Conservative capabilities at root bootstrap, not routed through the generic Portfolio workflow.
 
+## YouTube Manager bounded context
+
+YouTube Manager is an optional, independently composed Harvester bounded context under `src/youtube-manager/`. It follows the same inward dependency direction without becoming part of a trading strategy:
+
+```text
+src/youtube-manager/
+  domain/           # YouTube feature invariants and owned types
+  application/      # use cases, application contracts and errors/
+  bootstrap/        # optional feature initialization and composition
+  infrastructure/
+    config/         # YouTube-specific configuration
+    crypto/         # credential and OAuth material encryption
+    http/           # local API routes, request/response adapters and error mapping
+    persistence/    # dedicated SQLite database and schema migrations
+    youtube/        # Google/YouTube provider adapters
+```
+
+Domain and Application remain independent of Angular, Trading History, Ledger, trading strategies, brokers and exchange adapters. Application owns feature-specific use cases and stable `SystemCustomError` contracts. Bootstrap owns the optional feature lifecycle and classifies failures by configuration, pairing, database open/migration, session storage, credential storage, application composition and cleanup. Infrastructure owns the dedicated SQLite and Google/YouTube adapters plus the HTTP transport.
+
+The existing Harvester loopback API listener is shared transport only. Its generic route dispatcher delegates YouTube paths to the adapter under `youtube-manager/infrastructure/http/`; Trading History does not own YouTube configuration, persistence, initialization, error classification or response semantics. The YouTube database and migration history are never passed to or read from Trading History persistence. Failure to initialize YouTube leaves the Harvester trading runtime and other API routes available.
+
+The feature's unavailable and readiness responses use stable YouTube-owned error codes and safe `message`/`reason` diagnostics. Structured logs retain the original error and cause with operation/stage context; browser responses redact secrets, credential-like assignments and absolute paths. The unavailable transport adapter preserves loopback Dashboard CORS and OPTIONS preflight so the browser can read an actionable 503 instead of collapsing it into a network error. This feature is optional and is not a trading-critical behavior or a trading readiness gate.
+
 ## Ownership boundary
 
 A trading strategy is the top-level bounded context. Every strategy owns its Domain, Application, use cases, strategy-specific Infrastructure, Bootstrap composition, public entry point, and direct tests. The required source layout is:
