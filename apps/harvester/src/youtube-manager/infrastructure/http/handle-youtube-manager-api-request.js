@@ -15,6 +15,62 @@ const DEFAULT_UNAVAILABLE_DIAGNOSTIC = Object.freeze({
  * @param {{ request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse, requestHandler?: Function, availability?: object, getServer: Function }} input
  * @returns {Promise<boolean>}
  */
+function handleUnavailablePreflight({ request, response, headers } = {}) {
+  const requestedMethod = request.headers["access-control-request-method"]
+  const requestedHeaders = (request.headers["access-control-request-headers"] ?? "")
+    .split(",")
+    .map((header) => header.trim().toLowerCase())
+    .filter(Boolean)
+  const validPreflight = Boolean(headers["access-control-allow-origin"])
+    && ["GET", "POST", "PATCH", "DELETE"].includes(requestedMethod)
+    && requestedHeaders.every((header) => ["content-type", "x-csrf-token"].includes(header))
+  if (validPreflight) {
+    sendNoContent({
+      response,
+      headers,
+    })
+    return
+  }
+  sendJson({
+    request,
+    response,
+    statusCode: 403,
+    headers,
+    body: {
+      ok: false,
+      error: {
+        code: "YOUTUBE_MANAGER_PREFLIGHT_REJECTED",
+        message: "The browser request is not allowed.",
+      },
+    },
+  })
+}
+
+function sendUnavailableDiagnostic({ request, response, headers, availability } = {}) {
+  const diagnostic = availability?.error ?? DEFAULT_UNAVAILABLE_DIAGNOSTIC
+  sendJson({
+    request,
+    response,
+    statusCode: 503,
+    headers,
+    body: {
+      ok: false,
+      error: {
+        code: diagnostic.code,
+        message: diagnostic.message,
+        reason: diagnostic.reason,
+      },
+    },
+  })
+}
+
+/**
+ * Route YouTube requests through the existing Harvester listener without
+ * making Trading History own YouTube availability or error semantics.
+ *
+ * @param {{ request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse, requestHandler?: Function, availability?: object, getServer: Function }} input
+ * @returns {Promise<boolean>}
+ */
 export async function handleYoutubeManagerApiRequest({
   request,
   response,
@@ -38,50 +94,18 @@ export async function handleYoutubeManagerApiRequest({
     allowedOrigins: DEFAULT_DASHBOARD_ORIGINS,
   })
   if (request.method === "OPTIONS") {
-    const requestedMethod = request.headers["access-control-request-method"]
-    const requestedHeaders = (request.headers["access-control-request-headers"] ?? "")
-      .split(",")
-      .map((header) => header.trim().toLowerCase())
-      .filter(Boolean)
-    const validPreflight = Boolean(headers["access-control-allow-origin"])
-      && ["GET", "POST", "PATCH", "DELETE"].includes(requestedMethod)
-      && requestedHeaders.every((header) => ["content-type", "x-csrf-token"].includes(header))
-    if (validPreflight) {
-      sendNoContent({
-        response,
-        headers,
-      })
-    } else {
-      sendJson({
-        request,
-        response,
-        statusCode: 403,
-        headers,
-        body: {
-          ok: false,
-          error: {
-            code: "YOUTUBE_MANAGER_PREFLIGHT_REJECTED",
-            message: "The browser request is not allowed.",
-          },
-        },
-      })
-    }
+    handleUnavailablePreflight({
+      request,
+      response,
+      headers,
+    })
     return true
   }
-  const diagnostic = availability?.error ?? DEFAULT_UNAVAILABLE_DIAGNOSTIC
-  sendJson({
+  sendUnavailableDiagnostic({
     request,
     response,
-    statusCode: 503,
     headers,
-    body: {
-      ok: false,
-      error: {
-        code: diagnostic.code,
-        message: diagnostic.message,
-        reason: diagnostic.reason,
-      },
-    },
+    availability,
   })
   return true
 }
