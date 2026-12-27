@@ -256,7 +256,8 @@ errors })
         return toResult({
           error: new JournalEventAppendError({
             event,
-            cause: previousAppendError ?? new Error("A previous Journal append failure poisoned the active session."),
+            cause: previousAppendError?.cause
+              ?? new Error("A previous Journal append failure poisoned the active session."),
           }),
         })
       }
