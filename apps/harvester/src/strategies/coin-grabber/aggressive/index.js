@@ -21,3 +21,5 @@ export { validateAggressiveConfiguration } from "./infrastructure/validate-confi
 export { createAggressiveOperationalStateProjector } from "./infrastructure/project-operational-state.js"
 
 export { resolveAggressiveJournalStrategyId } from "./use-cases/resolve-journal-strategy.js"
+
+export { rejectAggressiveJournalReplay } from "./use-cases/resolve-journal-strategy.js"
