@@ -131,29 +131,31 @@ draftId })
   })
 }
 
-function validateCompletion({ status, youtubeCommentId, errorCode, errorMessage }) {
-  const validStatus = ["succeeded", "failed", "unknown"].includes(status)
-  if (!validStatus) {
+function isValidSubmissionError({ errorCode, errorMessage }) {
+  const validCode = errorCode === null
+    || (typeof errorCode === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(errorCode))
+  const validMessage = errorMessage === null
+    || (typeof errorMessage === "string" && errorMessage.trim() !== "" && errorMessage.length <= 240)
+  return validCode && validMessage
+}
+
+function isValidSubmissionOutcome({ status, youtubeCommentId, errorCode, errorMessage }) {
+  const hasCommentId = typeof youtubeCommentId === "string"
+    && youtubeCommentId !== "" && youtubeCommentId.length <= 256
+  const successful = status === "succeeded"
+  return (successful ? hasCommentId : youtubeCommentId === null)
+    && isValidSubmissionError({ errorCode, errorMessage })
+    && (!successful || (errorCode === null && errorMessage === null))
+}
+
+function validateCompletion(input) {
+  if (!["succeeded", "failed", "unknown"].includes(input.status)) {
     throw new CommentSubmissionError({
       code: "INVALID_SUBMISSION_STATUS",
       message: "The submission outcome is invalid.",
     })
   }
-  const validCommentId = typeof youtubeCommentId === "string"
-    && youtubeCommentId !== "" && youtubeCommentId.length <= 256
-  if (status === "succeeded" && !validCommentId) {
-    throw new CommentSubmissionError({
-      code: "INVALID_SUBMISSION_RESULT",
-      message: "A successful submission requires a valid YouTube comment ID.",
-    })
-  }
-  const validErrorCode = errorCode === null
-    || (typeof errorCode === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(errorCode))
-  const validErrorMessage = errorMessage === null
-    || (typeof errorMessage === "string" && errorMessage.trim() !== "" && errorMessage.length <= 240)
-  if (!validErrorCode || !validErrorMessage
-    || (status !== "succeeded" && youtubeCommentId !== null)
-    || (status === "succeeded" && (errorCode !== null || errorMessage !== null))) {
+  if (!isValidSubmissionOutcome(input)) {
     throw new CommentSubmissionError({
       code: "INVALID_SUBMISSION_RESULT",
       message: "The submission result is invalid.",
