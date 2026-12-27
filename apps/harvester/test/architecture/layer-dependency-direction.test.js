@@ -302,7 +302,7 @@ test("strategy contexts do not import private Operational State infrastructure",
     collectProductionModules({ directory: path.join(sourceRoot, relativeRoot) }),
   ))).flat()
   const violations = strategyModules
-    .filter(({ source }) => /from ["'][^"']*\\/operation-state\\/infrastructure\\//.test(source))
+    .filter(({ source }) => /from ["'][^"']*\/operation-state\/infrastructure\//.test(source))
     .map(({ file }) => file)
     .sort()
   assert.deepEqual(
