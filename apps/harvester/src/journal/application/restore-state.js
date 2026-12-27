@@ -7,7 +7,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
+import { compareDecimal, toResult } from "@coinzilla/utils"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../domain/orders/order-registry.js"
 import { createPausedMarketState, restoreOrderState } from "./restore-order-state.js"
