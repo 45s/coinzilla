@@ -186,7 +186,7 @@ test("root bootstrap composes strategies only through public entrypoints", async
 
 test("Journal and Operational State contain no concrete strategy policy", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
-  const concreteStrategyPolicy = /\\bStrategyId\\b|LegacyPositionReducer|Conservative|Aggressive|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|recoveryLedgers|trailingBuySequenceBySymbol|replacementIntents|completedCycleSequenceBySymbol/
+  const concreteStrategyPolicy = /\bStrategyId\b|LegacyPositionReducer|Conservative|Aggressive|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|recoveryLedgers|trailingBuySequenceBySymbol|replacementIntents|completedCycleSequenceBySymbol/
   const violations = []
   for (const module of modules) {
     const isJournal = module.file.startsWith("apps/harvester/src/journal/")
