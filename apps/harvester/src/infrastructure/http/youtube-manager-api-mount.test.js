@@ -111,6 +111,7 @@ test("composes a specific missing-pairing reason without requiring Trading Histo
     assert.equal(serverInput.youtubeManagerRequestHandler, undefined)
     assert.deepEqual(serverInput.youtubeManagerAvailability, {
       state: "unavailable",
+      dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
       error: {
         code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
         message: "YouTube Manager pairing is not configured.",
@@ -154,6 +155,34 @@ test("returns the feature-owned initialization code and safe reason when YouTube
         reason: "SQLITE_CANTOPEN: unable to open database file",
       },
     }, "The local API must return the YouTube-owned stable code and actionable safe reason.")
+  } finally {
+    await api.close()
+  }
+})
+
+test("returns unavailable diagnostics with custom Dashboard-origin CORS", async () => {
+  const api = await startTradingHistoryApiServer({
+    queries: createQueries(),
+    environment: "testnet",
+    port: 0,
+    youtubeManagerAvailability: {
+      state: "unavailable",
+      dashboardOrigins: ["http://localhost:4300"],
+      error: {
+        code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
+        message: "YouTube Manager could not open its database.",
+        reason: "SQLITE_CANTOPEN: unable to open [redacted path]",
+      },
+    },
+  })
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/health/ready`,
+      { headers: { origin: "http://localhost:4300" } },
+    )
+    assert.equal(response.status, 503)
+    assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:4300")
+    assert.equal((await response.json()).error.reason, "SQLITE_CANTOPEN: unable to open [redacted path]")
   } finally {
     await api.close()
   }
