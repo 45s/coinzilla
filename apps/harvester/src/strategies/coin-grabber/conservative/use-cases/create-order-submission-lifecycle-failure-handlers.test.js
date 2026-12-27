@@ -17,7 +17,8 @@ test("confirms the Journal write-only flush before reporting submission evidence
     eventPublisher: {
       flushWrites: async () => {
         flushCalls += 1
-        return { ok: true, durable: true }
+        return { ok: true,
+durable: true }
       },
     },
     publication: { ok: true },
