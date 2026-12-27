@@ -18,7 +18,7 @@ import { projectHarvesterOperationalState } from "../operation-state/infrastruct
 import { createHarvesterStrategySubmissionOwnershipValidator } from "./create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "./create-harvester-strategy-fact-validators.js"
 import { createHarvesterOperationalStateProjectors } from "./create-harvester-operational-state-projectors.js"
-import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterJournalReplayAdapters } from "./create-harvester-journal-replay-adapters.js"
 import { createLedgerHistoryRepositories } from "../ledger/infrastructure/ledger-history-repositories.js"
 import { createLedgerExecutionRepository } from "../ledger/infrastructure/ledger-execution-repository.js"
 import { createLedgerStoreCoordinator } from "../ledger/infrastructure/ledger-store-coordinator.js"
