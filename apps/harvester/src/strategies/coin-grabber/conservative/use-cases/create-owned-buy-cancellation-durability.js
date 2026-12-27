@@ -247,7 +247,7 @@ error })
 
 function createPauseBoundaryNotSentResult(errors) {
   const failures = Array.isArray(errors) ? errors : [errors]
-  const error = failures[0]
+  const [error] = failures
   return {
     ok: false,
     cancellationOutcome: "NOT_SENT",
