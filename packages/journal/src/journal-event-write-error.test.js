@@ -35,6 +35,12 @@ subscription: { unsubscribe() {} } }
       source: "harvester",
       data: { strategyId: undefined },
     })
+    await handler({
+      id: "event-456",
+      name: "strategy.paused",
+      source: "harvester",
+      data: { symbol: "ADAUSDT", reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE" },
+    })
 
     const flushed = await journal.flushWrites()
     assert.equal(flushed.ok, false)
@@ -58,6 +64,11 @@ subscription: { unsubscribe() {} } }
     assert.equal(failureLog.reasonCode, JOURNAL_EVENT_WRITE_ERROR_CODES.SERIALIZATION_FAILED)
     assert.equal(failureLog.error, flushed.errors[0])
     assert.equal(failureLog.errors[0], flushed.errors[0])
+    assert.equal(
+      logs.filter((entry) => entry.operation === "append-event").length,
+      1,
+      "A poisoned Journal session must report its original write failure once, not spam one error per rejected event.",
+    )
   } finally {
     await journal.close()
     await rm(directory, { recursive: true,
