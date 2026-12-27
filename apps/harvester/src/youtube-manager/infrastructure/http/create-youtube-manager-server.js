@@ -395,6 +395,7 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     submitComment,
     listSubmissionHistory,
     allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
+    logger,
   } = options
   const allowedOrigins = validateServerOptions({
     isReady,
@@ -418,15 +419,18 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     submitComment,
     listSubmissionHistory,
     allowedOrigins,
+    logger,
   }
   return ({ request, response, server } = {}) => handleRequest({
     ...dependencies,
     request,
     response,
     server,
-  }).catch(() => handleRequestFailure({
+  }).catch((error) => handleRequestFailure({
     request,
     response,
+    error,
+    logger,
   }))
 }
 
@@ -483,6 +487,7 @@ export function createYoutubeManagerServer({
   submitComment,
   listSubmissionHistory,
   allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
+  logger,
 } = {}) {
   const allowedOrigins = validateServerOptions({ isReady,
 resolveSession,
