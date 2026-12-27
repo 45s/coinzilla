@@ -1,7 +1,7 @@
 # Journal roadmap
 
 **Owner:** `@coinzilla/journal`
-**Last reviewed:** 2026-11-26
+**Last reviewed:** 2026-12-27
 
 > The previous roadmap, including detailed phased delivery, completed work, test-first evidence and validation checkpoints, is preserved in [Journal roadmap history](../../docs/archive/roadmap-history-2026-11-26.md#journal-roadmap).
 
@@ -12,6 +12,7 @@ The Journal package's core record contract, filesystem adapter, lifecycle owners
 ## Active follow-up
 
 - Preserve lossless JSONL serialization and mandatory durability propagation at the consumer boundary. The cross-package persistence constraint is tracked in [issue #889](https://github.com/45s/coinzilla/issues/889).
+- Make write failures actionable without weakening the lossless record contract: operation-specific `JournalEventSerializationError` / `JournalEventAppendError`, original causes, event identity, and structured single-record diagnostics. The 2026-12-27 shutdown regression and producer investigation are tracked in [issue #2280](https://github.com/45s/coinzilla/issues/2280) and implemented in [PR #2279](https://github.com/45s/coinzilla/pull/2279).
 - Only reopen completed lifecycle or filesystem work when a reproducible defect or a concrete consumer requirement is recorded.
 - Any future durability/API change must update the package's canonical contract and regression tests in the same change.
 
