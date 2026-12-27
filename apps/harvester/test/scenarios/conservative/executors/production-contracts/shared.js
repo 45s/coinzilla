@@ -23,7 +23,7 @@ import { projectHarvesterOperationalState } from "../../../../../src/operation-s
 import { createHarvesterOperationalStateProjectors } from "../../../../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { restoreHarvesterOperationalState } from "../../../../../src/operation-state/application/restore-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../../src/use-cases/reconcile-terminal-order-fills.js"
-import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
+import { executeAdaFullRecoveryCycleScenario } from "../ada-full-cycle.js"
 import { recordOrderSubmissionIntent } from "../../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../../src/use-cases/record-order-submission-outcome.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
