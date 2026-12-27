@@ -104,7 +104,8 @@ test("shared modules never import strategy implementations", async () => {
     .flatMap((module) =>
       extractModuleImports(module)
         .filter(({ specifier }) => /\/strategies\//.test(specifier))
-        .map(({ specifier }) => ({ file: module.file, specifier }))
+        .map(({ specifier }) => ({ file: module.file,
+specifier }))
     )
     .sort((left, right) => left.file.localeCompare(right.file) || left.specifier.localeCompare(right.specifier))
 
