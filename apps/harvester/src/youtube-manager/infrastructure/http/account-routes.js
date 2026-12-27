@@ -1,4 +1,4 @@
-import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError, sendJson } from "./http-response.js"
 import { requireMutationSession, resolveAuthenticatedSession } from "./http-security.js"
 
@@ -38,6 +38,7 @@ allowedOrigins }),
       statusCode: 503,
       code: "ACCOUNTS_UNAVAILABLE",
       message: "Account data is temporarily unavailable.",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
       headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
     })
@@ -94,6 +95,7 @@ response,
 statusCode: 503,
 code: "ACCOUNT_DISCONNECT_FAILED",
 message: "The account could not be disconnected.",
+reason: resolveYoutubeManagerSafeFailureReason(error),
 headers })
   }
 }
