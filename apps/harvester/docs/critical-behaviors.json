@@ -12837,6 +12837,15 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
