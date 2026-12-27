@@ -1951,7 +1951,7 @@
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
-        "src/use-cases/reconcile-harvester-operational-state-candidate.js",
+        "src/operation-state/use-cases/reconcile-harvester-operational-state-candidate.js",
         "src/operation-state/use-cases/initialize-operational-state-store.js",
         "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
@@ -2109,7 +2109,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/reconcile-harvester-operational-state-candidate.test.js",
+          "path": "src/operation-state/use-cases/reconcile-harvester-operational-state-candidate.test.js",
           "name": "uses the injected Operational State projector before any reconciliation reads",
           "kind": "integration"
         },
@@ -11387,7 +11387,7 @@
       }
     },
     {
-      "path": "src/use-cases/reconcile-harvester-operational-state-candidate.js",
+      "path": "src/operation-state/use-cases/reconcile-harvester-operational-state-candidate.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
