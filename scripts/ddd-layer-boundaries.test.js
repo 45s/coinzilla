@@ -290,7 +290,7 @@ test("shared modules cannot import strategy implementations and composition uses
       file: "apps/harvester/src/startup.js",
       import: "./strategies/coin-grabber/aggressive/domain/decision.js",
       target: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/decision.js",
-      rule: "only root composition and shared bootstrap may import strategy public entrypoints",
+      rule: "only root composition and root bootstrap may import strategy public entrypoints",
     },
   ], "Shared modules must remain strategy-neutral and application composition must use a strategy's public API.")
 })
@@ -359,7 +359,7 @@ test("strategy domain cannot import shared infrastructure", async () => {
 })
 
 
-test("root and bootstrap composition may import strategy public entrypoints but never private modules", async () => {
+test("only root composition may import strategy public entrypoints; shared bootstrap must remain strategy-neutral", async () => {
   const { findStrategyBoundaryViolations } = await import("./ddd-layer-boundaries.js")
   const violations = findStrategyBoundaryViolations({
     sourceRoot: strategySourceRoot,
@@ -385,6 +385,11 @@ test("root and bootstrap composition may import strategy public entrypoints but 
   })
 
   assert.deepEqual(violations, [{
+    file: "apps/harvester/src/shared/bootstrap/composition.js",
+    import: "../../strategies/coin-grabber/aggressive/index.js",
+    target: "apps/harvester/src/strategies/coin-grabber/aggressive/index.js",
+    rule: "shared bootstrap must not depend on strategy coin-grabber/aggressive",
+  }, {
     file: "apps/harvester/src/bootstrap/private-import.js",
     import: "../strategies/coin-grabber/aggressive/domain/decision.js",
     target: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/decision.js",
@@ -394,5 +399,5 @@ test("root and bootstrap composition may import strategy public entrypoints but 
     import: "../strategies/coin-grabber/aggressive/index.js",
     target: "apps/harvester/src/strategies/coin-grabber/aggressive/index.js",
     rule: "only root composition and shared bootstrap may import strategy public entrypoints",
-  }], "Strategy contracts may be composed only by the application root and shared bootstrap.")
+  }], "Strategy contracts may be composed only by the application root and root bootstrap; shared bootstrap must remain neutral.")
 })
