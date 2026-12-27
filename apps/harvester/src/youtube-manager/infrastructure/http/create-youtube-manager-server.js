@@ -119,7 +119,10 @@ allowedOrigins })
       statusCode: 403,
       code: "PREFLIGHT_REJECTED",
       message: "The browser request is not allowed.",
-      headers: corsHeaders({ origin, allowedOrigins }),
+      headers: corsHeaders({
+        origin,
+        allowedOrigins,
+      }),
     })
     return
   }
