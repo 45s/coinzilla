@@ -51,12 +51,24 @@ asset: market.quoteAsset }),
   commissionStatus: "COMPLETE",
 })
 
-const createWorkflow = (options = {}) => createPortfolioWorkflow({
+const createWorkflow = ({
+  initialRecoveryLedgers,
+  onOperationalStateRecoveryCycleCompleted,
+  onOperationalStateRecoveryCycleNotCompleted,
+  onRecoveryCycleCompleted,
+  ...options
+} = {}) => createPortfolioWorkflow({
   evaluateStrategy: () => ({ action: "NO_ACTION" }),
   logger: {},
   ...options,
   createPortfolioCapabilities: (capabilityOptions) => ({
-    ...createConservativePortfolioCapabilities(capabilityOptions),
+    ...createConservativePortfolioCapabilities({
+      ...capabilityOptions,
+      initialRecoveryLedgers,
+      onOperationalStateRecoveryCycleCompleted,
+      onOperationalStateRecoveryCycleNotCompleted,
+      onRecoveryCycleCompleted,
+    }),
     ...createAggressivePortfolioCapabilities(capabilityOptions),
   }),
 })
