@@ -45,3 +45,47 @@ test("blocks broker cancellation and logs a typed failure when Operational State
   assert.equal(brokerCalls, 0, "The broker cancellation API must not be called before durable intent acknowledgement.")
   assert.equal(logs.length, 1, "The durability boundary must emit one structured failure.")
 })
+
+test("retains both broker and Operational State errors when cancellation outcome persistence fails", async () => {
+  const brokerCause = new Error("broker cancellation timed out")
+  const persistenceCause = new Error("Operational State outcome write failed")
+  const command = createConservativeOrderCancellationCommand({
+    dependencies: {
+      broker: {
+        cancelOrder: async () => { throw brokerCause },
+      },
+      onOperationalStateCancellationIntent: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+      onOperationalStateCancellationOutcome: async () => { throw persistenceCause },
+      logger: { error() {} },
+    },
+    state: {
+      strategySafetyPauseCancellationInProgress: new Set(),
+      strategySafetyPauseStatuses: new Map(),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+    },
+  })
+
+  const result = await command({
+    order: {
+      market: { symbol: "ADAUSDT", id: "ada-usdt" },
+      side: "BUY",
+      clientOrderId: "shutdown-buy-2",
+      brokerOrderId: "broker-buy-2",
+    },
+    reason: "PROCESS_SHUTDOWN",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors.length, 2, "Both broker and persistence failures must be retained.")
+  assert.equal(result.errors[0].cause, brokerCause)
+  assert.equal(result.errors[0].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_FAILED)
+  assert.equal(result.errors[1].cause, persistenceCause)
+  assert.equal(result.errors[1].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_PERSISTENCE_FAILED)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCEL_OUTCOME_NOT_DURABLE")
+  assert.match(result.errors[0].explanation, /^REASON: /)
+  assert.match(result.errors[1].explanation, /^REASON: /)
+})
