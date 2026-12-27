@@ -17,7 +17,7 @@ import { createLinuxBubblewrapSandboxLauncher } from "../../infrastructure/scena
 import { createNodeGuardedSimulationLauncher } from "../../infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import { SCENARIO_WORKER_ADAPTERS } from "../../../test/scenarios/shared/worker-adapters.js"
 import { getScenarioRunnerStrategyRegistrations } from "../../../test/scenarios/shared/scenario-runner-strategy-registrations.js"
-import { createYoutubeManagerFeature } from "../../youtube-manager/bootstrap/create-youtube-manager-feature.js"
+import { initializeOptionalYoutubeManager } from "../../youtube-manager/bootstrap/initialize-optional-youtube-manager.js"
 
 const DEFAULT_API_HOST = "127.0.0.1"
 const DEFAULT_API_PORT = 4201
@@ -438,6 +438,7 @@ async function openApiServer({
   ledger,
   tradingConsole,
   youtubeManagerRequestHandler,
+  youtubeManagerAvailability,
 }) {
   return startServer({
     queries,
@@ -455,6 +456,7 @@ async function openApiServer({
     scenarioRunnerCatalog: runnerHost.catalog,
     ledger,
     ...(typeof youtubeManagerRequestHandler === "function" ? { youtubeManagerRequestHandler } : {}),
+    youtubeManagerAvailability,
   })
 }
 
@@ -603,30 +605,6 @@ async function createStartedBitunixConsole({ env, logger }) {
   return tradingConsole
 }
 
-async function initializeOptionalYoutubeManager({ env, logger } = {}) {
-  if (typeof env?.YOUTUBE_MANAGER_PAIRING_CODE !== "string"
-    || env.YOUTUBE_MANAGER_PAIRING_CODE.length < 32) {
-    return null
-  }
-  try {
-    return await createYoutubeManagerFeature({
-      env,
-      logger,
-    })
-  } catch (error) {
-    try {
-      logger?.warn?.({
-        message: "Optional YouTube integration is unavailable; Harvester trading and its existing API will continue.",
-        component: "youtube-manager",
-        errorName: error?.name ?? "Error",
-        errorCode: error?.code ?? "YOUTUBE_MANAGER_INITIALIZATION_FAILED",
-      })
-    } catch {
-      // Optional feature diagnostics must not affect trading startup.
-    }
-    return null
-  }
-}
 
 async function cleanupFailedApiStartup({ tradingConsole, runnerHost, ledger, youtubeManager }) {
   await closeApiResources({
@@ -644,17 +622,21 @@ async function openConfiguredTradingHistoryApi(options = {}) {
   const context = createTradingHistoryApiContext(options)
   let tradingConsole
   let youtubeManager
+  let youtubeManagerAvailability
   try {
-    youtubeManager = await initializeOptionalYoutubeManager({
+    const youtubeManagerInitialization = await initializeOptionalYoutubeManager({
       env: options.env,
       logger: options.logger,
     })
+    youtubeManager = youtubeManagerInitialization.feature
+    youtubeManagerAvailability = youtubeManagerInitialization.availability
     tradingConsole = await createStartedBitunixConsole(options)
     const server = await openApiServer({
       ...options,
       ...context,
       tradingConsole,
       youtubeManagerRequestHandler: youtubeManager?.requestHandler,
+      youtubeManagerAvailability,
     })
     startStartupLedgerSynchronization({
       startSynchronization: context.startStartupSynchronization,
@@ -666,6 +648,7 @@ async function openConfiguredTradingHistoryApi(options = {}) {
       runnerHost: context.runnerHost,
       tradingConsole,
       youtubeManager,
+      youtubeManagerAvailability,
     }
   } catch (error) {
     try {
