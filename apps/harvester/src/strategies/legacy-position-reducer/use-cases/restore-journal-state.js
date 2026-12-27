@@ -184,3 +184,14 @@ export function resolveLegacyPositionReducerJournalStrategyId({ item, matchingOr
     ? StrategyId.LEGACY_POSITION_REDUCER
     : undefined
 }
+
+
+export function prepareLegacyPositionReducerJournalReplayItem({ item, matchingOrder, strategyId } = {}) {
+  return {
+    ...item,
+    strategyId,
+    purpose: item.purpose ?? matchingOrder?.purpose,
+    positionId: item.positionId ?? matchingOrder?.positionId ?? matchingOrder?.ownership?.positionId,
+    cycleId: item.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId,
+  }
+}
