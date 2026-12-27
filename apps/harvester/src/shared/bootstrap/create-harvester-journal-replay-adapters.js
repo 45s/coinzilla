@@ -77,6 +77,7 @@ import {
   createLegacyPositionReducerOrderOwnership,
   resolveLegacyPositionReducerJournalStrategyId,
   prepareLegacyPositionReducerJournalReplayItem,
+  createLegacyPositionReducerRestoredState,
 } from "../../strategies/legacy-position-reducer/index.js"
 
 function replayJournalFill({
@@ -131,6 +132,7 @@ export function createHarvesterJournalReplayAdapters() {
     replayFill: replayJournalFill,
     replayRecoveryCycle: replayConservativeRecoveryCycle,
     createOrderOwnership: createLegacyPositionReducerOrderOwnership,
+    createRestoredState: createLegacyPositionReducerRestoredState,
     restoreOrderCancellation: restoreConservativeOrderCancellationState,
     createTrailingBuySymbols: createConservativeTrailingBuySymbols,
   })
