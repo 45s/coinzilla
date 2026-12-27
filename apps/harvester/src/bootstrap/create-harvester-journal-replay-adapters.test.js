@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { Portfolio } from "../../domain/portfolio/portfolio.js"
-import { StrategyId } from "./shared/domain/strategy-ids.js"
+import { Portfolio } from "../domain/portfolio/portfolio.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createHarvesterJournalReplayAdapters } from "./create-harvester-journal-replay-adapters.js"
 
 test("rejects Aggressive journal facts from the Conservative recovery replay adapter", () => {
