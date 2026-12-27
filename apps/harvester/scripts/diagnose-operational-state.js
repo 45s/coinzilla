@@ -1,9 +1,9 @@
 import { pathToFileURL } from "node:url"
 import { captureBuildMetadata } from "@coinzilla/utils"
 import harvesterPackage from "../package.json" with { type: "json" }
-import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
-import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
-import { projectHarvesterOperationalState } from "../src/infrastructure/operational-state/project-harvester.js"
+import { createFileOperationalStateStore } from "../src/operation-state/infrastructure/create-file-store.js"
+import { resolveOperationalStateDirectory } from "../src/operation-state/infrastructure/resolve-directory.js"
+import { projectHarvesterOperationalState } from "../src/operation-state/infrastructure/project-harvester.js"
 
 const APPLICATION = "harvester-operational-state-diagnostic"
 const DIAGNOSTIC_SESSION_ID = "read-only-operational-state-diagnostic"
