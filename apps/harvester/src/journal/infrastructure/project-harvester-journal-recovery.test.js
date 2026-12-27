@@ -3,7 +3,7 @@ import test from "node:test"
 import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutPolicy } from "./project-harvester-journal-recovery-with-deferrals.js"
 import { restoreHarvesterJournalState as restoreHarvesterJournalStateWithoutAdapters } from "../application/restore-state.js"
-import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterJournalReplayAdapters } from "../../bootstrap/create-harvester-journal-replay-adapters.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import {
   mapExecutionAccountingFailedData,
