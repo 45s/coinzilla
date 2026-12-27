@@ -880,10 +880,15 @@ async function assertLaterAppendAndFlushAreRejected({
     false,
     "A writer with an uncertain failed append must reject later records.",
   )
-  assert.match(
-    second.errors[0].message,
-    /session is failed after a previous write error/,
-    "Subsequent records must report the poisoned writer state rather than retrying an uncertain append.",
+  assert.ok(
+    second.errors[0] instanceof JournalEventAppendError,
+    "A poisoned writer must reject later records with a typed append error.",
+  )
+  assert.equal(second.errors[0].code, "JOURNAL_EVENT_APPEND_FAILED")
+  assert.equal(second.errors[0].context.eventId, "append-after-failure")
+  assert.ok(
+    second.errors[0].cause instanceof JournalEventAppendError,
+    "The rejected append must retain the original typed append failure as its cause.",
   )
   assert.equal(
     appendState.appendCalls,
