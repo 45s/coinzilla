@@ -497,6 +497,7 @@ test("logs readiness-check exceptions and returns only a safe native failure rea
   })
   assert.equal(logs.length, 1)
   assert.equal(logs[0].error.name, "Error")
+  assert.equal(logs[0].errorCode, "SQLITE_CANTOPEN")
   assert.equal(logs[0].error.code, "SQLITE_CANTOPEN")
   assert.equal(logs[0].error.message, "unable to open [redacted path]",
     "The safe summary must preserve only the sanitized diagnostic message.")
