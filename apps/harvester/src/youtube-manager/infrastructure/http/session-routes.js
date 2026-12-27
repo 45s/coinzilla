@@ -339,7 +339,11 @@ location: `${dashboardOrigin}/?youtubeManager=connected` })
     const dashboardOrigin = allowedOrigins.includes(error?.dashboardOrigin)
       ? error.dashboardOrigin
       : allowedOrigins[0]
+    const callbackErrorCode = typeof error?.code === "string"
+      && /^[A-Z0-9_]{1,80}$/.test(error.code)
+      ? error.code
+      : "YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED"
     sendRedirect({ response,
-location: `${dashboardOrigin}/?youtubeManager=authorization_failed` })
+location: `${dashboardOrigin}/?youtubeManager=authorization_failed&youtubeManagerErrorCode=${encodeURIComponent(callbackErrorCode)}` })
   }
 }
