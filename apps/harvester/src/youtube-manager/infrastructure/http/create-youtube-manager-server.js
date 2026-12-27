@@ -466,7 +466,8 @@ function createRequestHandler({ dependencies, getServer }) {
  *   cancelDraft?: (input: { ownerId: string, draftId: string }) => unknown,
  *   submitComment?: (input: { ownerId: string, draftId: string, submissionKey: string, confirmed: true }) => unknown,
  *   listSubmissionHistory?: (input: { ownerId: string, draftId?: string }) => unknown[],
- *   allowedDashboardOrigins?: string[]
+ *   allowedDashboardOrigins?: string[],
+ *   logger?: object
  * }} [options]
  * @returns {{ server: import("node:http").Server }}
  */
