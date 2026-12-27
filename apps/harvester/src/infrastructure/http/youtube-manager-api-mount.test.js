@@ -111,10 +111,24 @@ test("composes a specific missing-pairing reason outside the Trading History boo
   let serverInput
   const api = await startHarvesterLocalApi({
     startApi: async ({ startServer, ...input }) => {
-      serverInput = await startServer({ ...input, queries: createQueries(), environment: "testnet" })
-      return { address: serverInput.address, close: () => serverInput.close() }
+      const server = await startServer({
+        ...input,
+        queries: createQueries(),
+        environment: "testnet",
+      })
+      serverInput = server
+      return {
+        address: server.address,
+        close: () => server.close(),
+      }
     },
-    startServer: async () => ({ address: { address: "127.0.0.1", port: 4201 }, close: async () => {} }),
+    startServer: async () => ({
+      address: {
+        address: "127.0.0.1",
+        port: 4201,
+      },
+      close: async () => {},
+    }),
     database: null,
     eventBus,
     env: {
@@ -124,16 +138,6 @@ test("composes a specific missing-pairing reason outside the Trading History boo
     logger: {
       info() {},
       warn() {},
-    },
-    startServer: async (input) => {
-      serverInput = input
-      return {
-        address: {
-          address: "127.0.0.1",
-          port: 4201,
-        },
-        close: async () => {},
-      }
     },
   })
   try {
