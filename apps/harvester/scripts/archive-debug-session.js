@@ -1,5 +1,3 @@
-import { pathToFileURL } from "node:url"
-import { defaultLogger } from "./archive-debug-session/shared.js"
 import { runHarvesterDebugArchive } from "./archive-debug-session/archive-output.js"
 import { PACKAGE_DIRECTORY, path, fileURLToPath, createHarvesterArchiveCliIdentity } from "./archive-debug-session/shared.js"
 export { copyFileRange } from "./archive-debug-session/file-copy.js"
