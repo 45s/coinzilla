@@ -15,7 +15,7 @@ import {
   recordSafetyBlockerRaised,
   recordStrategyMarketControl,
 } from "../../use-cases/record-safety-control-facts.js"
-import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"
+import { projectHarvesterOperationalState } from "../../operation-state/infrastructure/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
