@@ -513,7 +513,8 @@ errors: [processingFailure] }),
 
   const invalidHistory = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [{ tradeId: "not-a-Fill" }] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [{ tradeId: "not-a-Fill" }] }) },
       pause: async () => undefined,
     },
     order,
