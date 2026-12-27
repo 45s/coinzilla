@@ -62,11 +62,13 @@ export class YoutubeManagerInitializationError extends SystemCustomError {
 }
 
 export function toYoutubeManagerSafeDiagnostic(error) {
-  if (error instanceof YoutubeManagerInitializationError) {
+  if (error && typeof error.code === "string"
+    && error.code.startsWith("YOUTUBE_MANAGER_")
+    && typeof error.message === "string") {
     return Object.freeze({
       code: error.code,
       message: error.message,
-      reason: error.reason,
+      reason: redactDiagnosticText(error.reason ?? error.message),
     })
   }
   return Object.freeze({
