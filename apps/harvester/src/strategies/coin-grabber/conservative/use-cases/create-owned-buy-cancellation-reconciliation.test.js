@@ -614,11 +614,14 @@ test("rejects non-canonical broker cancellation payloads", async () => {
   const order = createCanonicalBuyOrder()
   const result = await validateOwnedBuyCancellationResponse({
     context: {
-      markCancellationFailure: async (input) => ({ ok: false, errors: [input.error] }),
-      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
+      markCancellationFailure: async (input) => ({ ok: false,
+errors: [input.error] }),
+      markCancellationUnknown: async (input) => ({ ok: false,
+errors: [input.error] }),
     },
     order,
-    result: { ok: true, data: { status: "CANCELED" } },
+    result: { ok: true,
+data: { status: "CANCELED" } },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
@@ -644,7 +647,8 @@ test("returns a typed failure when cancellation reconciliation is still non-term
 
 test("reconciles multiple BUY fills in deterministic execution-time order", async () => {
   const order = createCanonicalBuyOrder({ executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
+executed: "0.1" })
   const processedTradeIds = []
   const result = await reconcileOwnedBuyCancellationFills({
     context: {
@@ -652,8 +656,12 @@ test("reconciles multiple BUY fills in deterministic execution-time order", asyn
         getFills: async () => ({
           ok: true,
           data: [
-            createCanonicalBuyFill({ tradeId: "trade-2", quantity: "0.05", executedAt: 2 }),
-            createCanonicalBuyFill({ tradeId: "trade-1", quantity: "0.05", executedAt: 1 }),
+            createCanonicalBuyFill({ tradeId: "trade-2",
+quantity: "0.05",
+executedAt: 2 }),
+            createCanonicalBuyFill({ tradeId: "trade-1",
+quantity: "0.05",
+executedAt: 1 }),
           ],
         }),
       },
