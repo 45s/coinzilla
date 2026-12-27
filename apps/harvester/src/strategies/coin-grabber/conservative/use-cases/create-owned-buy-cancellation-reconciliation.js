@@ -551,19 +551,16 @@ export async function reconcileOwnedBuyCancellationFills({
     reasonPrefix,
   })
 }
-export function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, reasonPrefix }) {
-  if (reconciledOrder.status === "CANCELED") {
-    context.publishOrderCancelled({ order: reconciledOrder })
-    return toResult({
-      data: {
-        canceled: 1,
-        reconciled: fills.data?.reconciled ?? 0,
-      },
-    })
-  }
+function isAlreadyTerminalCancellationRace(status) {
+  return ["FILLED", "REJECTED", "EXPIRED", "EXPIRED_IN_MATCH"].includes(status)
+}
+
+function createCancellationInterruptedError({ reconciledOrder, reasonPrefix, fills }) {
   const reasonCode = `${reasonPrefix}_BUY_CANCELLATION_INTERRUPTED_BY_${reconciledOrder.status}`
-  const explanation = `REASON: BUY cancellation for ${reconciledOrder.market.symbol} did not complete because the broker order reached ${reconciledOrder.status}; the terminal order state must be reconciled before treating cancellation as successful.`
-  const error = createConservativeDurableIntentPublicationError({
+  const explanation = reconciledOrder.status === "FILLED"
+    ? `REASON: BUY cancellation for ${reconciledOrder.market.symbol} was superseded by a broker-confirmed fill; ${fills.data?.reconciled ?? 0} fill(s) were reconciled, so the order is not reported as cancelled and shutdown proceeds from the updated inventory.`
+    : `REASON: BUY cancellation for ${reconciledOrder.market.symbol} was unnecessary because the broker confirmed terminal state ${reconciledOrder.status}; the order is no longer active and is not reported as cancelled.`
+  return createConservativeDurableIntentPublicationError({
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_INTERRUPTED_BY_ORDER_STATE,
     message: explanation,
     explanation,
@@ -580,15 +577,45 @@ export function publishOwnedBuyCancellationResult({ context, reconciledOrder, fi
       orderStatus: reconciledOrder.status,
     },
   })
+}
+
+export function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, reasonPrefix }) {
+  if (reconciledOrder.status === "CANCELED") {
+    context.publishOrderCancelled({ order: reconciledOrder })
+    return toResult({
+      data: {
+        canceled: 1,
+        reconciled: fills.data?.reconciled ?? 0,
+      },
+    })
+  }
+  const error = createCancellationInterruptedError({
+    reconciledOrder,
+    reasonPrefix,
+    fills,
+  })
   context.publishOrderCancelFailed({
     order: reconciledOrder,
     outcome: `${reconciledOrder.status}_DURING_${reasonPrefix}`,
     error,
   })
+  if (isAlreadyTerminalCancellationRace(reconciledOrder.status)) {
+    return {
+      ...toResult({
+        data: {
+          canceled: 0,
+          reconciled: fills.data?.reconciled ?? 0,
+        },
+      }),
+      reasonCode: error.reasonCode,
+      explanation: error.explanation,
+      decisionError: error,
+    }
+  }
   return {
     ...toResult({ errors: [error] }),
-    reasonCode,
-    pauseReason: reasonCode,
-    explanation,
+    reasonCode: error.reasonCode,
+    pauseReason: error.reasonCode,
+    explanation: error.explanation,
   }
 }
