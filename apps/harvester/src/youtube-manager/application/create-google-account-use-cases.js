@@ -270,6 +270,41 @@ status: "revoked" })
  * Application orchestration for multi-account Google OAuth. HTTP, storage and
  * Google network details remain behind the supplied ports.
  */
+function createGoogleAccountUseCaseOperations({
+  oauthTransactions,
+  googleOAuth,
+  accounts,
+  redirectUri,
+}) {
+  return {
+    completeAuthorization: (input) => completeAuthorization({
+      ...input,
+      oauthTransactions,
+      googleOAuth,
+      accounts,
+      redirectUri,
+    }),
+    listAccounts: ({ ownerId }) => accounts.list({ ownerId }),
+    markAccountReauthorizationRequired: ({ ownerId, accountId }) =>
+      accounts.markReauthorizationRequired({
+        ownerId,
+        accountId,
+      }),
+    getAccessToken: ({ ownerId, accountId }) => getAccessToken({
+      ownerId,
+      accountId,
+      googleOAuth,
+      accounts,
+    }),
+    disconnectAccount: ({ ownerId, accountId }) => disconnectAccount({
+      ownerId,
+      accountId,
+      googleOAuth,
+      accounts,
+    }),
+  }
+}
+
 export function createGoogleAccountUseCases({
   oauthTransactions,
   googleOAuth,
@@ -281,10 +316,7 @@ export function createGoogleAccountUseCases({
   }
 
   return Object.freeze({
-    async beginAuthorization({
-                               ownerId,
-                               dashboardOrigin,
-                             }) {
+    async beginAuthorization({ ownerId, dashboardOrigin }) {
       if (typeof ownerId !== "string" || ownerId.trim() === ""
         || typeof dashboardOrigin !== "string" || dashboardOrigin.trim() === "") {
         throw new YouTubeManagerOAuthError({
@@ -292,50 +324,20 @@ export function createGoogleAccountUseCases({
           message: "Authentication is required.",
         })
       }
-      const transaction = await oauthTransactions.create({ ownerId,
-redirectUri,
-dashboardOrigin })
+      const transaction = await oauthTransactions.create({
+        ownerId,
+        redirectUri,
+        dashboardOrigin,
+      })
       return Object.freeze({
         authorizationUrl: googleOAuth.createAuthorizationUrl(transaction),
       })
     },
-
-    completeAuthorization: (input) => completeAuthorization({
-      ...input,
+    ...createGoogleAccountUseCaseOperations({
       oauthTransactions,
       googleOAuth,
       accounts,
       redirectUri,
-    }),
-
-    listAccounts: ({ ownerId }) => accounts.list({ ownerId }),
-
-    markAccountReauthorizationRequired: ({
-                                           ownerId,
-                                           accountId,
-                                         }) => (
-      accounts.markReauthorizationRequired({ ownerId,
-accountId })
-    ),
-
-    getAccessToken: ({
-                       ownerId,
-                       accountId,
-                     }) => getAccessToken({
-      ownerId,
-      accountId,
-      googleOAuth,
-      accounts,
-    }),
-
-    disconnectAccount: ({
-                          ownerId,
-                          accountId,
-                        }) => disconnectAccount({
-      ownerId,
-      accountId,
-      googleOAuth,
-      accounts,
     }),
   })
 }
