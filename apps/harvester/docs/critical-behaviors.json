@@ -27,7 +27,7 @@
     "src/shared/domain/strategy-ids.js",
     "src/index.js",
     "src/infrastructure/brokers/",
-    "src/journal/infrastructure/project-harvester-journal-recovery.js",
+    "src/journal/application/project-harvester-journal-recovery.js",
     "src/operation-state/infrastructure/",
     "src/operation-state/infrastructure/project-harvester.js",
     "src/infrastructure/process-lock/",
@@ -3666,7 +3666,7 @@
       "id": "LEGACY_POSITION_REDUCER_OFFLINE_BUY_REPLAY",
       "title": "Offline Legacy Position Reducer BUY replay and account reconciliation",
       "sourceModules": [
-        "src/journal/infrastructure/project-harvester-journal-recovery.js",
+        "src/journal/application/project-harvester-journal-recovery.js",
         "src/journal/application/restore-state.js",
         "src/use-cases/audit-recovered-account-state.js",
         "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.js",
@@ -8099,7 +8099,7 @@
       }
     },
     {
-      "path": "src/journal/infrastructure/project-harvester-journal-recovery.js",
+      "path": "src/journal/application/project-harvester-journal-recovery.js",
       "baseline": {
         "lines": 88.64,
         "branches": 74.09,
