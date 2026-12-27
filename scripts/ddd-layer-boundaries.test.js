@@ -385,15 +385,15 @@ test("only root composition may import strategy public entrypoints; shared boots
   })
 
   assert.deepEqual(violations, [{
-    file: "apps/harvester/src/shared/bootstrap/composition.js",
-    import: "../../strategies/coin-grabber/aggressive/index.js",
-    target: "apps/harvester/src/strategies/coin-grabber/aggressive/index.js",
-    rule: "shared bootstrap must not depend on strategy coin-grabber/aggressive",
-  }, {
     file: "apps/harvester/src/bootstrap/private-import.js",
     import: "../strategies/coin-grabber/aggressive/domain/decision.js",
     target: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/decision.js",
     rule: "composition outside strategies must import coin-grabber/aggressive through its public index.js",
+  }, {
+    file: "apps/harvester/src/shared/bootstrap/composition.js",
+    import: "../../strategies/coin-grabber/aggressive/index.js",
+    target: "apps/harvester/src/strategies/coin-grabber/aggressive/index.js",
+    rule: "shared bootstrap must not depend on strategy coin-grabber/aggressive",
   }, {
     file: "apps/harvester/src/use-cases/dispatch.js",
     import: "../strategies/coin-grabber/aggressive/index.js",
