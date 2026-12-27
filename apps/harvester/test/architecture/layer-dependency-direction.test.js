@@ -5,6 +5,7 @@ import test from "node:test"
 import { fileURLToPath } from "node:url"
 
 import { findDddLayerDependencyViolations, findStrategyBoundaryViolations } from "../../../../scripts/ddd-layer-boundaries.js"
+import { extractModuleImports } from "../../../../scripts/module-import-analysis.js"
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
@@ -94,6 +95,32 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
 })
 
 
+
+
+test("Journal and Operational State communicate only through Journal application contracts", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = []
+
+  for (const module of modules) {
+    const isJournal = module.file.startsWith("apps/harvester/src/journal/")
+    const isOperationalState = module.file.startsWith("apps/harvester/src/operation-state/")
+    if (!isJournal && !isOperationalState) {
+      continue
+    }
+
+    for (const { specifier } of extractModuleImports(module)) {
+      if (isJournal && /operation-state/.test(specifier)) {
+        violations.push({ file: module.file, specifier, reason: "Journal must not depend on Operational State" })
+      }
+      if (isOperationalState && /journal/.test(specifier) &&
+          !specifier.endsWith("/journal/application/index.js")) {
+        violations.push({ file: module.file, specifier, reason: "Operational State may consume only the Journal application contract" })
+      }
+    }
+  }
+
+  assert.deepEqual(violations, [])
+})
 
 test("generic Harvester domain modules do not import or enumerate concrete strategy identities", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
