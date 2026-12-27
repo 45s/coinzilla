@@ -8,6 +8,7 @@ import {
   persistCancellationOutcome,
   reportCancellationBoundaryFailure,
 } from "./create-owned-buy-cancellation-durable-outcomes.js"
+export { reportCancellationBoundaryFailure } from "./create-owned-buy-cancellation-durable-outcomes.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
 import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-publication-error.js"
 import { createCancellationBoundaryError } from "./owned-buy-cancellation-errors.js"
