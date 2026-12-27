@@ -5,6 +5,18 @@ const INITIALIZATION_FAILURES = Object.freeze({
     code: "YOUTUBE_MANAGER_CONFIGURATION_INVALID",
     message: "YouTube Manager configuration is invalid.",
   },
+  pairing: {
+    code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
+    message: "YouTube Manager pairing is not configured.",
+  },
+  "session-storage": {
+    code: "YOUTUBE_MANAGER_SESSION_STORAGE_INITIALIZATION_FAILED",
+    message: "YouTube Manager could not initialize its local session storage.",
+  },
+  "credential-storage": {
+    code: "YOUTUBE_MANAGER_CREDENTIAL_STORAGE_INITIALIZATION_FAILED",
+    message: "YouTube Manager could not initialize encrypted credential storage.",
+  },
   "database-open": {
     code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
     message: "YouTube Manager could not open its dedicated SQLite database.",
