@@ -166,15 +166,19 @@ function prepareJournalRecoveryRecord({ record, payload, name, state }) {
 
 function dispatchJournalRecoveryEvent({ data, name, fileName, sequence, session, state, strategyProjectionAdapters }) {
   if (name === EVENT.RECOVERY_COMPLETED) {
-    strategyProjectionAdapters.handleRecoveryCompletedEvent({ data,
-sequence,
-state })
+    strategyProjectionAdapters.handleRecoveryCompletedEvent({
+      data,
+      sequence,
+      state,
+    })
     return
   }
   if (name === EVENT.RECOVERY_NOT_COMPLETED) {
-    strategyProjectionAdapters.handleRecoveryNotCompletedEvent({ data,
-sequence,
-state })
+    strategyProjectionAdapters.handleRecoveryNotCompletedEvent({
+      data,
+      sequence,
+      state,
+    })
     return
   }
   const handler = JOURNAL_EVENT_HANDLERS[name]
@@ -323,12 +327,16 @@ export function projectHarvesterJournalRecovery({
         strategyProjectionAdapters,
       })
     }
-    assertStrategyProjectionComplete({ state,
-strategyProjectionAdapters })
+    assertStrategyProjectionComplete({
+      state,
+      strategyProjectionAdapters,
+    })
     return toResult({
-     data: createJournalRecoveryProjectionData({ state,
-strategyProjectionAdapters }) 
-  })
+      data: createJournalRecoveryProjectionData({
+        state,
+        strategyProjectionAdapters,
+      }),
+    })
   } catch (error) {
     if (error?.name === "StrategyRecoveryCycleProjectionError") {
       return toResult({
