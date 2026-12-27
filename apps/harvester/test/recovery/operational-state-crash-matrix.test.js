@@ -33,6 +33,7 @@ const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const strategyProjectors = createHarvesterOperationalStateProjectors()
 const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
   records,
+  strategyReplayAdapters,
   validateStrategySubmissionOwnership,
   strategyProjectors,
 })
