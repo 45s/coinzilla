@@ -1,4 +1,5 @@
-import { sendJson } from "./http-response.js"
+import { DEFAULT_DASHBOARD_ORIGINS } from "../config/resolve-server-config.js"
+import { corsHeaders, sendJson } from "./http-response.js"
 import { isYoutubeManagerRequest } from "./http-security.js"
 
 const DEFAULT_UNAVAILABLE_DIAGNOSTIC = Object.freeze({
@@ -32,11 +33,50 @@ export async function handleYoutubeManagerApiRequest({
     })
     return true
   }
+  const headers = corsHeaders({
+    origin: request.headers.origin,
+    allowedOrigins: DEFAULT_DASHBOARD_ORIGINS,
+  })
+  if (request.method === "OPTIONS") {
+    const requestedMethod = request.headers["access-control-request-method"]
+    const requestedHeaders = (request.headers["access-control-request-headers"] ?? "")
+      .split(",")
+      .map((header) => header.trim().toLowerCase())
+      .filter(Boolean)
+    const validPreflight = Boolean(headers["access-control-allow-origin"])
+      && ["GET", "POST", "PATCH", "DELETE"].includes(requestedMethod)
+      && requestedHeaders.every((header) => ["content-type", "x-csrf-token"].includes(header))
+    if (validPreflight) {
+      sendJson({
+        request,
+        response,
+        statusCode: 204,
+        headers,
+        body: {},
+      })
+    } else {
+      sendJson({
+        request,
+        response,
+        statusCode: 403,
+        headers,
+        body: {
+          ok: false,
+          error: {
+            code: "YOUTUBE_MANAGER_PREFLIGHT_REJECTED",
+            message: "The browser request is not allowed.",
+          },
+        },
+      })
+    }
+    return true
+  }
   const diagnostic = availability?.error ?? DEFAULT_UNAVAILABLE_DIAGNOSTIC
   sendJson({
     request,
     response,
     statusCode: 503,
+    headers,
     body: {
       ok: false,
       error: {
