@@ -299,13 +299,17 @@ export function handleFillAppliedEvent({ data, sequence, state }) {
 state })) {
     return
   }
-  applyFillToProjection({ fill,
-fingerprint,
-order,
-sequence,
-state })
-  state.strategyProjectionAdapters?.onFillApplied?.({ fill,
-order,
-sequence,
-state })
+  applyFillToProjection({
+    fill,
+    fingerprint,
+    order,
+    sequence,
+    state,
+  })
+  state.strategyProjectionAdapters?.onFillApplied?.({
+    fill,
+    order,
+    sequence,
+    state,
+  })
 }
