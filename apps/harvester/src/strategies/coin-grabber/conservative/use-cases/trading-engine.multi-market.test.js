@@ -25,8 +25,8 @@ import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { makeVolatilityProtectionWorkflow } from "../../../../use-cases/volatility-protection-workflow.js"
 import { conservativeStrategyPolicy, RecoveryLedger } from "../index.js"
-import { createHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
-import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createHarvesterTradingEngine } from "../../../../bootstrap/create-harvester-trading-engine.js"
+import { createLatestTransitionEvaluator } from "../../../../bootstrap/create-latest-transition-evaluator.js"
 
 const quoteAsset = new Asset({ id: "asset:USDT",
 code: "USDT" })
