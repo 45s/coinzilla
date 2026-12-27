@@ -48,7 +48,7 @@ message: "Submission lifecycle evidence requires a write-only durable Journal fl
   }
 }
 
-export function publishSubmissionFailure({
+export export function publishSubmissionFailure({
   eventPublisher,
   order,
   ownership,
@@ -227,7 +227,7 @@ export function createSubmissionFailureCallbacks(dependencies = {}) {
   }
 }
 
-export function publishSubmissionDeferral({
+export export function publishSubmissionDeferral({
   eventPublisher,
   order,
   reason,
