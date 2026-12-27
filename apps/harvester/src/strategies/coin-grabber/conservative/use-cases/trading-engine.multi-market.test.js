@@ -230,6 +230,18 @@ data: [] }),
   }
 }
 
+function createHarnessAccountSnapshot({ quoteFreeBalance, baseFreeBalance }) {
+  return () => ({
+    getFreeBalance: ({ assetId }) => new Quantity({
+      amount: assetId === quoteAsset.id ? quoteFreeBalance : baseFreeBalance,
+      asset: assetsById.get(assetId),
+    }),
+    getPortfolioBaseQuantityBaseline: () => "0",
+    getCommittedQuoteBalanceBaseline: () => "0",
+    getCommittedBaseBalanceBaseline: () => "0",
+  })
+}
+
 function createHarnessEnginePorts({
   portfolio,
   recoveryLedgersByMarket,
@@ -251,14 +263,9 @@ function createHarnessEnginePorts({
     getRecoveryLedger: ({ marketId }) =>
       recoveryLedgersByMarket.get(marketId) ?? RecoveryLedger.empty({ market: marketsById.get(marketId) }),
     getMarketMetadata: ({ symbol }) => metadataBySymbol.get(symbol),
-    getAccountSnapshot: () => ({
-      getFreeBalance: ({ assetId }) => new Quantity({
-        amount: assetId === quoteAsset.id ? quoteFreeBalance : baseFreeBalance,
-        asset: assetsById.get(assetId),
-      }),
-      getPortfolioBaseQuantityBaseline: () => "0",
-      getCommittedQuoteBalanceBaseline: () => "0",
-      getCommittedBaseBalanceBaseline: () => "0",
+    getAccountSnapshot: createHarnessAccountSnapshot({
+      quoteFreeBalance,
+      baseFreeBalance,
     }),
     updateTradingAccounting: async ({ fill }) => {
       if (accountedFillIds.has(fill.id)) {
@@ -367,6 +374,20 @@ async function initializeHarnessBooks({ engine, symbols = ["DOGEUSDT", "SOLUSDT"
   }
 }
 
+async function finishHarness({ engine, symbols, orders, pauses, accountedFills, cancelledOrderIds }) {
+  await initializeHarnessBooks({
+    engine,
+    symbols,
+  })
+  return {
+    engine,
+    orders,
+    pauses,
+    accountedFills,
+    cancelledOrderIds,
+  }
+}
+
 export async function createHarness({
   quoteFreeBalance = "10000",
   baseFreeBalance = "10000",
@@ -418,17 +439,14 @@ export async function createHarness({
     initialState,
     eventPublisher,
   })
-  await initializeHarnessBooks({
+  return finishHarness({
     engine,
     symbols,
-  })
-  return {
-    engine,
     orders,
     pauses,
     accountedFills,
     cancelledOrderIds,
-  }
+  })
 }
 
 async function startBothMarkets({ engine, symbols = ["DOGEUSDT", "SOLUSDT"] } = {}) {
