@@ -3,6 +3,7 @@ import test from "node:test"
 import {
   createBuyCancellationFailure,
   publishOwnedBuyCancellationResult,
+  validateOwnedBuyCancellationResponse,
 } from "./create-owned-buy-cancellation-reconciliation.js"
 
 test("retains per-market cancellation reason and REASON explanation in failure results", () => {
@@ -52,5 +53,42 @@ test("returns a typed failure when a BUY order reaches another terminal state du
   assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INTERRUPTED_BY_FILLED", "The failure must expose the exact shutdown decision reason.")
   assert.match(result.explanation, /^REASON: /, "The failure must explain why cancellation was not successful.")
   assert.equal(publishedFailure.error, result.errors[0], "The failure event must carry the same typed error returned to the workflow.")
+})
+
+test("wraps generic broker cancellation failures with typed order context and a stable reason", async () => {
+  const cause = new Error("broker did not confirm cancellation")
+  let pausedFailure
+  const order = {
+    market: { symbol: "ADAUSDT" },
+    side: "BUY",
+    clientOrderId: "shutdown-buy-3",
+    brokerOrderId: "broker-buy-3",
+  }
+  const result = await validateOwnedBuyCancellationResponse({
+    context: {
+      markCancellationFailure: async (input) => {
+        pausedFailure = input
+        return { ok: false, errors: [input.error] }
+      },
+      markCancellationUnknown: async (input) => {
+        pausedFailure = input
+        return { ok: false, errors: [input.error] }
+      },
+    },
+    order,
+    result: { ok: false, errors: [cause] },
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false, "An unconfirmed broker response must remain a failure.")
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "Generic broker failures must be converted to the strategy-owned custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_BROKER_CANCELLATION_OUTCOME_UNCONFIRMED", "The failure must expose a stable broker cancellation code.")
+  assert.equal(result.errors[0].cause, cause, "The original broker failure must remain the native cause.")
+  assert.equal(result.errors[0].context.symbol, "ADAUSDT", "The error must identify the affected market.")
+  assert.equal(result.errors[0].context.clientOrderId, order.clientOrderId, "The error must identify the owned order.")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_UNCONFIRMED", "The failure must expose the exact shutdown decision reason.")
+  assert.match(result.explanation, /^REASON: /, "The failure must explain why cancellation was not confirmed.")
+  assert.equal(pausedFailure.error, result.errors[0], "The safety handler must receive the same typed error returned by the workflow.")
 })
 
