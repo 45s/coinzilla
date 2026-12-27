@@ -43,3 +43,12 @@ export function corsHeaders({ origin, allowedOrigins }) {
     vary: "Origin",
   }
 }
+
+export function sendNoContent({ response, headers = {} }) {
+  applyResponseHeaders(response)
+  for (const [name, value] of Object.entries(headers)) {
+    response.setHeader(name, value)
+  }
+  response.writeHead(204)
+  response.end()
+}
