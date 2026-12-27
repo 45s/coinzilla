@@ -74,6 +74,11 @@ import {
   createConservativeRestoredState,
   validateConservativeRecoveryCycleEvaluations,
   getConservativeStrategyPausedMarkets,
+  handleRecoveryCompletedEvent,
+  handleRecoveryNotCompletedEvent,
+  recordConservativeFullyFilledSell,
+  assertConservativeRecoveryProjectionComplete,
+  createConservativeRecoveryProjection,
 } from "../../strategies/coin-grabber/conservative/index.js"
 import {
   assertLegacyPositionReducerJournalReplayDeferred,
@@ -146,5 +151,10 @@ export function createHarvesterJournalReplayAdapters() {
     restoreOrderCancellation: restoreConservativeOrderCancellationState,
     validateRecoveryCycleEvaluations: validateConservativeRecoveryCycleEvaluations,
     getStrategyPausedMarkets: getConservativeStrategyPausedMarkets,
+    onFillApplied: recordConservativeFullyFilledSell,
+    handleRecoveryCompletedEvent,
+    handleRecoveryNotCompletedEvent,
+    assertRecoveryProjectionComplete: assertConservativeRecoveryProjectionComplete,
+    createRecoveryProjection: createConservativeRecoveryProjection,
   })
 }
