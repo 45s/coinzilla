@@ -68,7 +68,7 @@ export function toYoutubeManagerSafeDiagnostic(error) {
     return Object.freeze({
       code: error.code,
       message: error.message,
-      reason: redactDiagnosticText(error.reason ?? error.message),
+      reason: redactDiagnosticText(error.reason ?? error.cause?.message ?? error.message),
     })
   }
   return Object.freeze({
