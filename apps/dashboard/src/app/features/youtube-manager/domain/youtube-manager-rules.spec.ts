@@ -48,6 +48,7 @@ function submission(status: CommentSubmission["status"], attemptNumber = 1): Com
     status,
     youtubeCommentId: status === "succeeded" ? "comment-1" : null,
     errorCode: status === "failed" ? "comments_disabled" : null,
+    errorMessage: status === "failed" ? "Comments are disabled for this video." : null,
     createdAt: "2026-12-18T00:00:00.000Z",
     completedAt: "2026-12-18T00:00:01.000Z",
   }
