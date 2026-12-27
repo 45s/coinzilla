@@ -12,7 +12,7 @@ import {
   createHarvesterTradingEngineActivator,
   createHarvesterUserDataEventRuntime,
   createHarvesterUserDataRecoveryRuntime,
-} from "../shared/bootstrap/start-harvester-runtime-contexts.js"
+} from "./start-harvester-runtime-contexts.js"
 import { reportHarvesterStartupFailure } from "./start-harvester/service-startup.js"
 import { createHarvesterMarketDataLifecycle } from "./start-harvester/market-data-lifecycle.js"
 import { createHarvesterRuntimeStop, startHarvesterServices } from "./start-harvester/shutdown-lifecycle.js"
