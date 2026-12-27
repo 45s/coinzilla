@@ -1,5 +1,5 @@
 import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
-import { createHarvesterPortfolioContext } from "../shared/bootstrap/create-harvester-portfolio-context.js"
+import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
 import {
   connectHarvesterRuntimeBroker,
   createHarvesterReadinessInputs,
