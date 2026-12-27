@@ -67,7 +67,8 @@ function redactDiagnosticText(value) {
   return value
     .replace(/[A-Za-z]:\\[^\s"'<>|]+/g, "[redacted path]")
     .replace(/\/(?:[^\s"'<>]+\/)*[^\s"'<>]+/g, "[redacted path]")
-    .replace(/((?:token|secret|password|credential|pairing|key)[\w-]*\s*[=:]\s*)[^\s,;]+/gi, "$1[redacted]")
+    .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+    .replace(/((?:access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|api[_-]?key|authorization|cookie|csrf[_-]?token|pairing[_-]?code|code[_-]?verifier|oauth[_-]?state|token|secret|password|credential|key)[\w-]*\s*[=:]\s*)[^&\s,;]+/gi, "$1[redacted]")
     .slice(0, 240)
 }
 
@@ -96,6 +97,32 @@ export class YoutubeManagerInitializationError extends SystemCustomError {
     this.stage = stage ?? "unknown"
     this.reason = redactDiagnosticText(originalMessage)
   }
+}
+
+
+export function toYoutubeManagerSafeErrorSummary(error, depth = 0) {
+  if (depth >= 4) {
+    return Object.freeze({
+      name: "Error",
+      message: "The diagnostic cause chain was truncated.",
+    })
+  }
+  const summary = {
+    name: typeof error?.name === "string" ? error.name : "Error",
+    message: redactDiagnosticText(error?.message ?? String(error ?? "")),
+  }
+  if (typeof error?.code === "string" && /^[A-Z0-9_.-]{1,80}$/.test(error.code)) {
+    summary.code = error.code
+  }
+  if (error?.cause !== undefined) {
+    summary.cause = toYoutubeManagerSafeErrorSummary(error.cause, depth + 1)
+  }
+  if (error instanceof AggregateError && error.errors.length > 0) {
+    summary.errors = error.errors.slice(0, 3).map((nestedError) => (
+      toYoutubeManagerSafeErrorSummary(nestedError, depth + 1)
+    ))
+  }
+  return Object.freeze(summary)
 }
 
 export function toYoutubeManagerSafeDiagnostic(error, {
