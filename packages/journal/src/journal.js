@@ -267,79 +267,67 @@ errors })
    * A serialization failure poisons the active writer and is retained in
    * writeErrors so flush/close cannot report durable success after an omitted event.
    */
-  async record({ event } = {}) {
-    if (!this.started || this.closing || this.closed || !this.filePath) {
+  async appendRecord({ event, line }) {
+    if (this.appendFailed) {
+      const previousAppendError = this.writeErrors.find(
+        (error) => error instanceof JournalEventAppendError,
+      )
       return toResult({
-        error: new JournalOperationStateError({
-            code: "JOURNAL_RECORD_ADMISSION_CLOSED",
-            operation: "record",
-            message: "Journal is not accepting records",
-          }),
-      })
-    }
-    if (this.writeFailed) {
-      return toResult({
-        errors: this.writeErrors.length > 0
-          ? this.writeErrors
-          : [new JournalOperationStateError({
-            code: "JOURNAL_WRITE_FAILURE_NOT_RETAINED",
-            operation: "record",
-            message: "Journal session is failed, but its original write failure was not retained",
-          })],
-      })
-    }
-
-    let line
-    try {
-      line = serializeJournalRecord({ event })
-    } catch (cause) {
-      const error = new JournalEventSerializationError({
-        event,
-        cause,
-      })
-      this.writeFailed = true
-      this.writeErrors.push(error)
-      return toResult({ error })
-    }
-
-    const task = this.writeQueue.then(async () => {
-      if (this.appendFailed) {
-        const previousAppendError = this.writeErrors.find(
-          (error) => error instanceof JournalEventAppendError,
-        )
-        return toResult({
-          error: previousAppendError
-            ?? new JournalEventAppendError({
-              event,
-              cause: new JournalOperationStateError({
+        error: previousAppendError ?? new JournalEventAppendError({
+          event,
+          cause: new JournalOperationStateError({
             code: "JOURNAL_APPEND_BLOCKED_BY_PREVIOUS_FAILURE",
             operation: "append-event",
             message: "A previous Journal append failure poisoned the active session.",
           }),
-            }),
-        })
-      }
-      try {
-        await this.store.append(line)
-        return toResult({ written: true,
-durable: false,
-recordId: event.id })
-      } catch (cause) {
-        const error = new JournalEventAppendError({
-          event,
-          cause,
-        })
-        this.writeFailed = true
-        this.appendFailed = true
-        this.writeErrors.push(error)
-        return toResult({ error })
-      }
-    })
+        }),
+      })
+    }
+    try {
+      await this.store.append(line)
+      return toResult({ written: true, durable: false, recordId: event.id })
+    } catch (cause) {
+      const error = new JournalEventAppendError({ event, cause })
+      this.writeFailed = true
+      this.appendFailed = true
+      this.writeErrors.push(error)
+      return toResult({ error })
+    }
+  }
 
+  async record({ event } = {}) {
+    if (!this.started || this.closing || this.closed || !this.filePath) {
+      return toResult({
+        error: new JournalOperationStateError({
+          code: "JOURNAL_RECORD_ADMISSION_CLOSED",
+          operation: "record",
+          message: "Journal is not accepting records",
+        }),
+      })
+    }
+    if (this.writeFailed) {
+      const errors = this.writeErrors.length > 0
+        ? this.writeErrors
+        : [new JournalOperationStateError({
+          code: "JOURNAL_WRITE_FAILURE_NOT_RETAINED",
+          operation: "record",
+          message: "Journal session is failed, but its original write failure was not retained",
+        })]
+      return toResult({ errors })
+    }
+    let line
+    try {
+      line = serializeJournalRecord({ event })
+    } catch (cause) {
+      const error = new JournalEventSerializationError({ event, cause })
+      this.writeFailed = true
+      this.writeErrors.push(error)
+      return toResult({ error })
+    }
+    const task = this.writeQueue.then(() => this.appendRecord({ event, line }))
     this.writeQueue = task.then(() => undefined)
     return task
   }
-
   /**
    * Read and validate all persisted sessions. Call before start or after close.
    * @param {{ maxRecords?: number, maxSessions?: number, maxBytes?: number, maxRecordBytes?: number }} options
