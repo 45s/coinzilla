@@ -150,6 +150,7 @@ function createServerDependencies({ config, database, sessions, application, log
     submitComment: submissionUseCases ? (input) => submissionUseCases.confirmAndSubmit(input) : undefined,
     listSubmissionHistory: (input) => submissions.list(input),
     allowedDashboardOrigins: config.dashboardOrigins,
+    logger,
   }
 }
 
