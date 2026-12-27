@@ -95,6 +95,7 @@ test("replays the original provider identity across order submission and executi
 
 test("rejects a replayed fill attributed to a different provider account", () => {
   const result = projectHarvesterJournalRecovery({
+    strategyProjectionAdapters,
     records: [
       submissionRequested(),
       submitted(),
