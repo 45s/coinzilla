@@ -6400,11 +6400,7 @@
       "title": "Scenario Runner platform-specific sandbox composition and fail-closed execution",
       "sourceModules": [
         "src/bootstrap/trading-history/create-trading-history-scenario-runner-host.js",
-        "src/bootstrap/trading-history/start-trading-history-api.js",
-        "src/infrastructure/scenario-runner/create-process-scenario-adapter.js",
-        "src/infrastructure/scenario-runner/create-linux-bubblewrap-sandbox-launcher.js",
-        "src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js",
-        "src/infrastructure/http/create-scenario-runner-host.js"
+        "src/bootstrap/trading-history/start-trading-history-api.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -13186,6 +13182,15 @@
     },
     {
       "path": "src/bootstrap/trading-history/create-trading-history-scenario-runner-host.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/trading-history/start-trading-history-api.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
