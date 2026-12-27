@@ -434,7 +434,7 @@ async function listenServer({ server,
  * Start the versioned local HTTP and WebSocket adapters for trading history.
  *
  * @param {{queries: object, environment: "testnet"|"live", host?: string, port?: number, logger?: object, eventBus?: object, operator?: object, marketData?: object}} input
- * @returns {Promise<Readonly<{address: object, close: Function}>>} Bound server and lifecycle handle.
+ * @returns {Promise<Readonly<{address: object, addresses: object[], close: Function}>>} Bound loopback servers and lifecycle handle.
  */
 function createTradingHistoryApiServer({ configuration,
    logger,
@@ -492,6 +492,11 @@ function logIpv6LoopbackBindFailure({ logger, error } = {}) {
       errorName: error?.name ?? "Error",
       errorCode: error?.code ?? "HARVESTER_API_IPV6_LOOPBACK_UNAVAILABLE",
       reason: typeof error?.message === "string" ? error.message : "IPv6 loopback binding failed.",
+      error: {
+        name: error?.name ?? "Error",
+        code: error?.code ?? "HARVESTER_API_IPV6_LOOPBACK_UNAVAILABLE",
+        message: typeof error?.message === "string" ? error.message : "IPv6 loopback binding failed.",
+      },
     })
   } catch {
     // The IPv6 alias is an additional local transport path; diagnostics must not interrupt trading startup.
