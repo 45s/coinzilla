@@ -95,3 +95,38 @@ errors: [cause] },
   assert.equal(pausedFailure.error, result.errors[0], "The safety handler must receive the same typed error returned by the workflow.")
 })
 
+test("classifies a confirmed NOT_SENT broker cancellation with its own code and reason", async () => {
+  const cause = new Error("broker rejected cancellation before sending")
+  const order = {
+    market: { symbol: "ADAUSDT" },
+    side: "BUY",
+    clientOrderId: "shutdown-buy-not-sent",
+    brokerOrderId: "broker-buy-not-sent",
+  }
+  let failure
+  const result = await validateOwnedBuyCancellationResponse({
+    context: {
+      markCancellationFailure: async (input) => {
+        failure = input
+        return { ok: false,
+errors: [input.error] }
+      },
+    },
+    order,
+    result: {
+      ok: false,
+      cancellationOutcome: "NOT_SENT",
+      errors: [cause],
+    },
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false, "A confirmed NOT_SENT cancellation must remain a failed cancellation.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_BROKER_CANCELLATION_NOT_SENT", "The known NOT_SENT outcome must not be mislabeled as unknown.")
+  assert.equal(result.errors[0].cause, cause, "The original broker rejection must remain the native cause.")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_NOT_SENT", "The workflow must expose the exact shutdown decision reason.")
+  assert.match(result.explanation, /broker confirmed that BUY cancellation .* was not sent/i, "The explanation must state that no broker cancellation request was sent.")
+  assert.equal(failure.error, result.errors[0], "The safety handler must receive the same typed NOT_SENT error.")
+})
+
