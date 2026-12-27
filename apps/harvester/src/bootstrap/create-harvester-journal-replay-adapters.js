@@ -1,4 +1,4 @@
-import { StrategyId, normalizeStrategyId } from "./shared/domain/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../shared/domain/strategy-ids.js"
 import { rejectAggressiveJournalReplay, resolveAggressiveJournalStrategyId } from "../strategies/coin-grabber/aggressive/index.js"
 
 function findOrderForJournalFill({ item, orders }) {
