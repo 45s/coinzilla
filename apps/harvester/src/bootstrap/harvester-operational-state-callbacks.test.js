@@ -146,3 +146,108 @@ test("forwards the composed strategy ownership validator to durable submission o
   assert.equal(recorded.length, 1, "A durable submission outcome must be recorded exactly once.")
   assert.equal(recorded[0].validateStrategySubmissionOwnership, validateStrategySubmissionOwnership, "Outcome persistence must receive the same composed strategy policy as submission-intent persistence.")
 })
+
+
+test("composes every durable Operational State callback with the owning store and exact facts", async () => {
+  const store = { runtimeSessionId: "runtime-callback-test" }
+  const calls = new Map()
+  const record = (name) => async (input) => {
+    calls.set(name, input)
+    return { ok: true, data: { durable: true } }
+  }
+  const callbacks = createOperationalStateCallbacks({
+    operationalStateStore: store,
+    recordExecutionFill: record("fill"),
+    recordLegacyPositionReducerMixedSellReconciled: record("mixedSell"),
+    recordRecoveryCycleCompleted: record("cycleCompleted"),
+    recordRecoveryCycleNotCompleted: record("cycleNotCompleted"),
+    recordOrderSubmissionIntent: record("submissionIntent"),
+    recordOrderSubmissionOutcome: record("submissionOutcome"),
+    recordOrderCancellationIntent: record("cancellationIntent"),
+    recordStrategyMarketControl: record("marketControl"),
+    recordSafetyBlockerRaised: record("safetyBlocker"),
+    recordOrderCancellationOutcome: record("cancellationOutcome"),
+  })
+  const order = { clientOrderId: "owned-buy-1" }
+  const fill = { tradeId: "trade-1" }
+  const ownership = { strategyId: "legacy-position-reducer", cycleId: "cycle-1" }
+  const canonicalFills = [{ tradeId: "trade-1" }]
+  const completion = { status: "COMPLETED" }
+
+  await callbacks.onOperationalStateExecutionFill({ fill })
+  await callbacks.onOperationalStateLegacyPositionReducerMixedSellReconciled({
+    terminalOrder: order,
+    ownership,
+    canonicalFills,
+    accountingApplied: true,
+    eligible: true,
+  })
+  await callbacks.onOperationalStateRecoveryCycleCompleted({
+    recoveryLedger: {},
+    position: {},
+    sellOrder: order,
+    completion,
+    minProfit: "0.01",
+    inventoryDisposition: "CLOSED",
+  })
+  await callbacks.onOperationalStateRecoveryCycleNotCompleted({
+    recoveryLedger: {},
+    position: {},
+    sellOrder: order,
+    completion,
+    minProfit: "0.01",
+  })
+  await callbacks.onOperationalStateSubmissionIntent({
+    order,
+    purpose: "RECOVERY_BUY",
+    ownership,
+  })
+  await callbacks.onOperationalStateSubmissionOutcome({
+    order,
+    outcome: "UNKNOWN",
+    purpose: "RECOVERY_BUY",
+    ownership,
+  })
+  await callbacks.onOperationalStateCancellationIntent({
+    order,
+    reason: "PROCESS_SHUTDOWN",
+  })
+  await callbacks.onOperationalStateStrategyMarketPaused({
+    symbol: "ADAUSDT",
+    reason: "TEST_PAUSE",
+    error: new Error("test"),
+  })
+  await callbacks.onSafetyBlockerRaised({
+    scope: "MARKET",
+    symbol: "ADAUSDT",
+    reason: "TEST_BLOCKER",
+    evidence: { z: 2, a: 1 },
+  })
+  await callbacks.onOperationalStateCancellationOutcome({
+    order,
+    canceledOrder: { ...order, status: "CANCELED" },
+    reason: "PROCESS_SHUTDOWN",
+    outcome: "CANCELED",
+  })
+
+  assert.equal(calls.get("fill").operationalStateStore, store)
+  assert.equal(calls.get("fill").fill, fill)
+  assert.equal(calls.get("mixedSell").canonicalFills, canonicalFills)
+  assert.equal(calls.get("cycleCompleted").inventoryDisposition, "CLOSED")
+  assert.equal(calls.get("cycleNotCompleted").minProfit, "0.01")
+  assert.equal(calls.get("submissionIntent").validateStrategySubmissionOwnership instanceof Function, true)
+  assert.equal(calls.get("submissionOutcome").validateStrategySubmissionOwnership, calls.get("submissionIntent").validateStrategySubmissionOwnership)
+  assert.equal(calls.get("cancellationIntent").reason, "PROCESS_SHUTDOWN")
+  assert.equal(calls.get("marketControl").transitionId, "runtime-callback-test:1")
+  assert.equal(calls.get("marketControl").error.message, "test")
+  assert.match(calls.get("safetyBlocker").evidenceDigest, /^[a-f0-9]{64}$/)
+  assert.equal(calls.get("safetyBlocker").reason, "TEST_BLOCKER")
+  assert.equal(calls.get("cancellationOutcome").outcome, "CANCELED")
+})
+
+test("does not expose Operational State callbacks when no store is configured", () => {
+  const callbacks = createOperationalStateCallbacks()
+  for (const callback of Object.values(callbacks)) {
+    assert.equal(callback, undefined, "A missing Operational State Store must not create a callable persistence adapter.")
+  }
+})
