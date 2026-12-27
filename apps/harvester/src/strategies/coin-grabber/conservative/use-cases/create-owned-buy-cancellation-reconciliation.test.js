@@ -728,3 +728,29 @@ test("preserves failure-state callback exceptions after an unknown broker cancel
   assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_FAILURE_STATE_UPDATE_FAILED")
   assert.match(result.explanation, /^REASON: /)
 })
+
+test("retains fill-history and safety-pause failures when both boundaries fail", async () => {
+  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED", executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const historyCause = new Error("broker fill history unavailable")
+  const pauseCause = new Error("safety-pause persistence unavailable")
+  const result = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: { getFills: async () => { throw historyCause } },
+      pause: async () => { throw pauseCause },
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: true,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors.length, 2, "Both the primary reconciliation failure and safety-pause failure must remain visible.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_BUY_FILL_HISTORY_RECONCILIATION_FAILED")
+  assert.equal(result.errors[0].cause, historyCause)
+  assert.equal(result.errors[1].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_SAFETY_PAUSE_FACT_NOT_DURABLE")
+  assert.equal(result.errors[1].cause, pauseCause)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_FILL_RECONCILIATION_PAUSE_NOT_DURABLE")
+  assert.match(result.explanation, /^REASON: /)
+})
