@@ -37,8 +37,9 @@ function resolveOAuthCallbackFailureMessage(code: string | undefined): string {
     YOUTUBE_MANAGER_OAUTH_VERIFIER_ROTATION_CONFLICT: 'Pending OAuth state changed before its verifier could be rotated. Start a new Google connection.',
     YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED: 'Google authorization failed. Check the Harvester YouTube Manager log for the underlying reason.',
   };
-  return code && messages[code]
-    ? messages[code]
+  if (code && messages[code]) return `CODE: ${code} — ${messages[code]}`;
+  return code
+    ? `CODE: ${code} — Google authorization was not completed. Check the Harvester YouTube Manager log for the underlying reason.`
     : 'Google authorization was not completed. You can try connecting the account again.';
 }
 
