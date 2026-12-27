@@ -15,9 +15,9 @@ import {
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
 import { projectHarvesterOperationalState } from "../operation-state/infrastructure/project-harvester.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
-import { createHarvesterOperationalStateProjectors } from "../shared/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "./create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "./create-harvester-strategy-fact-validators.js"
+import { createHarvesterOperationalStateProjectors } from "./create-harvester-operational-state-projectors.js"
 import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { createLedgerHistoryRepositories } from "../ledger/infrastructure/ledger-history-repositories.js"
 import { createLedgerExecutionRepository } from "../ledger/infrastructure/ledger-execution-repository.js"
