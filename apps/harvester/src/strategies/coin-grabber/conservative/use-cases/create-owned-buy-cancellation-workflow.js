@@ -268,6 +268,75 @@ async function cancelAndRecordOwnedBuyOrder({
   return result.data
 }
 
+function createCancellationSafetyPauseError({ context, order, symbol, reason, cause } = {}) {
+  if (cause?.code === CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE) {
+    return cause
+  }
+  return createCancellationBoundaryError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
+    operation: "persist-cancellation-failure-safety-pause",
+    order,
+    reason,
+    reasonSuffix: "BUY_CANCELLATION_FAILURE_PAUSE_NOT_DURABLE",
+    state: context.state,
+    cause,
+    explanation: `REASON: The strategy safety-pause callback failed for ${symbol}; the unresolved BUY cancellation remains blocked and requires operator attention.`,
+  })
+}
+
+async function persistCancellationFailureSafetyPause({ context, order, symbol, reason, reasonCode, explanation, error } = {}) {
+  try {
+    if (typeof context.pause !== "function") {
+      return createCancellationSafetyPauseError({
+        context,
+        order,
+        symbol,
+        reason,
+      })
+    }
+    const pauseResult = await context.pause({
+      symbol,
+      reason: reasonCode,
+      reasonCode,
+      explanation,
+      error,
+    })
+    if (pauseResult?.ok === false) {
+      return createCancellationSafetyPauseError({
+        context,
+        order,
+        symbol,
+        reason,
+        cause: pauseResult.errors?.[0],
+      })
+    }
+    return undefined
+  } catch (cause) {
+    return createCancellationSafetyPauseError({
+      context,
+      order,
+      symbol,
+      reason,
+      cause,
+    })
+  }
+}
+
+function recordCancellationSafetyPauseFailure({ context, symbol, failure, errors, failureBySymbol, error }) {
+  errors.push(error)
+  reportCancellationBoundaryFailure({
+    logger: context.logger,
+    error,
+  })
+  failureBySymbol.set(symbol, {
+    ...failure,
+    symbol,
+    reasonCode: error.reasonCode,
+    explanation: error.explanation,
+    error,
+  })
+}
+
 async function pauseOwnedBuyCancellationFailures({
   context,
   activeBuyOrders,
@@ -282,59 +351,22 @@ async function pauseOwnedBuyCancellationFailures({
     const explanation = failure?.explanation ?? error?.explanation ??
       `REASON: Owned BUY cancellation for ${symbol} remains unresolved.`
     const order = activeBuyOrders.find((candidate) => candidate.market.symbol === symbol)
-    try {
-      if (typeof context.pause !== "function") {
-        throw createCancellationBoundaryError({
-          code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
-          operation: "persist-cancellation-failure-safety-pause",
-          order,
-          reason,
-          reasonSuffix: "BUY_CANCELLATION_FAILURE_PAUSE_NOT_DURABLE",
-          state: context.state,
-          explanation: `REASON: The strategy safety-pause capability is unavailable for ${symbol}; the unresolved BUY cancellation must remain blocked.`,
-        })
-      }
-      const pauseResult = await context.pause({
+    const pauseError = await persistCancellationFailureSafetyPause({
+      context,
+      order,
+      symbol,
+      reason,
+      reasonCode,
+      explanation,
+      error,
+    })
+    if (pauseError) {
+      recordCancellationSafetyPauseFailure({
+        context,
         symbol,
-        reason: reasonCode,
-        reasonCode,
-        explanation,
-        error,
-      })
-      if (pauseResult?.ok === false) {
-        throw pauseResult.errors?.[0] ?? createCancellationBoundaryError({
-          code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
-          operation: "persist-cancellation-failure-safety-pause",
-          order,
-          reason,
-          reasonSuffix: "BUY_CANCELLATION_FAILURE_PAUSE_NOT_DURABLE",
-          state: context.state,
-          explanation: `REASON: The strategy safety-pause callback rejected the unresolved cancellation for ${symbol}.`,
-        })
-      }
-    } catch (cause) {
-      const pauseError = cause?.code === CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE
-        ? cause
-        : createCancellationBoundaryError({
-          code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
-          operation: "persist-cancellation-failure-safety-pause",
-          order,
-          reason,
-          reasonSuffix: "BUY_CANCELLATION_FAILURE_PAUSE_NOT_DURABLE",
-          state: context.state,
-          cause,
-          explanation: `REASON: The strategy safety-pause callback failed for ${symbol}; the unresolved BUY cancellation remains blocked and requires operator attention.`,
-        })
-      errors.push(pauseError)
-      reportCancellationBoundaryFailure({
-        logger: context.logger,
-        error: pauseError,
-      })
-      failureBySymbol.set(symbol, {
-        ...failure,
-        symbol,
-        reasonCode: pauseError.reasonCode,
-        explanation: pauseError.explanation,
+        failure,
+        errors,
+        failureBySymbol,
         error: pauseError,
       })
     }
