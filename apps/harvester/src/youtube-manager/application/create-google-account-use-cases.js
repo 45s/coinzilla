@@ -188,25 +188,9 @@ async function completeAuthorization({
     dashboardOrigin: transaction.dashboardOrigin,
   })
 }
-async function getAccessToken({
-                                ownerId,
-                                accountId,
-                                googleOAuth,
-                                accounts,
-                              }) {
-  const refreshToken = accounts.getRefreshToken({
-    ownerId,
-    accountId,
-  })
-  if (!refreshToken) {
-    throw new YouTubeManagerOAuthError({
-      code: "REAUTHORIZATION_REQUIRED",
-      message: "This Google account must be reauthorized.",
-    })
-  }
-  let tokens
+async function refreshGoogleAccessToken({ refreshToken, ownerId, accountId, googleOAuth, accounts }) {
   try {
-    tokens = await googleOAuth.refreshAccessToken({ refreshToken })
+    return await googleOAuth.refreshAccessToken({ refreshToken })
   } catch (failure) {
     if (failure?.code === "invalid_grant") {
       try {
@@ -233,6 +217,31 @@ async function getAccessToken({
       cause: failure,
     })
   }
+}
+
+async function getAccessToken({
+  ownerId,
+  accountId,
+  googleOAuth,
+  accounts,
+}) {
+  const refreshToken = accounts.getRefreshToken({
+    ownerId,
+    accountId,
+  })
+  if (!refreshToken) {
+    throw new YouTubeManagerOAuthError({
+      code: "REAUTHORIZATION_REQUIRED",
+      message: "This Google account must be reauthorized.",
+    })
+  }
+  const tokens = await refreshGoogleAccessToken({
+    refreshToken,
+    ownerId,
+    accountId,
+    googleOAuth,
+    accounts,
+  })
   if (tokens.refreshToken) {
     try {
       accounts.replaceRefreshToken({
