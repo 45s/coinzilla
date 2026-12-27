@@ -70,7 +70,9 @@ function validateApiServerConfiguration({
   })
 }
 
-function createConfiguredServer({ createRequestHandler, queries,
+function createConfiguredServer({
+  createRequestHandler,
+  queries,
   environment,
   logger,
   operator,
@@ -82,7 +84,8 @@ function createConfiguredServer({ createRequestHandler, queries,
   tradingConsoles,
   ledger,
   youtubeManagerRequestHandler,
-youtubeManagerAvailability } = {}) {
+  youtubeManagerAvailability,
+} = {}) {
   const serverReference = { server: null }
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
@@ -110,9 +113,11 @@ youtubeManagerAvailability } = {}) {
   return server
 }
 
-async function listenServer({ server,
+async function listenServer({
+  server,
   host,
-port } = {}) {
+  port,
+} = {}) {
   await new Promise((...callbacks) => {
     const [resolve, reject] = callbacks
     server.once("error", reject)
@@ -130,7 +135,9 @@ port } = {}) {
  * @param {{queries: object, environment: "testnet"|"live", host?: string, port?: number, logger?: object, eventBus?: object, operator?: object, marketData?: object}} input
  * @returns {Promise<Readonly<{address: object, addresses: object[], close: Function}>>} Bound loopback servers and lifecycle handle.
  */
-function createTradingHistoryApiServer({ createRequestHandler, configuration,
+function createTradingHistoryApiServer({
+  createRequestHandler,
+  configuration,
   logger,
   eventBus,
   operator,
@@ -143,7 +150,8 @@ function createTradingHistoryApiServer({ createRequestHandler, configuration,
   tradingConsoles,
   ledger,
   youtubeManagerRequestHandler,
-youtubeManagerAvailability }) {
+  youtubeManagerAvailability,
+}) {
   const serverOptions = {
     queries: configuration.queries,
     environment: configuration.environment,
@@ -197,9 +205,9 @@ function createIpv6LoopbackBindDiagnostic(error) {
     causeCode: error?.code ?? null,
     reason: message,
     error: {
-      name,
-      code: error?.code ?? null,
-      message,
+    name,
+    code: error?.code ?? null,
+    message,
     },
   }
 }
