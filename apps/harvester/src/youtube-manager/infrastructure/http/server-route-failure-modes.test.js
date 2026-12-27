@@ -423,3 +423,53 @@ test("returns a safe native failure code without exposing private exception deta
     },
   })
 })
+
+test("reports disconnected database readiness with a feature-owned reason", async () => {
+  await withServer({
+    serverOptions: {
+      isReady: () => false,
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`)
+      assert.equal(response.status, 503)
+      assert.deepEqual(await response.json(), {
+        status: "unavailable",
+        error: {
+          code: "YOUTUBE_MANAGER_NOT_READY",
+          message: "YouTube Manager is not ready.",
+          reason: "The dedicated YouTube Manager SQLite database is not connected.",
+        },
+      })
+    },
+  })
+})
+
+test("logs readiness-check exceptions and returns only a safe native reason code", async () => {
+  const readinessError = Object.assign(new Error("private database path"), {
+    code: "SQLITE_CANTOPEN",
+  })
+  const logs = []
+  await withServer({
+    serverOptions: {
+      isReady: () => {
+        throw readinessError
+      },
+      logger: {
+        error(entry) {
+          logs.push(entry)
+        },
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`)
+      assert.equal(response.status, 503)
+      const body = await response.json()
+      assert.equal(body.error.code, "YOUTUBE_MANAGER_READINESS_CHECK_FAILED")
+      assert.equal(body.error.reason, "SQLITE_CANTOPEN")
+      assert.equal(JSON.stringify(body).includes("private database path"), false)
+    },
+  })
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0].error, readinessError,
+    "The original readiness exception must remain available in structured logs.")
+})
