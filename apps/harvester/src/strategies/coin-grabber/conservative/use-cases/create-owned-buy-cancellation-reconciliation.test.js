@@ -68,15 +68,18 @@ test("wraps generic broker cancellation failures with typed order context and a 
     context: {
       markCancellationFailure: async (input) => {
         pausedFailure = input
-        return { ok: false, errors: [input.error] }
+        return { ok: false,
+errors: [input.error] }
       },
       markCancellationUnknown: async (input) => {
         pausedFailure = input
-        return { ok: false, errors: [input.error] }
+        return { ok: false,
+errors: [input.error] }
       },
     },
     order,
-    result: { ok: false, errors: [cause] },
+    result: { ok: false,
+errors: [cause] },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
