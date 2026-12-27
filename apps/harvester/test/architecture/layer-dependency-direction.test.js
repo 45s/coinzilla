@@ -297,7 +297,7 @@ test("Journal application owns generic replay contracts, not strategy-specific r
   const journalApplication = modules.filter(({ file }) =>
     file.startsWith("apps/harvester/src/journal/application/")
   )
-  const strategyPolicy = /assertLegacyPositionReducerJournalReplayDeferred|createLegacyPositionReducerOrderOwnership|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|LEGACY_POSITION_REDUCER/
+  const strategyPolicy = /assertLegacyPositionReducerJournalReplayDeferred|createLegacyPositionReducerOrderOwnership|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|LEGACY_POSITION_REDUCER|legacyPositionReducerBuyExecutionByCycle|recoveryLedgers|trailingBuySequenceBySymbol|completedCycleSequenceBySymbol|replacementIntents|trailingBuyRepriceIntents|recoveryManagedPausedMarkets|recoveryManagedCancellationClientOrderIds/
   const violations = journalApplication
     .filter(({ source }) => strategyPolicy.test(source))
     .map(({ file }) => file)
