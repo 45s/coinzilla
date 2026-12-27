@@ -7,7 +7,7 @@ import { prepareHarvesterStartupState, startHarvester } from "../../src/bootstra
 import { createBroker } from "./broker-test-support.js"
 import { resolveHarvesterOptions } from "../../src/bootstrap/config/resolve-harvester-options.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterStrategyFactValidators } from "../../../src/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategyFactValidators } from "../../src/bootstrap/create-harvester-strategy-fact-validators.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 import { recordConfigurationBaseline } from "../../src/use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../src/use-cases/record-process-started.js"
