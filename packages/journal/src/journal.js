@@ -8,99 +8,9 @@ import { readJournalRecords } from "./read-journal-records.js"
 import { replayJournalRecords } from "./replay-journal-records.js"
 
 function createJournalErrorLogFields({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  error,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  errors,
-} = {}) {
+                                       error,
+                                       errors,
+                                     } = {}) {
   const primaryError = error ?? errors[0]
   return {
     ...(primaryError === undefined ? {} : { error: primaryError }),
@@ -189,10 +99,10 @@ export class Journal {
   async start() {
     if (this.started || this.starting || this.closing || this.closed) {
       return toResult({ error: new JournalOperationStateError({
-        code: "JOURNAL_START_NOT_ALLOWED_IN_CURRENT_STATE",
-        operation: "start",
-        message: "Journal has already started or closed",
-      }) })
+            code: "JOURNAL_START_NOT_ALLOWED_IN_CURRENT_STATE",
+            operation: "start",
+            message: "Journal has already started or closed",
+          }) })
     }
     if (!this.eventBus || typeof this.eventBus.subscribeAll !== "function") {
       return toResult({ error: new TypeError("A valid eventBus is required") })
@@ -208,87 +118,9 @@ export class Journal {
   }
 
   reportWriteFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    writeResult,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    event,
-  } = {}) {
+                       writeResult,
+                       event,
+                     } = {}) {
     if (writeResult?.ok !== false || this.writeFailureReported) {
       return
     }
@@ -329,77 +161,11 @@ export class Journal {
   subscribeToEvents() {
     return this.eventBus.subscribeAll({
       handler: async (event) => {
-      const writeResult = await this.record({ event })
-      this.reportWriteFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        writeResult,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        event,
-      })
+        const writeResult = await this.record({ event })
+        this.reportWriteFailure({
+          writeResult,
+          event,
+        })
       },
     })
   }
@@ -427,18 +193,18 @@ export class Journal {
       await this.store.ensureDirectory()
       if (this.closing || this.closed) {
         return toResult({ error: new JournalOperationStateError({
-          code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
-          operation: "start",
-          message: "Journal was closed during startup",
-        }) })
+            code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
+            operation: "start",
+            message: "Journal was closed during startup",
+          }) })
       }
       await this.store.acquireWriter()
       if (this.closing || this.closed) {
         const errors = [new JournalOperationStateError({
-          code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
-          operation: "start",
-          message: "Journal was closed during startup",
-        })]
+            code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
+            operation: "start",
+            message: "Journal was closed during startup",
+          })]
         this.startupCleanupErrors = await this.cleanupStoreResources(errors)
         return toResult({ errors })
       }
@@ -446,10 +212,10 @@ export class Journal {
       this.filePath = filePath
       if (this.closing || this.closed) {
         const errors = [new JournalOperationStateError({
-          code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
-          operation: "start",
-          message: "Journal was closed during startup",
-        })]
+            code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
+            operation: "start",
+            message: "Journal was closed during startup",
+          })]
         this.startupCleanupErrors = await this.cleanupStoreResources(errors)
         return toResult({ errors })
       }
@@ -466,52 +232,8 @@ export class Journal {
     } catch (error) {
       const errors = [error]
       this.startupCleanupErrors = await this.cleanupStoreResources(errors)
-      this.reportError({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        message: "Failed to start journal",
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        errors,
-      })
+      this.reportError({ message: "Failed to start journal",
+errors })
       return toResult({ errors })
     } finally {
       this.starting = false
@@ -552,95 +274,9 @@ export class Journal {
    * writeErrors so flush/close cannot report durable success after an omitted event.
    */
   async appendRecord({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    event,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    line,
-  }) {
+                       event,
+                       line,
+                     }) {
     if (this.appendFailed) {
       const previousAppendError = this.writeErrors.find(
         (error) => error instanceof JournalEventAppendError,
@@ -649,124 +285,25 @@ export class Journal {
         error: previousAppendError ?? new JournalEventAppendError({
           event,
           cause: new JournalOperationStateError({
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  code: "JOURNAL_APPEND_BLOCKED_BY_PREVIOUS_FAILURE",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  operation: "append-event",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  message: "A previous Journal append failure poisoned the active session.",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  }),
+            code: "JOURNAL_APPEND_BLOCKED_BY_PREVIOUS_FAILURE",
+            operation: "append-event",
+            message: "A previous Journal append failure poisoned the active session.",
+          }),
         }),
       })
     }
     try {
       await this.store.append(line)
       return toResult({
-
-
-
-
-
-
-
-
-
-        written: true,
-
-
-
-
-
-
-
-
-
-        durable: false,
-
-
-
-
-
-
-
-
-
-        recordId: event.id,
-      })
+                        written: true,
+                        durable: false,
+                        recordId: event.id,
+                      })
     } catch (cause) {
       const error = new JournalEventAppendError({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        event,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        cause,
-      })
+                                                  event,
+                                                  cause,
+                                                })
       this.writeFailed = true
       this.appendFailed = true
       this.writeErrors.push(error)
@@ -799,169 +336,17 @@ export class Journal {
       line = serializeJournalRecord({ event })
     } catch (cause) {
       const error = new JournalEventSerializationError({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        event,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        cause,
-      })
+                                                         event,
+                                                         cause,
+                                                       })
       this.writeFailed = true
       this.writeErrors.push(error)
       return toResult({ error })
     }
     const task = this.writeQueue.then(() => this.appendRecord({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      event,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      line,
-    }))
+                                                                event,
+                                                                line,
+                                                              }))
     this.writeQueue = task.then(() => undefined)
     return task
   }
@@ -970,57 +355,17 @@ export class Journal {
    * @param {{ maxRecords?: number, maxSessions?: number, maxBytes?: number, maxRecordBytes?: number }} options
    */
   async read({
-
-
-
-
-
-
-
-
-
-
-    maxRecords,
-
-
-
-
-
-
-
-
-
-
-    maxSessions,
-
-
-
-
-
-
-
-
-
-
-    maxBytes,
-
-
-
-
-
-
-
-
-
-
-    maxRecordBytes,
-  } = {}) {
+               maxRecords,
+               maxSessions,
+               maxBytes,
+               maxRecordBytes,
+             } = {}) {
     if (this.started || this.starting || this.closing) {
       return toResult({ error: new JournalOperationStateError({
-        code: "JOURNAL_READ_REQUIRES_STOPPED_STATE",
-        operation: "read",
-        message: "Journal records can only be read while the journal is stopped",
-      }) })
+            code: "JOURNAL_READ_REQUIRES_STOPPED_STATE",
+            operation: "read",
+            message: "Journal records can only be read while the journal is stopped",
+          }) })
     }
     return readJournalRecords({
       store: this.store,
@@ -1037,48 +382,18 @@ export class Journal {
    * @param {{ handler: (input: { record: object }) => unknown, maxRecords?: number, maxSessions?: number, maxBytes?: number, maxRecordBytes?: number }} options
    */
   async replay({
-
-
-
-
-
-
-    handler,
-
-
-
-
-
-
-    maxRecords,
-
-
-
-
-
-
-    maxSessions,
-
-
-
-
-
-
-    maxBytes,
-
-
-
-
-
-
-    maxRecordBytes,
-  } = {}) {
+                 handler,
+                 maxRecords,
+                 maxSessions,
+                 maxBytes,
+                 maxRecordBytes,
+               } = {}) {
     if (this.started || this.starting || this.closing) {
       return toResult({ error: new JournalOperationStateError({
-        code: "JOURNAL_REPLAY_REQUIRES_STOPPED_STATE",
-        operation: "replay",
-        message: "Journal can only be replayed while stopped",
-      }) })
+            code: "JOURNAL_REPLAY_REQUIRES_STOPPED_STATE",
+            operation: "replay",
+            message: "Journal can only be replayed while stopped",
+          }) })
     }
     return replayJournalRecords({
       store: this.store,
@@ -1100,10 +415,10 @@ export class Journal {
   async flush() {
     if (!this.started || !this.filePath || this.closeInProgress || this.closing || this.closed) {
       return toResult({ error: new JournalOperationStateError({
-        code: "JOURNAL_FLUSH_REQUIRES_STARTED_STATE",
-        operation: "flush",
-        message: "Journal must be started to flush durable records",
-      }) })
+            code: "JOURNAL_FLUSH_REQUIRES_STARTED_STATE",
+            operation: "flush",
+            message: "Journal must be started to flush durable records",
+          }) })
     }
 
     const flushPromise = this.flushQueue.then(() => this.flushLifecycle())
@@ -1131,10 +446,10 @@ export class Journal {
   async flushWrites() {
     if (!this.started || !this.filePath || this.closeInProgress || this.closing || this.closed) {
       return toResult({ error: new JournalOperationStateError({
-        code: "JOURNAL_WRITE_FLUSH_REQUIRES_STARTED_STATE",
-        operation: "flush-writes",
-        message: "Journal must be started to flush durable writes",
-      }) })
+            code: "JOURNAL_WRITE_FLUSH_REQUIRES_STARTED_STATE",
+            operation: "flush-writes",
+            message: "Journal must be started to flush durable writes",
+          }) })
     }
 
     const flushPromise = this.writeFlushQueue.then(() => this.flushWritesLifecycle())
@@ -1176,41 +491,8 @@ export class Journal {
       return toResult({ errors })
     }
     return toResult({
-
-
-
-
-
-
-
-
-
-
-
       flushed: true,
-
-
-
-
-
-
-
-
-
-
-
       durable: true,
-
-
-
-
-
-
-
-
-
-
-
       filePath: this.filePath,
     })
   }
@@ -1227,69 +509,7 @@ export class Journal {
         await this.store.sync()
       } catch (cause) {
         const error = new JournalSessionSyncError({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
           operation,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
           cause,
         })
         if (!this.reportedSyncFailures.has(cause)) {
@@ -1342,44 +562,9 @@ export class Journal {
       return toResult({ errors })
     }
 
-    return toResult({
-
-
-
-
-
-
-
-
-
-
-
-      flushed: true,
-
-
-
-
-
-
-
-
-
-
-
-      durable: true,
-
-
-
-
-
-
-
-
-
-
-
-      filePath: this.filePath,
-    })
+    return toResult({ flushed: true,
+durable: true,
+filePath: this.filePath })
   }
 
 
@@ -1402,76 +587,16 @@ export class Journal {
           durable: false,
         })
       }
-      return toResult({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        closed: true,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        durable: true,
-      })
+      return toResult({ closed: true,
+durable: true })
     }
     if (this.closeInProgress || this.closing) {
       return toResult({
         error: new JournalOperationStateError({
-          code: "JOURNAL_CLOSE_ALREADY_IN_PROGRESS",
-          operation: "close",
-          message: "Journal is already closing",
-        }),
+            code: "JOURNAL_CLOSE_ALREADY_IN_PROGRESS",
+            operation: "close",
+            message: "Journal is already closing",
+          }),
       })
     }
 
@@ -1534,104 +659,15 @@ export class Journal {
         filePath: this.filePath,
       })
       return toResult({
-
-
-
-
-
-
-
-
-
         errors: cleanupErrors,
-
-
-
-
-
-
-
-
-
         closed: true,
-
-
-
-
-
-
-
-
-
         durable: false,
       })
     }
 
     this.closeDurable = true
     return toResult({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       closed: true,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       durable: true,
     })
   }
@@ -1695,23 +731,8 @@ export class Journal {
   reportCloseFailure(errors) {
     this.closeDurable = false
     this.reportError({
-
-
-
-
-
       message: "Journal closed with errors",
-
-
-
-
-
       errors,
-
-
-
-
-
       filePath: this.filePath,
     })
 
@@ -1733,170 +754,25 @@ export class Journal {
     }
 
     return toResult({
-
-
-
-
-
-
-
-
-
-
-
       closed: true,
-
-
-
-
-
-
-
-
-
-
-
       durable: true,
-
-
-
-
-
-
-
-
-
-
-
       filePath: this.filePath,
     })
   }
 
   reportError({
-
-
-
-
-
-
-
-
-
-
-
-
-    message,
-
-
-
-
-
-
-
-
-
-
-
-
-    errors = [],
-
-
-
-
-
-
-
-
-
-
-
-
-    error,
-
-
-
-
-
-
-
-
-
-
-
-
-    ...context,
-  } = {}) {
+                message,
+                errors = [],
+                error,
+                ...context,
+              } = {}) {
     try {
       this.logger.error?.({
         message,
         component: "Journal",
         ...context,
         ...createJournalErrorLogFields({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
           error,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
           errors,
         }),
       })
