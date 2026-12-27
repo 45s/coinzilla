@@ -8,6 +8,29 @@ import {
   createConservativeDurableIntentPublicationError,
 } from "./durable-intent-publication-error.js"
 
+function createDurableIntentContext({ eventName, data } = {}) {
+  const context = { eventName }
+  if (typeof data?.symbol === "string") {
+    context.symbol = data.symbol
+  }
+  if (typeof data?.side === "string") {
+    context.side = data.side
+  }
+  if (typeof data?.clientOrderId === "string") {
+    context.clientOrderId = data.clientOrderId
+  }
+  if (typeof data?.brokerOrderId === "string") {
+    context.brokerOrderId = data.brokerOrderId
+  }
+  if (typeof data?.ownership?.strategyId === "string") {
+    context.strategyId = data.ownership.strategyId
+  }
+  if (typeof data?.reason === "string") {
+    context.intentReason = data.reason
+  }
+  return context
+}
+
 function createDurableIntentError({
   code,
   eventName,
@@ -16,24 +39,44 @@ function createDurableIntentError({
   cause,
   explanation,
 } = {}) {
-  const context = {
-    eventName,
-    ...(typeof data?.symbol === "string" ? { symbol: data.symbol } : {}),
-    ...(typeof data?.side === "string" ? { side: data.side } : {}),
-    ...(typeof data?.clientOrderId === "string" ? { clientOrderId: data.clientOrderId } : {}),
-    ...(typeof data?.brokerOrderId === "string" ? { brokerOrderId: data.brokerOrderId } : {}),
-    ...(typeof data?.ownership?.strategyId === "string"
-      ? { strategyId: data.ownership.strategyId }
-      : {}),
-    ...(typeof data?.reason === "string" ? { intentReason: data.reason } : {}),
-  }
   return createConservativeDurableIntentPublicationError({
     code,
     message: explanation,
     explanation,
-    context,
+    context: createDurableIntentContext({ eventName, data }),
     ...(reasonCode === undefined ? {} : { reasonCode }),
     ...(cause === undefined ? {} : { cause }),
+  })
+}
+
+function createAsyncPublicationResult({ eventName, data, reasonCode } = {}) {
+  // Initial BUY observation is optional; cancellation and recovery SELL
+  // intents must be synchronously accepted before a durable Journal flush.
+  if (eventName === HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_REQUESTED &&
+      data?.side === "BUY") {
+    return toResult({ data: { skipped: true } })
+  }
+  return toResult({
+    error: createDurableIntentError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.ASYNC_PUBLICATION_NOT_ALLOWED,
+      eventName,
+      data,
+      reasonCode,
+      explanation: "REASON: The lifecycle intent publisher returned pending asynchronous work; the broker mutation was not attempted because Journal durability cannot be proven.",
+    }),
+  })
+}
+
+function createRejectedPublicationResult({ published, eventName, data, reasonCode } = {}) {
+  return toResult({
+    error: createDurableIntentError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.EVENT_PUBLICATION_FAILED,
+      eventName,
+      data,
+      reasonCode,
+      cause: published.errors?.[0],
+      explanation: "REASON: The lifecycle intent event was rejected before Journal persistence; the broker mutation was not attempted.",
+    }),
   })
 }
 
@@ -51,32 +94,14 @@ function observeDurableIntentPublication({
       // this synchronous safety boundary has already failed closed.
       void Promise.resolve(published).catch(() => undefined)
     }
-    // Initial BUY observation is optional; cancellation and recovery SELL
-    // intents must be synchronously accepted before a durable Journal flush.
-    if (eventName === HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_REQUESTED &&
-        data?.side === "BUY") {
-      return toResult({ data: { skipped: true } })
-    }
-    return toResult({
-      error: createDurableIntentError({
-        code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.ASYNC_PUBLICATION_NOT_ALLOWED,
-        eventName,
-        data,
-        reasonCode,
-        explanation: "REASON: The lifecycle intent publisher returned pending asynchronous work; the broker mutation was not attempted because Journal durability cannot be proven.",
-      }),
-    })
+    return createAsyncPublicationResult({ eventName, data, reasonCode })
   }
   if (published?.ok === false) {
-    return toResult({
-      error: createDurableIntentError({
-        code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.EVENT_PUBLICATION_FAILED,
-        eventName,
-        data,
-        reasonCode,
-        cause: published.errors?.[0],
-        explanation: "REASON: The lifecycle intent event was rejected before Journal persistence; the broker mutation was not attempted.",
-      }),
+    return createRejectedPublicationResult({
+      published,
+      eventName,
+      data,
+      reasonCode,
     })
   }
   if (published?.skipped === true) {
