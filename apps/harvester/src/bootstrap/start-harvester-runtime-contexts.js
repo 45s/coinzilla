@@ -1,8 +1,8 @@
 import { isMarketDataFresh } from "../domain/market/is-market-data-fresh.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createStopWorkflow as createAggressiveStopWorkflow, resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
-import { createLatestTransitionEvaluator } from "../shared/bootstrap/create-latest-transition-evaluator.js"
-import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "../shared/bootstrap/create-harvester-trading-engine.js"
+import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
+import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "./create-harvester-trading-engine.js"
 import {
   GC_AGGRESSIVE_CONFIG,
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
@@ -18,7 +18,7 @@ import { createPortfolioWorkflow } from "../use-cases/create-portfolio-workflow.
 import {
   assertStrategyPortfolioCapabilities,
   createStrategyPortfolioCapabilitiesFactory,
-} from ".././create-strategy-portfolio-capabilities-factory.js"
+} from "./create-strategy-portfolio-capabilities-factory.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
