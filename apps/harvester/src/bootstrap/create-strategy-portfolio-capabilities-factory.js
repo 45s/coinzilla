@@ -4,7 +4,7 @@ import { createStrategyLogger } from "../application/logging/create-strategy-log
 import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "../strategies/coin-grabber/aggressive/index.js"
 import { createPortfolioCapabilities as createConservativePortfolioCapabilities } from "../strategies/coin-grabber/conservative/index.js"
 
-export function createStrategyPortfolioCapabilitiesFactory({ startup } = {}) {
+export function createStrategyPortfolioCapabilitiesFactory({ startup, onRecoveryCycleCompleted } = {}) {
   return ({
     state,
     enqueueTransition,
@@ -13,9 +13,6 @@ export function createStrategyPortfolioCapabilitiesFactory({ startup } = {}) {
     evaluateStrategy,
     logger,
     onOperationalStateExecutionFill,
-    onOperationalStateRecoveryCycleCompleted,
-    onOperationalStateRecoveryCycleNotCompleted,
-    onRecoveryCycleCompleted,
   }) => {
     const aggressiveLogger = createStrategyLogger({
       logger: startup?.logger ?? defaultLogger,
@@ -31,8 +28,8 @@ export function createStrategyPortfolioCapabilitiesFactory({ startup } = {}) {
         logger,
         onCommissionAsset: startup.onCommissionAsset,
         onOperationalStateExecutionFill,
-        onOperationalStateRecoveryCycleCompleted,
-        onOperationalStateRecoveryCycleNotCompleted,
+        onOperationalStateRecoveryCycleCompleted: startup.onOperationalStateRecoveryCycleCompleted,
+        onOperationalStateRecoveryCycleNotCompleted: startup.onOperationalStateRecoveryCycleNotCompleted,
         onRecoveryCycleCompleted,
       }),
       ...createAggressivePortfolioCapabilities({
