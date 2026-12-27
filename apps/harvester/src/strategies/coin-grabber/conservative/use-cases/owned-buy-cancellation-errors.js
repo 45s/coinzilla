@@ -56,3 +56,28 @@ export function createCancellationBoundaryError({
     ...(cause === undefined ? {} : { cause }),
   })
 }
+
+
+export function createOwnedBuyReconciliationError({
+  code,
+  operation,
+  order,
+  reasonCode,
+  explanation,
+  cause,
+  state,
+} = {}) {
+  return createConservativeDurableIntentPublicationError({
+    code,
+    message: explanation,
+    explanation,
+    reasonCode,
+    context: createCancellationBoundaryContext({
+      operation,
+      order,
+      state,
+      eventName: "harvester.order_cancel_failed",
+    }),
+    ...(cause === undefined ? {} : { cause }),
+  })
+}
