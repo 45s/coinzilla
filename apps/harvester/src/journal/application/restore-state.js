@@ -206,63 +206,6 @@ function validateStickySafetyBlockers({ stickySafetyBlockers }) {
   }
 }
 
-function validateRecoveryCycleEvaluationIdentity({ evaluation }) {
-  if (!evaluation || typeof evaluation.symbol !== "string" || !evaluation.symbol.trim()) {
-    throw new TypeError("Recovery projection contains an invalid recovery-cycle symbol")
-  }
-  if (typeof evaluation.marketId !== "string" || !evaluation.marketId.trim()) {
-    throw new TypeError("Recovery projection contains an invalid recovery-cycle market identity")
-  }
-  if (typeof evaluation.sellOrderClientId !== "string" || !evaluation.sellOrderClientId.trim()) {
-    throw new TypeError("Recovery projection contains an invalid recovery-cycle client order identity")
-  }
-  if (typeof evaluation.sellOrderBrokerOrderId !== "string" || !evaluation.sellOrderBrokerOrderId.trim()) {
-    throw new TypeError("Recovery projection contains an invalid recovery-cycle broker order identity")
-  }
-  if (typeof evaluation.reason !== "string" || !evaluation.reason.trim()) {
-    throw new TypeError("Recovery projection contains an invalid recovery-cycle reason")
-  }
-  if (!["CONTINUE_SELL_THROUGH", "BLOCKED"].includes(evaluation.outcome)) {
-    throw new TypeError("Recovery projection contains an unsupported recovery-cycle outcome")
-  }
-  if (!Number.isSafeInteger(evaluation.sequence) || evaluation.sequence < 0) {
-    throw new TypeError("Recovery projection contains an invalid recovery-cycle sequence")
-  }
-}
-
-function validateRecoveryCycleEvaluationAmounts({ evaluation }) {
-  for (const field of ["realizedNetProfit", "activeQuantity", "keepQuantity", "minProfit"]) {
-    assertDecimalString({
-      value: evaluation[field],
-      field: `recoveryCycleEvaluation.${field}`,
-    })
-  }
-}
-
-function validateRecoveryCycleEvaluationMarket({ evaluation, marketMetadata }) {
-  const market = requireMarket({
-    marketMetadata,
-    symbol: evaluation.symbol,
-  })
-  if (market.id !== evaluation.marketId) {
-    throw new Error(`Recovery-cycle evaluation market identity conflicts with canonical exchange metadata for ${evaluation.symbol}`)
-  }
-}
-
-function validateRecoveryCycleEvaluations({ recoveryCycleEvaluations, marketMetadata }) {
-  if (!Array.isArray(recoveryCycleEvaluations)) {
-    throw new TypeError("Recovery projection recoveryCycleEvaluations must be an array")
-  }
-  for (const evaluation of recoveryCycleEvaluations) {
-    validateRecoveryCycleEvaluationIdentity({ evaluation })
-    validateRecoveryCycleEvaluationAmounts({ evaluation })
-    validateRecoveryCycleEvaluationMarket({
-      evaluation,
-      marketMetadata,
-    })
-  }
-}
-
 function validateProjectionData({ projection, marketMetadata, strategyReplayAdapters }) {
   if (projection?.ok !== true || !projection.data) {
     throw new TypeError("restoreHarvesterJournalState requires a successful recovery projection")
@@ -277,14 +220,17 @@ function validateProjectionData({ projection, marketMetadata, strategyReplayAdap
   const stickySafetyBlockers = data.stickySafetyBlockers ?? []
   validateStickySafetyBlockers({ stickySafetyBlockers })
   const recoveryCycleEvaluations = data.recoveryCycleEvaluations ?? []
-  validateRecoveryCycleEvaluations({
+  strategyReplayAdapters.validateRecoveryCycleEvaluations({
     recoveryCycleEvaluations,
     marketMetadata,
+    requireMarket,
   })
+  const strategyPausedMarkets = strategyReplayAdapters.getStrategyPausedMarkets({ recoveryCycleEvaluations })
   return {
     data,
     stickySafetyBlockers,
     recoveryCycleEvaluations,
+    strategyPausedMarkets,
   }
 }
 
@@ -388,7 +334,9 @@ function assertStrategyReplayAdapters(strategyReplayAdapters) {
       typeof strategyReplayAdapters.restoreOrderCancellation !== "function" ||
       typeof strategyReplayAdapters.createOrderRestorationState !== "function" ||
       typeof strategyReplayAdapters.createOrderRestorationResult !== "function" ||
-      typeof strategyReplayAdapters.createRestoredState !== "function") {
+      typeof strategyReplayAdapters.createRestoredState !== "function" ||
+      typeof strategyReplayAdapters.validateRecoveryCycleEvaluations !== "function" ||
+      typeof strategyReplayAdapters.getStrategyPausedMarkets !== "function") {
     throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
   }
 }
@@ -438,7 +386,7 @@ function createRestoredJournalState({
     marketMetadata,
     strategyReplayAdapters,
   })
-  const { data, stickySafetyBlockers, recoveryCycleEvaluations } = validated
+  const { data, stickySafetyBlockers, recoveryCycleEvaluations, strategyPausedMarkets } = validated
   const replayState = replayPortfolioEvents({
     events: createPortfolioEvents({ data }),
     marketMetadata,
@@ -449,7 +397,7 @@ function createRestoredJournalState({
   const { durablePausedMarkets, pausedMarkets } = createPausedMarketState({
     data,
     stickySafetyBlockers,
-    recoveryCycleEvaluations,
+    strategyPausedMarkets,
     marketMetadata,
     configuredMarketSymbols,
   })
