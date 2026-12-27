@@ -10,6 +10,7 @@ import {
   JournalEventAppendError,
   JournalEventSerializationError,
   JournalSessionSyncError,
+  JournalOperationStateError,
   JOURNAL_EVENT_WRITE_ERROR_CODES,
 } from "./journal-event-write-error.js"
 
@@ -201,6 +202,24 @@ test("wraps session sync failures with an operation-specific error and reports t
     assert.equal(syncLogs[0].reason, flushError.explanation)
     assert.equal(syncLogs[0].error, flushError)
     assert.equal(syncLogs[0].cause, cause)
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+
+test("returns a Journal-owned state error when a read is attempted during an active session", async () => {
+  const harness = await createJournalHarness()
+  try {
+    const result = await harness.journal.read()
+    assert.equal(result.ok, false)
+    const [error] = result.errors
+    assert.equal(error instanceof JournalOperationStateError, true)
+    assert.equal(error.name, "JournalOperationStateError")
+    assert.equal(error.code, "JOURNAL_READ_REQUIRES_STOPPED_STATE")
+    assert.equal(error.context.component, "Journal")
+    assert.equal(error.context.operation, "read")
+    assert.match(error.explanation, /^REASON: /)
   } finally {
     await harness.cleanup()
   }
