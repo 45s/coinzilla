@@ -1,5 +1,4 @@
-import { BASE, QUOTE, FEE, MARKET, Money, classifySubmissionFailure, makeReconcileTerminalOrderFills, calculateRecoveryFillAccounting, createFill, createCommission, assertion, result, checkSignal } from "./shared.js"
-import { createCanonicalOrder } from "./shared.js"
+import { BASE, QUOTE, FEE, MARKET, Money, classifySubmissionFailure, makeReconcileTerminalOrderFills, calculateRecoveryFillAccounting, createFill, createCommission, createCanonicalOrder, assertion, result, checkSignal } from "./shared.js"
 
 export async function reconcileUnavailableTerminalHistory() {
   let pauseReason
