@@ -16,7 +16,7 @@ test("rejects Aggressive journal facts from the Conservative recovery replay ada
       side: "BUY",
     },
     state: {},
-  }), /Aggressive journal replay is not supported/)
+  }), /explicit strategy identity conflicts with order purpose evidence/)
 })
 
 test("defers LPR SELL replay unless its mixed-allocation evidence is persisted", () => {
