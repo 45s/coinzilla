@@ -156,14 +156,23 @@ describe('YouTubeManagerComponent', () => {
 
   it('describes the optional Harvester-hosted feature when its API is unavailable', async () => {
     fixture.destroy();
-    api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 503 }));
+    api.getSession.mockRejectedValue(new HttpErrorResponse({
+      status: 503,
+      error: {
+        error: {
+          code: 'YOUTUBE_MANAGER_DATABASE_OPEN_FAILED',
+          message: 'YouTube Manager could not open its dedicated SQLite database.',
+          reason: 'SQLITE_CANTOPEN: unable to open database file',
+        },
+      },
+    }));
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
     await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('unavailable'));
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('The optional YouTube Manager feature could not be initialized.');
+    expect(text).toContain('YouTube Manager could not open its dedicated SQLite database. REASON: SQLITE_CANTOPEN: unable to open database file');
     expect(text).toContain('does not depend on Trading History');
     expect(text).not.toContain('isolated YouTube Manager service');
     expect(text).not.toContain('does not use Harvester');
