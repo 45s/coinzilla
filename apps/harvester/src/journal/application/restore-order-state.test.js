@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { restoreHarvesterJournalState } from "./restore-state.js"
 import { restoreOrderState } from "./restore-order-state.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import {
   createConservativeOrderRestorationResult,
   createConservativeOrderRestorationState,
@@ -187,7 +188,7 @@ test("fails closed when an account-scoped Journal blocker has no configured mark
 test("Conservative owns its legacy Journal purpose and mode resolution", () => {
   assert.equal(
     resolveConservativeJournalStrategyId({ item: { purpose: "CONSERVATIVE_BUY" } }),
-    "coin-grabber",
+    StrategyId.COIN_GRABBER,
   )
   assert.equal(
     resolveConservativeJournalStrategyId({ item: {}, strategyMode: "conservative" }),
