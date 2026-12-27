@@ -444,7 +444,7 @@ test("reports disconnected database readiness with a feature-owned reason", asyn
   })
 })
 
-test("logs readiness-check exceptions and returns only a safe native reason code", async () => {
+test("logs readiness-check exceptions and returns only a safe native failure reason", async () => {
   const readinessError = Object.assign(new Error("private database path"), {
     code: "SQLITE_CANTOPEN",
   })
