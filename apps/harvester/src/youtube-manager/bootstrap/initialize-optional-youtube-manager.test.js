@@ -77,6 +77,7 @@ test("preserves typed initialization failure identity and cause in safe availabi
     "An optional YouTube initialization failure must not prevent the existing Harvester API from starting.")
   assert.deepEqual(result.availability, {
     state: "unavailable",
+    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
     error: {
       code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
       message: "YouTube database could not be opened.",
@@ -142,6 +143,7 @@ test("distinguishes invalid pairing configuration from an unconfigured optional 
     "Invalid pairing configuration must fail before database or application initialization.")
   assert.deepEqual(result.availability, {
     state: "unavailable",
+    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
     error: {
       code: "YOUTUBE_MANAGER_PAIRING_CODE_INVALID",
       message: "YouTube Manager pairing configuration is invalid.",
