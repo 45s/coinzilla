@@ -53,7 +53,7 @@ export function restoreOrderState({ data, marketMetadata, durablePausedMarkets, 
       order,
       market,
     }))
-    const ownership = strategyReplayAdapters.createLegacyPositionReducerOrderOwnership({ order })
+    const ownership = strategyReplayAdapters.createOrderOwnership({ order })
     if (ownership) {
       state.restoredOwnerships.push(ownership)
     }
