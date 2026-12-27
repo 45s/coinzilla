@@ -677,3 +677,57 @@ nodeTest("wraps broker cancellation exceptions and retains unknown-outcome reaso
   assert.equal(brokerCalls, 1, "The broker cancellation request must be attempted exactly once.")
 })
 
+
+
+nodeTest("does not report cancellation success when the final registry read loses the terminal order", async () => {
+  const harness = createCancellationHarness({ active: true })
+  const registry = harness.state.registry
+  const originalGetOrder = registry.getOrder.bind(registry)
+  let reads = 0
+  registry.getOrder = (input) => {
+    reads += 1
+    if (reads === 3) {
+      return undefined
+    }
+    return originalGetOrder(input)
+  }
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "PROCESS_SHUTDOWN",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false, "The workflow must not claim success without the final terminal registry state.")
+  assert.equal(result.errors[0].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED")
+  assert.match(result.explanation, /registry did not confirm/)
+  assert.equal(harness.calls.brokerCancels.length, 1, "The broker cancellation must not be repeated to compensate for missing local evidence.")
+})
+
+nodeTest("reports safety-pause persistence failure without masking the original cancellation failure", async () => {
+  const brokerCause = new Error("broker cancellation transport failed")
+  const pauseCause = new Error("strategy safety-pause persistence failed")
+  const harness = createCancellationHarness({
+    active: true,
+    brokerOverrides: {
+      cancelOrder: async () => { throw brokerCause },
+    },
+    contextOverrides: {
+      pause: async () => { throw pauseCause },
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "PROCESS_SHUTDOWN",
+    pauseOnFailure: true,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors.length, 2, "Both the original cancellation failure and failed safety-pause persistence must remain visible.")
+  assert.equal(result.errors[0].cause, brokerCause)
+  assert.equal(result.errors[1].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE)
+  assert.equal(result.errors[1].cause, pauseCause)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_FAILURE_PAUSE_NOT_DURABLE")
+  assert.match(result.explanation, /^REASON: /)
+  assert.equal(harness.calls.brokerCancels.length, 1)
+})
