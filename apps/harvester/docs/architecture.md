@@ -1372,7 +1372,6 @@ The shared application coordinator owns cancellation ordering and lifecycle comp
 
 `create-order-submitter.js` composes the LPR submission port. Durable submission intent, pending SELL reservation, unresolved outcomes and failure callbacks are owned by `submission-reservation.js`; action validation, broker execution, price-bound resolution and execution diagnostics are owned by `submission-execution.js`. Both remain strategy-local and do not move policy or accounting into shared application code.
 
-
 ### Strategy-owned Journal replay state
 
 Journal application owns only the strategy-neutral replay envelope: canonical portfolio events, immutable domain restoration, event ordering, and the `strategyReplayState` capability map. Strategy-specific identity inference, replay metadata preparation, accounting accumulators, recovery ledgers, recovery-cycle validation, event interpretation, fully-filled SELL outcome tracking and pause classification, cancellation classification, order-restoration state and restored-state extensions are owned by the corresponding strategy use cases. The root `src/bootstrap/create-harvester-journal-replay-adapters.js` composition root wires those public capabilities and preserves explicit-identity and purpose-before-session-mode resolution precedence. Journal must not allocate, mutate, inspect, or name strategy-specific state and projection fields; strategy extensions are passed through opaquely.
