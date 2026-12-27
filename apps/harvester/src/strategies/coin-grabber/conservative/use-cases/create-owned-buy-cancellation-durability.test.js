@@ -1,0 +1,47 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-publication-error.js"
+import { createConservativeOrderCancellationCommand } from "./create-owned-buy-cancellation-durability.js"
+
+test("blocks broker cancellation and logs a typed failure when Operational State intent is not durable", async () => {
+  const cause = new Error("Operational State intent write failed")
+  const logs = []
+  let brokerCalls = 0
+  const command = createConservativeOrderCancellationCommand({
+    dependencies: {
+      broker: {
+        cancelOrder: async () => {
+          brokerCalls += 1
+          return { ok: true }
+        },
+      },
+      onOperationalStateCancellationIntent: async () => ({
+        ok: false,
+        errors: [cause],
+      }),
+      onOperationalStateCancellationOutcome: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+      logger: { error: (record) => logs.push(record) },
+    },
+    state: {},
+  })
+
+  const result = await command({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "BUY",
+      clientOrderId: "shutdown-buy-1",
+      brokerOrderId: "broker-buy-1",
+    },
+    reason: "PROCESS_SHUTDOWN",
+  })
+
+  assert.equal(result.ok, false, "A non-durable Operational State intent must block the broker operation.")
+  assert.equal(result.errors[0].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_NOT_DURABLE, "The failure must use the stable custom error code.")
+  assert.equal(result.errors[0].cause, cause, "The original persistence error must remain the native cause.")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "The result must expose the exact shutdown decision reason.")
+  assert.equal(brokerCalls, 0, "The broker cancellation API must not be called before durable intent acknowledgement.")
+  assert.equal(logs.length, 1, "The durability boundary must emit one structured failure.")
+})
