@@ -1,4 +1,4 @@
-import { MARKET, validateStrategySubmissionOwnership, strategyProjectors, MIN_PROFIT, compareDecimal, multiplyDecimal, subtractDecimal, StrategyId, recordRecoveryCycleCompleted, recordExecutionFill, projectHarvesterOperationalState } from "./shared.js"
+import { MARKET, validateStrategySubmissionOwnership, strategyProjectors, MIN_PROFIT, compareDecimal, multiplyDecimal, subtractDecimal, StrategyId, projectHarvesterOperationalState } from "./shared.js"
 import { createScenarioOperationalStateStore, readOperationalStateRecords, createScenarioRunStore, createAppRuntime } from "./runtime.js"
 import { createAssertion, createTraceStep, persistProcessStart, executeBuyStage, executeSellStage } from "./execution.js"
 

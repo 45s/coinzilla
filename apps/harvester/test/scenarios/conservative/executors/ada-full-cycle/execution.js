@@ -1,4 +1,4 @@
-import { BASE_ASSET, QUOTE_ASSET, MARKET, NOW, APP_CONFIG, CanonicalOrder, Commission, Fill, Money, Quantity, multiplyDecimal, StrategyId, createUserDataEventHandler, recordProcessStarted, recordConfigurationBaseline } from "./shared.js"
+import { BASE_ASSET, QUOTE_ASSET, MARKET, NOW, APP_CONFIG, CanonicalOrder, Commission, Fill, Money, Quantity, multiplyDecimal, StrategyId, recordProcessStarted, recordConfigurationBaseline } from "./shared.js"
 import { readOperationalStateRecords } from "./runtime.js"
 
 export function createBook({ bid, ask }) {

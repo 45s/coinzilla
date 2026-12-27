@@ -1,4 +1,4 @@
-import { strategyConfigValidators, allocateOrderCommitments, resolveRuntimeConfig, validateAppConfig, OrderRegistry, selectPairsForTradingMode, assertion, result, checkSignal, createPairInvestmentAllocation, createAccountReservationAllocation, createExternalOrderEvidence } from "./shared.js"
+import { strategyConfigValidators, resolveRuntimeConfig, validateAppConfig, selectPairsForTradingMode, assertion, result, checkSignal, createPairInvestmentAllocation, createAccountReservationAllocation, createExternalOrderEvidence } from "./shared.js"
 
 export async function executeConservativeBalanceScenario({ runId,
   signal } = {}) {

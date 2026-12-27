@@ -195,6 +195,41 @@ export function createAccountReservationAllocation() {
   })
 }
 
+export function createCanonicalOrder({ clientOrderId,
+  status,
+  executedQuantity,
+  updatedAt,
+  brokerOrderId } = {}) {
+  return new CanonicalOrder({
+    clientOrderId,
+    ...(status === "PENDING" ? {} : {
+      brokerOrderId: brokerOrderId ?? "scenario-broker-order",
+    }),
+    providerInstanceId: "scenario-provider",
+    providerType: "binance",
+    accountId: "scenario-account",
+    market: MARKET,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "1",
+      asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "10",
+      asset: BASE }),
+    executedQuantity: new Quantity({ amount: executedQuantity,
+      asset: BASE }),
+    status,
+    createdAt: 100,
+    ...(status === "PENDING" ? {} : { acknowledgedAt: 101 }),
+    updatedAt,
+    ...(["FILLED",
+      "CANCELED",
+      "REJECTED",
+      "EXPIRED"].includes(status)
+      ? { completedAt: updatedAt }
+      : {}),
+  })
+}
+
 export function createExternalOrderEvidence() {
   return OrderRegistry.empty().applyUpdate({
     order: createCanonicalOrder({
