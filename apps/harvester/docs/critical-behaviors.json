@@ -1777,7 +1777,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durability.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.js",
         "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-reason.js",
-        "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.js"
+        "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-fill-reconciliation.js"
       ],
       "tests": [
         {
@@ -2039,6 +2040,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.test.js",
           "name": "omits unavailable ownership when the account registry cannot resolve it",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-fill-reconciliation.test.js",
+          "name": "matches BUY fill identity against the canonical owned order",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
