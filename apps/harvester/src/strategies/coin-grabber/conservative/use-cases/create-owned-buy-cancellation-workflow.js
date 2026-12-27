@@ -291,7 +291,8 @@ async function cancelOwnedBuyOrdersTransition({ context, options }) {
         state: context.state,
         explanation,
       })
-      reportCancellationBoundaryFailure({ logger: context.logger, error })
+      reportCancellationBoundaryFailure({ logger: context.logger,
+error })
       return error
     })
     const failureReasons = errors.map((error) => ({
