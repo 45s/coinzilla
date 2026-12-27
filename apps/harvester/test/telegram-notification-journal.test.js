@@ -283,52 +283,72 @@ test("preserves actual strategy ownership in Telegram order, fill, cancellation 
 const OPTIONAL_STRATEGY_ID_LIFECYCLE_EVENTS = [
   {
     name: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
-    data: { symbol: "ADAUSDT",
-reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE" },
+    data: {
+      symbol: "ADAUSDT",
+      reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    },
   },
   {
     name: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED,
-    data: { symbol: "ADAUSDT",
-side: "BUY",
-outcome: "REJECTED",
-error: { name: "Error",
-message: "submission rejected" } },
+    data: {
+      symbol: "ADAUSDT",
+      side: "BUY",
+      outcome: "REJECTED",
+      error: {
+        name: "Error",
+        message: "submission rejected",
+      },
+    },
   },
   {
     name: HARVESTER_EVENT_NAMES.ORDER_CANCEL_FAILED,
-    data: { symbol: "LINKUSDT",
-side: "BUY",
-outcome: "UNKNOWN",
-error: { name: "Error",
-message: "cancel outcome unknown" } },
+    data: {
+      symbol: "LINKUSDT",
+      side: "BUY",
+      outcome: "UNKNOWN",
+      error: {
+        name: "Error",
+        message: "cancel outcome unknown",
+      },
+    },
   },
   {
     name: HARVESTER_EVENT_NAMES.FILL_APPLIED,
-    data: { symbol: "ADAUSDT",
-side: "BUY",
-price: "0.12",
-quantity: "2",
-tradeId: "unowned-fill-1" },
+    data: {
+      symbol: "ADAUSDT",
+      side: "BUY",
+      price: "0.12",
+      quantity: "2",
+      tradeId: "unowned-fill-1",
+    },
   },
   {
     name: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_COMPLETED,
-    data: { symbol: "ADAUSDT",
-realizedNetProfit: "0.02",
-freeQuantity: "0" },
+    data: {
+      symbol: "ADAUSDT",
+      realizedNetProfit: "0.02",
+      freeQuantity: "0",
+    },
   },
   {
     name: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_NOT_COMPLETED,
-    data: { symbol: "LINKUSDT",
-outcome: "BLOCKED",
-reason: "UNRESOLVED_INVENTORY",
-realizedNetProfit: "0",
-activeQuantity: "2" },
+    data: {
+      symbol: "LINKUSDT",
+      outcome: "BLOCKED",
+      reason: "UNRESOLVED_INVENTORY",
+      realizedNetProfit: "0",
+      activeQuantity: "2",
+    },
   },
   {
     name: HARVESTER_EVENT_NAMES.EXECUTION_ACCOUNTING_FAILED,
-    data: { symbol: "ADAUSDT",
-error: { name: "Error",
-message: "accounting failed" } },
+    data: {
+      symbol: "ADAUSDT",
+      error: {
+        name: "Error",
+        message: "accounting failed",
+      },
+    },
   },
 ]
 
@@ -359,4 +379,3 @@ test("omits unresolved optional strategy IDs from derived notification events be
     await closeDurableJournalFixture(fixture)
   }
 })
-
