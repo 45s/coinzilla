@@ -779,11 +779,17 @@ async function markOwnedBuyCancellationFailure({
   unknown = false,
   result,
 }) {
+  const reasonCode = error?.reasonCode ?? result?.reasonCode ??
+    `${reasonPrefix}_BUY_CANCELLATION_${reasonSuffix}`
+  const explanation = error?.explanation ?? result?.explanation ??
+    `REASON: BUY cancellation for ${order.market.symbol} was blocked because ${reasonCode}.`
   const handler = unknown ? context.markCancellationUnknown : context.markCancellationFailure
   const failure = await handler({
     symbol: order.market.symbol,
     order,
-    reason: `${reasonPrefix}_BUY_CANCELLATION_${reasonSuffix}`,
+    reason: reasonCode,
+    reasonCode,
+    explanation,
     error,
     cancellationResultOk: result?.ok,
     cancellationOutcome: result?.cancellationOutcome ?? result?.outcome ?? result?.data?.outcome,
@@ -791,7 +797,9 @@ async function markOwnedBuyCancellationFailure({
   })
   return {
     ...failure,
-    pauseReason: `${reasonPrefix}_BUY_CANCELLATION_${reasonSuffix}`,
+    pauseReason: reasonCode,
+    reasonCode,
+    explanation,
   }
 }
 
