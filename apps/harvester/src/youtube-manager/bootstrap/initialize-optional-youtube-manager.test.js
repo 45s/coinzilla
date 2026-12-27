@@ -13,12 +13,40 @@ test("reports missing pairing configuration as an explicit optional-feature diag
     "YouTube must remain optional when pairing is not configured.")
   assert.deepEqual(result.availability, {
     state: "unavailable",
+    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
     error: {
       code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
       message: "YouTube Manager pairing is not configured.",
       reason: "Set YOUTUBE_MANAGER_PAIRING_CODE to a deployment-managed secret containing 32–512 characters.",
     },
   }, "The API must expose the exact safe configuration reason instead of a generic unavailable response.")
+})
+
+test("retains configured loopback Dashboard origins when optional initialization is unavailable", async () => {
+  const result = await initializeOptionalYoutubeManager({
+    env: {
+      YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "http://localhost:4300,http://127.0.0.1:4300",
+    },
+    logger: { warn() {} },
+  })
+  assert.deepEqual(result.availability.dashboardOrigins, [
+    "http://localhost:4300",
+    "http://127.0.0.1:4300",
+  ])
+  assert.equal(result.availability.error.code, "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED")
+})
+
+test("falls back to default loopback Dashboard origins when the origin configuration itself is invalid", async () => {
+  const result = await initializeOptionalYoutubeManager({
+    env: {
+      YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "https://dashboard.example",
+    },
+    logger: { warn() {} },
+  })
+  assert.deepEqual(result.availability.dashboardOrigins, [
+    "http://127.0.0.1:4200",
+    "http://localhost:4200",
+  ])
 })
 
 test("preserves typed initialization failure identity and cause in safe availability diagnostics", async () => {
