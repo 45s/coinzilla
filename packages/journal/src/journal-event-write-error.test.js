@@ -98,6 +98,8 @@ test("reports a typed Journal serialization failure with event identity and orig
     assert.equal(error.cause instanceof TypeError, true)
     assert.match(error.cause.message, /data.*strategyId/)
     assert.deepEqual(error.context, {
+      component: "Journal",
+      operation: "serialize-event",
       eventId: "event-123",
       eventName: "order.cancel_requested",
       phase: "SERIALIZE",
@@ -149,6 +151,8 @@ test("wraps an append failure with a typed error and preserves the store cause t
     assert.equal(error.code, JOURNAL_EVENT_WRITE_ERROR_CODES.APPEND_FAILED)
     assert.equal(error.cause, cause)
     assert.deepEqual(error.context, {
+      component: "Journal",
+      operation: "append-event",
       eventId: "event-append-1",
       eventName: "order.cancel_requested",
       phase: "APPEND",
