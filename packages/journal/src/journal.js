@@ -108,7 +108,7 @@ export class Journal {
       handler: async (event) => {
         const writeResult = await this.record({ event })
         if (!writeResult.ok && !this.writeFailureReported) {
-          const error = writeResult.errors[0]
+          const [error] = writeResult.errors
           const originalEventId = error?.context?.eventId ?? event.id
           const originalEventName = error?.context?.eventName ?? event.name
           this.writeFailureReported = true
