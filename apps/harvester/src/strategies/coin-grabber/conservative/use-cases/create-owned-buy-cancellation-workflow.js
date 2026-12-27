@@ -788,9 +788,13 @@ async function prepareSingleOwnedBuyCancellation({ context, order, reason, reaso
   if (!prepared) {
     return undefined
   }
+  const pauseReason = prepared.pauseReason ?? `${reasonPrefix}_BUY_CANCELLATION_INELIGIBLE`
   return {
     ...prepared,
-    pauseReason: prepared.pauseReason ?? `${reasonPrefix}_BUY_CANCELLATION_INELIGIBLE`,
+    pauseReason,
+    reasonCode: prepared.reasonCode ?? pauseReason,
+    explanation: prepared.explanation ?? prepared.errors?.[0]?.explanation ??
+      `REASON: BUY cancellation for ${order.market.symbol} was blocked before broker I/O.`,
   }
 }
 
@@ -880,11 +884,20 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix 
 
 function recordOwnedBuyCancellationFailure({ errors, failureBySymbol, order, result, fallbackReason }) {
   const orderErrors = result.errors ?? [new Error("Owned BUY cancellation failed")]
+  const error = orderErrors[0]
+  const reasonCode = result.reasonCode ?? result.pauseReason ?? fallbackReason
+  const explanation = result.explanation ?? error?.explanation ??
+    `REASON: Owned BUY cancellation for ${order.market.symbol} was blocked: ${error?.message ?? "failure detail unavailable"}`
   errors.push(...orderErrors)
   if (!failureBySymbol.has(order.market.symbol)) {
     failureBySymbol.set(order.market.symbol, {
-      reason: result.pauseReason ?? fallbackReason,
-      error: orderErrors[0],
+      symbol: order.market.symbol,
+      clientOrderId: order.clientOrderId,
+      ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
+      reason: reasonCode,
+      reasonCode,
+      explanation,
+      error,
     })
   }
 }
@@ -944,10 +957,16 @@ async function pauseOwnedBuyCancellationFailures({
   const affectedSymbols = [...new Set(activeBuyOrders.map((order) => order.market.symbol))]
   for (const symbol of affectedSymbols) {
     const failure = failureBySymbol.get(symbol)
+    const reasonCode = failure?.reasonCode ?? `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`
+    const error = failure?.error ?? errors[0]
+    const explanation = failure?.explanation ?? error?.explanation ??
+      `REASON: Owned BUY cancellation for ${symbol} remains unresolved.`
     await context.pause({
       symbol,
-      reason: failure?.reason ?? `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`,
-      error: failure?.error ?? errors[0],
+      reason: reasonCode,
+      reasonCode,
+      explanation,
+      error,
     })
   }
 }
@@ -985,7 +1004,24 @@ async function cancelActiveOwnedBuyOrders({
         reasonPrefix,
       })
     }
-    return toResult({ errors })
+    const failureReasons = Object.freeze([...failureBySymbol.values()].map((failure) => Object.freeze({
+      symbol: failure.symbol,
+      clientOrderId: failure.clientOrderId,
+      ...(failure.brokerOrderId === undefined ? {} : { brokerOrderId: failure.brokerOrderId }),
+      reasonCode: failure.reasonCode,
+      explanation: failure.explanation,
+    })))
+    const failed = toResult({ errors })
+    return {
+      ...failed,
+      failureReasons,
+      ...(failureReasons.length === 1
+        ? {
+          reasonCode: failureReasons[0].reasonCode,
+          explanation: failureReasons[0].explanation,
+        }
+        : {}),
+    }
   }
   return toResult({
     data: {
