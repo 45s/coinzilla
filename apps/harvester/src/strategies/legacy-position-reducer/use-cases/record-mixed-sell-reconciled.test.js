@@ -5,7 +5,7 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { validateFactData } from "../../../operation-state/infrastructure/fact-validation.js"
 import { validateFactInput } from "../../../operation-state/infrastructure/record-validation.js"
 import { recordLegacyPositionReducerMixedSellReconciled } from "./record-mixed-sell-reconciled.js"
-import { createHarvesterStrategyFactValidators } from "../../../../../../bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategyFactValidators } from "../../../bootstrap/create-harvester-strategy-fact-validators.js"
 
 const strategyFactValidators = createHarvesterStrategyFactValidators()
 
