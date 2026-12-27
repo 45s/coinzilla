@@ -35,7 +35,7 @@ function logInitializationFailure({ logger, error, diagnostic } = {}) {
       message: diagnostic.message,
       component: "youtube-manager",
       operation: "initialize",
-      stage: error?.stage ?? "unknown",
+      stage: error?.stage ?? error?.context?.stage ?? "unknown",
       errorName: error?.name ?? "Error",
       errorCode: diagnostic.code,
       reason: diagnostic.reason,
@@ -72,6 +72,7 @@ export async function initializeOptionalYoutubeManager({
     })
   } catch (cause) {
     const error = cause instanceof YoutubeManagerInitializationError
+      || (typeof cause?.code === "string" && cause.code.startsWith("YOUTUBE_MANAGER_"))
       ? cause
       : new YoutubeManagerInitializationError({
         stage: "application",
