@@ -2,6 +2,7 @@ const DEFAULT_API_PORT = 4201
 export const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
   "http://127.0.0.1:4200",
   "http://localhost:4200",
+  "http://[::1]:4200",
 ])
 
 function resolveApiPort(env) {
