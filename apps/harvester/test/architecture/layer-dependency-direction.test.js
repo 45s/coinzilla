@@ -346,13 +346,13 @@ test("Journal application owns generic replay contracts, not strategy-specific r
 test("shared Journal replay bootstrap composes strategy adapters without owning legacy strategy inference", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
   const adapter = modules.find(({ file }) =>
-    file === "apps/harvester/src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
+    file === "apps/harvester/src/bootstrap/create-harvester-journal-replay-adapters.js"
   )
   assert.ok(adapter, "Journal replay composition must remain discoverable")
   assert.doesNotMatch(
     adapter.source,
     /GRID_BUY|GRID_SELL|CONSERVATIVE_BUY|CONSERVATIVE_SELL|RECOVERY_BUY|RECOVERY_SELL|strategyIdByLegacyMode|resolveLegacyJournalStrategyIdFromPurpose/,
-    "Legacy purpose and mode interpretation must be implemented by strategy-owned replay capabilities, not the shared composition root.",
+    "Legacy purpose and mode interpretation must be implemented by strategy-owned replay capabilities, not strategy-neutral shared code.",
   )
   const strategyImports = [...adapter.source.matchAll(/from ["']([^"']*\/strategies\/[^"']+)["']/g)]
     .map(([, importPath]) => importPath)
