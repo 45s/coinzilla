@@ -40,7 +40,10 @@ function createCancellationIntentFailure({ logger, order, reason, state, cause, 
     cause,
     explanation,
   })
-  reportCancellationBoundaryFailure({ logger, error })
+  reportCancellationBoundaryFailure({
+    logger,
+    error,
+  })
   return createPauseBoundaryNotSentResult(error)
 }
 
@@ -63,7 +66,10 @@ export async function persistCancellationIntent({
   }
   let intentResult
   try {
-    intentResult = await callback({ order, reason })
+    intentResult = await callback({
+      order,
+      reason,
+    })
   } catch (cause) {
     return createCancellationIntentFailure({
       logger,
