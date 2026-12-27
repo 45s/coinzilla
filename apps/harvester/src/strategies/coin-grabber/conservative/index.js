@@ -49,3 +49,11 @@ export { createConservativeOrderRestorationState, createConservativeOrderRestora
 export { createConservativeRestoredState } from "./use-cases/restore-journal-state.js"
 
 export { validateConservativeRecoveryCycleEvaluations, getConservativeStrategyPausedMarkets } from "./use-cases/restore-journal-state.js"
+
+export {
+  handleRecoveryCompletedEvent,
+  handleRecoveryNotCompletedEvent,
+  recordConservativeFullyFilledSell,
+  assertConservativeRecoveryProjectionComplete,
+  createConservativeRecoveryProjection,
+} from "./use-cases/project-journal-recovery-cycles.js"
