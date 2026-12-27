@@ -4,12 +4,28 @@ import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-name
 import { mapOrderCancellationRequestedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+
+const RECONCILIATION_REQUIRED_BUY_STATUSES = new Set([
+  "UNKNOWN",
+  "SUBMISSION_UNKNOWN",
+  "PENDING",
+  "PENDING_SUBMISSION",
+  "CANCEL_PENDING",
+  "CANCEL_UNKNOWN",
+])
+
+const CANCELLABLE_BUY_STATUSES = new Set([
+  "OPEN",
+  "NEW",
+  "PARTIALLY_FILLED",
+  "PARTIAL",
+])
+
 import {
   CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
   ConservativeDurableIntentPublicationError,
   createConservativeDurableIntentPublicationError,
 } from "./durable-intent-publication-error.js"
-import { getBuyCancellationReasonPrefix } from "./owned-buy-cancellation-reason.js"
 
 export function matchesOwnedBuyExecutionIdentity({
       fill,
