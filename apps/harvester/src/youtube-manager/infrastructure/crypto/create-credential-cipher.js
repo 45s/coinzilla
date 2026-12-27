@@ -1,8 +1,23 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
+import { SystemCustomError } from "@coinzilla/utils"
 
 const ALGORITHM = "aes-256-gcm"
 const NONCE_LENGTH = 12
 const AUTH_TAG_LENGTH = 16
+
+export class YouTubeManagerCredentialDecryptionError extends SystemCustomError {
+  constructor({ code, message, keyVersion, cause }) {
+    super(message, {
+      code,
+      context: {
+        component: "youtube-manager",
+        operation: "credential-decryption",
+        ...(typeof keyVersion === "string" ? { keyVersion } : {}),
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
+  }
+}
 
 function normalizeKey({ value, version }) {
   let key = null
@@ -77,7 +92,11 @@ export function createCredentialCipher({ keys, activeKeyVersion }) {
       }
       const key = normalizedKeys.get(envelope.keyVersion)
       if (!key) {
-        throw new Error("The credential encryption key version is unavailable.")
+        throw new YouTubeManagerCredentialDecryptionError({
+          code: "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE",
+          message: "The encryption key required by this stored credential is not configured.",
+          keyVersion: envelope.keyVersion,
+        })
       }
       const nonce = Buffer.from(envelope.nonce ?? "", "base64url")
       const tag = Buffer.from(envelope.tag ?? "", "base64url")
@@ -85,10 +104,19 @@ export function createCredentialCipher({ keys, activeKeyVersion }) {
       if (nonce.length !== NONCE_LENGTH || tag.length !== AUTH_TAG_LENGTH || ciphertext.length === 0) {
         throw new TypeError("The credential encryption envelope is invalid.")
       }
-      const decipher = createDecipheriv(ALGORITHM, key, nonce, { authTagLength: AUTH_TAG_LENGTH })
-      decipher.setAAD(normalizeAssociatedData(associatedData))
-      decipher.setAuthTag(tag)
-      return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
+      try {
+        const decipher = createDecipheriv(ALGORITHM, key, nonce, { authTagLength: AUTH_TAG_LENGTH })
+        decipher.setAAD(normalizeAssociatedData(associatedData))
+        decipher.setAuthTag(tag)
+        return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
+      } catch (cause) {
+        throw new YouTubeManagerCredentialDecryptionError({
+          code: "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED",
+          message: "The stored credential could not be authenticated and decrypted.",
+          keyVersion: envelope.keyVersion,
+          cause,
+        })
+      }
     },
   })
 }
