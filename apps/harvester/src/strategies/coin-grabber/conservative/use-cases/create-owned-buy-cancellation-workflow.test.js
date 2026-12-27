@@ -686,7 +686,7 @@ nodeTest("does not report cancellation success when the final registry read lose
   class RegistryWithFinalReadFailure extends OrderRegistry {
     getOrder(input) {
       reads += 1
-      if (reads === 3) {
+      if (reads === 5) {
         return undefined
       }
       return super.getOrder(input)
