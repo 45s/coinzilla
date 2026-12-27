@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
 import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const sessionId = "process-session-1"
 const fingerprint = "f".repeat(64)
@@ -126,7 +127,8 @@ const facts = [
 ]
 
 test("projects immutable provider provenance into the offline order candidate", () => {
-  const result = projectHarvesterOperationalState({ records: facts,
+  const result = projectHarvesterOperationalState({
+    strategyReplayAdapters, records: facts,
     strategyProjectors: createHarvesterOperationalStateProjectors() })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.deepEqual([
