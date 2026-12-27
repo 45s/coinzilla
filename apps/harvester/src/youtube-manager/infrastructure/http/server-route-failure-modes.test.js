@@ -426,6 +426,30 @@ test("returns a safe native failure code without exposing private exception deta
   })
 })
 
+test("keeps unexpected request failure diagnostics readable by the configured Dashboard origin", async () => {
+  const failure = new Error("unable to open C:\\Users\\operator\\youtube.db")
+  await withServer({
+    serverOptions: {
+      resolveSession: async () => Object.defineProperty({}, "ownerId", {
+        get() {
+          throw failure
+        },
+      }),
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
+        headers: { origin },
+      })
+      assert.equal(response.status, 500)
+      assert.equal(response.headers.get("access-control-allow-origin"), origin)
+      const body = await response.json()
+      assert.equal(body.error.code, "YOUTUBE_MANAGER_REQUEST_FAILED")
+      assert.equal(body.error.reason, "unable to open [redacted path]")
+      assert.equal(JSON.stringify(body).includes("C:\\\\Users"), false)
+    },
+  })
+})
+
 test("reports disconnected database readiness with a feature-owned reason", async () => {
   await withServer({
     serverOptions: {
