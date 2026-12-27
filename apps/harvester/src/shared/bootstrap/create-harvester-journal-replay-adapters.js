@@ -35,16 +35,20 @@ function resolveLegacyJournalStrategyMode({ item, sessions }) {
 function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
   const matchingOrder = findOrderForJournalFill({ item, orders })
   const explicitStrategyId = item?.strategyId ?? matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
-  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
-    return normalizeStrategyId({ strategyId: explicitStrategyId })
-  }
-  const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
   const context = { item, matchingOrder }
   const purposeCandidates = [
     resolveAggressiveJournalStrategyId(context),
     resolveConservativeJournalStrategyId(context),
     resolveLegacyPositionReducerJournalStrategyId(context),
   ].filter(Boolean)
+  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
+    const normalizedExplicitStrategyId = normalizeStrategyId({ strategyId: explicitStrategyId })
+    if (purposeCandidates.length > 0 && !purposeCandidates.includes(normalizedExplicitStrategyId)) {
+      throw new Error("Legacy Journal explicit strategy identity conflicts with order purpose evidence")
+    }
+    return normalizedExplicitStrategyId
+  }
+  const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
   if (purposeCandidates.length === 1) return purposeCandidates[0]
   if (purposeCandidates.length > 1) {
     throw new Error("Legacy Journal purpose evidence resolves to multiple strategy owners")
