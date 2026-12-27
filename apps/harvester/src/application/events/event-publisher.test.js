@@ -114,7 +114,7 @@ test("normalizes a rejected write-only flush and reports the original failure", 
   assert.equal(reported[0].eventName, "journal.flush_writes", "The diagnostic must identify the write-only flush operation.")
   assert.equal(reported[0].component, "HarvesterEventPublisher")
   assert.equal(reported[0].operation, "flush-journal-writes")
-  assert.equal(reported[0].reasonCode, "HARVESTER_EVENT_PUBLICATION_FAILED")
+  assert.equal(reported[0].code, "HARVESTER_EVENT_PUBLICATION_FAILED")
   assert.match(reported[0].reason, /^REASON: /)
   assert.equal(reported[0].error, failure, "The diagnostic must retain the original Journal failure.")
 })
