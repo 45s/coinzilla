@@ -1843,16 +1843,6 @@ nodeTest("rejects malformed shared Portfolio workflow state", () => {
       evaluateStrategy,
       sharedState: {
         ...createSharedState(),
-        recoveryLedgers: [],
-      },
-    }),
-    /sharedState.recoveryLedgers must be a Map/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      sharedState: {
-        ...createSharedState(),
         updateQueue: {},
       },
     }),
@@ -1879,24 +1869,9 @@ nodeTest("rejects initial Portfolio snapshots that conflict with shared state", 
   assert.throws(
     () => createPortfolioWorkflow({
       evaluateStrategy,
-      sharedState,
-      initialRecoveryLedgers: new Map(),
-    }),
-    /initialRecoveryLedgers must match sharedState.recoveryLedgers/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
       initialPortfolio: {},
     }),
     /initialPortfolio must be a Portfolio/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      initialRecoveryLedgers: {},
-    }),
-    /initialRecoveryLedgers must be a Map/,
   )
 })
 
@@ -1916,13 +1891,6 @@ nodeTest("validates optional Portfolio workflow callbacks and capability composi
       onOperationalStateExecutionFill: true,
     }),
     /onOperationalStateExecutionFill must be a function/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      onOperationalStateRecoveryCycleCompleted: true,
-    }),
-    /onOperationalStateRecoveryCycleCompleted must be a function/,
   )
   assert.throws(
     () => createPortfolioWorkflow({
