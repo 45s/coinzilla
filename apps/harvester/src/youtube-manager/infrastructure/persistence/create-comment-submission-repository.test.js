@@ -183,8 +183,12 @@ test("marks interrupted pending work unknown and never retries it automatically"
       submissionKey: "confirm-key-00000006",
     })
     assert.equal(submissions.markInterruptedPendingUnknown(), 1)
-    assert.equal(submissions.get({ ownerId: "owner-a",
-submissionId: pending.submission.id }).status, "unknown")
+    const interrupted = submissions.get({ ownerId: "owner-a",
+submissionId: pending.submission.id })
+    assert.equal(interrupted.status, "unknown")
+    assert.equal(interrupted.errorCode, "process_interrupted")
+    assert.equal(interrupted.errorMessage,
+      "Harvester stopped before the outcome was recorded. YouTube may have accepted the comment; do not retry automatically.")
     await expectRejects({
       action: submissions.begin.bind(submissions, {
         ownerId: "owner-a",
