@@ -170,7 +170,9 @@ test("rejects incomplete envelopes and missing associated data", () => {
       envelope: {},
       associatedData: "owner-1:account-1",
     }),
-    /key version/,
+    (error) => error instanceof YouTubeManagerCredentialDecryptionError
+      && error.code === "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED"
+      && error.cause instanceof TypeError,
     "Decryption must reject envelopes that do not identify a configured key version.",
   )
 })
