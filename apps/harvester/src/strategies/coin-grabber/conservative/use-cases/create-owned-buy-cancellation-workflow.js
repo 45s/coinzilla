@@ -14,6 +14,46 @@ import {
   createConservativeDurableIntentPublicationError,
 } from "./durable-intent-publication-error.js"
 
+function createCancellationBoundaryContext({
+  operation,
+  order,
+  reason,
+  state,
+  eventName,
+} = {}) {
+  const symbol = order?.market?.symbol
+  const ownership = state?.registry?.getOwnership?.({
+    clientOrderId: order?.clientOrderId,
+    brokerOrderId: order?.brokerOrderId,
+  })
+  const context = {
+    component: "ConservativeOrderCancellationWorkflow",
+    operation,
+  }
+  if (eventName !== undefined) {
+    context.eventName = eventName
+  }
+  if (symbol !== undefined) {
+    context.symbol = symbol
+  }
+  if (order?.side !== undefined) {
+    context.side = order.side
+  }
+  if (order?.clientOrderId !== undefined) {
+    context.clientOrderId = order.clientOrderId
+  }
+  if (order?.brokerOrderId !== undefined) {
+    context.brokerOrderId = order.brokerOrderId
+  }
+  if (ownership?.strategyId !== undefined) {
+    context.strategyId = ownership.strategyId
+  }
+  if (reason !== undefined) {
+    context.intentReason = reason
+  }
+  return context
+}
+
 function createCancellationBoundaryError({
   code,
   operation,
@@ -25,28 +65,18 @@ function createCancellationBoundaryError({
   state,
   eventName,
 } = {}) {
-  const symbol = order?.market?.symbol
-  const reasonCode = `${getBuyCancellationReasonPrefix({ reason })}_${reasonSuffix}`
-  const ownership = state?.registry?.getOwnership?.({
-    clientOrderId: order?.clientOrderId,
-    brokerOrderId: order?.brokerOrderId,
-  })
   return createConservativeDurableIntentPublicationError({
     code,
     message: explanation,
     explanation,
-    reasonCode,
-    context: {
-      component: "ConservativeOrderCancellationWorkflow",
+    reasonCode: `${getBuyCancellationReasonPrefix({ reason })}_${reasonSuffix}`,
+    context: createCancellationBoundaryContext({
       operation,
-      ...(eventName === undefined ? {} : { eventName }),
-      ...(symbol === undefined ? {} : { symbol }),
-      ...(order?.side === undefined ? {} : { side: order.side }),
-      ...(order?.clientOrderId === undefined ? {} : { clientOrderId: order.clientOrderId }),
-      ...(order?.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
-      ...(ownership?.strategyId === undefined ? {} : { strategyId: ownership.strategyId }),
-      ...(reason === undefined ? {} : { intentReason: reason }),
-    },
+      order,
+      reason,
+      state,
+      eventName,
+    }),
     ...(cause === undefined ? {} : { cause }),
   })
 }
@@ -769,6 +799,20 @@ function isTerminalOwnedBuyCancellation(cancellation) {
   return ["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(cancellation.status)
 }
 
+function resolveCancellationFailureDetails({
+  error,
+  result,
+  reasonPrefix,
+  reasonSuffix,
+  order,
+}) {
+  const reasonCode = error?.reasonCode ?? result?.reasonCode ??
+    `${reasonPrefix}_BUY_CANCELLATION_${reasonSuffix}`
+  const explanation = error?.explanation ?? result?.explanation ??
+    `REASON: BUY cancellation for ${order.market.symbol} was blocked because ${reasonCode}.`
+  return { reasonCode, explanation }
+}
+
 async function markOwnedBuyCancellationFailure({
   context,
   order,
@@ -779,10 +823,13 @@ async function markOwnedBuyCancellationFailure({
   unknown = false,
   result,
 }) {
-  const reasonCode = error?.reasonCode ?? result?.reasonCode ??
-    `${reasonPrefix}_BUY_CANCELLATION_${reasonSuffix}`
-  const explanation = error?.explanation ?? result?.explanation ??
-    `REASON: BUY cancellation for ${order.market.symbol} was blocked because ${reasonCode}.`
+  const { reasonCode, explanation } = resolveCancellationFailureDetails({
+    error,
+    result,
+    reasonPrefix,
+    reasonSuffix,
+    order,
+  })
   const handler = unknown ? context.markCancellationUnknown : context.markCancellationFailure
   const failure = await handler({
     symbol: order.market.symbol,
