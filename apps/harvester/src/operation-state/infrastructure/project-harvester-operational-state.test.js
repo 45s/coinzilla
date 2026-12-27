@@ -7,12 +7,15 @@ import {
 } from "./project-harvester-facts.js"
 import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 
 function projectHarvesterOperationalStateWithCapabilities(options = {}) {
   return projectHarvesterOperationalState({
+    strategyReplayAdapters,
     ...options,
     strategyProjectors: createHarvesterOperationalStateProjectors(),
     validateStrategySubmissionOwnership,
