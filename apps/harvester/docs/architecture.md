@@ -1306,7 +1306,7 @@ An order-event adapter that has no terminal reconciliation policy returns a neut
 
 Strict function-length and object-layout rules are preserved in the strategy order-event adapters by extracting terminal reconciliation and fill application helpers; the shared workflow likewise delegates adapter invocation through a bounded helper.
 
-The strategy-owned adapter registry and fact-validator registry are both strict-lint compliant; all strategy-specific selection remains in shared bootstrap composition, not in shared application policy.
+The strategy-owned adapter registry and fact-validator registry are both strict-lint compliant; all strategy-specific selection is composed only at root `src/bootstrap/`, not in `src/shared/` or shared application policy.
 
 Adapter regression coverage includes fail-closed paths: failed Conservative accounting cannot advance fill identity or clear recovery state, and Aggressive SELL accounting cannot proceed without the originating-lot allocation capability.
 
