@@ -390,6 +390,8 @@ function assertStrategyReplayAdapters(strategyReplayAdapters) {
       typeof strategyReplayAdapters.createOrderOwnership !== "function" ||
       typeof strategyReplayAdapters.createTrailingBuySymbols !== "function" ||
       typeof strategyReplayAdapters.restoreOrderCancellation !== "function" ||
+      typeof strategyReplayAdapters.createOrderRestorationState !== "function" ||
+      typeof strategyReplayAdapters.createOrderRestorationResult !== "function" ||
       typeof strategyReplayAdapters.createRestoredState !== "function") {
     throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
   }
@@ -415,7 +417,7 @@ function createRestoredJournalStateResult({
   trailingBuySymbols,
 }) {
   return Object.freeze({
-    ...strategyReplayAdapters.createRestoredState({ replayState }),
+    ...strategyReplayAdapters.createRestoredState({ replayState, orderState }),
     portfolio: replayState.portfolio,
     recoveryLedgers: replayState.recoveryLedgers,
     orderRegistry,
@@ -428,11 +430,6 @@ function createRestoredJournalStateResult({
     marketHistoryCoverage: Object.freeze([...(data.marketHistoryCoverage ?? [])]),
     pausedMarkets,
     durablePausedMarkets,
-    recoveryManagedPausedMarkets: orderState.recoveryManagedPausedMarkets,
-    recoveryManagedCancellationClientOrderIds: orderState.recoveryManagedCancellationClientOrderIds,
-    unrequestedTerminalOrderClientIds: orderState.unrequestedTerminalOrderClientIds,
-    replacementIntents: orderState.replacementIntents,
-    trailingBuyRepriceIntents: orderState.trailingBuyRepriceIntents,
     completedOrderClientIds: replayState.completedOrderClientIds,
     trailingBuySymbols,
     requiresExchangeReconciliation: data.requiresExchangeReconciliation === true,
