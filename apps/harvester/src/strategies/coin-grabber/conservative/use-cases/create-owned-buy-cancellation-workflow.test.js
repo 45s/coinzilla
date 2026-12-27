@@ -251,13 +251,15 @@ nodeTest("cancels only the owned BUY and reconciles its canonical terminal state
 })
 
 nodeTest("does not send cancellation when durable operational intent fails", async () => {
-  const error = new Error("durable cancellation intent unavailable")
+  const cause = new Error("durable cancellation intent unavailable")
+  const logs = []
   const harness = createCancellationHarness({
     active: true,
     dependencyOverrides: {
+      logger: { error: (record) => logs.push(record) },
       onOperationalStateCancellationIntent: async () => ({
         ok: false,
-        errors: [error],
+        errors: [cause],
       }),
     },
   })
@@ -266,20 +268,28 @@ nodeTest("does not send cancellation when durable operational intent fails", asy
     pauseOnFailure: false,
   })
 
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0], error)
-  assert.deepEqual(harness.calls.brokerCancels, [])
-  assert.deepEqual(harness.calls.published, [])
+  assert.equal(result.ok, false, "A missing durable Operational State intent must block broker cancellation.")
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "The Operational State failure must use an owner-specific custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_OPERATIONAL_STATE_INTENT_NOT_DURABLE", "The failure must expose its stable persistence code.")
+  assert.equal(result.errors[0].cause, cause, "The original Operational State failure must remain the native cause.")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "The shutdown decision must expose its stable workflow reason.")
+  assert.match(result.explanation, /^REASON: /, "The shutdown decision must explain why broker cancellation was blocked.")
+  assert.deepEqual(harness.calls.brokerCancels, [], "The broker cancellation API must not run before durable intent acknowledgement.")
+  assert.deepEqual(harness.calls.published, [], "No cancellation event may be published after the failed durable intent.")
+  assert.equal(logs.length, 1, "The owning cancellation boundary must log one structured failure.")
+  assert.equal(logs[0].component, "ConservativeOrderCancellationWorkflow", "The diagnostic must identify the owning component.")
+  assert.equal(logs[0].operation, "persist-operational-state-cancellation-intent", "The diagnostic must identify the failed operation.")
+  assert.equal(logs[0].reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "The diagnostic must retain the shutdown decision reason.")
 })
 
 nodeTest("fails closed when durable cancellation outcome cannot be recorded", async () => {
-  const error = new Error("durable cancellation outcome unavailable")
+  const cause = new Error("durable cancellation outcome unavailable")
   const harness = createCancellationHarness({
     active: true,
     dependencyOverrides: {
       onOperationalStateCancellationOutcome: async () => ({
         ok: false,
-        errors: [error],
+        errors: [cause],
       }),
     },
   })
@@ -289,10 +299,13 @@ nodeTest("fails closed when durable cancellation outcome cannot be recorded", as
     pauseOnFailure: false,
   })
 
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0], error)
-  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
-  assert.deepEqual(harness.calls.published, [])
+  assert.equal(result.ok, false, "An unrecorded cancellation outcome must remain unknown.")
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError", "The outcome persistence failure must use an owner-specific custom error.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_OPERATIONAL_STATE_OUTCOME_NOT_DURABLE", "The outcome failure must expose its stable code.")
+  assert.equal(result.errors[0].cause, cause, "The original Operational State failure must remain the native cause.")
+  assert.equal(result.reasonCode, "OPERATOR_BUY_PAUSE_BUY_CANCEL_OUTCOME_NOT_DURABLE", "The outcome failure must expose its workflow decision reason.")
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"], "The broker request may have occurred before the outcome write failed.")
+  assert.deepEqual(harness.calls.published, [], "No terminal cancellation event may be published without durable outcome acknowledgement.")
 })
 
 nodeTest("pauses the market when broker fill history cannot be reconciled", async () => {
@@ -439,5 +452,51 @@ nodeTest("blocks shutdown BUY cancellation when Journal intent is not durable an
   assert.equal(harness.calls.pauses.length, 1, "The blocked shutdown cancellation must raise one owning strategy pause.")
   assert.equal(harness.calls.pauses[0].reasonCode, reasonCode, "The pause must preserve the exact shutdown decision reason.")
   assert.equal(harness.calls.pauses[0].explanation, explanation, "The pause diagnostic must explain the fail-closed decision.")
+})
+
+nodeTest("blocks shutdown BUY cancellation when the strategy safety-pause fact is not durable", async () => {
+  const harness = createCancellationHarness({ active: true })
+  harness.state.strategySafetyPauseCancellationInProgress.add("ADAUSDT")
+  harness.state.strategySafetyPauseStatuses.set("ADAUSDT", Object.freeze({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    status: "CANCELLING",
+    pauseFactPersisted: false,
+    pauseEventPublished: false,
+  }))
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "STRATEGY_SAFETY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false, "A cancellation must remain blocked until the safety-pause fact is durable.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_SAFETY_PAUSE_FACT_NOT_DURABLE", "The missing safety fact must expose its stable error code.")
+  assert.equal(result.reasonCode, "STRATEGY_SAFETY_PAUSE_BUY_CANCEL_SAFETY_PAUSE_NOT_DURABLE", "The decision must expose its stable workflow reason.")
+  assert.match(result.explanation, /^REASON: /, "The decision must explain why cancellation was blocked.")
+  assert.deepEqual(harness.calls.brokerCancels, [], "The broker cancellation API must not run without a durable safety-pause fact.")
+})
+
+nodeTest("blocks shutdown BUY cancellation when the safety-pause event publisher is unavailable", async () => {
+  const harness = createCancellationHarness({ active: true })
+  harness.state.strategySafetyPauseCancellationInProgress.add("ADAUSDT")
+  harness.state.strategySafetyPauseStatuses.set("ADAUSDT", Object.freeze({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    status: "CANCELLING",
+    pauseFactPersisted: true,
+    pauseEventPublished: false,
+  }))
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "STRATEGY_SAFETY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false, "A cancellation must remain blocked until the required safety-pause event is acknowledged.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_SAFETY_PAUSE_EVENT_PUBLISHER_UNAVAILABLE", "The missing publisher must expose its stable error code.")
+  assert.equal(result.reasonCode, "STRATEGY_SAFETY_PAUSE_BUY_CANCEL_SAFETY_PAUSE_EVENT_NOT_PUBLISHED", "The decision must expose its stable workflow reason.")
+  assert.match(result.explanation, /^REASON: /, "The decision must explain why cancellation was blocked.")
+  assert.deepEqual(harness.calls.brokerCancels, [], "The broker cancellation API must not run without the safety-pause event.")
 })
 
