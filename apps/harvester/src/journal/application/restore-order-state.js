@@ -32,11 +32,7 @@ export function restoreOrderState({ data, marketMetadata, durablePausedMarkets, 
   const state = {
     restoredOrders: [],
     restoredOwnerships: [],
-    replacementIntents: new Set(),
-    trailingBuyRepriceIntents: new Set(),
-    unrequestedTerminalOrderClientIds: new Set(),
-    recoveryManagedPausedMarkets: new Set(),
-    recoveryManagedCancellationClientOrderIds: new Set(),
+    strategyState: strategyReplayAdapters.createOrderRestorationState(),
   }
   const latestSubmissionSequenceBySymbolSide = createLatestSubmissionSequenceBySymbolSide({
     orders: data.orders,
@@ -59,12 +55,16 @@ export function restoreOrderState({ data, marketMetadata, durablePausedMarkets, 
     }
     strategyReplayAdapters.restoreOrderCancellation({
       order,
-      state,
+      state: state.strategyState,
       latestSubmissionSequenceBySymbolSide,
       durablePausedMarkets,
       pausedMarkets,
     })
   }
-  return state
+  return {
+    restoredOrders: state.restoredOrders,
+    restoredOwnerships: state.restoredOwnerships,
+    ...strategyReplayAdapters.createOrderRestorationResult({ state: state.strategyState }),
+  }
 }
 
