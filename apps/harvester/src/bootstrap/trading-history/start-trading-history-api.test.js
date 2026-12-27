@@ -79,6 +79,20 @@ async function startApiForScenarioPlatform({ platform, nodeEnvironment }) {
   }
 }
 
+test("keeps Scenario Runner unavailable on unsupported host platforms", async () => {
+  const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
+    platform: "darwin",
+    nodeEnvironment: "production",
+  })
+  const scenarios = serverInput.scenarioRunnerCatalog
+    .flatMap((registration) => registration.scenarios)
+  assert.ok(scenarios.length > 0)
+  assert.ok(scenarios.every((scenario) => scenario.executable === false),
+    "Unsupported platforms must not expose executable scenarios without a verified OS sandbox.")
+  await service.close()
+  await eventBus.close()
+})
+
 test("keeps Windows production HSR unavailable without a verified OS sandbox", async () => {
   const scenarioDefinition = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }).find((scenario) => scenario.executable)
   assert.ok(scenarioDefinition, "The canonical LPR catalogue must contain executable scenarios.")
@@ -216,6 +230,22 @@ test("starts the API over Harvester's already-open relational database without o
   await eventBus.close()
 })
 
+test("rejects API startup when the Harvester EventBus dependency is unavailable", async () => {
+  await assert.rejects(
+    startTradingHistoryApi({
+      database: createDatabase(),
+      eventBus: null,
+      env: {
+        TRADING_MODE: "testnet",
+      },
+      startServer: async () => {
+        throw new Error("The API listener must not open without an EventBus.")
+      },
+    }),
+    (error) => error.code === "HARVESTER_TRADING_HISTORY_API_EVENT_BUS_UNAVAILABLE",
+  )
+})
+
 test("rejects invalid API configuration before opening the HTTP listener", async () => {
   const invalidConfigurations = [
     {
@@ -318,6 +348,42 @@ test("records the exact build revision on Scenario Runner records", async () => 
   await eventBus.close()
 })
 
+
+test("does not stamp Scenario Runner records with an invalid configured source revision", async () => {
+  const database = createDatabase()
+  const eventBus = new EventBus()
+  let serverInput
+  const service = await startTradingHistoryApi({
+    database,
+    eventBus,
+    env: {
+      TRADING_MODE: "testnet",
+      COINZILLA_SOURCE_REVISION: "not-a-git-commit",
+    },
+    logger: {
+      info() {},
+    },
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
+  })
+  const blocked = serverInput.scenarioRunner.submit({
+    strategyId: "legacy-position-reducer",
+    scenarioId: "not-registered",
+    input: {},
+  })
+  assert.equal(blocked.sourceRevision, null,
+    "Invalid build metadata must never be reported as the running source revision.")
+  await service.close()
+  await eventBus.close()
+})
 
 test("derives the source revision from a clean Git checkout when build metadata is absent", async (t) => {
   const repositoryRoot = resolve(process.cwd(), "../..")
