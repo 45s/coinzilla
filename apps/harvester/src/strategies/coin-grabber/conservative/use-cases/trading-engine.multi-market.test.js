@@ -242,6 +242,8 @@ function createHarnessEnginePorts({
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
+  onOperationalStateCancellationIntent,
+  onOperationalStateCancellationOutcome,
 }) {
   return {
     getPortfolio: () => portfolio,
@@ -280,6 +282,8 @@ realizedNetProfit: "1" },
     isMarketPriceFresh: () => true,
     isMarketBookFresh: () => true,
     onUnownedExternalOrderObserved,
+    onOperationalStateCancellationIntent,
+    onOperationalStateCancellationOutcome,
     isStopping: () => false,
     onPause: async ({ symbol, reason }) => pauses.push({ symbol,
 reason }),
@@ -317,6 +321,8 @@ function createHarnessEngine({
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
+  onOperationalStateCancellationIntent,
+  onOperationalStateCancellationOutcome,
   initialState,
   eventPublisher,
 } = {}) {
@@ -338,6 +344,8 @@ function createHarnessEngine({
       volatilityProtectionEnabled,
       onUnownedExternalOrderObserved,
       hasUnownedOpenOrdersForSymbol,
+      onOperationalStateCancellationIntent,
+      onOperationalStateCancellationOutcome,
     }),
     initialState,
   })
@@ -370,6 +378,8 @@ export async function createHarness({
   externalOrdersPolicyBySymbol = {},
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
+  onOperationalStateCancellationIntent,
+  onOperationalStateCancellationOutcome,
   eventPublisher,
   brokerOverrides,
   symbols = ["DOGEUSDT", "SOLUSDT"],
@@ -403,6 +413,8 @@ export async function createHarness({
     volatilityProtectionEnabled,
     onUnownedExternalOrderObserved,
     hasUnownedOpenOrdersForSymbol,
+    onOperationalStateCancellationIntent,
+    onOperationalStateCancellationOutcome,
     initialState,
     eventPublisher,
   })
@@ -2568,6 +2580,14 @@ async function createVolatilityCancellationHarness({ orderRegistry, externalOrde
         durable: true,
       }),
     },
+    onOperationalStateCancellationIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onOperationalStateCancellationOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
   })
 }
 
