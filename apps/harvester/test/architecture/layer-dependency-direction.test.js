@@ -128,7 +128,9 @@ function findRootBootstrapStrategyImportViolations({ module }) {
   const violations = []
   for (const { specifier, kind } of extractModuleImports(module)) {
     if (specifier.includes("/strategies/") && !specifier.endsWith("/index.js")) {
-      violations.push({ file: module.file, specifier, kind })
+      violations.push({ file: module.file,
+specifier,
+kind })
     }
   }
   return violations
