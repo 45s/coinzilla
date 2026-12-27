@@ -13,20 +13,20 @@ import {
   resolveRuntimeConfig,
   validateAppConfig,
 } from "../../../../../src/infrastructure/config/app-config.js"
-import { createHarvesterStrategyConfigValidators } from "../../../../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
+import { createHarvesterStrategyConfigValidators } from "../../../../../src/bootstrap/create-harvester-strategy-config-validators.js"
 import { Portfolio } from "../../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
 import { createMarketPriceTransitionHandler } from "../../../../../src/use-cases/create-market-price-transition-handler.js"
 import { classifySubmissionFailure } from "../../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../../src/operation-state/infrastructure/project-harvester.js"
-import { createHarvesterOperationalStateProjectors } from "../../../../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterOperationalStateProjectors } from "../../../../../src/bootstrap/create-harvester-operational-state-projectors.js"
 import { restoreHarvesterOperationalState } from "../../../../../src/operation-state/application/restore-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { executeAdaFullRecoveryCycleScenario } from "../ada-full-cycle.js"
 import { recordOrderSubmissionIntent } from "../../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../../src/use-cases/record-order-submission-outcome.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createSubmissionGate } from "../../../../../src/shared/application/create-submission-gate.js"
 import { OrderRegistry } from "../../../../../src/domain/orders/order-registry.js"
 import {
@@ -36,7 +36,7 @@ import {
   RecoveryLedger,
   selectConservativePairsForTradingMode as selectPairsForTradingMode,
 } from "../../../../../src/strategies/coin-grabber/conservative/index.js"
-import { createHarvesterJournalReplayAdapters } from "../../../../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterJournalReplayAdapters } from "../../../../../src/bootstrap/create-harvester-journal-replay-adapters.js"
 
 
 export const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
