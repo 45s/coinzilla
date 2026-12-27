@@ -382,7 +382,10 @@ test("filters empty external blocker entries before the safety audit", async () 
     }),
   }))
   assert.deepEqual(observedBlockers, [])
-  assert.deepEqual(result, { ok: true, blockers: [] })
+  assert.deepEqual(result, {
+    ok: true,
+    blockers: [],
+  })
 })
 
 test("does not require a diagnostic logger to preserve unproven shutdown safety", async () => {
