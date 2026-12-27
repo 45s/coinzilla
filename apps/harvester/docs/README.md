@@ -1,5 +1,9 @@
 # Harvester documentation
 
+## Journal and Operational State ownership
+
+Journal and Operational State are independent bounded contexts under `src/journal/` and `src/operation-state/`. Their real application, infrastructure and use-case layers live inside the owning context; process startup composition remains under `src/bootstrap/operational-state/`. Journal is optional evidence/projection infrastructure and never trading-state authority. Operational State owns durable facts and retains verified-read and fail-closed semantics. See [Harvester DDD architecture](./architecture.md#journal-and-operational-state-bounded-contexts).
+
 ## Strategy identity and recovery SELL terminology
 
 LPR / Legacy Position Reducer is the sole canonical identity for the legacy position-reduction strategy. Recovery Seller is a deprecated historical name for LPR, not a separate strategy. A recovery SELL (`RECOVERY_SELL`) is an order purpose that may be produced by Conservative, Aggressive or LPR; ownership always remains with the strategy that produced the order. Current runtime decisions, logs, telemetry and new persisted facts use canonical strategy IDs.
