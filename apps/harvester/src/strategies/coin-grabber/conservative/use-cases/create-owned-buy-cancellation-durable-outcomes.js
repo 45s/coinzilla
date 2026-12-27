@@ -28,14 +28,14 @@ export function reportCancellationBoundaryFailure({
   }
 }
 
-function createCancellationIntentFailure({ logger, order, reason, state, cause, code, explanation }) {
+function createCancellationIntentFailure({ logger, order, reason, state, cause, code, explanation, eventName }) {
   const error = createCancellationBoundaryError({
     code,
     operation: "persist-operational-state-cancellation-intent",
     order,
     reason,
     reasonSuffix: "BUY_CANCEL_INTENT_NOT_DURABLE",
-    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    ...(eventName === undefined ? {} : { eventName }),
     state,
     cause,
     explanation,
@@ -77,6 +77,7 @@ export async function persistCancellationIntent({
       reason,
       state,
       cause,
+      eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_PERSISTENCE_FAILED,
       explanation: `REASON: Operational State threw while persisting the cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
@@ -90,6 +91,7 @@ export async function persistCancellationIntent({
     reason,
     state,
     cause: intentResult?.errors?.[0],
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_NOT_DURABLE,
     explanation: `REASON: Operational State did not acknowledge durable cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
   })
