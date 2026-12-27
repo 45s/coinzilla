@@ -6,6 +6,7 @@ import {
   createConservativeOrderRestorationResult,
   createConservativeOrderRestorationState,
   restoreConservativeOrderCancellationState,
+  resolveConservativeJournalStrategyId,
 } from "../../strategies/coin-grabber/conservative/index.js"
 
 const strategyReplayAdapters = {
@@ -180,4 +181,16 @@ test("fails closed when an account-scoped Journal blocker has no configured mark
 
   assert.equal(result.ok, false)
   assert.match(result.errors[0].message, /cannot be expanded without canonical configured market metadata/)
+})
+
+
+test("Conservative owns its legacy Journal purpose and mode resolution", () => {
+  assert.equal(
+    resolveConservativeJournalStrategyId({ item: { purpose: "CONSERVATIVE_BUY" } }),
+    "coin-grabber",
+  )
+  assert.equal(
+    resolveConservativeJournalStrategyId({ item: {}, strategyMode: "conservative" }),
+    "coin-grabber",
+  )
 })
