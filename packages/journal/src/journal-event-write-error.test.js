@@ -47,7 +47,7 @@ function assertJournalFailureLog({ logs, error, eventId, eventName, code }) {
   assert.equal(failureLog.component, "Journal")
   assert.equal(failureLog.eventName, eventName)
   assert.equal(failureLog.eventId, eventId)
-  assert.equal(failureLog.reasonCode, code)
+  assert.equal(failureLog.code, code)
   assert.match(failureLog.reason, /^REASON: /)
   assert.equal(failureLog.error, error)
   assert.equal(failureLog.errors[0], error)
