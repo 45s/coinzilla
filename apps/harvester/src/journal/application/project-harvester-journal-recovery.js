@@ -315,10 +315,11 @@ export function projectHarvesterJournalRecovery({
     })
     for (const [sequence, record] of records.entries()) {
       processJournalRecoveryRecord({
-     record,
-sequence,
-state 
-  })
+        record,
+        sequence,
+        state,
+        strategyProjectionAdapters,
+      })
     }
     assertFullyFilledSellOutcomesResolved({ state, strategyProjectionAdapters })
     return toResult({
