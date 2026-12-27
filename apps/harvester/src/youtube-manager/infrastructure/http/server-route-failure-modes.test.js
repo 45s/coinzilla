@@ -203,6 +203,7 @@ test("rejects malformed draft JSON and unknown route methods before calling use 
         body: "{",
       })
       assert.equal(malformed.status, 400)
+      assert.equal(malformed.headers.get("access-control-allow-origin"), origin)
       assert.equal(invoked, false)
 
       const wrongMethod = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/drafts/draft-1/ready`, {
@@ -330,6 +331,7 @@ async function assertFailingRoutes({ port }) {
       ...(item.body === undefined ? {} : { body: item.body }),
     })
     assert.equal(response.status, item.expected, `${item.method} ${item.path} must fail safely.`)
+    assert.equal(response.headers.get("access-control-allow-origin"), origin)
     assert.equal((await response.text()).includes("private operation detail"), false)
   }
 }
@@ -352,6 +354,7 @@ async function assertLogoutRejectsInvalidCsrf({ port }) {
     },
   })
   assert.equal(response.status, 403)
+  assert.equal(response.headers.get("access-control-allow-origin"), origin)
 }
 
 test("maps Google and repository failures to safe HTTP responses", async () => {
