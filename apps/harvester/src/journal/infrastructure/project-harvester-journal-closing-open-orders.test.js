@@ -53,6 +53,7 @@ test("projects a CLOSING open-order snapshot in an active started Journal sessio
 
 test("rejects a CLOSING open-order snapshot before the Journal session starts", () => {
   const result = projectHarvesterJournalRecovery({
+    strategyProjectionAdapters,
     records: [closingOpenOrders()],
   })
 
@@ -62,6 +63,7 @@ test("rejects a CLOSING open-order snapshot before the Journal session starts", 
 
 test("rejects a CLOSING open-order snapshot after the Journal session has stopped", () => {
   const result = projectHarvesterJournalRecovery({
+    strategyProjectionAdapters,
     records: [
       record({
         name: "harvester.started",
