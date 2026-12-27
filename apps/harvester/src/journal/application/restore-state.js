@@ -351,7 +351,6 @@ function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters,
     completedOrderClientIds: new Set(),
     trailingBuySequenceBySymbol: new Map(),
     completedCycleSequenceBySymbol: new Map(),
-    legacyPositionReducerBuyExecutionByCycle: new Map(),
   }
   for (const event of events) {
     const { value: item, sequence, type } = event
@@ -390,7 +389,8 @@ function assertStrategyReplayAdapters(strategyReplayAdapters) {
       typeof strategyReplayAdapters.replayRecoveryCycle !== "function" ||
       typeof strategyReplayAdapters.createOrderOwnership !== "function" ||
       typeof strategyReplayAdapters.createTrailingBuySymbols !== "function" ||
-      typeof strategyReplayAdapters.restoreOrderCancellation !== "function") {
+      typeof strategyReplayAdapters.restoreOrderCancellation !== "function" ||
+      typeof strategyReplayAdapters.createRestoredState !== "function") {
     throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
   }
 }
@@ -404,6 +404,7 @@ function createRestoredOrderRegistry({ orderState }) {
 
 function createRestoredJournalStateResult({
   data,
+  strategyReplayAdapters,
   stickySafetyBlockers,
   recoveryCycleEvaluations,
   replayState,
@@ -414,9 +415,9 @@ function createRestoredJournalStateResult({
   trailingBuySymbols,
 }) {
   return Object.freeze({
+    ...strategyReplayAdapters.createRestoredState({ replayState }),
     portfolio: replayState.portfolio,
     recoveryLedgers: replayState.recoveryLedgers,
-    legacyPositionReducerBuyExecutionByCycle: replayState.legacyPositionReducerBuyExecutionByCycle,
     orderRegistry,
     journalFills: Object.freeze([...data.fills]),
     stickySafetyBlockers: Object.freeze([...stickySafetyBlockers]),
@@ -479,6 +480,7 @@ function createRestoredJournalState({
   const orderRegistry = createRestoredOrderRegistry({ orderState })
   return createRestoredJournalStateResult({
     data,
+    strategyReplayAdapters,
     stickySafetyBlockers,
     recoveryCycleEvaluations,
     replayState,
