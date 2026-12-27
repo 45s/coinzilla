@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-publication-error.js"
-import { createCancellationBoundaryError } from "./owned-buy-cancellation-errors.js"
+import { createCancellationBoundaryError, createOwnedBuyReconciliationError } from "./owned-buy-cancellation-errors.js"
 
 test("builds cancellation boundary errors with safe order context and workflow reason", () => {
   const cause = new Error("Operational State write failed")
@@ -62,7 +63,17 @@ test("omits unavailable ownership when the account registry cannot resolve it", 
     clientOrderId: "buy-1",
     brokerOrderId: "broker-1",
   }
-  for (const state of [{}, { registry: {} }]) {
+  const ownershipLookupCause = new Error("ownership lookup unavailable")
+  const states = [
+    {},
+    { registry: {} },
+    {
+      registry: {
+        getOwnership: () => { throw ownershipLookupCause },
+      },
+    },
+  ]
+  for (const state of states) {
     const error = createCancellationBoundaryError({
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_NOT_DURABLE,
       operation: "cancel",
@@ -75,5 +86,27 @@ test("omits unavailable ownership when the account registry cannot resolve it", 
     assert.equal(error.reasonCode, "SHUTDOWN_NOT_DURABLE")
     assert.equal(error.context.symbol, "ADAUSDT")
     assert.equal(Object.hasOwn(error.context, "strategyId"), false)
+    if (state.registry?.getOwnership) {
+      assert.equal(error.context.ownershipLookupStatus, "LOOKUP_FAILED")
+    }
   }
+})
+
+test("uses the canonical cancellation-failure event for fill reconciliation diagnostics", () => {
+  const error = createOwnedBuyReconciliationError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BUY_FILL_IDENTITY_MISMATCH,
+    operation: "validate-owned-buy-fill-identity",
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "BUY",
+      clientOrderId: "buy-1",
+      brokerOrderId: "broker-1",
+    },
+    reasonCode: "SHUTDOWN_BUY_FILL_IDENTITY_MISMATCH",
+    explanation: "REASON: The fill belongs to a different order.",
+  })
+
+  assert.equal(error.context.eventName, HARVESTER_EVENT_NAMES.ORDER_CANCEL_FAILED)
+  assert.equal(error.code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BUY_FILL_IDENTITY_MISMATCH)
+  assert.equal(error.reasonCode, "SHUTDOWN_BUY_FILL_IDENTITY_MISMATCH")
 })
