@@ -318,6 +318,7 @@ test("reconstructs final BUY fill facts across two process sessions without losi
 test("fails closed when a full SELL is present but its cycle outcome has not yet been published", () => {
   const fixture = createRecoveryCrashFixture()
   const projection = projectHarvesterJournalRecovery({
+    strategyProjectionAdapters: strategyReplayAdapters,
     records: fixture.records.slice(0, fixture.checkpoints.afterRecoverySellFillApplied),
   })
 
