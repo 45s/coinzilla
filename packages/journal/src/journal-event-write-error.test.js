@@ -14,7 +14,8 @@ test("reports a typed Journal serialization failure with event identity and orig
   const eventBus = {
     subscribeAll: ({ handler: subscriber }) => {
       handler = subscriber
-      return { ok: true, subscription: { unsubscribe() {} } }
+      return { ok: true,
+subscription: { unsubscribe() {} } }
     },
     flush: async () => ({ ok: true }),
   }
@@ -59,6 +60,7 @@ test("reports a typed Journal serialization failure with event identity and orig
     assert.equal(failureLog.errors[0], flushed.errors[0])
   } finally {
     await journal.close()
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 })
