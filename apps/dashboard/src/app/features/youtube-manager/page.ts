@@ -311,11 +311,15 @@ export class YouTubeManagerComponent {
         response.submission,
       ]);
       if (response.submission.status === 'unknown') {
-        this.noticeMessage.set('The YouTube request outcome is unknown. Do not submit this draft again; inspect its history first.');
+        this.noticeMessage.set(response.submission.errorMessage
+          ?? 'The YouTube request outcome is unknown. Do not submit this draft again; inspect its history first.');
       } else if (response.submission.status === 'succeeded') {
         this.noticeMessage.set('YouTube confirmed the comment submission.');
       } else {
-        this.noticeMessage.set(`The comment was not confirmed as posted (${response.submission.errorCode ?? 'request failed'}).`);
+        this.noticeMessage.set([
+          `The comment was not confirmed as posted (${response.submission.errorCode ?? 'request failed'}).`,
+          response.submission.errorMessage,
+        ].filter(Boolean).join(' '));
       }
       await this.refreshData();
     } catch (error) {
