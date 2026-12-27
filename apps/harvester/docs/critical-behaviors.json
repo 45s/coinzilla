@@ -6396,6 +6396,52 @@
       ]
     },
     {
+      "id": "SCENARIO_RUNNER_PLATFORM_SANDBOX_GATES",
+      "title": "Scenario Runner platform-specific sandbox composition and fail-closed execution",
+      "sourceModules": [
+        "src/bootstrap/trading-history/create-trading-history-scenario-runner-host.js",
+        "src/bootstrap/trading-history/start-trading-history-api.js",
+        "src/infrastructure/scenario-runner/create-process-scenario-adapter.js",
+        "src/infrastructure/scenario-runner/create-linux-bubblewrap-sandbox-launcher.js",
+        "src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js",
+        "src/infrastructure/http/create-scenario-runner-host.js"
+      ],
+      "integrationRequired": true,
+      "tests": [
+        {
+          "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
+          "name": "allows the Node guarded-simulation launcher only for non-production Windows HSR",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
+          "name": "keeps Windows production HSR unavailable without a verified OS sandbox",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
+          "name": "executes every executable RS production-flow scenario through the local Harvester HTTP API on Windows",
+          "kind": "integration"
+        },
+        {
+          "path": "src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js",
+          "name": "process adapter refuses direct execution without verified OS sandbox attestation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/http/create-scenario-runner-host.test.js",
+          "name": "Scenario Runner host does not trust caller-supplied isolation booleans",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Windows development may use the guarded Node simulation launcher only for repository-owned scenario adapters; this is not OS sandbox verification.",
+        "Windows production and unsupported hosts remain unavailable without a trusted OS sandbox; no unverified process launcher may execute scenarios.",
+        "Linux production execution requires verified Bubblewrap/prlimit/cgroup isolation and fails closed when capability probes or cleanup fail."
+      ]
+    },
+    {
       "id": "LEDGER_HISTORY_PERSISTENCE",
       "title": "Durable Ledger execution history synchronization and market accounting projections",
       "runtimeStatus": "active",
@@ -6442,7 +6488,8 @@
         "src/infrastructure/http/trading-history-api-http.js",
         "src/infrastructure/http/trading-history-api-failure-logging.js",
         "src/infrastructure/http/trading-history-api-ledger-routes.js",
-        "src/infrastructure/http/trading-history-api-auxiliary-routes.js"
+        "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
+        "src/bootstrap/trading-history/start-trading-history-api.js"
       ],
       "tests": [
         {
@@ -13130,6 +13177,15 @@
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/trading-history/create-trading-history-scenario-runner-host.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
