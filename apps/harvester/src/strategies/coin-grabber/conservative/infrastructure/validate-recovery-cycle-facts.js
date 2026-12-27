@@ -2,16 +2,16 @@ import { addDecimal, compareDecimal, subtractDecimal } from "@coinzilla/utils"
 import {
   requireNonEmptyString,
   sha256OperationalStateValue,
-} from "../../../../operation-state/infrastructure/operational-state-canonical.js"
+} from "../../../../shared/infrastructure/durable-fact-canonical.js"
 import {
   MAX_FACT_ID_LENGTH,
   SHA256_PATTERN,
-} from "../../../../operation-state/infrastructure/helpers/operational-state-fact-schema.js"
+} from "../../../../shared/domain/durable-fact-schema.js"
 import {
   isCanonicalDecimalString,
   isPositiveCanonicalDecimalString,
   isSignedCanonicalDecimalString,
-} from "../../../../operation-state/infrastructure/helpers/operational-state-decimal-validation.js"
+} from "../../../../shared/domain/durable-fact-decimal-validation.js"
 
 function factIdForRecoveryCycle(...parameters) {
   const [marketId, cycleId] = parameters
