@@ -355,8 +355,10 @@ function getStrategyAdmissionBlocker({
   })
   if (strategyContext.strategyIdentityUnavailable === true) {
     return {
-      blocker: getStrategyIdentityUnavailableBlocker({ symbol,
-order }),
+      blocker: getStrategyIdentityUnavailableBlocker({
+        symbol,
+        order,
+      }),
     }
   }
   const { strategyId, strategyPolicy } = strategyContext
