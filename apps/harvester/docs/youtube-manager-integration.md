@@ -42,7 +42,7 @@ All YouTube-owned initialization, readiness and request failures are classified 
 - Invalid pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_INVALID`.
 - Startup failures use owner-specific stable codes: `YOUTUBE_MANAGER_CONFIGURATION_INVALID`, `YOUTUBE_MANAGER_DATABASE_OPEN_FAILED`, `YOUTUBE_MANAGER_DATABASE_MIGRATION_FAILED`, `YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED`, and `YOUTUBE_MANAGER_INITIALIZATION_CLEANUP_FAILED`.
 - The unavailable API response is HTTP 503 with `error.code`, `error.message`, and a safe, actionable `error.reason`. The Dashboard displays both the message and reason; HTTP status 0 remains a separate listener/network failure.
-- Structured Harvester logs retain the original Error object, stable code, stage, safe reason and cause chain. Logging failure must never interrupt Harvester startup.
+- Structured Harvester logs retain the concrete error name, stable code, stage, safe reason and redacted cause-chain summary. The typed error retains the original cause in memory; raw Error objects/stacks are never serialized to logs. Logging failure must never interrupt Harvester startup.
 - Never return stack traces, OAuth client secrets, pairing/session/CSRF codes, encryption keys, refresh tokens, or absolute database paths to the browser. Redact paths and credential-like assignments from diagnostic reasons.
 - Runtime request failures are logged at the YouTube HTTP boundary and must not be silently converted into success or empty data.
 
