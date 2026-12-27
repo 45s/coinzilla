@@ -135,7 +135,7 @@ function replayJournalFill({
     })
   }
   if (strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
-    throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
+    throw new Error("Aggressive journal replay is not supported by the current Journal replay composition")
   }
   throw new Error(`No strategy journal replay adapter for ${strategyId}`)
 }
