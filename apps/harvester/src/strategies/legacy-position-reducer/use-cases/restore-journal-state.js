@@ -100,9 +100,10 @@ export function assertLegacyPositionReducerJournalReplayDeferred({ data }) {
 }
 
 function getLegacyPositionReducerBuyExecutionByCycle({ state }) {
+  state.strategyReplayState ??= new Map()
   let strategyState = state.strategyReplayState.get(StrategyId.LEGACY_POSITION_REDUCER)
   if (!strategyState) {
-    strategyState = { buyExecutionByCycle: new Map() }
+    strategyState = { buyExecutionByCycle: state.legacyPositionReducerBuyExecutionByCycle ?? new Map() }
     state.strategyReplayState.set(StrategyId.LEGACY_POSITION_REDUCER, strategyState)
   }
   return strategyState.buyExecutionByCycle
