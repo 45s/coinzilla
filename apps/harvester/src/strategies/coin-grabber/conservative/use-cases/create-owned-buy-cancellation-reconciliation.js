@@ -119,8 +119,10 @@ function createDurableIntentFailure({
       },
       ...(underlyingError === undefined ? {} : { cause: underlyingError }),
     })
-  return { error,
-  explanation }
+  return {
+    error,
+    explanation,
+  }
 }
 
 export async function prepareOwnedBuyCancellation({
@@ -262,8 +264,10 @@ function resolveCancellationFailureDetails({
       ? `REASON: The broker confirmed that BUY cancellation for ${order.market.symbol} was not sent; the owned order remains active and requires a safe retry after the blocking condition is resolved.`
       : `REASON: BUY cancellation for ${order.market.symbol} was blocked because ${reasonCode}.`
   )
-  return { reasonCode,
-  explanation }
+  return {
+    reasonCode,
+    explanation,
+  }
 }
 
 function createCancellationFailureStateUpdateError({
@@ -291,7 +295,10 @@ function createCancellationFailureStateResult({
   cause,
 }) {
   const stateError = createCancellationFailureStateUpdateError({
-    context, order, reasonPrefix, cause,
+    context,
+    order,
+    reasonPrefix,
+    cause,
   })
   return {
     ok: false,
@@ -334,7 +341,11 @@ async function invokeCancellationFailureHandler({
     }
   } catch (cause) {
     return createCancellationFailureStateResult({
-      context, order, reasonPrefix, typedError, cause,
+      context,
+      order,
+      reasonPrefix,
+      typedError,
+      cause,
     })
   }
 }
@@ -350,19 +361,37 @@ async function markOwnedBuyCancellationFailure({
   result,
 }) {
   const { reasonCode, explanation } = resolveCancellationFailureDetails({
-    error, result, reasonPrefix, reasonSuffix, order,
+    error,
+    result,
+    reasonPrefix,
+    reasonSuffix,
+    order,
   })
   const typedError = createOwnedBuyCancellationFailureError({
-    error, order, reasonCode, explanation,
+    error,
+    order,
+    reasonCode,
+    explanation,
   })
   const handler = unknown ? context.markCancellationUnknown : context.markCancellationFailure
   if (typeof handler !== "function") {
     return createCancellationFailureStateResult({
-      context, order, reasonPrefix, typedError,
+      context,
+      order,
+      reasonPrefix,
+      typedError,
     })
   }
   return invokeCancellationFailureHandler({
-    handler, context, order, reasonCode, explanation, typedError, result, pauseOnFailure, reasonPrefix,
+    handler,
+    context,
+    order,
+    reasonCode,
+    explanation,
+    typedError,
+    result,
+    pauseOnFailure,
+    reasonPrefix,
   })
 }
 
@@ -465,7 +494,12 @@ export async function validateOwnedBuyCancellationResponse({
   })
   if (failure) {
     return markCancellationResponseFailure({
-      context, order, reasonPrefix, pauseOnFailure, result, ...failure,
+      context,
+      order,
+      reasonPrefix,
+      pauseOnFailure,
+      result,
+      ...failure,
     })
   }
   return {
@@ -515,7 +549,13 @@ function createCancellationRegistryFailure({
   return {
     ok: false,
     error: createRegistryReconciliationError({
-      order, reasonPrefix, operation, reasonSuffix, explanation, cause, state: context.state,
+      order,
+      reasonPrefix,
+      operation,
+      reasonSuffix,
+      explanation,
+      cause,
+      state: context.state,
     }),
   }
 }
