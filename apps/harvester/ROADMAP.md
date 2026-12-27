@@ -1,5 +1,10 @@
 # Harvester roadmap
 
+## Issue #2279 — Journal and Operational State bounded-context organization
+
+**Status: IN PROGRESS.** Group Journal under `src/journal/` and Operational State under `src/operation-state/`, with only meaningful application, infrastructure and use-case layers. Process startup composition remains under `src/bootstrap/operational-state/`. Preserve Journal optionality and Operational State durability/fail-closed semantics. No strategy decision or exchange behavior changes.
+
+
 ## Issue #2276 — Harvester DDD boundaries, god-file decomposition and strict quality enforcement
 
 **Exact-head CI correction (2026-12-27):** Follow-up CI exposed asynchronous canonical Recovery SELL attachment failures being returned without awaiting them, a transition-marker fixture using a Map instead of the runtime Set contract, entity-spread test fixtures losing canonical identity fields, and a stale submission-deferral event count. These were corrected with focused regressions. Conservative shutdown audit failures now use a stable `ConservativeStrategyError` code and preserve their cause; broker lookup and registry update failures use `RecoverySellCancellationError` with stable codes. Strict ESLint and all Harvester gates must pass on the exact final head before this work is ready.
