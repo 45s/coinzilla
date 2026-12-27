@@ -601,7 +601,8 @@ nodeTest("blocks cancellation when the strategy safety-pause event is not acknow
     active: true,
     dependencyOverrides: {
       eventPublisher: {
-        publish: async () => ({ ok: false, errors: [cause] }),
+        publish: async () => ({ ok: false,
+errors: [cause] }),
       },
     },
   })

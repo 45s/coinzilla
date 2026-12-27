@@ -587,8 +587,10 @@ nodeTest("keeps a failed durable intent result when structured logging throws", 
   const cause = new Error("Journal append failed")
   const publishDurableIntent = createDurableIntentPublisher({
     eventPublisher: {
-      publish: () => ({ ok: false, errors: [cause] }),
-      flushWrites: async () => ({ ok: true, durable: true }),
+      publish: () => ({ ok: false,
+errors: [cause] }),
+      flushWrites: async () => ({ ok: true,
+durable: true }),
     },
     logger: {
       error: () => { throw new Error("logger unavailable") },
