@@ -114,55 +114,10 @@ function resolveExplicitJournalStrategyId({ explicitStrategyId, purposeCandidate
   return normalizedStrategyId
 }
 
-function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
-  const matchingOrder = findOrderForJournalFill({
-    item,
-    orders,
-  })
-  const explicitStrategyId = getExplicitJournalStrategyId({
-    item,
-    matchingOrder,
-  })
-  const purposeContext = createLegacyJournalPurposeContext({
-    item,
-    matchingOrder,
-  })
-  const purposeCandidates = resolveStrategyCandidates({
-    context: purposeContext,
-    resolvers: [
-      resolveAggressiveJournalStrategyId,
-      resolveConservativeJournalStrategyId,
-      resolveLegacyPositionReducerJournalStrategyId,
-    ],
-  })
-  if (
-    typeof explicitStrategyId === "string" &&
-    explicitStrategyId.trim()
-  ) {
-    return resolveExplicitJournalStrategyId({
-      explicitStrategyId,
-      purposeCandidates,
-    })
-  }
-
-  const strategyMode = resolveLegacyJournalStrategyMode({
-    item,
-    sessions,
-  })
-  const purposeStrategyId = resolveUniqueStrategyCandidate({
-    candidates: purposeCandidates,
-    evidence: "purpose",
-  })
-  if (purposeStrategyId) {
-    return purposeStrategyId
-  }
-
+function resolveLegacyJournalModeStrategyId({ item, matchingOrder, sessions }) {
+  const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
   const modeCandidates = resolveStrategyCandidates({
-    context: {
-      item,
-      matchingOrder,
-      strategyMode,
-    },
+    context: { item, matchingOrder, strategyMode },
     resolvers: [
       resolveAggressiveJournalStrategyId,
       resolveConservativeJournalStrategyId,
@@ -173,9 +128,7 @@ function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
     candidates: modeCandidates,
     evidence: "mode",
   })
-  if (modeStrategyId) {
-    return modeStrategyId
-  }
+  if (modeStrategyId) return modeStrategyId
   if (strategyMode) {
     throw new Error(
       `Legacy Journal replay cannot infer a strategy identity from mode ${strategyMode}`,
@@ -184,6 +137,30 @@ function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
   throw new Error(
     "Legacy Journal replay requires an explicit strategy identity when process strategy modes are mixed or unknown",
   )
+}
+
+function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
+  const matchingOrder = findOrderForJournalFill({ item, orders })
+  const explicitStrategyId = getExplicitJournalStrategyId({ item, matchingOrder })
+  const purposeContext = createLegacyJournalPurposeContext({ item, matchingOrder })
+  const purposeCandidates = resolveStrategyCandidates({
+    context: purposeContext,
+    resolvers: [
+      resolveAggressiveJournalStrategyId,
+      resolveConservativeJournalStrategyId,
+      resolveLegacyPositionReducerJournalStrategyId,
+    ],
+  })
+  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
+    return resolveExplicitJournalStrategyId({ explicitStrategyId, purposeCandidates })
+  }
+
+  const purposeStrategyId = resolveUniqueStrategyCandidate({
+    candidates: purposeCandidates,
+    evidence: "purpose",
+  })
+  if (purposeStrategyId) return purposeStrategyId
+  return resolveLegacyJournalModeStrategyId({ item, matchingOrder, sessions })
 }
 
 function replayJournalFill({
