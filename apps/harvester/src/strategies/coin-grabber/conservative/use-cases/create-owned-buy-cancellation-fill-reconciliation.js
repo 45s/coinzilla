@@ -245,7 +245,9 @@ async function returnFillFailure({ context, order, reasonPrefix, error, pauseOnF
     if (pauseError) {
       return createFailure({
         error: pauseError,
+        errors: [error, pauseError],
         pauseReason: pauseError.reasonCode,
+        explanation: pauseError.explanation,
       })
     }
   }
