@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/../../../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 
 function captureValidationFailure({
