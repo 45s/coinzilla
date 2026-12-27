@@ -28,8 +28,18 @@ export function reportCancellationBoundaryFailure({ logger, error } = {}) {
 }
 
 async function persistCancellationIntent({ callback, order, reason, logger, state }) {
-  if (!callback) {
-    return undefined
+  if (typeof callback !== "function") {
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_NOT_DURABLE,
+      operation: "persist-operational-state-cancellation-intent",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_INTENT_NOT_DURABLE",
+      state,
+      explanation: `REASON: Operational State cancellation-intent persistence is unavailable for ${order.market.symbol}; broker cancellation was not attempted.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
+    return createPauseBoundaryNotSentResult(error)
   }
   let intentResult
   try {
@@ -81,8 +91,22 @@ async function persistCancellationOutcome({
   logger,
   state,
 }) {
-  if (!callback) {
-    return undefined
+  if (typeof callback !== "function") {
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE,
+      operation: "persist-operational-state-cancellation-outcome",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_OUTCOME_NOT_DURABLE",
+      state,
+      explanation: `REASON: Operational State cancellation-outcome persistence is unavailable for ${order.market.symbol}; the broker cancellation outcome cannot be considered durable.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
+    return {
+      ok: false,
+      cancellationOutcome: "OUTCOME_UNKNOWN",
+      errors: [error],
+    }
   }
   let result
   try {
