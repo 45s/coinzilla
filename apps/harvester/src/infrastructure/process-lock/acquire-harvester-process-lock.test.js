@@ -6,7 +6,6 @@ import os from "node:os"
 import path from "node:path"
 import {
   acquireHarvesterProcessLock,
-  readHarvesterProcessStartedAt,
 } from "./acquire-harvester-process-lock.js"
 
 const createTempDirectory = () => mkdtemp(path.join(os.tmpdir(), "harvester-process-lock-"))
