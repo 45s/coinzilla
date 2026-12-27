@@ -103,7 +103,7 @@ export function sendInitialExchangeAccountSnapshot({ client, exchangeAccounts, s
   })
 }
 
-function broadcastExchangeAccountUpdate({ clients, exchangeAccounts } = {}) {
+function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson } = {}) {
   void createExchangeAccountsSnapshot({ exchangeAccounts }).then((accounts) => {
     const message = createExchangeAccountsMessage({
       accounts,
@@ -123,6 +123,7 @@ export function subscribeToExchangeAccountUpdates({ eventBus, clients, exchangeA
     const unsubscribe = subscribeExchangeAccountUpdates(() => broadcastExchangeAccountUpdate({
       clients,
       exchangeAccounts,
+      sendJson,
     }))
     if (typeof unsubscribe !== "function") {
       throw new TypeError("Trading-history WebSocket requires an exchange-account update unsubscribe function.")
