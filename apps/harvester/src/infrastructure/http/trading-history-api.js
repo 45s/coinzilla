@@ -251,6 +251,7 @@ function createRequestHandler({ queries,
    tradingConsoles,
    ledger,
    youtubeManagerRequestHandler,
+   youtubeManagerAvailability,
    getServer } = {}) {
   return async (...requestArguments) => {
     const [request, response] = requestArguments
@@ -268,6 +269,7 @@ function createRequestHandler({ queries,
         request,
         response,
         youtubeManagerRequestHandler,
+        youtubeManagerAvailability,
         getServer,
       })) {
         return
@@ -370,7 +372,8 @@ function createConfiguredServer({ queries,
    scenarioWorkspace,
    tradingConsoles,
    ledger,
-   youtubeManagerRequestHandler } = {}) {
+   youtubeManagerRequestHandler,
+   youtubeManagerAvailability } = {}) {
   const serverReference = { server: null }
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
@@ -387,6 +390,7 @@ function createConfiguredServer({ queries,
     tradingConsoles,
     ledger,
     youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
     getServer: () => serverReference.server,
   }))
   serverReference.server = server
@@ -429,7 +433,8 @@ function createTradingHistoryApiServer({ configuration,
   scenarioWorkspace,
   tradingConsoles,
    ledger,
-   youtubeManagerRequestHandler }) {
+   youtubeManagerRequestHandler,
+   youtubeManagerAvailability }) {
   const server = createConfiguredServer({
     queries: configuration.queries,
     environment: configuration.environment,
@@ -443,6 +448,7 @@ function createTradingHistoryApiServer({ configuration,
     tradingConsoles,
     ledger,
     youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
   })
   const websocket = eventBus
     ? attachTradingHistoryWebSocket({
@@ -474,6 +480,7 @@ export async function startTradingHistoryApiServer({
   tradingConsoles,
   ledger,
   youtubeManagerRequestHandler,
+  youtubeManagerAvailability,
 } = {}) {
   const configuration = validateApiServerConfiguration({
     queries,
@@ -496,6 +503,7 @@ export async function startTradingHistoryApiServer({
     tradingConsoles,
     ledger,
     youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
   })
   try {
     await listenServer({
