@@ -3,22 +3,21 @@ import { requireString } from "./projection-primitives.js"
 import { EVENT } from "./event-contracts.js"
 
 
-export function createProjectionState({ validateStrategySubmissionOwnership, isStrategyManagedSellOrder } = {}) {
+export function createProjectionState({ validateStrategySubmissionOwnership, isStrategyManagedSellOrder, strategyProjectionAdapters } = {}) {
   return {
     validateStrategySubmissionOwnership,
     isStrategyManagedSellOrder,
+    strategyProjectionAdapters,
+    strategyProjectionState: new Map(),
     ordersByClientId: new Map(),
     clientIdByBrokerId: new Map(),
     fillsById: new Map(),
     tradeIdBySymbol: new Map(),
-    cycles: [],
-    recoveryCycleEvaluations: [],
     pausedMarkets: new Map(),
     stickySafetyBlockers: [],
     sessionsByFile: new Map(),
     accountSnapshots: [],
     openOrderSnapshots: [],
-    lastFullyFilledSellBySymbol: new Map(),
   }
 }
 
