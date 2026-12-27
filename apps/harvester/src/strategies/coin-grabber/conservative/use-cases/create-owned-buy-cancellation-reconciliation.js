@@ -527,7 +527,7 @@ export function publishOwnedBuyCancellationResult({ context, reconciledOrder, fi
     context: {
       component: "ConservativeOrderCancellationWorkflow",
       operation: "publish-owned-buy-cancellation-result",
-      eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_FAILED,
+      eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_FAILED,
       symbol: reconciledOrder.market.symbol,
       side: reconciledOrder.side,
       clientOrderId: reconciledOrder.clientOrderId,
