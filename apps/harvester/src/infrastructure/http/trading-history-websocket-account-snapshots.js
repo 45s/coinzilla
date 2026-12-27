@@ -138,6 +138,7 @@ export function subscribeToExchangeAccountUpdates({ eventBus, clients, exchangeA
         handler: () => broadcastExchangeAccountUpdate({
           clients,
           exchangeAccounts,
+          sendJson,
         }),
       })
       if (result?.ok !== true || typeof result.subscription?.unsubscribe !== "function") {
