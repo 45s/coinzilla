@@ -12718,6 +12718,33 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/bootstrap/harvester-operational-state-callbacks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/operational-state/harvester-operational-state-startup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/operational-state/prepare-process-operational-state-store.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
