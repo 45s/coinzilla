@@ -273,7 +273,7 @@ function validateProjectionData({ projection, marketMetadata, strategyReplayAdap
       throw new TypeError(`Recovery projection ${field} must be an array`)
     }
   }
-  strategyReplayAdapters.assertLegacyPositionReducerJournalReplayDeferred({ data })
+  strategyReplayAdapters.assertReplaySupported({ data })
   const stickySafetyBlockers = data.stickySafetyBlockers ?? []
   validateStickySafetyBlockers({ stickySafetyBlockers })
   const recoveryCycleEvaluations = data.recoveryCycleEvaluations ?? []
@@ -385,11 +385,12 @@ function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters,
 
 function assertStrategyReplayAdapters(strategyReplayAdapters) {
   if (!strategyReplayAdapters ||
-      typeof strategyReplayAdapters.assertLegacyPositionReducerJournalReplayDeferred !== "function" ||
+      typeof strategyReplayAdapters.assertReplaySupported !== "function" ||
       typeof strategyReplayAdapters.replayFill !== "function" ||
       typeof strategyReplayAdapters.replayRecoveryCycle !== "function" ||
-      typeof strategyReplayAdapters.createLegacyPositionReducerOrderOwnership !== "function" ||
-      typeof strategyReplayAdapters.createTrailingBuySymbols !== "function") {
+      typeof strategyReplayAdapters.createOrderOwnership !== "function" ||
+      typeof strategyReplayAdapters.createTrailingBuySymbols !== "function" ||
+      typeof strategyReplayAdapters.restoreOrderCancellation !== "function") {
     throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
   }
 }
