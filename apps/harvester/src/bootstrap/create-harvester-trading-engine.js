@@ -28,7 +28,7 @@ import {
   createLegacyPositionReducerActionAuthorizer,
   createLegacyPositionReducerShutdownSellCoverageWorkflow,
 } from "../strategies/legacy-position-reducer/index.js"
-import { createHarvesterOrderEventContext } from "../shared/bootstrap/create-harvester-order-event-context.js"
+import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
 
 function resolveUnownedOpenOrdersReader({
   suppliedReader,
