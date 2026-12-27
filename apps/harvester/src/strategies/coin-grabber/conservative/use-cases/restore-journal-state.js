@@ -1,4 +1,4 @@
-import { compareDecimal, subtractDecimal } from "@coinzilla/utils"
+import { assertDecimalString, compareDecimal, subtractDecimal } from "@coinzilla/utils"
 import { StrategyId, normalizeStrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
@@ -246,4 +246,65 @@ export function createConservativeRestoredState({ replayState }) {
       trailingBuySequenceBySymbol: restoredState.trailingBuySequenceBySymbol,
     }),
   }
+}
+
+function validateConservativeRecoveryCycleEvaluationIdentity({ evaluation }) {
+  if (!evaluation || typeof evaluation.symbol !== "string" || !evaluation.symbol.trim()) {
+    throw new TypeError("Recovery projection contains an invalid recovery-cycle symbol")
+  }
+  if (typeof evaluation.marketId !== "string" || !evaluation.marketId.trim()) {
+    throw new TypeError("Recovery projection contains an invalid recovery-cycle market identity")
+  }
+  if (typeof evaluation.sellOrderClientId !== "string" || !evaluation.sellOrderClientId.trim()) {
+    throw new TypeError("Recovery projection contains an invalid recovery-cycle client order identity")
+  }
+  if (typeof evaluation.sellOrderBrokerOrderId !== "string" || !evaluation.sellOrderBrokerOrderId.trim()) {
+    throw new TypeError("Recovery projection contains an invalid recovery-cycle broker order identity")
+  }
+  if (typeof evaluation.reason !== "string" || !evaluation.reason.trim()) {
+    throw new TypeError("Recovery projection contains an invalid recovery-cycle reason")
+  }
+  if (!["CONTINUE_SELL_THROUGH", "BLOCKED"].includes(evaluation.outcome)) {
+    throw new TypeError("Recovery projection contains an unsupported recovery-cycle outcome")
+  }
+  if (!Number.isSafeInteger(evaluation.sequence) || evaluation.sequence < 0) {
+    throw new TypeError("Recovery projection contains an invalid recovery-cycle sequence")
+  }
+}
+
+function validateConservativeRecoveryCycleEvaluationAmounts({ evaluation }) {
+  for (const field of ["realizedNetProfit", "activeQuantity", "keepQuantity", "minProfit"]) {
+    assertDecimalString({
+      value: evaluation[field],
+      field: `recoveryCycleEvaluation.${field}`,
+    })
+  }
+}
+
+function validateConservativeRecoveryCycleEvaluationMarket({ evaluation, marketMetadata, requireMarket }) {
+  const market = requireMarket({ marketMetadata, symbol: evaluation.symbol })
+  if (market.id !== evaluation.marketId) {
+    throw new Error(`Recovery-cycle evaluation market identity conflicts with canonical exchange metadata for ${evaluation.symbol}`)
+  }
+}
+
+export function validateConservativeRecoveryCycleEvaluations({
+  recoveryCycleEvaluations, marketMetadata, requireMarket,
+}) {
+  if (!Array.isArray(recoveryCycleEvaluations)) {
+    throw new TypeError("Recovery projection recoveryCycleEvaluations must be an array")
+  }
+  for (const evaluation of recoveryCycleEvaluations) {
+    validateConservativeRecoveryCycleEvaluationIdentity({ evaluation })
+    validateConservativeRecoveryCycleEvaluationAmounts({ evaluation })
+    validateConservativeRecoveryCycleEvaluationMarket({ evaluation, marketMetadata, requireMarket })
+  }
+}
+
+export function getConservativeStrategyPausedMarkets({ recoveryCycleEvaluations } = {}) {
+  return new Set(
+    recoveryCycleEvaluations
+      .filter(({ outcome }) => outcome === "BLOCKED")
+      .map(({ symbol }) => symbol),
+  )
 }
