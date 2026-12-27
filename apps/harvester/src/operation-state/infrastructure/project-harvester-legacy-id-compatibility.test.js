@@ -92,6 +92,7 @@ function createHistoricalRecords() {
 
 test("normalizes historical RS operational-state order ownership to LPR", () => {
   const result = projectHarvesterOperationalState({
+    strategyReplayAdapters,
     strategyProjectors: createHarvesterOperationalStateProjectors(),
     records: createHistoricalRecords(),
   })
