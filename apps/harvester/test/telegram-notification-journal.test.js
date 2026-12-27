@@ -518,7 +518,7 @@ const JOURNAL_SAFE_LIFECYCLE_EVENTS = [
   },
 ]
 
-function publishOptionalStrategyIdentityEvents(eventBus) {
+function publishJournalSafeLifecycleEvents(eventBus) {
   for (const event of JOURNAL_SAFE_LIFECYCLE_EVENTS) {
     const result = eventBus.publish({
       ...event,
@@ -531,7 +531,7 @@ function publishOptionalStrategyIdentityEvents(eventBus) {
 test("keeps lifecycle notification projections Journal-safe when optional strategy IDs are unresolved", async () => {
   const fixture = await createDurableJournalFixture()
   try {
-    publishOptionalStrategyIdentityEvents(fixture.eventBus)
+    publishJournalSafeLifecycleEvents(fixture.eventBus)
     const drained = await fixture.eventBus.flush()
     assert.equal(drained.ok, true, "Every source event and derived notification event must finish delivery.")
     const flushed = await fixture.journal.flush()
