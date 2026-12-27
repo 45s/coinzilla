@@ -684,13 +684,21 @@ nodeTest("does not report cancellation success when the final registry read lose
   const registry = harness.state.registry
   const originalGetOrder = registry.getOrder.bind(registry)
   let reads = 0
-  registry.getOrder = (input) => {
-    reads += 1
-    if (reads === 3) {
-      return undefined
-    }
-    return originalGetOrder(input)
-  }
+  harness.state.registry = new Proxy(registry, {
+    get(target, property) {
+      if (property === "getOrder") {
+        return (input) => {
+          reads += 1
+          if (reads === 3) {
+            return undefined
+          }
+          return originalGetOrder(input)
+        }
+      }
+      const value = Reflect.get(target, property, target)
+      return typeof value === "function" ? value.bind(target) : value
+    },
+  })
 
   const result = await harness.cancelOwnedBuyOrders({
     reason: "PROCESS_SHUTDOWN",
