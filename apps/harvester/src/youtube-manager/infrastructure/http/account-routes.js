@@ -31,7 +31,11 @@ allowedOrigins }),
       body: { accounts },
     })
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "list-accounts" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "list-accounts",
+    })
     sendError({
       request,
       response,
@@ -89,7 +93,11 @@ statusCode: 200,
 headers,
 body: { disconnected: true } })
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "disconnect-account" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "disconnect-account",
+    })
     sendError({ request,
 response,
 statusCode: 503,
