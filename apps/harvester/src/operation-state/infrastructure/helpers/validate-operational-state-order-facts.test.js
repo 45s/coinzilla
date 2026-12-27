@@ -8,7 +8,7 @@ import {
   validateOrderSubmissionIntentFact as validateOrderSubmissionIntentFactWithoutPolicy,
   validateOrderSubmissionOutcomeFact as validateOrderSubmissionOutcomeFactWithoutPolicy,
 } from "./validate-operational-state-order-facts.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import {
   LegacyPositionReducerTransitionError,
   LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
