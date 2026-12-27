@@ -86,7 +86,7 @@ Harvester owns the YouTube schema and migrations. The YouTube feature creates it
 
 ## Failure diagnostics and submission explanations
 
-YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, pairing secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
+YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. The Dashboard displays the code, message and reason together so the operator can correlate the UI error with the Harvester log. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, pairing secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
 
 A comment submission is a durable result rather than a transient HTTP error once the attempt has been recorded. Its history row includes `errorCode` and `errorMessage`. The Dashboard shows the explanation next to the attempt. Unknown outcomes explicitly warn that YouTube may have accepted the comment and that the draft must not be retried automatically.
 
