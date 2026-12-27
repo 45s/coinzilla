@@ -4,7 +4,9 @@ import harvesterPackage from "../package.json" with { type: "json" }
 import { createFileOperationalStateStore } from "../src/operation-state/infrastructure/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../src/operation-state/infrastructure/resolve-directory.js"
 import { projectHarvesterOperationalState } from "../src/operation-state/infrastructure/project-harvester.js"
+import { createHarvesterJournalReplayAdapters } from "../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const APPLICATION = "harvester-operational-state-diagnostic"
 const DIAGNOSTIC_SESSION_ID = "read-only-operational-state-diagnostic"
 const HELP = `Usage:
@@ -260,7 +262,7 @@ export async function runOperationalStateDiagnostic({
   cwd = process.cwd(),
   captureMetadata = captureBuildMetadata,
   createStore = createFileOperationalStateStore,
-  project = projectHarvesterOperationalState,
+  project = ({ records } = {}) => projectHarvesterOperationalState({ records, strategyReplayAdapters }),
   writeOutput = (value) => process.stdout.write(`${value}\\n`),
   writeError = (value) => process.stderr.write(`${value}\\n`),
 } = {}) {
