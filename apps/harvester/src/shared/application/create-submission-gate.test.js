@@ -1041,3 +1041,20 @@ test("fails closed when the configured strategy identity is unsupported", () => 
   assert.equal(result.allowed, false)
   assert.equal(result.reason, "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE")
 })
+
+test("blocks every submission when strategy identity cannot be resolved and returns an explicit reason", () => {
+  const dependencies = createDependencies()
+  delete dependencies.strategyId
+
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: null,
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "STRATEGY_IDENTITY_UNAVAILABLE")
+  assert.match(result.explanation, /^REASON: /)
+  assert.match(result.explanation, /no supported strategy identity/)
+  assert.equal(Object.hasOwn(result, "strategyId"), false)
+})
+
