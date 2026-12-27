@@ -303,7 +303,7 @@ test("Journal application owns generic replay contracts, not strategy-specific r
     .map(({ file }) => file)
     .sort()
   const directStrategyImports = journalApplication
-    .filter(({ source }) => /from ["'][^"']*\\/strategies\\//.test(source))
+    .filter(({ source }) => /from ["'][^"']*\/strategies\//.test(source))
     .map(({ file }) => file)
     .sort()
   assert.deepEqual(
@@ -334,7 +334,7 @@ test("shared Journal replay bootstrap composes strategy adapters without owning 
     /GRID_BUY|GRID_SELL|CONSERVATIVE_BUY|CONSERVATIVE_SELL|RECOVERY_BUY|RECOVERY_SELL|strategyIdByLegacyMode|resolveLegacyJournalStrategyIdFromPurpose/,
     "Legacy purpose and mode interpretation must be implemented by strategy-owned replay capabilities, not the shared composition root.",
   )
-  const strategyImports = [...adapter.source.matchAll(/from ["']([^"']*\\/strategies\\/[^"']+)["']/g)]
+  const strategyImports = [...adapter.source.matchAll(/from ["']([^"']*\/strategies\/[^"']+)["']/g)]
     .map(([, importPath]) => importPath)
   assert.deepEqual(
     strategyImports.filter((importPath) => !importPath.endsWith("/index.js")),
