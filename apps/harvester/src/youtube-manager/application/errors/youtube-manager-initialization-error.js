@@ -60,7 +60,7 @@ function resolveCauseReason(error) {
     ? underlyingError.message
     : String(underlyingError ?? "")
   const code = typeof underlyingError?.code === "string"
-    && /^[A-Z0-9_]{1,80}$/.test(underlyingError.code)
+    && /^[A-Za-z0-9_.-]{1,80}$/.test(underlyingError.code)
     ? `${underlyingError.code}: `
     : ""
   return `${code}${message}`
