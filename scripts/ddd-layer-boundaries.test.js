@@ -398,6 +398,6 @@ test("only root composition may import strategy public entrypoints; shared boots
     file: "apps/harvester/src/use-cases/dispatch.js",
     import: "../strategies/coin-grabber/aggressive/index.js",
     target: "apps/harvester/src/strategies/coin-grabber/aggressive/index.js",
-    rule: "only root composition and shared bootstrap may import strategy public entrypoints",
+    rule: "only root composition and root bootstrap may import strategy public entrypoints",
   }], "Strategy contracts may be composed only by the application root and root bootstrap; shared bootstrap must remain neutral.")
 })
