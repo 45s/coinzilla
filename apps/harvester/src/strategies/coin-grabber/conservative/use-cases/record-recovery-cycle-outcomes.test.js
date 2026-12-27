@@ -10,7 +10,7 @@ import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { createFileOperationalStateStore } from "../../../../operation-state/infrastructure/create-file-store.js"
 import { recordRecoveryCycleCompleted } from "./record-recovery-cycle-completed.js"
 import { recordRecoveryCycleNotCompleted } from "./record-recovery-cycle-not-completed.js"
-import { createHarvesterStrategyFactValidators } from "../../../../../../../../bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategyFactValidators } from "../../../../bootstrap/create-harvester-strategy-fact-validators.js"
 
 const baseAsset = new Asset({ id: "asset:BTC",
 code: "BTC" })
