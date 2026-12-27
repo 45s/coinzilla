@@ -1,6 +1,6 @@
 import { LOG_STREAM_DEFINITIONS, lstat, mkdir, readdir, path } from "./shared.js"
 import { copyCompressedTree } from "./file-copy.js"
-import { findArchiveLogSessionSelection } from "./session-correlation.js"
+import { findArchiveLogSessionSelection, resolveRecoveryProcessIdentityStatus } from "./session-correlation.js"
 
 export function resolveLogRotationIndex(filename) {
   const match = /\.log(?:\.(\d+))?(?:\.gz)?$/i.exec(filename)

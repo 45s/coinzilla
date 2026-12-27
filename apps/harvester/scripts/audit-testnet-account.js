@@ -147,17 +147,26 @@ async function cleanupBroker({ broker }) {
   }
 }
 
+function getCleanupErrors({ result, message }) {
+  if (result?.ok === true) {
+    return []
+  }
+  if (result?.errors?.length) {
+    return result.errors
+  }
+  return [new Error(message)]
+}
+
 async function cleanupJournal({ journalService }) {
   if (!journalService || typeof journalService.close !== "function") {
     return []
   }
   try {
     const result = await journalService.close()
-    return result?.ok === true
-      ? []
-      : result?.errors?.length
-        ? result.errors
-        : [new Error("TESTNET account audit Journal close failed")]
+    return getCleanupErrors({
+      result,
+      message: "TESTNET account audit Journal close failed",
+    })
   } catch (error) {
     return [error]
   }
@@ -169,11 +178,10 @@ async function cleanupEventBus({ eventBus }) {
   }
   try {
     const result = await eventBus.close({ timeoutMs: EVENT_BUS_CLOSE_TIMEOUT_MS })
-    return result?.ok === true
-      ? []
-      : result?.errors?.length
-        ? result.errors
-        : [new Error("TESTNET account audit EventBus close failed")]
+    return getCleanupErrors({
+      result,
+      message: "TESTNET account audit EventBus close failed",
+    })
   } catch (error) {
     return [error]
   }
@@ -230,7 +238,10 @@ async function executeTestnetAccountAudit({
     eventPublisher,
     now,
   })
-  return createAuditOutcome({ snapshot, orders })
+  return createAuditOutcome({
+    snapshot,
+    orders,
+  })
 }
 
 function mergeCleanupErrors({ outcome, cleanupErrors }) {
@@ -279,7 +290,10 @@ export async function runTestnetAccountAudit({
     outcome = toResult({ error })
   } finally {
     const cleanupErrors = await cleanupAuditResources(resources)
-    outcome = mergeCleanupErrors({ outcome, cleanupErrors })
+    outcome = mergeCleanupErrors({
+      outcome,
+      cleanupErrors,
+    })
   }
   return outcome ?? toResult({ error: new Error("TESTNET account audit did not produce a result") })
 }

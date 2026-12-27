@@ -1,6 +1,6 @@
 import { compareDecimal } from "@coinzilla/utils"
 
-export function createPausedMarketState({ data, stickySafetyBlockers, recoveryCycleEvaluations, marketMetadata }) {
+export function createPausedMarketState({ data, stickySafetyBlockers, recoveryCycleEvaluations, marketMetadata, configuredMarketSymbols }) {
   const accountScopedBlockers = stickySafetyBlockers.filter(({ scope }) => scope === "ACCOUNT")
   const accountBlockedSymbols = accountScopedBlockers.length > 0
     ? configuredMarketSymbols({ marketMetadata })

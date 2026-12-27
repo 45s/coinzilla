@@ -401,6 +401,42 @@ function createRestoredOrderRegistry({ orderState }) {
   })
 }
 
+function createRestoredJournalStateResult({
+  data,
+  stickySafetyBlockers,
+  recoveryCycleEvaluations,
+  replayState,
+  orderState,
+  orderRegistry,
+  pausedMarkets,
+  durablePausedMarkets,
+  trailingBuySymbols,
+}) {
+  return Object.freeze({
+    portfolio: replayState.portfolio,
+    recoveryLedgers: replayState.recoveryLedgers,
+    legacyPositionReducerBuyExecutionByCycle: replayState.legacyPositionReducerBuyExecutionByCycle,
+    orderRegistry,
+    journalFills: Object.freeze([...data.fills]),
+    stickySafetyBlockers: Object.freeze([...stickySafetyBlockers]),
+    recoveryCycleEvaluations: Object.freeze([...recoveryCycleEvaluations]),
+    accountSnapshots: Object.freeze([...(data.accountSnapshots ?? [])]),
+    openOrderSnapshots: Object.freeze([...(data.openOrderSnapshots ?? [])]),
+    sessions: Object.freeze([...(data.sessions ?? [])]),
+    marketHistoryCoverage: Object.freeze([...(data.marketHistoryCoverage ?? [])]),
+    pausedMarkets,
+    durablePausedMarkets,
+    recoveryManagedPausedMarkets: orderState.recoveryManagedPausedMarkets,
+    recoveryManagedCancellationClientOrderIds: orderState.recoveryManagedCancellationClientOrderIds,
+    unrequestedTerminalOrderClientIds: orderState.unrequestedTerminalOrderClientIds,
+    replacementIntents: orderState.replacementIntents,
+    trailingBuyRepriceIntents: orderState.trailingBuyRepriceIntents,
+    completedOrderClientIds: replayState.completedOrderClientIds,
+    trailingBuySymbols,
+    requiresExchangeReconciliation: data.requiresExchangeReconciliation === true,
+  })
+}
+
 function createRestoredJournalState({
   projection,
   marketMetadata,
@@ -424,6 +460,7 @@ function createRestoredJournalState({
     stickySafetyBlockers,
     recoveryCycleEvaluations,
     marketMetadata,
+    configuredMarketSymbols,
   })
   const orderState = restoreOrderState({
     data,
@@ -439,28 +476,16 @@ function createRestoredJournalState({
     trailingBuySequenceBySymbol: replayState.trailingBuySequenceBySymbol,
   })
   const orderRegistry = createRestoredOrderRegistry({ orderState })
-  return Object.freeze({
-    portfolio: replayState.portfolio,
-    recoveryLedgers: replayState.recoveryLedgers,
-    legacyPositionReducerBuyExecutionByCycle: replayState.legacyPositionReducerBuyExecutionByCycle,
+  return createRestoredJournalStateResult({
+    data,
+    stickySafetyBlockers,
+    recoveryCycleEvaluations,
+    replayState,
+    orderState,
     orderRegistry,
-    journalFills: Object.freeze([...data.fills]),
-    stickySafetyBlockers: Object.freeze([...stickySafetyBlockers]),
-    recoveryCycleEvaluations: Object.freeze([...recoveryCycleEvaluations]),
-    accountSnapshots: Object.freeze([...(data.accountSnapshots ?? [])]),
-    openOrderSnapshots: Object.freeze([...(data.openOrderSnapshots ?? [])]),
-    sessions: Object.freeze([...(data.sessions ?? [])]),
-    marketHistoryCoverage: Object.freeze([...(data.marketHistoryCoverage ?? [])]),
     pausedMarkets,
     durablePausedMarkets,
-    recoveryManagedPausedMarkets: orderState.recoveryManagedPausedMarkets,
-    recoveryManagedCancellationClientOrderIds: orderState.recoveryManagedCancellationClientOrderIds,
-    unrequestedTerminalOrderClientIds: orderState.unrequestedTerminalOrderClientIds,
-    replacementIntents: orderState.replacementIntents,
-    trailingBuyRepriceIntents: orderState.trailingBuyRepriceIntents,
-    completedOrderClientIds: replayState.completedOrderClientIds,
     trailingBuySymbols,
-    requiresExchangeReconciliation: data.requiresExchangeReconciliation === true,
   })
 }
 
