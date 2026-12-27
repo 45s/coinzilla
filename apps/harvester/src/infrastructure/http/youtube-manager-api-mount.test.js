@@ -135,7 +135,12 @@ test("returns the feature-owned initialization code and safe reason when YouTube
     },
   })
   try {
-    const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/health/ready`)
+    const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/health/ready`, {
+      headers: { origin: "http://127.0.0.1:4200" },
+    })
+    assert.equal(response.headers.get("access-control-allow-origin"), "http://127.0.0.1:4200",
+      "Unavailable diagnostics must remain readable by the configured local Dashboard.")
+    assert.equal(response.headers.get("access-control-allow-credentials"), "true")
     assert.equal(response.status, 503,
       "An unavailable optional feature must remain unavailable without failing the shared Harvester listener.")
     assert.deepEqual(await response.json(), {
@@ -145,6 +150,29 @@ test("returns the feature-owned initialization code and safe reason when YouTube
         reason: "SQLITE_CANTOPEN: unable to open database file",
       },
     }, "The local API must return the YouTube-owned stable code and actionable safe reason.")
+  } finally {
+    await api.close()
+  }
+})
+
+test("answers local Dashboard preflight requests while YouTube initialization is unavailable", async () => {
+  const api = await startTradingHistoryApiServer({
+    queries: createQueries(),
+    environment: "testnet",
+    port: 0,
+  })
+  try {
+    const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/pairing`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "http://127.0.0.1:4200",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "content-type",
+      },
+    })
+    assert.equal(response.status, 204)
+    assert.equal(response.headers.get("access-control-allow-origin"), "http://127.0.0.1:4200")
+    assert.equal(response.headers.get("access-control-allow-methods"), "GET, POST, PATCH, DELETE, OPTIONS")
   } finally {
     await api.close()
   }
