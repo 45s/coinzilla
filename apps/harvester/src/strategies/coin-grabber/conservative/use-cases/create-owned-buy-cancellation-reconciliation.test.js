@@ -698,3 +698,33 @@ executed: "0.1" })
   assert.equal(result.data.reconciled, 2)
   assert.deepEqual(processedTradeIds, ["trade-1", "trade-2"])
 })
+
+
+test("preserves failure-state callback exceptions after an unknown broker cancellation", async () => {
+  const order = createCanonicalBuyOrder()
+  const callbackCause = new Error("cannot persist cancellation UNKNOWN state")
+  const result = await validateOwnedBuyCancellationResponse({
+    context: {
+      markCancellationUnknown: async () => {
+        throw callbackCause
+      },
+    },
+    order,
+    result: {
+      ok: true,
+      data: createCanonicalBuyOrder({
+        status: "CANCELED",
+        clientOrderId: "different-client-order",
+      }),
+    },
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: true,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_CANCELLATION_FAILURE_STATE_UPDATE_FAILED")
+  assert.equal(result.errors[0].cause, callbackCause)
+  assert.equal(result.errors[1].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_BROKER_CANCELLATION_OUTCOME_UNCONFIRMED")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_FAILURE_STATE_UPDATE_FAILED")
+  assert.match(result.explanation, /^REASON: /)
+})
