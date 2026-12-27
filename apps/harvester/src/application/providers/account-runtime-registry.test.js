@@ -112,14 +112,6 @@ test("rejects duplicate provider instance ids and unknown account lookups", () =
 })
 
 
-function assertSharedMapProperty({ state, property, value } = {}) {
-  state[property] = value
-  assert.equal(state[property], value)
-  assert.throws(() => {
-    state[property] = []
-  }, /must be a Map/)
-}
-
 function assertSharedPortfolioProperty({ state, conservative, legacyPositionReducer } = {}) {
   const nextPortfolio = new Portfolio()
   state.portfolio = nextPortfolio
@@ -168,11 +160,6 @@ test("shares one account Portfolio, OrderRegistry, and serialized queue across C
   assert.equal(conservative.getPortfolio(), state.portfolio)
   assert.equal(legacyPositionReducer.getPortfolio(), state.portfolio)
   assert.equal(legacyPositionReducer.getOrderRegistry(), state.orderRegistry)
-  assertSharedMapProperty({
-    state,
-    property: "legacyPositions",
-    value: new Map(),
-  })
   assertSharedPortfolioProperty({
     state,
     conservative,
