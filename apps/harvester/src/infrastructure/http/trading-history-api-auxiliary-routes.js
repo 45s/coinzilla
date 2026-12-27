@@ -5,7 +5,7 @@ import { handleOperatorControlRequest } from "./operator-control-api.js"
 import { handleExchangeAccountRequest } from "./exchange-account-api.js"
 import { handleTradingConsoleRequest } from "../../trading-console/infrastructure/trading-console-api.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
-import { isYoutubeManagerRequest } from "../../youtube-manager/infrastructure/http/create-youtube-manager-server.js"
+import { handleYoutubeManagerApiRequest } from "../../youtube-manager/infrastructure/http/handle-youtube-manager-api-request.js"
 
 const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
 
@@ -185,24 +185,14 @@ export async function handleOptionalYoutubeManagerRequest({
   request,
   response,
   youtubeManagerRequestHandler,
+  youtubeManagerAvailability,
   getServer,
 } = {}) {
-  if (!isYoutubeManagerRequest(request)) {
-    return false
-  }
-  if (typeof youtubeManagerRequestHandler !== "function") {
-    sendApiError({
-      response,
-      status: 503,
-      code: "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE",
-      message: "The optional YouTube integration is unavailable.",
-    })
-    return true
-  }
-  await youtubeManagerRequestHandler({
+  return handleYoutubeManagerApiRequest({
     request,
     response,
-    server: getServer(),
+    requestHandler: youtubeManagerRequestHandler,
+    availability: youtubeManagerAvailability,
+    getServer,
   })
-  return true
 }
