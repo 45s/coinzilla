@@ -28,7 +28,7 @@ Configure the following values in Harvester's local `.env.development` (never co
 - `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: configure together. The JSON object maps key versions to 32-byte base64url-encoded keys (43 characters each). Generate a key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: required to connect Google accounts. Google OAuth is enabled only when both values and the credential key ring are configured.
 - `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI`: optional when using the default port; otherwise it must exactly match the local callback URL registered with the Google OAuth client, for example `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`.
-- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: optional comma-separated exact loopback origins. Defaults cover `http://127.0.0.1:4200` and `http://localhost:4200`.
+- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: optional comma-separated exact loopback origins. Defaults cover `http://127.0.0.1:4200`, `http://localhost:4200` and `http://[::1]:4200`.
 
 YouTube Manager owns a dedicated SQLite database at `apps/harvester/data/youtube-manager/youtube-manager.db`, independent of `components.localTradingHistory.enabled`, trading-history migrations and MongoDB Ledger persistence. Override the absolute file path with `YOUTUBE_MANAGER_DATABASE_PATH`. Its directory is created with private permissions on POSIX systems and the database file is restricted to the Harvester process owner. The database is opened and migrated by the YouTube feature and closed during API shutdown. This is distinct from a browser network failure: HTTP status 0 means the Dashboard could not reach the listener/port; it is not evidence of missing Google OAuth credentials. A reachable API with no pairing secret remains unavailable; a reachable API with no Google OAuth/key-ring configuration cannot connect Google accounts.
 
@@ -53,7 +53,7 @@ The error types and availability mapper live under `src/youtube-manager/applicat
 This release supports one local installation owner, not remote Coinzilla identity or multiple human users. A deployment-managed one-time pairing secret establishes that owner. The owner may connect multiple independent Google accounts. Localhost access alone is not authentication.
 
 - Bind through Harvester's existing loopback listener; do not add a network listener or expose the feature publicly.
-- Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata on browser mutations. Defaults allow `http://127.0.0.1:4200` and `http://localhost:4200`; custom Dashboard ports must be explicitly configured.
+- Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata on browser mutations. Defaults allow `http://127.0.0.1:4200`, `http://localhost:4200` and `http://[::1]:4200`; custom Dashboard ports must be explicitly configured.
 - Require double-submit CSRF for authenticated browser mutations. Initial pairing uses the one-time code plus strict local request-context checks; the OAuth callback uses one-time state and PKCE.
 - Use an HttpOnly, Secure, SameSite=Strict session cookie and a separate readable CSRF cookie echoed in the request header.
 - Persist only hashes of pairing, session, CSRF and OAuth state secrets. Sessions expire and can be revoked.
