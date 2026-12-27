@@ -1,7 +1,7 @@
 import { toResult } from "@coinzilla/utils"
 import {
   projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryCore,
-} from "./project-harvester-journal-recovery.js"
+} from "../application/project-harvester-journal-recovery.js"
 
 const DEFERRED_EVENT = "order.submission_deferred"
 const SUBMISSION_REQUESTED_EVENT = "order.submission_requested"
