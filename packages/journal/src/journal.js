@@ -232,8 +232,10 @@ export class Journal {
     } catch (error) {
       const errors = [error]
       this.startupCleanupErrors = await this.cleanupStoreResources(errors)
-      this.reportError({ message: "Failed to start journal",
-      errors })
+      this.reportError({
+        message: "Failed to start journal",
+        errors,
+      })
       return toResult({ errors })
     } finally {
       this.starting = false
@@ -285,9 +287,9 @@ export class Journal {
         error: previousAppendError ?? new JournalEventAppendError({
           event,
           cause: new JournalOperationStateError({
-            code: "JOURNAL_APPEND_BLOCKED_BY_PREVIOUS_FAILURE",
-            operation: "append-event",
-            message: "A previous Journal append failure poisoned the active session.",
+          code: "JOURNAL_APPEND_BLOCKED_BY_PREVIOUS_FAILURE",
+          operation: "append-event",
+          message: "A previous Journal append failure poisoned the active session.",
           }),
         }),
       })
