@@ -71,7 +71,7 @@ const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 
 function restoreSnapshot({ fixture, recordCount }) {
   const records = fixture.records.slice(0, recordCount)
-  const projection = projectHarvesterJournalRecovery({ records })
+  const projection = projectHarvesterJournalRecovery({ records, strategyProjectionAdapters: createHarvesterJournalReplayAdapters() })
   assert.equal(
     projection.ok,
     true,
