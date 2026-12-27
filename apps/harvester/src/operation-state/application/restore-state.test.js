@@ -221,14 +221,16 @@ const records = ({ accountBlocker = false, externalOpenOrder = false } = {}) => 
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyProjectors = createHarvesterOperationalStateProjectors()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const restoreCandidate = (options) => restoreHarvesterOperationalState({
   projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
     records: factRecords,
     createLegacyPositionReducerAccountingError,
     validateStrategySubmissionOwnership,
     strategyProjectors,
+    strategyReplayAdapters,
   }),
-  strategyReplayAdapters: createHarvesterJournalReplayAdapters(),
+  strategyReplayAdapters,
   ...options,
 })
 
