@@ -8,7 +8,7 @@ import { projectHarvesterJournalRecovery } from "../journal/infrastructure/proje
 import { restoreHarvesterJournalState } from "../journal/application/restore-state.js"
 import { auditRecoveredAccountState } from "./audit-recovered-account-state.js"
 import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { isLegacyPositionReducerOrder } from "../strategies/legacy-position-reducer/index.js"
 
 const market = new Market({
