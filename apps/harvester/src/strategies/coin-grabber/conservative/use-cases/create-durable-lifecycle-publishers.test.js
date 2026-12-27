@@ -511,3 +511,73 @@ nodeTest("classifies a missing Journal flush capability with an actionable custo
   assert.equal(result.errors?.[0]?.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "A missing Journal capability must retain the shutdown decision reason.")
 })
 
+nodeTest("wraps synchronous lifecycle publisher exceptions with event and order context", async () => {
+  const cause = new Error("event bus publish threw")
+  let flushCalls = 0
+  const logs = []
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => { throw cause },
+      flushWrites: async () => {
+        flushCalls += 1
+        return { ok: true, durable: true }
+      },
+    },
+    logger: { error: (record) => logs.push(record) },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    dataResult: {
+      ok: true,
+      data: {
+        symbol: "ADAUSDT",
+        side: "BUY",
+        clientOrderId: "shutdown-buy-3",
+        reason: "PROCESS_SHUTDOWN",
+      },
+    },
+  })
+
+  const error = result.errors?.[0]
+  assert.equal(result.ok, false, "A synchronous event publication exception must block the broker mutation.")
+  assert.equal(error?.name, "ConservativeDurableIntentPublicationError", "The publisher exception must use the owning custom error.")
+  assert.equal(error?.code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_EVENT_PUBLICATION_FAILED", "The publisher exception must expose its stable failure code.")
+  assert.equal(error?.cause, cause, "The publisher exception must be retained as the original cause.")
+  assert.equal(error?.context.clientOrderId, "shutdown-buy-3", "The failure context must identify the affected order.")
+  assert.equal(flushCalls, 0, "A rejected event publication must not be followed by a Journal flush.")
+  assert.equal(logs.length, 1, "The owning boundary must log the publication exception once.")
+  assert.equal(logs[0].reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "The structured failure must retain the shutdown decision reason.")
+})
+
+nodeTest("rejects an explicitly pending cancellation publication without awaiting it", async () => {
+  let flushCalls = 0
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => ({ pending: true }),
+      flushWrites: async () => {
+        flushCalls += 1
+        return { ok: true, durable: true }
+      },
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    dataResult: {
+      ok: true,
+      data: {
+        symbol: "ADAUSDT",
+        side: "BUY",
+        reason: "PROCESS_SHUTDOWN",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "An explicitly pending cancellation publication must fail closed.")
+  assert.equal(result.errors?.[0]?.code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_ASYNC_PUBLICATION_NOT_ALLOWED", "An explicitly pending publication must expose the asynchronous-publication failure code.")
+  assert.equal(flushCalls, 0, "An explicitly pending publication must never reach the durability flush.")
+})
+
