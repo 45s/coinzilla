@@ -34,6 +34,20 @@ YouTube Manager owns a dedicated SQLite database at `apps/harvester/data/youtube
 
 YouTube is optional. Its configuration, key, OAuth, migration or API failures must not prevent Harvester trading or the existing API from starting. When unavailable, its endpoints return an explicit unavailable response; they must never fabricate success. Its schema and `youtube_manager_schema_migrations` history table exist only in its dedicated SQLite file. It has no dependency on, or migration access to, trading-history persistence.
 
+### Initialization and request diagnostics
+
+All YouTube-owned initialization, readiness and request failures are classified inside `src/youtube-manager/`; the Trading History HTTP layer only delegates requests to the feature adapter. Do not add YouTube configuration parsing, database setup, error classification or error-message construction to Trading History bootstrap or routes.
+
+- Missing pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED` with the exact environment variable and required length.
+- Invalid pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_INVALID`.
+- Startup failures use owner-specific stable codes: `YOUTUBE_MANAGER_CONFIGURATION_INVALID`, `YOUTUBE_MANAGER_DATABASE_OPEN_FAILED`, `YOUTUBE_MANAGER_DATABASE_MIGRATION_FAILED`, `YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED`, and `YOUTUBE_MANAGER_INITIALIZATION_CLEANUP_FAILED`.
+- The unavailable API response is HTTP 503 with `error.code`, `error.message`, and a safe, actionable `error.reason`. The Dashboard displays both the message and reason; HTTP status 0 remains a separate listener/network failure.
+- Structured Harvester logs retain the original Error object, stable code, stage, safe reason and cause chain. Logging failure must never interrupt Harvester startup.
+- Never return stack traces, OAuth client secrets, pairing/session/CSRF codes, encryption keys, refresh tokens, or absolute database paths to the browser. Redact paths and credential-like assignments from diagnostic reasons.
+- Runtime request failures are logged at the YouTube HTTP boundary and must not be silently converted into success or empty data.
+
+The error types and availability mapper live under `src/youtube-manager/application/errors/`; optional initialization composition lives under `src/youtube-manager/bootstrap/`; the HTTP route adapter and response mapping live under `src/youtube-manager/infrastructure/http/`. Keep those responsibilities in this bounded context.
+
 ## Identity and local security boundary
 
 This release supports one local installation owner, not remote Coinzilla identity or multiple human users. A deployment-managed one-time pairing secret establishes that owner. The owner may connect multiple independent Google accounts. Localhost access alone is not authentication.
