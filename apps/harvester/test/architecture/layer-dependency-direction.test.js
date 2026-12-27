@@ -100,12 +100,13 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
 test("shared modules never import strategy implementations", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = modules
-    .filter(({ file, source }) =>
-      file.startsWith("apps/harvester/src/shared/") &&
-      /from ["'][^"']*\\/strategies\\//.test(source)
+    .filter(({ file }) => file.startsWith("apps/harvester/src/shared/"))
+    .flatMap((module) =>
+      extractModuleImports(module)
+        .filter(({ specifier }) => /\\/strategies\\//.test(specifier))
+        .map(({ specifier }) => ({ file: module.file, specifier }))
     )
-    .map(({ file }) => file)
-    .sort()
+    .sort((left, right) => left.file.localeCompare(right.file) || left.specifier.localeCompare(right.specifier))
 
   assert.deepEqual(
     violations,
