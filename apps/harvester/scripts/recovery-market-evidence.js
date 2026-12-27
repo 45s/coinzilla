@@ -10,8 +10,8 @@ import {
 } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
 import { AccountSnapshot } from "../src/domain/account/account-snapshot.js"
-import { projectHarvesterJournalRecovery } from "../src/infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
-import { restoreHarvesterJournalState } from "../src/shared/application/restore-harvester-journal-state.js"
+import { projectHarvesterJournalRecovery } from "../src/journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
+import { restoreHarvesterJournalState } from "../src/journal/application/restore-state.js"
 import { createHarvesterJournalReplayAdapters } from "../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
