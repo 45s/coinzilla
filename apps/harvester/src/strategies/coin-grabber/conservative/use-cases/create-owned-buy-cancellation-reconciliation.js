@@ -79,7 +79,7 @@ export function createBuyCancellationFailure({
     `REASON: BUY cancellation was blocked because its required pre-broker safety step failed: ${error?.message ?? "failure detail unavailable"}`
   return {
     ...toResult({
-      errors: errors ?? [error],
+    errors: errors ?? [error],
     }),
     ...(pauseReason === undefined ? {} : {
       pauseReason,
