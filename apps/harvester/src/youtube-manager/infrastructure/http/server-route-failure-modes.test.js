@@ -447,7 +447,7 @@ test("reports disconnected database readiness with a feature-owned reason", asyn
 })
 
 test("logs readiness-check exceptions and returns only a safe native failure reason", async () => {
-  const readinessError = Object.assign(new Error("private database path"), {
+  const readinessError = Object.assign(new Error("unable to open C:\\Users\\operator\\private.db"), {
     code: "SQLITE_CANTOPEN",
   })
   const logs = []
@@ -467,14 +467,14 @@ test("logs readiness-check exceptions and returns only a safe native failure rea
       assert.equal(response.status, 503)
       const body = await response.json()
       assert.equal(body.error.code, "YOUTUBE_MANAGER_READINESS_CHECK_FAILED")
-      assert.equal(body.error.reason, "SQLITE_CANTOPEN: private database path")
-      assert.equal(JSON.stringify(body).includes("private database path"), false)
+      assert.equal(body.error.reason, "SQLITE_CANTOPEN: unable to open [redacted path]")
+      assert.equal(JSON.stringify(body).includes("C:\\\\Users"), false)
     },
   })
   assert.equal(logs.length, 1)
   assert.equal(logs[0].error.name, "Error")
   assert.equal(logs[0].error.code, "SQLITE_CANTOPEN")
-  assert.equal(logs[0].error.message, "private database path",
+  assert.equal(logs[0].error.message, "unable to open [redacted path]",
     "The safe summary must preserve only the sanitized diagnostic message.")
   assert.notEqual(logs[0].error, readinessError,
     "The logger must never receive the raw native Error object.")
