@@ -892,9 +892,12 @@ function subscribeToWebSocketUpdates({
  * @param {{server: object, eventBus: object, operator?: object}} input
  * @returns {Readonly<{close: () => Promise<void>}>}
  */
-export function attachTradingHistoryWebSocket({ server, eventBus, exchangeAccounts = [], subscribeExchangeAccountUpdates, operator } = {}) {
-  if (!server || typeof server.on !== "function" || typeof server.off !== "function") {
-    throw new TypeError("Trading-history WebSocket requires the existing HTTP server.")
+export function attachTradingHistoryWebSocket({ server, servers, eventBus, exchangeAccounts = [], subscribeExchangeAccountUpdates, operator } = {}) {
+  const attachedServers = Array.isArray(servers) ? [...new Set(servers)] : [server]
+  if (attachedServers.length === 0 || attachedServers.some((entry) => (
+    !entry || typeof entry.on !== "function" || typeof entry.off !== "function"
+  ))) {
+    throw new TypeError("Trading-history WebSocket requires the existing HTTP server or loopback server pair.")
   }
   const clients = new Set()
   const subscriptions = subscribeToWebSocketUpdates({
@@ -915,10 +918,14 @@ export function attachTradingHistoryWebSocket({ server, eventBus, exchangeAccoun
       requestBotsSnapshot: subscriptions.botsCoordinator?.requestSnapshot,
     })
   }
-  server.on("upgrade", onUpgrade)
+  for (const attachedServer of attachedServers) {
+    attachedServer.on("upgrade", onUpgrade)
+  }
   return Object.freeze({
     close: async () => {
-      server.off("upgrade", onUpgrade)
+      for (const attachedServer of attachedServers) {
+        attachedServer.off("upgrade", onUpgrade)
+      }
       subscriptions.historySubscription.unsubscribe()
       subscriptions.scenarioRunnerSubscription?.unsubscribe()
       for (const botsSubscription of subscriptions.botsSubscriptions) {
