@@ -319,6 +319,29 @@ function getStrategySubmissionContext({ dependencies, ownership } = {}) {
   }
 }
 
+function getStrategyIdentityUnavailableBlocker({ symbol, order } = {}) {
+  return defer({
+    symbol,
+    reason: "STRATEGY_IDENTITY_UNAVAILABLE",
+    explanation: `REASON: ${order.side} submission blocked because the request has no supported strategy identity; ownership-specific admission and order attribution cannot be proven.`,
+  })
+}
+
+function getStrategySubmissionPolicyUnavailableBlocker({
+  symbol,
+  order,
+  strategyId,
+  ownership,
+  dependencies,
+} = {}) {
+  const unresolvedStrategyId = strategyId ?? ownership?.strategyId ?? dependencies.strategyId ?? "unknown"
+  return defer({
+    symbol,
+    reason: "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE",
+    explanation: `REASON: ${order.side} submission blocked because no submission policy is registered for strategy ${unresolvedStrategyId}; ownership-specific admission cannot be validated.`,
+  })
+}
+
 function getStrategyAdmissionBlocker({
   dependencies,
   order,
@@ -332,20 +355,18 @@ function getStrategyAdmissionBlocker({
   })
   if (strategyContext.strategyIdentityUnavailable === true) {
     return {
-      blocker: defer({
-        symbol,
-        reason: "STRATEGY_IDENTITY_UNAVAILABLE",
-        explanation: `REASON: ${order.side} submission blocked because the request has no supported strategy identity; ownership-specific admission and order attribution cannot be proven.`,
-      }),
+      blocker: getStrategyIdentityUnavailableBlocker({ symbol, order }),
     }
   }
   const { strategyId, strategyPolicy } = strategyContext
   if (purpose !== null && purpose !== undefined && !strategyPolicy) {
     return {
-      blocker: defer({
+      blocker: getStrategySubmissionPolicyUnavailableBlocker({
         symbol,
-        reason: "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE",
-        explanation: `REASON: ${order.side} submission blocked because no submission policy is registered for strategy ${strategyId ?? ownership?.strategyId ?? dependencies.strategyId ?? "unknown"}; ownership-specific admission cannot be validated.`,
+        order,
+        strategyId,
+        ownership,
+        dependencies,
       }),
     }
   }
