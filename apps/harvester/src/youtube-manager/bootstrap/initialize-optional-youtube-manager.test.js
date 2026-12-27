@@ -89,8 +89,12 @@ test("does not expose credential material or filesystem paths in availability di
   })
 
   assert.equal(result.availability.error.code, "YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED")
-  assert.doesNotMatch(JSON.stringify(result.availability), /C:\\\\Users|private|token=secret|youtube\.db/i,
+  assert.doesNotMatch(JSON.stringify(result.availability), /C:\\\\Users|private|access_token=secret|token-value|youtube\.db/i,
     "User-facing diagnostics must not disclose absolute paths or credential material.")
+  assert.doesNotMatch(JSON.stringify(logs), /C:\\\\Users|private|access_token=secret|token-value|youtube\.db/i,
+    "Structured logs must use redacted Error summaries instead of raw messages and stacks.")
+  assert.match(JSON.stringify(logs), /SQLITE_CANTOPEN/,
+    "The structured diagnostic must retain the safe native failure code.")
 })
 
 test("distinguishes invalid pairing configuration from an unconfigured optional feature", async () => {
