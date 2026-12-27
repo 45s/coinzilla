@@ -3,27 +3,31 @@ import { getBuyCancellationReasonPrefix } from "./owned-buy-cancellation-reason.
 
 function createCancellationBoundaryContext({
   operation,
-  order,
+  order: inputOrder,
   reason,
   state,
   eventName,
 } = {}) {
-  const symbol = order?.market?.symbol
-  const ownership = state?.registry?.getOwnership?.({
-    clientOrderId: order?.clientOrderId,
-    brokerOrderId: order?.brokerOrderId,
-  })
-  return {
+  const order = inputOrder || {}
+  const market = order.market || {}
+  const registry = state && state.registry
+  const ownership = registry && typeof registry.getOwnership === "function"
+    ? registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    : undefined
+  return Object.fromEntries(Object.entries({
     component: "ConservativeOrderCancellationWorkflow",
     operation,
-    ...(eventName === undefined ? {} : { eventName }),
-    ...(symbol === undefined ? {} : { symbol }),
-    ...(order?.side === undefined ? {} : { side: order.side }),
-    ...(order?.clientOrderId === undefined ? {} : { clientOrderId: order.clientOrderId }),
-    ...(order?.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
-    ...(ownership?.strategyId === undefined ? {} : { strategyId: ownership.strategyId }),
-    ...(reason === undefined ? {} : { intentReason: reason }),
-  }
+    eventName,
+    symbol: market.symbol,
+    side: order.side,
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    strategyId: ownership && ownership.strategyId,
+    intentReason: reason,
+  }).filter(([, value]) => value !== undefined))
 }
 
 export function createCancellationBoundaryError({
