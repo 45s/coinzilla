@@ -23,7 +23,9 @@ subscription: { unsubscribe() {} } }
   const journal = new Journal({
     eventBus,
     directory,
-    logger: { error: (entry) => logs.push(entry) },
+    logger: {
+      error: (entry) => logs.push(entry),
+    },
     [JOURNAL_STORE]: store,
   })
   const started = await journal.start()
@@ -101,7 +103,9 @@ test("wraps an append failure with a typed error and preserves the store cause t
   const store = {
     ensureDirectory: async () => {},
     acquireWriter: async () => {},
-    createSession: async () => ({ filePath: "test-session.jsonl" }),
+    createSession: async () => ({
+      filePath: "test-session.jsonl",
+    }),
     append: async () => { throw cause },
     sync: async () => {},
     closeSession: async () => {},
