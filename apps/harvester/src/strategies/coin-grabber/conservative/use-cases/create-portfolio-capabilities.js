@@ -6,6 +6,24 @@ import {
 import { createTradingAccountingWorkflow } from "./create-trading-accounting-workflow.js"
 import { createRecoveryCycleWorkflow } from "./create-recovery-cycle-workflow.js"
 
+function createConservativePortfolioState({ sharedState, initialRecoveryLedgers } = {}) {
+  if (!sharedState || typeof sharedState !== "object" || !(sharedState.portfolio instanceof Object)) {
+    throw new TypeError("Conservative Portfolio state requires the shared account Portfolio")
+  }
+  if (initialRecoveryLedgers !== undefined && !(initialRecoveryLedgers instanceof Map)) {
+    throw new TypeError("Conservative initialRecoveryLedgers must be a Map")
+  }
+  return {
+    get portfolio() {
+      return sharedState.portfolio
+    },
+    set portfolio(value) {
+      sharedState.portfolio = value
+    },
+    recoveryLedgers: new Map(initialRecoveryLedgers ?? []),
+  }
+}
+
 function evaluateStrategyWithPortfolioState({ state, evaluateStrategy, logger, input = {} }) {
   const marketId = input.marketMetadata?.market?.id
   const recoveryLedger = marketId ? state.recoveryLedgers.get(marketId) : undefined
@@ -64,23 +82,28 @@ export function createPortfolioCapabilities({
   onOperationalStateRecoveryCycleCompleted,
   onOperationalStateRecoveryCycleNotCompleted,
   onRecoveryCycleCompleted,
+  initialRecoveryLedgers,
 } = {}) {
-  if (!state || typeof state !== "object" || !(state.recoveryLedgers instanceof Map)) {
-    throw new TypeError("Conservative Portfolio capabilities require account RecoveryLedger state")
+  if (!state || typeof state !== "object") {
+    throw new TypeError("Conservative Portfolio capabilities require shared account state")
   }
+  const conservativeState = createConservativePortfolioState({
+    sharedState: state,
+    initialRecoveryLedgers,
+  })
   if (typeof evaluateStrategy !== "function") {
     throw new TypeError("Conservative Portfolio capabilities require a strategy evaluator")
   }
   return {
     evaluateStrategy: (input = {}) => evaluateStrategyWithPortfolioState({
-      state,
+      state: conservativeState,
       evaluateStrategy,
       logger,
       input,
     }),
     getRecoveryLedger: ({ marketId } = {}) => state.recoveryLedgers.get(marketId),
     ...createTradingAccountingWorkflow({
-      state,
+      state: conservativeState,
       enqueueTransition,
       collectThirdAssetCommissions,
       captureThirdAssetCommissionBaselines,
