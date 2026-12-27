@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { loadAppConfig } from "../../../src/infrastructure/config/load-app-config.js"
-import { createHarvesterStrategyConfigValidators } from "../../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
+import { createHarvesterStrategyConfigValidators } from "../../../src/../../../src/bootstrap/create-harvester-strategy-config-validators.js"
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 const loadConfig = (options = {}) => {
