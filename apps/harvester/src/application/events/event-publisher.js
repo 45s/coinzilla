@@ -12,7 +12,7 @@ function createFailureReporter({ logger } = {}) {
             ? "flush-journal"
             : "publish-event",
         eventName: event?.name ?? null,
-        reasonCode: error?.code ?? "HARVESTER_EVENT_PUBLICATION_FAILED",
+        code: error?.code ?? "HARVESTER_EVENT_PUBLICATION_FAILED",
         reason: `REASON: ${error?.message ?? "Harvester event publication failed without an error message."}`,
         error,
       })
