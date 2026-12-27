@@ -29,7 +29,11 @@ const CANCELLABLE_BUY_STATUSES = new Set([
   "PARTIAL",
 ])
 
-export function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
+export function getUnknownOwnedBuyOrders({
+                                           state,
+                                           symbol,
+                                           strategyId,
+                                         } = {}) {
   return (state.registry.orders ?? []).filter((order) => {
     const ownership = state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
@@ -42,7 +46,11 @@ export function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
   })
 }
 
-export function getActiveBuyOrdersToCancel({ state, onlySymbol, strategyId }) {
+export function getActiveBuyOrdersToCancel({
+                                             state,
+                                             onlySymbol,
+                                             strategyId,
+                                           }) {
   const activeOrders = strategyId
     ? state.registry.getActiveOrders().filter((order) => {
       const ownership = state.registry.getOwnership({
@@ -61,7 +69,12 @@ export function getActiveBuyOrdersToCancel({ state, onlySymbol, strategyId }) {
     CANCELLABLE_BUY_STATUSES.has(order.status))
 }
 
-export function createBuyCancellationFailure({ error, errors, pauseReason, explanation }) {
+export function createBuyCancellationFailure({
+                                               error,
+                                               errors,
+                                               pauseReason,
+                                               explanation,
+                                             }) {
   const reason = explanation ?? error?.explanation ??
     `REASON: BUY cancellation was blocked because its required pre-broker safety step failed: ${error?.message ?? "failure detail unavailable"}`
   return {
@@ -76,7 +89,12 @@ export function createBuyCancellationFailure({ error, errors, pauseReason, expla
   }
 }
 
-function createDurableIntentFailure({ intent, order, reason, reasonCode }) {
+function createDurableIntentFailure({
+                                      intent,
+                                      order,
+                                      reason,
+                                      reasonCode,
+                                    }) {
   const { market: { symbol } } = order
   const underlyingError = intent.errors?.[0]
   const explanation = underlyingError?.explanation ??
@@ -105,7 +123,13 @@ function createDurableIntentFailure({ intent, order, reason, reasonCode }) {
 explanation }
 }
 
-export async function prepareOwnedBuyCancellation({ context, order, reason, reasonPrefix, pauseOnFailure }) {
+export async function prepareOwnedBuyCancellation({
+                                                    context,
+                                                    order,
+                                                    reason,
+                                                    reasonPrefix,
+                                                    pauseOnFailure,
+                                                  }) {
   const { market: { symbol } } = order
   const eligibility = await context.ensureCancellationEligible({
     symbol,
@@ -159,7 +183,13 @@ export async function prepareOwnedBuyCancellation({ context, order, reason, reas
   })
 }
 
-export async function invokeOwnedBuyCancellation({ context, order, reason, reasonPrefix, pauseOnFailure }) {
+export async function invokeOwnedBuyCancellation({
+                                                   context,
+                                                   order,
+                                                   reason,
+                                                   reasonPrefix,
+                                                   pauseOnFailure,
+                                                 }) {
   try {
     return await context.cancelOrderWithOperationalState({
       order,
@@ -182,7 +212,10 @@ function isNotSentCancellationResult(result) {
     result?.data?.outcome === "NOT_SENT"
 }
 
-function matchesOwnedBuyCancellationIdentity({ cancellation, order }) {
+function matchesOwnedBuyCancellationIdentity({
+                                               cancellation,
+                                               order,
+                                             }) {
   return cancellation.clientOrderId === order.clientOrderId &&
     cancellation.brokerOrderId === order.brokerOrderId &&
     cancellation.market.id === order.market.id &&
@@ -233,7 +266,12 @@ function resolveCancellationFailureDetails({
 explanation }
 }
 
-function createCancellationFailureStateUpdateError({ context, order, reasonPrefix, cause } = {}) {
+function createCancellationFailureStateUpdateError({
+                                                     context,
+                                                     order,
+                                                     reasonPrefix,
+                                                     cause,
+                                                   } = {}) {
   return createOwnedBuyReconciliationError({
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.CANCELLATION_FAILURE_STATE_UPDATE_FAILED,
     operation: "record-owned-buy-cancellation-failure-state",
@@ -245,7 +283,13 @@ function createCancellationFailureStateUpdateError({ context, order, reasonPrefi
   })
 }
 
-function createCancellationFailureStateResult({ context, order, reasonPrefix, typedError, cause }) {
+function createCancellationFailureStateResult({
+                                                context,
+                                                order,
+                                                reasonPrefix,
+                                                typedError,
+                                                cause,
+                                              }) {
   const stateError = createCancellationFailureStateUpdateError({
     context, order, reasonPrefix, cause,
   })
@@ -258,7 +302,17 @@ function createCancellationFailureStateResult({ context, order, reasonPrefix, ty
   }
 }
 
-async function invokeCancellationFailureHandler({ handler, context, order, reasonCode, explanation, typedError, result, pauseOnFailure, reasonPrefix }) {
+async function invokeCancellationFailureHandler({
+                                                  handler,
+                                                  context,
+                                                  order,
+                                                  reasonCode,
+                                                  explanation,
+                                                  typedError,
+                                                  result,
+                                                  pauseOnFailure,
+                                                  reasonPrefix,
+                                                }) {
   try {
     const failure = await handler({
       symbol: order.market.symbol,
@@ -271,7 +325,13 @@ async function invokeCancellationFailureHandler({ handler, context, order, reaso
       cancellationOutcome: result?.cancellationOutcome ?? result?.outcome ?? result?.data?.outcome,
       pauseOnFailure,
     })
-    return { ...failure, errors: [typedError], pauseReason: reasonCode, reasonCode, explanation }
+    return {
+             ...failure,
+             errors: [typedError],
+             pauseReason: reasonCode,
+             reasonCode,
+             explanation,
+           }
   } catch (cause) {
     return createCancellationFailureStateResult({
       context, order, reasonPrefix, typedError, cause,
@@ -306,7 +366,11 @@ async function markOwnedBuyCancellationFailure({
   })
 }
 
-function createUnconfirmedCancellationResponseError({ order, reasonPrefix, result } = {}) {
+function createUnconfirmedCancellationResponseError({
+                                                      order,
+                                                      reasonPrefix,
+                                                      result,
+                                                    } = {}) {
   return result?.errors?.[0] ?? createOwnedBuyReconciliationError({
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
     operation: "validate-broker-cancellation-response",
@@ -316,7 +380,16 @@ function createUnconfirmedCancellationResponseError({ order, reasonPrefix, resul
   })
 }
 
-function markCancellationResponseFailure({ context, order, reasonPrefix, pauseOnFailure, error, reasonSuffix, unknown, result }) {
+function markCancellationResponseFailure({
+                                           context,
+                                           order,
+                                           reasonPrefix,
+                                           pauseOnFailure,
+                                           error,
+                                           reasonSuffix,
+                                           unknown,
+                                           result,
+                                         }) {
   return markOwnedBuyCancellationFailure({
     context,
     order,
@@ -329,16 +402,27 @@ function markCancellationResponseFailure({ context, order, reasonPrefix, pauseOn
   })
 }
 
-function resolveCancellationResponseFailure({ order, result, reasonPrefix }) {
+function resolveCancellationResponseFailure({
+                                              order,
+                                              result,
+                                              reasonPrefix,
+                                            }) {
   if (!result?.ok || !(result.data instanceof CanonicalOrder)) {
     return {
       reasonSuffix: isNotSentCancellationResult(result) ? "NOT_SENT" : "UNCONFIRMED",
-      error: createUnconfirmedCancellationResponseError({ order, reasonPrefix, result }),
+      error: createUnconfirmedCancellationResponseError({
+                                                          order,
+                                                          reasonPrefix,
+                                                          result,
+                                                        }),
       unknown: false,
     }
   }
   const cancellation = result.data
-  if (!matchesOwnedBuyCancellationIdentity({ cancellation, order })) {
+  if (!matchesOwnedBuyCancellationIdentity({
+                                             cancellation,
+                                             order,
+                                           })) {
     return {
       reasonSuffix: "IDENTITY_MISMATCH",
       error: createOwnedBuyReconciliationError({
@@ -374,16 +458,31 @@ export async function validateOwnedBuyCancellationResponse({
   reasonPrefix,
   pauseOnFailure,
 }) {
-  const failure = resolveCancellationResponseFailure({ order, result, reasonPrefix })
+  const failure = resolveCancellationResponseFailure({
+                                                       order,
+                                                       result,
+                                                       reasonPrefix,
+                                                     })
   if (failure) {
     return markCancellationResponseFailure({
       context, order, reasonPrefix, pauseOnFailure, result, ...failure,
     })
   }
-  return { ok: true, data: result.data }
+  return {
+           ok: true,
+           data: result.data,
+         }
 }
 
-function createRegistryReconciliationError({ order, reasonPrefix, operation, reasonSuffix, explanation, cause, state } = {}) {
+function createRegistryReconciliationError({
+                                             order,
+                                             reasonPrefix,
+                                             operation,
+                                             reasonSuffix,
+                                             explanation,
+                                             cause,
+                                             state,
+                                           } = {}) {
   return createOwnedBuyReconciliationError({
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
     operation,
@@ -395,13 +494,24 @@ function createRegistryReconciliationError({ order, reasonPrefix, operation, rea
   })
 }
 
-function resolveCurrentRegistryOrder({ registry, order }) {
+function resolveCurrentRegistryOrder({
+                                       registry,
+                                       order,
+                                     }) {
   return registry.getOrder({
     clientOrderId: order.clientOrderId,
   })
 }
 
-function createCancellationRegistryFailure({ context, order, reasonPrefix, operation, reasonSuffix, explanation, cause }) {
+function createCancellationRegistryFailure({
+                                             context,
+                                             order,
+                                             reasonPrefix,
+                                             operation,
+                                             reasonSuffix,
+                                             explanation,
+                                             cause,
+                                           }) {
   return {
     ok: false,
     error: createRegistryReconciliationError({
@@ -410,11 +520,22 @@ function createCancellationRegistryFailure({ context, order, reasonPrefix, opera
   }
 }
 
-function applyCancellationRegistryUpdate({ context, order, cancellation, reasonPrefix }) {
+function applyCancellationRegistryUpdate({
+                                           context,
+                                           order,
+                                           cancellation,
+                                           reasonPrefix,
+                                         }) {
   try {
-    const currentOrder = resolveCurrentRegistryOrder({ registry: context.state.registry, order })
+    const currentOrder = resolveCurrentRegistryOrder({
+                                                       registry: context.state.registry,
+                                                       order,
+                                                     })
     if (currentOrder?.status === "FILLED" && cancellation.status === "CANCELED") {
-      return { ok: true, data: { reconciledOrder: currentOrder } }
+      return {
+               ok: true,
+               data: { reconciledOrder: currentOrder },
+             }
     }
     const update = context.state.registry.applyUpdate({ order: cancellation })
     if (update.unknown) {
@@ -426,7 +547,10 @@ function applyCancellationRegistryUpdate({ context, order, cancellation, reasonP
       })
     }
     context.state.registry = update.registry
-    const reconciledOrder = resolveCurrentRegistryOrder({ registry: context.state.registry, order })
+    const reconciledOrder = resolveCurrentRegistryOrder({
+                                                          registry: context.state.registry,
+                                                          order,
+                                                        })
     if (update.stale && !["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder?.status)) {
       return createCancellationRegistryFailure({
         context, order, reasonPrefix,
@@ -435,7 +559,10 @@ function applyCancellationRegistryUpdate({ context, order, cancellation, reasonP
         explanation: "REASON: BUY cancellation response is stale and the owned order remains open; authoritative reconciliation is required.",
       })
     }
-    return { ok: true, data: { reconciledOrder } }
+    return {
+             ok: true,
+             data: { reconciledOrder },
+           }
   } catch (cause) {
     return createCancellationRegistryFailure({
       context, order, reasonPrefix,
@@ -485,7 +612,11 @@ function isAlreadyTerminalCancellationRace(status) {
   return ["FILLED", "REJECTED", "EXPIRED", "EXPIRED_IN_MATCH"].includes(status)
 }
 
-function createCancellationInterruptedError({ reconciledOrder, reasonPrefix, fills }) {
+function createCancellationInterruptedError({
+                                              reconciledOrder,
+                                              reasonPrefix,
+                                              fills,
+                                            }) {
   const reasonCode = `${reasonPrefix}_BUY_CANCELLATION_INTERRUPTED_BY_${reconciledOrder.status}`
   const explanation = reconciledOrder.status === "FILLED"
     ? `REASON: BUY cancellation for ${reconciledOrder.market.symbol} was superseded by a broker-confirmed fill; ${fills.data?.reconciled ?? 0} fill(s) were reconciled, so the order is not reported as cancelled and shutdown proceeds from the updated inventory.`
@@ -509,7 +640,12 @@ function createCancellationInterruptedError({ reconciledOrder, reasonPrefix, fil
   })
 }
 
-export function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, reasonPrefix }) {
+export function publishOwnedBuyCancellationResult({
+                                                    context,
+                                                    reconciledOrder,
+                                                    fills,
+                                                    reasonPrefix,
+                                                  }) {
   if (reconciledOrder.status === "CANCELED") {
     context.publishOrderCancelled({ order: reconciledOrder })
     return toResult({
