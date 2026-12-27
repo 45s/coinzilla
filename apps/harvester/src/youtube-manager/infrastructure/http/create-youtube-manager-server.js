@@ -1,4 +1,5 @@
 import { createServer } from "node:http"
+import { DEFAULT_DASHBOARD_ORIGINS } from "../config/resolve-server-config.js"
 import {
   applyResponseHeaders,
   corsHeaders,
@@ -38,11 +39,6 @@ const SUBMISSIONS_PATH = "/api/v1/youtube-manager/submissions"
 const OAUTH_START_PATH = "/api/v1/youtube-manager/oauth/authorize"
 const OAUTH_CALLBACK_PATH = "/api/v1/youtube-manager/oauth/callback"
 const HEALTH_ALLOWED_METHODS = "GET, HEAD"
-const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
-  "http://127.0.0.1:4200",
-  "http://localhost:4200",
-])
-
 function resolveReadiness({ isReady, request, logger } = {}) {
   try {
     if (isReady() === true) {
