@@ -1863,6 +1863,31 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
           "name": "rejects an explicitly pending cancellation publication without awaiting it",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "blocks shutdown BUY cancellation when the strategy safety-pause fact is not durable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "blocks shutdown BUY cancellation when the safety-pause event publisher is unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "preserves the thrown Operational State intent error as a typed cause",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "blocks cancellation when the strategy safety-pause event publisher throws",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "keeps cancellation blocked when its structured diagnostic logger throws",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
