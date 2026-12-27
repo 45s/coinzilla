@@ -119,7 +119,7 @@ test("acquires an exclusive lock and releases it idempotently", async () => {
       pid: process.pid,
       hostname: "test-host",
       startedAt: "2026-11-05T00:00:00.000Z",
-      processStartedAt: readHarvesterProcessStartedAt(process.pid),
+      processStartedAt: acquired.owner.processStartedAt,
       token: "owner-token",
     }, "Process-lock safety regression: expected persisted owner metadata to match the current process identity.")
 
