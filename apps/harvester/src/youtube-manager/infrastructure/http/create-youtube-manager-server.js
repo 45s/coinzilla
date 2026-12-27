@@ -42,21 +42,49 @@ const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
   "http://localhost:4200",
 ])
 
-function isReadinessAvailable(isReady) {
+function resolveReadiness({ isReady, request, logger } = {}) {
   try {
-    return isReady() === true
-  } catch {
-    return false
+    if (isReady() === true) {
+      return { ready: true, error: null }
+    }
+    return {
+      ready: false,
+      error: {
+        code: "YOUTUBE_MANAGER_NOT_READY",
+        message: "YouTube Manager is not ready.",
+        reason: "The dedicated YouTube Manager SQLite database is not connected.",
+      },
+    }
+  } catch (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "readiness-check",
+      logger,
+    })
+    return {
+      ready: false,
+      error: {
+        code: "YOUTUBE_MANAGER_READINESS_CHECK_FAILED",
+        message: "YouTube Manager readiness check failed.",
+        reason: resolveYoutubeManagerSafeFailureReason(error),
+      },
+    }
   }
 }
 
-function handleHealthRequest({ request, response, pathname, isReady }) {
-  const ready = pathname !== "/api/v1/youtube-manager/health/ready" || isReadinessAvailable(isReady)
+function handleHealthRequest({ request, response, pathname, isReady, logger }) {
+  const readiness = pathname === "/api/v1/youtube-manager/health/ready"
+    ? resolveReadiness({ isReady, request, logger })
+    : { ready: true, error: null }
   sendJson({
     request,
     response,
-    statusCode: ready ? 200 : 503,
-    body: { status: ready ? "ok" : "unavailable" },
+    statusCode: readiness.ready ? 200 : 503,
+    body: {
+      status: readiness.ready ? "ok" : "unavailable",
+      ...(readiness.error ? { error: readiness.error } : {}),
+    },
   })
 }
 
@@ -326,7 +354,7 @@ allowedOrigins })
 }
 
 function handleHealthRoute({ context, pathname }) {
-  const { request, response, isReady } = context
+  const { request, response, isReady, logger } = context
   if (!HEALTH_PATHS.has(pathname)) {return false}
   if (request.method !== "GET" && request.method !== "HEAD") {
     handleMethodNotAllowed({ request,
@@ -337,7 +365,8 @@ allow: HEALTH_ALLOWED_METHODS })
   handleHealthRequest({ request,
 response,
 pathname,
-isReady })
+isReady,
+logger })
   return true
 }
 
