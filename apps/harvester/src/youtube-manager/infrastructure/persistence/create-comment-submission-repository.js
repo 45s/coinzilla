@@ -1,10 +1,16 @@
 import { randomUUID } from "node:crypto"
+import { SystemCustomError } from "@coinzilla/utils"
 
-export class CommentSubmissionError extends Error {
-  constructor({ code, message }) {
-    super(message)
-    this.name = "CommentSubmissionError"
-    this.code = code
+export class CommentSubmissionError extends SystemCustomError {
+  constructor({ code, message, cause }) {
+    super(message, {
+      code,
+      context: {
+        component: "youtube-manager",
+        operation: "comment-submission-persistence",
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
   }
 }
 
@@ -26,12 +32,13 @@ function mapSubmission(row) {
     status: row.status,
     youtubeCommentId: row.youtubeCommentId,
     errorCode: row.errorCode,
+    errorMessage: row.errorMessage ?? null,
     createdAt: row.createdAt,
     completedAt: row.completedAt,
   })
 }
 
-const SUBMISSION_SELECT = "SELECT id, owner_id AS ownerId, draft_id AS draftId, account_id AS accountId, submission_key AS submissionKey, attempt_number AS attemptNumber, status, youtube_comment_id AS youtubeCommentId, error_code AS errorCode, created_at AS createdAt, completed_at AS completedAt FROM comment_submissions"
+const SUBMISSION_SELECT = "SELECT id, owner_id AS ownerId, draft_id AS draftId, account_id AS accountId, submission_key AS submissionKey, attempt_number AS attemptNumber, status, youtube_comment_id AS youtubeCommentId, error_code AS errorCode, error_message AS errorMessage, created_at AS createdAt, completed_at AS completedAt FROM comment_submissions"
 
 function validateSubmissionInput({ ownerId, draftId, submissionKey }) {
   validateOwner({ ownerId })
@@ -124,7 +131,7 @@ draftId })
   })
 }
 
-function validateCompletion({ status, youtubeCommentId, errorCode }) {
+function validateCompletion({ status, youtubeCommentId, errorCode, errorMessage }) {
   const validStatus = ["succeeded", "failed", "unknown"].includes(status)
   if (!validStatus) {
     throw new CommentSubmissionError({
@@ -142,7 +149,11 @@ function validateCompletion({ status, youtubeCommentId, errorCode }) {
   }
   const validErrorCode = errorCode === null
     || (typeof errorCode === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(errorCode))
-  if (!validErrorCode || (status !== "succeeded" && youtubeCommentId !== null)) {
+  const validErrorMessage = errorMessage === null
+    || (typeof errorMessage === "string" && errorMessage.trim() !== "" && errorMessage.length <= 240)
+  if (!validErrorCode || !validErrorMessage
+    || (status !== "succeeded" && youtubeCommentId !== null)
+    || (status === "succeeded" && (errorCode !== null || errorMessage !== null))) {
     throw new CommentSubmissionError({
       code: "INVALID_SUBMISSION_RESULT",
       message: "The submission result is invalid.",
@@ -150,15 +161,16 @@ function validateCompletion({ status, youtubeCommentId, errorCode }) {
   }
 }
 
-function completeSubmission({ database, ownerId, submissionId, status, youtubeCommentId = null, errorCode = null }) {
+function completeSubmission({ database, ownerId, submissionId, status, youtubeCommentId = null, errorCode = null, errorMessage = null }) {
   validateOwner({ ownerId })
   validateCompletion({ status,
 youtubeCommentId,
-errorCode })
+errorCode,
+errorMessage })
   const timestamp = new Date().toISOString()
   const result = database.prepare(
-    "UPDATE comment_submissions SET status = ?, youtube_comment_id = ?, error_code = ?, completed_at = ? WHERE id = ? AND owner_id = ? AND status = 'pending'",
-  ).run(status, youtubeCommentId, errorCode, timestamp, submissionId, ownerId)
+    "UPDATE comment_submissions SET status = ?, youtube_comment_id = ?, error_code = ?, error_message = ?, completed_at = ? WHERE id = ? AND owner_id = ? AND status = 'pending'",
+  ).run(status, youtubeCommentId, errorCode, errorMessage, timestamp, submissionId, ownerId)
   if (result.changes !== 1) {
     throw new CommentSubmissionError({
       code: "SUBMISSION_NOT_PENDING",
@@ -182,7 +194,7 @@ function listSubmissions({ database, ownerId, draftId }) {
 function markInterruptedPendingUnknown({ database }) {
   const timestamp = new Date().toISOString()
   const result = database.prepare(
-    "UPDATE comment_submissions SET status = 'unknown', error_code = 'process_interrupted', completed_at = ? WHERE status = 'pending'",
+    "UPDATE comment_submissions SET status = 'unknown', error_code = 'process_interrupted', error_message = 'Harvester stopped before the outcome was recorded. YouTube may have accepted the comment; do not retry automatically.', completed_at = ? WHERE status = 'pending'",
   ).run(timestamp)
   return result.changes
 }
