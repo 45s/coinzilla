@@ -229,7 +229,7 @@ function processJournalRecoveryRecord({ record, sequence, state, strategyProject
 }
 
 
-function assertFullyFilledSellOutcomesResolved({ state, strategyProjectionAdapters }) {
+function assertStrategyProjectionComplete({ state, strategyProjectionAdapters }) {
   strategyProjectionAdapters.assertRecoveryProjectionComplete({ state })
 }
 
@@ -261,20 +261,18 @@ function createJournalRecoveryProjectionData({ state, strategyProjectionAdapters
     commissions: Object.freeze(fill.commissions.map((commission) => Object.freeze({ ...commission }))),
   }))
   const strategyProjection = strategyProjectionAdapters.createRecoveryProjection({ state })
-  const recoveryCycles = strategyProjection.recoveryCycles
   const pausedMarkets = [...state.pausedMarkets].map(([symbol, reason]) => Object.freeze({
      symbol,
 reason 
   }))
   const requiresExchangeReconciliation = orders.some((order) => order.requiresExchangeReconciliation) ||
-    fills.length > 0 || recoveryCycles.length > 0 ||
+    fills.length > 0 || strategyProjection.requiresExchangeReconciliation ||
     sessions.some((session) => session.tradingEnabled || session.uncleanTradingShutdown)
 
   return Object.freeze({
     orders: Object.freeze(orders),
     fills: Object.freeze(fills),
-    recoveryCycles: Object.freeze(recoveryCycles),
-    recoveryCycleEvaluations: strategyProjection.recoveryCycleEvaluations,
+    ...strategyProjection,
     pausedMarkets: Object.freeze(pausedMarkets),
     stickySafetyBlockers: Object.freeze(state.stickySafetyBlockers),
     sessions: Object.freeze(sessions),
@@ -321,7 +319,7 @@ export function projectHarvesterJournalRecovery({
         strategyProjectionAdapters,
       })
     }
-    assertFullyFilledSellOutcomesResolved({ state, strategyProjectionAdapters })
+    assertStrategyProjectionComplete({ state, strategyProjectionAdapters })
     return toResult({
      data: createJournalRecoveryProjectionData({ state, strategyProjectionAdapters }) 
   })
