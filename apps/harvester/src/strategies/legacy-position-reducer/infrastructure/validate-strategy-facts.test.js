@@ -32,7 +32,7 @@ test("rejects ambiguous persisted LPR STOP provenance with its stable strategy e
       },
       operation: "read",
     }),
-    (error) => error.code === "LEGACY_POSITION_REDUCER_STOP_RAISED_FACT_INVALID",
+    (error) => error.code === "HARVESTER_LPR_STOP_RAISED_FACT_INVALID",
     "A persisted LPR STOP reason with ambiguous producer ownership must fail closed with the stable LPR code.",
   )
 })
