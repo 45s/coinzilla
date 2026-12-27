@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { createHarvesterStrategySubmissionOwnershipValidator } from ".././create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "./create-harvester-strategy-submission-ownership-validator.js"
 
 function createLegacyPositionReducerMixedSellReconciledCallback({ store,
   recordLegacyPositionReducerMixedSellReconciled } = {}) {
