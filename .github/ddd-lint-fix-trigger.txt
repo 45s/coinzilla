@@ -1,1 +1,0 @@
-Temporary trigger for the Harvester DDD strict-ESLint autofix workflow.
