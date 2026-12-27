@@ -342,37 +342,15 @@ function getStrategySubmissionPolicyUnavailableBlocker({
   })
 }
 
-function getStrategyAdmissionBlocker({
+function getStrategyPolicyAdmission({
   dependencies,
   order,
   purpose,
   ownership,
   symbol,
-}) {
-  const strategyContext = getStrategySubmissionContext({
-    dependencies,
-    ownership,
-  })
-  if (strategyContext.strategyIdentityUnavailable === true) {
-    return {
-      blocker: getStrategyIdentityUnavailableBlocker({
-        symbol,
-        order,
-      }),
-    }
-  }
-  const { strategyId, strategyPolicy } = strategyContext
-  if (purpose !== null && purpose !== undefined && !strategyPolicy) {
-    return {
-      blocker: getStrategySubmissionPolicyUnavailableBlocker({
-        symbol,
-        order,
-        strategyId,
-        ownership,
-        dependencies,
-      }),
-    }
-  }
+  strategyId,
+  strategyPolicy,
+} = {}) {
   const policyContext = {
     dependencies,
     strategyId,
@@ -407,6 +385,48 @@ function getStrategyAdmissionBlocker({
     strategyPolicy,
     shutdownRecoverySubmission,
   }
+}
+
+function getStrategyAdmissionBlocker({
+  dependencies,
+  order,
+  purpose,
+  ownership,
+  symbol,
+}) {
+  const strategyContext = getStrategySubmissionContext({
+    dependencies,
+    ownership,
+  })
+  if (strategyContext.strategyIdentityUnavailable === true) {
+    return {
+      blocker: getStrategyIdentityUnavailableBlocker({
+        symbol,
+        order,
+      }),
+    }
+  }
+  const { strategyId, strategyPolicy } = strategyContext
+  if (purpose !== null && purpose !== undefined && !strategyPolicy) {
+    return {
+      blocker: getStrategySubmissionPolicyUnavailableBlocker({
+        symbol,
+        order,
+        strategyId,
+        ownership,
+        dependencies,
+      }),
+    }
+  }
+  return getStrategyPolicyAdmission({
+    dependencies,
+    order,
+    purpose,
+    ownership,
+    symbol,
+    strategyId,
+    strategyPolicy,
+  })
 }
 
 function getSubmissionGateBlocker({
