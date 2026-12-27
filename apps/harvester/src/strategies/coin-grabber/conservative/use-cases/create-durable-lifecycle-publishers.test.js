@@ -583,3 +583,33 @@ durable: true }
   assert.equal(flushCalls, 0, "An explicitly pending publication must never reach the durability flush.")
 })
 
+nodeTest("keeps a failed durable intent result when structured logging throws", async () => {
+  const cause = new Error("Journal append failed")
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => ({ ok: false, errors: [cause] }),
+      flushWrites: async () => ({ ok: true, durable: true }),
+    },
+    logger: {
+      error: () => { throw new Error("logger unavailable") },
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    dataResult: {
+      ok: true,
+      data: {
+        symbol: "ADAUSDT",
+        side: "BUY",
+        reason: "PROCESS_SHUTDOWN",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "A diagnostic logger failure must not change the durable-intent result.")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_EVENT_PUBLICATION_FAILED", "The publication failure must retain its stable code.")
+  assert.equal(result.errors[0].cause, cause, "The original Journal failure must remain the native cause.")
+})
+
