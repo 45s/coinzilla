@@ -27,9 +27,9 @@
     "src/shared/domain/strategy-ids.js",
     "src/index.js",
     "src/infrastructure/brokers/",
-    "src/infrastructure/journal/project-harvester-journal-recovery.js",
-    "src/infrastructure/operational-state/",
-    "src/infrastructure/operational-state/project-harvester.js",
+    "src/journal/infrastructure/project-harvester-journal-recovery.js",
+    "src/operation-state/infrastructure/",
+    "src/operation-state/infrastructure/project-harvester.js",
     "src/infrastructure/process-lock/",
     "src/infrastructure/process/create-harvester-process-identity.js",
     "src/infrastructure/process/harvester-process-shutdown.js",
@@ -49,8 +49,8 @@
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/shared/application/restore-harvester-journal-state.js",
-    "src/shared/application/restore-harvester-operational-state.js",
+    "src/journal/application/restore-state.js",
+    "src/operation-state/application/restore-state.js",
     "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
     "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
     "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
@@ -92,7 +92,7 @@
     "src/application/operator/create-readiness-report-summary.js",
     "src/application/operator/create-runtime-readiness-checks.js",
     "src/application/operator/readiness-report-primitives.js",
-    "src/application/journal-projection/",
+    "src/journal/application/",
     "src/infrastructure/process/",
     "src/bootstrap/subscriptions/",
     "src/infrastructure/http/trading-history-api.js",
@@ -107,7 +107,7 @@
       "title": "Order submission intent, acknowledgement and unknown outcomes",
       "sourceModules": [
         "src/infrastructure/brokers/binance-broker-adapter.js",
-        "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js",
+        "src/operation-state/infrastructure/helpers/validate-operational-state-order-facts.js",
         "src/shared/application/create-submission-gate.js",
         "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/shared/bootstrap/create-harvester-trading-engine.js",
@@ -201,12 +201,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.test.js",
+          "path": "src/operation-state/infrastructure/helpers/validate-operational-state-order-facts.test.js",
           "name": "requires complete Position and cycle identity for a Legacy Position Reducer-owned durable SELL intent",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.test.js",
+          "path": "src/operation-state/infrastructure/helpers/validate-operational-state-order-facts.test.js",
           "name": "preserves the original cause when durable Legacy Position Reducer ownership is invalid",
           "kind": "failure"
         },
@@ -1935,29 +1935,29 @@
       "title": "Operational State Store integrity and offline crash/restart projection",
       "sourceModules": [
         "src/application/events/lifecycle-event-dtos.js",
-        "src/infrastructure/operational-state/create-file-store.js",
-        "src/shared/application/restore-harvester-operational-state.js",
-        "src/infrastructure/operational-state/project-harvester.js",
-        "src/infrastructure/operational-state/helpers/operational-state-fact-schema.js",
+        "src/operation-state/infrastructure/create-file-store.js",
+        "src/operation-state/application/restore-state.js",
+        "src/operation-state/infrastructure/project-harvester.js",
+        "src/operation-state/infrastructure/helpers/operational-state-fact-schema.js",
         "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js",
-        "src/infrastructure/operational-state/fact-validation.js",
-        "src/infrastructure/operational-state/record-validation.js",
-        "src/infrastructure/operational-state/resolve-directory.js",
-        "src/infrastructure/operational-state/helpers/validate-operational-state-account-facts.js",
+        "src/operation-state/infrastructure/fact-validation.js",
+        "src/operation-state/infrastructure/record-validation.js",
+        "src/operation-state/infrastructure/resolve-directory.js",
+        "src/operation-state/infrastructure/helpers/validate-operational-state-account-facts.js",
         "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js",
-        "src/shared/application/restore-harvester-journal-state.js",
+        "src/journal/application/restore-state.js",
         "src/shared/bootstrap/create-harvester-journal-replay-adapters.js",
         "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
         "src/use-cases/reconcile-harvester-operational-state-candidate.js",
-        "src/use-cases/initialize-operational-state-store.js",
+        "src/operation-state/use-cases/initialize-operational-state-store.js",
         "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
-        "src/infrastructure/operational-state/operational-state-integrity-error.js",
+        "src/operation-state/infrastructure/operational-state-integrity-error.js",
         "src/application/events/lifecycle-event-dtos/validation-primitives.js",
         "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
         "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
@@ -1968,23 +1968,23 @@
         "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
         "src/application/events/lifecycle-event-dtos/account-audit-events.js",
         "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
-        "src/infrastructure/operational-state/map-operational-state-fact.js",
-        "src/infrastructure/operational-state/project-harvester-facts.js",
-        "src/infrastructure/operational-state/project-harvester-session-records.js",
-        "src/infrastructure/operational-state/file-store-append.js",
-        "src/infrastructure/operational-state/file-store-context.js",
-        "src/infrastructure/operational-state/file-store-initialization.js",
-        "src/infrastructure/operational-state/file-store-shared.js"
+        "src/operation-state/infrastructure/map-operational-state-fact.js",
+        "src/operation-state/infrastructure/project-harvester-facts.js",
+        "src/operation-state/infrastructure/project-harvester-session-records.js",
+        "src/operation-state/infrastructure/file-store-append.js",
+        "src/operation-state/infrastructure/file-store-context.js",
+        "src/operation-state/infrastructure/file-store-initialization.js",
+        "src/operation-state/infrastructure/file-store-shared.js"
       ],
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/infrastructure/operational-state/create-file-operational-state-store.test.js",
+          "path": "src/operation-state/infrastructure/create-file-operational-state-store.test.js",
           "name": "appends exact facts with global monotonic sequences across runtime sessions",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/create-file-operational-state-store.test.js",
+          "path": "src/operation-state/infrastructure/create-file-operational-state-store.test.js",
           "name": "detects tampered fact-record digests",
           "kind": "failure"
         },
@@ -1994,27 +1994,27 @@
           "kind": "integration"
         },
         {
-          "path": "src/shared/application/restore-harvester-operational-state.test.js",
+          "path": "src/operation-state/application/restore-state.test.js",
           "name": "requires an initialized Operational State Store and projector port",
           "kind": "failure"
         },
         {
-          "path": "src/shared/application/restore-harvester-operational-state.test.js",
+          "path": "src/operation-state/application/restore-state.test.js",
           "name": "preserves a failed Operational State Store read result",
           "kind": "failure"
         },
         {
-          "path": "src/shared/application/restore-harvester-operational-state.test.js",
+          "path": "src/operation-state/application/restore-state.test.js",
           "name": "converts a thrown Operational State Store read into a failure result",
           "kind": "failure"
         },
         {
-          "path": "src/shared/application/restore-harvester-operational-state.test.js",
+          "path": "src/operation-state/application/restore-state.test.js",
           "name": "converts a thrown Operational State projection into a failure result",
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/operational-state-fact-schema.test.js",
+          "path": "src/operation-state/infrastructure/helpers/operational-state-fact-schema.test.js",
           "name": "exports stable schema limits and fact type allowlist",
           "kind": "normal"
         },
@@ -2029,7 +2029,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/operational-state/operational-state-record-validation.test.js",
+          "path": "src/operation-state/infrastructure/operational-state-record-validation.test.js",
           "name": "rejects malformed record envelopes, sequence chains, digests and payloads",
           "kind": "failure"
         },
@@ -2119,12 +2119,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/initialize-operational-state-store.test.js",
+          "path": "src/operation-state/use-cases/initialize-operational-state-store.test.js",
           "name": "initializes operational state only while holding the broker-wide and Journal process locks",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/initialize-operational-state-store.test.js",
+          "path": "src/operation-state/use-cases/initialize-operational-state-store.test.js",
           "name": "does not claim successful initialization when the store refuses to overwrite an existing ledger",
           "kind": "failure"
         },
@@ -2134,7 +2134,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
+          "path": "src/operation-state/infrastructure/project-harvester-operational-state.test.js",
           "name": "projects generic execution fills without requiring a strategy-specific projector",
           "kind": "normal"
         },
@@ -2149,12 +2149,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/operational-state-integrity-error.test.js",
+          "path": "src/operation-state/infrastructure/operational-state-integrity-error.test.js",
           "name": "preserves typed Operational State integrity details and original cause",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/operational-state-integrity-error.test.js",
+          "path": "src/operation-state/infrastructure/operational-state-integrity-error.test.js",
           "name": "creates cause-free integrity errors and validates their diagnostic contract",
           "kind": "failure"
         }
@@ -2413,7 +2413,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/infrastructure/journal/project-harvester-journal-closing-open-orders.test.js",
+          "path": "src/journal/infrastructure/project-harvester-journal-closing-open-orders.test.js",
           "name": "projects a CLOSING open-order snapshot in an active started Journal session",
           "kind": "normal"
         },
@@ -2423,17 +2423,17 @@
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-account-facts.test.js",
+          "path": "src/operation-state/infrastructure/helpers/validate-operational-state-account-facts.test.js",
           "name": "validates a BLOCKED CLOSING open-order snapshot as explicit incomplete evidence",
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/journal/project-harvester-journal-closing-open-orders.test.js",
+          "path": "src/journal/infrastructure/project-harvester-journal-closing-open-orders.test.js",
           "name": "rejects a CLOSING open-order snapshot before the Journal session starts",
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/journal/project-harvester-journal-closing-open-orders.test.js",
+          "path": "src/journal/infrastructure/project-harvester-journal-closing-open-orders.test.js",
           "name": "rejects a CLOSING open-order snapshot after the Journal session has stopped",
           "kind": "failure"
         },
@@ -2661,17 +2661,17 @@
       "id": "ACCOUNT_SAFETY_BLOCKER_RESOLUTION",
       "title": "User-data ACCOUNT blocker provenance and fail-closed operator resolution",
       "sourceModules": [
-        "src/infrastructure/operational-state/helpers/validate-operational-state-lifecycle-facts.js",
-        "src/infrastructure/operational-state/project-harvester.js",
+        "src/operation-state/infrastructure/helpers/validate-operational-state-lifecycle-facts.js",
+        "src/operation-state/infrastructure/project-harvester.js",
         "src/infrastructure/security/local-operator-identity.js",
         "src/use-cases/record-safety-control-facts.js",
         "src/use-cases/resolve-offline-user-data-account-blockers.js",
         "src/use-cases/resolve-user-data-account-blockers.helpers.js",
         "src/use-cases/resolve-user-data-account-blockers.js",
         "src/use-cases/errors/account-blocker-resolution-error.js",
-        "src/infrastructure/operational-state/map-operational-state-fact.js",
-        "src/infrastructure/operational-state/project-harvester-facts.js",
-        "src/infrastructure/operational-state/project-harvester-session-records.js"
+        "src/operation-state/infrastructure/map-operational-state-fact.js",
+        "src/operation-state/infrastructure/project-harvester-facts.js",
+        "src/operation-state/infrastructure/project-harvester-session-records.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2851,12 +2851,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
+          "path": "src/operation-state/infrastructure/project-harvester-operational-state.test.js",
           "name": "requires structured operator action for user-data ACCOUNT blocker resolution",
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
+          "path": "src/operation-state/infrastructure/project-harvester-operational-state.test.js",
           "name": "projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass",
           "kind": "failure"
         },
@@ -2871,7 +2871,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
+          "path": "src/operation-state/infrastructure/project-harvester-operational-state.test.js",
           "name": "rejects structured user-data resolution when the Legacy Position Reducer STOP reason has conflicting provenance",
           "kind": "failure"
         },
@@ -2881,7 +2881,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
+          "path": "src/operation-state/infrastructure/project-harvester-operational-state.test.js",
           "name": "keeps Legacy Position Reducer STOP reason with user-data provenance unresolved",
           "kind": "failure"
         },
@@ -3437,7 +3437,7 @@
         "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
         "src/infrastructure/security/local-operator-identity.js",
         "src/use-cases/record-safety-control-facts.js",
-        "src/infrastructure/operational-state/project-harvester.js",
+        "src/operation-state/infrastructure/project-harvester.js",
         "src/shared/bootstrap/create-harvester-order-event-context.js",
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
         "src/strategies/legacy-position-reducer/domain/transition-error.js",
@@ -3445,9 +3445,9 @@
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
         "src/strategies/legacy-position-reducer/domain/stop-safety-blocker.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
-        "src/infrastructure/operational-state/map-operational-state-fact.js",
-        "src/infrastructure/operational-state/project-harvester-facts.js",
-        "src/infrastructure/operational-state/project-harvester-session-records.js"
+        "src/operation-state/infrastructure/map-operational-state-fact.js",
+        "src/operation-state/infrastructure/project-harvester-facts.js",
+        "src/operation-state/infrastructure/project-harvester-session-records.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -3527,7 +3527,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
+          "path": "src/operation-state/infrastructure/project-harvester-operational-state.test.js",
           "name": "projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass",
           "kind": "integration"
         },
@@ -3597,7 +3597,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/operational-state/operational-state-record-validation.test.js",
+          "path": "src/operation-state/infrastructure/operational-state-record-validation.test.js",
           "name": "rejects historical Recovery Seller STOP facts on append while preserving read-only replay validation",
           "kind": "failure"
         },
@@ -3666,21 +3666,21 @@
       "id": "LEGACY_POSITION_REDUCER_OFFLINE_BUY_REPLAY",
       "title": "Offline Legacy Position Reducer BUY replay and account reconciliation",
       "sourceModules": [
-        "src/infrastructure/journal/project-harvester-journal-recovery.js",
-        "src/shared/application/restore-harvester-journal-state.js",
+        "src/journal/infrastructure/project-harvester-journal-recovery.js",
+        "src/journal/application/restore-state.js",
         "src/use-cases/audit-recovered-account-state.js",
         "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.js",
-        "src/application/journal-projection/projection/projection-primitives.js",
-        "src/application/journal-projection/projection/event-contracts.js",
-        "src/application/journal-projection/projection/session-lifecycle.js",
-        "src/application/journal-projection/projection/account-snapshot-events.js",
-        "src/application/journal-projection/projection/open-order-snapshot-events.js",
-        "src/application/journal-projection/projection/order-lifecycle-events.js",
-        "src/application/journal-projection/projection/fill-events.js",
-        "src/application/journal-projection/projection/recovery-cycle-events.js",
-        "src/application/journal-projection/projection/strategy-safety-events.js",
-        "src/application/journal-projection/project-harvester-journal-recovery.js",
-        "src/application/journal-projection/journal-projection-error.js"
+        "src/journal/application/projection/projection-primitives.js",
+        "src/journal/application/projection/event-contracts.js",
+        "src/journal/application/projection/session-lifecycle.js",
+        "src/journal/application/projection/account-snapshot-events.js",
+        "src/journal/application/projection/open-order-snapshot-events.js",
+        "src/journal/application/projection/order-lifecycle-events.js",
+        "src/journal/application/projection/fill-events.js",
+        "src/journal/application/projection/recovery-cycle-events.js",
+        "src/journal/application/projection/strategy-safety-events.js",
+        "src/journal/application/project-harvester-journal-recovery.js",
+        "src/journal/application/journal-projection-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -8099,7 +8099,7 @@
       }
     },
     {
-      "path": "src/infrastructure/journal/project-harvester-journal-recovery.js",
+      "path": "src/journal/infrastructure/project-harvester-journal-recovery.js",
       "baseline": {
         "lines": 88.64,
         "branches": 74.09,
@@ -8117,7 +8117,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/create-file-store.js",
+      "path": "src/operation-state/infrastructure/create-file-store.js",
       "baseline": {
         "lines": 96.07,
         "branches": 89.34,
@@ -8135,7 +8135,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/fact-validation.js",
+      "path": "src/operation-state/infrastructure/fact-validation.js",
       "baseline": {
         "lines": 97.4,
         "branches": 85.71,
@@ -8153,7 +8153,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/helpers/operational-state-fact-schema.js",
+      "path": "src/operation-state/infrastructure/helpers/operational-state-fact-schema.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -8171,7 +8171,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/helpers/validate-operational-state-account-facts.js",
+      "path": "src/operation-state/infrastructure/helpers/validate-operational-state-account-facts.js",
       "baseline": {
         "lines": 87.06,
         "branches": 79.17,
@@ -8189,7 +8189,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/helpers/validate-operational-state-lifecycle-facts.js",
+      "path": "src/operation-state/infrastructure/helpers/validate-operational-state-lifecycle-facts.js",
       "baseline": {
         "lines": 86.72,
         "branches": 82.8,
@@ -8207,7 +8207,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js",
+      "path": "src/operation-state/infrastructure/helpers/validate-operational-state-order-facts.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -8225,7 +8225,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/operational-state-integrity-error.js",
+      "path": "src/operation-state/infrastructure/operational-state-integrity-error.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8234,7 +8234,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/project-harvester.js",
+      "path": "src/operation-state/infrastructure/project-harvester.js",
       "baseline": {
         "lines": 81.97,
         "branches": 76.39,
@@ -8252,7 +8252,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/record-validation.js",
+      "path": "src/operation-state/infrastructure/record-validation.js",
       "baseline": {
         "lines": 99.21,
         "branches": 96.59,
@@ -8270,7 +8270,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/resolve-directory.js",
+      "path": "src/operation-state/infrastructure/resolve-directory.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -8642,7 +8642,7 @@
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
-      "path": "src/shared/application/restore-harvester-journal-state.js",
+      "path": "src/journal/application/restore-state.js",
       "baseline": {
         "lines": 82.33,
         "branches": 74.25,
@@ -8660,7 +8660,7 @@
       }
     },
     {
-      "path": "src/shared/application/restore-harvester-operational-state.js",
+      "path": "src/operation-state/application/restore-state.js",
       "baseline": {
         "lines": 92.21,
         "branches": 73.68,
@@ -11315,7 +11315,7 @@
       }
     },
     {
-      "path": "src/use-cases/initialize-operational-state-store.js",
+      "path": "src/operation-state/use-cases/initialize-operational-state-store.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11941,7 +11941,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/projection-primitives.js",
+      "path": "src/journal/application/projection/projection-primitives.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11950,7 +11950,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/event-contracts.js",
+      "path": "src/journal/application/projection/event-contracts.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11959,7 +11959,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/session-lifecycle.js",
+      "path": "src/journal/application/projection/session-lifecycle.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11968,7 +11968,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/account-snapshot-events.js",
+      "path": "src/journal/application/projection/account-snapshot-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11977,7 +11977,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/open-order-snapshot-events.js",
+      "path": "src/journal/application/projection/open-order-snapshot-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11986,7 +11986,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/order-lifecycle-events.js",
+      "path": "src/journal/application/projection/order-lifecycle-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11995,7 +11995,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/fill-events.js",
+      "path": "src/journal/application/projection/fill-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12004,7 +12004,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/recovery-cycle-events.js",
+      "path": "src/journal/application/projection/recovery-cycle-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12013,7 +12013,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/projection/strategy-safety-events.js",
+      "path": "src/journal/application/projection/strategy-safety-events.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12184,7 +12184,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/project-harvester-journal-recovery.js",
+      "path": "src/journal/application/project-harvester-journal-recovery.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12202,7 +12202,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/map-operational-state-fact.js",
+      "path": "src/operation-state/infrastructure/map-operational-state-fact.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12490,7 +12490,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/project-harvester-facts.js",
+      "path": "src/operation-state/infrastructure/project-harvester-facts.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12499,7 +12499,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/project-harvester-session-records.js",
+      "path": "src/operation-state/infrastructure/project-harvester-session-records.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12544,7 +12544,7 @@
       }
     },
     {
-      "path": "src/application/journal-projection/journal-projection-error.js",
+      "path": "src/journal/application/journal-projection-error.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12562,7 +12562,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/file-store-append.js",
+      "path": "src/operation-state/infrastructure/file-store-append.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12571,7 +12571,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/file-store-context.js",
+      "path": "src/operation-state/infrastructure/file-store-context.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12580,7 +12580,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/file-store-initialization.js",
+      "path": "src/operation-state/infrastructure/file-store-initialization.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12589,7 +12589,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/file-store-shared.js",
+      "path": "src/operation-state/infrastructure/file-store-shared.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
