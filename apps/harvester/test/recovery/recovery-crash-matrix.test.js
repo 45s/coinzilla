@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { projectHarvesterJournalRecovery } from "../../src/infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
-import { restoreHarvesterJournalState } from "../../src/shared/application/restore-harvester-journal-state.js"
+import { projectHarvesterJournalRecovery } from "../../src/journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
+import { restoreHarvesterJournalState } from "../../src/journal/application/restore-state.js"
 import { createHarvesterJournalReplayAdapters } from "../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { createRecoveryCrashFixture } from "../../test-support/recovery/recovery-crash-fixtures.js"
 
