@@ -1,3 +1,4 @@
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   createPortfolioLogSummary,
@@ -7,7 +8,7 @@ import { createTradingAccountingWorkflow } from "./create-trading-accounting-wor
 import { createRecoveryCycleWorkflow } from "./create-recovery-cycle-workflow.js"
 
 function createConservativePortfolioState({ sharedState, initialRecoveryLedgers } = {}) {
-  if (!sharedState || typeof sharedState !== "object" || !(sharedState.portfolio instanceof Object)) {
+  if (!sharedState || typeof sharedState !== "object" || !(sharedState.portfolio instanceof Portfolio)) {
     throw new TypeError("Conservative Portfolio state requires the shared account Portfolio")
   }
   if (initialRecoveryLedgers !== undefined && !(initialRecoveryLedgers instanceof Map)) {
