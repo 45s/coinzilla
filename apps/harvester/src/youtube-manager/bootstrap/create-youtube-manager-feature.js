@@ -161,35 +161,60 @@ async function closeYoutubeManagerResources({ database } = {}) {
 }
 
 async function initializeYoutubeManagerApplication({ config, database, logger } = {}) {
-  const sessions = createLocalSessionRepository({
-    database,
-    pairingCode: config.pairingCode,
-  })
-  await sessions.initialize()
-  const repositories = createCredentialRepositories({
-    config,
-    database,
-  })
-  await initializeCredentialStorage({
-    database,
-    ...repositories,
-  })
-  const application = createApplicationServices({
-    config,
-    database,
-    repositories,
-  })
-  const requestHandler = createYoutubeManagerRequestHandler(
-    createServerDependencies({
+  let sessions
+  try {
+    sessions = createLocalSessionRepository({
+      database,
+      pairingCode: config.pairingCode,
+    })
+    await sessions.initialize()
+  } catch (cause) {
+    throw new YoutubeManagerInitializationError({
+      stage: "session-storage",
+      cause,
+    })
+  }
+
+  let repositories
+  try {
+    repositories = createCredentialRepositories({
       config,
       database,
-      sessions,
-      application,
-      logger,
-    }),
-  )
-  return {
-    requestHandler,
+    })
+    await initializeCredentialStorage({
+      database,
+      ...repositories,
+    })
+  } catch (cause) {
+    throw new YoutubeManagerInitializationError({
+      stage: "credential-storage",
+      cause,
+    })
+  }
+
+  try {
+    const application = createApplicationServices({
+      config,
+      database,
+      repositories,
+    })
+    const requestHandler = createYoutubeManagerRequestHandler(
+      createServerDependencies({
+        config,
+        database,
+        sessions,
+        application,
+        logger,
+      }),
+    )
+    return {
+      requestHandler,
+    }
+  } catch (cause) {
+    throw new YoutubeManagerInitializationError({
+      stage: "application",
+      cause,
+    })
   }
 }
 
@@ -206,7 +231,10 @@ export async function createYoutubeManagerFeature({ env = process.env, logger } 
   try {
     const config = resolveServerConfig({ env })
     if (!config.pairingCode) {
-      throw new Error("YOUTUBE_MANAGER_PAIRING_CODE is required to initialize local pairing.")
+      throw new YoutubeManagerInitializationError({
+        stage: "pairing",
+        cause: new Error("Set YOUTUBE_MANAGER_PAIRING_CODE to a deployment-managed secret containing 32–512 characters."),
+      })
     }
     stage = "database-open"
     database = await createYoutubeManagerDatabase({ env })
