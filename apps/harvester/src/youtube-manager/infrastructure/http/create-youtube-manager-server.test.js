@@ -89,7 +89,14 @@ test("fails readiness closed when the database readiness probe throws", async ()
     run: async (port) => {
       const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`)
       assert.equal(response.status, 503, "A readiness probe failure must not make the service appear healthy.")
-      assert.deepEqual(await response.json(), { status: "unavailable" }, "Probe exceptions must not leak internal database diagnostics.")
+      assert.deepEqual(await response.json(), {
+        status: "unavailable",
+        error: {
+          code: "YOUTUBE_MANAGER_READINESS_CHECK_FAILED",
+          message: "YouTube Manager readiness check failed.",
+          reason: "See the Harvester log entry for component=youtube-manager to inspect the underlying cause.",
+        },
+      }, "Probe exceptions must retain a stable error identity without leaking raw exception details.")
     },
     serverOptions: {
       isReady: () => {
