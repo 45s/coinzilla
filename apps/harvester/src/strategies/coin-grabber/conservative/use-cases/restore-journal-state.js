@@ -1,5 +1,5 @@
 import { compareDecimal, subtractDecimal } from "@coinzilla/utils"
-import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
 
@@ -170,4 +170,22 @@ export function restoreConservativeOrderCancellationState({
       order, state, latestSubmissionSequenceBySymbolSide, durablePausedMarkets, pausedMarkets,
     })
   }
+}
+
+
+export function resolveConservativeJournalStrategyId({ item, matchingOrder, strategyMode } = {}) {
+  const explicitStrategyId = item?.strategyId ?? matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
+  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
+    try {
+      return normalizeStrategyId({ strategyId: explicitStrategyId }) === StrategyId.COIN_GRABBER
+        ? StrategyId.COIN_GRABBER
+        : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const purpose = item?.purpose ?? matchingOrder?.purpose
+  return purpose === "CONSERVATIVE_BUY" || purpose === "CONSERVATIVE_SELL" || strategyMode === "conservative"
+    ? StrategyId.COIN_GRABBER
+    : undefined
 }
