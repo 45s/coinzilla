@@ -1,0 +1,516 @@
+import { CanonicalOrder, Fill } from "@coinzilla/entities"
+import { addDecimal, compareDecimal, toResult } from "@coinzilla/utils"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { mapOrderCancellationRequestedData } from "../../../../application/events/lifecycle-event-dtos.js"
+import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import {
+  CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
+  ConservativeDurableIntentPublicationError,
+  createConservativeDurableIntentPublicationError,
+} from "./durable-intent-publication-error.js"
+import { getBuyCancellationReasonPrefix } from "./owned-buy-cancellation-reason.js"
+
+export function matchesOwnedBuyExecutionIdentity({
+      fill,
+      order,
+    }) {
+  return fill instanceof Fill &&
+    fill.market.id === order.market.id &&
+    fill.side === "BUY" &&
+    fill.brokerOrderId === order.brokerOrderId &&
+    (fill.clientOrderId === undefined || fill.clientOrderId === order.clientOrderId)
+}
+
+function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
+  return (state.registry.orders ?? []).filter((order) => {
+    const ownership = state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    return order.side === "BUY" &&
+      RECONCILIATION_REQUIRED_BUY_STATUSES.has(order.status) &&
+      (strategyId === undefined || ownership?.strategyId === strategyId) &&
+      (symbol === undefined || order.market?.symbol === symbol)
+  })
+}
+
+export function getActiveBuyOrdersToCancel({ state, onlySymbol, strategyId }) {
+  const activeOrders = strategyId
+    ? state.registry.getActiveOrders().filter((order) => {
+      const ownership = state.registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+      return ownership?.strategyId === strategyId &&
+        (onlySymbol === undefined || order.market?.symbol === onlySymbol)
+    })
+    : getConservativeOwnedActiveOrders({
+      state,
+      symbol: onlySymbol,
+    })
+  return activeOrders.filter((order) =>
+    order.side === "BUY" &&
+    CANCELLABLE_BUY_STATUSES.has(order.status))
+}
+
+export function createBuyCancellationFailure({ error, errors, pauseReason, explanation }) {
+  const reason = explanation ?? error?.explanation ??
+    `REASON: BUY cancellation was blocked because its required pre-broker safety step failed: ${error?.message ?? "failure detail unavailable"}`
+  return {
+    ...toResult({
+      errors: errors ?? [error],
+    }),
+    ...(pauseReason === undefined ? {} : {
+      pauseReason,
+      reasonCode: pauseReason,
+    }),
+    explanation: reason,
+  }
+}
+
+function createDurableIntentFailure({ intent, order, reason, reasonCode }) {
+  const { market: { symbol } } = order
+  const underlyingError = intent.errors?.[0]
+  const explanation = underlyingError?.explanation ??
+    `REASON: The durable cancellation intent for ${symbol} was not acknowledged; broker cancellation was not attempted.`
+  const error = underlyingError instanceof ConservativeDurableIntentPublicationError
+    ? underlyingError
+    : createConservativeDurableIntentPublicationError({
+      code: underlyingError
+        ? CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_FLUSH_FAILED
+        : CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_ACKNOWLEDGEMENT_MISSING,
+      message: explanation,
+      explanation,
+      reasonCode,
+      context: {
+        eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+        symbol,
+        side: order.side,
+        clientOrderId: order.clientOrderId,
+        ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
+        strategyId: StrategyId.COIN_GRABBER,
+        intentReason: reason,
+      },
+      ...(underlyingError === undefined ? {} : { cause: underlyingError }),
+    })
+  return { error,
+explanation }
+}
+
+export async function prepareOwnedBuyCancellation({ context, order, reason, reasonPrefix, pauseOnFailure }) {
+  const { market: { symbol } } = order
+  const eligibility = await context.ensureCancellationEligible({
+    symbol,
+    order,
+    reason: `${reasonPrefix}_BUY_CANCELLATION_INELIGIBLE`,
+    pauseOnFailure,
+  })
+  if (!eligibility.ok) {
+    const reasonCode = `${reasonPrefix}_BUY_CANCELLATION_INELIGIBLE`
+    const explanation = eligibility.errors?.[0]?.explanation ??
+      `REASON: BUY cancellation for ${symbol} was blocked because cancellation eligibility was not proven.`
+    return {
+      ...eligibility,
+      pauseReason: reasonCode,
+      reasonCode,
+      explanation,
+    }
+  }
+  const reasonCode = `${reasonPrefix}_BUY_CANCEL_INTENT_NOT_DURABLE`
+  const intent = await context.publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode,
+    dataResult: mapOrderCancellationRequestedData({
+      order,
+      reason,
+    }),
+  })
+  if (intent.ok) {
+    return undefined
+  }
+  const { error, explanation } = createDurableIntentFailure({
+    intent,
+    order,
+    reason,
+    reasonCode,
+  })
+  if (pauseOnFailure) {
+    await context.pause({
+      symbol,
+      reason: reasonCode,
+      reasonCode,
+      explanation,
+      error,
+    })
+  }
+  return createBuyCancellationFailure({
+    error,
+    errors: [error],
+    pauseReason: reasonCode,
+    explanation,
+  })
+}
+
+export async function invokeOwnedBuyCancellation({ context, order, reason, reasonPrefix, pauseOnFailure }) {
+  try {
+    return await context.cancelOrderWithOperationalState({
+      order,
+      reason,
+    })
+  } catch (error) {
+    return context.markCancellationUnknown({
+      symbol: order.market.symbol,
+      order,
+      reason: `${reasonPrefix  }_BUY_CANCELLATION_UNCONFIRMED`,
+      error,
+      pauseOnFailure,
+    })
+  }
+}
+
+function isNotSentCancellationResult(result) {
+  return result?.cancellationOutcome === "NOT_SENT" ||
+    result?.outcome === "NOT_SENT" ||
+    result?.data?.outcome === "NOT_SENT"
+}
+
+function matchesOwnedBuyCancellationIdentity({ cancellation, order }) {
+  return cancellation.clientOrderId === order.clientOrderId &&
+    cancellation.brokerOrderId === order.brokerOrderId &&
+    cancellation.market.id === order.market.id &&
+    cancellation.side === "BUY"
+}
+
+function isTerminalOwnedBuyCancellation(cancellation) {
+  return ["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(cancellation.status)
+}
+
+function resolveCancellationFailureDetails({
+  error,
+  result,
+  reasonPrefix,
+  reasonSuffix,
+  order,
+}) {
+  const reasonCode = error?.reasonCode ?? result?.reasonCode ??
+    `${reasonPrefix}_BUY_CANCELLATION_${reasonSuffix}`
+  const explanation = error?.explanation ?? result?.explanation ??
+    `REASON: BUY cancellation for ${order.market.symbol} was blocked because ${reasonCode}.`
+  return { reasonCode,
+explanation }
+}
+
+async function markOwnedBuyCancellationFailure({
+  context,
+  order,
+  reasonPrefix,
+  reasonSuffix,
+  error,
+  pauseOnFailure,
+  unknown = false,
+  result,
+}) {
+  const { reasonCode, explanation } = resolveCancellationFailureDetails({
+    error,
+    result,
+    reasonPrefix,
+    reasonSuffix,
+    order,
+  })
+  const handler = unknown ? context.markCancellationUnknown : context.markCancellationFailure
+  const failure = await handler({
+    symbol: order.market.symbol,
+    order,
+    reason: reasonCode,
+    reasonCode,
+    explanation,
+    error,
+    cancellationResultOk: result?.ok,
+    cancellationOutcome: result?.cancellationOutcome ?? result?.outcome ?? result?.data?.outcome,
+    pauseOnFailure,
+  })
+  return {
+    ...failure,
+    pauseReason: reasonCode,
+    reasonCode,
+    explanation,
+  }
+}
+
+export async function validateOwnedBuyCancellationResponse({ context, order, result, reasonPrefix, pauseOnFailure }) {
+  if (!result?.ok || !(result.data instanceof CanonicalOrder)) {
+    const error = result?.errors?.[0] ?? new Error(`Broker did not confirm a canonical BUY cancellation during ${reasonPrefix}`)
+    const reasonSuffix = isNotSentCancellationResult(result) ? "NOT_SENT" : "UNCONFIRMED"
+    return markOwnedBuyCancellationFailure({
+      context,
+      order,
+      reasonPrefix,
+      reasonSuffix,
+      error,
+      pauseOnFailure,
+      result,
+    })
+  }
+  const cancellation = result.data
+  if (!matchesOwnedBuyCancellationIdentity({
+    cancellation,
+    order,
+  })) {
+    return markOwnedBuyCancellationFailure({
+      context,
+      order,
+      reasonPrefix,
+      reasonSuffix: "IDENTITY_MISMATCH",
+      error: new Error(`BUY cancellation response does not match the owned order during ${reasonPrefix}`),
+      pauseOnFailure,
+      unknown: true,
+    })
+  }
+  if (!isTerminalOwnedBuyCancellation(cancellation)) {
+    return markOwnedBuyCancellationFailure({
+      context,
+      order,
+      reasonPrefix,
+      reasonSuffix: "UNCONFIRMED",
+      error: new Error(`BUY cancellation did not return a terminal order state during ${reasonPrefix}`),
+      pauseOnFailure,
+      unknown: true,
+    })
+  }
+  return {
+    ok: true,
+    data: cancellation,
+  }
+}
+export async function applyOwnedBuyCancellationToRegistry({ context, order, cancellation, reasonPrefix, pauseOnFailure }) {
+  let update
+  try {
+    const currentOrder = context.state.registry.getOrder({
+      clientOrderId: order.clientOrderId,
+    })
+    if (currentOrder?.status === "FILLED" && cancellation.status === "CANCELED") {
+      return {
+        ok: true,
+        data: {
+          reconciledOrder: currentOrder,
+        },
+      }
+    }
+    update = context.state.registry.applyUpdate({
+      order: cancellation,
+    })
+  } catch (error) {
+    return context.markCancellationUnknown({
+      symbol: order.market.symbol,
+      order,
+      reason: `${reasonPrefix  }_BUY_CANCELLATION_RECONCILIATION_FAILED`,
+      error,
+      pauseOnFailure,
+    })
+  }
+  if (update.unknown) {
+    const error = new Error("BUY cancellation response is not registered as a Harvester-owned order")
+    return context.markCancellationUnknown({
+      symbol: order.market.symbol,
+      order,
+      reason: `${reasonPrefix  }_BUY_CANCELLATION_NOT_REGISTERED`,
+      error,
+      pauseOnFailure,
+    })
+  }
+  context.state.registry = update.registry
+  const reconciledOrder = context.state.registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  })
+  if (update.stale && !["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder.status)) {
+    const error = new Error("BUY cancellation response is stale and the owned order remains open")
+    return context.markCancellationUnknown({
+      symbol: order.market.symbol,
+      order: reconciledOrder,
+      reason: `${reasonPrefix  }_BUY_CANCELLATION_UNCONFIRMED`,
+      error,
+    })
+  }
+  return {
+    ok: true,
+    data: {
+      reconciledOrder,
+    },
+  }
+}
+
+async function readOwnedBuyExecutionHistory({ context, order }) {
+  try {
+    return await context.broker.getFills({
+      symbol: order.market.symbol,
+      orderId: order.brokerOrderId,
+    })
+  } catch (error) {
+    return toResult({
+      error,
+    })
+  }
+}
+
+function validateOwnedBuyExecutionHistory({ order, fillsResult, reasonPrefix }) {
+  if (!fillsResult?.ok || !Array.isArray(fillsResult.data)) {
+    return {
+      ok: false,
+      error: fillsResult?.errors?.[0] ?? new Error(`Unable to reconcile BUY execution history during ${  reasonPrefix}`),
+    }
+  }
+  const fillsById = new Map()
+  for (const fill of fillsResult.data) {
+    if (!matchesOwnedBuyExecutionIdentity({
+      fill,
+      order,
+    })) {
+      return {
+        ok: false,
+        error: new Error(`BUY execution history contains a fill for a different order during ${  reasonPrefix}`),
+        reason: `${reasonPrefix  }_BUY_FILL_IDENTITY_MISMATCH`,
+      }
+    }
+    const previous = fillsById.get(fill.id)
+    if (previous && JSON.stringify(previous.value) !== JSON.stringify(fill.value)) {
+      return {
+        ok: false,
+        error: new Error(`BUY execution history contains conflicting duplicate fill facts during ${  reasonPrefix}`),
+        reason: `${reasonPrefix  }_BUY_FILL_IDENTITY_MISMATCH`,
+      }
+    }
+    if (!previous) {
+      fillsById.set(fill.id, fill)
+    }
+  }
+  const fills = [...fillsById.values()].sort((...entries) => {
+    const [left, right] = entries
+    if (left.executedAt !== undefined && right.executedAt !== undefined &&
+        left.executedAt !== right.executedAt) {
+      return left.executedAt - right.executedAt
+    }
+    return left.tradeId.localeCompare(right.tradeId)
+  })
+  return {
+    ok: true,
+    fills,
+  }
+}
+
+
+function getOwnedBuyReconciledQuantity({ fills }) {
+  return fills.reduce((...entries) => {
+    const [total, fill] = entries
+    return addDecimal({ left: total, 
+      right: fill.quantity.amount })
+  }, "0")
+}
+
+async function applyOwnedBuyExecutionFills({ context, order, fills, reasonPrefix }) {
+  let reconciled = 0
+  for (const fill of fills) {
+    const currentOrder = context.state.registry.getOrder({
+      clientOrderId: order.clientOrderId,
+    }) ?? order
+    const processed = await context.processExecutionFillTransition({
+      order: currentOrder,
+      fill,
+    })
+    if (!processed.ok) {
+      const errors = processed.errors ?? [new Error(`BUY fill accounting failed during ${  reasonPrefix}`)]
+      return {
+        ok: false,
+        errors,
+      }
+    }
+    reconciled += 1
+  }
+  return {
+    ok: true,
+    data: {
+      reconciled,
+    },
+  }
+}
+
+export async function reconcileOwnedBuyCancellationFills({
+  context,
+  order,
+  cancellation,
+  reasonPrefix,
+  pauseOnFailure,
+}) {
+  const fillsResult = await readOwnedBuyExecutionHistory({
+    context,
+    order,
+    reasonPrefix,
+  })
+  const validation = validateOwnedBuyExecutionHistory({
+    order,
+    fillsResult,
+    reasonPrefix,
+  })
+  if (!validation.ok) {
+    if (pauseOnFailure) {
+      await context.pause({
+        symbol: order.market.symbol,
+        reason: validation.reason ?? `${reasonPrefix}_BUY_FILL_RECONCILIATION_FAILED`,
+        error: validation.error,
+      })
+    }
+    return createBuyCancellationFailure({
+      error: validation.error,
+      pauseReason: validation.reason ?? `${reasonPrefix}_BUY_FILL_RECONCILIATION_FAILED`,
+    })
+  }
+  const reconciledQuantity = getOwnedBuyReconciledQuantity({
+    fills: validation.fills,
+  })
+  if (compareDecimal({
+    left: reconciledQuantity,
+    right: cancellation.executedQuantity.amount,
+  }) !== 0) {
+    const error = new Error(`BUY execution history does not match the terminal order executed quantity during ${reasonPrefix}`)
+    if (pauseOnFailure) {
+      await context.pause({
+        symbol: order.market.symbol,
+        reason: `${reasonPrefix}_BUY_EXECUTED_QUANTITY_MISMATCH`,
+        error,
+      })
+    }
+    return createBuyCancellationFailure({
+      error,
+      pauseReason: `${reasonPrefix}_BUY_EXECUTED_QUANTITY_MISMATCH`,
+    })
+  }
+  return applyOwnedBuyExecutionFills({
+    context,
+    order,
+    fills: validation.fills,
+    reasonPrefix,
+  })
+}
+export function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, reasonPrefix }) {
+  if (reconciledOrder.status === "CANCELED") {
+    context.publishOrderCancelled({ order: reconciledOrder })
+    return toResult({
+      data: {
+        canceled: 1,
+        reconciled: fills.data?.reconciled ?? 0,
+      },
+    })
+  }
+  const error = new Error(`The BUY order reached ${reconciledOrder.status} before ${reasonPrefix} cancellation completed`)
+  context.publishOrderCancelFailed({
+    order: reconciledOrder,
+    outcome: `${reconciledOrder.status}_DURING_${reasonPrefix}`,
+    error,
+  })
+  return toResult({
+    data: {
+      canceled: 0,
+      reconciled: fills.data?.reconciled ?? 0,
+    },
+  })
+}
