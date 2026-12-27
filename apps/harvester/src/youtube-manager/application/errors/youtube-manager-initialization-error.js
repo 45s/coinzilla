@@ -35,21 +35,21 @@ const INITIALIZATION_FAILURES = Object.freeze({
   },
 })
 
-function resolveUnderlyingError(error, depth = 0) {
+function resolveUnderlyingError({ error, depth = 0 } = {}) {
   if (!(error instanceof Error) || depth >= 4) {
     return error
   }
   if (error instanceof AggregateError && error.errors.length > 0) {
-    return resolveUnderlyingError(error.errors[0], depth + 1)
+    return resolveUnderlyingError({ error: error.errors[0], depth: depth + 1 })
   }
   if (error.cause instanceof Error) {
-    return resolveUnderlyingError(error.cause, depth + 1)
+    return resolveUnderlyingError({ error: error.cause, depth: depth + 1 })
   }
   return error
 }
 
 function resolveCauseReason(error) {
-  const underlyingError = resolveUnderlyingError(error)
+  const underlyingError = resolveUnderlyingError({ error })
   const message = underlyingError instanceof Error
     ? underlyingError.message
     : String(underlyingError ?? "")
@@ -100,7 +100,7 @@ export class YoutubeManagerInitializationError extends SystemCustomError {
 }
 
 
-export function toYoutubeManagerSafeErrorSummary(error, depth = 0) {
+export function toYoutubeManagerSafeErrorSummary({ error, depth = 0 } = {}) {
   if (depth >= 4) {
     return Object.freeze({
       name: "Error",
@@ -115,17 +115,18 @@ export function toYoutubeManagerSafeErrorSummary(error, depth = 0) {
     summary.code = error.code
   }
   if (error?.cause !== undefined) {
-    summary.cause = toYoutubeManagerSafeErrorSummary(error.cause, depth + 1)
+    summary.cause = toYoutubeManagerSafeErrorSummary({ error: error.cause, depth: depth + 1 })
   }
   if (error instanceof AggregateError && error.errors.length > 0) {
     summary.errors = error.errors.slice(0, 3).map((nestedError) => (
-      toYoutubeManagerSafeErrorSummary(nestedError, depth + 1)
+      toYoutubeManagerSafeErrorSummary({ error: nestedError, depth: depth + 1 })
     ))
   }
   return Object.freeze(summary)
 }
 
-export function toYoutubeManagerSafeDiagnostic(error, {
+export function toYoutubeManagerSafeDiagnostic({
+  error,
   fallbackCode = "YOUTUBE_MANAGER_INITIALIZATION_FAILED",
   fallbackMessage = "YouTube Manager could not be initialized.",
 } = {}) {
