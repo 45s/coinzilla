@@ -8,7 +8,6 @@ import { createLedgerSynchronization } from "../../ledger/use-cases/synchronize-
 import { createLedgerQueries } from "../../ledger/use-cases/ledger-queries.js"
 import { createLedgerStoreCoordinator } from "../../ledger/infrastructure/ledger-store-coordinator.js"
 import { subscribeLiveLedgerExecutions } from "../../ledger/infrastructure/subscribe-live-ledger-executions.js"
-import { initializeOptionalYoutubeManager } from "../../youtube-manager/bootstrap/initialize-optional-youtube-manager.js"
 import { createTradingHistoryScenarioRunnerHost } from "./create-trading-history-scenario-runner-host.js"
 
 const DEFAULT_API_HOST = "127.0.0.1"
@@ -350,8 +349,6 @@ async function openApiServer({
   runnerHost,
   ledger,
   tradingConsole,
-  youtubeManagerRequestHandler,
-  youtubeManagerAvailability,
 }) {
   return startServer({
     queries,
@@ -368,8 +365,6 @@ async function openApiServer({
     scenarioRunner: runnerHost.runner,
     scenarioRunnerCatalog: runnerHost.catalog,
     ledger,
-    ...(typeof youtubeManagerRequestHandler === "function" ? { youtubeManagerRequestHandler } : {}),
-    youtubeManagerAvailability,
   })
 }
 
@@ -403,10 +398,6 @@ async function closeApiResources({ resources, message } = {}) {
     errors,
   })
   await closeApiResource({
-    resource: resources.youtubeManager,
-    errors,
-  })
-  await closeApiResource({
     resource: resources.ledger,
     errors,
   })
@@ -425,7 +416,6 @@ function createStartedApiService({
   ledger,
   ledgerPersistence,
   tradingConsole,
-  youtubeManager,
 } = {}) {
   return Object.freeze({
     address: server.address,
@@ -434,8 +424,7 @@ function createStartedApiService({
         tradingConsole,
         runner: runnerHost?.runner,
         server,
-        youtubeManager,
-        ledger,
+              ledger,
         ledgerPersistence,
       },
       message: "Harvester API shutdown failed",
@@ -507,13 +496,12 @@ async function createStartedBitunixConsole({ env, logger }) {
 }
 
 
-async function cleanupFailedApiStartup({ tradingConsole, runnerHost, ledger, youtubeManager }) {
+async function cleanupFailedApiStartup({ tradingConsole, runnerHost, ledger }) {
   await closeApiResources({
     resources: {
       tradingConsole,
       runner: runnerHost?.runner,
-      youtubeManager,
-      ledger,
+          ledger,
     },
     message: "Harvester API startup cleanup failed",
   })
@@ -522,22 +510,12 @@ async function cleanupFailedApiStartup({ tradingConsole, runnerHost, ledger, you
 async function openConfiguredTradingHistoryApi(options = {}) {
   const context = createTradingHistoryApiContext(options)
   let tradingConsole
-  let youtubeManager
-  let youtubeManagerAvailability
   try {
-    const youtubeManagerInitialization = await initializeOptionalYoutubeManager({
-      env: options.env,
-      logger: options.logger,
-    })
-    youtubeManager = youtubeManagerInitialization.feature
-    youtubeManagerAvailability = youtubeManagerInitialization.availability
     tradingConsole = await createStartedBitunixConsole(options)
     const server = await openApiServer({
       ...options,
       ...context,
       tradingConsole,
-      youtubeManagerRequestHandler: youtubeManager?.requestHandler,
-      youtubeManagerAvailability,
     })
     startStartupLedgerSynchronization({
       startSynchronization: context.startStartupSynchronization,
@@ -548,17 +526,14 @@ async function openConfiguredTradingHistoryApi(options = {}) {
       ledger: context.ledger,
       runnerHost: context.runnerHost,
       tradingConsole,
-      youtubeManager,
-      youtubeManagerAvailability,
-    }
+          }
   } catch (error) {
     try {
       await cleanupFailedApiStartup({
         tradingConsole,
         runnerHost: context.runnerHost,
         ledger: context.ledger,
-        youtubeManager,
-      })
+            })
     } catch (cleanupError) {
       throw new AggregateError(
         [error, cleanupError],
@@ -601,8 +576,7 @@ export async function startTradingHistoryApi({
     ledger,
     runnerHost,
     tradingConsole,
-    youtubeManager,
-  } = await openConfiguredTradingHistoryApi({
+    } = await openConfiguredTradingHistoryApi({
     configuration,
     startServer,
     database,
@@ -625,6 +599,5 @@ export async function startTradingHistoryApi({
     ledger,
     ledgerPersistence,
     tradingConsole,
-    youtubeManager,
-  })
+    })
 }
