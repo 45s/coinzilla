@@ -5,7 +5,7 @@ import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
 import { createOwnedOrderManagementHandlers } from "../strategies/coin-grabber/conservative/index.js"
-import { createHarvesterOrderEventContext } from "../shared/bootstrap/create-harvester-order-event-context.js"
+import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
 
 const test = (...[name, ...args]) => nodeTest(`[create-harvester-order-event-context.test.js] ${name}`, ...args)
 const baseAsset = new Asset({
