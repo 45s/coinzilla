@@ -22,8 +22,15 @@ async function issuePairingSession({ request, pairSession, body }) {
     return issuedSession === null ? { status: "invalid" } : { status: "issued",
 issuedSession }
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "pair-session" })
-    return { status: "unavailable", reason: resolveYoutubeManagerSafeFailureReason(error) }
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "pair-session",
+    })
+    return {
+      status: "unavailable",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
+    }
   }
 }
 
@@ -167,7 +174,11 @@ allowedOrigins }),
   try {
     await revokeSession(request)
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "revoke-session" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "revoke-session",
+    })
     sendError({
       request,
       response,
@@ -261,7 +272,11 @@ allowedOrigins }),
       body: result,
     })
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "oauth-start" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "oauth-start",
+    })
     sendError({
       request,
       response,
@@ -305,7 +320,11 @@ location: `${allowedOrigins[0]}/?youtubeManager=unavailable` })
     sendRedirect({ response,
 location: `${dashboardOrigin}/?youtubeManager=connected` })
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "oauth-callback" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "oauth-callback",
+    })
     sendRedirect({ response,
 location: `${allowedOrigins[0]}/?youtubeManager=authorization_failed` })
   }
