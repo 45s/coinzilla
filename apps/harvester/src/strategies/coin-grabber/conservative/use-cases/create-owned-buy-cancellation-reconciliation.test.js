@@ -141,9 +141,14 @@ errors: [input.error] }
 
 
 
-const baseAsset = new Asset({ id: "ada", code: "ADA" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
-const market = new Market({ venue: "binance", symbol: "ADAUSDT", baseAsset, quoteAsset })
+const baseAsset = new Asset({ id: "ada",
+code: "ADA" })
+const quoteAsset = new Asset({ id: "usdt",
+code: "USDT" })
+const market = new Market({ venue: "binance",
+symbol: "ADAUSDT",
+baseAsset,
+quoteAsset })
 
 function createCanonicalBuyOrder({ status = "OPEN", clientOrderId = "buy-1", brokerOrderId = "broker-1", executed = "0" } = {}) {
   return new CanonicalOrder({
@@ -152,9 +157,12 @@ function createCanonicalBuyOrder({ status = "OPEN", clientOrderId = "buy-1", bro
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "1", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "1", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: executed, asset: baseAsset }),
+    limitPrice: new Money({ amount: "1",
+asset: quoteAsset }),
+    originalQuantity: new Quantity({ amount: "1",
+asset: baseAsset }),
+    executedQuantity: new Quantity({ amount: executed,
+asset: baseAsset }),
     status,
     createdAt: 1,
   })
@@ -167,9 +175,12 @@ function createCanonicalBuyFill({ tradeId = "trade-1", clientOrderId = "buy-1", 
     brokerOrderId,
     market,
     side: "BUY",
-    price: new Money({ amount: "1", asset: quoteAsset }),
-    quantity: new Quantity({ amount: quantity, asset: baseAsset }),
-    quoteQuantity: new Money({ amount: quantity, asset: quoteAsset }),
+    price: new Money({ amount: "1",
+asset: quoteAsset }),
+    quantity: new Quantity({ amount: quantity,
+asset: baseAsset }),
+    quoteQuantity: new Money({ amount: quantity,
+asset: quoteAsset }),
     executedAt,
     commissions: [],
     commissionStatus: "COMPLETE",
@@ -178,8 +189,10 @@ function createCanonicalBuyFill({ tradeId = "trade-1", clientOrderId = "buy-1", 
 
 test("filters unknown and active owned BUY orders by optional market and strategy identity", () => {
   const ownedOpen = createCanonicalBuyOrder({ status: "OPEN" })
-  const ownedUnknown = createCanonicalBuyOrder({ status: "UNKNOWN", clientOrderId: "buy-unknown" })
-  const otherStrategy = createCanonicalBuyOrder({ status: "UNKNOWN", clientOrderId: "other" })
+  const ownedUnknown = createCanonicalBuyOrder({ status: "UNKNOWN",
+clientOrderId: "buy-unknown" })
+  const otherStrategy = createCanonicalBuyOrder({ status: "UNKNOWN",
+clientOrderId: "other" })
   const state = {
     registry: {
       orders: [ownedOpen, ownedUnknown, otherStrategy],
@@ -207,7 +220,8 @@ test("blocks cancellation when eligibility or durable intent preparation fails",
   const eligibilityError = new Error("market is unsafe")
   const blocked = await prepareOwnedBuyCancellation({
     context: {
-      ensureCancellationEligible: async () => ({ ok: false, errors: [eligibilityError] }),
+      ensureCancellationEligible: async () => ({ ok: false,
+errors: [eligibilityError] }),
       publishDurableIntent: async () => { throw new Error("must not publish") },
       pause: async () => undefined,
     },
@@ -225,7 +239,8 @@ test("blocks cancellation when eligibility or durable intent preparation fails",
   const intentFailure = await prepareOwnedBuyCancellation({
     context: {
       ensureCancellationEligible: async () => ({ ok: true }),
-      publishDurableIntent: async () => ({ ok: false, errors: [intentError] }),
+      publishDurableIntent: async () => ({ ok: false,
+errors: [intentError] }),
       pause: async (input) => { pauseInput = input },
     },
     order,
@@ -249,7 +264,8 @@ test("marks a thrown broker cancellation as unknown and validates terminal respo
       cancelOrderWithOperationalState: async () => { throw cause },
       markCancellationUnknown: async (input) => {
         unknownInput = input
-        return { ok: false, errors: [input.error] }
+        return { ok: false,
+errors: [input.error] }
       },
     },
     order,
@@ -266,12 +282,16 @@ test("marks a thrown broker cancellation as unknown and validates terminal respo
     context: {
       markCancellationUnknown: async (input) => {
         mismatchInput = input
-        return { ok: false, errors: [input.error] }
+        return { ok: false,
+errors: [input.error] }
       },
-      markCancellationFailure: async (input) => ({ ok: false, errors: [input.error] }),
+      markCancellationFailure: async (input) => ({ ok: false,
+errors: [input.error] }),
     },
     order,
-    result: { ok: true, data: createCanonicalBuyOrder({ status: "CANCELED", clientOrderId: "different" }) },
+    result: { ok: true,
+data: createCanonicalBuyOrder({ status: "CANCELED",
+clientOrderId: "different" }) },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: true,
   })
@@ -281,11 +301,14 @@ test("marks a thrown broker cancellation as unknown and validates terminal respo
 
   const openResponse = await validateOwnedBuyCancellationResponse({
     context: {
-      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
-      markCancellationFailure: async (input) => ({ ok: false, errors: [input.error] }),
+      markCancellationUnknown: async (input) => ({ ok: false,
+errors: [input.error] }),
+      markCancellationFailure: async (input) => ({ ok: false,
+errors: [input.error] }),
     },
     order,
-    result: { ok: true, data: createCanonicalBuyOrder({ status: "OPEN" }) },
+    result: { ok: true,
+data: createCanonicalBuyOrder({ status: "OPEN" }) },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
@@ -296,7 +319,8 @@ test("marks a thrown broker cancellation as unknown and validates terminal respo
   const accepted = await validateOwnedBuyCancellationResponse({
     context: {},
     order,
-    result: { ok: true, data: canceled },
+    result: { ok: true,
+data: canceled },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
@@ -307,7 +331,8 @@ test("marks a thrown broker cancellation as unknown and validates terminal respo
 test("applies cancellation registry updates and fails closed on unknown, stale, or thrown transitions", async () => {
   const order = createCanonicalBuyOrder()
   const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
-  const filled = createCanonicalBuyOrder({ status: "FILLED", executed: "1" })
+  const filled = createCanonicalBuyOrder({ status: "FILLED",
+executed: "1" })
   const alreadyFilled = await applyOwnedBuyCancellationToRegistry({
     context: { state: { registry: { getOrder: () => filled } } },
     order,
@@ -328,7 +353,8 @@ test("applies cancellation registry updates and fails closed on unknown, stale, 
       },
       markCancellationUnknown: async (input) => {
         unknownReason = input.reason
-        return { ok: false, errors: [input.error] }
+        return { ok: false,
+errors: [input.error] }
       },
     },
     order,
@@ -347,7 +373,8 @@ test("applies cancellation registry updates and fails closed on unknown, stale, 
           applyUpdate: () => { throw new Error("registry transition failed") },
         },
       },
-      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
+      markCancellationUnknown: async (input) => ({ ok: false,
+errors: [input.error] }),
     },
     order,
     cancellation: canceled,
@@ -361,10 +388,12 @@ test("applies cancellation registry updates and fails closed on unknown, stale, 
       state: {
         registry: {
           getOrder: () => order,
-          applyUpdate: () => ({ stale: true, registry: { getOrder: () => order } }),
+          applyUpdate: () => ({ stale: true,
+registry: { getOrder: () => order } }),
         },
       },
-      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
+      markCancellationUnknown: async (input) => ({ ok: false,
+errors: [input.error] }),
     },
     order,
     cancellation: createCanonicalBuyOrder({ status: "OPEN" }),
@@ -376,7 +405,8 @@ test("applies cancellation registry updates and fails closed on unknown, stale, 
 
 test("reconciles cancellation fills and reports retrieval, identity, quantity, and accounting failures", async () => {
   const order = createCanonicalBuyOrder({ executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
+executed: "0.1" })
   const retrievalError = new Error("fill history unavailable")
   let pauseCalls = 0
   const failedRead = await reconcileOwnedBuyCancellationFills({
@@ -395,7 +425,8 @@ test("reconciles cancellation fills and reports retrieval, identity, quantity, a
 
   const identityMismatch = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
       pause: async () => { pauseCalls += 1 },
     },
     order,
@@ -408,7 +439,8 @@ test("reconciles cancellation fills and reports retrieval, identity, quantity, a
 
   const quantityMismatch = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [] }) },
       pause: async () => undefined,
     },
     order,
@@ -422,9 +454,11 @@ test("reconciles cancellation fills and reports retrieval, identity, quantity, a
   const processingFailure = new Error("fill accounting failed")
   const processed = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill()] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [createCanonicalBuyFill()] }) },
       state: { registry: { getOrder: () => order } },
-      processExecutionFillTransition: async () => ({ ok: false, errors: [processingFailure] }),
+      processExecutionFillTransition: async () => ({ ok: false,
+errors: [processingFailure] }),
       pause: async () => undefined,
     },
     order,
@@ -437,7 +471,8 @@ test("reconciles cancellation fills and reports retrieval, identity, quantity, a
 
   const reconciled = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill()] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [createCanonicalBuyFill()] }) },
       state: { registry: { getOrder: () => order } },
       processExecutionFillTransition: async () => ({ ok: true }),
     },

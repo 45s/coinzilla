@@ -824,7 +824,8 @@ nodeTest("fails closed when a definite broker rejection cannot release its pendi
     },
     eventPublisher: {
       publish: () => ({ ok: true }),
-      flushWrites: async () => ({ ok: true, durable: true }),
+      flushWrites: async () => ({ ok: true,
+durable: true }),
     },
     pause: async () => ({ ok: true }),
   })
