@@ -124,6 +124,33 @@ test("shared modules never import strategy implementations", async () => {
     "Strategy implementations may be composed only at the root bootstrap boundary, never from shared modules.",
   )
 })
+function findSharedBootstrapImportViolations({ module }) {
+  const violations = []
+  for (const { specifier, kind } of extractModuleImports(module)) {
+    if (specifier.includes("/bootstrap/")) {
+      violations.push({ file: module.file, specifier, kind })
+    }
+  }
+  return violations
+}
+
+test("shared modules never depend on bootstrap composition", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = []
+  for (const module of modules) {
+    if (!module.file.startsWith("apps/harvester/src/shared/")) {
+      continue
+    }
+    violations.push(...findSharedBootstrapImportViolations({ module }))
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    "Shared contracts and primitives must remain inward-facing and independent of bootstrap composition.",
+  )
+})
+
 function findRootBootstrapStrategyImportViolations({ module }) {
   const violations = []
   for (const { specifier, kind } of extractModuleImports(module)) {
