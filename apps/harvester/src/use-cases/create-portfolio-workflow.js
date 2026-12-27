@@ -57,7 +57,6 @@ async function captureThirdAssetCommissionBaselines({ onCommissionAsset, logger,
 function validateSharedPortfolioWorkflowState({
   sharedState,
   initialPortfolio,
-  initialRecoveryLedgers,
 } = {}) {
   if (sharedState === undefined) {
     return
@@ -68,39 +67,27 @@ function validateSharedPortfolioWorkflowState({
   if (!(sharedState.portfolio instanceof Portfolio)) {
     throw new TypeError("sharedState.portfolio must be a Portfolio")
   }
-  if (!(sharedState.recoveryLedgers instanceof Map)) {
-    throw new TypeError("sharedState.recoveryLedgers must be a Map")
-  }
   if (typeof sharedState.updateQueue?.then !== "function") {
     throw new TypeError("sharedState.updateQueue must be a Promise-like queue")
   }
   if (initialPortfolio !== undefined && initialPortfolio !== sharedState.portfolio) {
     throw new TypeError("initialPortfolio must match sharedState.portfolio")
   }
-  if (initialRecoveryLedgers !== undefined && initialRecoveryLedgers !== sharedState.recoveryLedgers) {
-    throw new TypeError("initialRecoveryLedgers must match sharedState.recoveryLedgers")
-  }
 }
 
 function createPortfolioWorkflowState({
   sharedState,
   initialPortfolio,
-  initialRecoveryLedgers,
 } = {}) {
   validateSharedPortfolioWorkflowState({
     sharedState,
     initialPortfolio,
-    initialRecoveryLedgers,
   })
   if (initialPortfolio !== undefined && !(initialPortfolio instanceof Portfolio)) {
     throw new TypeError("initialPortfolio must be a Portfolio")
   }
-  if (initialRecoveryLedgers !== undefined && !(initialRecoveryLedgers instanceof Map)) {
-    throw new TypeError("initialRecoveryLedgers must be a Map")
-  }
   return sharedState ?? {
     portfolio: initialPortfolio ?? new Portfolio(),
-    recoveryLedgers: new Map(initialRecoveryLedgers ?? []),
     updateQueue: Promise.resolve(),
   }
 }
