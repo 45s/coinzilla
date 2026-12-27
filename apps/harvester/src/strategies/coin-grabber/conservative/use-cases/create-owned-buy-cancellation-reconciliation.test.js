@@ -340,33 +340,29 @@ test("accepts a terminal canonical cancellation response with exact owned identi
   assert.equal(accepted.data, canceled)
 })
 
-test("applies cancellation registry updates and fails closed on unknown, stale, or thrown transitions", async () => {
+test("preserves a broker-confirmed FILLED state during cancellation reconciliation", async () => {
   const order = createCanonicalBuyOrder()
-  const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
-  const filled = createCanonicalBuyOrder({ status: "FILLED",
-executed: "1" })
-  const alreadyFilled = await applyOwnedBuyCancellationToRegistry({
+  const filled = createCanonicalBuyOrder({ status: "FILLED", executed: "1" })
+  const result = await applyOwnedBuyCancellationToRegistry({
     context: { state: { registry: { getOrder: () => filled } } },
     order,
-    cancellation: canceled,
+    cancellation: createCanonicalBuyOrder({ status: "CANCELED" }),
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
-  assert.equal(alreadyFilled.data.reconciledOrder, filled)
+  assert.equal(result.data.reconciledOrder, filled)
+})
 
-  let unknownReason
+test("fails closed when the broker cancellation is not registered or registry update throws", async () => {
+  const order = createCanonicalBuyOrder()
+  const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
+  const markUnknown = async (input) => ({ ok: false, errors: [input.error] })
   const unknown = await applyOwnedBuyCancellationToRegistry({
     context: {
-      state: {
-        registry: {
-          getOrder: () => order,
-          applyUpdate: () => ({ unknown: true }),
-        },
-      },
+      state: { registry: { getOrder: () => order, applyUpdate: () => ({ unknown: true }) } },
       markCancellationUnknown: async (input) => {
-        unknownReason = input.reason
-        return { ok: false,
-errors: [input.error] }
+        assert.equal(input.reason, "SHUTDOWN_BUY_CANCELLATION_NOT_REGISTERED")
+        return markUnknown(input)
       },
     },
     order,
@@ -375,18 +371,11 @@ errors: [input.error] }
     pauseOnFailure: false,
   })
   assert.equal(unknown.ok, false)
-  assert.equal(unknownReason, "SHUTDOWN_BUY_CANCELLATION_NOT_REGISTERED")
 
   const thrown = await applyOwnedBuyCancellationToRegistry({
     context: {
-      state: {
-        registry: {
-          getOrder: () => order,
-          applyUpdate: () => { throw new Error("registry transition failed") },
-        },
-      },
-      markCancellationUnknown: async (input) => ({ ok: false,
-errors: [input.error] }),
+      state: { registry: { getOrder: () => order, applyUpdate: () => { throw new Error("registry transition failed") } } },
+      markCancellationUnknown: markUnknown,
     },
     order,
     cancellation: canceled,
@@ -394,18 +383,19 @@ errors: [input.error] }),
     pauseOnFailure: false,
   })
   assert.equal(thrown.ok, false)
+})
 
+test("fails closed when a stale cancellation leaves the owned order active", async () => {
+  const order = createCanonicalBuyOrder()
   const stale = await applyOwnedBuyCancellationToRegistry({
     context: {
       state: {
         registry: {
           getOrder: () => order,
-          applyUpdate: () => ({ stale: true,
-registry: { getOrder: () => order } }),
+          applyUpdate: () => ({ stale: true, registry: { getOrder: () => order } }),
         },
       },
-      markCancellationUnknown: async (input) => ({ ok: false,
-errors: [input.error] }),
+      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
     },
     order,
     cancellation: createCanonicalBuyOrder({ status: "OPEN" }),
@@ -413,10 +403,12 @@ errors: [input.error] }),
     pauseOnFailure: false,
   })
   assert.equal(stale.ok, false)
+})
 
-  const updatedRegistry = {
-    getOrder: () => canceled,
-  }
+test("accepts an applied terminal cancellation registry update", async () => {
+  const order = createCanonicalBuyOrder()
+  const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
+  const updatedRegistry = { getOrder: () => canceled }
   const applied = await applyOwnedBuyCancellationToRegistry({
     context: {
       state: {
