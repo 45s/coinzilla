@@ -150,7 +150,8 @@ test("forwards the composed strategy ownership validator to durable submission o
 
 async function exerciseOperationalCallbacks(callbacks) {
   const order = { clientOrderId: "owned-buy-1" }
-  const ownership = { strategyId: "legacy-position-reducer", cycleId: "cycle-1" }
+  const ownership = { strategyId: "legacy-position-reducer",
+cycleId: "cycle-1" }
   const completion = { status: "COMPLETED" }
   await callbacks.onOperationalStateExecutionFill({ fill: { tradeId: "trade-1" } })
   await callbacks.onOperationalStateLegacyPositionReducerMixedSellReconciled({
@@ -175,9 +176,15 @@ async function exerciseOperationalCallbacks(callbacks) {
     completion,
     minProfit: "0.01",
   })
-  await callbacks.onOperationalStateSubmissionIntent({ order, purpose: "RECOVERY_BUY", ownership })
-  await callbacks.onOperationalStateSubmissionOutcome({ order, outcome: "UNKNOWN", purpose: "RECOVERY_BUY", ownership })
-  await callbacks.onOperationalStateCancellationIntent({ order, reason: "PROCESS_SHUTDOWN" })
+  await callbacks.onOperationalStateSubmissionIntent({ order,
+purpose: "RECOVERY_BUY",
+ownership })
+  await callbacks.onOperationalStateSubmissionOutcome({ order,
+outcome: "UNKNOWN",
+purpose: "RECOVERY_BUY",
+ownership })
+  await callbacks.onOperationalStateCancellationIntent({ order,
+reason: "PROCESS_SHUTDOWN" })
   await callbacks.onOperationalStateStrategyMarketPaused({
     symbol: "ADAUSDT",
     reason: "TEST_PAUSE",
@@ -187,11 +194,13 @@ async function exerciseOperationalCallbacks(callbacks) {
     scope: "MARKET",
     symbol: "ADAUSDT",
     reason: "TEST_BLOCKER",
-    evidence: { z: 2, a: 1 },
+    evidence: { z: 2,
+a: 1 },
   })
   await callbacks.onOperationalStateCancellationOutcome({
     order,
-    canceledOrder: { ...order, status: "CANCELED" },
+    canceledOrder: { ...order,
+status: "CANCELED" },
     reason: "PROCESS_SHUTDOWN",
     outcome: "CANCELED",
   })
@@ -202,7 +211,8 @@ test("composes every durable Operational State callback with the owning store an
   const calls = new Map()
   const record = (name) => async (input) => {
     calls.set(name, input)
-    return { ok: true, data: { durable: true } }
+    return { ok: true,
+data: { durable: true } }
   }
   const callbacks = createOperationalStateCallbacks({
     operationalStateStore: store,

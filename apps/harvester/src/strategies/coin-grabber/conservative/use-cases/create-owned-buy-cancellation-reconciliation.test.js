@@ -230,7 +230,8 @@ test("blocks cancellation when eligibility is not proven", async () => {
   const eligibilityError = new Error("market is unsafe")
   const result = await prepareOwnedBuyCancellation({
     context: {
-      ensureCancellationEligible: async () => ({ ok: false, errors: [eligibilityError] }),
+      ensureCancellationEligible: async () => ({ ok: false,
+errors: [eligibilityError] }),
       publishDurableIntent: async () => { throw new Error("must not publish") },
       pause: async () => undefined,
     },
@@ -251,7 +252,8 @@ test("pauses with a typed reason when the cancellation intent is not durable", a
   const result = await prepareOwnedBuyCancellation({
     context: {
       ensureCancellationEligible: async () => ({ ok: true }),
-      publishDurableIntent: async () => ({ ok: false, errors: [intentError] }),
+      publishDurableIntent: async () => ({ ok: false,
+errors: [intentError] }),
       pause: async (input) => { pauseInput = input },
     },
     order,
@@ -289,7 +291,8 @@ test("marks a thrown broker cancellation as unknown", async () => {
       cancelOrderWithOperationalState: async () => { throw cause },
       markCancellationUnknown: async (input) => {
         unknownInput = input
-        return { ok: false, errors: [input.error] }
+        return { ok: false,
+errors: [input.error] }
       },
     },
     order,
@@ -304,11 +307,15 @@ test("marks a thrown broker cancellation as unknown", async () => {
 
 test("rejects mismatched and non-terminal cancellation responses", async () => {
   const order = createCanonicalBuyOrder()
-  const markUnknown = async (input) => ({ ok: false, errors: [input.error] })
+  const markUnknown = async (input) => ({ ok: false,
+errors: [input.error] })
   const mismatch = await validateOwnedBuyCancellationResponse({
-    context: { markCancellationUnknown: markUnknown, markCancellationFailure: markUnknown },
+    context: { markCancellationUnknown: markUnknown,
+markCancellationFailure: markUnknown },
     order,
-    result: { ok: true, data: createCanonicalBuyOrder({ status: "CANCELED", clientOrderId: "different" }) },
+    result: { ok: true,
+data: createCanonicalBuyOrder({ status: "CANCELED",
+clientOrderId: "different" }) },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: true,
   })
@@ -316,9 +323,11 @@ test("rejects mismatched and non-terminal cancellation responses", async () => {
   assert.equal(mismatch.reasonCode, "SHUTDOWN_BUY_CANCELLATION_IDENTITY_MISMATCH")
 
   const openResponse = await validateOwnedBuyCancellationResponse({
-    context: { markCancellationUnknown: markUnknown, markCancellationFailure: markUnknown },
+    context: { markCancellationUnknown: markUnknown,
+markCancellationFailure: markUnknown },
     order,
-    result: { ok: true, data: createCanonicalBuyOrder({ status: "OPEN" }) },
+    result: { ok: true,
+data: createCanonicalBuyOrder({ status: "OPEN" }) },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
@@ -332,7 +341,8 @@ test("accepts a terminal canonical cancellation response with exact owned identi
   const accepted = await validateOwnedBuyCancellationResponse({
     context: {},
     order,
-    result: { ok: true, data: canceled },
+    result: { ok: true,
+data: canceled },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
@@ -342,7 +352,8 @@ test("accepts a terminal canonical cancellation response with exact owned identi
 
 test("preserves a broker-confirmed FILLED state during cancellation reconciliation", async () => {
   const order = createCanonicalBuyOrder()
-  const filled = createCanonicalBuyOrder({ status: "FILLED", executed: "1" })
+  const filled = createCanonicalBuyOrder({ status: "FILLED",
+executed: "1" })
   const result = await applyOwnedBuyCancellationToRegistry({
     context: { state: { registry: { getOrder: () => filled } } },
     order,
@@ -356,10 +367,12 @@ test("preserves a broker-confirmed FILLED state during cancellation reconciliati
 test("fails closed when the broker cancellation is not registered or registry update throws", async () => {
   const order = createCanonicalBuyOrder()
   const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
-  const markUnknown = async (input) => ({ ok: false, errors: [input.error] })
+  const markUnknown = async (input) => ({ ok: false,
+errors: [input.error] })
   const unknown = await applyOwnedBuyCancellationToRegistry({
     context: {
-      state: { registry: { getOrder: () => order, applyUpdate: () => ({ unknown: true }) } },
+      state: { registry: { getOrder: () => order,
+applyUpdate: () => ({ unknown: true }) } },
       markCancellationUnknown: async (input) => {
         assert.equal(input.reason, "SHUTDOWN_BUY_CANCELLATION_NOT_REGISTERED")
         return markUnknown(input)
@@ -374,7 +387,8 @@ test("fails closed when the broker cancellation is not registered or registry up
 
   const thrown = await applyOwnedBuyCancellationToRegistry({
     context: {
-      state: { registry: { getOrder: () => order, applyUpdate: () => { throw new Error("registry transition failed") } } },
+      state: { registry: { getOrder: () => order,
+applyUpdate: () => { throw new Error("registry transition failed") } } },
       markCancellationUnknown: markUnknown,
     },
     order,
@@ -392,10 +406,12 @@ test("fails closed when a stale cancellation leaves the owned order active", asy
       state: {
         registry: {
           getOrder: () => order,
-          applyUpdate: () => ({ stale: true, registry: { getOrder: () => order } }),
+          applyUpdate: () => ({ stale: true,
+registry: { getOrder: () => order } }),
         },
       },
-      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
+      markCancellationUnknown: async (input) => ({ ok: false,
+errors: [input.error] }),
     },
     order,
     cancellation: createCanonicalBuyOrder({ status: "OPEN" }),
@@ -429,7 +445,8 @@ test("accepts an applied terminal cancellation registry update", async () => {
 
 test("fails closed when BUY fill history cannot be read or belongs to another order", async () => {
   const order = createCanonicalBuyOrder({ executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
+executed: "0.1" })
   const retrievalError = new Error("fill history unavailable")
   let pauseCalls = 0
   const failedRead = await reconcileOwnedBuyCancellationFills({
@@ -448,7 +465,8 @@ test("fails closed when BUY fill history cannot be read or belongs to another or
 
   const identityMismatch = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
       pause: async () => undefined,
     },
     order,
@@ -462,10 +480,12 @@ test("fails closed when BUY fill history cannot be read or belongs to another or
 
 test("rejects fill totals that disagree with terminal executed quantity", async () => {
   const order = createCanonicalBuyOrder({ executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
+executed: "0.1" })
   const result = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [] }) },
       pause: async () => undefined,
     },
     order,
@@ -479,13 +499,16 @@ test("rejects fill totals that disagree with terminal executed quantity", async 
 
 test("returns failed execution accounting transitions without claiming fill reconciliation", async () => {
   const order = createCanonicalBuyOrder({ executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
+executed: "0.1" })
   const processingFailure = new Error("fill accounting failed")
   const result = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill()] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [createCanonicalBuyFill()] }) },
       state: { registry: { getOrder: () => order } },
-      processExecutionFillTransition: async () => ({ ok: false, errors: [processingFailure] }),
+      processExecutionFillTransition: async () => ({ ok: false,
+errors: [processingFailure] }),
     },
     order,
     cancellation,
@@ -498,10 +521,12 @@ test("returns failed execution accounting transitions without claiming fill reco
 
 test("rejects malformed and conflicting duplicate BUY execution history facts", async () => {
   const order = createCanonicalBuyOrder({ executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
+executed: "0.1" })
   const invalidHistory = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [{ tradeId: "not-a-Fill" }] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [{ tradeId: "not-a-Fill" }] }) },
       pause: async () => undefined,
     },
     order,
@@ -536,10 +561,12 @@ test("rejects malformed and conflicting duplicate BUY execution history facts", 
 
 test("applies every reconciled BUY fill after the terminal order quantity is verified", async () => {
   const order = createCanonicalBuyOrder({ executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
+executed: "0.1" })
   const result = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill()] }) },
+      broker: { getFills: async () => ({ ok: true,
+data: [createCanonicalBuyFill()] }) },
       state: { registry: { getOrder: () => order } },
       processExecutionFillTransition: async () => ({ ok: true }),
     },
