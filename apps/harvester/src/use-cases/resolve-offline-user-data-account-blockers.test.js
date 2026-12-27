@@ -565,7 +565,7 @@ test("durably resolves after clean stop and leaves readiness blocked for restart
   }
   const result = await resolveUserDataAccountBlockers({
     operationalStateStore: store,
-    projectOperationalState: projectHarvesterOperationalState,
+    projectOperationalState,
     isAuthenticatedLocalOperatorIdentity,
     reconcileAccount: async () => ({
       ok: true,
