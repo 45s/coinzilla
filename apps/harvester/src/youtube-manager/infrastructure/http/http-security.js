@@ -59,7 +59,11 @@ export async function resolveAuthenticatedSession({ request, response, resolveSe
   try {
     session = await resolveSession(request)
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "resolve-session" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "resolve-session",
+    })
     sendError({
       request,
       response,
