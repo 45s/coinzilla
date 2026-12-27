@@ -226,7 +226,13 @@ async function persistCancellationClassification({
       state,
     })
     if (outcomeFailure) {
-      return outcomeFailure
+      return {
+        ...outcomeFailure,
+        errors: [
+          ...(Array.isArray(cancelResult?.errors) ? cancelResult.errors : []),
+          ...(outcomeFailure.errors ?? []),
+        ],
+      }
     }
     if (["UNKNOWN", "UNCONFIRMED"].includes(classification.outcome)) {
       const error = createCancellationBoundaryError({
