@@ -132,7 +132,10 @@ function decryptCredential({ envelope, associatedData, normalizedKeys }) {
 }
 
 export function createCredentialCipher({ keys, activeKeyVersion }) {
-  const normalizedKeys = resolveEncryptionKeys({ keys, activeKeyVersion })
+  const normalizedKeys = resolveEncryptionKeys({
+    keys,
+    activeKeyVersion,
+  })
   const activeKey = normalizedKeys.get(activeKeyVersion)
 
   return Object.freeze({
