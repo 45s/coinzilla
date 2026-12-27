@@ -1,3 +1,4 @@
+import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError, sendJson } from "./http-response.js"
 import { readApiJsonBody } from "./http-request-body.js"
 import { requireMutationSession, resolveAuthenticatedSession } from "./http-security.js"
@@ -15,6 +16,7 @@ const SAFE_USE_CASE_MESSAGES = Object.freeze({
 })
 
 function sendUseCaseError({ request, response, error, allowedOrigins }) {
+  logYoutubeManagerRouteFailure({ request, error, operation: "draft-use-case" })
   const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)
     ? error.code
     : "REQUEST_FAILED"
@@ -72,7 +74,8 @@ statusCode: 200,
 headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
 body: { drafts } })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "list-drafts" })
     sendError({ request,
 response,
 statusCode: 503,
@@ -292,7 +295,8 @@ statusCode: 200,
 headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
 body: { submissions } })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "submission-history" })
     sendError({ request,
 response,
 statusCode: 503,
