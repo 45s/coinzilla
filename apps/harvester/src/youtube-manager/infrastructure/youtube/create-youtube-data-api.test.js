@@ -58,11 +58,6 @@ test("maps definite YouTube rejections without treating them as success", async 
 })
 
 test("marks network, server and incomplete-success outcomes unknown", async () => {
-  const network = createYoutubeDataApi({
-    fetchImpl: async () => {
-      throw new Error("private network error")
-    },
-  })
   const networkFailure = new Error("private network failure")
   const networkWithCause = createYoutubeDataApi({
     fetchImpl: async () => {
