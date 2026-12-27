@@ -213,9 +213,6 @@ function createOwnedBuyCancellationFailureError({
   if (error instanceof ConservativeDurableIntentPublicationError) {
     return error
   }
-  const ownership = order && {
-    strategyId: StrategyId.COIN_GRABBER,
-  }
   return createOwnedBuyReconciliationError({
     code: reasonCode.endsWith("_NOT_SENT")
       ? CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_NOT_SENT
@@ -355,6 +352,7 @@ export async function validateOwnedBuyCancellationResponse({ context, order, res
 }
 export async function applyOwnedBuyCancellationToRegistry({ context, order, cancellation, reasonPrefix, pauseOnFailure }) {
   let update
+  let reconciledOrder
   try {
     const currentOrder = context.state.registry.getOrder({
       clientOrderId: order.clientOrderId,
@@ -370,14 +368,20 @@ export async function applyOwnedBuyCancellationToRegistry({ context, order, canc
     update = context.state.registry.applyUpdate({
       order: cancellation,
     })
-  } catch (error) {
+    if (!update.unknown) {
+      context.state.registry = update.registry
+      reconciledOrder = context.state.registry.getOrder({
+        clientOrderId: order.clientOrderId,
+      })
+    }
+  } catch (cause) {
     const typedError = createOwnedBuyReconciliationError({
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
       operation: "apply-broker-cancellation-to-order-registry",
       order,
       reasonCode: `${reasonPrefix}_BUY_CANCELLATION_RECONCILIATION_FAILED`,
-      explanation: `REASON: The order registry failed while applying the broker cancellation during ${reasonPrefix}; the cancellation remains unconfirmed.`,
-      cause: error,
+      explanation: `REASON: The order registry failed while applying or verifying the broker cancellation during ${reasonPrefix}; the cancellation remains unconfirmed.`,
+      cause,
       state: context.state,
     })
     return context.markCancellationUnknown({
@@ -409,11 +413,7 @@ export async function applyOwnedBuyCancellationToRegistry({ context, order, canc
       pauseOnFailure,
     })
   }
-  context.state.registry = update.registry
-  const reconciledOrder = context.state.registry.getOrder({
-    clientOrderId: order.clientOrderId,
-  })
-  if (update.stale && !["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder.status)) {
+  if (update.stale && !["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder?.status)) {
     const error = createOwnedBuyReconciliationError({
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
       operation: "verify-cancellation-registry-transition",
@@ -581,11 +581,32 @@ export async function reconcileOwnedBuyCancellationFills({
   })
   if (!validation.ok) {
     if (pauseOnFailure) {
-      await context.pause({
-        symbol: order.market.symbol,
-        reason: validation.reason ?? `${reasonPrefix}_BUY_FILL_RECONCILIATION_FAILED`,
-        error: validation.error,
-      })
+      try {
+        const pauseResult = await context.pause({
+          symbol: order.market.symbol,
+          reason: validation.reason ?? `${reasonPrefix}_BUY_FILL_RECONCILIATION_FAILED`,
+          reasonCode: validation.reason ?? `${reasonPrefix}_BUY_FILL_RECONCILIATION_FAILED`,
+          explanation: validation.error.explanation,
+          error: validation.error,
+        })
+        if (pauseResult?.ok === false) {
+          throw pauseResult.errors?.[0] ?? new Error("Safety-pause callback rejected BUY fill reconciliation failure.")
+        }
+      } catch (cause) {
+        const pauseError = createOwnedBuyReconciliationError({
+          code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
+          operation: "persist-buy-fill-reconciliation-safety-pause",
+          order,
+          reasonCode: `${reasonPrefix}_BUY_FILL_RECONCILIATION_PAUSE_NOT_DURABLE`,
+          explanation: `REASON: The strategy safety-pause callback failed after BUY fill reconciliation failed during ${reasonPrefix}; the market remains blocked.`,
+          cause,
+          state: context.state,
+        })
+        return createBuyCancellationFailure({
+          error: pauseError,
+          pauseReason: pauseError.reasonCode,
+        })
+      }
     }
     return createBuyCancellationFailure({
       error: validation.error,
@@ -608,11 +629,32 @@ export async function reconcileOwnedBuyCancellationFills({
       state: context.state,
     })
     if (pauseOnFailure) {
-      await context.pause({
-        symbol: order.market.symbol,
-        reason: `${reasonPrefix}_BUY_EXECUTED_QUANTITY_MISMATCH`,
-        error,
-      })
+      try {
+        const pauseResult = await context.pause({
+          symbol: order.market.symbol,
+          reason: error.reasonCode,
+          reasonCode: error.reasonCode,
+          explanation: error.explanation,
+          error,
+        })
+        if (pauseResult?.ok === false) {
+          throw pauseResult.errors?.[0] ?? new Error("Safety-pause callback rejected BUY quantity mismatch.")
+        }
+      } catch (cause) {
+        const pauseError = createOwnedBuyReconciliationError({
+          code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
+          operation: "persist-buy-quantity-mismatch-safety-pause",
+          order,
+          reasonCode: `${reasonPrefix}_BUY_EXECUTED_QUANTITY_MISMATCH_PAUSE_NOT_DURABLE`,
+          explanation: `REASON: The strategy safety-pause callback failed after a BUY executed-quantity mismatch during ${reasonPrefix}; the market remains blocked.`,
+          cause,
+          state: context.state,
+        })
+        return createBuyCancellationFailure({
+          error: pauseError,
+          pauseReason: pauseError.reasonCode,
+        })
+      }
     }
     return createBuyCancellationFailure({
       error,
