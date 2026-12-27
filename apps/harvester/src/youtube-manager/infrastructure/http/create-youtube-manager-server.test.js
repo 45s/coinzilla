@@ -71,7 +71,14 @@ test("reports readiness unavailable when the persistent database is not ready", 
     run: async (port) => {
       const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`)
       assert.equal(response.status, 503, "Readiness must fail while the database dependency is unavailable.")
-      assert.deepEqual(await response.json(), { status: "unavailable" }, "The readiness response must not expose database details.")
+      assert.deepEqual(await response.json(), {
+        status: "unavailable",
+        error: {
+          code: "YOUTUBE_MANAGER_NOT_READY",
+          message: "YouTube Manager is not ready.",
+          reason: "The dedicated YouTube Manager SQLite database is not connected.",
+        },
+      }, "Readiness must identify the unavailable feature-owned dependency without exposing filesystem details.")
     },
     serverOptions: { isReady: () => false },
   })
