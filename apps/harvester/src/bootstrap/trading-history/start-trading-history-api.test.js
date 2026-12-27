@@ -357,39 +357,42 @@ test("falls back to checked-out source provenance when configured build metadata
     stdio: ["ignore", "pipe", "ignore"],
   }).trim()
   const expectedRevision = process.env.COINZILLA_SOURCE_REVISION ?? repositoryHead
-  const database = createDatabase()
-  const eventBus = new EventBus()
-  let serverInput
-  const service = await startTradingHistoryApi({
-    database,
-    eventBus,
-    env: {
-      TRADING_MODE: "testnet",
-      COINZILLA_SOURCE_REVISION: "not-a-git-commit",
-    },
-    logger: {
-      info() {},
-    },
-    startServer: async (input) => {
-      serverInput = input
-      return {
-        address: {
-          address: "127.0.0.1",
-          port: 4201,
-        },
-        close: async () => {},
-      }
-    },
-  })
-  const blocked = serverInput.scenarioRunner.submit({
-    strategyId: "legacy-position-reducer",
-    scenarioId: "not-registered",
-    input: {},
-  })
-  assert.equal(blocked.sourceRevision, expectedRevision,
-    "Invalid feature build metadata must fall back to trusted process metadata or the checked-out commit.")
-  await service.close()
-  await eventBus.close()
+
+  for (const invalidRevision of ["not-a-git-commit", 123]) {
+    const database = createDatabase()
+    const eventBus = new EventBus()
+    let serverInput
+    const service = await startTradingHistoryApi({
+      database,
+      eventBus,
+      env: {
+        TRADING_MODE: "testnet",
+        COINZILLA_SOURCE_REVISION: invalidRevision,
+      },
+      logger: {
+        info() {},
+      },
+      startServer: async (input) => {
+        serverInput = input
+        return {
+          address: {
+            address: "127.0.0.1",
+            port: 4201,
+          },
+          close: async () => {},
+        }
+      },
+    })
+    const blocked = serverInput.scenarioRunner.submit({
+      strategyId: "legacy-position-reducer",
+      scenarioId: "not-registered",
+      input: {},
+    })
+    assert.equal(blocked.sourceRevision, expectedRevision,
+      "Invalid feature build metadata must fall back to trusted process metadata or the checked-out commit.")
+    await service.close()
+    await eventBus.close()
+  }
 })
 
 test("derives the source revision from a clean Git checkout when build metadata is absent", async (t) => {
