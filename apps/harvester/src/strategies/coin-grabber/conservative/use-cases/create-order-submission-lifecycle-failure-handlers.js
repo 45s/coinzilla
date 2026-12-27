@@ -227,7 +227,7 @@ export function createSubmissionFailureCallbacks(dependencies = {}) {
   }
 }
 
-export export function publishSubmissionDeferral({
+export function publishSubmissionDeferral({
   eventPublisher,
   order,
   reason,
