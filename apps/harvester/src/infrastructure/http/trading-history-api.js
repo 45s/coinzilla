@@ -16,13 +16,6 @@ import {
 } from "./trading-history-api-ledger-routes.js"
 import { createTradingHistoryApiServerStarter } from "./trading-history-api-server.js"
 const METADATA_ROUTE = `${API_PREFIX}/metadata`
-const DEFAULT_HOST = "127.0.0.1"
-const DEFAULT_PORT = 4201
-const MAX_HEADER_SIZE = 8_192
-const REQUEST_TIMEOUT_MS = 5_000
-const HEADERS_TIMEOUT_MS = 6_000
-const KEEP_ALIVE_TIMEOUT_MS = 5_000
-
 
 function handleMetadataRequest({ response,
    queries,
