@@ -739,3 +739,26 @@ nodeTest("reports safety-pause persistence failure without masking the original 
   assert.match(result.explanation, /^REASON: /)
   assert.equal(harness.calls.brokerCancels.length, 1)
 })
+
+nodeTest("returns a typed failure when cancellation eligibility throws before broker I/O", async () => {
+  const cause = new Error("eligibility state read failed")
+  const harness = createCancellationHarness({
+    active: true,
+    contextOverrides: {
+      ensureCancellationEligible: async () => { throw cause },
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "PROCESS_SHUTDOWN",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.CANCELLATION_WORKFLOW_FAILED)
+  assert.equal(result.errors[0].cause, cause)
+  assert.equal(result.errors[0].context.operation, "execute-owned-buy-cancellation-workflow")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_PREPARATION_FAILED")
+  assert.match(result.explanation, /^REASON: /)
+  assert.deepEqual(harness.calls.brokerCancels, [], "An eligibility exception must never reach broker cancellation.")
+})
