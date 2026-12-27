@@ -13,7 +13,7 @@ import { AccountSnapshot } from "../src/domain/account/account-snapshot.js"
 import { projectHarvesterJournalRecovery } from "../src/journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
 import { restoreHarvesterJournalState } from "../src/journal/application/restore-state.js"
 import { createHarvesterJournalReplayAdapters } from "../src/bootstrap/create-harvester-journal-replay-adapters.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../src/../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
