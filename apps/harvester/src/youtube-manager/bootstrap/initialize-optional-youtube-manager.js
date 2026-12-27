@@ -66,10 +66,16 @@ export async function initializeOptionalYoutubeManager({
     })
   }
   try {
-    const feature = await createFeature({ env, logger })
+    const feature = await createFeature({
+      env,
+      logger,
+    })
     return Object.freeze({
       feature,
-      availability: Object.freeze({ state: "available", error: null }),
+      availability: Object.freeze({
+        state: "available",
+        error: null,
+      }),
     })
   } catch (cause) {
     const error = cause instanceof YoutubeManagerInitializationError
