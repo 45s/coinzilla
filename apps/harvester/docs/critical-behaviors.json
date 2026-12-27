@@ -1959,6 +1959,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
           "name": "retains per-market cancellation reason and REASON explanation in failure results",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "returns a typed failure when a BUY order reaches another terminal state during cancellation",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
