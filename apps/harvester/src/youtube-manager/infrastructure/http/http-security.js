@@ -202,7 +202,10 @@ export function isYoutubeManagerRequest(request) {
 }
 
 export function handleRequestFailure({ request, response, error, logger } = {}) {
-  const diagnostic = toYoutubeManagerSafeDiagnostic(error)
+  const diagnostic = toYoutubeManagerSafeDiagnostic(error, {
+    fallbackCode: "YOUTUBE_MANAGER_REQUEST_FAILED",
+    fallbackMessage: "The YouTube Manager request could not be completed.",
+  })
   try {
     logger?.error?.({
       message: diagnostic.message,
