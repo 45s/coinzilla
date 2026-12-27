@@ -25,10 +25,20 @@ function getErrorStatus(error: unknown): number | null {
 function getErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null) {
     const payload = (error as {
-      readonly error?: { readonly error?: { readonly message?: unknown } };
+      readonly error?: {
+        readonly error?: {
+          readonly message?: unknown;
+          readonly reason?: unknown;
+        };
+      };
     }).error;
     const message = payload?.error?.message;
-    if (typeof message === 'string' && message.trim() !== '') return message;
+    const reason = payload?.error?.reason;
+    if (typeof message === 'string' && message.trim() !== '') {
+      return typeof reason === 'string' && reason.trim() !== ''
+        ? `${message} REASON: ${reason}`
+        : message;
+    }
     if (getErrorStatus(error) === 0) return "Harvester's local API is unavailable. Check that Harvester is running.";
   }
   return fallback;
