@@ -276,9 +276,7 @@ function createRequestHandler({ queries,
       response,
       logger,
     })
-    response.tradingHistoryOrigin = isLocalDashboardOrigin(request.headers.origin)
-      ? request.headers.origin
-      : undefined
+    response.tradingHistoryOrigin = isLocalDashboardOrigin(request.headers.origin) ? request.headers.origin : undefined
     response.scenarioRunnerOrigin = response.tradingHistoryOrigin
     try {
       if (await handleYoutubeManagerRoute({
