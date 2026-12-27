@@ -36,8 +36,8 @@ function createOrder({
   }
 }
 
-test("restores recovery-managed pending and confirmed cancellations without durable market pauses", () => {
-  const orders = [
+function createRecoveryCancellationOrders() {
+  return [
     createOrder({
       clientOrderId: "rejected",
       submissionOutcome: "REJECTED",
@@ -96,6 +96,10 @@ test("restores recovery-managed pending and confirmed cancellations without dura
       cancellationSequence: 8,
     }),
   ]
+}
+
+test("restores recovery-managed pending and confirmed cancellations without durable market pauses", () => {
+  const orders = createRecoveryCancellationOrders()
   const durablePausedMarkets = new Set()
   const pausedMarkets = new Set()
   const state = restoreOrderState({
@@ -105,10 +109,16 @@ test("restores recovery-managed pending and confirmed cancellations without dura
     pausedMarkets,
     strategyReplayAdapters,
     requireMarket: ({ symbol }) => ({ symbol }),
-    restoreOrder: ({ order, market }) => ({ clientOrderId: order.clientOrderId, market }),
+    restoreOrder: ({ order, market }) => ({
+      clientOrderId: order.clientOrderId,
+      market,
+    }),
   })
 
-  assert.deepEqual(state.restoredOrders.map(({ clientOrderId }) => clientOrderId), orders.slice(1).map(({ clientOrderId }) => clientOrderId))
+  assert.deepEqual(
+    state.restoredOrders.map(({ clientOrderId }) => clientOrderId),
+    orders.slice(1).map(({ clientOrderId }) => clientOrderId),
+  )
   assert.deepEqual(state.restoredOwnerships, [{ clientOrderId: "pending-recovery-sell" }])
   assert.deepEqual([...state.unrequestedTerminalOrderClientIds], ["uncanceled-terminal"])
   assert.deepEqual([...state.replacementIntents], ["BTCUSDT"])
