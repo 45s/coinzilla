@@ -100,7 +100,8 @@
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/use-cases/synchronize-account-history/"
+    "src/use-cases/synchronize-account-history/",
+    "src/bootstrap/"
   ],
   "behaviors": [
     {
@@ -2168,7 +2169,17 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
-          "name": "accepts canonical LPR STOP facts and keeps historical mixed-SELL fact identifiers read-only",
+          "name": "accepts the canonical LPR STOP blocker on append and replay",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
+          "name": "rejects ambiguous persisted LPR STOP provenance with its stable strategy error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
+          "name": "keeps historical mixed-SELL fact identifiers read-only",
           "kind": "normal"
         }
       ],
@@ -12022,7 +12033,7 @@
       }
     },
     {
-      "path": "src/journal/application/projection/recovery-cycle-events.js",
+      "path": "src/strategies/coin-grabber/conservative/use-cases/project-journal-recovery-cycles.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12662,6 +12673,42 @@
     },
     {
       "path": "src/operation-state/use-cases/initialize-operational-state-cli.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/resolve-journal-strategy.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/durable-fact-decimal-validation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/durable-fact-schema.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
