@@ -101,7 +101,8 @@
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/synchronize-account-history/",
-    "src/bootstrap/"
+    "src/bootstrap/",
+    "src/infrastructure/http/trading-history-api-server.js"
   ],
   "behaviors": [
     {
@@ -13243,6 +13244,24 @@
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-response-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/start-harvester-local-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-server.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
