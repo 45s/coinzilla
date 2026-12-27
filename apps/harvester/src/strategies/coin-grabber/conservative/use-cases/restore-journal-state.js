@@ -3,8 +3,23 @@ import { StrategyId, normalizeStrategyId } from "../../../../shared/domain/strat
 import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
 
+function getConservativeJournalReplayState({ state }) {
+  let strategyState = state.strategyReplayState.get(StrategyId.COIN_GRABBER)
+  if (!strategyState) {
+    strategyState = {
+      recoveryLedgers: new Map(),
+      trailingBuySequenceBySymbol: new Map(),
+      completedCycleSequenceBySymbol: new Map(),
+      completedOrderClientIds: new Set(),
+    }
+    state.strategyReplayState.set(StrategyId.COIN_GRABBER, strategyState)
+  }
+  return strategyState
+}
+
 export function replayConservativeFill({ item, fill, sequence, market, state }) {
-  const recoveryLedger = state.recoveryLedgers.get(market.id) ?? RecoveryLedger.empty({
+  const strategyState = getConservativeJournalReplayState({ state })
+  const recoveryLedger = strategyState.recoveryLedgers.get(market.id) ?? RecoveryLedger.empty({
     market,
   })
   const result = updateTradingAccounting({
@@ -16,19 +31,20 @@ export function replayConservativeFill({ item, fill, sequence, market, state }) 
     throw result.errors?.[0] ?? new Error(`Unable to replay recovered fill ${fill.id}`)
   }
   state.portfolio = result.data.portfolio
-  state.recoveryLedgers.set(market.id, result.data.recoveryLedger)
+  strategyState.recoveryLedgers.set(market.id, result.data.recoveryLedger)
   if (fill.side === "BUY") {
-    state.trailingBuySequenceBySymbol.set(item.symbol, sequence)
+    strategyState.trailingBuySequenceBySymbol.set(item.symbol, sequence)
   }
 }
 
 export function replayConservativeRecoveryCycle({ item, sequence, market, state }) {
+  const strategyState = getConservativeJournalReplayState({ state })
   if (item.marketId !== market.id) {
     throw new Error(
       `Recovery-cycle market identity conflicts with canonical exchange metadata for ${item.symbol}`,
     )
   }
-  const recoveryLedger = state.recoveryLedgers.get(market.id)
+  const recoveryLedger = strategyState.recoveryLedgers.get(market.id)
   const position = state.portfolio.getPosition({
     marketId: market.id,
     strategyId: StrategyId.COIN_GRABBER,
@@ -79,8 +95,8 @@ export function replayConservativeRecoveryCycle({ item, sequence, market, state 
   })
   state.portfolio = nextPortfolio
   state.recoveryLedgers.set(market.id, resetLedger)
-  state.completedOrderClientIds.add(item.completedOrderClientId)
-  state.completedCycleSequenceBySymbol.set(item.symbol, sequence)
+  strategyState.completedOrderClientIds.add(item.completedOrderClientId)
+  strategyState.completedCycleSequenceBySymbol.set(item.symbol, sequence)
 }
 
 export function createConservativeTrailingBuySymbols({
@@ -208,5 +224,25 @@ export function createConservativeOrderRestorationResult({ state }) {
     unrequestedTerminalOrderClientIds: state.unrequestedTerminalOrderClientIds,
     recoveryManagedPausedMarkets: state.recoveryManagedPausedMarkets,
     recoveryManagedCancellationClientOrderIds: state.recoveryManagedCancellationClientOrderIds,
+  }
+}
+
+
+export function createConservativeRestoredState({ replayState }) {
+  const strategyState = replayState.strategyReplayState.get(StrategyId.COIN_GRABBER)
+  const emptyState = {
+    recoveryLedgers: new Map(),
+    trailingBuySequenceBySymbol: new Map(),
+    completedCycleSequenceBySymbol: new Map(),
+    completedOrderClientIds: new Set(),
+  }
+  const restoredState = strategyState ?? emptyState
+  return {
+    recoveryLedgers: restoredState.recoveryLedgers,
+    completedOrderClientIds: restoredState.completedOrderClientIds,
+    trailingBuySymbols: createConservativeTrailingBuySymbols({
+      completedCycleSequenceBySymbol: restoredState.completedCycleSequenceBySymbol,
+      trailingBuySequenceBySymbol: restoredState.trailingBuySequenceBySymbol,
+    }),
   }
 }
