@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { restoreHarvesterJournalState } from "../../journal/index.js"
+import { restoreHarvesterJournalState } from "../../journal/application/index.js"
 
 /**
  * Verify and rehydrate an offline candidate from the application-owned durable
