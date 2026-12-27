@@ -2,15 +2,17 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { restoreHarvesterJournalState } from "./restore-state.js"
 import { restoreOrderState } from "./restore-order-state.js"
+import { restoreConservativeOrderCancellationState } from "../../strategies/coin-grabber/conservative/index.js"
 
 const strategyReplayAdapters = {
-  assertLegacyPositionReducerJournalReplayDeferred() {},
+  assertReplaySupported() {},
   replayFill() {},
   replayRecoveryCycle() {},
-  createLegacyPositionReducerOrderOwnership: ({ order }) => order.clientOrderId === "pending-recovery-sell"
+  createOrderOwnership: ({ order }) => order.clientOrderId === "pending-recovery-sell"
     ? { clientOrderId: order.clientOrderId }
     : null,
   createTrailingBuySymbols: () => new Set(),
+  restoreOrderCancellation: restoreConservativeOrderCancellationState,
 }
 
 function createOrder({
@@ -165,7 +167,7 @@ test("fails closed when an account-scoped Journal blocker has no configured mark
     marketMetadata: new Map(),
     strategyReplayAdapters: {
       ...strategyReplayAdapters,
-      createLegacyPositionReducerOrderOwnership: () => null,
+      createOrderOwnership: () => null,
     },
   })
 
