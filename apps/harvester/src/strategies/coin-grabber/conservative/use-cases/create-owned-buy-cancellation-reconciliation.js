@@ -4,6 +4,13 @@ import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-name
 import { mapOrderCancellationRequestedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import {
+  CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
+  ConservativeDurableIntentPublicationError,
+  createConservativeDurableIntentPublicationError,
+} from "./durable-intent-publication-error.js"
+import { reconcileOwnedBuyCancellationFillsInternal } from "./create-owned-buy-cancellation-fill-reconciliation.js"
+export { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-fill-reconciliation.js"
 
 const RECONCILIATION_REQUIRED_BUY_STATUSES = new Set([
   "UNKNOWN",
@@ -20,23 +27,6 @@ const CANCELLABLE_BUY_STATUSES = new Set([
   "PARTIALLY_FILLED",
   "PARTIAL",
 ])
-
-import {
-  CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
-  ConservativeDurableIntentPublicationError,
-  createConservativeDurableIntentPublicationError,
-} from "./durable-intent-publication-error.js"
-
-export function matchesOwnedBuyExecutionIdentity({
-      fill,
-      order,
-    }) {
-  return fill instanceof Fill &&
-    fill.market.id === order.market.id &&
-    fill.side === "BUY" &&
-    fill.brokerOrderId === order.brokerOrderId &&
-    (fill.clientOrderId === undefined || fill.clientOrderId === order.clientOrderId)
-}
 
 export function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
   return (state.registry.orders ?? []).filter((order) => {
@@ -437,9 +427,6 @@ export async function applyOwnedBuyCancellationToRegistry({ context, order, canc
     },
   }
 }
-
-import { reconcileOwnedBuyCancellationFillsInternal } from "./create-owned-buy-cancellation-fill-reconciliation.js"
-export { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-fill-reconciliation.js"
 
 export async function reconcileOwnedBuyCancellationFills(input = {}) {
   return reconcileOwnedBuyCancellationFillsInternal({
