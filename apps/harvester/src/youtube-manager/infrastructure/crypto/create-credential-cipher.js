@@ -95,9 +95,24 @@ function encryptCredential({ plaintext, associatedData, key, keyVersion }) {
   })
 }
 
+function createCredentialDecryptionFailure({ cause }) {
+  return new YouTubeManagerCredentialDecryptionError({
+    code: "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED",
+    message: "The stored credential could not be authenticated and decrypted.",
+    cause,
+  })
+}
+
 function decryptCredential({ envelope, associatedData, normalizedKeys }) {
   if (!envelope || typeof envelope !== "object") {
-    throw new TypeError("A credential encryption envelope is required.")
+    throw createCredentialDecryptionFailure({
+      cause: new TypeError("A credential encryption envelope is required."),
+    })
+  }
+  if (typeof envelope.keyVersion !== "string" || envelope.keyVersion.trim() === "") {
+    throw createCredentialDecryptionFailure({
+      cause: new TypeError("The credential encryption envelope must identify a key version."),
+    })
   }
   const key = normalizedKeys.get(envelope.keyVersion)
   if (!key) {
@@ -131,9 +146,10 @@ function decryptCredential({ envelope, associatedData, normalizedKeys }) {
   }
 }
 
-export function createCredentialCipher({ keys, activeKeyVersion }) {
+export function createCredentialCipher({ keys, keyRing, activeKeyVersion }) {
   const normalizedKeys = resolveEncryptionKeys({
     keys,
+    keyRing,
     activeKeyVersion,
   })
   const activeKey = normalizedKeys.get(activeKeyVersion)
