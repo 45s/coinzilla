@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { appConfig } from '../../../config/index.js';
 import { NOTIFICATIONS_TG_PROFILES } from '../../../config/notifications-tg-profiles.js';
 import { validateAppConfig } from '../../../src/infrastructure/config/app-config.js';
-import { createHarvesterStrategyConfigValidators } from '../../../src/../../../src/bootstrap/create-harvester-strategy-config-validators.js';
+import { createHarvesterStrategyConfigValidators } from '../../../src/bootstrap/create-harvester-strategy-config-validators.js';
 const strategyConfigValidators = createHarvesterStrategyConfigValidators();
 const validateConfig = (config) => validateAppConfig({
   config,
