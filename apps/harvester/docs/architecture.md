@@ -18,6 +18,8 @@ src/
     use-cases/
   bootstrap/
     operational-state/   # process composition and startup wiring only
+    trading-history/
+      create-trading-history-scenario-runner-host.js  # scenario runner adapter composition
 ```
 
 Only layers with real responsibilities are present. Journal's projection/replay contracts and its filesystem/session adapters live under `journal/`. Operational State's application ports, offline candidate restoration, durable fact store/projectors and initialization commands live under `operation-state/`. Process startup remains in `bootstrap/` because it composes the context with process resources; it does not own persistence or fact-projection rules.
