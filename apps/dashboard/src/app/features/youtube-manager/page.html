@@ -184,6 +184,7 @@
                     <span class="submission-state" [class.warning]="latest.status === 'unknown'" [class.connected]="latest.status === 'succeeded'">
                       Latest attempt #{{ latest.attemptNumber }} · {{ latest.status.toUpperCase() }}
                       @if (latest.errorCode) { · {{ latest.errorCode }} }
+                      @if (latest.errorMessage) { · {{ latest.errorMessage }} }
                     </span>
                   }
                 </div>
@@ -229,6 +230,7 @@
                 <span>Draft {{ submission.draftId }} · {{ submission.createdAt | date:'medium' }}</span>
                 @if (submission.youtubeCommentId) { <small>YouTube comment ID: {{ submission.youtubeCommentId }}</small> }
                 @if (submission.errorCode) { <small>{{ submission.errorCode }}</small> }
+                @if (submission.errorMessage) { <small>{{ submission.errorMessage }}</small> }
               </div>
               <span class="status-tag" [class.connected]="submission.status === 'succeeded'" [class.warning]="submission.status === 'unknown'" [class.failed]="submission.status === 'failed'">{{ submission.status.toUpperCase() }}</span>
             </article>
