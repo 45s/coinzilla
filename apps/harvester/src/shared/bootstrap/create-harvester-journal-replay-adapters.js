@@ -1,11 +1,5 @@
-import { StrategyId, normalizeStrategyId } from "../domain/strategy-ids.js"
-
-const strategyIdByLegacyMode = Object.freeze({
-  conservative: StrategyId.COIN_GRABBER,
-  aggressive: StrategyId.COIN_GRABBER_AGGRESSIVE,
-  "legacy-position-reducer": StrategyId.LEGACY_POSITION_REDUCER,
-  "recovery-seller": StrategyId.LEGACY_POSITION_REDUCER,
-})
+import { StrategyId } from "../domain/strategy-ids.js"
+import { resolveAggressiveJournalStrategyId } from "../../strategies/coin-grabber/aggressive/index.js"
 
 function findOrderForJournalFill({ item, orders }) {
   return (Array.isArray(orders) ? orders : []).find(
@@ -38,77 +32,18 @@ function resolveLegacyJournalStrategyMode({ item, sessions }) {
 }
 
 
-function resolveLegacyJournalStrategyIdFromPurpose({ purpose, cycleId } = {}) {
-  if (purpose === "GRID_BUY" || purpose === "GRID_SELL") {
-    return StrategyId.COIN_GRABBER_AGGRESSIVE
-  }
-  if (purpose === "CONSERVATIVE_BUY" || purpose === "CONSERVATIVE_SELL") {
-    return StrategyId.COIN_GRABBER
-  }
-  if (purpose === "RECOVERY_BUY" ||
-      (purpose === "RECOVERY_SELL" && typeof cycleId === "string" && cycleId.trim())) {
-    return StrategyId.LEGACY_POSITION_REDUCER
-  }
-  return undefined
-}
-
-function getExplicitJournalStrategyId({ item, matchingOrder } = {}) {
-  return item?.strategyId ??
-    matchingOrder?.strategyId ??
-    matchingOrder?.ownership?.strategyId
-}
-
-function getJournalOrderPurpose({ item, matchingOrder } = {}) {
-  return item?.purpose ?? matchingOrder?.purpose
-}
-
-function getJournalOrderCycleId({ item, matchingOrder } = {}) {
-  return item?.cycleId ??
-    matchingOrder?.cycleId ??
-    matchingOrder?.ownership?.cycleId
-}
-
 function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
-  const matchingOrder = findOrderForJournalFill({
-    item,
-    orders,
-  })
-  const explicitStrategyId = getExplicitJournalStrategyId({
-    item,
-    matchingOrder,
-  })
-  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
-    return normalizeStrategyId({
-      strategyId: explicitStrategyId,
-    })
-  }
-  const purposeStrategyId = resolveLegacyJournalStrategyIdFromPurpose({
-    purpose: getJournalOrderPurpose({
-      item,
-      matchingOrder,
-    }),
-    cycleId: getJournalOrderCycleId({
-      item,
-      matchingOrder,
-    }),
-  })
-  if (purposeStrategyId) {
-    return purposeStrategyId
-  }
-  return resolveLegacyJournalStrategyIdFromSession({
-    item,
-    sessions,
-  })
-}
-
-function resolveLegacyJournalStrategyIdFromSession({ item, sessions } = {}) {
-  const strategyMode = resolveLegacyJournalStrategyMode({
-    item,
-    sessions,
-  })
-  const strategyId = strategyIdByLegacyMode[strategyMode]
-  if (strategyId) {
-    return strategyId
+  const matchingOrder = findOrderForJournalFill({ item, orders })
+  const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
+  const context = { item, matchingOrder, strategyMode }
+  const candidates = [
+    resolveAggressiveJournalStrategyId(context),
+    resolveConservativeJournalStrategyId(context),
+    resolveLegacyPositionReducerJournalStrategyId(context),
+  ].filter(Boolean)
+  if (candidates.length === 1) return candidates[0]
+  if (candidates.length > 1) {
+    throw new Error("Legacy Journal replay evidence resolves to multiple strategy owners")
   }
   if (strategyMode) {
     throw new Error(`Legacy Journal replay cannot infer a strategy identity from mode ${strategyMode}`)
@@ -120,12 +55,14 @@ import {
   replayConservativeFill,
   replayConservativeRecoveryCycle,
   createConservativeTrailingBuySymbols,
+  resolveConservativeJournalStrategyId,
   restoreConservativeOrderCancellationState,
 } from "../../strategies/coin-grabber/conservative/index.js"
 import {
   assertLegacyPositionReducerJournalReplayDeferred,
   replayLegacyPositionReducerFill,
   createLegacyPositionReducerOrderOwnership,
+  resolveLegacyPositionReducerJournalStrategyId,
 } from "../../strategies/legacy-position-reducer/index.js"
 
 function createLegacyPositionReducerReplayItem({ item, matchingOrder, strategyId } = {}) {
@@ -155,13 +92,6 @@ function replayJournalFill({
     item,
     orders,
   })
-  const purpose = getJournalOrderPurpose({
-    item,
-    matchingOrder,
-  })
-  if (purpose === "GRID_BUY" || purpose === "GRID_SELL") {
-    throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
-  }
   const strategyId = resolveLegacyJournalStrategyId({
     item,
     sessions,
