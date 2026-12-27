@@ -17,7 +17,7 @@ const createTempDirectory = () =>
 test("resolves the legacy /logs spelling inside the Harvester application directory", () => {
   const applicationDirectory = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
-    "../../../",
+    "../../..",
   )
   assert.equal(
     resolveJournalDirectory({ directory: "/logs" }),
