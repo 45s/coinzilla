@@ -10,7 +10,7 @@ import {
 import { makeEventPublisher } from "../src/application/events/event-publisher.js"
 import { publishLifecycleEvent } from "../src/application/events/publish-lifecycle-event.js"
 import { createBinanceBrokerAdapter } from "../src/infrastructure/brokers/binance-broker-adapter.js"
-import { prepareOptionalJournal } from "../src/infrastructure/journal/prepare-optional-journal.js"
+import { prepareOptionalJournal } from "../src/journal/infrastructure/prepare-optional-journal.js"
 
 const EVENT_BUS_CLOSE_TIMEOUT_MS = 5000
 
