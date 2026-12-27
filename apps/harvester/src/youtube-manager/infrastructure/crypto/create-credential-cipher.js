@@ -15,10 +15,10 @@ export class YouTubeManagerCredentialDecryptionError extends SystemCustomError {
     super(message, {
       code,
       context: {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                component: "youtube-manager",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                operation: "credential-decryption",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ...(typeof keyVersion === "string" ? { keyVersion } : {}),
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              },
+        component: "youtube-manager",
+        operation: "credential-decryption",
+        ...(typeof keyVersion === "string" ? { keyVersion } : {}),
+      },
       ...(cause === undefined ? {} : { cause }),
     })
   }
@@ -88,62 +88,60 @@ export function createCredentialCipher({
 
   return Object.freeze({
     activeKeyVersion,
-
     encrypt({
       plaintext,
       associatedData,
     }) {
-    if (typeof plaintext !== "string" || plaintext.length === 0) {
-    throw new TypeError("Credential plaintext must be a non-empty string.")
-    }
-    const key = normalizedKeys.get(activeKeyVersion)
-    const nonce = randomBytes(NONCE_LENGTH)
-    const cipher = createCipheriv(ALGORITHM, key, nonce, { authTagLength: AUTH_TAG_LENGTH })
-    cipher.setAAD(normalizeAssociatedData(associatedData))
-    const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()])
-    return Object.freeze({
-      ciphertext: ciphertext.toString("base64url"),
-      nonce: nonce.toString("base64url"),
-      tag: cipher.getAuthTag().toString("base64url"),
-      keyVersion: activeKeyVersion,
-    })
-    },
-
+                                                                                                                if (typeof plaintext !== "string" || plaintext.length === 0) {
+                                                                                                                throw new TypeError("Credential plaintext must be a non-empty string.")
+                                                                                                                }
+                                                                                                                const key = normalizedKeys.get(activeKeyVersion)
+                                                                                                                const nonce = randomBytes(NONCE_LENGTH)
+                                                                                                                const cipher = createCipheriv(ALGORITHM, key, nonce, { authTagLength: AUTH_TAG_LENGTH })
+                                                                                                                cipher.setAAD(normalizeAssociatedData(associatedData))
+                                                                                                                const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()])
+                                                                                                                return Object.freeze({
+                                                                                                                  ciphertext: ciphertext.toString("base64url"),
+                                                                                                                  nonce: nonce.toString("base64url"),
+                                                                                                                  tag: cipher.getAuthTag().toString("base64url"),
+                                                                                                                  keyVersion: activeKeyVersion,
+                                                                                                                })
+                                                                                                                },
     decrypt({
       envelope,
       associatedData,
     }) {
-    if (!envelope || typeof envelope !== "object") {
-    throw new TypeError("A credential encryption envelope is required.")
-    }
-    const key = normalizedKeys.get(envelope.keyVersion)
-    if (!key) {
-    throw new YouTubeManagerCredentialDecryptionError({
-      code: "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE",
-      message: "The encryption key required by this stored credential is not configured.",
-      keyVersion: envelope.keyVersion,
-    })
-    }
-    const nonce = Buffer.from(envelope.nonce ?? "", "base64url")
-    const tag = Buffer.from(envelope.tag ?? "", "base64url")
-    const ciphertext = Buffer.from(envelope.ciphertext ?? "", "base64url")
-    if (nonce.length !== NONCE_LENGTH || tag.length !== AUTH_TAG_LENGTH || ciphertext.length === 0) {
-    throw new TypeError("The credential encryption envelope is invalid.")
-    }
-    const authenticatedData = normalizeAssociatedData(associatedData)
-    try {
-    const decipher = createDecipheriv(ALGORITHM, key, nonce, { authTagLength: AUTH_TAG_LENGTH })
-    decipher.setAAD(authenticatedData)
-    decipher.setAuthTag(tag)
-    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
-    } catch (cause) {
-    throw new YouTubeManagerCredentialDecryptionError({
-      code: "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED",
-      message: "The stored credential could not be authenticated and decrypted.",
-      keyVersion: envelope.keyVersion,
-      cause,
-    })
-    }
-    },
+                                                                                                                if (!envelope || typeof envelope !== "object") {
+                                                                                                                throw new TypeError("A credential encryption envelope is required.")
+                                                                                                                }
+                                                                                                                const key = normalizedKeys.get(envelope.keyVersion)
+                                                                                                                if (!key) {
+                                                                                                                throw new YouTubeManagerCredentialDecryptionError({
+                                                                                                                  code: "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE",
+                                                                                                                  message: "The encryption key required by this stored credential is not configured.",
+                                                                                                                  keyVersion: envelope.keyVersion,
+                                                                                                                })
+                                                                                                                }
+                                                                                                                const nonce = Buffer.from(envelope.nonce ?? "", "base64url")
+                                                                                                                const tag = Buffer.from(envelope.tag ?? "", "base64url")
+                                                                                                                const ciphertext = Buffer.from(envelope.ciphertext ?? "", "base64url")
+                                                                                                                if (nonce.length !== NONCE_LENGTH || tag.length !== AUTH_TAG_LENGTH || ciphertext.length === 0) {
+                                                                                                                throw new TypeError("The credential encryption envelope is invalid.")
+                                                                                                                }
+                                                                                                                const authenticatedData = normalizeAssociatedData(associatedData)
+                                                                                                                try {
+                                                                                                                const decipher = createDecipheriv(ALGORITHM, key, nonce, { authTagLength: AUTH_TAG_LENGTH })
+                                                                                                                decipher.setAAD(authenticatedData)
+                                                                                                                decipher.setAuthTag(tag)
+                                                                                                                return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
+                                                                                                                } catch (cause) {
+                                                                                                                throw new YouTubeManagerCredentialDecryptionError({
+                                                                                                                  code: "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED",
+                                                                                                                  message: "The stored credential could not be authenticated and decrypted.",
+                                                                                                                  keyVersion: envelope.keyVersion,
+                                                                                                                  cause,
+                                                                                                                })
+                                                                                                                }
+                                                                                                                },
   })
 }
