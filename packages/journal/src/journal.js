@@ -46,6 +46,7 @@ export class Journal {
     this.closed = false
     this.writeErrors = []
     this.writeFailed = false
+    this.writeFailureReported = false
     this.appendFailed = false
     this.closeDurable = false
   }
@@ -106,14 +107,19 @@ export class Journal {
     return this.eventBus.subscribeAll({
       handler: async (event) => {
         const writeResult = await this.record({ event })
-        if (!writeResult.ok) {
+        if (!writeResult.ok && !this.writeFailureReported) {
           const error = writeResult.errors[0]
+          const originalEventId = error?.context?.eventId ?? event.id
+          const originalEventName = error?.context?.eventName ?? event.name
+          this.writeFailureReported = true
           this.reportError({
             message: "Journal failed to persist an EventBus source event",
             component: "Journal",
             operation: "append-event",
-            eventId: event.id,
-            eventName: event.name,
+            eventId: originalEventId,
+            eventName: originalEventName,
+            attemptedEventId: event.id,
+            attemptedEventName: event.name,
             reasonCode: error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
             reason: `REASON: ${error?.message ?? "Journal event persistence failed without an error message."}`,
             error,
