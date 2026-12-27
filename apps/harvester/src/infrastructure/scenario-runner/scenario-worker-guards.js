@@ -4,11 +4,9 @@ import { fileURLToPath } from "node:url"
 import filesystem from "node:fs"
 import filesystemPromises from "node:fs/promises"
 import {
-  assertScenarioModuleReadAllowed,
   createBlockedOperation,
   installGlobalNetworkGuards,
   installScenarioModuleGuards,
-  isNodeInternalParent,
   isWritableOpenFlags,
 } from "./scenario-worker-module-guards.js"
 
