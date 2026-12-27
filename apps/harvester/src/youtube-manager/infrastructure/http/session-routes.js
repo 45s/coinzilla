@@ -1,6 +1,5 @@
-import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
-import { corsHeaders, sendError, sendJson, sendRedirect } from "./http-response.js"
 import { readPairingBody, hasValidPairingBody } from "./http-request-body.js"
+import { corsHeaders, sendError, sendJson, sendRedirect } from "./http-response.js"
 import {
   CSRF_COOKIE,
   SESSION_COOKIE,
@@ -9,6 +8,7 @@ import {
   hasValidLocalRequestContext,
   resolveAuthenticatedSession,
 } from "./http-security.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 
 async function issuePairingSession({ request, pairSession, body }) {
   if (typeof pairSession !== "function") {return { status: "unavailable" }}
