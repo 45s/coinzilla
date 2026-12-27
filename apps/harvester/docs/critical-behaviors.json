@@ -618,6 +618,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
           "name": "rejects an explicitly pending cancellation publication without awaiting it",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "keeps a failed durable intent result when structured logging throws",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1907,6 +1912,11 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
           "name": "wraps broker cancellation exceptions and retains unknown-outcome reason",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "keeps a failed durable intent result when structured logging throws",
           "kind": "failure"
         }
       ],
