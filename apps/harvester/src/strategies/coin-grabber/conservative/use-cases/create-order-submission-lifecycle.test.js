@@ -14,6 +14,7 @@ import { createConservativeOrderSubmissionLifecycle } from "./create-order-submi
 import {
   persistSubmissionEvidence,
   publishSubmissionFailure,
+  createSubmissionFailureCallbacks,
   publishSubmissionDeferral,
 } from "./create-order-submission-lifecycle-failure-handlers.js"
 import { ConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./order-submission-lifecycle-error.js"
@@ -807,4 +808,35 @@ nodeTest("rejects malformed local submission deferral evidence before treating i
     (error) => error instanceof Error,
   )
   assert.ok(reports.length > 0, "The invalid mapping must be reported before the local failure is thrown.")
+})
+
+
+nodeTest("fails closed when a definite broker rejection cannot release its pending registry entry", async () => {
+  const order = createPendingBuyOrder()
+  const callbacks = createSubmissionFailureCallbacks({
+    state: {
+      registry: {
+        getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+        removePending: () => ({ removed: false }),
+      },
+      books: new Map(),
+      deferredEvaluations: new Set(),
+    },
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+      flushWrites: async () => ({ ok: true, durable: true }),
+    },
+    pause: async () => ({ ok: true }),
+  })
+
+  await assert.rejects(
+    callbacks.onSubmissionFailure({
+      order,
+      error: Object.assign(new Error("post-only order would take"), {
+        code: "POST_ONLY_WOULD_TAKE",
+      }),
+      outcome: "REJECTED",
+    }),
+    (error) => error.code === "HARVESTER_CONSERVATIVE_DEFINITE_REJECTION_PENDING_ORDER_REMOVAL_FORBIDDEN",
+  )
 })
