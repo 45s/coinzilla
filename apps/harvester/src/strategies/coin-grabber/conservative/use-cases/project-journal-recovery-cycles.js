@@ -27,8 +27,8 @@ function requireObject({ value, field }) {
 
 function throwConservativeRecoveryCycleProjectionError({ message }) {
   const error = new Error(message)
-  error.name = "ConservativeRecoveryCycleProjectionError"
-  error.code = "CONSERVATIVE_RECOVERY_CYCLE_INVALID"
+  error.name = "StrategyRecoveryCycleProjectionError"
+  error.code = "STRATEGY_RECOVERY_CYCLE_INVALID"
   throw error
 }
 
