@@ -1,6 +1,6 @@
-import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError, sendJson } from "./http-response.js"
 import { requireMutationSession, resolveAuthenticatedSession } from "./http-security.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 
 export async function handleAccountsList({ request, response, resolveSession, listAccounts, allowedOrigins }) {
   const session = await resolveAuthenticatedSession({ request,
