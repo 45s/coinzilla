@@ -11,6 +11,10 @@ import { createPositionId } from "../../../../domain/portfolio/position.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
+  CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
+  createConservativeDurableIntentPublicationError,
+} from "./durable-intent-publication-error.js"
+import {
   createConservativeOrderCancellationCommand,
   createConservativeOwnedBuyCancellationWorkflow,
 } from "./create-owned-buy-cancellation-workflow.js"
@@ -392,3 +396,48 @@ nodeTest("does not raise a second safety pause when the caller owns pause finali
   assert.deepEqual(harness.calls.pauses, [], "the safety-pause caller owns the single pause finalization")
   assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"], "the owned BUY is canceled only once")
 })
+
+nodeTest("blocks shutdown BUY cancellation when Journal intent is not durable and exposes the exact reason", async () => {
+  const cause = new Error("Journal serialization failed")
+  const reasonCode = "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE"
+  const explanation = "REASON: The Journal did not confirm the shutdown cancellation intent; broker cancellation was not attempted."
+  const error = createConservativeDurableIntentPublicationError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_FLUSH_FAILED,
+    message: explanation,
+    explanation,
+    reasonCode,
+    context: {
+      eventName: "harvester.order_cancellation_requested",
+      symbol: "ADAUSDT",
+      side: "BUY",
+      clientOrderId: "conservative-owned-buy",
+    },
+    cause,
+  })
+  const harness = createCancellationHarness({
+    active: true,
+    contextOverrides: {
+      publishDurableIntent: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "PROCESS_SHUTDOWN",
+    pauseOnFailure: true,
+  })
+
+  assert.equal(result.ok, false, "A shutdown cancellation without durable Journal intent must remain blocked.")
+  assert.equal(result.errors[0], error, "The shutdown workflow must preserve the exact typed Journal-intent failure.")
+  assert.equal(result.reasonCode, reasonCode, "The failed shutdown decision must expose its stable workflow reason.")
+  assert.equal(result.pauseReason, reasonCode, "The market pause must use the same stable shutdown decision reason.")
+  assert.equal(result.explanation, explanation, "The failed shutdown decision must explain why broker cancellation was not attempted.")
+  assert.equal(result.errors[0].cause, cause, "The Journal serialization failure must remain available as the nested cause.")
+  assert.deepEqual(harness.calls.brokerCancels, [], "The broker cancellation API must never be called before durable intent acknowledgement.")
+  assert.equal(harness.calls.pauses.length, 1, "The blocked shutdown cancellation must raise one owning strategy pause.")
+  assert.equal(harness.calls.pauses[0].reasonCode, reasonCode, "The pause must preserve the exact shutdown decision reason.")
+  assert.equal(harness.calls.pauses[0].explanation, explanation, "The pause diagnostic must explain the fail-closed decision.")
+})
+
