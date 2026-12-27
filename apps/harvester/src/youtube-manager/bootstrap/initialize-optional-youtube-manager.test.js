@@ -70,17 +70,22 @@ test("preserves typed initialization failure identity and cause in safe availabi
   assert.equal(logs[0].stage, "database-open")
 })
 
-test("does not expose credential material or filesystem paths in availability diagnostics", async () => {
+test("does not expose credential material or filesystem paths in availability diagnostics or logs", async () => {
+  const logs = []
   const result = await initializeOptionalYoutubeManager({
     env: {
       YOUTUBE_MANAGER_PAIRING_CODE: "b".repeat(40),
     },
     createFeature: async () => {
-      throw Object.assign(new Error("failed opening C:\\Users\\operator\\private\\youtube.db with token=secret"), {
+      throw Object.assign(new Error("failed opening C:\\Users\\operator\\private\\youtube.db with access_token=secret Bearer token-value"), {
         code: "SQLITE_CANTOPEN",
       })
     },
-    logger: { warn() {} },
+    logger: {
+      warn(entry) {
+        logs.push(entry)
+      },
+    },
   })
 
   assert.equal(result.availability.error.code, "YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED")
