@@ -211,7 +211,7 @@ function validateProjectionData({ projection, marketMetadata, strategyReplayAdap
     throw new TypeError("restoreHarvesterJournalState requires a successful recovery projection")
   }
   const { data } = projection
-  for (const field of ["orders", "fills", "recoveryCycles", "pausedMarkets"]) {
+  for (const field of ["orders", "fills", "pausedMarkets"]) {
     if (!Array.isArray(data[field])) {
       throw new TypeError(`Recovery projection ${field} must be an array`)
     }
@@ -232,14 +232,11 @@ function validateProjectionData({ projection, marketMetadata, strategyReplayAdap
   }
 }
 
-function createPortfolioEvents({ data }) {
+function createPortfolioEvents({ data, strategyReplayAdapters }) {
+  const strategyEvents = strategyReplayAdapters.createReplayEvents({ data })
   const portfolioEvents = [
-    ...data.fills.map((fill) => ({ type: "fill", 
-      sequence: fill.sequence, 
-      value: fill })),
-    ...data.recoveryCycles.map((cycle) => ({ type: "cycle", 
-      sequence: cycle.sequence, 
-      value: cycle })),
+    ...data.fills.map((fill) => ({ type: "fill", sequence: fill.sequence, value: fill })),
+    ...strategyEvents,
   ]
   if (portfolioEvents.some((event) => !Number.isSafeInteger(event.sequence) || event.sequence < 0)) {
     throw new TypeError("Recovery projection must retain a valid Journal sequence for every fill and cycle")
@@ -272,20 +269,6 @@ function replayFillEvent({
     state,
     sessions,
     orders,
-  })
-}
-function replayRecoveryCycleEvent({
-      item,
-      sequence,
-      market,
-      state,
-      strategyReplayAdapters,
-    }) {
-  strategyReplayAdapters.replayRecoveryCycle({
-    item,
-    sequence,
-    market,
-    state,
   })
 }
 function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters, sessions, orders }) {
@@ -333,6 +316,8 @@ function assertStrategyReplayAdapters(strategyReplayAdapters) {
       typeof strategyReplayAdapters.createOrderRestorationState !== "function" ||
       typeof strategyReplayAdapters.createOrderRestorationResult !== "function" ||
       typeof strategyReplayAdapters.createRestoredState !== "function" ||
+      typeof strategyReplayAdapters.createReplayEvents !== "function" ||
+      typeof strategyReplayAdapters.replayStrategyEvent !== "function" ||
       typeof strategyReplayAdapters.validateStrategyProjection !== "function") {
     throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
   }
