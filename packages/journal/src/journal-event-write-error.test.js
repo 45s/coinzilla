@@ -6,7 +6,11 @@ import path from "node:path"
 
 import { Journal } from "./journal.js"
 import { JOURNAL_STORE } from "./journal-store-injection.js"
-import { JournalEventSerializationError, JOURNAL_EVENT_WRITE_ERROR_CODES } from "./journal-event-write-error.js"
+import {
+  JournalEventAppendError,
+  JournalEventSerializationError,
+  JOURNAL_EVENT_WRITE_ERROR_CODES,
+} from "./journal-event-write-error.js"
 
 async function createJournalHarness({ store } = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "coinzilla-journal-error-"))
@@ -15,8 +19,12 @@ async function createJournalHarness({ store } = {}) {
   const eventBus = {
     subscribeAll: ({ handler }) => {
       publish = handler
-      return { ok: true,
-subscription: { unsubscribe() {} } }
+      return {
+        ok: true,
+        subscription: {
+          unsubscribe() {},
+        },
+      }
     },
     flush: async () => ({ ok: true }),
   }
@@ -37,8 +45,10 @@ subscription: { unsubscribe() {} } }
     publish,
     cleanup: async () => {
       await journal.close()
-      await rm(directory, { recursive: true,
-force: true })
+      await rm(directory, {
+        recursive: true,
+        force: true,
+      })
     },
   }
 }
@@ -69,8 +79,10 @@ test("reports a typed Journal serialization failure with event identity and orig
       id: "event-456",
       name: "strategy.paused",
       source: "harvester",
-      data: { symbol: "ADAUSDT",
-reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE" },
+      data: {
+        symbol: "ADAUSDT",
+        reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+      },
     })
 
     const flushed = await harness.journal.flushWrites()
@@ -106,7 +118,9 @@ test("wraps an append failure with a typed error and preserves the store cause t
     createSession: async () => ({
       filePath: "test-session.jsonl",
     }),
-    append: async () => { throw cause },
+    append: async () => {
+      throw cause
+    },
     sync: async () => {},
     closeSession: async () => {},
     releaseWriter: async () => {},
@@ -117,13 +131,16 @@ test("wraps an append failure with a typed error and preserves the store cause t
       id: "event-append-1",
       name: "order.cancel_requested",
       source: "harvester",
-      data: { symbol: "ADAUSDT",
-reason: "PROCESS_SHUTDOWN" },
+      data: {
+        symbol: "ADAUSDT",
+        reason: "PROCESS_SHUTDOWN",
+      },
     })
 
     const flushed = await harness.journal.flushWrites()
     const error = flushed.errors[0]
     assert.equal(flushed.ok, false)
+    assert.equal(error instanceof JournalEventAppendError, true)
     assert.equal(error.name, "JournalEventAppendError")
     assert.equal(error.code, JOURNAL_EVENT_WRITE_ERROR_CODES.APPEND_FAILED)
     assert.equal(error.cause, cause)
