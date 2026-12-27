@@ -129,6 +129,7 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
         records,
         validateStrategySubmissionOwnership,
         isStrategyManagedSellOrder,
+        strategyProjectionAdapters,
       })
     }
     validateLocalDeferralTransitions({ records })
