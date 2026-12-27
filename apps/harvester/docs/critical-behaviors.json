@@ -12746,6 +12746,15 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/bootstrap/start-harvester/service-startup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
