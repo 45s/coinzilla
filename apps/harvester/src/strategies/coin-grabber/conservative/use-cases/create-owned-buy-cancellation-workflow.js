@@ -259,6 +259,7 @@ async function cancelActiveOwnedBuyOrders({
       ...(failureReasons.length === 1
         ? {
           reasonCode: failureReasons[0].reasonCode,
+          pauseReason: failureReasons[0].reasonCode,
           explanation: failureReasons[0].explanation,
         }
         : {}),
