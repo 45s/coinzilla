@@ -72,7 +72,7 @@ The PR now enforces explicit strategy identity at the shared Portfolio balance-q
 
 **Status: IN PROGRESS.** The prior DDD-06 layer-direction and broker-capability work delivered by PR #2119 is a foundation, not completion of the owner's strategy-isolation architecture.
 
-The required target is strategy-first under `src/strategies/`: Coin Grabber Aggressive, Coin Grabber Conservative, and Legacy Position Reducer each own their domain, application, use cases, strategy-specific infrastructure, bootstrap composition, public `index.js`, and direct tests. Genuinely neutral contracts and technical capabilities belong under `src/shared/`. Root `src/index.js` and shared bootstrap are the only cross-context composition roots. No strategy imports another strategy's private implementation; shared code never owns strategy policy.
+The required target is strategy-first under `src/strategies/`: Coin Grabber Aggressive, Coin Grabber Conservative, and Legacy Position Reducer each own their domain, application, use cases, strategy-specific infrastructure, bootstrap composition, public `index.js`, and direct tests. Genuinely neutral contracts and technical capabilities belong under `src/shared/`. Root `src/index.js` and `src/bootstrap/` are the cross-context composition roots; `src/shared/` remains strategy-neutral and never imports strategy implementations. No strategy imports another strategy's private implementation; shared code never owns strategy policy.
 
 The current PR tree contains all three production bounded contexts under `src/strategies/`: `coin-grabber/aggressive/`, `coin-grabber/conservative/`, and `legacy-position-reducer/`. Their domain and use-case implementations and direct tests are owned by those contexts; strategy-specific infrastructure and bootstrap modules are placed with the owning context where those responsibilities exist. Canonical public `index.js` entrypoints expose composition contracts. The generic `src/domain/strategies/` and `src/use-cases/strategies/` implementation trees and canonical `recovery-seller` source namespace are absent. Strategy identity is defined under `src/shared/domain/strategy-ids.js`. Generic infrastructure and bootstrap remain only where they provide strategy-neutral technical services or application-wide composition, including the account-wide Portfolio transaction boundary and journal projection; those shared services receive strategy-specific policy/validators through injected public contracts.
 
@@ -169,7 +169,7 @@ PR #2107 is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 is tra
 
 - Aggressive stop, grid BUY submission, grid SELL submission and fill accounting are under `src/strategies/coin-grabber/aggressive/use-cases/`.
 - Conservative Portfolio/RecoveryLedger fill accounting is under `src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js`; it is strategy-owned accounting, not a strategy-neutral helper.
-- `src/../src/bootstrap/create-latest-transition-evaluator.js` is the shared composition entry and now dispatches Aggressive through `src/strategies/coin-grabber/aggressive/index.js`. Conservative and LPR dispatch paths are still transitional and must be migrated to their public strategy contracts.
+- `src/bootstrap/create-latest-transition-evaluator.js` is the root composition entry and now dispatches Aggressive through `src/strategies/coin-grabber/aggressive/index.js`. Conservative and LPR dispatch paths are still transitional and must be migrated to their public strategy contracts.
 - Recovery Seller accounting, action authorization, order submission, runtime evaluation, durable STOP, transition evaluation, STOP resolution, mixed-SELL reconciliation fact recording and order callbacks are under `src/strategies/legacy-position-reducer/use-cases/`.
 - `src/bootstrap/create-recovery-seller-runtime-dispatch.js` remains in bootstrap: it composes the RS evaluator with account runtime dependencies and is not strategy policy.
 - Strategy-neutral `execute-strategy-decision.js`, `strategy-order-commitments.js`, order-event processing, `OrderRegistry`, and account-wide serialization remain shared because their contracts coordinate more than one strategy.
@@ -1218,7 +1218,7 @@ Exact-head Windows Scenario Runner and Harvester startup regressions exposed one
 
 ## 2026-12-11 public evaluator export correction
 
-The Windows production-flow scenario runner then exposed an ESM named-export mismatch: shared composition requested the Conservative implementation's private symbol name from its public index, while the index intentionally exposes the normalized `createLatestTransitionEvaluator` contract. Shared composition now imports that public symbol under its local Conservative alias. This preserves the strategy public API and changes no decision policy or trading behavior.
+The Windows production-flow scenario runner then exposed an ESM named-export mismatch: shared composition requested the Conservative implementation's private symbol name from its public index, while the index intentionally exposes the normalized `createLatestTransitionEvaluator` contract. Root bootstrap composition now imports that public symbol under its local Conservative alias. This preserves the strategy public API and changes no decision policy or trading behavior.
 
 
 ## 2026-12-11 multi-market fixture boundary correction
