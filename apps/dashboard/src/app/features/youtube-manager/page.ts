@@ -22,6 +22,23 @@ function getErrorStatus(error: unknown): number | null {
   return typeof status === 'number' ? status : null;
 }
 
+function resolveOAuthCallbackFailureMessage(code: string | undefined): string {
+  const messages: Readonly<Record<string, string>> = {
+    OAUTH_ACCESS_DENIED: 'Google authorization was denied. Try again and grant the requested YouTube comment permission.',
+    OAUTH_STATE_INVALID: 'The Google authorization request expired or could not be verified. Start a new connection.',
+    OAUTH_REDIRECT_MISMATCH: 'The Google OAuth callback does not match the configured redirect URI. Verify YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI.',
+    OAUTH_CODE_MISSING: 'Google did not return an authorization code. Start a new connection.',
+    GOOGLE_AUTHORIZATION_CODE_EXCHANGE_FAILED: 'Google rejected the authorization-code exchange. Verify the OAuth client ID, client secret, redirect URI and consent configuration.',
+    YOUTUBE_SCOPE_NOT_GRANTED: 'The required YouTube comment permission was not granted. Reconnect the account and approve the YouTube comment scope.',
+    GOOGLE_ACCOUNT_LINK_FAILED: 'Google identity could not be verified or the account credentials could not be saved. Check the Harvester YouTube Manager log for the underlying reason.',
+    GOOGLE_TEMPORARILY_UNAVAILABLE: 'Google OAuth is temporarily unavailable. Check Harvester connectivity and the YouTube Manager log.',
+    YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED: 'Google authorization failed. Check the Harvester YouTube Manager log for the underlying reason.',
+  };
+  return code && messages[code]
+    ? messages[code]
+    : 'Google authorization was not completed. You can try connecting the account again.';
+}
+
 function getErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null) {
     const payload = (error as {
@@ -387,8 +404,9 @@ export class YouTubeManagerComponent {
     if (result === 'connected') {
       this.noticeMessage.set('Google account connected. Refreshing account state…');
     }
-    if (result === 'authorization_failed') {
-      this.errorMessage.set('Google authorization was not completed. You can try connecting the account again.');
+    if (result === 'authorization_failed' || result?.startsWith('authorization_failed:')) {
+      const code = result.includes(':') ? result.split(':', 2)[1] : undefined;
+      this.errorMessage.set(resolveOAuthCallbackFailureMessage(code));
     }
     if (result === 'unavailable') {
       this.errorMessage.set("Google OAuth is not configured in Harvester's YouTube Manager settings.");
