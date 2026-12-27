@@ -85,6 +85,25 @@ error })
   return undefined
 }
 
+function createCancellationOutcomeFailure({ logger, order, reason, state, cause, code, explanation }) {
+  const error = createCancellationBoundaryError({
+    code,
+    operation: "persist-operational-state-cancellation-outcome",
+    order,
+    reason,
+    reasonSuffix: "BUY_CANCEL_OUTCOME_NOT_DURABLE",
+    state,
+    cause,
+    explanation,
+  })
+  reportCancellationBoundaryFailure({ logger, error })
+  return {
+    ok: false,
+    cancellationOutcome: "OUTCOME_UNKNOWN",
+    errors: [error],
+  }
+}
+
 async function persistCancellationOutcome({
   callback,
   order,
@@ -95,72 +114,30 @@ async function persistCancellationOutcome({
   state,
 }) {
   if (typeof callback !== "function") {
-    const error = createCancellationBoundaryError({
+    return createCancellationOutcomeFailure({
+      logger, order, reason, state,
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE,
-      operation: "persist-operational-state-cancellation-outcome",
-      order,
-      reason,
-      reasonSuffix: "BUY_CANCEL_OUTCOME_NOT_DURABLE",
-      state,
       explanation: `REASON: Operational State cancellation-outcome persistence is unavailable for ${order.market.symbol}; the broker cancellation outcome cannot be considered durable.`,
     })
-    reportCancellationBoundaryFailure({
-      logger,
-      error,
-    })
-    return {
-      ok: false,
-      cancellationOutcome: "OUTCOME_UNKNOWN",
-      errors: [error],
-    }
   }
   let result
   try {
-    result = await callback({
-      order,
-      canceledOrder,
-      reason,
-      outcome,
-    })
+    result = await callback({ order, canceledOrder, reason, outcome })
   } catch (cause) {
-    const error = createCancellationBoundaryError({
+    return createCancellationOutcomeFailure({
+      logger, order, reason, state, cause,
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_PERSISTENCE_FAILED,
-      operation: "persist-operational-state-cancellation-outcome",
-      order,
-      reason,
-      reasonSuffix: "BUY_CANCEL_OUTCOME_NOT_DURABLE",
-      state,
-      cause,
       explanation: `REASON: Operational State threw while persisting the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
     })
-    reportCancellationBoundaryFailure({ logger,
-error })
-    return {
-      ok: false,
-      cancellationOutcome: "OUTCOME_UNKNOWN",
-      errors: [error],
-    }
   }
   if (result?.ok === true && result.data?.durable === true) {
     return undefined
   }
-  const error = createCancellationBoundaryError({
+  return createCancellationOutcomeFailure({
+    logger, order, reason, state, cause: result?.errors?.[0],
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE,
-    operation: "persist-operational-state-cancellation-outcome",
-    order,
-    reason,
-    reasonSuffix: "BUY_CANCEL_OUTCOME_NOT_DURABLE",
-    state,
-    cause: result?.errors?.[0],
     explanation: `REASON: Operational State did not acknowledge the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
   })
-  reportCancellationBoundaryFailure({ logger,
-error })
-  return {
-    ok: false,
-    cancellationOutcome: "OUTCOME_UNKNOWN",
-    errors: [error],
-  }
 }
 
 function classifyCancellationResponse({
