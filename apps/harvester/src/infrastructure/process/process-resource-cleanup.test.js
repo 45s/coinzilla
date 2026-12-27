@@ -122,3 +122,22 @@ nodeTest("keeps optional Telegram diagnostics isolated from shutdown", () => {
     delivered: 2,
   }])
 })
+
+
+nodeTest("accepts an already-released process lock as confirmed cleanup", async () => {
+  const errors = await releaseProcessLock({
+    processLock: {
+      release: async () => ({
+        ok: true,
+        released: false,
+        alreadyReleased: true,
+      }),
+    },
+    allowProcessLockRelease: true,
+    journalClosed: true,
+    eventBusClosed: true,
+    tradingHistoryApiClosed: true,
+    databaseClosed: true,
+  })
+  assert.deepEqual(errors, [])
+})
