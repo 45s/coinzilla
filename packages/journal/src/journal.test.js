@@ -6,7 +6,7 @@ import os from "node:os"
 import path from "node:path"
 
 import { EventBus } from "@coinzilla/event-bus"
-import { Journal } from "./index.js"
+import { Journal, JournalEventAppendError } from "./index.js"
 import { JOURNAL_STORE } from "./journal-store-injection.js"
 
 async function createTestJournal() {
@@ -839,11 +839,21 @@ async function assertFirstAppendFailure({
     false,
     "The record whose append fails must report the original storage error.",
   )
-  assert.equal(
-    first.errors[0],
-    appendState.appendError,
-    "The first failed append must preserve the original adapter error object.",
+  assert.ok(
+    first.errors[0] instanceof JournalEventAppendError,
+    "The first failed append must return the operation-specific Journal error.",
   )
+  assert.equal(
+    first.errors[0].cause,
+    appendState.appendError,
+    "The typed Journal error must preserve the original adapter error as its cause.",
+  )
+  assert.equal(first.errors[0].code, "JOURNAL_EVENT_APPEND_FAILED")
+  assert.deepEqual(first.errors[0].context, {
+    eventId: "append-failed",
+    eventName: "journal.append_failure",
+    phase: "APPEND",
+  })
   assert.ok(
     appendState.partialContent.length > 0,
     "The injected failure must occur after a non-empty prefix reaches the session file.",
