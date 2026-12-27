@@ -239,7 +239,7 @@ function createPortfolioEvents({ data, strategyReplayAdapters }) {
     ...strategyEvents,
   ]
   if (portfolioEvents.some((event) => !Number.isSafeInteger(event.sequence) || event.sequence < 0)) {
-    throw new TypeError("Recovery projection must retain a valid Journal sequence for every fill and cycle")
+    throw new TypeError("Recovery projection must retain a valid Journal sequence for every fill and strategy event")
   }
   portfolioEvents.sort((...events) => {
     const [left, right] = events
@@ -294,13 +294,7 @@ function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters,
       })
       continue
     }
-    replayRecoveryCycleEvent({
-      item,
-      sequence,
-      market,
-      state,
-      strategyReplayAdapters,
-    })
+    strategyReplayAdapters.replayStrategyEvent({ item, sequence, market, state })
   }
   return state
 }
@@ -310,7 +304,6 @@ function assertStrategyReplayAdapters(strategyReplayAdapters) {
   if (!strategyReplayAdapters ||
       typeof strategyReplayAdapters.assertReplaySupported !== "function" ||
       typeof strategyReplayAdapters.replayFill !== "function" ||
-      typeof strategyReplayAdapters.replayRecoveryCycle !== "function" ||
       typeof strategyReplayAdapters.createOrderOwnership !== "function" ||
       typeof strategyReplayAdapters.restoreOrderCancellation !== "function" ||
       typeof strategyReplayAdapters.createOrderRestorationState !== "function" ||
@@ -334,7 +327,6 @@ function createRestoredJournalStateResult({
   data,
   strategyReplayAdapters,
   stickySafetyBlockers,
-  recoveryCycleEvaluations,
   replayState,
   orderState,
   orderRegistry,
@@ -347,7 +339,6 @@ function createRestoredJournalStateResult({
     orderRegistry,
     journalFills: Object.freeze([...data.fills]),
     stickySafetyBlockers: Object.freeze([...stickySafetyBlockers]),
-    recoveryCycleEvaluations: Object.freeze([...recoveryCycleEvaluations]),
     accountSnapshots: Object.freeze([...(data.accountSnapshots ?? [])]),
     openOrderSnapshots: Object.freeze([...(data.openOrderSnapshots ?? [])]),
     sessions: Object.freeze([...(data.sessions ?? [])]),
@@ -370,7 +361,7 @@ function createRestoredJournalState({
   })
   const { data, stickySafetyBlockers, strategyPausedMarkets } = validated
   const replayState = replayPortfolioEvents({
-    events: createPortfolioEvents({ data }),
+    events: createPortfolioEvents({ data, strategyReplayAdapters }),
     marketMetadata,
     strategyReplayAdapters,
     sessions: data.sessions,
