@@ -51,7 +51,7 @@ export function logYoutubeManagerRouteFailure({
 
 export function resolveYoutubeManagerSafeFailureReason(error) {
   if (typeof error?.code === "string" && /^[A-Z0-9_]{1,80}$/.test(error.code)) {
-    return error.code
+    return `The underlying operation failed with ${error.code}. See the Harvester log entry for component=youtube-manager to inspect the underlying cause.`
   }
-  return "See the Harvester log entry for component=youtube-manager to inspect the underlying cause."
+  return "The underlying operation failed. See the Harvester log entry for component=youtube-manager to inspect the cause."
 }
