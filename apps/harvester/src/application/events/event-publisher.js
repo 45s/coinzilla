@@ -5,7 +5,15 @@ function createFailureReporter({ logger } = {}) {
     try {
       logger?.error?.({
         message: "Harvester event publication failed",
-        eventName: event?.name,
+        component: "HarvesterEventPublisher",
+        operation: event?.name === "journal.flush_writes"
+          ? "flush-journal-writes"
+          : event?.name === "journal.flush"
+            ? "flush-journal"
+            : "publish-event",
+        eventName: event?.name ?? null,
+        reasonCode: error?.code ?? "HARVESTER_EVENT_PUBLICATION_FAILED",
+        reason: `REASON: ${error?.message ?? "Harvester event publication failed without an error message."}`,
         error,
       })
     } catch {
