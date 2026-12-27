@@ -154,3 +154,55 @@ test("retains broker uncertainty when the Operational State outcome port is miss
   assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCEL_OUTCOME_NOT_DURABLE")
   assert.match(result.errors[1].explanation, /^REASON: /)
 })
+
+test("retains safety-pause publication and outcome persistence failures before broker I/O", async () => {
+  const pauseCause = new Error("strategy pause event publication failed")
+  const persistenceCause = new Error("Operational State NOT_SENT outcome write failed")
+  let brokerCalls = 0
+  const command = createConservativeOrderCancellationCommand({
+    dependencies: {
+      broker: {
+        cancelOrder: async () => { brokerCalls += 1; return { ok: true } },
+      },
+      eventPublisher: {
+        publish: async () => { throw pauseCause },
+      },
+      onOperationalStateCancellationIntent: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+      onOperationalStateCancellationOutcome: async () => { throw persistenceCause },
+      logger: { error() {} },
+    },
+    state: {
+      strategySafetyPauseCancellationInProgress: new Set(["ADAUSDT"]),
+      strategySafetyPauseStatuses: new Map([["ADAUSDT", {
+        reason: "SHUTDOWN",
+        status: "CANCELLING",
+        pauseFactPersisted: true,
+        pauseEventPublished: false,
+      }]]),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+    },
+  })
+
+  const result = await command({
+    order: {
+      market: { symbol: "ADAUSDT", id: "ada-usdt" },
+      side: "BUY",
+      clientOrderId: "shutdown-buy-pause-outcome",
+      brokerOrderId: "broker-buy-pause-outcome",
+    },
+    reason: "STRATEGY_SAFETY_PAUSE",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors.length, 2)
+  assert.equal(result.errors[0].cause, pauseCause)
+  assert.equal(result.errors[0].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_EVENT_PUBLICATION_FAILED)
+  assert.equal(result.errors[1].cause, persistenceCause)
+  assert.equal(result.errors[1].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_PERSISTENCE_FAILED)
+  assert.equal(result.reasonCode, "STRATEGY_SAFETY_PAUSE_BUY_CANCEL_OUTCOME_NOT_DURABLE")
+  assert.equal(brokerCalls, 0, "A failed safety-pause boundary must never reach broker cancellation.")
+})
