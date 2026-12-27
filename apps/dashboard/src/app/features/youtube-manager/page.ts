@@ -32,6 +32,9 @@ function resolveOAuthCallbackFailureMessage(code: string | undefined): string {
     YOUTUBE_SCOPE_NOT_GRANTED: 'The required YouTube comment permission was not granted. Reconnect the account and approve the YouTube comment scope.',
     GOOGLE_ACCOUNT_LINK_FAILED: 'Google identity could not be verified or the account credentials could not be saved. Check the Harvester YouTube Manager log for the underlying reason.',
     GOOGLE_TEMPORARILY_UNAVAILABLE: 'Google OAuth is temporarily unavailable. Check Harvester connectivity and the YouTube Manager log.',
+    YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE: 'Harvester is missing the encryption key version required by this OAuth operation. Restore that historical key in YOUTUBE_MANAGER_CREDENTIAL_KEYS, then start a new Google connection.',
+    YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED: 'Stored OAuth credentials could not be authenticated and decrypted. Verify the configured credential key ring and inspect the Harvester log.',
+    YOUTUBE_MANAGER_OAUTH_VERIFIER_ROTATION_CONFLICT: 'Pending OAuth state changed before its verifier could be rotated. Start a new Google connection.',
     YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED: 'Google authorization failed. Check the Harvester YouTube Manager log for the underlying reason.',
   };
   return code && messages[code]
