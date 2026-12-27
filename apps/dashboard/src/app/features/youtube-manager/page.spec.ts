@@ -138,6 +138,14 @@ describe('YouTubeManagerComponent', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed'));
   });
 
+  it('shows an actionable message for a typed Google OAuth callback failure', async () => {
+    fixture.destroy();
+    platform.readOAuthCallbackResult.mockReturnValue('authorization_failed:YOUTUBE_SCOPE_NOT_GRANTED');
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('YouTube comment permission was not granted'));
+  });
+
   it('displays the safe error message returned by the local service', async () => {
     api.listAccounts.mockRejectedValue(new HttpErrorResponse({
       status: 503,
