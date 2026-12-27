@@ -16,7 +16,11 @@ const SAFE_USE_CASE_MESSAGES = Object.freeze({
 })
 
 function sendUseCaseError({ request, response, error, allowedOrigins }) {
-  logYoutubeManagerRouteFailure({ request, error, operation: "draft-use-case" })
+  logYoutubeManagerRouteFailure({
+    request,
+    error,
+    operation: "draft-use-case",
+  })
   const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)
     ? error.code
     : "REQUEST_FAILED"
@@ -76,7 +80,11 @@ headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
 body: { drafts } })
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "list-drafts" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "list-drafts",
+    })
     sendError({ request,
 response,
 statusCode: 503,
@@ -298,7 +306,11 @@ headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
 body: { submissions } })
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "submission-history" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "submission-history",
+    })
     sendError({ request,
 response,
 statusCode: 503,
