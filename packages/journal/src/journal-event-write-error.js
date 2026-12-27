@@ -88,3 +88,27 @@ export class JournalSessionSyncError extends SystemCustomError {
     this.explanation = `REASON: Journal could not confirm durable session data during ${normalizedOperation}; the durability barrier failed closed. The original sync failure is retained as cause.`
   }
 }
+
+
+export class JournalOperationStateError extends SystemCustomError {
+  constructor({ code, operation, message, cause } = {}) {
+    const normalizedOperation = typeof operation === "string" && operation.trim() !== ""
+      ? operation
+      : "journal-operation"
+    const normalizedCode = typeof code === "string" && code.trim() !== ""
+      ? code
+      : "JOURNAL_OPERATION_STATE_INVALID"
+    const normalizedMessage = typeof message === "string" && message.trim() !== ""
+      ? message
+      : "Journal operation is not valid in the current lifecycle state."
+    super(normalizedMessage, {
+      code: normalizedCode,
+      context: {
+        component: "Journal",
+        operation: normalizedOperation,
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
+    this.explanation = `REASON: ${normalizedMessage}`
+  }
+}
