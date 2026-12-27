@@ -91,6 +91,10 @@ test("exposes structured failure reporting for lifecycle DTO mapping errors", ()
 
   assert.equal(logs.length, 1, "A mapper failure must be sent through the event publisher's structured logger.")
   assert.equal(logs[0].eventName, "order.updated", "The diagnostic must identify the lifecycle event that could not be mapped.")
+  assert.equal(logs[0].component, "HarvesterEventPublisher")
+  assert.equal(logs[0].operation, "publish-event")
+  assert.equal(logs[0].reasonCode, "HARVESTER_EVENT_PUBLICATION_FAILED")
+  assert.match(logs[0].reason, /^REASON: /)
   assert.equal(logs[0].error, error, "The diagnostic must retain the original mapper error.")
 })
 
@@ -108,6 +112,10 @@ test("normalizes a rejected write-only flush and reports the original failure", 
   assert.equal(result.errors[0], failure, "The publisher must preserve the original Journal failure.")
   assert.equal(reported.length, 1, "The publisher must report the write-only durability failure.")
   assert.equal(reported[0].eventName, "journal.flush_writes", "The diagnostic must identify the write-only flush operation.")
+  assert.equal(reported[0].component, "HarvesterEventPublisher")
+  assert.equal(reported[0].operation, "flush-journal-writes")
+  assert.equal(reported[0].reasonCode, "HARVESTER_EVENT_PUBLICATION_FAILED")
+  assert.match(reported[0].reason, /^REASON: /)
   assert.equal(reported[0].error, failure, "The diagnostic must retain the original Journal failure.")
 })
 
