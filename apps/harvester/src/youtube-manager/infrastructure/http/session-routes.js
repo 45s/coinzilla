@@ -1,4 +1,4 @@
-import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError, sendJson, sendRedirect } from "./http-response.js"
 import { readPairingBody, hasValidPairingBody } from "./http-request-body.js"
 import {
@@ -23,7 +23,7 @@ async function issuePairingSession({ request, pairSession, body }) {
 issuedSession }
   } catch (error) {
     logYoutubeManagerRouteFailure({ request, error, operation: "pair-session" })
-    return { status: "unavailable" }
+    return { status: "unavailable", reason: resolveYoutubeManagerSafeFailureReason(error) }
   }
 }
 
@@ -105,6 +105,7 @@ response,
 statusCode: 503,
 code: "PAIRING_UNAVAILABLE",
       message: "Pairing is temporarily unavailable.",
+      reason: result.reason ?? "See the Harvester log entry for component=youtube-manager to inspect the underlying cause.",
       headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
     })
@@ -173,6 +174,7 @@ allowedOrigins }),
       statusCode: 503,
       code: "SESSION_UNAVAILABLE",
       message: "The session could not be revoked.",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
       headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
     })
@@ -266,6 +268,7 @@ allowedOrigins }),
       statusCode: 503,
       code: "OAUTH_UNAVAILABLE",
       message: "Google authorization is temporarily unavailable.",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
       headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
     })
