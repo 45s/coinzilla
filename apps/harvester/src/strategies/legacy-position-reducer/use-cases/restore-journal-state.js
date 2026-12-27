@@ -162,3 +162,25 @@ export function createLegacyPositionReducerOrderOwnership({ order }) {
     ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
   })
 }
+
+
+export function resolveLegacyPositionReducerJournalStrategyId({ item, matchingOrder, strategyMode } = {}) {
+  const explicitStrategyId = item?.strategyId ?? matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
+  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
+    try {
+      return normalizeStrategyId({ strategyId: explicitStrategyId }) === StrategyId.LEGACY_POSITION_REDUCER
+        ? StrategyId.LEGACY_POSITION_REDUCER
+        : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const purpose = item?.purpose ?? matchingOrder?.purpose
+  const cycleId = item?.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId
+  return purpose === "RECOVERY_BUY" ||
+    (purpose === "RECOVERY_SELL" && typeof cycleId === "string" && cycleId.trim()) ||
+    strategyMode === "legacy-position-reducer" ||
+    strategyMode === "recovery-seller"
+    ? StrategyId.LEGACY_POSITION_REDUCER
+    : undefined
+}
