@@ -128,9 +128,11 @@ function findSharedBootstrapImportViolations({ module }) {
   const violations = []
   for (const { specifier, kind } of extractModuleImports(module)) {
     if (specifier.includes("/bootstrap/")) {
-      violations.push({ file: module.file,
-specifier,
-kind })
+      violations.push({
+        file: module.file,
+        specifier,
+        kind,
+      })
     }
   }
   return violations
