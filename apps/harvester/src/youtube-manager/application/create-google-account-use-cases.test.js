@@ -200,7 +200,10 @@ test("marks invalid_grant accounts for reauthorization but preserves credentials
   await assert.rejects(
     revoked.useCases.getAccessToken({ ownerId: "owner",
 accountId: "account-id" }),
-    (error) => error.code === "REAUTHORIZATION_REQUIRED" && !error.message.includes("sensitive"),
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "REAUTHORIZATION_REQUIRED"
+      && error.cause?.code === "invalid_grant"
+      && !error.message.includes("sensitive"),
   )
   assert.deepEqual(revoked.calls.reauthorization, [{ ownerId: "owner",
 accountId: "account-id" }])
