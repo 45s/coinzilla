@@ -208,11 +208,21 @@ clientOrderId: "other" })
     symbol: "ADAUSDT",
     strategyId: "coin-grabber",
   }), [ownedUnknown])
+  assert.deepEqual(getUnknownOwnedBuyOrders({ state }), [ownedUnknown, otherStrategy])
   assert.deepEqual(getActiveBuyOrdersToCancel({
     state,
     onlySymbol: "ADAUSDT",
     strategyId: "coin-grabber",
   }), [ownedOpen])
+  const conservativeState = {
+    registry: {
+      getActiveOrders: () => [ownedOpen, otherStrategy],
+      getOwnership: ({ clientOrderId }) => ({
+        strategyId: clientOrderId === "other" ? "legacy-position-reducer" : "CG_coinGrabber",
+      }),
+    },
+  }
+  assert.deepEqual(getActiveBuyOrdersToCancel({ state: conservativeState }), [ownedOpen])
 })
 
 test("blocks cancellation when eligibility or durable intent preparation fails", async () => {
@@ -253,6 +263,18 @@ errors: [intentError] }),
   assert.equal(intentFailure.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE")
   assert.equal(pauseInput.reasonCode, intentFailure.reasonCode)
   assert.equal(pauseInput.error, intentFailure.errors[0])
+
+  const prepared = await prepareOwnedBuyCancellation({
+    context: {
+      ensureCancellationEligible: async () => ({ ok: true }),
+      publishDurableIntent: async () => ({ ok: true }),
+    },
+    order,
+    reason: "PROCESS_SHUTDOWN",
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(prepared, undefined, "A durably prepared cancellation may proceed to the broker.")
 })
 
 test("marks a thrown broker cancellation as unknown and validates terminal response identity", async () => {
@@ -401,6 +423,26 @@ errors: [input.error] }),
     pauseOnFailure: false,
   })
   assert.equal(stale.ok, false)
+
+  const updatedRegistry = {
+    getOrder: () => canceled,
+  }
+  const applied = await applyOwnedBuyCancellationToRegistry({
+    context: {
+      state: {
+        registry: {
+          getOrder: () => order,
+          applyUpdate: () => ({ registry: updatedRegistry }),
+        },
+      },
+    },
+    order,
+    cancellation: canceled,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(applied.ok, true)
+  assert.equal(applied.data.reconciledOrder, canceled)
 })
 
 test("reconciles cancellation fills and reports retrieval, identity, quantity, and accounting failures", async () => {
@@ -468,6 +510,40 @@ errors: [processingFailure] }),
   })
   assert.equal(processed.ok, false)
   assert.equal(processed.errors[0], processingFailure)
+
+  const invalidHistory = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: { getFills: async () => ({ ok: true, data: [{ tradeId: "not-a-Fill" }] }) },
+      pause: async () => undefined,
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(invalidHistory.ok, false)
+  assert.match(invalidHistory.errors[0].message, /different order/)
+
+  const duplicateHistory = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: {
+        getFills: async () => ({
+          ok: true,
+          data: [
+            createCanonicalBuyFill({ quantity: "0.05" }),
+            createCanonicalBuyFill({ quantity: "0.05" }),
+          ],
+        }),
+      },
+      pause: async () => undefined,
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(duplicateHistory.ok, false)
+  assert.match(duplicateHistory.errors[0].message, /conflicting duplicate/)
 
   const reconciled = await reconcileOwnedBuyCancellationFills({
     context: {
