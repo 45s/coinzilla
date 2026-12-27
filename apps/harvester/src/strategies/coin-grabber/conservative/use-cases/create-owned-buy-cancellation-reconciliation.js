@@ -216,7 +216,9 @@ function createOwnedBuyCancellationFailureError({
     strategyId: StrategyId.COIN_GRABBER,
   }
   return createConservativeDurableIntentPublicationError({
-    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
+    code: reasonCode.endsWith("_NOT_SENT")
+      ? CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_NOT_SENT
+      : CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
     message: explanation,
     explanation,
     reasonCode,
@@ -243,8 +245,11 @@ function resolveCancellationFailureDetails({
 }) {
   const reasonCode = error?.reasonCode ?? result?.reasonCode ??
     `${reasonPrefix}_BUY_CANCELLATION_${reasonSuffix}`
-  const explanation = error?.explanation ?? result?.explanation ??
-    `REASON: BUY cancellation for ${order.market.symbol} was blocked because ${reasonCode}.`
+  const explanation = error?.explanation ?? result?.explanation ?? (
+    reasonSuffix === "NOT_SENT"
+      ? `REASON: The broker confirmed that BUY cancellation for ${order.market.symbol} was not sent; the owned order remains active and requires a safe retry after the blocking condition is resolved.`
+      : `REASON: BUY cancellation for ${order.market.symbol} was blocked because ${reasonCode}.`
+  )
   return { reasonCode,
 explanation }
 }
