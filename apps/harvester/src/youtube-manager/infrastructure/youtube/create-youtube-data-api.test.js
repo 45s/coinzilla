@@ -63,11 +63,20 @@ test("marks network, server and incomplete-success outcomes unknown", async () =
       throw new Error("private network error")
     },
   })
+  const networkFailure = new Error("private network failure")
+  const networkWithCause = createYoutubeDataApi({
+    fetchImpl: async () => {
+      throw networkFailure
+    },
+  })
   await assert.rejects(
-    network.insertTopLevelComment({ accessToken: "token",
+    networkWithCause.insertTopLevelComment({ accessToken: "token",
 videoId: "video",
 commentText: "comment" }),
-    (error) => error.code === "youtube_network_outcome_unknown" && error.outcome === "unknown",
+    (error) => error instanceof YouTubeDataApiError
+      && error.code === "youtube_network_outcome_unknown"
+      && error.outcome === "unknown"
+      && error.cause === networkFailure,
   )
 
   const serverError = createYoutubeDataApi({
