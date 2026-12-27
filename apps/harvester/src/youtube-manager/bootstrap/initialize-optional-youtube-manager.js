@@ -2,6 +2,7 @@ import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js
 import {
   YoutubeManagerInitializationError,
   toYoutubeManagerSafeDiagnostic,
+  toYoutubeManagerSafeErrorSummary,
 } from "../application/errors/youtube-manager-initialization-error.js"
 
 function resolvePairingAvailability({ env } = {}) {
@@ -39,7 +40,7 @@ function logInitializationFailure({ logger, error, diagnostic } = {}) {
       errorName: error?.name ?? "Error",
       errorCode: diagnostic.code,
       reason: diagnostic.reason,
-      error,
+      error: toYoutubeManagerSafeErrorSummary(error),
     })
   } catch {
     // Optional feature diagnostics must never interrupt Harvester startup.
