@@ -1,5 +1,5 @@
 import { syncBuiltinESMExports } from "node:module"
-import { resolve as resolvePath, sep } from "node:path"
+import { resolve as resolvePath } from "node:path"
 import filesystem from "node:fs"
 import filesystemPromises from "node:fs/promises"
 import {
