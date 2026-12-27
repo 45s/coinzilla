@@ -12,7 +12,7 @@ import {
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
 import { projectHarvesterOperationalState } from "../operation-state/infrastructure/project-harvester.js"
-import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
 import { runOfflineMarketRecovery } from "../../scripts/recovery-market-context.js"
 
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
