@@ -99,11 +99,21 @@ export function assertLegacyPositionReducerJournalReplayDeferred({ data }) {
   }
 }
 
+function getLegacyPositionReducerBuyExecutionByCycle({ state }) {
+  let strategyState = state.strategyReplayState.get(StrategyId.LEGACY_POSITION_REDUCER)
+  if (!strategyState) {
+    strategyState = { buyExecutionByCycle: new Map() }
+    state.strategyReplayState.set(StrategyId.LEGACY_POSITION_REDUCER, strategyState)
+  }
+  return strategyState.buyExecutionByCycle
+}
+
 function recordLegacyPositionReducerBuyExecution({ item, fill, state }) {
+  const buyExecutionByCycle = getLegacyPositionReducerBuyExecutionByCycle({ state })
   if (typeof item.cycleId !== "string" || !item.cycleId.trim()) {
     throw new Error(`Recovered Legacy Position Reducer BUY fill has no cycle ownership: ${fill.id}`)
   }
-  const current = state.legacyPositionReducerBuyExecutionByCycle.get(item.cycleId) ?? {
+  const current = buyExecutionByCycle.get(item.cycleId) ?? {
     fillIds: new Set(),
     quantity: "0",
     quoteQuantity: "0",
@@ -113,7 +123,7 @@ function recordLegacyPositionReducerBuyExecution({ item, fill, state }) {
   }
   const fillIds = new Set(current.fillIds)
   fillIds.add(fill.id)
-  state.legacyPositionReducerBuyExecutionByCycle.set(item.cycleId, Object.freeze({
+  buyExecutionByCycle.set(item.cycleId, Object.freeze({
     fillIds,
     quantity: addDecimal({
       left: current.quantity,
@@ -193,5 +203,13 @@ export function prepareLegacyPositionReducerJournalReplayItem({ item, matchingOr
     purpose: item.purpose ?? matchingOrder?.purpose,
     positionId: item.positionId ?? matchingOrder?.positionId ?? matchingOrder?.ownership?.positionId,
     cycleId: item.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId,
+  }
+}
+
+
+export function createLegacyPositionReducerRestoredState({ replayState }) {
+  const strategyState = replayState.strategyReplayState.get(StrategyId.LEGACY_POSITION_REDUCER)
+  return {
+    legacyPositionReducerBuyExecutionByCycle: strategyState?.buyExecutionByCycle ?? new Map(),
   }
 }
