@@ -104,9 +104,10 @@ export function createCredentialCipher({ keys, activeKeyVersion }) {
       if (nonce.length !== NONCE_LENGTH || tag.length !== AUTH_TAG_LENGTH || ciphertext.length === 0) {
         throw new TypeError("The credential encryption envelope is invalid.")
       }
+      const authenticatedData = normalizeAssociatedData(associatedData)
       try {
         const decipher = createDecipheriv(ALGORITHM, key, nonce, { authTagLength: AUTH_TAG_LENGTH })
-        decipher.setAAD(normalizeAssociatedData(associatedData))
+        decipher.setAAD(authenticatedData)
         decipher.setAuthTag(tag)
         return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
       } catch (cause) {
