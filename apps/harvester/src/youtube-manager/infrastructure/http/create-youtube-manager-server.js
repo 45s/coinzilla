@@ -42,7 +42,10 @@ const HEALTH_ALLOWED_METHODS = "GET, HEAD"
 function resolveReadiness({ isReady, request, logger } = {}) {
   try {
     if (isReady() === true) {
-      return { ready: true, error: null }
+      return {
+        ready: true,
+        error: null,
+      }
     }
     return {
       ready: false,
@@ -72,8 +75,15 @@ function resolveReadiness({ isReady, request, logger } = {}) {
 
 function handleHealthRequest({ request, response, pathname, isReady, logger }) {
   const readiness = pathname === "/api/v1/youtube-manager/health/ready"
-    ? resolveReadiness({ isReady, request, logger })
-    : { ready: true, error: null }
+    ? resolveReadiness({
+      isReady,
+      request,
+      logger,
+    })
+    : {
+      ready: true,
+      error: null,
+    }
   sendJson({
     request,
     response,
