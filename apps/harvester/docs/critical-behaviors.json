@@ -1778,7 +1778,9 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.js",
         "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-reason.js",
         "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-fill-reconciliation.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-fill-reconciliation.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durable-outcomes.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-response-reconciliation.js"
       ],
       "tests": [
         {
@@ -13221,6 +13223,24 @@
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-fill-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durable-outcomes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-response-reconciliation.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
