@@ -1087,7 +1087,10 @@ function createVerificationStat({ symbolicLink = false, directory = false, file 
 
 async function createVerificationFixture(t) {
   const directory = await createDirectory()
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const overrides = {
     lstat: new Map(),
     readdir: new Map(),
@@ -1128,7 +1131,10 @@ test("rejects invalid Operational State Store context configuration", () => {
   )
   assert.throws(
     () => createStore("/tmp/invalid-filesystem", {
-      fileSystem: { ...fsPromises, open: undefined },
+      fileSystem: {
+        ...fsPromises,
+        open: undefined,
+      },
     }),
     /fileSystem requires open/,
   )
@@ -1169,7 +1175,10 @@ test("verification rejects non-private directory permissions", async (t) => {
   const fixture = await createVerificationFixture(t)
   fixture.overrides.lstat.set(
     fixture.directory,
-    createVerificationStat({ directory: true, mode: 0o755 }),
+    createVerificationStat({
+      directory: true,
+      mode: 0o755,
+    }),
   )
   await assertVerificationFails({
     store: fixture.store,
@@ -1225,7 +1234,10 @@ test("verification rejects non-private record stream permissions", async (t) => 
   const fixture = await createVerificationFixture(t)
   fixture.overrides.lstat.set(
     fixture.factsPath,
-    createVerificationStat({ file: true, mode: 0o644 }),
+    createVerificationStat({
+      file: true,
+      mode: 0o644,
+    }),
   )
   await assertVerificationFails({
     store: fixture.store,
@@ -1236,7 +1248,10 @@ test("verification rejects non-private record stream permissions", async (t) => 
 
 test("verification rejects duplicate fact identities after validating both hash chains", async (t) => {
   const directory = await createDirectory()
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const store = createStore(directory)
   await store.initialize()
   await store.append(operatorPause())
@@ -1248,17 +1263,17 @@ test("verification rejects duplicate fact identities after validating both hash 
       symbol: "BTCUSDT",
     },
   }))
-  const records = (await readLines(store.logPath)).map(JSON.parse)
+  const records = (await readLines(path.join(directory, "facts.jsonl"))).map(JSON.parse)
   const checkpoints = await readManifestRecords(directory)
   records[2].factId = records[1].factId
   records[2].data = records[1].data
   records[2].digest = digestRecord(records[2])
   checkpoints[2].lastCommittedDigest = records[2].digest
   checkpoints[2].digest = digestRecord(checkpoints[2])
-  await writeFile(store.logPath, records.map(canonicalStringify).join("\n") + "\n")
+  await writeFile(path.join(directory, "facts.jsonl"), `${records.map(canonicalStringify).join("\n")}\n`)
   await writeFile(
     path.join(directory, "manifest.jsonl"),
-    checkpoints.map(canonicalStringify).join("\n") + "\n",
+    `${checkpoints.map(canonicalStringify).join("\n")}\n`,
   )
   await assertVerificationFails({
     store,
