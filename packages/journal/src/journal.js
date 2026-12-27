@@ -131,7 +131,8 @@ export class Journal {
     return this.eventBus.subscribeAll({
       handler: async (event) => {
         const writeResult = await this.record({ event })
-        this.reportWriteFailure({ writeResult, event })
+        this.reportWriteFailure({ writeResult,
+event })
       },
     })
   }
