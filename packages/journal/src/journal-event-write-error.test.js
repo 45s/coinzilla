@@ -15,7 +15,8 @@ async function createJournalHarness({ store } = {}) {
   const eventBus = {
     subscribeAll: ({ handler }) => {
       publish = handler
-      return { ok: true, subscription: { unsubscribe() {} } }
+      return { ok: true,
+subscription: { unsubscribe() {} } }
     },
     flush: async () => ({ ok: true }),
   }
@@ -34,7 +35,8 @@ async function createJournalHarness({ store } = {}) {
     publish,
     cleanup: async () => {
       await journal.close()
-      await rm(directory, { recursive: true, force: true })
+      await rm(directory, { recursive: true,
+force: true })
     },
   }
 }
@@ -65,7 +67,8 @@ test("reports a typed Journal serialization failure with event identity and orig
       id: "event-456",
       name: "strategy.paused",
       source: "harvester",
-      data: { symbol: "ADAUSDT", reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE" },
+      data: { symbol: "ADAUSDT",
+reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE" },
     })
 
     const flushed = await harness.journal.flushWrites()
@@ -110,7 +113,8 @@ test("wraps an append failure with a typed error and preserves the store cause t
       id: "event-append-1",
       name: "order.cancel_requested",
       source: "harvester",
-      data: { symbol: "ADAUSDT", reason: "PROCESS_SHUTDOWN" },
+      data: { symbol: "ADAUSDT",
+reason: "PROCESS_SHUTDOWN" },
     })
 
     const flushed = await harness.journal.flushWrites()
