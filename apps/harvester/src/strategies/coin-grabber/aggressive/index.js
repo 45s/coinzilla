@@ -19,3 +19,5 @@ export { validateAggressiveSubmissionOwnership } from "./domain/submission-owner
 export { createAggressiveOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"
 export { validateAggressiveConfiguration } from "./infrastructure/validate-config.js"
 export { createAggressiveOperationalStateProjector } from "./infrastructure/project-operational-state.js"
+
+export { resolveAggressiveJournalStrategyId } from "./use-cases/resolve-journal-strategy.js"
