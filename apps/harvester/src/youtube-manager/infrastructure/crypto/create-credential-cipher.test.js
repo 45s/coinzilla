@@ -139,6 +139,19 @@ test("preserves authenticated-decryption failures as the native cause", () => {
   assert.ok(failure.cause instanceof Error)
 })
 
+test("classifies malformed stored credential envelopes with a typed cause", () => {
+  const cipher = createCredentialCipher({
+    keyRing: new Map([["v1", Buffer.alloc(32, 7)]]),
+    activeKeyVersion: "v1",
+  })
+  assert.throws(
+    () => cipher.decrypt({ version: 1 }),
+    (error) => error instanceof YouTubeManagerCredentialDecryptionError
+      && error.code === "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED"
+      && error.cause instanceof TypeError,
+  )
+})
+
 test("rejects incomplete envelopes and missing associated data", () => {
   const cipher = createCredentialCipher({
     keys: { v1: randomBytes(32) },
