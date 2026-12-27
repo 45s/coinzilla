@@ -36,7 +36,7 @@ function createOrder({
   }
 }
 
-function createRecoveryCancellationOrders() {
+function createPendingRecoveryCancellationOrders() {
   return [
     createOrder({
       clientOrderId: "rejected",
@@ -62,6 +62,11 @@ function createRecoveryCancellationOrders() {
       cancellationState: "UNKNOWN",
       cancellationReason: "TRAILING_BUY_REPRICE",
     }),
+  ]
+}
+
+function createConfirmedRecoveryCancellationOrders() {
+  return [
     createOrder({
       clientOrderId: "filled-canceled",
       side: "BUY",
@@ -95,6 +100,13 @@ function createRecoveryCancellationOrders() {
       cancellationReason: "MANUAL",
       cancellationSequence: 8,
     }),
+  ]
+}
+
+function createRecoveryCancellationOrders() {
+  return [
+    ...createPendingRecoveryCancellationOrders(),
+    ...createConfirmedRecoveryCancellationOrders(),
   ]
 }
 
