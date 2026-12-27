@@ -38,6 +38,7 @@ import { recordConfigurationBaseline } from "../../../../../src/use-cases/record
 import { projectHarvesterOperationalState } from "../../../../../src/operation-state/infrastructure/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterOperationalStateProjectors } from "../../../../../src/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterJournalReplayAdapters } from "../../../../../src/bootstrap/create-harvester-journal-replay-adapters.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
@@ -67,6 +68,8 @@ export const NOW = 1_800_000_000_000
 export const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 export const strategyProjectors = createHarvesterOperationalStateProjectors()
+
+export const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 
 export const MIN_PROFIT = "0.05"
 
