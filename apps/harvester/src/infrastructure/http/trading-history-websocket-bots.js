@@ -204,7 +204,7 @@ async function createBotsSnapshotMessage({ operator, revision, type } = {}) {
   }
 }
 
-function broadcastBotsSnapshot({ clients, message } = {}) {
+function broadcastBotsSnapshot({ clients, message, sendJson } = {}) {
   for (const client of clients) {
     sendJson({
       client,
@@ -236,6 +236,7 @@ export function createBotsSnapshotCoordinator({ operator, clients, sendJson } = 
         broadcastBotsSnapshot({
           clients,
           message,
+          sendJson,
         })
         publishedRevision = revision
       }
