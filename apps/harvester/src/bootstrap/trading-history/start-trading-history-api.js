@@ -501,7 +501,7 @@ async function cleanupFailedApiStartup({ tradingConsole, runnerHost, ledger }) {
     resources: {
       tradingConsole,
       runner: runnerHost?.runner,
-          ledger,
+      ledger,
     },
     message: "Harvester API startup cleanup failed",
   })
@@ -526,14 +526,14 @@ async function openConfiguredTradingHistoryApi(options = {}) {
       ledger: context.ledger,
       runnerHost: context.runnerHost,
       tradingConsole,
-          }
+    }
   } catch (error) {
     try {
       await cleanupFailedApiStartup({
         tradingConsole,
         runnerHost: context.runnerHost,
         ledger: context.ledger,
-            })
+      })
     } catch (cleanupError) {
       throw new AggregateError(
         [error, cleanupError],
@@ -576,7 +576,7 @@ export async function startTradingHistoryApi({
     ledger,
     runnerHost,
     tradingConsole,
-    } = await openConfiguredTradingHistoryApi({
+  } = await openConfiguredTradingHistoryApi({
     configuration,
     startServer,
     database,
@@ -599,5 +599,5 @@ export async function startTradingHistoryApi({
     ledger,
     ledgerPersistence,
     tradingConsole,
-    })
+  })
 }
