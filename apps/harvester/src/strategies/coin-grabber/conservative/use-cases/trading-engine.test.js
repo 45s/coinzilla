@@ -354,6 +354,14 @@ const DEFAULT_HARNESS_OPTIONS = {
   },
   canTrade: canTradeByDefault,
   isStopping: stoppingByDefault,
+  onOperationalStateCancellationIntent: async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
+  onOperationalStateCancellationOutcome: async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
 }
 
 async function createHarness(options = {}) {
