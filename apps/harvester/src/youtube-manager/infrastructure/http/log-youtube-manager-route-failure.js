@@ -37,10 +37,13 @@ export function logYoutubeManagerRouteFailure({
       method: request?.method ?? "unknown",
       route: resolveRoute(request),
       errorName: error?.name ?? "Error",
-      errorCode: error?.code?.startsWith?.("YOUTUBE_MANAGER_")
+      errorCode: typeof error?.code === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(error.code)
         ? error.code
         : "YOUTUBE_MANAGER_REQUEST_FAILED",
-      causeCode: error?.code,
+      causeCode: typeof error?.cause?.code === "string"
+        && /^[A-Za-z0-9_.-]{1,80}$/.test(error.cause.code)
+        ? error.cause.code
+        : undefined,
       reason: diagnostic.reason,
       error: toYoutubeManagerSafeErrorSummary({ error }),
     })
