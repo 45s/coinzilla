@@ -99,16 +99,12 @@ function observeDurableIntentPublication({
   reasonCode,
 } = {}) {
   const data = dataResult?.data
-  if (published?.pending === true ||
-      (published && typeof published.then === "function")) {
-    if (published && typeof published.then === "function") {
-      // A rejected observer promise must not become an unhandled rejection after
-      // this synchronous safety boundary has already failed closed.
-      void Promise.resolve(published).catch(() => undefined)
-    }
-    return createAsyncPublicationResult({ eventName,
-data,
-reasonCode })
+  if (published?.pending === true) {
+    return createAsyncPublicationResult({
+      eventName,
+      data,
+      reasonCode,
+    })
   }
   if (published?.ok === false) {
     return createRejectedPublicationResult({
