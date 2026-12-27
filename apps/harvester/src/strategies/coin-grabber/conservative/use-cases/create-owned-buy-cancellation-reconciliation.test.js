@@ -225,13 +225,12 @@ clientOrderId: "other" })
   assert.deepEqual(getActiveBuyOrdersToCancel({ state: conservativeState }), [ownedOpen])
 })
 
-test("blocks cancellation when eligibility or durable intent preparation fails", async () => {
+test("blocks cancellation when eligibility is not proven", async () => {
   const order = createCanonicalBuyOrder()
   const eligibilityError = new Error("market is unsafe")
-  const blocked = await prepareOwnedBuyCancellation({
+  const result = await prepareOwnedBuyCancellation({
     context: {
-      ensureCancellationEligible: async () => ({ ok: false,
-errors: [eligibilityError] }),
+      ensureCancellationEligible: async () => ({ ok: false, errors: [eligibilityError] }),
       publishDurableIntent: async () => { throw new Error("must not publish") },
       pause: async () => undefined,
     },
@@ -240,17 +239,19 @@ errors: [eligibilityError] }),
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
-  assert.equal(blocked.ok, false)
-  assert.equal(blocked.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INELIGIBLE")
-  assert.equal(blocked.errors[0], eligibilityError)
+  assert.equal(result.ok, false)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INELIGIBLE")
+  assert.equal(result.errors[0], eligibilityError)
+})
 
+test("pauses with a typed reason when the cancellation intent is not durable", async () => {
+  const order = createCanonicalBuyOrder()
   const intentError = new Error("Journal not durable")
   let pauseInput
-  const intentFailure = await prepareOwnedBuyCancellation({
+  const result = await prepareOwnedBuyCancellation({
     context: {
       ensureCancellationEligible: async () => ({ ok: true }),
-      publishDurableIntent: async () => ({ ok: false,
-errors: [intentError] }),
+      publishDurableIntent: async () => ({ ok: false, errors: [intentError] }),
       pause: async (input) => { pauseInput = input },
     },
     order,
@@ -258,23 +259,25 @@ errors: [intentError] }),
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: true,
   })
-  assert.equal(intentFailure.ok, false)
-  assert.equal(intentFailure.errors[0].name, "ConservativeDurableIntentPublicationError")
-  assert.equal(intentFailure.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE")
-  assert.equal(pauseInput.reasonCode, intentFailure.reasonCode)
-  assert.equal(pauseInput.error, intentFailure.errors[0])
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE")
+  assert.equal(pauseInput.reasonCode, result.reasonCode)
+  assert.equal(pauseInput.error, result.errors[0])
+})
 
-  const prepared = await prepareOwnedBuyCancellation({
+test("allows broker cancellation only after durable intent acceptance", async () => {
+  const result = await prepareOwnedBuyCancellation({
     context: {
       ensureCancellationEligible: async () => ({ ok: true }),
       publishDurableIntent: async () => ({ ok: true }),
     },
-    order,
+    order: createCanonicalBuyOrder(),
     reason: "PROCESS_SHUTDOWN",
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
-  assert.equal(prepared, undefined, "A durably prepared cancellation may proceed to the broker.")
+  assert.equal(result, undefined)
 })
 
 test("marks a thrown broker cancellation as unknown and validates terminal response identity", async () => {
