@@ -61,6 +61,17 @@ Do not alias `flushWrites()` to `flush()` or fall back to the global flush when 
 
 For Journal-backed trading intents (order submission and cancellation), synchronous publication must be acknowledged through `flushWrites()` before broker I/O. Do not use global `flush()` as a per-order durability barrier: it drains EventBus subscribers and can let an optional observer failure block trading. The write-only barrier persists the Journal's queued writes and fsyncs the session without waiting for unrelated EventBus observers. A pending asynchronous publication for a recovery SELL submission or any cancellation intent is not durable evidence and fails closed before broker I/O. A pending asynchronous custom observer for an initial BUY remains non-blocking and is not awaited; production broker submission still requires the independent Operational State Store intent/outcome callbacks, and this observer path does not claim Journal durability. Optional lifecycle/observer events remain best-effort; their eventual failures are diagnostic rather than trading failures.
 
+### Actionable Journal write failures during shutdown
+
+Journal write failures are returned as typed package errors, not generic storage messages:
+
+- `JournalEventSerializationError` / `JOURNAL_EVENT_SERIALIZATION_FAILED`: the source event cannot be represented losslessly as JSONL. The error context identifies `eventId`, `eventName`, and `phase: "SERIALIZE"`; its `cause` is the path-specific `TypeError`.
+- `JournalEventAppendError` / `JOURNAL_EVENT_APPEND_FAILED`: the Journal store could not append the serialized record. The context identifies `eventId`, `eventName`, and `phase: "APPEND"`; its `cause` is the original filesystem/store error.
+
+The Journal logger emits the first failure as one structured record containing `component`, `operation`, event identity, stable error `code`, a human-readable `REASON:` explanation, and the typed error with its native cause. Subsequent writes rejected because the session is poisoned retain the original failure in their results without repeating the same root-cause log for every event. Inspect the original error's `cause` and `context`; do not diagnose from a later "writer already failed" message alone.
+
+Harvester workflow decisions use a separate stable `reasonCode` only where a decision contract exists. A decision diagnostic must explain what condition was evaluated and why the action was blocked or allowed; the error `code` identifies the failure type and must not be substituted for the decision reason. For shutdown cancellation, a failed or missing durable `order.cancel_requested` acknowledgement means `SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE`: do not call the broker cancellation API. Preserve the Journal error and original cause in the shutdown result so the operator can identify the exact serialization path or storage failure. Never weaken the lossless serializer or retry a broker side effect whose durable intent was not acknowledged.
+
 The Journal is an operational observer, not trading-state authority. Portfolio and RecoveryLedger remain in-memory application state. The offline `projectHarvesterJournalRecovery()` and `restoreHarvesterJournalState()` helpers can validate and rehydrate a candidate state for controlled offline use, but runtime startup does not invoke them or resume trading from Journal data. Journal replay is not yet wired as runtime trading-state authority. There is no database, outbox, exactly-once delivery, or per-market-price capture.
 
 ## Configuration
