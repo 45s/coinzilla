@@ -61,7 +61,10 @@ export class YoutubeManagerInitializationError extends SystemCustomError {
   }
 }
 
-export function toYoutubeManagerSafeDiagnostic(error) {
+export function toYoutubeManagerSafeDiagnostic(error, {
+  fallbackCode = "YOUTUBE_MANAGER_INITIALIZATION_FAILED",
+  fallbackMessage = "YouTube Manager could not be initialized.",
+} = {}) {
   if (error && typeof error.code === "string"
     && error.code.startsWith("YOUTUBE_MANAGER_")
     && typeof error.message === "string") {
@@ -72,8 +75,8 @@ export function toYoutubeManagerSafeDiagnostic(error) {
     })
   }
   return Object.freeze({
-    code: "YOUTUBE_MANAGER_INITIALIZATION_FAILED",
-    message: "YouTube Manager could not be initialized.",
+    code: fallbackCode,
+    message: fallbackMessage,
     reason: redactDiagnosticText(error instanceof Error ? error.message : String(error ?? "")),
   })
 }
