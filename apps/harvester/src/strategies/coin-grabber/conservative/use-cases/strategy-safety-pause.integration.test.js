@@ -228,6 +228,14 @@ function createSafetyPauseEngineCallbacks({ options, brokerState, state }) {
     getMarketMetadata: () => marketMetadata,
     getAccountSnapshot: () => brokerState.accountSnapshot,
     onPause: async ({ reason }) => brokerState.pauses.push(reason),
+    onOperationalStateCancellationIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onOperationalStateCancellationOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     updateTradingAccounting: createSafetyPauseAccounting({
       options,
       brokerState,
