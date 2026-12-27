@@ -371,12 +371,29 @@ function createBuyCancellationFailure({ error, errors, pauseReason, explanation 
 
 function createDurableIntentFailure({ intent, order, reason, reasonCode }) {
   const { market: { symbol } } = order
-  const { error, explanation } = createDurableIntentFailure({
-    intent,
-    order,
-    reason,
-    reasonCode,
-  })
+  const underlyingError = intent.errors?.[0]
+  const explanation = underlyingError?.explanation ??
+    `REASON: The durable cancellation intent for ${symbol} was not acknowledged; broker cancellation was not attempted.`
+  const error = underlyingError instanceof ConservativeDurableIntentPublicationError
+    ? underlyingError
+    : createConservativeDurableIntentPublicationError({
+      code: underlyingError
+        ? CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_FLUSH_FAILED
+        : CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_ACKNOWLEDGEMENT_MISSING,
+      message: explanation,
+      explanation,
+      reasonCode,
+      context: {
+        eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+        symbol,
+        side: order.side,
+        clientOrderId: order.clientOrderId,
+        ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
+        strategyId: StrategyId.COIN_GRABBER,
+        intentReason: reason,
+      },
+      ...(underlyingError === undefined ? {} : { cause: underlyingError }),
+    })
   return { error, explanation }
 }
 
@@ -411,29 +428,12 @@ async function prepareOwnedBuyCancellation({ context, order, reason, reasonPrefi
   if (intent.ok) {
     return undefined
   }
-  const underlyingError = intent.errors?.[0]
-  const explanation = underlyingError?.explanation ??
-    `REASON: The durable cancellation intent for ${symbol} was not acknowledged; broker cancellation was not attempted.`
-  const error = underlyingError instanceof ConservativeDurableIntentPublicationError
-    ? underlyingError
-    : createConservativeDurableIntentPublicationError({
-      code: underlyingError
-        ? CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_FLUSH_FAILED
-        : CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_ACKNOWLEDGEMENT_MISSING,
-      message: explanation,
-      explanation,
-      reasonCode,
-      context: {
-        eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
-        symbol,
-        side: order.side,
-        clientOrderId: order.clientOrderId,
-        ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
-        strategyId: StrategyId.COIN_GRABBER,
-        intentReason: reason,
-      },
-      ...(underlyingError === undefined ? {} : { cause: underlyingError }),
-    })
+  const { error, explanation } = createDurableIntentFailure({
+    intent,
+    order,
+    reason,
+    reasonCode,
+  })
   if (pauseOnFailure) {
     await context.pause({
       symbol,
