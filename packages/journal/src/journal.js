@@ -7,7 +7,10 @@ import { serializeJournalRecord } from "./helpers/journal-record.js"
 import { readJournalRecords } from "./read-journal-records.js"
 import { replayJournalRecords } from "./replay-journal-records.js"
 
-function createJournalErrorLogFields({ error, errors } = {}) {
+function createJournalErrorLogFields({
+                                       error,
+                                       errors,
+                                     } = {}) {
   const primaryError = error ?? errors[0]
   return {
     ...(primaryError === undefined ? {} : { error: primaryError }),
@@ -114,7 +117,10 @@ export class Journal {
     return startPromise
   }
 
-  reportWriteFailure({ writeResult, event } = {}) {
+  reportWriteFailure({
+                       writeResult,
+                       event,
+                     } = {}) {
     if (writeResult?.ok !== false || this.writeFailureReported) {
       return
     }
@@ -267,7 +273,10 @@ errors })
    * A serialization failure poisons the active writer and is retained in
    * writeErrors so flush/close cannot report durable success after an omitted event.
    */
-  async appendRecord({ event, line }) {
+  async appendRecord({
+                       event,
+                       line,
+                     }) {
     if (this.appendFailed) {
       const previousAppendError = this.writeErrors.find(
         (error) => error instanceof JournalEventAppendError,
@@ -285,9 +294,16 @@ errors })
     }
     try {
       await this.store.append(line)
-      return toResult({ written: true, durable: false, recordId: event.id })
+      return toResult({
+                        written: true,
+                        durable: false,
+                        recordId: event.id,
+                      })
     } catch (cause) {
-      const error = new JournalEventAppendError({ event, cause })
+      const error = new JournalEventAppendError({
+                                                  event,
+                                                  cause,
+                                                })
       this.writeFailed = true
       this.appendFailed = true
       this.writeErrors.push(error)
@@ -319,12 +335,18 @@ errors })
     try {
       line = serializeJournalRecord({ event })
     } catch (cause) {
-      const error = new JournalEventSerializationError({ event, cause })
+      const error = new JournalEventSerializationError({
+                                                         event,
+                                                         cause,
+                                                       })
       this.writeFailed = true
       this.writeErrors.push(error)
       return toResult({ error })
     }
-    const task = this.writeQueue.then(() => this.appendRecord({ event, line }))
+    const task = this.writeQueue.then(() => this.appendRecord({
+                                                                event,
+                                                                line,
+                                                              }))
     this.writeQueue = task.then(() => undefined)
     return task
   }
@@ -332,7 +354,12 @@ errors })
    * Read and validate all persisted sessions. Call before start or after close.
    * @param {{ maxRecords?: number, maxSessions?: number, maxBytes?: number, maxRecordBytes?: number }} options
    */
-  async read({ maxRecords, maxSessions, maxBytes, maxRecordBytes } = {}) {
+  async read({
+               maxRecords,
+               maxSessions,
+               maxBytes,
+               maxRecordBytes,
+             } = {}) {
     if (this.started || this.starting || this.closing) {
       return toResult({ error: new JournalOperationStateError({
             code: "JOURNAL_READ_REQUIRES_STOPPED_STATE",
@@ -354,7 +381,13 @@ errors })
    * Replay a fully validated snapshot in deterministic order.
    * @param {{ handler: (input: { record: object }) => unknown, maxRecords?: number, maxSessions?: number, maxBytes?: number, maxRecordBytes?: number }} options
    */
-  async replay({ handler, maxRecords, maxSessions, maxBytes, maxRecordBytes } = {}) {
+  async replay({
+                 handler,
+                 maxRecords,
+                 maxSessions,
+                 maxBytes,
+                 maxRecordBytes,
+               } = {}) {
     if (this.started || this.starting || this.closing) {
       return toResult({ error: new JournalOperationStateError({
             code: "JOURNAL_REPLAY_REQUIRES_STOPPED_STATE",
@@ -727,7 +760,12 @@ durable: true })
     })
   }
 
-  reportError({ message, errors = [], error, ...context } = {}) {
+  reportError({
+                message,
+                errors = [],
+                error,
+                ...context,
+              } = {}) {
     try {
       this.logger.error?.({
         message,
