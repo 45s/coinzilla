@@ -99,7 +99,10 @@ test("composes a specific missing-pairing reason without requiring Trading Histo
     startServer: async (input) => {
       serverInput = input
       return {
-        address: { address: "127.0.0.1", port: 4201 },
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
         close: async () => {},
       }
     },
