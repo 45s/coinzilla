@@ -2,7 +2,7 @@
 
 The Harvester local API exposes persisted order, execution, and commission facts, runtime operator queries, public market data, and live exchange-account snapshots. It runs inside the existing Harvester process and reuses its already-open environment-specific relational database connection when available, plus the runtime's provider-account readers.
 
-This API is intentionally for a single-user local development setup. It has no authentication or bearer-token configuration. The listener binds to `127.0.0.1` by default; do not bind it to a LAN or public interface. The Angular Dashboard connects automatically.
+This API is intentionally for a single-user local development setup. It has no authentication or bearer-token configuration. The listener binds separate IPv4 (`127.0.0.1`) and IPv6 (`::1`) loopback sockets by default; do not bind it to a LAN or public interface. The Angular Dashboard connects automatically.
 
 ## Start locally
 
@@ -37,7 +37,7 @@ The local runtime API starts whenever the Harvester runtime and EventBus are ava
 
 The API starts with Harvester at `http://127.0.0.1:4201`. It uses Harvester's selected `TRADING_MODE` and `HARVESTER_DATABASE_DIRECTORY`; TESTNET and LIVE remain separate database files. No API token or Dashboard credential is needed.
 
-The `HARVESTER_API_PORT` setting can change the listener port. The host is fixed to `127.0.0.1`. The API starts when the active runtime and EventBus are available; relational history persistence is required only for persisted-history resources. The Dashboard may be served from any valid HTTP port on `localhost` or `127.0.0.1`. Harvester closes the API listener before closing the shared database connection.
+The `HARVESTER_API_PORT` setting can change the listener port. The primary host is fixed to `127.0.0.1`; a second socket binds only to `::1` on the same port so `localhost` works when resolved to IPv6. The API starts when the active runtime and EventBus are available; relational history persistence is required only for persisted-history resources. The Dashboard may be served from any valid HTTP port on `localhost` or `127.0.0.1`. Harvester closes the API listener before closing the shared database connection.
 
 Identical API failures are rate-limited to one error per 60 seconds per method, route, operation and safe provider cause. Every request still receives its original failure response. The next report includes the suppressed count, and the first successful 2xx response for the same route emits an explicit recovery log and clears the failure state.
 
@@ -90,7 +90,7 @@ The endpoint reads the already-connected Binance Spot account runtime for config
 
 ## Local-only security boundary
 
-The trading-history/operator HTTP resources and WebSocket have no authentication. This is a deliberate local-only tradeoff for a single-user development machine, not a production or remote-host configuration. The optional YouTube Manager routes are a separately secured exception: they require local pairing and a session cookie, CSRF validation and strict Host/Origin checks. Its persistence is an independent YouTube-owned SQLite database, not the trading-history database. The listener is fixed to IPv4 loopback (`127.0.0.1`); HTTP CORS, WebSocket upgrades, and operator commands accept only HTTP origins on exact `localhost` or `127.0.0.1` hosts, on any valid port. External and LAN origins remain rejected. Do not expose this listener through a reverse proxy, container port mapping, LAN interface, or public host.
+The trading-history/operator HTTP resources and WebSocket have no authentication. This is a deliberate local-only tradeoff for a single-user development machine, not a production or remote-host configuration. The optional YouTube Manager routes are a separately secured exception: they require local pairing and a session cookie, CSRF validation and strict Host/Origin checks. Its persistence is an independent YouTube-owned SQLite database, not the trading-history database. The listener is fixed to IPv4 (`127.0.0.1`) and IPv6 (`::1`) loopback sockets; HTTP CORS, WebSocket upgrades, and operator commands accept only HTTP origins on exact `localhost` or `127.0.0.1` hosts, on any valid port. External and LAN origins remain rejected. Do not expose this listener through a reverse proxy, container port mapping, LAN interface, or public host.
 
 Persisted-history resources are read-only. The same local server also exposes the existing operator-control contract, limited to explicit BUY pause/resume commands; it does not submit or cancel exchange orders.
 
@@ -169,7 +169,7 @@ Record identifiers are URL path segments and must be percent-encoded by clients 
 
 ## Real-time WebSocket messages
 
-Connect to `ws://127.0.0.1:4201/api/v1/trading/events` on the same host and port as the local API. The socket is mounted on the existing loopback listener and does not start a second process, database connection, or broker connection.
+Connect to `ws://127.0.0.1:4201/api/v1/trading/events` or `ws://localhost:4201/api/v1/trading/events` on the same local API port. Both IPv4 and IPv6 loopback sockets share the same WebSocket adapter and EventBus subscriptions. The socket is mounted on the existing loopback listener and does not start a second process, database connection, or broker connection.
 
 ### Live exchange-account snapshots
 
