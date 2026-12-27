@@ -34,8 +34,8 @@ The Harvester DTO audit found a narrow consumer migration requirement: `mapOrder
 
 The public error contract exports:
 
-- `JournalEventSerializationError` — stable code `JOURNAL_EVENT_SERIALIZATION_FAILED`; context includes the original event ID/name and `phase: "SERIALIZE"`; `cause` retains the path-specific serialization `TypeError`.
-- `JournalEventAppendError` — stable code `JOURNAL_EVENT_APPEND_FAILED`; context includes the original event ID/name and `phase: "APPEND"`; `cause` retains the filesystem/store failure.
+- `JournalEventSerializationError` — stable code `JOURNAL_EVENT_SERIALIZATION_FAILED`; context includes `component: "Journal"`, `operation: "serialize-event"`, the original event ID/name, and `phase: "SERIALIZE"`; `cause` retains the path-specific serialization `TypeError`.
+- `JournalEventAppendError` — stable code `JOURNAL_EVENT_APPEND_FAILED`; context includes `component: "Journal"`, `operation: "append-event"`, the original event ID/name, and `phase: "APPEND"`; `cause` retains the filesystem/store failure.
 - `JournalSessionSyncError` — stable code `JOURNAL_SESSION_SYNC_FAILED`; context identifies `component: "Journal"`, `operation: "sync-session"`, `phase: "SYNC"`, and the triggering flush/close operation; `cause` retains the original filesystem/store failure.
 - `JournalOperationStateError` — stable operation-specific code and context when start, record, read, replay, flush, or close is rejected by the current lifecycle state.
 
