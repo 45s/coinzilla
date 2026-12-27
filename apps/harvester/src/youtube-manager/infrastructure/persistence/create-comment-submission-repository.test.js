@@ -163,6 +163,7 @@ test("allows a new explicit attempt only after a definite failure", async () => 
       submissionId: first.submission.id,
       status: "failed",
       errorCode: "comments_disabled",
+      errorMessage: "Comments are disabled for this video.",
     })
     const second = await submissions.begin({
       ownerId: "owner-a",
