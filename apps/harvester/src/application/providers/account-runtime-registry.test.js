@@ -215,3 +215,43 @@ test("serializes CG and RS engine transitions through one account-level queue", 
     "CG and RS transitions must execute in one deterministic account-level order.",
   )
 })
+
+
+test("rejects non-object and unsupported environment provider descriptors", () => {
+  assert.throws(
+    () => createAccountRuntimeRegistry({ providers: [null] }),
+    /identity descriptors/,
+    "A null provider descriptor must be rejected before identity fields are read.",
+  )
+  assert.throws(
+    () => createAccountRuntimeRegistry({
+      providers: [{
+        ...providers[0],
+        environment: "sandbox",
+      }],
+    }),
+    /environment must be "testnet" or "live"/,
+    "Only explicitly supported trading environments may receive account runtime state.",
+  )
+})
+
+test("does not link engine registry when the account registry property is absent or immutable", () => {
+  const absentState = {}
+  linkSharedAccountOrderRegistry({
+    state: absentState,
+    initialState: {},
+  })
+  assert.equal(Object.hasOwn(absentState, "registry"), false,
+    "A missing account registry descriptor must leave the engine state unchanged.")
+
+  const immutableState = Object.freeze({
+    orderRegistry: OrderRegistry.empty(),
+  })
+  const engineState = {}
+  linkSharedAccountOrderRegistry({
+    state: engineState,
+    initialState: immutableState,
+  })
+  assert.equal(Object.hasOwn(engineState, "registry"), false,
+    "A non-writable registry without a setter must not be linked.")
+})
