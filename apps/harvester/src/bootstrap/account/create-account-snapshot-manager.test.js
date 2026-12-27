@@ -79,6 +79,7 @@ const createFixture = ({
   additionalTrackedBaseQuantityProvider,
   additionalTrackedQuoteCashFlow = [],
   additionalTrackedQuoteCashFlowProvider,
+  useDefaultTrackedAllocationProviders = false,
   operationalStateStore,
   logger = {},
   monotonicNow,
@@ -102,8 +103,10 @@ const createFixture = ({
     eventPublisher: createFixtureEventPublisher({ state }),
     marketMetadata: new Map([[market.symbol, { market }]]),
     getPortfolio: () => portfolio,
-    getAdditionalTrackedBaseQuantity: additionalTrackedBaseQuantityProvider ?? (() => additionalTrackedBaseQuantity),
-    getAdditionalTrackedQuoteCashFlow: additionalTrackedQuoteCashFlowProvider ?? (() => additionalTrackedQuoteCashFlow),
+    ...(useDefaultTrackedAllocationProviders ? {} : {
+      getAdditionalTrackedBaseQuantity: additionalTrackedBaseQuantityProvider ?? (() => additionalTrackedBaseQuantity),
+      getAdditionalTrackedQuoteCashFlow: additionalTrackedQuoteCashFlowProvider ?? (() => additionalTrackedQuoteCashFlow),
+    }),
     getTradingEngine: () => ({ getActiveOrders: () => activeOrders }),
     getRecoveredState: () => ({ orderRegistry: { orders: [] } }),
     getHasCanonicalOwnershipReconciliation: () => false,
@@ -1262,6 +1265,26 @@ test("captures separately tracked legacy quote proceeds in the shared snapshot c
 })
 
 
+
+test("uses empty defaults for additional tracked account allocations", async () => {
+  const { market } = createFixtureMarket()
+  const fixture = createFixture({
+    accountSnapshots: [
+      createAccountSnapshot({
+        market,
+        sourceTime: 105,
+      }),
+    ],
+    useDefaultTrackedAllocationProviders: true,
+  })
+
+  const snapshot = await fixture.manager.publishAccountSnapshot({
+    phase: "PREFLIGHT",
+  })
+
+  assert.ok(snapshot, "The account snapshot must succeed when optional tracked-allocation providers are omitted.")
+  assert.equal(fixture.publishedEvents.length, 1)
+})
 
 test("rejects a non-function additional tracked base quantity provider", () => {
   assert.throws(
