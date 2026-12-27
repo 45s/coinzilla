@@ -42,16 +42,18 @@ async function persistAuthorizedAccount({
   accounts,
 }) {
   if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
-    const revokeFailure = await revokeUnpersistedRefreshToken({ googleOAuth,
-    refreshToken: tokens.refreshToken })
+    const revokeFailure = await revokeUnpersistedRefreshToken({
+      googleOAuth,
+      refreshToken: tokens.refreshToken,
+    })
     throw new YouTubeManagerOAuthError({
       code: "YOUTUBE_SCOPE_NOT_GRANTED",
       message: "The required YouTube comment permission was not granted.",
       ...(revokeFailure ? {
-      cause: new AggregateError([revokeFailure], "The unpersisted Google credential could not be revoked.", {
-        cause: revokeFailure,
-      }),
-      } : {}),
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            cause: new AggregateError([revokeFailure], "The unpersisted Google credential could not be revoked.", {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              cause: revokeFailure,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            }),
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            } : {}),
     })
   }
   try {
@@ -62,11 +64,15 @@ async function persistAuthorizedAccount({
       scopes: tokens.scope,
       refreshToken: tokens.refreshToken,
     })
-    return Object.freeze({ accountId,
-    identity })
+    return Object.freeze({
+      accountId,
+      identity,
+    })
   } catch (failure) {
-    const revokeFailure = await revokeUnpersistedRefreshToken({ googleOAuth,
-    refreshToken: tokens.refreshToken })
+    const revokeFailure = await revokeUnpersistedRefreshToken({
+      googleOAuth,
+      refreshToken: tokens.refreshToken,
+    })
     if (failure instanceof YouTubeManagerOAuthError && !revokeFailure) {
       throw failure
     }
@@ -74,10 +80,10 @@ async function persistAuthorizedAccount({
       code: "GOOGLE_ACCOUNT_LINK_FAILED",
       message: "Google account identity could not be verified or saved.",
       cause: revokeFailure
-      ? new AggregateError([failure, revokeFailure], "Google account linking and credential cleanup both failed.", {
-        cause: failure,
-      })
-      : failure,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ? new AggregateError([failure, revokeFailure], "Google account linking and credential cleanup both failed.", {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              cause: failure,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            })
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            : failure,
     })
   }
 }
@@ -188,8 +194,10 @@ async function getAccessToken({
   googleOAuth,
   accounts,
 }) {
-  const refreshToken = accounts.getRefreshToken({ ownerId,
-  accountId })
+  const refreshToken = accounts.getRefreshToken({
+    ownerId,
+    accountId,
+  })
   if (!refreshToken) {
     throw new YouTubeManagerOAuthError({
       code: "REAUTHORIZATION_REQUIRED",
@@ -202,8 +210,10 @@ async function getAccessToken({
   } catch (failure) {
     if (failure?.code === "invalid_grant") {
       try {
-        accounts.markReauthorizationRequired({ ownerId,
-        accountId })
+        accounts.markReauthorizationRequired({
+          ownerId,
+          accountId,
+        })
       } catch (cause) {
         throw new YouTubeManagerOAuthError({
           code: "REAUTHORIZATION_STATE_UPDATE_FAILED",
@@ -225,9 +235,11 @@ async function getAccessToken({
   }
   if (tokens.refreshToken) {
     try {
-      accounts.replaceRefreshToken({ ownerId,
+      accounts.replaceRefreshToken({
+        ownerId,
         accountId,
-      refreshToken: tokens.refreshToken })
+        refreshToken: tokens.refreshToken,
+      })
     } catch (cause) {
       throw new YouTubeManagerOAuthError({
         code: "REFRESH_CREDENTIAL_PERSISTENCE_FAILED",
@@ -248,8 +260,10 @@ async function disconnectAccount({
   googleOAuth,
   accounts,
 }) {
-  const refreshToken = accounts.getRefreshToken({ ownerId,
-  accountId })
+  const refreshToken = accounts.getRefreshToken({
+    ownerId,
+    accountId,
+  })
   if (refreshToken) {
     try {
       await googleOAuth.revokeToken({ token: refreshToken })
@@ -261,9 +275,11 @@ async function disconnectAccount({
       })
     }
   }
-  return accounts.disconnect({ ownerId,
+  return accounts.disconnect({
+    ownerId,
     accountId,
-  status: "revoked" })
+    status: "revoked",
+  })
 }
 
 /**
@@ -285,21 +301,22 @@ export function createGoogleAccountUseCases({
       ownerId,
       dashboardOrigin,
     }) {
-    if (typeof ownerId !== "string" || ownerId.trim() === ""
-    || typeof dashboardOrigin !== "string" || dashboardOrigin.trim() === "") {
-    throw new YouTubeManagerOAuthError({
-      code: "UNAUTHENTICATED",
-      message: "Authentication is required.",
-    })
-    }
-    const transaction = await oauthTransactions.create({ ownerId,
-      redirectUri,
-    dashboardOrigin })
-    return Object.freeze({
-      authorizationUrl: googleOAuth.createAuthorizationUrl(transaction),
-    })
-    },
-
+                                                                                                                if (typeof ownerId !== "string" || ownerId.trim() === ""
+                                                                                                                || typeof dashboardOrigin !== "string" || dashboardOrigin.trim() === "") {
+                                                                                                                throw new YouTubeManagerOAuthError({
+                                                                                                                  code: "UNAUTHENTICATED",
+                                                                                                                  message: "Authentication is required.",
+                                                                                                                })
+                                                                                                                }
+                                                                                                                const transaction = await oauthTransactions.create({
+                                                                                                                  ownerId,
+                                                                                                                  redirectUri,
+                                                                                                                  dashboardOrigin,
+                                                                                                                })
+                                                                                                                return Object.freeze({
+                                                                                                                  authorizationUrl: googleOAuth.createAuthorizationUrl(transaction),
+                                                                                                                })
+                                                                                                                },
     completeAuthorization: (input) => completeAuthorization({
       ...input,
       oauthTransactions,
@@ -307,17 +324,16 @@ export function createGoogleAccountUseCases({
       accounts,
       redirectUri,
     }),
-
     listAccounts: ({ ownerId }) => accounts.list({ ownerId }),
-
     markAccountReauthorizationRequired: ({
       ownerId,
       accountId,
     }) => (
-    accounts.markReauthorizationRequired({ ownerId,
-    accountId })
-    ),
-
+                                                                                                                accounts.markReauthorizationRequired({
+                                                                                                                  ownerId,
+                                                                                                                  accountId,
+                                                                                                                })
+                                                                                                                ),
     getAccessToken: ({
       ownerId,
       accountId,
@@ -327,7 +343,6 @@ export function createGoogleAccountUseCases({
       googleOAuth,
       accounts,
     }),
-
     disconnectAccount: ({
       ownerId,
       accountId,
