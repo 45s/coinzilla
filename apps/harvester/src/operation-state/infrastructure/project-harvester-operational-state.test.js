@@ -148,6 +148,8 @@ test("projects generic execution fills without requiring a strategy-specific pro
       fill,
     ],
     validateStrategySubmissionOwnership,
+    strategyReplayAdapters,
+    strategyProjectors: [],
   })
 
   assert.equal(
