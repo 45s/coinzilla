@@ -427,8 +427,32 @@ recordId: event.id })
    * @private
    * @returns {Promise<void>} Resolves only after the active session file is synced.
    */
-  async syncSession() {
-    const syncPromise = this.syncQueue.then(() => this.store.sync())
+  async syncSession({ operation = "flush" } = {}) {
+    const syncPromise = this.syncQueue.then(async () => {
+      try {
+        await this.store.sync()
+      } catch (cause) {
+        const error = new JournalSessionSyncError({
+          operation,
+          cause,
+        })
+        if (!this.syncFailureReported) {
+          this.syncFailureReported = true
+          this.reportError({
+            message: error.message,
+            component: "Journal",
+            operation: "sync-session",
+            phase: "SYNC",
+            trigger: operation,
+            code: error.code,
+            reason: error.explanation,
+            error,
+            cause,
+          })
+        }
+        throw error
+      }
+    })
     this.syncQueue = syncPromise.then(() => undefined, () => undefined)
     return syncPromise
   }
