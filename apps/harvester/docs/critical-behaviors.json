@@ -1962,8 +1962,8 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
-          "name": "returns a typed failure when a BUY order reaches another terminal state during cancellation",
-          "kind": "failure"
+          "name": "records a typed FILLED-during-cancellation decision and completes after fill reconciliation",
+          "kind": "integration"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
