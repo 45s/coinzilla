@@ -37,6 +37,7 @@ function createSubmissionFake({ calls, overrides }) {
         status: input.status,
         youtubeCommentId: input.youtubeCommentId ?? null,
         errorCode: input.errorCode ?? null,
+        errorMessage: input.errorMessage ?? null,
       }
     },
     list(input) {
@@ -129,6 +130,7 @@ test("submits only the assigned draft account and records the confirmed result",
     status: "succeeded",
     youtubeCommentId: "comment-id",
     errorCode: null,
+    errorMessage: null,
   })
   assert.deepEqual(calls.token, [{
     ownerId: "owner",
@@ -161,6 +163,7 @@ test("does not call YouTube when the assigned Google account needs reauthorizati
   })
   assert.equal(result.status, "failed")
   assert.equal(result.errorCode, "reauthorization_required")
+  assert.equal(result.errorMessage, "The assigned Google account must be reauthorized before another submission.")
   assert.deepEqual(calls.submit, [])
   assert.equal(calls.complete[0].status, "failed")
 })
@@ -180,6 +183,7 @@ test("records ambiguous YouTube outcomes without retrying or rotating accounts",
   })
   assert.equal(result.status, "unknown")
   assert.equal(result.errorCode, "youtube_network_outcome_unknown")
+  assert.equal(result.errorMessage, "The YouTube request outcome is unknown. YouTube may have accepted the comment; do not retry this draft automatically.")
   assert.equal(calls.submit.length, 1)
   assert.equal(calls.complete[0].status, "unknown")
   assert.deepEqual(calls.reauthorization, [])
