@@ -89,3 +89,68 @@ test("retains both broker and Operational State errors when cancellation outcome
   assert.match(result.errors[0].explanation, /^REASON: /)
   assert.match(result.errors[1].explanation, /^REASON: /)
 })
+
+test("fails closed when the Operational State cancellation-intent port is missing", async () => {
+  let brokerCalls = 0
+  const command = createConservativeOrderCancellationCommand({
+    dependencies: {
+      broker: { cancelOrder: async () => { brokerCalls += 1; return { ok: true } } },
+      logger: { error() {} },
+    },
+    state: {},
+  })
+
+  const result = await command({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "BUY",
+      clientOrderId: "shutdown-buy-missing-intent",
+      brokerOrderId: "broker-buy-missing-intent",
+    },
+    reason: "PROCESS_SHUTDOWN",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_NOT_DURABLE)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE")
+  assert.match(result.explanation, /^REASON: /)
+  assert.equal(brokerCalls, 0, "A missing durable-intent port must never permit broker cancellation.")
+})
+
+test("retains broker uncertainty when the Operational State outcome port is missing", async () => {
+  const brokerCause = new Error("broker cancellation timed out")
+  const command = createConservativeOrderCancellationCommand({
+    dependencies: {
+      broker: { cancelOrder: async () => { throw brokerCause } },
+      onOperationalStateCancellationIntent: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+      logger: { error() {} },
+    },
+    state: {
+      strategySafetyPauseCancellationInProgress: new Set(),
+      strategySafetyPauseStatuses: new Map(),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+    },
+  })
+
+  const result = await command({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "BUY",
+      clientOrderId: "shutdown-buy-missing-outcome",
+      brokerOrderId: "broker-buy-missing-outcome",
+    },
+    reason: "PROCESS_SHUTDOWN",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors.length, 2)
+  assert.equal(result.errors[0].cause, brokerCause)
+  assert.equal(result.errors[0].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_FAILED)
+  assert.equal(result.errors[1].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCEL_OUTCOME_NOT_DURABLE")
+  assert.match(result.errors[1].explanation, /^REASON: /)
+})
