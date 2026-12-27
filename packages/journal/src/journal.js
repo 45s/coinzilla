@@ -1,6 +1,6 @@
 import { FileSystemJournalStore } from "./adapters/filesystem-journal-store.js"
 import { JOURNAL_STORE } from "./journal-store-injection.js"
-import { JournalEventAppendError, JournalEventSerializationError } from "./journal-event-write-error.js"
+import { JournalEventAppendError, JournalEventSerializationError, JournalSessionSyncError } from "./journal-event-write-error.js"
 
 import { defaultLogger, toResult } from "@coinzilla/utils"
 import { serializeJournalRecord } from "./helpers/journal-record.js"
@@ -47,6 +47,7 @@ export class Journal {
     this.writeErrors = []
     this.writeFailed = false
     this.writeFailureReported = false
+    this.syncFailureReported = false
     this.appendFailed = false
     this.closeDurable = false
   }
@@ -108,7 +109,7 @@ export class Journal {
       code = "JOURNAL_EVENT_WRITE_FAILED",
       explanation,
       message,
-      reasonCode = code,
+      reasonCode,
     } = error
     const {
       eventId = event.id,
@@ -125,7 +126,7 @@ export class Journal {
       attemptedEventName: event.name,
       code,
       reason: explanation ?? `REASON: ${message ?? "Journal event persistence failed without an error message."}`,
-      reasonCode,
+      ...(reasonCode === undefined ? {} : { reasonCode }),
       error,
       errors: writeResult.errors,
     })
@@ -404,7 +405,7 @@ recordId: event.id })
 
     if (errors.length === 0 && this.filePath && !this.closed) {
       try {
-        await this.syncSession()
+        await this.syncSession({ operation: "flush" })
       } catch (error) {
         errors.push(error)
       }
@@ -451,7 +452,7 @@ recordId: event.id })
     if (errors.length === 0 && this.filePath && !this.closed) {
       try {
         // record() acknowledges a completed write; flush() acknowledges an fsync.
-        await this.syncSession()
+        await this.syncSession({ operation: "flush-writes" })
       } catch (error) {
         errors.push(error)
       }
@@ -601,7 +602,7 @@ durable: true })
     if (this.filePath) {
       try {
         // Sync the final queued writes before closing the session file.
-        await this.store.sync()
+        await this.syncSession({ operation: "close-session" })
       } catch (error) {
         errors.push(error)
       }
@@ -660,6 +661,9 @@ durable: true })
         ...(error === undefined && errors[0] === undefined ? {} : {
           error: error ?? errors[0],
         }),
+        ...((error ?? errors[0])?.code === undefined ? {} : { code: (error ?? errors[0]).code }),
+        ...((error ?? errors[0])?.explanation === undefined ? {} : { reason: (error ?? errors[0]).explanation }),
+        ...((error ?? errors[0])?.cause === undefined ? {} : { cause: (error ?? errors[0]).cause }),
         errors,
       })
     } catch {
