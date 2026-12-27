@@ -172,7 +172,8 @@ function createDurableIntentPublisher({ eventPublisher, logger } = {}) {
         cause,
         explanation: "REASON: The lifecycle intent publisher threw before accepting the event; the broker mutation was not attempted.",
       })
-      reportDurableIntentFailure({ logger, error })
+      reportDurableIntentFailure({ logger,
+error })
       return toResult({ error })
     }
     const publicationResult = observeDurableIntentPublication({
