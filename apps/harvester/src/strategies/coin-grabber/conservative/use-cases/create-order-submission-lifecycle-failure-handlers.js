@@ -6,7 +6,6 @@ import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-name
 import {
   mapOrderSubmissionDeferredData,
   mapOrderSubmissionFailedData,
-  mapOrderSubmittedData,
 } from "../../../../application/events/lifecycle-event-dtos.js"
 import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
@@ -49,7 +48,7 @@ message: "Submission lifecycle evidence requires a write-only durable Journal fl
   }
 }
 
-function publishSubmissionFailure({
+export function publishSubmissionFailure({
   eventPublisher,
   order,
   ownership,
@@ -228,7 +227,7 @@ export function createSubmissionFailureCallbacks(dependencies = {}) {
   }
 }
 
-function publishSubmissionDeferral({
+export function publishSubmissionDeferral({
   eventPublisher,
   order,
   reason,
