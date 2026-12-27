@@ -130,6 +130,27 @@ test("finalizes exactly once and blocks retry after success or uncertain outcome
   })
 })
 
+test("persists a safe human-readable reason with failed and unknown submission outcomes", async () => {
+  await withReadyDraft(async ({ submissions, draftId }) => {
+    const pending = await submissions.begin({
+      ownerId: "owner-a",
+      draftId,
+      submissionKey: "confirm-key-00000009",
+    })
+    const failed = submissions.complete({
+      ownerId: "owner-a",
+      submissionId: pending.submission.id,
+      status: "failed",
+      errorCode: "comments_disabled",
+      errorMessage: "Comments are disabled for this video.",
+    })
+    assert.equal(failed.errorCode, "comments_disabled")
+    assert.equal(failed.errorMessage, "Comments are disabled for this video.")
+    assert.equal(submissions.list({ ownerId: "owner-a" })[0].errorMessage,
+      "Comments are disabled for this video.")
+  })
+})
+
 test("allows a new explicit attempt only after a definite failure", async () => {
   await withReadyDraft(async ({ submissions, draftId }) => {
     const first = await submissions.begin({
