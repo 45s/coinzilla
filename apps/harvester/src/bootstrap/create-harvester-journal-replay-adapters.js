@@ -1,5 +1,29 @@
 import { StrategyId, normalizeStrategyId } from "../shared/domain/strategy-ids.js"
 import { rejectAggressiveJournalReplay, resolveAggressiveJournalStrategyId } from "../strategies/coin-grabber/aggressive/index.js"
+import {
+  replayConservativeFill,
+  replayConservativeRecoveryCycle,
+  resolveConservativeJournalStrategyId,
+  restoreConservativeOrderCancellationState,
+  createConservativeOrderRestorationState,
+  createConservativeOrderRestorationResult,
+  createConservativeRestoredState,
+  validateConservativeRecoveryCycleEvaluations,
+  getConservativeStrategyPausedMarkets,
+  handleRecoveryCompletedEvent,
+  handleRecoveryNotCompletedEvent,
+  recordConservativeFullyFilledSell,
+  assertConservativeRecoveryProjectionComplete,
+  createConservativeRecoveryProjection,
+} from "../strategies/coin-grabber/conservative/index.js"
+import {
+  assertLegacyPositionReducerJournalReplayDeferred,
+  replayLegacyPositionReducerFill,
+  createLegacyPositionReducerOrderOwnership,
+  resolveLegacyPositionReducerJournalStrategyId,
+  prepareLegacyPositionReducerJournalReplayItem,
+  createLegacyPositionReducerRestoredState,
+} from "../strategies/legacy-position-reducer/index.js"
 
 function findOrderForJournalFill({ item, orders }) {
   return (Array.isArray(orders) ? orders : []).find(
@@ -32,75 +56,135 @@ function resolveLegacyJournalStrategyMode({ item, sessions }) {
 }
 
 
-function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
-  const matchingOrder = findOrderForJournalFill({ item, orders })
-  const explicitStrategyId = item?.strategyId ?? matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
-  const purposeItem = item ? { ...item, strategyId: undefined } : item
-  const purposeOrder = matchingOrder ? {
-    ...matchingOrder,
-    strategyId: undefined,
-    ownership: matchingOrder.ownership
-      ? { ...matchingOrder.ownership, strategyId: undefined }
-      : matchingOrder.ownership,
-  } : matchingOrder
-  const purposeContext = { item: purposeItem, matchingOrder: purposeOrder }
-  const purposeCandidates = [
-    resolveAggressiveJournalStrategyId(purposeContext),
-    resolveConservativeJournalStrategyId(purposeContext),
-    resolveLegacyPositionReducerJournalStrategyId(purposeContext),
-  ].filter(Boolean)
-  const context = { item, matchingOrder }
-  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
-    const normalizedExplicitStrategyId = normalizeStrategyId({ strategyId: explicitStrategyId })
-    if (purposeCandidates.length > 0 && !purposeCandidates.includes(normalizedExplicitStrategyId)) {
-      throw new Error("Legacy Journal explicit strategy identity conflicts with order purpose evidence")
-    }
-    return normalizedExplicitStrategyId
-  }
-  const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
-  if (purposeCandidates.length === 1) return purposeCandidates[0]
-  if (purposeCandidates.length > 1) {
-    throw new Error("Legacy Journal purpose evidence resolves to multiple strategy owners")
-  }
-  const modeCandidates = [
-    resolveAggressiveJournalStrategyId({ ...context, strategyMode }),
-    resolveConservativeJournalStrategyId({ ...context, strategyMode }),
-    resolveLegacyPositionReducerJournalStrategyId({ ...context, strategyMode }),
-  ].filter(Boolean)
-  if (modeCandidates.length === 1) return modeCandidates[0]
-  if (modeCandidates.length > 1) {
-    throw new Error("Legacy Journal mode evidence resolves to multiple strategy owners")
-  }
-  if (strategyMode) {
-    throw new Error(`Legacy Journal replay cannot infer a strategy identity from mode ${strategyMode}`)
-  }
-  throw new Error("Legacy Journal replay requires an explicit strategy identity when process strategy modes are mixed or unknown")
+function getExplicitJournalStrategyId({ item, matchingOrder }) {
+  return item?.strategyId ?? matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
 }
 
-import {
-  replayConservativeFill,
-  replayConservativeRecoveryCycle,
-  resolveConservativeJournalStrategyId,
-  restoreConservativeOrderCancellationState,
-  createConservativeOrderRestorationState,
-  createConservativeOrderRestorationResult,
-  createConservativeRestoredState,
-  validateConservativeRecoveryCycleEvaluations,
-  getConservativeStrategyPausedMarkets,
-  handleRecoveryCompletedEvent,
-  handleRecoveryNotCompletedEvent,
-  recordConservativeFullyFilledSell,
-  assertConservativeRecoveryProjectionComplete,
-  createConservativeRecoveryProjection,
-} from "../strategies/coin-grabber/conservative/index.js"
-import {
-  assertLegacyPositionReducerJournalReplayDeferred,
-  replayLegacyPositionReducerFill,
-  createLegacyPositionReducerOrderOwnership,
-  resolveLegacyPositionReducerJournalStrategyId,
-  prepareLegacyPositionReducerJournalReplayItem,
-  createLegacyPositionReducerRestoredState,
-} from "../strategies/legacy-position-reducer/index.js"
+function createLegacyJournalPurposeContext({ item, matchingOrder }) {
+  const purposeItem = item
+    ? {
+        ...item,
+        strategyId: undefined,
+      }
+    : item
+  const purposeOrder = matchingOrder
+    ? {
+        ...matchingOrder,
+        strategyId: undefined,
+        ownership: matchingOrder.ownership
+          ? {
+              ...matchingOrder.ownership,
+              strategyId: undefined,
+            }
+          : matchingOrder.ownership,
+      }
+    : matchingOrder
+  return {
+    item: purposeItem,
+    matchingOrder: purposeOrder,
+  }
+}
+
+function resolveStrategyCandidates({ context, resolvers }) {
+  return resolvers.map((resolve) => resolve(context)).filter(Boolean)
+}
+
+function resolveUniqueStrategyCandidate({ candidates, evidence }) {
+  if (candidates.length === 1) {
+    return candidates[0]
+  }
+  if (candidates.length > 1) {
+    throw new Error(`Legacy Journal ${evidence} evidence resolves to multiple strategy owners`)
+  }
+  return undefined
+}
+
+function resolveExplicitJournalStrategyId({ explicitStrategyId, purposeCandidates }) {
+  const normalizedStrategyId = normalizeStrategyId({
+    strategyId: explicitStrategyId,
+  })
+  if (
+    purposeCandidates.length > 0 &&
+    !purposeCandidates.includes(normalizedStrategyId)
+  ) {
+    throw new Error(
+      "Legacy Journal explicit strategy identity conflicts with order purpose evidence",
+    )
+  }
+  return normalizedStrategyId
+}
+
+function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
+  const matchingOrder = findOrderForJournalFill({
+    item,
+    orders,
+  })
+  const explicitStrategyId = getExplicitJournalStrategyId({
+    item,
+    matchingOrder,
+  })
+  const purposeContext = createLegacyJournalPurposeContext({
+    item,
+    matchingOrder,
+  })
+  const purposeCandidates = resolveStrategyCandidates({
+    context: purposeContext,
+    resolvers: [
+      resolveAggressiveJournalStrategyId,
+      resolveConservativeJournalStrategyId,
+      resolveLegacyPositionReducerJournalStrategyId,
+    ],
+  })
+  if (
+    typeof explicitStrategyId === "string" &&
+    explicitStrategyId.trim()
+  ) {
+    return resolveExplicitJournalStrategyId({
+      explicitStrategyId,
+      purposeCandidates,
+    })
+  }
+
+  const strategyMode = resolveLegacyJournalStrategyMode({
+    item,
+    sessions,
+  })
+  const purposeStrategyId = resolveUniqueStrategyCandidate({
+    candidates: purposeCandidates,
+    evidence: "purpose",
+  })
+  if (purposeStrategyId) {
+    return purposeStrategyId
+  }
+
+  const modeCandidates = resolveStrategyCandidates({
+    context: {
+      item,
+      matchingOrder,
+      strategyMode,
+    },
+    resolvers: [
+      resolveAggressiveJournalStrategyId,
+      resolveConservativeJournalStrategyId,
+      resolveLegacyPositionReducerJournalStrategyId,
+    ],
+  })
+  const modeStrategyId = resolveUniqueStrategyCandidate({
+    candidates: modeCandidates,
+    evidence: "mode",
+  })
+  if (modeStrategyId) {
+    return modeStrategyId
+  }
+  if (strategyMode) {
+    throw new Error(
+      `Legacy Journal replay cannot infer a strategy identity from mode ${strategyMode}`,
+    )
+  }
+  throw new Error(
+    "Legacy Journal replay requires an explicit strategy identity when process strategy modes are mixed or unknown",
+  )
+}
 
 function replayJournalFill({
   item,
