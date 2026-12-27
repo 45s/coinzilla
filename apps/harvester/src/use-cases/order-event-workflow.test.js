@@ -15,7 +15,7 @@ import { resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber
 import { handleLegacyPositionReducerOrderStatus } from "../strategies/legacy-position-reducer/index.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { makeOrderEventWorkflow } from "./order-event-workflow.js"
-import { createHarvesterOrderEventAdapters } from "../shared/bootstrap/create-harvester-order-event-adapters.js"
+import { createHarvesterOrderEventAdapters } from "../../bootstrap/create-harvester-order-event-adapters.js"
 
 const baseAsset = new Asset({
   id: "doge",
