@@ -150,7 +150,6 @@ describe('YouTubeManagerComponent', () => {
     await fixture.componentInstance.refreshData();
     expect(fixture.componentInstance.errorMessage()).toBe(
       'Google authorization is temporarily unavailable. REASON: The credential store could not be opened.',
-      'Dashboard errors must preserve the safe operation reason returned by Harvester.',
     );
   });
 
