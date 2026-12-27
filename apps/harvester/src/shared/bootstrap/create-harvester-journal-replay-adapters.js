@@ -72,6 +72,8 @@ import {
   createConservativeOrderRestorationState,
   createConservativeOrderRestorationResult,
   createConservativeRestoredState,
+  validateConservativeRecoveryCycleEvaluations,
+  getConservativeStrategyPausedMarkets,
 } from "../../strategies/coin-grabber/conservative/index.js"
 import {
   assertLegacyPositionReducerJournalReplayDeferred,
@@ -142,5 +144,7 @@ export function createHarvesterJournalReplayAdapters() {
       ...createConservativeOrderRestorationResult({ state: orderState }),
     }),
     restoreOrderCancellation: restoreConservativeOrderCancellationState,
+    validateRecoveryCycleEvaluations: validateConservativeRecoveryCycleEvaluations,
+    getStrategyPausedMarkets: getConservativeStrategyPausedMarkets,
   })
 }
