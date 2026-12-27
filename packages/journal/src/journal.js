@@ -564,9 +564,11 @@ export class Journal {
       return toResult({ errors })
     }
 
-    return toResult({ flushed: true,
+    return toResult({
+      flushed: true,
       durable: true,
-    filePath: this.filePath })
+      filePath: this.filePath,
+    })
   }
 
 
@@ -589,8 +591,10 @@ export class Journal {
           durable: false,
         })
       }
-      return toResult({ closed: true,
-      durable: true })
+      return toResult({
+        closed: true,
+        durable: true,
+      })
     }
     if (this.closeInProgress || this.closing) {
       return toResult({
