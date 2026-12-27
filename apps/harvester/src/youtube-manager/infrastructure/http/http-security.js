@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import { toYoutubeManagerSafeDiagnostic } from "../../application/errors/youtube-manager-initialization-error.js"
+import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError } from "./http-response.js"
 
 export const SESSION_COOKIE = "youtube_manager_session"
@@ -54,7 +55,8 @@ export async function resolveAuthenticatedSession({ request, response, resolveSe
   let session
   try {
     session = await resolveSession(request)
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "resolve-session" })
     sendError({
       request,
       response,
