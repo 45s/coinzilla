@@ -53,61 +53,9 @@ function validateQueryOperations(queries) {
 }
 
 function validateApiServerConfiguration({
-
-
-
-
-
-
-
-
-
-
-
-
-
   queries,
-
-
-
-
-
-
-
-
-
-
-
-
-
   environment,
-
-
-
-
-
-
-
-
-
-
-
-
-
   host = DEFAULT_HOST,
-
-
-
-
-
-
-
-
-
-
-
-
-
   port = DEFAULT_PORT,
 } = {}) {
   validateApiEnvironment(environment)
@@ -115,101 +63,26 @@ function validateApiServerConfiguration({
   validateApiPort(port)
   validateQueryOperations(queries)
   return Object.freeze({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     queries,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     environment,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     host,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     port,
   })
 }
 
-function createConfiguredServer({
-  createRequestHandler,
-  queries,
-  environment,
-  logger,
-  operator,
-  marketData,
-  exchangeAccounts,
-  scenarioRunner,
-  scenarioRunnerCatalog,
-  scenarioWorkspace,
-  tradingConsoles,
-  ledger,
-  youtubeManagerRequestHandler,
-  youtubeManagerAvailability,
-} = {}) {
+function createConfiguredServer({ createRequestHandler, queries,
+   environment,
+   logger,
+   operator,
+   marketData,
+   exchangeAccounts,
+   scenarioRunner,
+   scenarioRunnerCatalog,
+   scenarioWorkspace,
+   tradingConsoles,
+   ledger,
+   youtubeManagerRequestHandler,
+   youtubeManagerAvailability } = {}) {
   const serverReference = { server: null }
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
@@ -237,107 +110,9 @@ function createConfiguredServer({
   return server
 }
 
-async function listenServer({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  host,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  port,
-} = {}) {
+async function listenServer({ server,
+   host,
+   port } = {}) {
   await new Promise((...callbacks) => {
     const [resolve, reject] = callbacks
     server.once("error", reject)
@@ -355,23 +130,20 @@ async function listenServer({
  * @param {{queries: object, environment: "testnet"|"live", host?: string, port?: number, logger?: object, eventBus?: object, operator?: object, marketData?: object}} input
  * @returns {Promise<Readonly<{address: object, addresses: object[], close: Function}>>} Bound loopback servers and lifecycle handle.
  */
-function createTradingHistoryApiServer({
-  createRequestHandler,
-  configuration,
-  logger,
-  eventBus,
-  operator,
-  marketData,
+function createTradingHistoryApiServer({ createRequestHandler, configuration,
+   logger,
+   eventBus,
+   operator,
+   marketData,
   exchangeAccounts,
-  subscribeExchangeAccountUpdates,
-  scenarioRunner,
-  scenarioRunnerCatalog,
+   subscribeExchangeAccountUpdates,
+   scenarioRunner,
+   scenarioRunnerCatalog,
   scenarioWorkspace,
   tradingConsoles,
-  ledger,
-  youtubeManagerRequestHandler,
-  youtubeManagerAvailability,
-}) {
+   ledger,
+   youtubeManagerRequestHandler,
+   youtubeManagerAvailability }) {
   const serverOptions = {
     queries: configuration.queries,
     environment: configuration.environment,
@@ -388,247 +160,25 @@ function createTradingHistoryApiServer({
     youtubeManagerAvailability,
   }
   const server = createConfiguredServer({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    ...serverOptions,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    createRequestHandler,
-  })
+                                          ...serverOptions,
+                                          createRequestHandler,
+                                        })
   const ipv6Server = createConfiguredServer({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    ...serverOptions,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    createRequestHandler,
-  })
+                                              ...serverOptions,
+                                              createRequestHandler,
+                                            })
   const websocket = eventBus
     ? attachTradingHistoryWebSocket({
-      servers: [server, ipv6Server],
-      eventBus,
-      exchangeAccounts,
-      subscribeExchangeAccountUpdates,
-      operator,
-    })
+        servers: [server, ipv6Server],
+        eventBus,
+        exchangeAccounts,
+        subscribeExchangeAccountUpdates,
+        operator,
+      })
     : null
   return {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     ipv6Server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     websocket,
   }
 }
@@ -647,181 +197,17 @@ function createIpv6LoopbackBindDiagnostic(error) {
     causeCode: error?.code ?? null,
     reason: message,
     error: {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      name,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      code: error?.code ?? null,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      message,
-    },
+             name,
+             code: error?.code ?? null,
+             message,
+           },
   }
 }
 
 function logIpv6LoopbackBindFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  error,
-} = {}) {
+                                      logger,
+                                      error,
+                                    } = {}) {
   try {
     logger?.warn?.(createIpv6LoopbackBindDiagnostic(error))
   } catch {
@@ -850,461 +236,60 @@ export async function startTradingHistoryApiServer({
   createRequestHandler,
 } = {}) {
   const configuration = validateApiServerConfiguration({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     queries,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     environment,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     host,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     port,
   })
   const { server,
     ipv6Server,
     websocket } = createTradingHistoryApiServer({
-      configuration,
-      createRequestHandler,
-      logger,
-      eventBus,
-      operator,
-      marketData,
-      exchangeAccounts,
-      subscribeExchangeAccountUpdates,
-      scenarioRunner,
-      scenarioRunnerCatalog,
-      scenarioWorkspace,
-      tradingConsoles,
-      ledger,
-      youtubeManagerRequestHandler,
-      youtubeManagerAvailability,
-    })
-  await startPrimaryServer({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    ipv6Server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    websocket,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     configuration,
-  })
-  await startIpv6Server({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    ipv6Server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    createRequestHandler,
     logger,
+    eventBus,
+    operator,
+    marketData,
+    exchangeAccounts,
+    subscribeExchangeAccountUpdates,
+    scenarioRunner,
+    scenarioRunnerCatalog,
+    scenarioWorkspace,
+    tradingConsoles,
+    ledger,
+    youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
   })
+  await startPrimaryServer({
+                             server,
+                             ipv6Server,
+                             websocket,
+                             configuration,
+                           })
+  await startIpv6Server({
+                          server,
+                          ipv6Server,
+                          logger,
+                        })
   return createServerHandle({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    ipv6Server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    websocket,
-  })
+                              server,
+                              ipv6Server,
+                              websocket,
+                            })
 }
 
 async function startPrimaryServer({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  ipv6Server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  websocket,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  configuration,
-}) {
+                                    server,
+                                    ipv6Server,
+                                    websocket,
+                                    configuration,
+                                  }) {
   try {
     await listenServer({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      host: configuration.host,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      port: configuration.port,
-    })
+                         server,
+                         host: configuration.host,
+                         port: configuration.port,
+                       })
   } catch (error) {
     await websocket?.close()
     await Promise.all([closeServer(ipv6Server), closeServer(server)])
@@ -1313,412 +298,46 @@ async function startPrimaryServer({
 }
 
 async function startIpv6Server({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  ipv6Server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  logger,
-}) {
+                                 server,
+                                 ipv6Server,
+                                 logger,
+                               }) {
   try {
     await listenServer({
-
-
-
-
-
-
-
-
       server: ipv6Server,
-
-
-
-
-
-
-
-
       host: IPV6_LOOPBACK_HOST,
-
-
-
-
-
-
-
-
       port: server.address().port,
     })
   } catch (error) {
     logIpv6LoopbackBindFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      error,
-    })
+                                 logger,
+                                 error,
+                               })
   }
 }
 
 function createServerHandle({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  ipv6Server,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  websocket,
-}) {
+                              server,
+                              ipv6Server,
+                              websocket,
+                            }) {
   return Object.freeze({
     address: server.address(),
     addresses: Object.freeze([
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                server.address(),
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ...(ipv6Server.listening ? [ipv6Server.address()] : []),
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ]),
+      server.address(),
+      ...(ipv6Server.listening ? [ipv6Server.address()] : []),
+    ]),
     close: async () => {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                await websocket?.close()
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                await Promise.all([closeServer(ipv6Server), closeServer(server)])
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                },
+      await websocket?.close()
+      await Promise.all([closeServer(ipv6Server), closeServer(server)])
+    },
   })
 }
 
 
 export function createTradingHistoryApiServerStarter({ createRequestHandler } = {}) {
   return (options = {}) => startTradingHistoryApiServer({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     ...options,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     createRequestHandler,
   })
 }
