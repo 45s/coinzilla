@@ -91,7 +91,9 @@ export async function handleYoutubeManagerApiRequest({
   }
   const headers = corsHeaders({
     origin: request.headers.origin,
-    allowedOrigins: DEFAULT_DASHBOARD_ORIGINS,
+    allowedOrigins: Array.isArray(availability?.dashboardOrigins)
+      ? availability.dashboardOrigins
+      : DEFAULT_DASHBOARD_ORIGINS,
   })
   if (request.method === "OPTIONS") {
     handleUnavailablePreflight({
