@@ -19,6 +19,7 @@ import {
 } from "./trading-history-api-ledger-routes.js"
 const METADATA_ROUTE = `${API_PREFIX}/metadata`
 const DEFAULT_HOST = "127.0.0.1"
+const IPV6_LOOPBACK_HOST = "::1"
 const DEFAULT_PORT = 4201
 const MAX_HEADER_SIZE = 8_192
 const REQUEST_TIMEOUT_MS = 5_000
@@ -449,7 +450,7 @@ function createTradingHistoryApiServer({ configuration,
    ledger,
    youtubeManagerRequestHandler,
    youtubeManagerAvailability }) {
-  const server = createConfiguredServer({
+  const serverOptions = {
     queries: configuration.queries,
     environment: configuration.environment,
     logger,
@@ -463,18 +464,38 @@ function createTradingHistoryApiServer({ configuration,
     ledger,
     youtubeManagerRequestHandler,
     youtubeManagerAvailability,
-  })
+  }
+  const server = createConfiguredServer(serverOptions)
+  const ipv6Server = createConfiguredServer(serverOptions)
   const websocket = eventBus
     ? attachTradingHistoryWebSocket({
-        server,
+        servers: [server, ipv6Server],
         eventBus,
         exchangeAccounts,
         subscribeExchangeAccountUpdates,
         operator,
       })
     : null
-  return { server,
-     websocket }
+  return {
+    server,
+    ipv6Server,
+    websocket,
+  }
+}
+
+function logIpv6LoopbackBindFailure({ logger, error } = {}) {
+  try {
+    logger?.warn?.({
+      message: "Harvester API could not bind its IPv6 loopback alias; localhost requests may fail when the browser resolves localhost to ::1.",
+      component: "trading-history-api",
+      operation: "bind-ipv6-loopback",
+      errorName: error?.name ?? "Error",
+      errorCode: error?.code ?? "HARVESTER_API_IPV6_LOOPBACK_UNAVAILABLE",
+      reason: typeof error?.message === "string" ? error.message : "IPv6 loopback binding failed.",
+    })
+  } catch {
+    // The IPv6 alias is an additional local transport path; diagnostics must not interrupt trading startup.
+  }
 }
 
 export async function startTradingHistoryApiServer({
@@ -527,13 +548,33 @@ export async function startTradingHistoryApiServer({
     })
   } catch (error) {
     await websocket?.close()
+    await Promise.all([
+      closeServer(ipv6Server),
+      closeServer(server),
+    ])
     throw error
+  }
+  try {
+    await listenServer({
+      server: ipv6Server,
+      host: IPV6_LOOPBACK_HOST,
+      port: server.address().port,
+    })
+  } catch (error) {
+    logIpv6LoopbackBindFailure({ logger, error })
   }
   return Object.freeze({
     address: server.address(),
+    addresses: Object.freeze([
+      server.address(),
+      ...(ipv6Server.listening ? [ipv6Server.address()] : []),
+    ]),
     close: async () => {
       await websocket?.close()
-      await closeServer(server)
+      await Promise.all([
+        closeServer(ipv6Server),
+        closeServer(server),
+      ])
     },
   })
 }
