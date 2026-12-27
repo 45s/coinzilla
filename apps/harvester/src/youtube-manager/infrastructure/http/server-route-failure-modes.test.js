@@ -398,3 +398,28 @@ test("rejects unsupported API content types and oversized JSON bodies", async ()
     },
   })
 })
+
+test("returns a safe native failure code while retaining the original operation error in logs", async () => {
+  const storageFailure = Object.assign(new Error("private database path and credentials"), {
+    code: "SQLITE_CANTOPEN",
+  })
+  await withServer({
+    serverOptions: {
+      listAccounts: async () => {
+        throw storageFailure
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/accounts`, {
+        headers: { origin },
+      })
+      assert.equal(response.status, 503)
+      const body = await response.json()
+      assert.equal(body.error.code, "ACCOUNTS_UNAVAILABLE")
+      assert.equal(body.error.reason, "SQLITE_CANTOPEN",
+        "The response should expose the safe native failure code.")
+      assert.equal(JSON.stringify(body).includes("private database path and credentials"), false,
+        "The response must not disclose the native exception message.")
+    },
+  })
+})
