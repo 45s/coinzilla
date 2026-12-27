@@ -98,6 +98,30 @@ export class Journal {
     return startPromise
   }
 
+  reportWriteFailure({ writeResult, event } = {}) {
+    if (writeResult?.ok !== false || this.writeFailureReported) {
+      return
+    }
+    const [error] = writeResult.errors
+    const originalEventId = error?.context?.eventId ?? event.id
+    const originalEventName = error?.context?.eventName ?? event.name
+    this.writeFailureReported = true
+    this.reportError({
+      message: "Journal failed to persist an EventBus source event",
+      component: "Journal",
+      operation: "append-event",
+      eventId: originalEventId,
+      eventName: originalEventName,
+      attemptedEventId: event.id,
+      attemptedEventName: event.name,
+      code: error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
+      reason: error?.explanation ?? `REASON: ${error?.message ?? "Journal event persistence failed without an error message."}`,
+      reasonCode: error?.reasonCode ?? error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
+      error,
+      errors: writeResult.errors,
+    })
+  }
+
   /**
    * Subscribe the Journal writer to source events.
    * @private
@@ -107,26 +131,7 @@ export class Journal {
     return this.eventBus.subscribeAll({
       handler: async (event) => {
         const writeResult = await this.record({ event })
-        if (!writeResult.ok && !this.writeFailureReported) {
-          const [error] = writeResult.errors
-          const originalEventId = error?.context?.eventId ?? event.id
-          const originalEventName = error?.context?.eventName ?? event.name
-          this.writeFailureReported = true
-          this.reportError({
-            message: "Journal failed to persist an EventBus source event",
-            component: "Journal",
-            operation: "append-event",
-            eventId: originalEventId,
-            eventName: originalEventName,
-            attemptedEventId: event.id,
-            attemptedEventName: event.name,
-            code: error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
-            reason: error?.explanation ?? `REASON: ${error?.message ?? "Journal event persistence failed without an error message."}`,
-            reasonCode: error?.reasonCode ?? error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
-            error,
-            errors: writeResult.errors,
-          })
-        }
+        this.reportWriteFailure({ writeResult, event })
       },
     })
   }
