@@ -252,7 +252,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - `apps/harvester/src/use-cases/create-portfolio-workflow.js`
 - `apps/harvester/src/use-cases/record-execution-fill.js`
 - `apps/harvester/src/use-cases/record-recovery-cycle-completed.js`
-- `apps/harvester/src/infrastructure/operational-state/project-harvester.js`
+- `apps/harvester/src/operation-state/infrastructure/project-harvester.js`
 
 ---
 
@@ -1177,7 +1177,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (restart reevaluation asserts no duplicate recovery SELL)
   - `does not cancel a recovery SELL when cancellation intent publication is still pending`
-- [`prepare-optional-journal.test.js`](../../apps/harvester/src/infrastructure/journal/prepare-optional-journal.test.js)
+- [`prepare-optional-journal.test.js`](../../apps/harvester/src/journal/infrastructure/prepare-optional-journal.test.js)
   - `exposes a write-only durable flush without draining the global EventBus`
   - `fails closed when the underlying Journal has no write-only flush capability`
   - `marks Journal degraded when write-only flush returns a failure`
