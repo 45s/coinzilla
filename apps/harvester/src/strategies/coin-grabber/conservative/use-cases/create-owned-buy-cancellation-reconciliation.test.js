@@ -427,10 +427,9 @@ test("accepts an applied terminal cancellation registry update", async () => {
   assert.equal(applied.data.reconciledOrder, canceled)
 })
 
-test("reconciles cancellation fills and reports retrieval, identity, quantity, and accounting failures", async () => {
+test("fails closed when BUY fill history cannot be read or belongs to another order", async () => {
   const order = createCanonicalBuyOrder({ executed: "0.1" })
-  const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
-executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
   const retrievalError = new Error("fill history unavailable")
   let pauseCalls = 0
   const failedRead = await reconcileOwnedBuyCancellationFills({
@@ -449,9 +448,8 @@ executed: "0.1" })
 
   const identityMismatch = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true,
-data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
-      pause: async () => { pauseCalls += 1 },
+      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
+      pause: async () => undefined,
     },
     order,
     cancellation,
@@ -460,11 +458,14 @@ data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
   })
   assert.equal(identityMismatch.ok, false)
   assert.equal(identityMismatch.reasonCode, "SHUTDOWN_BUY_FILL_IDENTITY_MISMATCH")
+})
 
-  const quantityMismatch = await reconcileOwnedBuyCancellationFills({
+test("rejects fill totals that disagree with terminal executed quantity", async () => {
+  const order = createCanonicalBuyOrder({ executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const result = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true,
-data: [] }) },
+      broker: { getFills: async () => ({ ok: true, data: [] }) },
       pause: async () => undefined,
     },
     order,
@@ -472,31 +473,35 @@ data: [] }) },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
-  assert.equal(quantityMismatch.ok, false)
-  assert.equal(quantityMismatch.pauseReason, "SHUTDOWN_BUY_EXECUTED_QUANTITY_MISMATCH")
+  assert.equal(result.ok, false)
+  assert.equal(result.pauseReason, "SHUTDOWN_BUY_EXECUTED_QUANTITY_MISMATCH")
+})
 
+test("returns failed execution accounting transitions without claiming fill reconciliation", async () => {
+  const order = createCanonicalBuyOrder({ executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
   const processingFailure = new Error("fill accounting failed")
-  const processed = await reconcileOwnedBuyCancellationFills({
+  const result = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true,
-data: [createCanonicalBuyFill()] }) },
+      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill()] }) },
       state: { registry: { getOrder: () => order } },
-      processExecutionFillTransition: async () => ({ ok: false,
-errors: [processingFailure] }),
-      pause: async () => undefined,
+      processExecutionFillTransition: async () => ({ ok: false, errors: [processingFailure] }),
     },
     order,
     cancellation,
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
-  assert.equal(processed.ok, false)
-  assert.equal(processed.errors[0], processingFailure)
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], processingFailure)
+})
 
+test("rejects malformed and conflicting duplicate BUY execution history facts", async () => {
+  const order = createCanonicalBuyOrder({ executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
   const invalidHistory = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true,
-data: [{ tradeId: "not-a-Fill" }] }) },
+      broker: { getFills: async () => ({ ok: true, data: [{ tradeId: "not-a-Fill" }] }) },
       pause: async () => undefined,
     },
     order,
@@ -527,11 +532,14 @@ data: [{ tradeId: "not-a-Fill" }] }) },
   })
   assert.equal(duplicateHistory.ok, false)
   assert.match(duplicateHistory.errors[0].message, /conflicting duplicate/)
+})
 
-  const reconciled = await reconcileOwnedBuyCancellationFills({
+test("applies every reconciled BUY fill after the terminal order quantity is verified", async () => {
+  const order = createCanonicalBuyOrder({ executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const result = await reconcileOwnedBuyCancellationFills({
     context: {
-      broker: { getFills: async () => ({ ok: true,
-data: [createCanonicalBuyFill()] }) },
+      broker: { getFills: async () => ({ ok: true, data: [createCanonicalBuyFill()] }) },
       state: { registry: { getOrder: () => order } },
       processExecutionFillTransition: async () => ({ ok: true }),
     },
@@ -540,10 +548,9 @@ data: [createCanonicalBuyFill()] }) },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
-  assert.equal(reconciled.ok, true)
-  assert.equal(reconciled.data.reconciled, 1)
+  assert.equal(result.ok, true)
+  assert.equal(result.data.reconciled, 1)
 })
-
 
 test("publishes confirmed cancellation and already-terminal non-FILLED outcomes without false cancellation counts", () => {
   let canceledOrder
