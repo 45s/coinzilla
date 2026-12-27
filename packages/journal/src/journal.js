@@ -120,7 +120,7 @@ export class Journal {
             eventName: originalEventName,
             attemptedEventId: event.id,
             attemptedEventName: event.name,
-            reasonCode: error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
+            code: error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
             reason: `REASON: ${error?.message ?? "Journal event persistence failed without an error message."}`,
             error,
             errors: writeResult.errors,
