@@ -231,8 +231,10 @@ export async function handleCancellationRpcException({
     cause: error,
     explanation: `REASON: The broker cancellation request failed for ${order.market.symbol}; exchange outcome is unknown and authoritative reconciliation is required.`,
   })
-  reportCancellationBoundaryFailure({ logger,
-error: brokerError })
+  reportCancellationBoundaryFailure({
+    logger,
+    error: brokerError,
+  })
   const recorded = await persistCancellationOutcome({
     callback,
     order,
