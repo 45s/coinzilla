@@ -18,7 +18,7 @@ import { createPortfolioWorkflow } from "../use-cases/create-portfolio-workflow.
 import {
   assertStrategyPortfolioCapabilities,
   createStrategyPortfolioCapabilitiesFactory,
-} from "../shared/bootstrap/create-strategy-portfolio-capabilities-factory.js"
+} from ".././create-strategy-portfolio-capabilities-factory.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
