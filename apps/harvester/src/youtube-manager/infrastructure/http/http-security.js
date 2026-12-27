@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import { toYoutubeManagerSafeDiagnostic } from "../../application/errors/youtube-manager-initialization-error.js"
-import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError } from "./http-response.js"
 
 export const SESSION_COOKIE = "youtube_manager_session"
@@ -63,6 +63,7 @@ export async function resolveAuthenticatedSession({ request, response, resolveSe
       statusCode: 503,
       code: "SESSION_UNAVAILABLE",
       message: "Authentication is temporarily unavailable.",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
       headers: corsHeaders({ origin,
 allowedOrigins }),
     })
