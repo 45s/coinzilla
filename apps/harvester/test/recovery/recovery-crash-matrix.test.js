@@ -69,11 +69,13 @@ function createRestoredSnapshotSummary({ state, projection }) {
 
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const projectHarvesterJournalRecovery = (options = {}) =>
-  projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters: strategyReplayAdapters, ...options })
+  projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters: strategyReplayAdapters,
+...options })
 
 function restoreSnapshot({ fixture, recordCount }) {
   const records = fixture.records.slice(0, recordCount)
-  const projection = projectHarvesterJournalRecovery({ records, strategyProjectionAdapters: strategyReplayAdapters })
+  const projection = projectHarvesterJournalRecovery({ records,
+strategyProjectionAdapters: strategyReplayAdapters })
   assert.equal(
     projection.ok,
     true,

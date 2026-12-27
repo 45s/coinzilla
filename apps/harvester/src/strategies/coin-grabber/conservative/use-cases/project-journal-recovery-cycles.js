@@ -5,14 +5,16 @@ import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 
 function requireString({ value, field }) {
-  if (typeof value !== "string" || !value.trim()) throw new TypeError(`${field} must be a non-empty string`)
+  if (typeof value !== "string" || !value.trim()) {throw new TypeError(`${field} must be a non-empty string`)}
   return value.trim()
 }
 
 function requireDecimal({ value, field, positive = false }) {
-  if (typeof value !== "string") throw new TypeError(`${field} must be an exact decimal string`)
-  assertDecimalString({ value, field })
-  if (compareDecimal({ left: value, right: "0" }) < (positive ? 1 : 0)) {
+  if (typeof value !== "string") {throw new TypeError(`${field} must be an exact decimal string`)}
+  assertDecimalString({ value,
+field })
+  if (compareDecimal({ left: value,
+right: "0" }) < (positive ? 1 : 0)) {
     throw new RangeError(field + (positive ? " must be positive" : " must be non-negative"))
   }
   return value
@@ -433,7 +435,8 @@ export function recordConservativeFullyFilledSell({ order, sequence, state }) {
   if (
     order.side !== "SELL" ||
     state.isStrategyManagedSellOrder?.({ order }) === true ||
-    compareDecimal({ left: order.cumulativeFillQuantity, right: order.quantity }) !== 0
+    compareDecimal({ left: order.cumulativeFillQuantity,
+right: order.quantity }) !== 0
   ) {
     return
   }

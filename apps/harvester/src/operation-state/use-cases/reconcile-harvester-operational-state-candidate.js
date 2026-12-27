@@ -44,7 +44,8 @@ async function readVerifiedProjection({ operationalStateStore, projectOperationa
         : [new Error("Durable-fact stream is not verified and durably readable")],
     })
   }
-  return projectOperationalState({ records: read.data.records, strategyReplayAdapters })
+  return projectOperationalState({ records: read.data.records,
+strategyReplayAdapters })
 }
 
 function createHistoryRetentionEvidence({ projection, targetMarket }) {
@@ -160,7 +161,8 @@ async function readUnresolvedSafetyBlockers({ operationalStateStore, projectOper
         : [new Error("Resolved safety blockers could not be verified in the Operational State Store")],
     })
   }
-  const verifiedProjection = projectOperationalState({ records: readback.data.records, strategyReplayAdapters })
+  const verifiedProjection = projectOperationalState({ records: readback.data.records,
+strategyReplayAdapters })
   if (verifiedProjection?.ok !== true) {
     return verifiedProjection
   }

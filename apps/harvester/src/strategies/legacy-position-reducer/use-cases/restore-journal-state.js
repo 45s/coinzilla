@@ -223,7 +223,8 @@ export function resolveLegacyPositionReducerJournalStrategyId({
     matchingOrder?.cycleId ??
     matchingOrder?.ownership?.cycleId
   return (
-    hasLegacyPositionReducerRecoveryPurpose({ purpose, cycleId }) ||
+    hasLegacyPositionReducerRecoveryPurpose({ purpose,
+cycleId }) ||
     isLegacyPositionReducerJournalMode({ strategyMode })
   )
     ? StrategyId.LEGACY_POSITION_REDUCER

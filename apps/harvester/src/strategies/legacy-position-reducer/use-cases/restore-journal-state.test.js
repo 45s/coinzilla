@@ -38,7 +38,8 @@ test("never restores an LPR SELL fill without persisted mixed-SELL allocation ev
 test("LPR resolves its legacy recovery purpose and cycle ownership", () => {
   assert.equal(
     resolveLegacyPositionReducerJournalStrategyId({
-      item: { purpose: "RECOVERY_SELL", cycleId: "cycle-1" },
+      item: { purpose: "RECOVERY_SELL",
+cycleId: "cycle-1" },
     }),
     "legacy-position-reducer",
   )
@@ -54,7 +55,9 @@ test("LPR owns its legacy replay metadata preparation", () => {
   assert.deepEqual(
     prepareLegacyPositionReducerJournalReplayItem({
       item: { fillId: "fill-1" },
-      matchingOrder: { positionId: "position-1", cycleId: "cycle-1", purpose: "RECOVERY_BUY" },
+      matchingOrder: { positionId: "position-1",
+cycleId: "cycle-1",
+purpose: "RECOVERY_BUY" },
       strategyId: "legacy-position-reducer",
     }),
     {

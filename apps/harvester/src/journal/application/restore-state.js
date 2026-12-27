@@ -235,7 +235,9 @@ function validateProjectionData({ projection, marketMetadata, strategyReplayAdap
 function createPortfolioEvents({ data, strategyReplayAdapters }) {
   const strategyEvents = strategyReplayAdapters.createReplayEvents({ data })
   const portfolioEvents = [
-    ...data.fills.map((fill) => ({ type: "fill", sequence: fill.sequence, value: fill })),
+    ...data.fills.map((fill) => ({ type: "fill",
+sequence: fill.sequence,
+value: fill })),
     ...strategyEvents,
   ]
   if (portfolioEvents.some((event) => !Number.isSafeInteger(event.sequence) || event.sequence < 0)) {
@@ -294,7 +296,10 @@ function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters,
       })
       continue
     }
-    strategyReplayAdapters.replayStrategyEvent({ item, sequence, market, state })
+    strategyReplayAdapters.replayStrategyEvent({ item,
+sequence,
+market,
+state })
   }
   return state
 }
@@ -334,7 +339,9 @@ function createRestoredJournalStateResult({
   durablePausedMarkets,
 }) {
   return Object.freeze({
-    ...strategyReplayAdapters.createRestoredState({ replayState, orderState, projectionData: data }),
+    ...strategyReplayAdapters.createRestoredState({ replayState,
+orderState,
+projectionData: data }),
     portfolio: replayState.portfolio,
     orderRegistry,
     journalFills: Object.freeze([...data.fills]),
@@ -361,7 +368,8 @@ function createRestoredJournalState({
   })
   const { data, stickySafetyBlockers, strategyPausedMarkets } = validated
   const replayState = replayPortfolioEvents({
-    events: createPortfolioEvents({ data, strategyReplayAdapters }),
+    events: createPortfolioEvents({ data,
+strategyReplayAdapters }),
     marketMetadata,
     strategyReplayAdapters,
     sessions: data.sessions,

@@ -251,7 +251,9 @@ export function createHarvesterJournalReplayAdapters() {
         throw new TypeError("Conservative recovery projection cycles must be an array")
       }
       const recoveryCycleEvaluations = data.recoveryCycleEvaluations ?? []
-      validateConservativeRecoveryCycleEvaluations({ recoveryCycleEvaluations, marketMetadata, requireMarket })
+      validateConservativeRecoveryCycleEvaluations({ recoveryCycleEvaluations,
+marketMetadata,
+requireMarket })
       return { pausedMarkets: getConservativeStrategyPausedMarkets({ recoveryCycleEvaluations }) }
     },
     onFillApplied: recordConservativeFullyFilledSell,

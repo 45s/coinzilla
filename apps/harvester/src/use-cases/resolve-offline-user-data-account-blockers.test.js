@@ -16,7 +16,8 @@ import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create
 import { runOfflineMarketRecovery } from "../../scripts/recovery-market-context.js"
 
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
-const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({ records, strategyReplayAdapters })
+const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({ records,
+strategyReplayAdapters })
 
 const runtimeSessionId = "operator-recovery-session"
 const fingerprint = "f".repeat(64)

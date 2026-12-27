@@ -5,7 +5,8 @@ import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/cre
 
 const strategyProjectionAdapters = createHarvesterJournalReplayAdapters()
 const projectHarvesterJournalRecovery = (options = {}) =>
-  projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters, ...options })
+  projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters,
+...options })
 
 function record({ name, data, id = name }) {
   return {

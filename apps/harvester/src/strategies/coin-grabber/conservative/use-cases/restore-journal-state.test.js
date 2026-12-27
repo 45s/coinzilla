@@ -90,8 +90,10 @@ test("Conservative derives only BLOCKED recovery markets as strategy pauses", ()
   assert.deepEqual(
     [...getConservativeStrategyPausedMarkets({
       recoveryCycleEvaluations: [
-        { symbol: "BTCUSDT", outcome: "BLOCKED" },
-        { symbol: "ETHUSDT", outcome: "CONTINUE_SELL_THROUGH" },
+        { symbol: "BTCUSDT",
+outcome: "BLOCKED" },
+        { symbol: "ETHUSDT",
+outcome: "CONTINUE_SELL_THROUGH" },
       ],
     })],
     ["BTCUSDT"],

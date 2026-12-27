@@ -304,5 +304,8 @@ fingerprint,
 order,
 sequence,
 state })
-  state.strategyProjectionAdapters?.onFillApplied?.({ fill, order, sequence, state })
+  state.strategyProjectionAdapters?.onFillApplied?.({ fill,
+order,
+sequence,
+state })
 }

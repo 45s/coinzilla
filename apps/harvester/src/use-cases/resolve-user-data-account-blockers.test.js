@@ -12,7 +12,8 @@ import { projectHarvesterOperationalState } from "../operation-state/infrastruct
 import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
-const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({ records, strategyReplayAdapters })
+const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({ records,
+strategyReplayAdapters })
 
 const sessionId = "operator-resolution-test-session"
 const triggerDigest = "a".repeat(64)

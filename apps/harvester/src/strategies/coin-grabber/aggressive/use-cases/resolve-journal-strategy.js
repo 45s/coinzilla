@@ -34,7 +34,9 @@ export function resolveAggressiveJournalStrategyId({
   if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
     return resolveExplicitAggressiveStrategyId({ explicitStrategyId })
   }
-  return isAggressiveJournalPurpose({ item, matchingOrder, strategyMode })
+  return isAggressiveJournalPurpose({ item,
+matchingOrder,
+strategyMode })
     ? StrategyId.COIN_GRABBER_AGGRESSIVE
     : undefined
 }

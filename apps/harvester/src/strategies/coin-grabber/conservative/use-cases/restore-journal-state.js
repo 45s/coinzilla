@@ -166,21 +166,27 @@ function markPendingRecoveryCancellation({ order, state, durablePausedMarkets, p
   if (order.cancellationReason === "BUY_FILLED_RECALCULATE_RECOVERY_SELL" && order.side === "SELL") {
     state.replacementIntents.add(order.symbol)
     state.recoveryManagedCancellationClientOrderIds.add(order.clientOrderId)
-    pauseRecoveryManagedMarket({ symbol: order.symbol, state, pausedMarkets })
+    pauseRecoveryManagedMarket({ symbol: order.symbol,
+state,
+pausedMarkets })
     return
   }
   if (order.cancellationReason === "TRAILING_BUY_REPRICE" && order.side === "BUY") {
     state.trailingBuyRepriceIntents.add(order.symbol)
     state.recoveryManagedCancellationClientOrderIds.add(order.clientOrderId)
-    pauseRecoveryManagedMarket({ symbol: order.symbol, state, pausedMarkets })
+    pauseRecoveryManagedMarket({ symbol: order.symbol,
+state,
+pausedMarkets })
     return
   }
-  pauseDurableMarket({ symbol: order.symbol, durablePausedMarkets, pausedMarkets })
+  pauseDurableMarket({ symbol: order.symbol,
+durablePausedMarkets,
+pausedMarkets })
 }
 
 function getReplacementSide({ order }) {
-  if (order.cancellationReason === "TRAILING_BUY_REPRICE") return "BUY"
-  if (order.cancellationReason === "BUY_FILLED_RECALCULATE_RECOVERY_SELL") return "SELL"
+  if (order.cancellationReason === "TRAILING_BUY_REPRICE") {return "BUY"}
+  if (order.cancellationReason === "BUY_FILLED_RECALCULATE_RECOVERY_SELL") {return "SELL"}
   return undefined
 }
 
@@ -189,20 +195,24 @@ function markConfirmedRecoveryCancellation({
 }) {
   const replacementSide = getReplacementSide({ order })
   if (!replacementSide) {
-    pauseDurableMarket({ symbol: order.symbol, durablePausedMarkets, pausedMarkets })
+    pauseDurableMarket({ symbol: order.symbol,
+durablePausedMarkets,
+pausedMarkets })
     return
   }
   const latestReplacementSequence = latestSubmissionSequenceBySymbolSide.get(
     `${order.symbol}:${replacementSide}`,
   ) ?? -1
-  if (order.cancellationSequence <= latestReplacementSequence) return
+  if (order.cancellationSequence <= latestReplacementSequence) {return}
   if (replacementSide === "BUY") {
     state.trailingBuyRepriceIntents.add(order.symbol)
     state.recoveryManagedCancellationClientOrderIds.add(order.clientOrderId)
   } else {
     state.replacementIntents.add(order.symbol)
   }
-  pauseRecoveryManagedMarket({ symbol: order.symbol, state, pausedMarkets })
+  pauseRecoveryManagedMarket({ symbol: order.symbol,
+state,
+pausedMarkets })
 }
 
 export function restoreConservativeOrderCancellationState({
@@ -212,17 +222,28 @@ export function restoreConservativeOrderCancellationState({
     state.unrequestedTerminalOrderClientIds.add(order.clientOrderId)
   }
   if (order.cancellationState === "CANCELED" &&
-      compareDecimal({ left: order.cumulativeFillQuantity, right: "0" }) > 0) {
-    pauseDurableMarket({ symbol: order.symbol, durablePausedMarkets, pausedMarkets })
+      compareDecimal({ left: order.cumulativeFillQuantity,
+right: "0" }) > 0) {
+    pauseDurableMarket({ symbol: order.symbol,
+durablePausedMarkets,
+pausedMarkets })
   }
   if (["REQUESTED", "UNKNOWN"].includes(order.cancellationState)) {
-    markPendingRecoveryCancellation({ order, state, durablePausedMarkets, pausedMarkets })
+    markPendingRecoveryCancellation({ order,
+state,
+durablePausedMarkets,
+pausedMarkets })
     return
   }
   if (order.cancellationState === "CANCELED" &&
-      compareDecimal({ left: order.cumulativeFillQuantity, right: "0" }) === 0) {
+      compareDecimal({ left: order.cumulativeFillQuantity,
+right: "0" }) === 0) {
     markConfirmedRecoveryCancellation({
-      order, state, latestSubmissionSequenceBySymbolSide, durablePausedMarkets, pausedMarkets,
+      order,
+state,
+latestSubmissionSequenceBySymbolSide,
+durablePausedMarkets,
+pausedMarkets,
     })
   }
 }
@@ -259,7 +280,9 @@ export function resolveConservativeJournalStrategyId({
   if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
     return resolveExplicitConservativeStrategyId({ explicitStrategyId })
   }
-  return isConservativeJournalPurpose({ item, matchingOrder, strategyMode })
+  return isConservativeJournalPurpose({ item,
+matchingOrder,
+strategyMode })
     ? StrategyId.COIN_GRABBER
     : undefined
 }
@@ -339,7 +362,8 @@ function validateConservativeRecoveryCycleEvaluationAmounts({ evaluation }) {
 }
 
 function validateConservativeRecoveryCycleEvaluationMarket({ evaluation, marketMetadata, requireMarket }) {
-  const market = requireMarket({ marketMetadata, symbol: evaluation.symbol })
+  const market = requireMarket({ marketMetadata,
+symbol: evaluation.symbol })
   if (market.id !== evaluation.marketId) {
     throw new Error(`Recovery-cycle evaluation market identity conflicts with canonical exchange metadata for ${evaluation.symbol}`)
   }
@@ -354,7 +378,9 @@ export function validateConservativeRecoveryCycleEvaluations({
   for (const evaluation of recoveryCycleEvaluations) {
     validateConservativeRecoveryCycleEvaluationIdentity({ evaluation })
     validateConservativeRecoveryCycleEvaluationAmounts({ evaluation })
-    validateConservativeRecoveryCycleEvaluationMarket({ evaluation, marketMetadata, requireMarket })
+    validateConservativeRecoveryCycleEvaluationMarket({ evaluation,
+marketMetadata,
+requireMarket })
   }
 }
 

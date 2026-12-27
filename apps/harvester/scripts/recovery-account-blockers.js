@@ -24,7 +24,8 @@ async function runAccountBlockerResolution(options) {
   return runOfflineAccountBlockerResolution({
     ...options,
     reconcileMarket: runOfflineMarketRecovery,
-    projectOperationalState: ({ records } = {}) => projectHarvesterOperationalState({ records, strategyReplayAdapters }),
+    projectOperationalState: ({ records } = {}) => projectHarvesterOperationalState({ records,
+strategyReplayAdapters }),
     isAuthenticatedLocalOperatorIdentity,
   })
 }

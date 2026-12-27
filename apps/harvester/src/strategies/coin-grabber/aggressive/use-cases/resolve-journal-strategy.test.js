@@ -10,7 +10,8 @@ test("resolves Aggressive identity from its grid purpose or legacy mode", () => 
     "A persisted grid BUY purpose must be attributed to the Aggressive strategy.",
   )
   assert.equal(
-    resolveAggressiveJournalStrategyId({ item: {}, strategyMode: "aggressive" }),
+    resolveAggressiveJournalStrategyId({ item: {},
+strategyMode: "aggressive" }),
     StrategyId.COIN_GRABBER_AGGRESSIVE,
     "An Aggressive legacy process mode must be resolved by the Aggressive context.",
   )
