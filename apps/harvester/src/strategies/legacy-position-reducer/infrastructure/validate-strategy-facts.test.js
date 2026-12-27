@@ -50,7 +50,7 @@ test("keeps historical mixed-SELL fact identifiers read-only", () => {
       factType: "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
       operation: "append",
     }),
-    (error) => error.code === "LEGACY_POSITION_REDUCER_ACCOUNTING_RECONCILIATION_INVALID",
+    (error) => error.code === "RS_MIXED_SELL_RECONCILIATION_INVALID",
     "New writes must use the canonical LPR mixed-SELL fact identifier.",
   )
 })
