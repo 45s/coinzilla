@@ -159,8 +159,14 @@ function createTradingHistoryApiServer({ createRequestHandler, configuration,
     youtubeManagerRequestHandler,
     youtubeManagerAvailability,
   }
-  const server = createConfiguredServer({ ...serverOptions, createRequestHandler })
-  const ipv6Server = createConfiguredServer({ ...serverOptions, createRequestHandler })
+  const server = createConfiguredServer({
+                                          ...serverOptions,
+                                          createRequestHandler,
+                                        })
+  const ipv6Server = createConfiguredServer({
+                                              ...serverOptions,
+                                              createRequestHandler,
+                                            })
   const websocket = eventBus
     ? attachTradingHistoryWebSocket({
         servers: [server, ipv6Server],
@@ -190,11 +196,18 @@ function createIpv6LoopbackBindDiagnostic(error) {
     errorCode: "HARVESTER_API_IPV6_LOOPBACK_UNAVAILABLE",
     causeCode: error?.code ?? null,
     reason: message,
-    error: { name, code: error?.code ?? null, message },
+    error: {
+             name,
+             code: error?.code ?? null,
+             message,
+           },
   }
 }
 
-function logIpv6LoopbackBindFailure({ logger, error } = {}) {
+function logIpv6LoopbackBindFailure({
+                                      logger,
+                                      error,
+                                    } = {}) {
   try {
     logger?.warn?.(createIpv6LoopbackBindDiagnostic(error))
   } catch {
@@ -247,14 +260,36 @@ export async function startTradingHistoryApiServer({
     youtubeManagerRequestHandler,
     youtubeManagerAvailability,
   })
-  await startPrimaryServer({ server, ipv6Server, websocket, configuration })
-  await startIpv6Server({ server, ipv6Server, logger })
-  return createServerHandle({ server, ipv6Server, websocket })
+  await startPrimaryServer({
+                             server,
+                             ipv6Server,
+                             websocket,
+                             configuration,
+                           })
+  await startIpv6Server({
+                          server,
+                          ipv6Server,
+                          logger,
+                        })
+  return createServerHandle({
+                              server,
+                              ipv6Server,
+                              websocket,
+                            })
 }
 
-async function startPrimaryServer({ server, ipv6Server, websocket, configuration }) {
+async function startPrimaryServer({
+                                    server,
+                                    ipv6Server,
+                                    websocket,
+                                    configuration,
+                                  }) {
   try {
-    await listenServer({ server, host: configuration.host, port: configuration.port })
+    await listenServer({
+                         server,
+                         host: configuration.host,
+                         port: configuration.port,
+                       })
   } catch (error) {
     await websocket?.close()
     await Promise.all([closeServer(ipv6Server), closeServer(server)])
@@ -262,7 +297,11 @@ async function startPrimaryServer({ server, ipv6Server, websocket, configuration
   }
 }
 
-async function startIpv6Server({ server, ipv6Server, logger }) {
+async function startIpv6Server({
+                                 server,
+                                 ipv6Server,
+                                 logger,
+                               }) {
   try {
     await listenServer({
       server: ipv6Server,
@@ -270,11 +309,18 @@ async function startIpv6Server({ server, ipv6Server, logger }) {
       port: server.address().port,
     })
   } catch (error) {
-    logIpv6LoopbackBindFailure({ logger, error })
+    logIpv6LoopbackBindFailure({
+                                 logger,
+                                 error,
+                               })
   }
 }
 
-function createServerHandle({ server, ipv6Server, websocket }) {
+function createServerHandle({
+                              server,
+                              ipv6Server,
+                              websocket,
+                            }) {
   return Object.freeze({
     address: server.address(),
     addresses: Object.freeze([
