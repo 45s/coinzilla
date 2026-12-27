@@ -125,7 +125,7 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix 
 
 function recordOwnedBuyCancellationFailure({ errors, failureBySymbol, order, result, fallbackReason }) {
   const orderErrors = result.errors ?? [new Error("Owned BUY cancellation failed")]
-  const error = orderErrors[0]
+  const [error] = orderErrors
   const reasonCode = result.reasonCode ?? result.pauseReason ?? fallbackReason
   const explanation = result.explanation ?? error?.explanation ??
     `REASON: Owned BUY cancellation for ${order.market.symbol} was blocked: ${error?.message ?? "failure detail unavailable"}`
