@@ -124,42 +124,16 @@ function createLegacyPositionReducerWorkflowState({
     initialOrderRegistry,
     initialLegacyPositions,
   })
-  const state = sharedState
-    ? {
-        get portfolio() {
-          return sharedState.portfolio
-        },
-        set portfolio(value) {
-          sharedState.portfolio = value
-        },
-        get orderRegistry() {
-          return sharedState.orderRegistry
-        },
-        set orderRegistry(value) {
-          sharedState.orderRegistry = value
-        },
-        get updateQueue() {
-          return sharedState.updateQueue
-        },
-        set updateQueue(value) {
-          sharedState.updateQueue = value
-        },
-        legacyPositions: createLegacyPositionMap(initialLegacyPositions),
-        legacyPositionReducerBuyExecutionByCycle: new Map(),
-        legacyPositionReducerSellReservations: new Map(),
-        legacyPositionReducerCycleStates: new Map(),
-        legacyPositionReducerCycleOutcomes: new Map(),
-      }
-    : {
-        portfolio: initialPortfolio ?? new Portfolio(),
-        orderRegistry: initialOrderRegistry ?? OrderRegistry.empty(),
-        legacyPositions: createLegacyPositionMap(initialLegacyPositions),
-        legacyPositionReducerBuyExecutionByCycle: new Map(),
-        legacyPositionReducerSellReservations: new Map(),
-        legacyPositionReducerCycleStates: new Map(),
-        legacyPositionReducerCycleOutcomes: new Map(),
-        updateQueue: Promise.resolve(),
-      }
+  const state = sharedState ?? {
+    portfolio: initialPortfolio ?? new Portfolio(),
+    orderRegistry: initialOrderRegistry ?? OrderRegistry.empty(),
+    legacyPositions: createLegacyPositionMap(initialLegacyPositions),
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerSellReservations: new Map(),
+    legacyPositionReducerCycleStates: new Map(),
+    legacyPositionReducerCycleOutcomes: new Map(),
+    updateQueue: Promise.resolve(),
+  }
   validateLegacyPositionReducerWorkflowState(state)
   return state
 }
