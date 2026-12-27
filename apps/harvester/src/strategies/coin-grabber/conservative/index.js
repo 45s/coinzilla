@@ -47,3 +47,5 @@ export { resolveConservativeJournalStrategyId } from "./use-cases/restore-journa
 export { createConservativeOrderRestorationState, createConservativeOrderRestorationResult } from "./use-cases/restore-journal-state.js"
 
 export { createConservativeRestoredState } from "./use-cases/restore-journal-state.js"
+
+export { validateConservativeRecoveryCycleEvaluations, getConservativeStrategyPausedMarkets } from "./use-cases/restore-journal-state.js"
