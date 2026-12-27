@@ -70,6 +70,8 @@ import {
   createConservativeTrailingBuySymbols,
   resolveConservativeJournalStrategyId,
   restoreConservativeOrderCancellationState,
+  createConservativeOrderRestorationState,
+  createConservativeOrderRestorationResult,
 } from "../../strategies/coin-grabber/conservative/index.js"
 import {
   assertLegacyPositionReducerJournalReplayDeferred,
@@ -132,7 +134,12 @@ export function createHarvesterJournalReplayAdapters() {
     replayFill: replayJournalFill,
     replayRecoveryCycle: replayConservativeRecoveryCycle,
     createOrderOwnership: createLegacyPositionReducerOrderOwnership,
-    createRestoredState: createLegacyPositionReducerRestoredState,
+    createOrderRestorationState: createConservativeOrderRestorationState,
+    createOrderRestorationResult: createConservativeOrderRestorationResult,
+    createRestoredState: ({ replayState, orderState }) => ({
+      ...createLegacyPositionReducerRestoredState({ replayState }),
+      ...createConservativeOrderRestorationResult({ state: orderState }),
+    }),
     restoreOrderCancellation: restoreConservativeOrderCancellationState,
     createTrailingBuySymbols: createConservativeTrailingBuySymbols,
   })
