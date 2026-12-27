@@ -162,6 +162,68 @@ function recordOwnedBuyCancellationFailure({
   }
 }
 
+function resolveCancelledOrderFromRegistry({ context, order, reason } = {}) {
+  try {
+    const reconciledOrder = context.state.registry.getOrder({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    const identityMatches = reconciledOrder?.clientOrderId === order.clientOrderId
+      && reconciledOrder?.brokerOrderId === order.brokerOrderId
+      && reconciledOrder?.market?.id === order.market.id
+      && reconciledOrder?.side === order.side
+    const terminal = ["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder?.status)
+    if (identityMatches && terminal) {
+      return { ok: true, data: reconciledOrder }
+    }
+    return {
+      ok: false,
+      error: createCancellationBoundaryError({
+        code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
+        operation: "verify-cancelled-order-registry-state",
+        order,
+        reason,
+        reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
+        state: context.state,
+        explanation: `REASON: The order registry did not confirm the same owned BUY order in a terminal state after cancellation for ${order.market.symbol}; authoritative reconciliation is required.`,
+      }),
+    }
+  } catch (cause) {
+    return {
+      ok: false,
+      error: createCancellationBoundaryError({
+        code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
+        operation: "read-cancelled-order-from-registry",
+        order,
+        reason,
+        reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
+        state: context.state,
+        cause,
+        explanation: `REASON: The order registry threw while verifying the cancellation result for ${order.market.symbol}; shutdown cannot treat the order as terminal.`,
+      }),
+    }
+  }
+}
+
+function recordRegistryReconciliationFailure({ context, order, reason, errors, failureBySymbol, error }) {
+  reportCancellationBoundaryFailure({
+    logger: context.logger,
+    error,
+  })
+  recordOwnedBuyCancellationFailure({
+    errors,
+    failureBySymbol,
+    order,
+    result: {
+      errors: [error],
+      reasonCode: error.reasonCode,
+      explanation: error.explanation,
+    },
+    reason,
+    fallbackReason: error.reasonCode,
+  })
+}
+
 async function cancelAndRecordOwnedBuyOrder({
   context,
   order,
@@ -187,59 +249,19 @@ async function cancelAndRecordOwnedBuyOrder({
     })
     return undefined
   }
-
-  let reconciledOrder
-  try {
-    reconciledOrder = context.state.registry.getOrder({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-    })
-  } catch (cause) {
-    const error = createCancellationBoundaryError({
-      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
-      operation: "read-cancelled-order-from-registry",
+  const registryResult = resolveCancelledOrderFromRegistry({
+    context,
+    order,
+    reason,
+  })
+  if (!registryResult.ok) {
+    recordRegistryReconciliationFailure({
+      context,
       order,
       reason,
-      reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
-      state: context.state,
-      cause,
-      explanation: `REASON: The order registry threw while verifying the cancellation result for ${order.market.symbol}; shutdown cannot treat the order as terminal.`,
-    })
-    reportCancellationBoundaryFailure({ logger: context.logger, error })
-    recordOwnedBuyCancellationFailure({
       errors,
       failureBySymbol,
-      order,
-      result: { errors: [error], reasonCode: error.reasonCode, explanation: error.explanation },
-      reason,
-      fallbackReason: error.reasonCode,
-    })
-    return undefined
-  }
-
-  const identityMatches = reconciledOrder?.clientOrderId === order.clientOrderId
-    && reconciledOrder?.brokerOrderId === order.brokerOrderId
-    && reconciledOrder?.market?.id === order.market.id
-    && reconciledOrder?.side === order.side
-  const terminal = ["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder?.status)
-  if (!identityMatches || !terminal) {
-    const error = createCancellationBoundaryError({
-      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.REGISTRY_RECONCILIATION_FAILED,
-      operation: "verify-cancelled-order-registry-state",
-      order,
-      reason,
-      reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
-      state: context.state,
-      explanation: `REASON: The order registry did not confirm the same owned BUY order in a terminal state after cancellation for ${order.market.symbol}; authoritative reconciliation is required.`,
-    })
-    reportCancellationBoundaryFailure({ logger: context.logger, error })
-    recordOwnedBuyCancellationFailure({
-      errors,
-      failureBySymbol,
-      order,
-      result: { errors: [error], reasonCode: error.reasonCode, explanation: error.explanation },
-      reason,
-      fallbackReason: error.reasonCode,
+      error: registryResult.error,
     })
     return undefined
   }
@@ -254,9 +276,7 @@ async function pauseOwnedBuyCancellationFailures({
   reasonPrefix,
   reason,
 }) {
-  const affectedSymbols = [...failureBySymbol.keys()]
-  for (const symbol of affectedSymbols) {
-    const failure = failureBySymbol.get(symbol)
+  for (const [symbol, failure] of failureBySymbol) {
     const reasonCode = failure?.reasonCode ?? `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`
     const error = failure?.error ?? errors[0]
     const explanation = failure?.explanation ?? error?.explanation ??
@@ -274,13 +294,24 @@ async function pauseOwnedBuyCancellationFailures({
           explanation: `REASON: The strategy safety-pause capability is unavailable for ${symbol}; the unresolved BUY cancellation must remain blocked.`,
         })
       }
-      await context.pause({
+      const pauseResult = await context.pause({
         symbol,
         reason: reasonCode,
         reasonCode,
         explanation,
         error,
       })
+      if (pauseResult?.ok === false) {
+        throw pauseResult.errors?.[0] ?? createCancellationBoundaryError({
+          code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
+          operation: "persist-cancellation-failure-safety-pause",
+          order,
+          reason,
+          reasonSuffix: "BUY_CANCELLATION_FAILURE_PAUSE_NOT_DURABLE",
+          state: context.state,
+          explanation: `REASON: The strategy safety-pause callback rejected the unresolved cancellation for ${symbol}.`,
+        })
+      }
     } catch (cause) {
       const pauseError = cause?.code === CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE
         ? cause
@@ -295,7 +326,10 @@ async function pauseOwnedBuyCancellationFailures({
           explanation: `REASON: The strategy safety-pause callback failed for ${symbol}; the unresolved BUY cancellation remains blocked and requires operator attention.`,
         })
       errors.push(pauseError)
-      reportCancellationBoundaryFailure({ logger: context.logger, error: pauseError })
+      reportCancellationBoundaryFailure({
+        logger: context.logger,
+        error: pauseError,
+      })
       failureBySymbol.set(symbol, {
         ...failure,
         symbol,
@@ -304,6 +338,36 @@ async function pauseOwnedBuyCancellationFailures({
         error: pauseError,
       })
     }
+  }
+}
+
+function createOwnedBuyCancellationSummary({ errors, failureBySymbol, canceled, reconciled }) {
+  if (errors.length === 0) {
+    return toResult({
+      data: {
+        canceled,
+        reconciled,
+      },
+    })
+  }
+  const failureReasons = Object.freeze([...failureBySymbol.values()].map((failure) => Object.freeze({
+    symbol: failure.symbol,
+    clientOrderId: failure.clientOrderId,
+    ...(failure.brokerOrderId === undefined ? {} : { brokerOrderId: failure.brokerOrderId }),
+    reasonCode: failure.reasonCode,
+    explanation: failure.explanation,
+  })))
+  const failed = toResult({ errors })
+  return {
+    ...failed,
+    failureReasons,
+    ...(failureReasons.length === 1
+      ? {
+        reasonCode: failureReasons[0].reasonCode,
+        pauseReason: failureReasons[0].reasonCode,
+        explanation: failureReasons[0].explanation,
+      }
+      : {}),
   }
 }
 
@@ -330,44 +394,24 @@ async function cancelActiveOwnedBuyOrders({
     canceled += result?.canceled ?? 0
     reconciled += result?.reconciled ?? 0
   }
-  if (errors.length > 0) {
-    if (pauseOnFailure) {
-      await pauseOwnedBuyCancellationFailures({
-        context,
-        activeBuyOrders,
-        failureBySymbol,
-        errors,
-        reasonPrefix,
-        reason,
-      })
-    }
-    const failureReasons = Object.freeze([...failureBySymbol.values()].map((failure) => Object.freeze({
-      symbol: failure.symbol,
-      clientOrderId: failure.clientOrderId,
-      ...(failure.brokerOrderId === undefined ? {} : { brokerOrderId: failure.brokerOrderId }),
-      reasonCode: failure.reasonCode,
-      explanation: failure.explanation,
-    })))
-    const failed = toResult({ errors })
-    return {
-      ...failed,
-      failureReasons,
-      ...(failureReasons.length === 1
-        ? {
-          reasonCode: failureReasons[0].reasonCode,
-          pauseReason: failureReasons[0].reasonCode,
-          explanation: failureReasons[0].explanation,
-        }
-        : {}),
-    }
+  if (errors.length > 0 && pauseOnFailure) {
+    await pauseOwnedBuyCancellationFailures({
+      context,
+      activeBuyOrders,
+      failureBySymbol,
+      errors,
+      reasonPrefix,
+      reason,
+    })
   }
-  return toResult({
-    data: {
-      canceled,
-      reconciled,
-    },
+  return createOwnedBuyCancellationSummary({
+    errors,
+    failureBySymbol,
+    canceled,
+    reconciled,
   })
 }
+
 async function cancelOwnedBuyOrdersTransition({ context, options }) {
   const reason = options.reason === undefined ? "PROCESS_SHUTDOWN" : options.reason
   const reasonPrefix = getBuyCancellationReasonPrefix({ reason })
