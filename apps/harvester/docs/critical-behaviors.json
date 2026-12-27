@@ -603,6 +603,21 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
           "name": "classifies a missing Journal flush capability with an actionable custom error",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.test.js",
+          "name": "supports cause-free errors without optional workflow reason or explanation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "wraps synchronous lifecycle publisher exceptions with event and order context",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "rejects an explicitly pending cancellation publication without awaiting it",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1832,6 +1847,21 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
           "name": "blocks shutdown BUY cancellation when Journal intent is not durable and exposes the exact reason",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.test.js",
+          "name": "supports cause-free errors without optional workflow reason or explanation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "wraps synchronous lifecycle publisher exceptions with event and order context",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "rejects an explicitly pending cancellation publication without awaiting it",
           "kind": "failure"
         }
       ],
