@@ -8,8 +8,8 @@ import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from
 import { createPositionId } from "../../src/domain/portfolio/position.js"
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
-import { createFileOperationalStateStore } from "../../src/infrastructure/operational-state/create-file-store.js"
-import { projectHarvesterOperationalState } from "../../src/infrastructure/operational-state/project-harvester.js"
+import { createFileOperationalStateStore } from "../../src/operation-state/infrastructure/create-file-store.js"
+import { projectHarvesterOperationalState } from "../../src/operation-state/infrastructure/project-harvester.js"
 import { evaluateRecoveryCompletion } from "../../src/strategies/coin-grabber/conservative/domain/recovery-completion.js"
 import { recordConfigurationBaseline } from "../../src/use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../src/use-cases/record-process-started.js"
@@ -25,7 +25,7 @@ import { recordOrderCancellationOutcome } from "../../src/use-cases/record-order
 import { recordRecoveryCycleCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js"
 import { recordRecoveryCycleNotCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../src/use-cases/record-safety-control-facts.js"
-import { restoreHarvesterOperationalState } from "../../src/shared/application/restore-harvester-operational-state.js"
+import { restoreHarvesterOperationalState } from "../../src/operation-state/application/restore-state.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
