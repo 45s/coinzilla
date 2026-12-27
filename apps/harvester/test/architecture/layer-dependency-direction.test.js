@@ -100,7 +100,7 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
 function findSharedStrategyImportViolations({ module }) {
   const violations = []
   for (const { specifier } of extractModuleImports(module)) {
-    if (/\\/strategies\\//.test(specifier)) {
+    if (/\/strategies\//.test(specifier)) {
       violations.push({ file: module.file, specifier })
     }
   }
