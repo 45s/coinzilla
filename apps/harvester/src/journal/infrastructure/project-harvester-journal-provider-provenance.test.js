@@ -5,8 +5,10 @@ import { createHarvesterJournalReplayAdapters } from "../../bootstrap/create-har
 
 const strategyProjectionAdapters = createHarvesterJournalReplayAdapters()
 const projectHarvesterJournalRecovery = (options = {}) =>
-  projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters,
-...options })
+  projectHarvesterJournalRecoveryWithoutAdapters({
+    strategyProjectionAdapters,
+    ...options,
+  })
 const provider = {
   providerInstanceId: "binanceTestnet",
   providerType: "binance",
