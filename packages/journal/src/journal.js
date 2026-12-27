@@ -250,8 +250,14 @@ errors })
 
     const task = this.writeQueue.then(async () => {
       if (this.appendFailed) {
+        const previousAppendError = this.writeErrors.find(
+          (error) => error instanceof JournalEventAppendError,
+        )
         return toResult({
-          error: new Error("Journal session is failed after a previous append error"),
+          error: new JournalEventAppendError({
+            event,
+            cause: previousAppendError ?? new Error("A previous Journal append failure poisoned the active session."),
+          }),
         })
       }
       try {
