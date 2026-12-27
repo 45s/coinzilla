@@ -121,7 +121,8 @@ export class Journal {
             attemptedEventId: event.id,
             attemptedEventName: event.name,
             code: error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
-            reason: `REASON: ${error?.message ?? "Journal event persistence failed without an error message."}`,
+            reason: error?.explanation ?? `REASON: ${error?.message ?? "Journal event persistence failed without an error message."}`,
+            reasonCode: error?.reasonCode ?? error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
             error,
             errors: writeResult.errors,
           })
@@ -324,8 +325,6 @@ recordId: event.id })
    * Concurrent flushes are serialized; close rejects new flushes and waits for accepted flushes.
    *
    * @returns {Promise<object>} Result; only successful file-content sync reports durable: true.
-   * @remarks Serialization failures logged by the EventBus subscription are not
-   * currently included in this durability result; see Journal issue #889.
    */
   async flush() {
     if (!this.started || !this.filePath || this.closeInProgress || this.closing || this.closed) {
