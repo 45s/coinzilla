@@ -1,0 +1,77 @@
+import { SystemCustomError } from "@coinzilla/utils"
+
+const INITIALIZATION_FAILURES = Object.freeze({
+  configuration: {
+    code: "YOUTUBE_MANAGER_CONFIGURATION_INVALID",
+    message: "YouTube Manager configuration is invalid.",
+  },
+  "database-open": {
+    code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
+    message: "YouTube Manager could not open its dedicated SQLite database.",
+  },
+  "database-migration": {
+    code: "YOUTUBE_MANAGER_DATABASE_MIGRATION_FAILED",
+    message: "YouTube Manager could not apply its database migrations.",
+  },
+  application: {
+    code: "YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED",
+    message: "YouTube Manager application services could not be initialized.",
+  },
+  cleanup: {
+    code: "YOUTUBE_MANAGER_INITIALIZATION_CLEANUP_FAILED",
+    message: "YouTube Manager initialization failed and its resources could not be cleaned up.",
+  },
+})
+
+function redactDiagnosticText(value) {
+  if (typeof value !== "string" || value.trim() === "") {
+    return "The underlying operation did not provide a diagnostic message."
+  }
+  return value
+    .replace(/[A-Za-z]:\\[^\s"'<>|]+/g, "[redacted path]")
+    .replace(/\/(?:[^\s"'<>]+\/)*[^\s"'<>]+/g, "[redacted path]")
+    .replace(/((?:token|secret|password|credential|pairing|key)[\w-]*\s*[=:]\s*)[^\s,;]+/gi, "$1[redacted]")
+    .slice(0, 240)
+}
+
+/**
+ * @extends {SystemCustomError}
+ */
+export class YoutubeManagerInitializationError extends SystemCustomError {
+  /**
+   * @param {{ stage: string, cause: unknown }} input
+   */
+  constructor({ stage, cause } = {}) {
+    const failure = INITIALIZATION_FAILURES[stage] ?? {
+      code: "YOUTUBE_MANAGER_INITIALIZATION_FAILED",
+      message: "YouTube Manager could not be initialized.",
+    }
+    const originalMessage = cause instanceof Error ? cause.message : String(cause ?? "")
+    super(failure.message, {
+      code: failure.code,
+      context: {
+        component: "youtube-manager",
+        operation: "initialize",
+        stage,
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
+    this.stage = stage ?? "unknown"
+    this.reason = redactDiagnosticText(originalMessage)
+  }
+}
+
+export function toYoutubeManagerSafeDiagnostic(error) {
+  if (error instanceof YoutubeManagerInitializationError) {
+    return Object.freeze({
+      code: error.code,
+      message: error.message,
+      reason: error.reason,
+    })
+  }
+  return Object.freeze({
+    code: "YOUTUBE_MANAGER_INITIALIZATION_FAILED",
+    message: "YouTube Manager could not be initialized.",
+    reason: redactDiagnosticText(error instanceof Error ? error.message : String(error ?? "")),
+  })
+}
