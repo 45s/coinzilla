@@ -306,3 +306,71 @@ test("rejects unknown and mixed legacy journal strategy modes", () => {
     "Mixed legacy modes require explicit per-fill strategy ownership.",
   )
 })
+
+
+test("uses a single legacy session mode when the fill has no exact order purpose evidence", () => {
+  const fixture = createLegacyFillReplayFixture()
+  fixture.adapters.replayFill({
+    item: {
+      fillId: fixture.fill.id,
+      symbol: fixture.market.symbol,
+    },
+    fill: fixture.fill,
+    sequence: 1,
+    market: fixture.market,
+    state: fixture.state,
+    sessions: [{
+      sessionId: "unmatched-session",
+      strategyMode: "conservative",
+    }],
+    orders: [{
+      fillIds: [fixture.fill.id],
+      clientOrderId: fixture.fill.clientOrderId,
+      brokerOrderId: fixture.fill.brokerOrderId,
+    }],
+  })
+
+  assert.ok(fixture.state.portfolio.getPosition({
+    marketId: fixture.market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  }), "A single unambiguous historical mode may identify the legacy fill owner.")
+})
+
+test("rejects an explicit journal strategy that conflicts with exact order purpose evidence", () => {
+  const fixture = createLegacyFillReplayFixture()
+  assert.throws(
+    () => fixture.adapters.replayFill({
+      item: {
+        strategyId: StrategyId.COIN_GRABBER,
+        fillId: fixture.fill.id,
+      },
+      fill: fixture.fill,
+      sequence: 1,
+      market: fixture.market,
+      state: fixture.state,
+      sessions: [],
+      orders: [{
+        fillIds: [fixture.fill.id],
+        purpose: "RECOVERY_BUY",
+        positionId: "lpr-position-1",
+        cycleId: "lpr-cycle-1",
+      }],
+    }),
+    /explicit strategy identity conflicts with order purpose evidence/,
+    "An explicit strategy owner must not override contradictory exact order-purpose evidence.",
+  )
+})
+
+test("rejects replay when no item, order, or session can establish a strategy owner", () => {
+  const fixture = createLegacyFillReplayFixture()
+  assert.throws(
+    () => fixture.adapters.replayFill({
+      fill: fixture.fill,
+      sequence: 1,
+      market: fixture.market,
+      state: fixture.state,
+    }),
+    /requires an explicit strategy identity when process strategy modes are mixed or unknown/,
+    "Missing replay evidence must fail closed instead of guessing a strategy.",
+  )
+})
