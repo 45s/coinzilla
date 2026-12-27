@@ -20,7 +20,7 @@ The feature is mounted at `/api/v1/youtube-manager` on Harvester's existing loop
 
 ### Local deployment configuration and diagnostics
 
-The Dashboard preserves the page hostname for YouTube API requests so strict same-site session cookies and Host/Origin checks remain valid. Harvester's existing API listener remains IPv4 loopback-only (`127.0.0.1`) and never binds to a wildcard or non-loopback interface. The default API port is `4201`. If `HARVESTER_API_PORT` is changed, the Dashboard's `meta[name="harvester-api-port"]` value must be changed to the same port. This implementation does not assume that a hostname-resolution mismatch is the cause of a browser connection failure; diagnose the actual request status and Harvester route logs.
+The Dashboard preserves the page hostname for YouTube API requests so strict same-site session cookies and Host/Origin checks remain valid. Harvester serves the existing API on separate IPv4 (`127.0.0.1`) and IPv6 (`::1`) loopback sockets; neither socket binds to a wildcard or non-loopback interface. This lets a Dashboard opened on `localhost` reach the API when the browser resolves that hostname to IPv6. The default API port is `4201`. If `HARVESTER_API_PORT` is changed, the Dashboard's `meta[name="harvester-api-port"]` value must be changed to the same port. This implementation does not assume that a hostname-resolution mismatch is the cause of a browser connection failure; diagnose the actual request status and Harvester route logs.
 
 Configure the following values in Harvester's local `.env.development` (never commit real secrets):
 
