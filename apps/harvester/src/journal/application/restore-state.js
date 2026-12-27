@@ -219,17 +219,15 @@ function validateProjectionData({ projection, marketMetadata, strategyReplayAdap
   strategyReplayAdapters.assertReplaySupported({ data })
   const stickySafetyBlockers = data.stickySafetyBlockers ?? []
   validateStickySafetyBlockers({ stickySafetyBlockers })
-  const recoveryCycleEvaluations = data.recoveryCycleEvaluations ?? []
-  strategyReplayAdapters.validateRecoveryCycleEvaluations({
-    recoveryCycleEvaluations,
+  const strategyProjection = strategyReplayAdapters.validateStrategyProjection({
+    data,
     marketMetadata,
     requireMarket,
   })
-  const strategyPausedMarkets = strategyReplayAdapters.getStrategyPausedMarkets({ recoveryCycleEvaluations })
+  const strategyPausedMarkets = strategyProjection.pausedMarkets
   return {
     data,
     stickySafetyBlockers,
-    recoveryCycleEvaluations,
     strategyPausedMarkets,
   }
 }
@@ -335,8 +333,7 @@ function assertStrategyReplayAdapters(strategyReplayAdapters) {
       typeof strategyReplayAdapters.createOrderRestorationState !== "function" ||
       typeof strategyReplayAdapters.createOrderRestorationResult !== "function" ||
       typeof strategyReplayAdapters.createRestoredState !== "function" ||
-      typeof strategyReplayAdapters.validateRecoveryCycleEvaluations !== "function" ||
-      typeof strategyReplayAdapters.getStrategyPausedMarkets !== "function") {
+      typeof strategyReplayAdapters.validateStrategyProjection !== "function") {
     throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
   }
 }
@@ -360,7 +357,7 @@ function createRestoredJournalStateResult({
   durablePausedMarkets,
 }) {
   return Object.freeze({
-    ...strategyReplayAdapters.createRestoredState({ replayState, orderState }),
+    ...strategyReplayAdapters.createRestoredState({ replayState, orderState, projectionData: data }),
     portfolio: replayState.portfolio,
     orderRegistry,
     journalFills: Object.freeze([...data.fills]),
@@ -386,7 +383,7 @@ function createRestoredJournalState({
     marketMetadata,
     strategyReplayAdapters,
   })
-  const { data, stickySafetyBlockers, recoveryCycleEvaluations, strategyPausedMarkets } = validated
+  const { data, stickySafetyBlockers, strategyPausedMarkets } = validated
   const replayState = replayPortfolioEvents({
     events: createPortfolioEvents({ data }),
     marketMetadata,
@@ -415,7 +412,6 @@ function createRestoredJournalState({
     data,
     strategyReplayAdapters,
     stickySafetyBlockers,
-    recoveryCycleEvaluations,
     replayState,
     orderState,
     orderRegistry,
