@@ -144,7 +144,6 @@ export function createHarvesterJournalReplayAdapters() {
   return Object.freeze({
     assertReplaySupported: assertLegacyPositionReducerJournalReplayDeferred,
     replayFill: replayJournalFill,
-    replayRecoveryCycle: replayConservativeRecoveryCycle,
     createOrderOwnership: createLegacyPositionReducerOrderOwnership,
     isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
     createOrderRestorationState: createConservativeOrderRestorationState,
@@ -157,6 +156,9 @@ export function createHarvesterJournalReplayAdapters() {
     }),
     restoreOrderCancellation: restoreConservativeOrderCancellationState,
     validateStrategyProjection: ({ data, marketMetadata, requireMarket }) => {
+      if (!Array.isArray(data.recoveryCycles ?? [])) {
+        throw new TypeError("Conservative recovery projection cycles must be an array")
+      }
       const recoveryCycleEvaluations = data.recoveryCycleEvaluations ?? []
       validateConservativeRecoveryCycleEvaluations({ recoveryCycleEvaluations, marketMetadata, requireMarket })
       return { pausedMarkets: getConservativeStrategyPausedMarkets({ recoveryCycleEvaluations }) }
@@ -166,5 +168,16 @@ export function createHarvesterJournalReplayAdapters() {
     handleRecoveryNotCompletedEvent,
     assertRecoveryProjectionComplete: assertConservativeRecoveryProjectionComplete,
     createRecoveryProjection: createConservativeRecoveryProjection,
+    createReplayEvents: ({ data }) => (data.recoveryCycles ?? []).map((cycle) => ({
+      type: "strategy",
+      sequence: cycle.sequence,
+      value: cycle,
+    })),
+    replayStrategyEvent: ({ item, sequence, market, state }) => replayConservativeRecoveryCycle({
+      item,
+      sequence,
+      market,
+      state,
+    }),
   })
 }
