@@ -362,33 +362,13 @@ function mapStrategySafetyPauseEvent({ state, order, reason, logger }) {
   })
 }
 
-async function publishStrategySafetyPauseEvent({ state, eventPublisher, order, reason, logger }) {
+async function publishStrategyPauseEvent({ eventPublisher, data, order, reason, state, logger }) {
   const { symbol } = order.market
-  if (typeof eventPublisher?.publish !== "function") {
-    return createSafetyPauseBoundaryFailure({
-      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_EVENT_PUBLISHER_UNAVAILABLE,
-      operation: "publish-strategy-safety-pause-event",
-      order,
-      reason,
-      reasonSuffix: "BUY_CANCEL_SAFETY_PAUSE_EVENT_NOT_PUBLISHED",
-      eventName: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
-      state,
-      logger,
-      explanation: `REASON: The strategy safety-pause event publisher is unavailable for ${symbol}; BUY cancellation was not sent.`,
-    })
-  }
-  const dataResult = mapStrategySafetyPauseEvent({ state,
-order,
-reason,
-logger })
-  if (dataResult?.ok === false) {
-    return dataResult
-  }
   try {
     const publication = await eventPublisher.publish({
       name: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
       source: HARVESTER_EVENT_SOURCE,
-      data: dataResult.data,
+      data,
     })
     if (publication?.ok !== true) {
       return createSafetyPauseBoundaryFailure({
@@ -424,6 +404,35 @@ logger })
       explanation: `REASON: The strategy safety-pause event publisher threw for ${symbol}; BUY cancellation was not sent.`,
     })
   }
+}
+
+async function publishStrategySafetyPauseEvent({ state, eventPublisher, order, reason, logger }) {
+  const { symbol } = order.market
+  if (typeof eventPublisher?.publish !== "function") {
+    return createSafetyPauseBoundaryFailure({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_EVENT_PUBLISHER_UNAVAILABLE,
+      operation: "publish-strategy-safety-pause-event",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_SAFETY_PAUSE_EVENT_NOT_PUBLISHED",
+      eventName: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+      state,
+      logger,
+      explanation: `REASON: The strategy safety-pause event publisher is unavailable for ${symbol}; BUY cancellation was not sent.`,
+    })
+  }
+  const dataResult = mapStrategySafetyPauseEvent({ state, order, reason, logger })
+  if (dataResult?.ok === false) {
+    return dataResult
+  }
+  return publishStrategyPauseEvent({
+    eventPublisher,
+    data: dataResult.data,
+    order,
+    reason,
+    state,
+    logger,
+  })
 }
 
 async function ensureStrategySafetyPauseAtBrokerBoundary({
