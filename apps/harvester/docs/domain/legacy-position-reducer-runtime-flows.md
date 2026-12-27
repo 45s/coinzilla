@@ -656,7 +656,7 @@ This section records the current source contract verified for issue #2263 / PR #
 
 ### 13.1 Recovery SELL purpose is not strategy identity
 
-`RECOVERY_SELL` is an order purpose, not a standalone strategy. New runtime decisions, telemetry and durable ownership use the producing strategy's canonical identity. The shared composition-root validator in `src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js` dispatches to the owner-specific validators:
+`RECOVERY_SELL` is an order purpose, not a standalone strategy. New runtime decisions, telemetry and durable ownership use the producing strategy's canonical identity. The shared composition-root validator in `src/bootstrap/create-harvester-strategy-submission-ownership-validator.js` dispatches to the owner-specific validators:
 
 | Producer | Canonical strategy identity | Required ownership | Explicitly not interchangeable with |
 | --- | --- | --- | --- |
