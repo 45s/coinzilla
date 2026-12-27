@@ -149,14 +149,18 @@ export function createHarvesterJournalReplayAdapters() {
     isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
     createOrderRestorationState: createConservativeOrderRestorationState,
     createOrderRestorationResult: createConservativeOrderRestorationResult,
-    createRestoredState: ({ replayState, orderState }) => ({
+    createRestoredState: ({ replayState, orderState, projectionData }) => ({
       ...createLegacyPositionReducerRestoredState({ replayState }),
       ...createConservativeRestoredState({ replayState }),
       ...createConservativeOrderRestorationResult({ state: orderState }),
+      recoveryCycleEvaluations: projectionData?.recoveryCycleEvaluations ?? [],
     }),
     restoreOrderCancellation: restoreConservativeOrderCancellationState,
-    validateRecoveryCycleEvaluations: validateConservativeRecoveryCycleEvaluations,
-    getStrategyPausedMarkets: getConservativeStrategyPausedMarkets,
+    validateStrategyProjection: ({ data, marketMetadata, requireMarket }) => {
+      const recoveryCycleEvaluations = data.recoveryCycleEvaluations ?? []
+      validateConservativeRecoveryCycleEvaluations({ recoveryCycleEvaluations, marketMetadata, requireMarket })
+      return { pausedMarkets: getConservativeStrategyPausedMarkets({ recoveryCycleEvaluations }) }
+    },
     onFillApplied: recordConservativeFullyFilledSell,
     handleRecoveryCompletedEvent,
     handleRecoveryNotCompletedEvent,
