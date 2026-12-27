@@ -464,8 +464,10 @@ export function assertConservativeRecoveryProjectionComplete({ state }) {
 
 export function createConservativeRecoveryProjection({ state }) {
   const strategyState = getConservativeJournalProjectionState({ state })
+  const recoveryCycles = Object.freeze(strategyState.cycles.map((cycle) => Object.freeze({ ...cycle })))
   return {
-    recoveryCycles: Object.freeze(strategyState.cycles.map((cycle) => Object.freeze({ ...cycle }))),
+    requiresExchangeReconciliation: recoveryCycles.length > 0,
+    recoveryCycles,
     recoveryCycleEvaluations: Object.freeze(
       strategyState.recoveryCycleEvaluations.map((evaluation) => Object.freeze({ ...evaluation })),
     ),
