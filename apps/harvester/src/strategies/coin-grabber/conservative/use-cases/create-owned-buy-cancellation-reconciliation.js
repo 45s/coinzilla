@@ -590,10 +590,19 @@ export async function reconcileOwnedBuyCancellationFills({
           error: validation.error,
         })
         if (pauseResult?.ok === false) {
-          throw pauseResult.errors?.[0] ?? new Error("Safety-pause callback rejected BUY fill reconciliation failure.")
+          throw pauseResult.errors?.[0] ?? createOwnedBuyReconciliationError({
+            code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
+            operation: "persist-buy-fill-reconciliation-safety-pause",
+            order,
+            reasonCode: `${reasonPrefix}_BUY_FILL_RECONCILIATION_PAUSE_NOT_DURABLE`,
+            explanation: "REASON: The strategy safety-pause callback rejected the BUY fill reconciliation failure.",
+            state: context.state,
+          })
         }
       } catch (cause) {
-        const pauseError = createOwnedBuyReconciliationError({
+        const pauseError = cause?.code === CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE
+          ? cause
+          : createOwnedBuyReconciliationError({
           code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
           operation: "persist-buy-fill-reconciliation-safety-pause",
           order,
@@ -638,10 +647,19 @@ export async function reconcileOwnedBuyCancellationFills({
           error,
         })
         if (pauseResult?.ok === false) {
-          throw pauseResult.errors?.[0] ?? new Error("Safety-pause callback rejected BUY quantity mismatch.")
+          throw pauseResult.errors?.[0] ?? createOwnedBuyReconciliationError({
+            code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
+            operation: "persist-buy-quantity-mismatch-safety-pause",
+            order,
+            reasonCode: `${reasonPrefix}_BUY_EXECUTED_QUANTITY_MISMATCH_PAUSE_NOT_DURABLE`,
+            explanation: "REASON: The strategy safety-pause callback rejected the BUY quantity mismatch.",
+            state: context.state,
+          })
         }
       } catch (cause) {
-        const pauseError = createOwnedBuyReconciliationError({
+        const pauseError = cause?.code === CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE
+          ? cause
+          : createOwnedBuyReconciliationError({
           code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.SAFETY_PAUSE_FACT_NOT_DURABLE,
           operation: "persist-buy-quantity-mismatch-safety-pause",
           order,
