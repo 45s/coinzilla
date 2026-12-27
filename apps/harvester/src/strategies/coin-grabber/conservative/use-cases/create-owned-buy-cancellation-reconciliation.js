@@ -232,6 +232,18 @@ function resolveCancellationFailureDetails({
 explanation }
 }
 
+function createCancellationFailureStateUpdateError({ context, order, reasonPrefix, cause } = {}) {
+  return createOwnedBuyReconciliationError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.CANCELLATION_FAILURE_STATE_UPDATE_FAILED,
+    operation: "record-owned-buy-cancellation-failure-state",
+    order,
+    reasonCode: `${reasonPrefix}_BUY_CANCELLATION_FAILURE_STATE_UPDATE_FAILED`,
+    explanation: `REASON: The strategy could not persist the failed/unknown BUY cancellation state during ${reasonPrefix}; the broker outcome remains unresolved.`,
+    cause,
+    state: context.state,
+  })
+}
+
 async function markOwnedBuyCancellationFailure({
   context,
   order,
@@ -256,23 +268,53 @@ async function markOwnedBuyCancellationFailure({
     explanation,
   })
   const handler = unknown ? context.markCancellationUnknown : context.markCancellationFailure
-  const failure = await handler({
-    symbol: order.market.symbol,
-    order,
-    reason: reasonCode,
-    reasonCode,
-    explanation,
-    error: typedError,
-    cancellationResultOk: result?.ok,
-    cancellationOutcome: result?.cancellationOutcome ?? result?.outcome ?? result?.data?.outcome,
-    pauseOnFailure,
-  })
-  return {
-    ...failure,
-    errors: [typedError],
-    pauseReason: reasonCode,
-    reasonCode,
-    explanation,
+  if (typeof handler !== "function") {
+    const stateError = createCancellationFailureStateUpdateError({
+      context,
+      order,
+      reasonPrefix,
+    })
+    return {
+      ok: false,
+      errors: [stateError, typedError],
+      reasonCode: stateError.reasonCode,
+      pauseReason: stateError.reasonCode,
+      explanation: stateError.explanation,
+    }
+  }
+  try {
+    const failure = await handler({
+      symbol: order.market.symbol,
+      order,
+      reason: reasonCode,
+      reasonCode,
+      explanation,
+      error: typedError,
+      cancellationResultOk: result?.ok,
+      cancellationOutcome: result?.cancellationOutcome ?? result?.outcome ?? result?.data?.outcome,
+      pauseOnFailure,
+    })
+    return {
+      ...failure,
+      errors: [typedError],
+      pauseReason: reasonCode,
+      reasonCode,
+      explanation,
+    }
+  } catch (cause) {
+    const stateError = createCancellationFailureStateUpdateError({
+      context,
+      order,
+      reasonPrefix,
+      cause,
+    })
+    return {
+      ok: false,
+      errors: [stateError, typedError],
+      pauseReason: stateError.reasonCode,
+      reasonCode: stateError.reasonCode,
+      explanation: stateError.explanation,
+    }
   }
 }
 
