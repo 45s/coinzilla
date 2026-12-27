@@ -195,8 +195,8 @@ export function createStrictESLint({ cwd = repositoryRoot } = {}) {
         ignores: [
           "**/*.test.js",
           "**/*.spec.js",
-          "test/scenarios/legacy-position-reducer/executors/production-simple-cycle.js",
-          "test/scenarios/legacy-position-reducer/runtime-scenario.js",
+          "apps/harvester/test/scenarios/legacy-position-reducer/executors/production-simple-cycle.js",
+          "apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js",
         ],
         rules: harvesterStrictRules,
       },
