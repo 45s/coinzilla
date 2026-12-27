@@ -97,30 +97,61 @@ async function reconcileSingleOwnedBuyCancellation({ context, order, cancellatio
 }
 
 async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix }) {
-  const prepared = await prepareSingleOwnedBuyCancellation({
-    context,
-    order,
-    reason,
-    reasonPrefix,
-  })
-  if (prepared) {
-    return prepared
+  let phase = "PREPARE"
+  try {
+    const prepared = await prepareSingleOwnedBuyCancellation({
+      context,
+      order,
+      reason,
+      reasonPrefix,
+    })
+    if (prepared) {
+      return prepared
+    }
+    phase = "BROKER_CANCELLATION"
+    const validated = await executeSingleOwnedBuyCancellation({
+      context,
+      order,
+      reason,
+      reasonPrefix,
+    })
+    if (!validated.ok) {
+      return validated
+    }
+    phase = "RECONCILIATION"
+    return await reconcileSingleOwnedBuyCancellation({
+      context,
+      order,
+      cancellation: validated.data,
+      reasonPrefix,
+    })
+  } catch (cause) {
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.CANCELLATION_WORKFLOW_FAILED,
+      operation: "execute-owned-buy-cancellation-workflow",
+      order,
+      reason,
+      reasonSuffix: phase === "PREPARE"
+        ? "BUY_CANCELLATION_PREPARATION_FAILED"
+        : phase === "BROKER_CANCELLATION"
+          ? "BUY_CANCELLATION_OUTCOME_UNCONFIRMED"
+          : "BUY_CANCELLATION_RECONCILIATION_FAILED",
+      cause,
+      state: context.state,
+      explanation: `REASON: Owned BUY cancellation workflow failed during ${phase.toLowerCase()} for ${order.market.symbol}; shutdown must retain the order as unresolved until authoritative reconciliation succeeds.`,
+    })
+    reportCancellationBoundaryFailure({
+      logger: context.logger,
+      error,
+    })
+    return {
+      ok: false,
+      errors: [error],
+      reasonCode: error.reasonCode,
+      pauseReason: error.reasonCode,
+      explanation: error.explanation,
+    }
   }
-  const validated = await executeSingleOwnedBuyCancellation({
-    context,
-    order,
-    reason,
-    reasonPrefix,
-  })
-  if (!validated.ok) {
-    return validated
-  }
-  return reconcileSingleOwnedBuyCancellation({
-    context,
-    order,
-    cancellation: validated.data,
-    reasonPrefix,
-  })
 }
 
 function recordOwnedBuyCancellationFailure({
