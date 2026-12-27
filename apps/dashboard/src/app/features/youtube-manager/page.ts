@@ -58,6 +58,9 @@ function getErrorMessage(error: unknown, fallback: string): string {
     }
     if (getErrorStatus(error) === 0) return "Harvester's local API is unavailable. Check that Harvester is running.";
   }
+  if (error instanceof Error && error.message.trim() !== '') {
+    return error.message;
+  }
   return fallback;
 }
 
