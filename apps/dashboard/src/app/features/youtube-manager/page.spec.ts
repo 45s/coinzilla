@@ -196,7 +196,7 @@ describe('YouTubeManagerComponent', () => {
     }));
     await fixture.componentInstance.refreshData();
     expect(fixture.componentInstance.errorMessage()).toBe(
-      'Google authorization is temporarily unavailable. REASON: The credential store could not be opened.',
+      'CODE: OAUTH_UNAVAILABLE — Google authorization is temporarily unavailable. REASON: The credential store could not be opened.',
     );
   });
 
@@ -218,7 +218,7 @@ describe('YouTubeManagerComponent', () => {
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('YouTube Manager could not open its dedicated SQLite database. REASON: SQLITE_CANTOPEN: unable to open database file');
+    expect(text).toContain('CODE: YOUTUBE_MANAGER_DATABASE_OPEN_FAILED — YouTube Manager could not open its dedicated SQLite database. REASON: SQLITE_CANTOPEN: unable to open database file');
     expect(text).toContain('does not depend on Trading History');
     expect(text).not.toContain('isolated YouTube Manager service');
     expect(text).not.toContain('does not use Harvester');
