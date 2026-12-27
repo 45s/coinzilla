@@ -110,11 +110,19 @@ test("Journal and Operational State communicate only through Journal application
 
     for (const { specifier } of extractModuleImports(module)) {
       if (isJournal && /operation-state/.test(specifier)) {
-        violations.push({ file: module.file, specifier, reason: "Journal must not depend on Operational State" })
+        violations.push({
+          file: module.file,
+          specifier,
+          reason: "Journal must not depend on Operational State",
+        })
       }
       if (isOperationalState && /journal/.test(specifier) &&
           !specifier.endsWith("/journal/application/index.js")) {
-        violations.push({ file: module.file, specifier, reason: "Operational State may consume only the Journal application contract" })
+        violations.push({
+          file: module.file,
+          specifier,
+          reason: "Operational State may consume only the Journal application contract",
+        })
       }
     }
   }
