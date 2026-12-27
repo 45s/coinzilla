@@ -1,5 +1,5 @@
 import { DEFAULT_DASHBOARD_ORIGINS } from "../config/resolve-server-config.js"
-import { corsHeaders, sendJson } from "./http-response.js"
+import { corsHeaders, sendJson, sendNoContent } from "./http-response.js"
 import { isYoutubeManagerRequest } from "./http-security.js"
 
 const DEFAULT_UNAVAILABLE_DIAGNOSTIC = Object.freeze({
@@ -47,12 +47,9 @@ export async function handleYoutubeManagerApiRequest({
       && ["GET", "POST", "PATCH", "DELETE"].includes(requestedMethod)
       && requestedHeaders.every((header) => ["content-type", "x-csrf-token"].includes(header))
     if (validPreflight) {
-      sendJson({
-        request,
+      sendNoContent({
         response,
-        statusCode: 204,
         headers,
-        body: {},
       })
     } else {
       sendJson({
