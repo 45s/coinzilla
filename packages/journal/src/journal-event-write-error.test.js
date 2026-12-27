@@ -60,8 +60,7 @@ function assertJournalFailureLog({ logs, error, eventId, eventName, code }) {
   assert.equal(failureLog.eventName, eventName)
   assert.equal(failureLog.eventId, eventId)
   assert.equal(failureLog.code, code)
-  assert.equal(failureLog.reasonCode, code)
-  assert.equal(error.reasonCode, code)
+  assert.equal(Object.hasOwn(error, "reasonCode"), false, "A storage failure code must not be misrepresented as a workflow decision reason.")
   assert.match(error.explanation, /^REASON: /)
   assert.match(failureLog.reason, /^REASON: /)
   assert.equal(failureLog.error, error)
@@ -159,6 +158,48 @@ test("wraps an append failure with a typed error and preserves the store cause t
       eventName: "order.cancel_requested",
       code: JOURNAL_EVENT_WRITE_ERROR_CODES.APPEND_FAILED,
     })
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+
+test("wraps session sync failures with an operation-specific error and reports the root cause once", async () => {
+  const cause = new Error("fsync returned EIO")
+  const store = {
+    ensureDirectory: async () => {},
+    acquireWriter: async () => {},
+    createSession: async () => ({ filePath: "test-session.jsonl" }),
+    append: async () => {},
+    sync: async () => { throw cause },
+    closeSession: async () => {},
+    releaseWriter: async () => {},
+  }
+  const harness = await createJournalHarness({ store })
+  try {
+    const flushed = await harness.journal.flushWrites()
+    assert.equal(flushed.ok, false)
+    const [flushError] = flushed.errors
+    assert.equal(flushError instanceof JournalSessionSyncError, true)
+    assert.equal(flushError.name, "JournalSessionSyncError")
+    assert.equal(flushError.code, "JOURNAL_SESSION_SYNC_FAILED")
+    assert.equal(flushError.cause, cause)
+    assert.equal(flushError.context.component, "Journal")
+    assert.equal(flushError.context.operation, "sync-session")
+    assert.equal(flushError.context.phase, "SYNC")
+    assert.equal(flushError.context.trigger, "flush-writes")
+    assert.match(flushError.explanation, /^REASON: /)
+
+    const closed = await harness.journal.close()
+    assert.equal(closed.ok, false)
+    assert.equal(closed.errors[0] instanceof JournalSessionSyncError, true)
+    assert.equal(closed.errors[0].cause, cause)
+    const syncLogs = harness.logs.filter((entry) => entry.operation === "sync-session")
+    assert.equal(syncLogs.length, 1, "The same underlying sync failure must not be logged repeatedly during close.")
+    assert.equal(syncLogs[0].code, "JOURNAL_SESSION_SYNC_FAILED")
+    assert.equal(syncLogs[0].reason, flushError.explanation)
+    assert.equal(syncLogs[0].error, flushError)
+    assert.equal(syncLogs[0].cause, cause)
   } finally {
     await harness.cleanup()
   }
