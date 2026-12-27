@@ -467,6 +467,7 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     response,
     error,
     logger,
+    allowedOrigins,
   }))
 }
 
