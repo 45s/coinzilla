@@ -3449,7 +3449,7 @@
         },
         {
           "path": "test/telegram-notification-journal.test.js",
-          "name": "omits unresolved optional strategy IDs from derived notification events before Journal persistence",
+          "name": "keeps lifecycle notification projections Journal-safe when optional strategy IDs are unresolved",
           "kind": "integration"
         }
       ],
