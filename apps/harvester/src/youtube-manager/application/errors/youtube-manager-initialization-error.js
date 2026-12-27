@@ -35,6 +35,31 @@ const INITIALIZATION_FAILURES = Object.freeze({
   },
 })
 
+function resolveUnderlyingError(error, depth = 0) {
+  if (!(error instanceof Error) || depth >= 4) {
+    return error
+  }
+  if (error instanceof AggregateError && error.errors.length > 0) {
+    return resolveUnderlyingError(error.errors[0], depth + 1)
+  }
+  if (error.cause instanceof Error) {
+    return resolveUnderlyingError(error.cause, depth + 1)
+  }
+  return error
+}
+
+function resolveCauseReason(error) {
+  const underlyingError = resolveUnderlyingError(error)
+  const message = underlyingError instanceof Error
+    ? underlyingError.message
+    : String(underlyingError ?? "")
+  const code = typeof underlyingError?.code === "string"
+    && /^[A-Z0-9_]{1,80}$/.test(underlyingError.code)
+    ? `${underlyingError.code}: `
+    : ""
+  return `${code}${message}`
+}
+
 function redactDiagnosticText(value) {
   if (typeof value !== "string" || value.trim() === "") {
     return "The underlying operation did not provide a diagnostic message."
@@ -58,7 +83,7 @@ export class YoutubeManagerInitializationError extends SystemCustomError {
       code: "YOUTUBE_MANAGER_INITIALIZATION_FAILED",
       message: "YouTube Manager could not be initialized.",
     }
-    const originalMessage = cause instanceof Error ? cause.message : String(cause ?? "")
+    const originalMessage = resolveCauseReason(cause)
     super(failure.message, {
       code: failure.code,
       context: {
@@ -83,12 +108,12 @@ export function toYoutubeManagerSafeDiagnostic(error, {
     return Object.freeze({
       code: error.code,
       message: redactDiagnosticText(error.message),
-      reason: redactDiagnosticText(error.reason ?? error.cause?.message ?? error.message),
+      reason: redactDiagnosticText(error.reason ?? resolveCauseReason(error.cause) ?? error.message),
     })
   }
   return Object.freeze({
     code: fallbackCode,
     message: fallbackMessage,
-    reason: redactDiagnosticText(error instanceof Error ? error.message : String(error ?? "")),
+    reason: redactDiagnosticText(resolveCauseReason(error)),
   })
 }
