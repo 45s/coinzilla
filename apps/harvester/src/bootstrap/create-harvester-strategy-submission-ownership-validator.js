@@ -1,5 +1,5 @@
-import { StrategyId } from "./shared/domain/strategy-ids.js"
-import { createStrategySubmissionOwnershipValidator } from "./shared/domain/orders/strategy-submission-ownership.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { createStrategySubmissionOwnershipValidator } from "../shared/domain/orders/strategy-submission-ownership.js"
 import { validateAggressiveSubmissionOwnership } from "../strategies/coin-grabber/aggressive/index.js"
 import { validateConservativeSubmissionOwnership } from "../strategies/coin-grabber/conservative/index.js"
 import { validateLegacyPositionReducerSubmissionOwnership } from "../strategies/legacy-position-reducer/index.js"
