@@ -375,6 +375,10 @@ test("omits unresolved optional strategy IDs from derived notification events be
       `Optional strategy ownership must not poison lossless Journal serialization: ${flushed.errors?.[0]?.message ?? "unknown failure"}`,
     )
     assert.equal(flushed.durable, true)
+    assert.ok(
+      fixture.notificationsSent.some((message) => message.includes("ADA/USDT PAUSED")),
+      "The STRATEGY_PAUSED mapping must publish its derived notification so the Journal regression exercises the original undefined strategyId producer.",
+    )
   } finally {
     await closeDurableJournalFixture(fixture)
   }
