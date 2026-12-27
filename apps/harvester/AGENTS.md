@@ -2,6 +2,10 @@
 
 These instructions apply to all work in `apps/harvester/` and take precedence over generic agent defaults. Keep user-facing communication short, concrete and specific: report completed work, exact status, next action, blockers and verified results only. Avoid filler, repeated explanations and routine tool narration. See the repository communication rule in the root [AGENTS.md](../../AGENTS.md#agent-communication--mandatory). Follow repository-wide guidance (including root `AGENTS.md`, contribution docs, and existing conventions) as well. The [Harvester documentation index](./docs/README.md) is the entry point for domain documentation; repository-wide documentation requirements are defined in [Documentation Governance](../../docs/DOCUMENTATION_GOVERNANCE.md).
 
+## Bounded-context ownership
+
+Journal code belongs under `src/journal/`; Operational State code belongs under `src/operation-state/`. Keep only layers with real responsibilities. Journal and Operational State must not depend on each other's private infrastructure. Keep process composition in `src/bootstrap/operational-state/`; do not move filesystem persistence or fact projection there. Journal remains optional evidence/projection infrastructure, never trading-state authority. Preserve Operational State durability, verified-read and fail-closed invariants. Update the architecture document, documentation index, critical-behavior inventory and roadmap whenever these ownership rules or paths change.
+
 ## Understand applicable Harvester requirements
 
 For Harvester work, read the applicable repository-wide instructions and checklist, then consult relevant Harvester guidance such as [TRADING_FIRST.md](./docs/TRADING_FIRST.md), [ROADMAP.md](./ROADMAP.md), architecture/domain specifications, broker/API contracts, operational and TESTNET runbooks, configuration documentation, and test guidance. Inspect the affected implementation, consumers, tests, and configuration before changing behavior. Do not read unrelated domain internals.
