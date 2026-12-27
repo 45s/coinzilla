@@ -1,5 +1,6 @@
 import { FileSystemJournalStore } from "./adapters/filesystem-journal-store.js"
 import { JOURNAL_STORE } from "./journal-store-injection.js"
+import { JournalEventWriteError } from "./journal-event-write-error.js"
 
 import { defaultLogger, toResult } from "@coinzilla/utils"
 import { serializeJournalRecord } from "./helpers/journal-record.js"
@@ -106,11 +107,17 @@ export class Journal {
       handler: async (event) => {
         const writeResult = await this.record({ event })
         if (!writeResult.ok) {
+          const error = writeResult.errors[0]
           this.reportError({
-            message: "Failed to write journal event",
-            errors: writeResult.errors,
+            message: "Journal failed to persist an EventBus source event",
+            component: "Journal",
+            operation: "append-event",
             eventId: event.id,
             eventName: event.name,
+            reasonCode: error?.code ?? "JOURNAL_EVENT_WRITE_FAILED",
+            reason: error?.message ?? "REASON: Journal event persistence failed without an error message.",
+            error,
+            errors: writeResult.errors,
           })
         }
       },
@@ -216,14 +223,21 @@ errors })
     }
     if (this.writeFailed) {
       return toResult({
-        error: new Error("Journal session is failed after a previous write error or serialization error"),
+        errors: this.writeErrors.length > 0
+          ? this.writeErrors
+          : [new Error("Journal session is failed, but its original write failure was not retained")],
       })
     }
 
     let line
     try {
       line = serializeJournalRecord({ event })
-    } catch (error) {
+    } catch (cause) {
+      const error = new JournalEventWriteError({
+        event,
+        phase: "SERIALIZE",
+        cause,
+      })
       this.writeFailed = true
       this.writeErrors.push(error)
       return toResult({ error })
@@ -240,7 +254,12 @@ errors })
         return toResult({ written: true,
 durable: false,
 recordId: event.id })
-      } catch (error) {
+      } catch (cause) {
+        const error = new JournalEventWriteError({
+          event,
+          phase: "APPEND",
+          cause,
+        })
         this.writeFailed = true
         this.appendFailed = true
         this.writeErrors.push(error)
@@ -605,10 +624,15 @@ durable: true })
     })
   }
 
-  reportError({ message, errors, ...context } = {}) {
+  reportError({ message, errors = [], error, ...context } = {}) {
     try {
-      this.logger.error?.(message, {
+      this.logger.error?.({
+        message,
+        component: "Journal",
         ...context,
+        ...(error === undefined && errors[0] === undefined ? {} : {
+          error: error ?? errors[0],
+        }),
         errors,
       })
     } catch {
