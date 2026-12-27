@@ -58,7 +58,7 @@ export class Journal {
     this.writeErrors = []
     this.writeFailed = false
     this.writeFailureReported = false
-    this.syncFailureReported = false
+    this.reportedSyncFailures = new Set()
     this.appendFailed = false
     this.closeDurable = false
   }
@@ -447,8 +447,8 @@ recordId: event.id })
           operation,
           cause,
         })
-        if (!this.syncFailureReported) {
-          this.syncFailureReported = true
+        if (!this.reportedSyncFailures.has(cause)) {
+          this.reportedSyncFailures.add(cause)
           this.reportError({
             message: error.message,
             component: "Journal",
