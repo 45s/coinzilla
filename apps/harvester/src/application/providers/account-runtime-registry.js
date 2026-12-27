@@ -101,7 +101,8 @@ function defineCoreAccountStateProperties({ state, getPortfolio, setPortfolio, g
     },
   ]
   for (const definition of definitions) {
-    defineValidatedStateProperty({ state, ...definition })
+    defineValidatedStateProperty({ state,
+...definition })
   }
 }
 
