@@ -410,7 +410,6 @@ function createRestoredJournalStateResult({
   orderRegistry,
   pausedMarkets,
   durablePausedMarkets,
-  trailingBuySymbols,
 }) {
   return Object.freeze({
     ...strategyReplayAdapters.createRestoredState({ replayState, orderState }),
