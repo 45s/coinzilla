@@ -66,7 +66,7 @@ function evaluateStrategyWithPortfolioState({ state, evaluateStrategy, logger, i
  * transition queue; this strategy owns its accounting and recovery lifecycle.
  *
  * @param {object} options
- * @param {object} options.state Shared account Portfolio and RecoveryLedger state.
+ * @param {object} options.state Shared account Portfolio state.
  * @param {Function} options.enqueueTransition Account-wide serialized transition port.
  * @param {Function} options.evaluateStrategy Conservative strategy evaluator.
  * @returns {object} Conservative evaluation, accounting, and recovery operations.
