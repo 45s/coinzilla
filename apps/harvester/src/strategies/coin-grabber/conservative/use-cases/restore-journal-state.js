@@ -189,3 +189,24 @@ export function resolveConservativeJournalStrategyId({ item, matchingOrder, stra
     ? StrategyId.COIN_GRABBER
     : undefined
 }
+
+
+export function createConservativeOrderRestorationState() {
+  return {
+    replacementIntents: new Set(),
+    trailingBuyRepriceIntents: new Set(),
+    unrequestedTerminalOrderClientIds: new Set(),
+    recoveryManagedPausedMarkets: new Set(),
+    recoveryManagedCancellationClientOrderIds: new Set(),
+  }
+}
+
+export function createConservativeOrderRestorationResult({ state }) {
+  return {
+    replacementIntents: state.replacementIntents,
+    trailingBuyRepriceIntents: state.trailingBuyRepriceIntents,
+    unrequestedTerminalOrderClientIds: state.unrequestedTerminalOrderClientIds,
+    recoveryManagedPausedMarkets: state.recoveryManagedPausedMarkets,
+    recoveryManagedCancellationClientOrderIds: state.recoveryManagedCancellationClientOrderIds,
+  }
+}
