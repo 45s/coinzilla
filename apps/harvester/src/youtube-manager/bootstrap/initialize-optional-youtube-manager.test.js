@@ -80,3 +80,28 @@ test("does not expose credential material or filesystem paths in availability di
   assert.doesNotMatch(JSON.stringify(result.availability), /C:\\\\Users|private|token=secret|youtube\.db/i,
     "User-facing diagnostics must not disclose absolute paths or credential material.")
 })
+
+test("distinguishes invalid pairing configuration from an unconfigured optional feature", async () => {
+  let createFeatureCalls = 0
+  const result = await initializeOptionalYoutubeManager({
+    env: {
+      YOUTUBE_MANAGER_PAIRING_CODE: "too-short",
+    },
+    createFeature: async () => {
+      createFeatureCalls += 1
+      throw new Error("must not initialize")
+    },
+    logger: { warn() {} },
+  })
+
+  assert.equal(createFeatureCalls, 0,
+    "Invalid pairing configuration must fail before database or application initialization.")
+  assert.deepEqual(result.availability, {
+    state: "unavailable",
+    error: {
+      code: "YOUTUBE_MANAGER_PAIRING_CODE_INVALID",
+      message: "YouTube Manager pairing configuration is invalid.",
+      reason: "YOUTUBE_MANAGER_PAIRING_CODE must contain 32–512 characters.",
+    },
+  })
+})
