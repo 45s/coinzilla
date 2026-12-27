@@ -1,4 +1,4 @@
-import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError, sendJson } from "./http-response.js"
 import { readApiJsonBody } from "./http-request-body.js"
 import { requireMutationSession, resolveAuthenticatedSession } from "./http-security.js"
@@ -45,6 +45,7 @@ function sendUseCaseError({ request, response, error, allowedOrigins }) {
     message: Object.hasOwn(SAFE_USE_CASE_MESSAGES, code)
       ? SAFE_USE_CASE_MESSAGES[code]
       : "The request could not be completed.",
+    reason: resolveYoutubeManagerSafeFailureReason(error),
     headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
   })
@@ -81,6 +82,7 @@ response,
 statusCode: 503,
 code: "DRAFTS_UNAVAILABLE",
 message: "Draft data is temporarily unavailable.",
+reason: resolveYoutubeManagerSafeFailureReason(error),
 headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }) })
   }
@@ -302,6 +304,7 @@ response,
 statusCode: 503,
 code: "SUBMISSIONS_UNAVAILABLE",
 message: "Submission history is temporarily unavailable.",
+reason: resolveYoutubeManagerSafeFailureReason(error),
 headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }) })
   }
