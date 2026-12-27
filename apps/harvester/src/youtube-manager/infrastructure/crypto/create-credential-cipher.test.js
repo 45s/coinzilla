@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import test from "node:test"
-import { createCredentialCipher, YouTubeManagerCredentialDecryptionError } from "./create-credential-cipher.js"
+import {
+  createCredentialCipher,
+  YouTubeManagerCredentialDecryptionError,
+} from "./create-credential-cipher.js"
 
 function createKeys() {
   return {
