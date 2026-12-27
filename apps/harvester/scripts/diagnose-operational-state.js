@@ -262,8 +262,10 @@ export async function runOperationalStateDiagnostic({
   cwd = process.cwd(),
   captureMetadata = captureBuildMetadata,
   createStore = createFileOperationalStateStore,
-  project = ({ records } = {}) => projectHarvesterOperationalState({ records,
-strategyReplayAdapters }),
+  project = ({ records } = {}) => projectHarvesterOperationalState({
+    records,
+    strategyReplayAdapters,
+  }),
   writeOutput = (value) => process.stdout.write(`${value}\\n`),
   writeError = (value) => process.stderr.write(`${value}\\n`),
 } = {}) {
