@@ -546,6 +546,7 @@ cancelDraft,
 submitComment,
     listSubmissionHistory,
 allowedOrigins,
+    logger,
   }
   const serverReference = { server: null }
   const server = createServer(createRequestHandler({
