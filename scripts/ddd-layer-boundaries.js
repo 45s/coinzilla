@@ -171,10 +171,8 @@ const getOwnedStrategyDependencyRule = ({
 
 const getSharedDependencyRule = ({
   edge,
-  sourceRoot,
   sourceSharedLayer,
   targetOwner,
-  targetLayer,
   targetSharedLayer,
 }) => {
   if (!sourceSharedLayer) {
