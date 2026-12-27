@@ -190,7 +190,13 @@ error: brokerError })
     logger,
     state,
   })
-  return recorded ?? {
+  if (recorded?.ok === false) {
+    return {
+      ...recorded,
+      errors: [brokerError, ...(recorded.errors ?? [])],
+    }
+  }
+  return {
     ok: false,
     cancellationOutcome: "OUTCOME_UNKNOWN",
     errors: [brokerError],
