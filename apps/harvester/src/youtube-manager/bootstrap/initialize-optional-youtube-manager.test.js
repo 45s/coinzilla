@@ -57,8 +57,15 @@ test("preserves typed initialization failure identity and cause in safe availabi
   }, "The unavailable API response must retain the owning error code and actionable safe reason.")
   assert.equal(logs.length, 1,
     "One initialization failure must produce exactly one actionable structured warning.")
-  assert.equal(logs[0].error, initializationError,
-    "The structured log must retain the original typed error and its native cause.")
+  assert.equal(logs[0].error.name, initializationError.name,
+    "The structured log must retain the concrete feature-owned error identity.")
+  assert.equal(logs[0].error.code, "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED")
+  assert.equal(logs[0].error.cause.code, "SQLITE_CANTOPEN",
+    "The safe error summary must preserve the native cause code.")
+  assert.equal(logs[0].error.cause.message, "unable to open database file",
+    "The safe error summary must preserve the native cause message.")
+  assert.notEqual(logs[0].error, initializationError,
+    "The logger must receive a redacted summary, never the raw Error object.")
   assert.equal(logs[0].errorCode, "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED")
   assert.equal(logs[0].stage, "database-open")
 })
