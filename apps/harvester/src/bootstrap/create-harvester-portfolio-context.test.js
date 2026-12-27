@@ -2,9 +2,9 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
-import { createHarvesterPortfolioContext, createRecoveryCycleCompletedPublisher } from "../shared/bootstrap/create-harvester-portfolio-context.js"
-import { assertStrategyPortfolioCapabilities } from "../shared/bootstrap/create-strategy-portfolio-capabilities-factory.js"
-import { createHarvesterPortfolioWorkflow } from "../shared/bootstrap/start-harvester-runtime-contexts.js"
+import { createHarvesterPortfolioContext, createRecoveryCycleCompletedPublisher } from "./create-harvester-portfolio-context.js"
+import { assertStrategyPortfolioCapabilities } from "./create-strategy-portfolio-capabilities-factory.js"
+import { createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
 
 function createPortfolioContextFixture({ env = {}, logger = {}, startupOverrides = {} } = {}) {
   const accountSnapshot = { balances: [] }
