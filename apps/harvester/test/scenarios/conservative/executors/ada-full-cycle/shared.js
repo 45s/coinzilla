@@ -16,7 +16,7 @@ import {
   recordRecoveryCycleCompleted,
   recordRecoveryCycleNotCompleted,
 } from "../../../../../src/strategies/coin-grabber/conservative/index.js"
-import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "../../../../../src/shared/bootstrap/create-harvester-trading-engine.js"
+import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "../../../../../src/bootstrap/create-harvester-trading-engine.js"
 import { resolveBinanceProviderIdentity } from "../../../../../src/bootstrap/providers/resolve-binance-provider-identity.js"
 import { createAccountRuntimeRegistry } from "../../../../../src/application/providers/account-runtime-registry.js"
 import { createConservativePortfolioWorkflow } from "../../../../../test-support/conservative-portfolio-workflow.js"
@@ -25,7 +25,7 @@ import {
   createOperationalStateCallbacks,
   createHarvesterTradingEngine as composeHarvesterTradingEngine,
 } from "../../../../../src/bootstrap/harvester-runtime-setup.js"
-import { createLatestTransitionEvaluator } from "../../../../../src/shared/bootstrap/create-latest-transition-evaluator.js"
+import { createLatestTransitionEvaluator } from "../../../../../src/bootstrap/create-latest-transition-evaluator.js"
 import { createUserDataEventHandler } from "../../../../../src/bootstrap/user-data/create-user-data-event-handler.js"
 import { recordExecutionFill } from "../../../../../src/use-cases/record-execution-fill.js"
 import { recordOrderSubmissionIntent } from "../../../../../src/use-cases/record-order-submission-intent.js"
@@ -36,8 +36,8 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../..
 import { recordProcessStarted } from "../../../../../src/use-cases/record-process-started.js"
 import { recordConfigurationBaseline } from "../../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../../src/operation-state/infrastructure/project-harvester.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterOperationalStateProjectors } from "../../../../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterOperationalStateProjectors } from "../../../../../src/bootstrap/create-harvester-operational-state-projectors.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
