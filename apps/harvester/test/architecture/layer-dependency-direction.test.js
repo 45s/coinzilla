@@ -184,6 +184,25 @@ test("root bootstrap composes strategies only through public entrypoints", async
   )
 })
 
+test("Journal and Operational State contain no concrete strategy policy", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const concreteStrategyPolicy = /\\bStrategyId\\b|LegacyPositionReducer|Conservative|Aggressive|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|recoveryLedgers|trailingBuySequenceBySymbol|replacementIntents|completedCycleSequenceBySymbol/
+  const violations = []
+  for (const module of modules) {
+    const isJournal = module.file.startsWith("apps/harvester/src/journal/")
+    const isOperationalState = module.file.startsWith("apps/harvester/src/operation-state/")
+    if ((isJournal || isOperationalState) && concreteStrategyPolicy.test(module.source)) {
+      violations.push(module.file)
+    }
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    "Journal and Operational State must persist and coordinate strategy-owned facts only through neutral contracts; strategy policy belongs to its owner.",
+  )
+})
+
 test("Journal and Operational State communicate only through Journal application contracts", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = []
