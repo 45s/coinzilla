@@ -524,7 +524,8 @@ export async function startTradingHistoryApiServer({
     port,
   })
   const { server,
-     websocket } = createTradingHistoryApiServer({
+    ipv6Server,
+    websocket } = createTradingHistoryApiServer({
     configuration,
     logger,
     eventBus,
