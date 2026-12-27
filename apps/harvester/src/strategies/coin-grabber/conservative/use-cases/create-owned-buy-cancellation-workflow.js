@@ -292,10 +292,17 @@ error })
 }
 
 function createPauseBoundaryNotSentResult(errors) {
+  const failures = Array.isArray(errors) ? errors : [errors]
+  const error = failures[0]
   return {
     ok: false,
     cancellationOutcome: "NOT_SENT",
-    errors: Array.isArray(errors) ? errors : [errors],
+    errors: failures,
+    ...(error?.reasonCode === undefined ? {} : {
+      pauseReason: error.reasonCode,
+      reasonCode: error.reasonCode,
+    }),
+    ...(error?.explanation === undefined ? {} : { explanation: error.explanation }),
   }
 }
 
