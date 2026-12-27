@@ -35,12 +35,21 @@ function resolveLegacyJournalStrategyMode({ item, sessions }) {
 function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
   const matchingOrder = findOrderForJournalFill({ item, orders })
   const explicitStrategyId = item?.strategyId ?? matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
-  const context = { item, matchingOrder }
+  const purposeItem = item ? { ...item, strategyId: undefined } : item
+  const purposeOrder = matchingOrder ? {
+    ...matchingOrder,
+    strategyId: undefined,
+    ownership: matchingOrder.ownership
+      ? { ...matchingOrder.ownership, strategyId: undefined }
+      : matchingOrder.ownership,
+  } : matchingOrder
+  const purposeContext = { item: purposeItem, matchingOrder: purposeOrder }
   const purposeCandidates = [
-    resolveAggressiveJournalStrategyId(context),
-    resolveConservativeJournalStrategyId(context),
-    resolveLegacyPositionReducerJournalStrategyId(context),
+    resolveAggressiveJournalStrategyId(purposeContext),
+    resolveConservativeJournalStrategyId(purposeContext),
+    resolveLegacyPositionReducerJournalStrategyId(purposeContext),
   ].filter(Boolean)
+  const context = { item, matchingOrder }
   if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
     const normalizedExplicitStrategyId = normalizeStrategyId({ strategyId: explicitStrategyId })
     if (purposeCandidates.length > 0 && !purposeCandidates.includes(normalizedExplicitStrategyId)) {
