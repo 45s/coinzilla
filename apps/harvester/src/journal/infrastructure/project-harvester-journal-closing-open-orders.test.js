@@ -1,8 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterJournalRecovery } from "./project-harvester-journal-recovery-with-deferrals.js"
+import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
-function record({ name, data, id = name }) {
+const strategyProjectionAdapters = createHarvesterJournalReplayAdapters()
+
+function record({ name, data, id = name })
   return {
     id,
     payload: {
@@ -32,7 +35,7 @@ function closingOpenOrders() {
 }
 
 test("projects a CLOSING open-order snapshot in an active started Journal session", () => {
-  const result = projectHarvesterJournalRecovery({
+  const result = projectHarvesterJournalRecovery({ strategyProjectionAdapters,
     records: [
       record({
         name: "harvester.started",
