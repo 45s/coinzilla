@@ -2,7 +2,7 @@
 
 ## Journal and Operational State ownership
 
-Journal and Operational State are independent bounded contexts under `src/journal/` and `src/operation-state/`. Their real application, infrastructure and use-case layers live inside the owning context; process startup composition remains under `src/bootstrap/operational-state/`. Journal is optional evidence/projection infrastructure and never trading-state authority. Operational State owns durable facts and retains verified-read and fail-closed semantics. See [Harvester DDD architecture](./architecture.md#journal-and-operational-state-bounded-contexts).
+Journal and Operational State are independent bounded contexts under `src/journal/` and `src/operation-state/`. Their real application, infrastructure and use-case layers live inside the owning context; process startup and cross-strategy composition remain under `src/bootstrap/`, with Operational State startup orchestration under `src/bootstrap/operational-state/`. Journal is optional evidence/projection infrastructure and never trading-state authority. Operational State owns durable facts and retains verified-read and fail-closed semantics. See [Harvester DDD architecture](./architecture.md#journal-and-operational-state-bounded-contexts).
 
 ## Strategy identity and recovery SELL terminology
 
