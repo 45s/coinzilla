@@ -409,7 +409,8 @@
       "src/strategies/coin-grabber/conservative/domain/strategy-error.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/order-submission-lifecycle-error.test.js",
       "src/use-cases/errors/account-blocker-resolution-error.test.js",
-      "src/use-cases/errors/strategy-decision-execution-error.test.js"
+      "src/use-cases/errors/strategy-decision-execution-error.test.js",
+      "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js"
     ]
   },
   "scripts": {
