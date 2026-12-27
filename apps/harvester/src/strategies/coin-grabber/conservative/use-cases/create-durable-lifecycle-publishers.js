@@ -46,6 +46,11 @@ function observeDurableIntentPublication({
   const data = dataResult?.data
   if (published?.pending === true ||
       (published && typeof published.then === "function")) {
+    if (published && typeof published.then === "function") {
+      // A rejected observer promise must not become an unhandled rejection after
+      // this synchronous safety boundary has already failed closed.
+      void Promise.resolve(published).catch(() => undefined)
+    }
     // Initial BUY observation is optional; cancellation and recovery SELL
     // intents must be synchronously accepted before a durable Journal flush.
     if (eventName === HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_REQUESTED &&
