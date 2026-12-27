@@ -151,6 +151,7 @@ function createCanonicalAssetLookup({ assetsById, assetsByCode }) {
 function restoreCanonicalJournalState({ records, markets }) {
   const projection = projectHarvesterJournalRecovery({
     records,
+    strategyProjectionAdapters: strategyReplayAdapters,
     validateStrategySubmissionOwnership,
   })
   if (projection?.ok !== true) {
