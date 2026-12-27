@@ -86,7 +86,7 @@ test("reports a typed Journal serialization failure with event identity and orig
     })
 
     const flushed = await harness.journal.flushWrites()
-    const error = flushed.errors[0]
+    const [error] = flushed.errors
     assert.equal(flushed.ok, false)
     assert.equal(error instanceof JournalEventSerializationError, true)
     assert.equal(error.name, "JournalEventSerializationError")
@@ -138,7 +138,7 @@ test("wraps an append failure with a typed error and preserves the store cause t
     })
 
     const flushed = await harness.journal.flushWrites()
-    const error = flushed.errors[0]
+    const [error] = flushed.errors
     assert.equal(flushed.ok, false)
     assert.equal(error instanceof JournalEventAppendError, true)
     assert.equal(error.name, "JournalEventAppendError")
