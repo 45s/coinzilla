@@ -376,7 +376,8 @@ nodeTest("classifies an asynchronous shutdown cancellation intent with a stable 
   const publishDurableIntent = createDurableIntentPublisher({
     eventPublisher: {
       publish: () => new Promise(() => undefined),
-      flushWrites: async () => ({ ok: true, durable: true }),
+      flushWrites: async () => ({ ok: true,
+durable: true }),
     },
     logger: {
       error: (record) => logs.push(record),
@@ -452,7 +453,8 @@ nodeTest("classifies a missing Journal durability acknowledgement instead of ret
   const publishDurableIntent = createDurableIntentPublisher({
     eventPublisher: {
       publish: () => ({ ok: true }),
-      flushWrites: async () => ({ ok: true, durable: false }),
+      flushWrites: async () => ({ ok: true,
+durable: false }),
     },
   })
 
