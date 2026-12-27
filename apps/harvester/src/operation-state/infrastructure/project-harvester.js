@@ -76,7 +76,8 @@ context: { field: key } })
  */
 export function projectHarvesterOperationalState({ records,
   strategyProjectors = [],
-  validateStrategySubmissionOwnership } = {}) {
+  validateStrategySubmissionOwnership,
+  strategyReplayAdapters } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Operational State Store projection requires a verified records array")
@@ -99,6 +100,7 @@ strategyProjectors })
     const projected = projectHarvesterJournalRecovery({
       records: syntheticRecords,
       validateStrategySubmissionOwnership,
+      strategyProjectionAdapters: strategyReplayAdapters,
     })
     if (projected?.ok !== true) {
       return projected
