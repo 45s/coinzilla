@@ -1,3 +1,4 @@
+import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError, sendJson } from "./http-response.js"
 import { requireMutationSession, resolveAuthenticatedSession } from "./http-security.js"
 
@@ -29,7 +30,8 @@ allowedOrigins }),
 allowedOrigins }),
       body: { accounts },
     })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "list-accounts" })
     sendError({
       request,
       response,
@@ -85,7 +87,8 @@ response,
 statusCode: 200,
 headers,
 body: { disconnected: true } })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "disconnect-account" })
     sendError({ request,
 response,
 statusCode: 503,
