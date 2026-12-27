@@ -490,11 +490,12 @@ function logIpv6LoopbackBindFailure({ logger, error } = {}) {
       component: "trading-history-api",
       operation: "bind-ipv6-loopback",
       errorName: error?.name ?? "Error",
-      errorCode: error?.code ?? "HARVESTER_API_IPV6_LOOPBACK_UNAVAILABLE",
+      errorCode: "HARVESTER_API_IPV6_LOOPBACK_UNAVAILABLE",
+      causeCode: error?.code ?? null,
       reason: typeof error?.message === "string" ? error.message : "IPv6 loopback binding failed.",
       error: {
         name: error?.name ?? "Error",
-        code: error?.code ?? "HARVESTER_API_IPV6_LOOPBACK_UNAVAILABLE",
+        code: error?.code ?? null,
         message: typeof error?.message === "string" ? error.message : "IPv6 loopback binding failed.",
       },
     })
