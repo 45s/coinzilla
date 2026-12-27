@@ -23,7 +23,7 @@ const strategyFactValidators = createHarvesterStrategyFactValidators()
 export function createFileOperationalStateStore(options = {}) {
   let storePromise
   const getStore = () => {
-    storePromise ??= import("../../src/infrastructure/operational-state/create-file-store.js")
+    storePromise ??= import("../../src/operation-state/infrastructure/create-file-store.js")
       .then(({ createFileOperationalStateStore: createStore }) => createStore({
         validateStrategySubmissionOwnership,
         strategyFactValidators,
