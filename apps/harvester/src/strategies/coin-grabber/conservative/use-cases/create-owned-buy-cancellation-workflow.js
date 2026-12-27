@@ -8,6 +8,11 @@ import {
 import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import {
+  CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
+  ConservativeDurableIntentPublicationError,
+  createConservativeDurableIntentPublicationError,
+} from "./durable-intent-publication-error.js"
 
 async function persistCancellationIntent({ callback, order, reason }) {
   if (!callback) {
@@ -349,12 +354,18 @@ function getActiveBuyOrdersToCancel({ state, onlySymbol, strategyId }) {
     CANCELLABLE_BUY_STATUSES.has(order.status))
 }
 
-function createBuyCancellationFailure({ error, errors, pauseReason }) {
+function createBuyCancellationFailure({ error, errors, pauseReason, explanation }) {
+  const reason = explanation ?? error?.explanation ??
+    `REASON: BUY cancellation was blocked because its required pre-broker safety step failed: ${error?.message ?? "failure detail unavailable"}`
   return {
     ...toResult({
       errors: errors ?? [error],
     }),
-    ...(pauseReason === undefined ? {} : { pauseReason }),
+    ...(pauseReason === undefined ? {} : {
+      pauseReason,
+      reasonCode: pauseReason,
+    }),
+    explanation: reason,
   }
 }
 
@@ -363,17 +374,24 @@ async function prepareOwnedBuyCancellation({ context, order, reason, reasonPrefi
   const eligibility = await context.ensureCancellationEligible({
     symbol,
     order,
-    reason: `${reasonPrefix  }_BUY_CANCELLATION_INELIGIBLE`,
+    reason: `${reasonPrefix}_BUY_CANCELLATION_INELIGIBLE`,
     pauseOnFailure,
   })
   if (!eligibility.ok) {
+    const reasonCode = `${reasonPrefix}_BUY_CANCELLATION_INELIGIBLE`
+    const explanation = eligibility.errors?.[0]?.explanation ??
+      `REASON: BUY cancellation for ${symbol} was blocked because cancellation eligibility was not proven.`
     return {
       ...eligibility,
-      pauseReason: `${reasonPrefix}_BUY_CANCELLATION_INELIGIBLE`,
+      pauseReason: reasonCode,
+      reasonCode,
+      explanation,
     }
   }
+  const reasonCode = `${reasonPrefix}_BUY_CANCEL_INTENT_NOT_DURABLE`
   const intent = await context.publishDurableIntent({
     eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode,
     dataResult: mapOrderCancellationRequestedData({
       order,
       reason,
@@ -382,18 +400,43 @@ async function prepareOwnedBuyCancellation({ context, order, reason, reasonPrefi
   if (intent.ok) {
     return undefined
   }
-  const error = intent.errors?.[0] ?? new Error(`BUY cancellation intent was not durably journaled during ${  reasonPrefix}`)
+  const underlyingError = intent.errors?.[0]
+  const explanation = underlyingError?.explanation ??
+    `REASON: The durable cancellation intent for ${symbol} was not acknowledged; broker cancellation was not attempted.`
+  const error = underlyingError instanceof ConservativeDurableIntentPublicationError
+    ? underlyingError
+    : createConservativeDurableIntentPublicationError({
+      code: underlyingError
+        ? CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_FLUSH_FAILED
+        : CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_ACKNOWLEDGEMENT_MISSING,
+      message: explanation,
+      explanation,
+      reasonCode,
+      context: {
+        eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+        symbol,
+        side: order.side,
+        clientOrderId: order.clientOrderId,
+        ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
+        strategyId: StrategyId.COIN_GRABBER,
+        intentReason: reason,
+      },
+      ...(underlyingError === undefined ? {} : { cause: underlyingError }),
+    })
   if (pauseOnFailure) {
     await context.pause({
       symbol,
-      reason: `${reasonPrefix  }_BUY_CANCEL_INTENT_NOT_DURABLE`,
+      reason: reasonCode,
+      reasonCode,
+      explanation,
       error,
     })
   }
   return createBuyCancellationFailure({
     error,
-    errors: intent.errors?.length ? intent.errors : [error],
-    pauseReason: `${reasonPrefix}_BUY_CANCEL_INTENT_NOT_DURABLE`,
+    errors: [error],
+    pauseReason: reasonCode,
+    explanation,
   })
 }
 
