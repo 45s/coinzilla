@@ -119,8 +119,10 @@ function createDurableIntentFailure({
       },
       ...(underlyingError === undefined ? {} : { cause: underlyingError }),
     })
-  return { error,
-explanation }
+  return {
+    error,
+    explanation,
+  }
 }
 
 export async function prepareOwnedBuyCancellation({
@@ -374,7 +376,10 @@ async function markOwnedBuyCancellationFailure({
   const handler = unknown ? context.markCancellationUnknown : context.markCancellationFailure
   if (typeof handler !== "function") {
     return createCancellationFailureStateResult({
-      context, order, reasonPrefix, typedError,
+      context,
+      order,
+      reasonPrefix,
+      typedError,
     })
   }
   return invokeCancellationFailureHandler({
@@ -544,7 +549,13 @@ function createCancellationRegistryFailure({
   return {
     ok: false,
     error: createRegistryReconciliationError({
-      order, reasonPrefix, operation, reasonSuffix, explanation, cause, state: context.state,
+      order,
+      reasonPrefix,
+      operation,
+      reasonSuffix,
+      explanation,
+      cause,
+      state: context.state,
     }),
   }
 }
