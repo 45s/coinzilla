@@ -1,4 +1,4 @@
-import { StrategyId } from "../domain/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../domain/strategy-ids.js"
 import { resolveAggressiveJournalStrategyId } from "../../strategies/coin-grabber/aggressive/index.js"
 
 function findOrderForJournalFill({ item, orders }) {
@@ -34,6 +34,10 @@ function resolveLegacyJournalStrategyMode({ item, sessions }) {
 
 function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
   const matchingOrder = findOrderForJournalFill({ item, orders })
+  const explicitStrategyId = item?.strategyId ?? matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
+  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
+    return normalizeStrategyId({ strategyId: explicitStrategyId })
+  }
   const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
   const context = { item, matchingOrder, strategyMode }
   const candidates = [
@@ -63,21 +67,8 @@ import {
   replayLegacyPositionReducerFill,
   createLegacyPositionReducerOrderOwnership,
   resolveLegacyPositionReducerJournalStrategyId,
+  prepareLegacyPositionReducerJournalReplayItem,
 } from "../../strategies/legacy-position-reducer/index.js"
-
-function createLegacyPositionReducerReplayItem({ item, matchingOrder, strategyId } = {}) {
-  return {
-    ...item,
-    strategyId,
-    purpose: item.purpose ?? matchingOrder?.purpose,
-    positionId: item.positionId ??
-      matchingOrder?.positionId ??
-      matchingOrder?.ownership?.positionId,
-    cycleId: item.cycleId ??
-      matchingOrder?.cycleId ??
-      matchingOrder?.ownership?.cycleId,
-  }
-}
 
 function replayJournalFill({
   item,
@@ -99,7 +90,7 @@ function replayJournalFill({
   })
   if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
     return replayLegacyPositionReducerFill({
-      item: createLegacyPositionReducerReplayItem({
+      item: prepareLegacyPositionReducerJournalReplayItem({
         item,
         matchingOrder,
         strategyId,
