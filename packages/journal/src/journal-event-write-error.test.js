@@ -96,7 +96,8 @@ test("wraps an append failure with a typed error and preserves the store cause t
   const eventBus = {
     subscribeAll: ({ handler: subscriber }) => {
       handler = subscriber
-      return { ok: true, subscription: { unsubscribe() {} } }
+      return { ok: true,
+subscription: { unsubscribe() {} } }
     },
     flush: async () => ({ ok: true }),
   }
@@ -115,7 +116,8 @@ test("wraps an append failure with a typed error and preserves the store cause t
       id: "event-append-1",
       name: "order.cancel_requested",
       source: "harvester",
-      data: { symbol: "ADAUSDT", reason: "PROCESS_SHUTDOWN" },
+      data: { symbol: "ADAUSDT",
+reason: "PROCESS_SHUTDOWN" },
     })
 
     const flushed = await journal.flushWrites()
@@ -137,6 +139,7 @@ test("wraps an append failure with a typed error and preserves the store cause t
     assert.equal(failureLog.error, flushed.errors[0])
   } finally {
     await journal.close()
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 })
