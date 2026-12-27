@@ -239,6 +239,22 @@ function handleRequestFailure({ error, logger, request, response, route } = {}) 
 
 
 
+async function handleYoutubeManagerRoute({
+  request,
+  response,
+  youtubeManagerRequestHandler,
+  youtubeManagerAvailability,
+  getServer,
+} = {}) {
+  return handleOptionalYoutubeManagerRequest({
+    request,
+    response,
+    youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
+    getServer,
+  })
+}
+
 function createRequestHandler({ queries,
    environment,
    logger,
@@ -265,7 +281,7 @@ function createRequestHandler({ queries,
       : undefined
     response.scenarioRunnerOrigin = response.tradingHistoryOrigin
     try {
-      if (await handleOptionalYoutubeManagerRequest({
+      if (await handleYoutubeManagerRoute({
         request,
         response,
         youtubeManagerRequestHandler,
