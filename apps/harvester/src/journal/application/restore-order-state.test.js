@@ -22,6 +22,8 @@ const strategyReplayAdapters = {
   createOrderRestorationState: createConservativeOrderRestorationState,
   createOrderRestorationResult: createConservativeOrderRestorationResult,
   createRestoredState: () => ({}),
+  createReplayEvents: () => [],
+  replayStrategyEvent() {},
   validateStrategyProjection: () => ({ pausedMarkets: new Set() }),
 }
 
