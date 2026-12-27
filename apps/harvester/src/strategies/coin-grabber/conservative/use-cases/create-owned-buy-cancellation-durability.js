@@ -71,8 +71,10 @@ async function persistCancellationIntent({
       cause,
       explanation: `REASON: Operational State threw while persisting the cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
-    reportCancellationBoundaryFailure({ logger,
-error })
+    reportCancellationBoundaryFailure({
+      logger,
+      error,
+    })
     return createPauseBoundaryNotSentResult(error)
   }
   if (intentResult?.ok !== true || intentResult.data?.durable !== true) {
@@ -87,8 +89,10 @@ error })
       cause: intentResult?.errors?.[0],
       explanation: `REASON: Operational State did not acknowledge durable cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
-    reportCancellationBoundaryFailure({ logger,
-error })
+    reportCancellationBoundaryFailure({
+      logger,
+      error,
+    })
     return createPauseBoundaryNotSentResult(error)
   }
   return undefined
@@ -135,7 +139,10 @@ async function persistCancellationOutcome({
 }) {
   if (typeof callback !== "function") {
     return createCancellationOutcomeFailure({
-      logger, order, reason, state,
+      logger,
+      order,
+      reason,
+      state,
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE,
       explanation: `REASON: Operational State cancellation-outcome persistence is unavailable for ${order.market.symbol}; the broker cancellation outcome cannot be considered durable.`,
     })
@@ -150,7 +157,11 @@ async function persistCancellationOutcome({
                             })
   } catch (cause) {
     return createCancellationOutcomeFailure({
-      logger, order, reason, state, cause,
+      logger,
+      order,
+      reason,
+      state,
+      cause,
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_PERSISTENCE_FAILED,
       explanation: `REASON: Operational State threw while persisting the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
     })
@@ -159,7 +170,11 @@ async function persistCancellationOutcome({
     return undefined
   }
   return createCancellationOutcomeFailure({
-    logger, order, reason, state, cause: result?.errors?.[0],
+    logger,
+    order,
+    reason,
+    state,
+    cause: result?.errors?.[0],
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE,
     explanation: `REASON: Operational State did not acknowledge the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
   })
@@ -284,8 +299,10 @@ async function persistCancellationClassification({
         cause: cancelResult?.errors?.[0],
         explanation: `REASON: The broker cancellation response did not confirm the owned order identity and terminal state for ${order.market.symbol}; authoritative reconciliation is required.`,
       })
-      reportCancellationBoundaryFailure({ logger,
-error })
+      reportCancellationBoundaryFailure({
+      logger,
+      error,
+    })
       return {
         ok: false,
         cancellationOutcome: "OUTCOME_UNKNOWN",
@@ -344,8 +361,10 @@ function createSafetyPauseBoundaryFailure({
     cause,
     explanation,
   })
-  reportCancellationBoundaryFailure({ logger,
-error })
+  reportCancellationBoundaryFailure({
+      logger,
+      error,
+    })
   return createPauseBoundaryNotSentResult(error)
 }
 
