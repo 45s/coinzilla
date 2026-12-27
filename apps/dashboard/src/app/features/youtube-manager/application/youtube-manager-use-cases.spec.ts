@@ -33,6 +33,7 @@ const succeeded: CommentSubmission = {
   status: "succeeded",
   youtubeCommentId: "comment-1",
   errorCode: null,
+  errorMessage: null,
   createdAt: "2026-12-18T00:00:00.000Z",
   completedAt: "2026-12-18T00:00:01.000Z",
 }
