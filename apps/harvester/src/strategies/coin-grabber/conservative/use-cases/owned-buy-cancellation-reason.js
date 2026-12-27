@@ -16,19 +16,3 @@ export function getBuyCancellationReasonPrefix({ reason }) {
   }
   return "ACCOUNT_INTEGRITY_HALT"
 }
-
-const RECONCILIATION_REQUIRED_BUY_STATUSES = new Set([
-  "UNKNOWN",
-  "SUBMISSION_UNKNOWN",
-  "PENDING",
-  "PENDING_SUBMISSION",
-  "CANCEL_PENDING",
-  "CANCEL_UNKNOWN",
-])
-
-const CANCELLABLE_BUY_STATUSES = new Set([
-  "OPEN",
-  "NEW",
-  "PARTIALLY_FILLED",
-  "PARTIAL",
-])
