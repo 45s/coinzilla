@@ -82,7 +82,15 @@ A duplicate idempotency key returns the existing record without repeating the mu
 
 ## Persistence
 
-Harvester owns the YouTube schema and migrations. The YouTube feature creates its dedicated SQLite database when it starts, applies migrations automatically, stores OAuth credentials and application records through its repositories, and closes the connection during API shutdown. No manual database scripts or backup configuration are required. The database is independent of trading-history persistence and MongoDB Ledger storage.
+Harvester owns the YouTube schema and migrations. The YouTube feature creates its dedicated SQLite database when it starts, applies migrations automatically, stores OAuth credentials and application records through its repositories, and closes the connection during API shutdown. No manual database scripts or backup configuration are required. The database is independent of trading-history persistence and MongoDB Ledger storage. Its versioned migrations also add a bounded `error_message` field to comment submissions. Failed and unknown attempts retain a safe, human-readable explanation alongside the stable `error_code`; interrupted pending attempts are marked unknown with an explicit no-automatic-retry explanation. Existing version-1 databases are upgraded in place by the YouTube-owned version-2 migration.
+
+## Failure diagnostics and submission explanations
+
+YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, pairing secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
+
+A comment submission is a durable result rather than a transient HTTP error once the attempt has been recorded. Its history row includes `errorCode` and `errorMessage`. The Dashboard shows the explanation next to the attempt. Unknown outcomes explicitly warn that YouTube may have accepted the comment and that the draft must not be retried automatically.
+
+OAuth callback success and failure both return to the exact allowlisted Dashboard origin that initiated the state-bound authorization transaction. An unexpected HTTP request failure also retains configured local CORS headers so the browser can read its safe diagnostic instead of converting it into a network error.
 
 ## HTTP route groups
 
