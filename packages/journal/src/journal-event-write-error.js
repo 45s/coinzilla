@@ -35,8 +35,6 @@ export class JournalEventWriteError extends SystemCustomError {
         eventId,
         eventName,
         phase: normalizedPhase,
-        reasonCode: code,
-        explanation,
       },
     })
     this.reasonCode = code
