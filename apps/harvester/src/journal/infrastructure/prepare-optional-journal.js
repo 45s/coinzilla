@@ -2,11 +2,11 @@ import { fileURLToPath } from "node:url"
 import path from "node:path"
 import { Journal } from "@coinzilla/journal"
 import { defaultLogger, toResult } from "@coinzilla/utils"
-import { createHarvesterLogSessionPaths } from "../logging/create-harvester-log-session-paths.js"
+import { createHarvesterLogSessionPaths } from "../../infrastructure/logging/create-harvester-log-session-paths.js"
 
 const APPLICATION_DIRECTORY = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../",
+  "../../..",
 )
 
 function describeJournalError(error) {
