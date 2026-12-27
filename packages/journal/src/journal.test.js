@@ -850,6 +850,8 @@ async function assertFirstAppendFailure({
   )
   assert.equal(first.errors[0].code, "JOURNAL_EVENT_APPEND_FAILED")
   assert.deepEqual(first.errors[0].context, {
+    component: "Journal",
+    operation: "append-event",
     eventId: "append-failed",
     eventName: "journal.append_failure",
     phase: "APPEND",
