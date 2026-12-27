@@ -208,7 +208,8 @@ export function isYoutubeManagerRequest(request) {
 }
 
 export function handleRequestFailure({ request, response, error, logger } = {}) {
-  const diagnostic = toYoutubeManagerSafeDiagnostic(error, {
+  const diagnostic = toYoutubeManagerSafeDiagnostic({
+    error,
     fallbackCode: "YOUTUBE_MANAGER_REQUEST_FAILED",
     fallbackMessage: "The YouTube Manager request could not be completed.",
   })
@@ -219,7 +220,7 @@ export function handleRequestFailure({ request, response, error, logger } = {}) 
       operation: "http-request",
       errorCode: diagnostic.code,
       reason: diagnostic.reason,
-      error: toYoutubeManagerSafeErrorSummary(error),
+      error: toYoutubeManagerSafeErrorSummary({ error }),
     })
   } catch {
     // Diagnostic logging must never mask the original request failure.
