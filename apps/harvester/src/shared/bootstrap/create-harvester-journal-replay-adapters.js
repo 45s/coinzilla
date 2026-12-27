@@ -161,7 +161,7 @@ export function createHarvesterJournalReplayAdapters() {
       ...createLegacyPositionReducerRestoredState({ replayState }),
       ...createConservativeRestoredState({ replayState }),
       ...createConservativeOrderRestorationResult({ state: orderState }),
-      recoveryCycleEvaluations: projectionData?.recoveryCycleEvaluations ?? [],
+      recoveryCycleEvaluations: Object.freeze([...(projectionData?.recoveryCycleEvaluations ?? [])]),
     }),
     restoreOrderCancellation: restoreConservativeOrderCancellationState,
     validateStrategyProjection: ({ data, marketMetadata, requireMarket }) => {
