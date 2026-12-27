@@ -65,6 +65,33 @@ nodeTest("rejects pending asynchronous recovery intent publication without flush
   assert.equal(flushCalls, 0, "Pending publication must never be reported as durably flushed.")
 })
 
+nodeTest("consumes rejected asynchronous publication observers after failing closed", async () => {
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => Promise.reject(new Error("asynchronous observer rejected")),
+      flushWrites: async () => ({
+        ok: true,
+        durable: true,
+      }),
+    },
+  })
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
+  })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(result.ok, false)
+  assert.equal(
+    result.errors[0].code,
+    "HARVESTER_CONSERVATIVE_DURABLE_INTENT_ASYNC_PUBLICATION_NOT_ALLOWED",
+  )
+})
+
 nodeTest("does not await optional asynchronous initial BUY intent publication", async () => {
   let flushCalls = 0
   const publishDurableIntent = createDurableIntentPublisher({
