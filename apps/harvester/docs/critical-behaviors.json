@@ -1969,6 +1969,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
           "name": "wraps generic broker cancellation failures with typed order context and a stable reason",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "classifies a confirmed NOT_SENT broker cancellation with its own code and reason",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
