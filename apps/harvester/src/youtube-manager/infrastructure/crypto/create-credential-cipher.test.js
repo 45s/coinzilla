@@ -32,7 +32,9 @@ test("encrypts credentials with authenticated encryption and decrypts with the m
       envelope,
       associatedData: "owner-2:account-1",
     }),
-    /authenticate|Unsupported state|bad decrypt/i,
+    (error) => error instanceof YouTubeManagerCredentialDecryptionError
+      && error.code === "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED"
+      && /authenticate|Unsupported state|bad decrypt/i.test(error.cause?.message ?? ""),
     "A credential encrypted for one owner/account context must not decrypt in another context.",
   )
 })
