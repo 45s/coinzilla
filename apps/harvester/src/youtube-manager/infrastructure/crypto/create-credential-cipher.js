@@ -6,7 +6,12 @@ const NONCE_LENGTH = 12
 const AUTH_TAG_LENGTH = 16
 
 export class YouTubeManagerCredentialDecryptionError extends SystemCustomError {
-  constructor({ code, message, keyVersion, cause }) {
+  constructor({
+                code,
+                message,
+                keyVersion,
+                cause,
+              }) {
     super(message, {
       code,
       context: {
@@ -19,7 +24,10 @@ export class YouTubeManagerCredentialDecryptionError extends SystemCustomError {
   }
 }
 
-function normalizeKey({ value, version }) {
+function normalizeKey({
+                        value,
+                        version,
+                      }) {
   let key = null
   if (Buffer.isBuffer(value)) {
     key = Buffer.from(value)
@@ -46,7 +54,10 @@ function normalizeAssociatedData(value) {
  *
  * @param {{ keys: Record<string, string | Buffer>, activeKeyVersion: string }} options
  */
-function resolveEncryptionKeys({ keys, activeKeyVersion }) {
+function resolveEncryptionKeys({
+                                 keys,
+                                 activeKeyVersion,
+                               }) {
   if (!keys || typeof keys !== "object" || Array.isArray(keys)) {
     throw new TypeError("Credential encryption keys must be an object keyed by version.")
   }
@@ -55,7 +66,10 @@ function resolveEncryptionKeys({ keys, activeKeyVersion }) {
   }
   const normalizedKeys = new Map(Object.entries(keys).map(([version, key]) => [
     version,
-    normalizeKey({ value: key, version }),
+    normalizeKey({
+                   value: key,
+                   version,
+                 }),
   ]))
   if (!normalizedKeys.has(activeKeyVersion)) {
     throw new TypeError("The active credential encryption key version is not configured.")
@@ -63,13 +77,22 @@ function resolveEncryptionKeys({ keys, activeKeyVersion }) {
   return normalizedKeys
 }
 
-export function createCredentialCipher({ keys, activeKeyVersion }) {
-  const normalizedKeys = resolveEncryptionKeys({ keys, activeKeyVersion })
+export function createCredentialCipher({
+                                         keys,
+                                         activeKeyVersion,
+                                       }) {
+  const normalizedKeys = resolveEncryptionKeys({
+                                                 keys,
+                                                 activeKeyVersion,
+                                               })
 
   return Object.freeze({
     activeKeyVersion,
 
-    encrypt({ plaintext, associatedData }) {
+    encrypt({
+              plaintext,
+              associatedData,
+            }) {
       if (typeof plaintext !== "string" || plaintext.length === 0) {
         throw new TypeError("Credential plaintext must be a non-empty string.")
       }
@@ -86,7 +109,10 @@ export function createCredentialCipher({ keys, activeKeyVersion }) {
       })
     },
 
-    decrypt({ envelope, associatedData }) {
+    decrypt({
+              envelope,
+              associatedData,
+            }) {
       if (!envelope || typeof envelope !== "object") {
         throw new TypeError("A credential encryption envelope is required.")
       }
