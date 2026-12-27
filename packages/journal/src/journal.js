@@ -405,7 +405,7 @@ recordId: event.id })
 
     if (errors.length === 0 && this.filePath && !this.closed) {
       try {
-        await this.syncSession({ operation: "flush" })
+        await this.syncSession({ operation: "flush-writes" })
       } catch (error) {
         errors.push(error)
       }
@@ -476,7 +476,7 @@ recordId: event.id })
     if (errors.length === 0 && this.filePath && !this.closed) {
       try {
         // record() acknowledges a completed write; flush() acknowledges an fsync.
-        await this.syncSession({ operation: "flush-writes" })
+        await this.syncSession({ operation: "flush" })
       } catch (error) {
         errors.push(error)
       }
