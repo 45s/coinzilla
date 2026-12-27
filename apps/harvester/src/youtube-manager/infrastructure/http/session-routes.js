@@ -336,7 +336,10 @@ location: `${dashboardOrigin}/?youtubeManager=connected` })
       error,
       operation: "oauth-callback",
     })
+    const dashboardOrigin = allowedOrigins.includes(error?.dashboardOrigin)
+      ? error.dashboardOrigin
+      : allowedOrigins[0]
     sendRedirect({ response,
-location: `${allowedOrigins[0]}/?youtubeManager=authorization_failed` })
+location: `${dashboardOrigin}/?youtubeManager=authorization_failed` })
   }
 }
