@@ -82,6 +82,36 @@ test("returns an explicit unavailable response when optional YouTube initializat
   }
 })
 
+test("returns the feature-owned initialization code and safe reason when YouTube is unavailable", async () => {
+  const api = await startTradingHistoryApiServer({
+    queries: createQueries(),
+    environment: "testnet",
+    port: 0,
+    youtubeManagerAvailability: {
+      state: "unavailable",
+      error: {
+        code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
+        message: "YouTube Manager could not open its dedicated SQLite database.",
+        reason: "SQLITE_CANTOPEN: unable to open database file",
+      },
+    },
+  })
+  try {
+    const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/health/ready`)
+    assert.equal(response.status, 503,
+      "An unavailable optional feature must remain unavailable without failing the shared Harvester listener.")
+    assert.deepEqual(await response.json(), {
+      error: {
+        code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
+        message: "YouTube Manager could not open its dedicated SQLite database.",
+        reason: "SQLITE_CANTOPEN: unable to open database file",
+      },
+    }, "The local API must return the YouTube-owned stable code and actionable safe reason.")
+  } finally {
+    await api.close()
+  }
+})
+
 test("starts YouTube Manager through Harvester composition without trading-history persistence", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-youtube-api-"))
   const eventBus = new EventBus()
