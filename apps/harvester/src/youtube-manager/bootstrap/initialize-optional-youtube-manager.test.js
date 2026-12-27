@@ -76,7 +76,7 @@ test("does not expose credential material or filesystem paths in availability di
     logger: { warn() {} },
   })
 
-  assert.equal(result.availability.error.code, "YOUTUBE_MANAGER_INITIALIZATION_FAILED")
+  assert.equal(result.availability.error.code, "YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED")
   assert.doesNotMatch(JSON.stringify(result.availability), /C:\\\\Users|private|token=secret|youtube\.db/i,
     "User-facing diagnostics must not disclose absolute paths or credential material.")
 })
