@@ -192,6 +192,6 @@ test("Conservative owns its legacy Journal purpose and mode resolution", () => {
   )
   assert.equal(
     resolveConservativeJournalStrategyId({ item: {}, strategyMode: "conservative" }),
-    "coin-grabber",
+    StrategyId.COIN_GRABBER,
   )
 })
