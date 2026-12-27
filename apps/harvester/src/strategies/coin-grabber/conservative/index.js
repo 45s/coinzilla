@@ -45,3 +45,5 @@ export { restoreConservativeOrderCancellationState } from "./use-cases/restore-j
 export { resolveConservativeJournalStrategyId } from "./use-cases/restore-journal-state.js"
 
 export { createConservativeOrderRestorationState, createConservativeOrderRestorationResult } from "./use-cases/restore-journal-state.js"
+
+export { createConservativeRestoredState } from "./use-cases/restore-journal-state.js"
