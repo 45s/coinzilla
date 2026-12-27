@@ -615,3 +615,42 @@ durable: true }),
   assert.equal(result.errors[0].cause, cause, "The original Journal failure must remain the native cause.")
 })
 
+
+
+nodeTest("wraps a throwing publisher capability accessor with a typed publication error", async () => {
+  const cause = new Error("publisher capability getter failed")
+  let flushCalls = 0
+  const eventPublisher = {
+    get publish() {
+      throw cause
+    },
+    flushWrites: async () => {
+      flushCalls += 1
+      return { ok: true, durable: true }
+    },
+  }
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher,
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    dataResult: {
+      ok: true,
+      data: {
+        symbol: "ADAUSDT",
+        side: "BUY",
+        clientOrderId: "shutdown-buy-getter",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "A throwing publisher capability accessor must fail closed.")
+  assert.equal(result.errors[0].name, "ConservativeDurableIntentPublicationError")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_EVENT_PUBLICATION_FAILED")
+  assert.equal(result.errors[0].cause, cause, "The capability accessor failure must remain the native cause.")
+  assert.equal(result.errors[0].context.clientOrderId, "shutdown-buy-getter")
+  assert.equal(result.errors[0].reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE")
+  assert.equal(flushCalls, 0, "A failed publication capability must never proceed to Journal flush.")
+})
