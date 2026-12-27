@@ -4,7 +4,7 @@ import {
   createHarvesterTradingEngine,
   createHarvesterTradingEngineDependencies,
   validateLegacyPositionReducerCancellationScope,
-} from "../shared/bootstrap/create-harvester-trading-engine.js"
+} from "./create-harvester-trading-engine.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 
 test("builds strategy loggers before validating a shared logger-backed engine composition", () => {
