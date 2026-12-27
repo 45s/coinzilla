@@ -95,7 +95,7 @@ export function replayConservativeRecoveryCycle({ item, sequence, market, state 
     spent: position.spent,
   })
   state.portfolio = nextPortfolio
-  state.recoveryLedgers.set(market.id, resetLedger)
+  strategyState.recoveryLedgers.set(market.id, resetLedger)
   strategyState.completedOrderClientIds.add(item.completedOrderClientId)
   strategyState.completedCycleSequenceBySymbol.set(item.symbol, sequence)
 }
