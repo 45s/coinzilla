@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Canonical scenario executors are kept together for deterministic HSR composition. */
 import { isDeepStrictEqual } from "node:util"
 import {
   Asset,
