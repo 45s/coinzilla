@@ -1,0 +1,45 @@
+import { sendError } from "./http-response.js"
+import { isYoutubeManagerRequest } from "./http-security.js"
+
+const DEFAULT_UNAVAILABLE_DIAGNOSTIC = Object.freeze({
+  code: "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE",
+  message: "The optional YouTube integration is unavailable.",
+  reason: "The YouTube Manager feature did not complete initialization. Check the Harvester log entry for component=youtube-manager.",
+})
+
+/**
+ * Route YouTube requests through the existing Harvester listener without
+ * making Trading History own YouTube availability or error semantics.
+ *
+ * @param {{ request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse, requestHandler?: Function, availability?: object, getServer: Function }} input
+ * @returns {Promise<boolean>}
+ */
+export async function handleYoutubeManagerApiRequest({
+  request,
+  response,
+  requestHandler,
+  availability,
+  getServer,
+} = {}) {
+  if (!isYoutubeManagerRequest(request)) {
+    return false
+  }
+  if (typeof requestHandler === "function") {
+    await requestHandler({
+      request,
+      response,
+      server: getServer(),
+    })
+    return true
+  }
+  const diagnostic = availability?.error ?? DEFAULT_UNAVAILABLE_DIAGNOSTIC
+  sendError({
+    request,
+    response,
+    statusCode: 503,
+    code: diagnostic.code,
+    message: diagnostic.message,
+    reason: diagnostic.reason,
+  })
+  return true
+}
