@@ -219,7 +219,7 @@ test("Conservative recovery and pause invariants remain inside the owning bounde
   )
 
   const strategyFactValidators = await readFile(
-    path.join(sourceRoot, "shared/bootstrap/create-harvester-strategy-fact-validators.js"),
+    path.join(sourceRoot, "bootstrap/create-harvester-strategy-fact-validators.js"),
     "utf8",
   )
   assert.match(
