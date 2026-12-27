@@ -7,7 +7,7 @@ const strategyProjectionAdapters = createHarvesterJournalReplayAdapters()
 const projectHarvesterJournalRecovery = (options = {}) =>
   projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters, ...options })
 
-function record({ name, data, id = name })
+function record({ name, data, id = name }) {
   return {
     id,
     payload: {
