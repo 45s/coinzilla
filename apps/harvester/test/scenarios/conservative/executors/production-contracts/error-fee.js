@@ -1,5 +1,5 @@
 import { BASE, QUOTE, FEE, MARKET, Money, classifySubmissionFailure, makeReconcileTerminalOrderFills, calculateRecoveryFillAccounting, createFill, createCommission, assertion, result, checkSignal } from "./shared.js"
-import { createCanonicalOrder } from "./buy-event-safety-persistence.js"
+import { createCanonicalOrder } from "./shared.js"
 
 export async function reconcileUnavailableTerminalHistory() {
   let pauseReason
