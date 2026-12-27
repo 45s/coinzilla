@@ -4,13 +4,14 @@ import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
 
 function getConservativeJournalReplayState({ state }) {
+  state.strategyReplayState ??= new Map()
   let strategyState = state.strategyReplayState.get(StrategyId.COIN_GRABBER)
   if (!strategyState) {
     strategyState = {
-      recoveryLedgers: new Map(),
-      trailingBuySequenceBySymbol: new Map(),
-      completedCycleSequenceBySymbol: new Map(),
-      completedOrderClientIds: new Set(),
+      recoveryLedgers: state.recoveryLedgers ?? new Map(),
+      trailingBuySequenceBySymbol: state.trailingBuySequenceBySymbol ?? new Map(),
+      completedCycleSequenceBySymbol: state.completedCycleSequenceBySymbol ?? new Map(),
+      completedOrderClientIds: state.completedOrderClientIds ?? new Set(),
     }
     state.strategyReplayState.set(StrategyId.COIN_GRABBER, strategyState)
   }
