@@ -1,1 +1,1 @@
-export { projectHarvesterJournalRecovery } from "../../infrastructure/application/project-harvester-journal-recovery.js"
+export { projectHarvesterJournalRecovery } from "../application/project-harvester-journal-recovery.js"
