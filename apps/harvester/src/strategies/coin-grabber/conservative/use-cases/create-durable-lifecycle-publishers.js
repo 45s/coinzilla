@@ -9,7 +9,10 @@ import {
 } from "./durable-intent-publication-error.js"
 
 function createDurableIntentContext({ eventName, data } = {}) {
-  const context = { eventName }
+  const context = {}
+  if (typeof eventName === "string") {
+    context.eventName = eventName
+  }
   if (typeof data?.symbol === "string") {
     context.symbol = data.symbol
   }
