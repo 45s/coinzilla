@@ -101,7 +101,8 @@ function findSharedStrategyImportViolations({ module }) {
   const violations = []
   for (const { specifier } of extractModuleImports(module)) {
     if (/\/strategies\//.test(specifier)) {
-      violations.push({ file: module.file, specifier })
+      violations.push({ file: module.file,
+specifier })
     }
   }
   return violations
