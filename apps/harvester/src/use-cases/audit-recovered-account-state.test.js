@@ -577,6 +577,7 @@ function createEthAccountSnapshot({ ethAsset }) {
   })
 }
 const recoveryProjection = (options = {}) => projectHarvesterJournalRecovery({
+  strategyProjectionAdapters: strategyReplayAdapters,
   validateStrategySubmissionOwnership,
   isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
   records: createRecoveryProjectionRecords({
