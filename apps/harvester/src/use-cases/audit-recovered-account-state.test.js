@@ -22,6 +22,16 @@ code: "USDT" }),
 const feeAsset = new Asset({ id: "binance:BNB",
 code: "BNB" })
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const strategyProjectionAdapters = Object.freeze({
+  onFillApplied: strategyReplayAdapters.onFillApplied,
+  handleRecoveryCompletedEvent: strategyReplayAdapters.handleRecoveryCompletedEvent,
+  handleRecoveryNotCompletedEvent: strategyReplayAdapters.handleRecoveryNotCompletedEvent,
+  assertRecoveryProjectionComplete: strategyReplayAdapters.assertRecoveryProjectionComplete,
+  createRecoveryProjection: strategyReplayAdapters.createRecoveryProjection,
+})
+for (const [name, adapter] of Object.entries(strategyProjectionAdapters)) {
+  assert.equal(typeof adapter, "function", `Strategy projection adapter ${name} must be provided by the strategy composition.`)
+}
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 const record = (...[name, data, lineNumber]) => {
@@ -577,7 +587,7 @@ function createEthAccountSnapshot({ ethAsset }) {
   })
 }
 const recoveryProjection = (options = {}) => projectHarvesterJournalRecovery({
-  strategyProjectionAdapters: strategyReplayAdapters,
+  strategyProjectionAdapters,
   validateStrategySubmissionOwnership,
   isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
   records: createRecoveryProjectionRecords({
