@@ -369,6 +369,17 @@ function createBuyCancellationFailure({ error, errors, pauseReason, explanation 
   }
 }
 
+function createDurableIntentFailure({ intent, order, reason, reasonCode }) {
+  const { market: { symbol } } = order
+  const { error, explanation } = createDurableIntentFailure({
+    intent,
+    order,
+    reason,
+    reasonCode,
+  })
+  return { error, explanation }
+}
+
 async function prepareOwnedBuyCancellation({ context, order, reason, reasonPrefix, pauseOnFailure }) {
   const { market: { symbol } } = order
   const eligibility = await context.ensureCancellationEligible({
