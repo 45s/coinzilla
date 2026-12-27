@@ -863,11 +863,13 @@ async function assertFirstAppendFailure({
     appendState.partialContent,
     "The deterministic append failure must leave the exact prefix already written to the session file.",
   )
+  return first.errors[0]
 }
 
 async function assertLaterAppendAndFlushAreRejected({
     context,
     appendState,
+    firstError,
   }) {
   const second = await context.journal.record({
     event: {
@@ -885,11 +887,12 @@ async function assertLaterAppendAndFlushAreRejected({
     "A poisoned writer must reject later records with a typed append error.",
   )
   assert.equal(second.errors[0].code, "JOURNAL_EVENT_APPEND_FAILED")
-  assert.equal(second.errors[0].context.eventId, "append-after-failure")
-  assert.ok(
-    second.errors[0].cause instanceof JournalEventAppendError,
-    "The rejected append must retain the original typed append failure as its cause.",
+  assert.equal(
+    second.errors[0],
+    firstError,
+    "A poisoned writer must keep returning the original root-cause error rather than misattributing it to a later event.",
   )
+  assert.equal(second.errors[0].context.eventId, "append-failed")
   assert.equal(
     appendState.appendCalls,
     1,
@@ -956,13 +959,14 @@ async function assertAppendFailurePoisonsWriter({
       context,
       appendState,
     }) {
-  await assertFirstAppendFailure({
+  const firstError = await assertFirstAppendFailure({
     context,
     appendState,
   })
   await assertLaterAppendAndFlushAreRejected({
     context,
     appendState,
+    firstError,
   })
   await assertFailedWriterResourcesAreReleased({
     context,
