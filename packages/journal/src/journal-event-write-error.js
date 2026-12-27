@@ -5,23 +5,29 @@ export const JOURNAL_EVENT_WRITE_ERROR_CODES = Object.freeze({
   APPEND_FAILED: "JOURNAL_EVENT_APPEND_FAILED",
 })
 
+function createWriteErrorMessage({ operation, eventName, eventId, cause }) {
+  const causeMessage = cause instanceof Error ? cause.message : "unknown underlying failure"
+  return `Journal could not ${operation} event ${eventName ?? "<unknown>"} (${eventId ?? "<unknown>"}): ${causeMessage}`
+}
+
 /**
- * Identifies a Journal event serialization or append failure without losing
- * the underlying technical error.
+ * Shared Journal write-failure contract. Concrete subclasses identify the
+ * operation; context identifies the exact event and the original cause is kept.
  */
 export class JournalEventWriteError extends SystemCustomError {
-  constructor({ event, phase, cause } = {}) {
-    const normalizedPhase = phase === "SERIALIZE" ? "SERIALIZE" : "APPEND"
+  constructor({ event, phase, cause, code } = {}) {
     const eventId = typeof event?.id === "string" ? event.id : null
     const eventName = typeof event?.name === "string" ? event.name : null
-    const code = normalizedPhase === "SERIALIZE"
-      ? JOURNAL_EVENT_WRITE_ERROR_CODES.SERIALIZATION_FAILED
-      : JOURNAL_EVENT_WRITE_ERROR_CODES.APPEND_FAILED
+    const normalizedPhase = phase === "SERIALIZE" ? "SERIALIZE" : "APPEND"
     const operation = normalizedPhase === "SERIALIZE" ? "serialize" : "append"
-    const causeMessage = cause instanceof Error ? cause.message : "unknown underlying failure"
 
     super(
-      `Journal could not ${operation} event ${eventName ?? "<unknown>"} (${eventId ?? "<unknown>"}): ${causeMessage}`,
+      createWriteErrorMessage({
+        operation,
+        eventName,
+        eventId,
+        cause,
+      }),
       {
         cause,
         code,
@@ -32,5 +38,27 @@ export class JournalEventWriteError extends SystemCustomError {
         },
       },
     )
+  }
+}
+
+export class JournalEventSerializationError extends JournalEventWriteError {
+  constructor({ event, cause } = {}) {
+    super({
+      event,
+      phase: "SERIALIZE",
+      cause,
+      code: JOURNAL_EVENT_WRITE_ERROR_CODES.SERIALIZATION_FAILED,
+    })
+  }
+}
+
+export class JournalEventAppendError extends JournalEventWriteError {
+  constructor({ event, cause } = {}) {
+    super({
+      event,
+      phase: "APPEND",
+      cause,
+      code: JOURNAL_EVENT_WRITE_ERROR_CODES.APPEND_FAILED,
+    })
   }
 }
