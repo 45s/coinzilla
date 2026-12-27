@@ -39,15 +39,24 @@ function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
     return normalizeStrategyId({ strategyId: explicitStrategyId })
   }
   const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
-  const context = { item, matchingOrder, strategyMode }
-  const candidates = [
+  const context = { item, matchingOrder }
+  const purposeCandidates = [
     resolveAggressiveJournalStrategyId(context),
     resolveConservativeJournalStrategyId(context),
     resolveLegacyPositionReducerJournalStrategyId(context),
   ].filter(Boolean)
-  if (candidates.length === 1) return candidates[0]
-  if (candidates.length > 1) {
-    throw new Error("Legacy Journal replay evidence resolves to multiple strategy owners")
+  if (purposeCandidates.length === 1) return purposeCandidates[0]
+  if (purposeCandidates.length > 1) {
+    throw new Error("Legacy Journal purpose evidence resolves to multiple strategy owners")
+  }
+  const modeCandidates = [
+    resolveAggressiveJournalStrategyId({ ...context, strategyMode }),
+    resolveConservativeJournalStrategyId({ ...context, strategyMode }),
+    resolveLegacyPositionReducerJournalStrategyId({ ...context, strategyMode }),
+  ].filter(Boolean)
+  if (modeCandidates.length === 1) return modeCandidates[0]
+  if (modeCandidates.length > 1) {
+    throw new Error("Legacy Journal mode evidence resolves to multiple strategy owners")
   }
   if (strategyMode) {
     throw new Error(`Legacy Journal replay cannot infer a strategy identity from mode ${strategyMode}`)
