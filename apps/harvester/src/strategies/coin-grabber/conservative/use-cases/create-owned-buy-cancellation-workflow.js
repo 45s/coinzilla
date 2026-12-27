@@ -95,7 +95,8 @@ async function persistCancellationIntent({ callback, order, reason, logger, stat
       cause,
       explanation: `REASON: Operational State threw while persisting the cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return createPauseBoundaryNotSentResult(error)
   }
   if (intentResult?.ok !== true || intentResult.data?.durable !== true) {
@@ -110,7 +111,8 @@ async function persistCancellationIntent({ callback, order, reason, logger, stat
       cause: intentResult?.errors?.[0],
       explanation: `REASON: Operational State did not acknowledge durable cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return createPauseBoundaryNotSentResult(error)
   }
   return undefined
@@ -147,7 +149,8 @@ async function persistCancellationOutcome({
       cause,
       explanation: `REASON: Operational State threw while persisting the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return {
       ok: false,
       cancellationOutcome: "OUTCOME_UNKNOWN",
@@ -167,7 +170,8 @@ async function persistCancellationOutcome({
     cause: result?.errors?.[0],
     explanation: `REASON: Operational State did not acknowledge the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
   })
-  reportCancellationBoundaryFailure({ logger, error })
+  reportCancellationBoundaryFailure({ logger,
+error })
   return {
     ok: false,
     cancellationOutcome: "OUTCOME_UNKNOWN",
