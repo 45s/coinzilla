@@ -44,3 +44,10 @@ export function logYoutubeManagerRouteFailure({
     // Logging must not change the already-failed route outcome.
   }
 }
+
+export function resolveYoutubeManagerSafeFailureReason(error) {
+  if (typeof error?.code === "string" && /^[A-Z0-9_]{1,80}$/.test(error.code)) {
+    return error.code
+  }
+  return "See the Harvester log entry for component=youtube-manager to inspect the underlying cause."
+}
