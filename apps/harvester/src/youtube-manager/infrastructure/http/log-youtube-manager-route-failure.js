@@ -24,7 +24,8 @@ export function logYoutubeManagerRouteFailure({
   operation,
   logger = defaultLogger,
 } = {}) {
-  const diagnostic = toYoutubeManagerSafeDiagnostic(error, {
+  const diagnostic = toYoutubeManagerSafeDiagnostic({
+    error,
     fallbackCode: "YOUTUBE_MANAGER_REQUEST_FAILED",
     fallbackMessage: "The YouTube Manager request could not be completed.",
   })
@@ -41,7 +42,7 @@ export function logYoutubeManagerRouteFailure({
         : "YOUTUBE_MANAGER_REQUEST_FAILED",
       causeCode: error?.code,
       reason: diagnostic.reason,
-      error: toYoutubeManagerSafeErrorSummary(error),
+      error: toYoutubeManagerSafeErrorSummary({ error }),
     })
   } catch {
     // Logging must not change the already-failed route outcome.
