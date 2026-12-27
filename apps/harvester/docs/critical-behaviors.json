@@ -150,7 +150,9 @@
         "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
         "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
         "src/operation-state/infrastructure/helpers/validate-operational-state-execution-facts.js",
-        "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js"
+        "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-intent-handlers.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -623,6 +625,21 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
           "name": "keeps a failed durable intent result when structured logging throws",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-intent-handlers.test.js",
+          "name": "composes the public pending, acknowledged, deferred and validation callbacks",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.test.js",
+          "name": "composes the submission failure callback contract",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.test.js",
+          "name": "confirms the Journal write-only flush before reporting submission evidence durable",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -1736,7 +1753,11 @@
         "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.js",
         "src/shared/application/recovery-sell-cancellation-command.js",
         "src/shared/application/recovery-sell-cancellation-application.js",
-        "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js"
+        "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durability.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.js",
+        "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-reason.js",
+        "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.js"
       ],
       "tests": [
         {
@@ -1917,6 +1938,26 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
           "name": "keeps a failed durable intent result when structured logging throws",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-reason.test.js",
+          "name": "maps each cancellation trigger to its stable reason prefix",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.test.js",
+          "name": "builds cancellation boundary errors with safe order context and workflow reason",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durability.test.js",
+          "name": "blocks broker cancellation and logs a typed failure when Operational State intent is not durable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "retains per-market cancellation reason and REASON explanation in failure results",
           "kind": "failure"
         }
       ],
@@ -12925,6 +12966,60 @@
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-intent-handlers.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durability.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-reason.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
