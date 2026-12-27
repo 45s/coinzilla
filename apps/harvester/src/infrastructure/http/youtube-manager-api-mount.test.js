@@ -144,6 +144,7 @@ test("returns the feature-owned initialization code and safe reason when YouTube
     assert.equal(response.status, 503,
       "An unavailable optional feature must remain unavailable without failing the shared Harvester listener.")
     assert.deepEqual(await response.json(), {
+      ok: false,
       error: {
         code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
         message: "YouTube Manager could not open its dedicated SQLite database.",
