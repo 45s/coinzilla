@@ -47,17 +47,23 @@ function getErrorMessage(error: unknown, fallback: string): string {
     const payload = (error as {
       readonly error?: {
         readonly error?: {
+          readonly code?: unknown;
           readonly message?: unknown;
           readonly reason?: unknown;
         };
       };
     }).error;
+    const code = payload?.error?.code;
     const message = payload?.error?.message;
     const reason = payload?.error?.reason;
     if (typeof message === 'string' && message.trim() !== '') {
+      const safeCode = typeof code === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(code)
+        ? `CODE: ${code} — `
+        : '';
+      const diagnosticMessage = `${safeCode}${message}`;
       return typeof reason === 'string' && reason.trim() !== ''
-        ? `${message} REASON: ${reason}`
-        : message;
+        ? `${diagnosticMessage} REASON: ${reason}`
+        : diagnosticMessage;
     }
     const status = getErrorStatus(error);
     if (status === 0) return "Harvester's local API is unavailable. Check that Harvester is running.";
