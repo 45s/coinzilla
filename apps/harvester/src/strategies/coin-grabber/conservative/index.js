@@ -43,3 +43,5 @@ export { completeConservativeFilledRecoverySell, markConservativeRecoverySellPen
 export { restoreConservativeOrderCancellationState } from "./use-cases/restore-journal-state.js"
 
 export { resolveConservativeJournalStrategyId } from "./use-cases/restore-journal-state.js"
+
+export { createConservativeOrderRestorationState, createConservativeOrderRestorationResult } from "./use-cases/restore-journal-state.js"
