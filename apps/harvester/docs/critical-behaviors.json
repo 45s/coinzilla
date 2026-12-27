@@ -1948,7 +1948,7 @@
         "src/operation-state/infrastructure/helpers/validate-operational-state-account-facts.js",
         "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js",
         "src/journal/application/restore-state.js",
-        "src/shared/bootstrap/create-harvester-journal-replay-adapters.js",
+        "src/bootstrap/create-harvester-journal-replay-adapters.js",
         "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
