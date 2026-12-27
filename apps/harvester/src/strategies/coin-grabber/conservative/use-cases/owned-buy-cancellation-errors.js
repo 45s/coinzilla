@@ -1,4 +1,5 @@
 import { createConservativeDurableIntentPublicationError } from "./durable-intent-publication-error.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { getBuyCancellationReasonPrefix } from "./owned-buy-cancellation-reason.js"
 
 function createCancellationBoundaryContext({
@@ -11,12 +12,18 @@ function createCancellationBoundaryContext({
   const order = inputOrder || {}
   const market = order.market || {}
   const registry = state && state.registry
-  const ownership = registry && typeof registry.getOwnership === "function"
-    ? registry.getOwnership({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-    })
-    : undefined
+  let ownership
+  let ownershipLookupStatus
+  if (registry && typeof registry.getOwnership === "function") {
+    try {
+      ownership = registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+    } catch {
+      ownershipLookupStatus = "LOOKUP_FAILED"
+    }
+  }
   return Object.fromEntries(Object.entries({
     component: "ConservativeOrderCancellationWorkflow",
     operation,
@@ -26,6 +33,7 @@ function createCancellationBoundaryContext({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
     strategyId: ownership && ownership.strategyId,
+    ownershipLookupStatus,
     intentReason: reason,
   }).filter(([, value]) => value !== undefined))
 }
@@ -66,6 +74,7 @@ export function createOwnedBuyReconciliationError({
   explanation,
   cause,
   state,
+  eventName = HARVESTER_EVENT_NAMES.ORDER_CANCEL_FAILED,
 } = {}) {
   return createConservativeDurableIntentPublicationError({
     code,
@@ -76,7 +85,7 @@ export function createOwnedBuyReconciliationError({
       operation,
       order,
       state,
-      eventName: "harvester.order_cancel_failed",
+      eventName,
     }),
     ...(cause === undefined ? {} : { cause }),
   })
