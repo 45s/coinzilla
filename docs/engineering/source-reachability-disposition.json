@@ -170,7 +170,7 @@
       "reviewHint": "Trading-session workflow or persistence contract: tests and optional workflow ownership require explicit deprecation evidence."
     },
     {
-      "path": "apps/harvester/src/infrastructure/journal/summarize-harvester-journal-history.js",
+      "path": "apps/harvester/src/journal/infrastructure/summarize-harvester-journal-history.js",
       "disposition": "retain-unresolved",
       "reviewHint": "Journal history/diagnostic support: retain pending an explicit owner review."
     },
