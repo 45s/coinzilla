@@ -12,8 +12,8 @@ import {
   validateFactRecord as validateFactRecordWithoutPolicies,
   validateManifestCheckpoint,
 } from "./record-validation.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterStrategyFactValidators } from "../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../bootstrap/create-harvester-strategy-fact-validators.js"
 import { OperationalStateIntegrityError } from "./operational-state-integrity-error.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
