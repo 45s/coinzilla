@@ -14,7 +14,66 @@ import {
   createConservativeDurableIntentPublicationError,
 } from "./durable-intent-publication-error.js"
 
-async function persistCancellationIntent({ callback, order, reason }) {
+function createCancellationBoundaryError({
+  code,
+  operation,
+  order,
+  reason,
+  reasonSuffix,
+  cause,
+  explanation,
+  state,
+  eventName,
+} = {}) {
+  const symbol = order?.market?.symbol
+  const reasonCode = `${getBuyCancellationReasonPrefix({ reason })}_${reasonSuffix}`
+  const ownership = state?.registry?.getOwnership?.({
+    clientOrderId: order?.clientOrderId,
+    brokerOrderId: order?.brokerOrderId,
+  })
+  return createConservativeDurableIntentPublicationError({
+    code,
+    message: explanation,
+    explanation,
+    reasonCode,
+    context: {
+      component: "ConservativeOrderCancellationWorkflow",
+      operation,
+      ...(eventName === undefined ? {} : { eventName }),
+      ...(symbol === undefined ? {} : { symbol }),
+      ...(order?.side === undefined ? {} : { side: order.side }),
+      ...(order?.clientOrderId === undefined ? {} : { clientOrderId: order.clientOrderId }),
+      ...(order?.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
+      ...(ownership?.strategyId === undefined ? {} : { strategyId: ownership.strategyId }),
+      intentReason: reason,
+    },
+    ...(cause === undefined ? {} : { cause }),
+  })
+}
+
+function reportCancellationBoundaryFailure({ logger, error } = {}) {
+  if (!error) {
+    return
+  }
+  try {
+    logger?.error?.({
+      message: error.message,
+      component: "ConservativeOrderCancellationWorkflow",
+      operation: error.context?.operation ?? "cancel-order",
+      eventName: error.context?.eventName ?? null,
+      ...error.context,
+      code: error.code,
+      reasonCode: error.reasonCode ?? null,
+      reason: error.explanation ?? `REASON: ${error.message}`,
+      error,
+      ...(error.cause === undefined ? {} : { cause: error.cause }),
+    })
+  } catch {
+    // Diagnostics must never change the cancellation safety result.
+  }
+}
+
+async function persistCancellationIntent({ callback, order, reason, logger, state }) {
   if (!callback) {
     return undefined
   }
@@ -24,48 +83,95 @@ async function persistCancellationIntent({ callback, order, reason }) {
       order,
       reason,
     })
-  } catch (error) {
+  } catch (cause) {
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_PERSISTENCE_FAILED,
+      operation: "persist-operational-state-cancellation-intent",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_INTENT_NOT_DURABLE",
+      eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+      state,
+      cause,
+      explanation: `REASON: Operational State threw while persisting the cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
     return createPauseBoundaryNotSentResult(error)
   }
   if (intentResult?.ok !== true || intentResult.data?.durable !== true) {
-    return {
-      ok: false,
-      cancellationOutcome: "NOT_SENT",
-      errors: intentResult?.errors?.length
-        ? intentResult.errors
-        : [new Error("Durable order-cancellation intent was not acknowledged")],
-    }
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_NOT_DURABLE,
+      operation: "persist-operational-state-cancellation-intent",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_INTENT_NOT_DURABLE",
+      eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+      state,
+      cause: intentResult?.errors?.[0],
+      explanation: `REASON: Operational State did not acknowledge durable cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
+    return createPauseBoundaryNotSentResult(error)
   }
   return undefined
 }
 
-async function persistCancellationOutcome({ callback, order, canceledOrder, reason, outcome }) {
+async function persistCancellationOutcome({
+  callback,
+  order,
+  canceledOrder,
+  reason,
+  outcome,
+  logger,
+  state,
+}) {
   if (!callback) {
     return undefined
   }
+  let result
   try {
-    const result = await callback({
+    result = await callback({
       order,
       canceledOrder,
       reason,
       outcome,
     })
-    if (result?.ok === true && result.data?.durable === true) {
-      return undefined
-    }
-    return {
-      ok: false,
-      cancellationOutcome: "OUTCOME_UNKNOWN",
-      errors: result?.errors?.length
-        ? result.errors
-        : [new Error("Durable cancellation outcome was not acknowledged")],
-    }
-  } catch (error) {
+  } catch (cause) {
+    const error = createCancellationBoundaryError({
+      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_PERSISTENCE_FAILED,
+      operation: "persist-operational-state-cancellation-outcome",
+      order,
+      reason,
+      reasonSuffix: "BUY_CANCEL_OUTCOME_NOT_DURABLE",
+      state,
+      cause,
+      explanation: `REASON: Operational State threw while persisting the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
+    })
+    reportCancellationBoundaryFailure({ logger, error })
     return {
       ok: false,
       cancellationOutcome: "OUTCOME_UNKNOWN",
       errors: [error],
     }
+  }
+  if (result?.ok === true && result.data?.durable === true) {
+    return undefined
+  }
+  const error = createCancellationBoundaryError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE,
+    operation: "persist-operational-state-cancellation-outcome",
+    order,
+    reason,
+    reasonSuffix: "BUY_CANCEL_OUTCOME_NOT_DURABLE",
+    state,
+    cause: result?.errors?.[0],
+    explanation: `REASON: Operational State did not acknowledge the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
+  })
+  reportCancellationBoundaryFailure({ logger, error })
+  return {
+    ok: false,
+    cancellationOutcome: "OUTCOME_UNKNOWN",
+    errors: [error],
   }
 }
 
