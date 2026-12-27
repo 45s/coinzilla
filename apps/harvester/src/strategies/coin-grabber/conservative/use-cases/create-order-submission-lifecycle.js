@@ -57,6 +57,7 @@ async function persistPendingOrderIntent({
 } = {}) {
   const persisted = await publishDurableIntent({
     eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_REQUESTED,
+    reasonCode: "DURABLE_SUBMISSION_INTENT_NOT_COMMITTED",
     dataResult: mapOrderSubmissionRequestedData({
       order,
       ownership: registeredOwnership,
