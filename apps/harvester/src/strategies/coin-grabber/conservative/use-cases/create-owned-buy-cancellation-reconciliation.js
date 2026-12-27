@@ -202,6 +202,38 @@ function isTerminalOwnedBuyCancellation(cancellation) {
   return ["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(cancellation.status)
 }
 
+function createOwnedBuyCancellationFailureError({
+  error,
+  order,
+  reasonCode,
+  explanation,
+  operation = "validate-broker-cancellation-response",
+}) {
+  if (error instanceof ConservativeDurableIntentPublicationError) {
+    return error
+  }
+  const ownership = order && {
+    strategyId: StrategyId.COIN_GRABBER,
+  }
+  return createConservativeDurableIntentPublicationError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
+    message: explanation,
+    explanation,
+    reasonCode,
+    context: {
+      component: "ConservativeOrderCancellationWorkflow",
+      operation,
+      eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_FAILED,
+      symbol: order.market.symbol,
+      side: order.side,
+      clientOrderId: order.clientOrderId,
+      ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
+      ...(ownership?.strategyId === undefined ? {} : { strategyId: ownership.strategyId }),
+    },
+    ...(error === undefined ? {} : { cause: error }),
+  })
+}
+
 function resolveCancellationFailureDetails({
   error,
   result,
@@ -234,6 +266,12 @@ async function markOwnedBuyCancellationFailure({
     reasonSuffix,
     order,
   })
+  const typedError = createOwnedBuyCancellationFailureError({
+    error,
+    order,
+    reasonCode,
+    explanation,
+  })
   const handler = unknown ? context.markCancellationUnknown : context.markCancellationFailure
   const failure = await handler({
     symbol: order.market.symbol,
@@ -241,13 +279,14 @@ async function markOwnedBuyCancellationFailure({
     reason: reasonCode,
     reasonCode,
     explanation,
-    error,
+    error: typedError,
     cancellationResultOk: result?.ok,
     cancellationOutcome: result?.cancellationOutcome ?? result?.outcome ?? result?.data?.outcome,
     pauseOnFailure,
   })
   return {
     ...failure,
+    errors: [typedError],
     pauseReason: reasonCode,
     reasonCode,
     explanation,
