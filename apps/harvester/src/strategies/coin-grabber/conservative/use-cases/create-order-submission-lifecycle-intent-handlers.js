@@ -13,7 +13,11 @@ import {
   createConservativeOrderSubmissionLifecycleError,
   CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES,
 } from "./order-submission-lifecycle-error.js"
-import { persistSubmissionEvidence } from "./create-order-submission-lifecycle-failure-handlers.js"
+import {
+  persistSubmissionEvidence,
+  publishSubmissionDeferral,
+  publishSubmissionFailure,
+} from "./create-order-submission-lifecycle-failure-handlers.js"
 
 function resolvePendingOrderOwnership({ order, purpose, ownership } = {}) {
   const resolvedPurpose = ownership?.purpose ?? purpose ??
