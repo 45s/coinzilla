@@ -153,7 +153,8 @@ test("composes every durable Operational State callback with the owning store an
   const calls = new Map()
   const record = (name) => async (input) => {
     calls.set(name, input)
-    return { ok: true, data: { durable: true } }
+    return { ok: true,
+data: { durable: true } }
   }
   const callbacks = createOperationalStateCallbacks({
     operationalStateStore: store,
@@ -170,7 +171,8 @@ test("composes every durable Operational State callback with the owning store an
   })
   const order = { clientOrderId: "owned-buy-1" }
   const fill = { tradeId: "trade-1" }
-  const ownership = { strategyId: "legacy-position-reducer", cycleId: "cycle-1" }
+  const ownership = { strategyId: "legacy-position-reducer",
+cycleId: "cycle-1" }
   const canonicalFills = [{ tradeId: "trade-1" }]
   const completion = { status: "COMPLETED" }
 
@@ -221,11 +223,13 @@ test("composes every durable Operational State callback with the owning store an
     scope: "MARKET",
     symbol: "ADAUSDT",
     reason: "TEST_BLOCKER",
-    evidence: { z: 2, a: 1 },
+    evidence: { z: 2,
+a: 1 },
   })
   await callbacks.onOperationalStateCancellationOutcome({
     order,
-    canceledOrder: { ...order, status: "CANCELED" },
+    canceledOrder: { ...order,
+status: "CANCELED" },
     reason: "PROCESS_SHUTDOWN",
     outcome: "CANCELED",
   })
