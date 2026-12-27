@@ -307,9 +307,10 @@ function getStrategySubmissionContext({ dependencies, ownership } = {}) {
       errorMessage: "Submission gate requires a supported strategy identity",
     })
   } catch {
+    // Keep unresolved identity explicit without creating an undefined payload
+    // property that cannot be persisted by the lossless Journal.
     return {
-      strategyId: undefined,
-      strategyPolicy: undefined,
+      strategyIdentityUnavailable: true,
     }
   }
   return {
@@ -325,10 +326,20 @@ function getStrategyAdmissionBlocker({
   ownership,
   symbol,
 }) {
-  const { strategyId, strategyPolicy } = getStrategySubmissionContext({
+  const strategyContext = getStrategySubmissionContext({
     dependencies,
     ownership,
   })
+  if (strategyContext.strategyIdentityUnavailable === true) {
+    return {
+      blocker: defer({
+        symbol,
+        reason: "STRATEGY_IDENTITY_UNAVAILABLE",
+        explanation: `REASON: ${order.side} submission blocked because the request has no supported strategy identity; ownership-specific admission and order attribution cannot be proven.`,
+      }),
+    }
+  }
+  const { strategyId, strategyPolicy } = strategyContext
   if (purpose !== null && purpose !== undefined && !strategyPolicy) {
     return {
       blocker: defer({
