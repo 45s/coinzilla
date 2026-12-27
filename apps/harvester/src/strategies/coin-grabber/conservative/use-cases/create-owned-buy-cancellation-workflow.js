@@ -226,7 +226,8 @@ async function handleCancellationRpcException({ error, callback, order, reason, 
     cause: error,
     explanation: `REASON: The broker cancellation request failed for ${order.market.symbol}; exchange outcome is unknown and authoritative reconciliation is required.`,
   })
-  reportCancellationBoundaryFailure({ logger, error: brokerError })
+  reportCancellationBoundaryFailure({ logger,
+error: brokerError })
   const recorded = await persistCancellationOutcome({
     callback,
     order,
@@ -278,7 +279,8 @@ async function persistCancellationClassification({
         cause: cancelResult?.errors?.[0],
         explanation: `REASON: The broker cancellation response did not confirm the owned order identity and terminal state for ${order.market.symbol}; authoritative reconciliation is required.`,
       })
-      reportCancellationBoundaryFailure({ logger, error })
+      reportCancellationBoundaryFailure({ logger,
+error })
       return {
         ok: false,
         cancellationOutcome: "OUTCOME_UNKNOWN",
@@ -335,7 +337,8 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
       state,
       explanation: `REASON: The durable strategy safety-pause fact is not committed for ${symbol}; BUY cancellation was not sent.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return createPauseBoundaryNotSentResult(error)
   }
   if (status.pauseEventPublished === true) {
@@ -352,7 +355,8 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
       state,
       explanation: `REASON: The strategy safety-pause event publisher is unavailable for ${symbol}; BUY cancellation was not sent.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return createPauseBoundaryNotSentResult(error)
   }
   const dataResult = mapStrategyPausedData({
@@ -371,7 +375,8 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
       cause: dataResult.errors?.[0],
       explanation: `REASON: The strategy safety-pause event could not be mapped for ${symbol}; BUY cancellation was not sent.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return createPauseBoundaryNotSentResult(error)
   }
   try {
@@ -392,7 +397,8 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
         cause: publication?.errors?.[0],
         explanation: `REASON: The strategy safety-pause event was not acknowledged for ${symbol}; BUY cancellation was not sent.`,
       })
-      reportCancellationBoundaryFailure({ logger, error })
+      reportCancellationBoundaryFailure({ logger,
+error })
       return createPauseBoundaryNotSentResult(error)
     }
     state.strategySafetyPauseStatuses.set(symbol, Object.freeze({
@@ -411,7 +417,8 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
       cause,
       explanation: `REASON: The strategy safety-pause event publisher threw for ${symbol}; BUY cancellation was not sent.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return createPauseBoundaryNotSentResult(error)
   }
   return undefined
