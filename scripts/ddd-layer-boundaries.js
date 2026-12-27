@@ -170,7 +170,6 @@ const getOwnedStrategyDependencyRule = ({
 }
 
 const getSharedDependencyRule = ({
-  edge,
   sourceSharedLayer,
   targetOwner,
   targetSharedLayer,
@@ -200,7 +199,7 @@ const getStrategySharedDependencyRule = ({
   return null
 }
 
-const getCompositionDependencyRule = ({ edge, sourceOwner, sourceSharedLayer, targetOwner, sourceRoot }) => {
+const getCompositionDependencyRule = ({ edge, sourceOwner, targetOwner, sourceRoot }) => {
   if (sourceOwner || !targetOwner) {
     return null
   }
