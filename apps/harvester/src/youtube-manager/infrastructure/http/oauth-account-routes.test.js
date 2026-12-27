@@ -155,7 +155,7 @@ test("returns OAuth failures to the exact Dashboard origin bound to the consumed
       )
       assert.equal(response.status, 303)
       assert.equal(response.headers.get("location"),
-        "http://localhost:4200/?youtubeManager=authorization_failed")
+        "http://localhost:4200/?youtubeManager=authorization_failed&youtubeManagerErrorCode=OAUTH_ACCESS_DENIED")
     },
   })
 })
