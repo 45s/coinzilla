@@ -144,6 +144,14 @@ maxLength: 4 }),
   )
 })
 
+function createOversizedObject() {
+  const value = {}
+  for (let index = 0; index < 129; index += 1) {
+    value[`key${index}`] = index
+  }
+  return value
+}
+
 test("rejects negative zero and oversized values at every canonical JSON depth", () => {
   assert.throws(
     () => canonicalizeOperationalStateValue({ nested: [{ amount: -0 }] }),
@@ -161,12 +169,7 @@ test("rejects negative zero and oversized values at every canonical JSON depth",
     "The maximum array length must apply recursively.",
   )
   assert.throws(
-    () => canonicalizeOperationalStateValue(Object.fromEntries(
-      Array.from({ length: 129 }, (...parameters) => {
-        const [, index] = parameters
-        return [`key${  index}`, index]
-      }),
-    )),
+    () => canonicalizeOperationalStateValue(createOversizedObject()),
     RangeError,
     "The maximum object-key count must be enforced.",
   )
