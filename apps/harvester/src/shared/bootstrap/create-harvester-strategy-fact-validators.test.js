@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createHarvesterStrategyFactValidators } from "./create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategyFactValidators } from "../../bootstrap/create-harvester-strategy-fact-validators.js"
 
 test("rejects fact types without an owning strategy validator", () => {
   const validators = createHarvesterStrategyFactValidators()
