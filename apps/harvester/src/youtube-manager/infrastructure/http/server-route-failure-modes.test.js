@@ -171,6 +171,7 @@ test("rejects invalid session cookie contexts, invalid pairing output and invali
         },
       })
       assert.equal(invalidPreflight.status, 403)
+      assert.equal(invalidPreflight.headers.get("access-control-allow-origin"), origin)
 
       const invalidHeaderPreflight = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/drafts`, {
         method: "OPTIONS",
@@ -209,6 +210,12 @@ test("rejects malformed draft JSON and unknown route methods before calling use 
         headers: mutationHeaders(),
       })
       assert.equal(wrongMethod.status, 405)
+      assert.equal(wrongMethod.headers.get("access-control-allow-origin"), origin)
+      const missingRoute = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/not-a-route`, {
+        headers: { origin },
+      })
+      assert.equal(missingRoute.status, 404)
+      assert.equal(missingRoute.headers.get("access-control-allow-origin"), origin)
       assert.equal(invoked, false)
     },
   })
@@ -456,8 +463,11 @@ test("reports disconnected database readiness with a feature-owned reason", asyn
       isReady: () => false,
     },
     run: async (port) => {
-      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`)
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`, {
+        headers: { origin },
+      })
       assert.equal(response.status, 503)
+      assert.equal(response.headers.get("access-control-allow-origin"), origin)
       assert.deepEqual(await response.json(), {
         status: "unavailable",
         error: {
@@ -487,8 +497,11 @@ test("logs readiness-check exceptions and returns only a safe native failure rea
       },
     },
     run: async (port) => {
-      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`)
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`, {
+        headers: { origin },
+      })
       assert.equal(response.status, 503)
+      assert.equal(response.headers.get("access-control-allow-origin"), origin)
       const body = await response.json()
       assert.equal(body.error.code, "YOUTUBE_MANAGER_READINESS_CHECK_FAILED")
       assert.equal(body.error.reason, "SQLITE_CANTOPEN: unable to open [redacted path]")
