@@ -110,7 +110,7 @@
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/operation-state/infrastructure/helpers/validate-operational-state-order-facts.js",
         "src/shared/application/create-submission-gate.js",
-        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+        "src/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/shared/bootstrap/create-harvester-trading-engine.js",
         "src/shared/domain/orders/strategy-submission-ownership.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
@@ -213,32 +213,32 @@
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "returns immutable ownership for a matching Legacy Position Reducer submission",
           "kind": "normal"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects ownership metadata for a different submission purpose",
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects Legacy Position Reducer ownership metadata for an unowned submission",
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects ownership metadata from a strategy outside the supported CG and LPR strategies",
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects a CG owner using the Legacy Position Reducer BUY purpose",
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
         },
@@ -338,12 +338,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects a recovery SELL when strategy ownership is missing",
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
         },
@@ -1949,13 +1949,13 @@
         "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js",
         "src/journal/application/restore-state.js",
         "src/bootstrap/create-harvester-journal-replay-adapters.js",
-        "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
+        "src/bootstrap/create-harvester-strategy-fact-validators.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
         "src/operation-state/use-cases/reconcile-harvester-operational-state-candidate.js",
         "src/operation-state/use-cases/initialize-operational-state-store.js",
-        "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
+        "src/bootstrap/create-harvester-operational-state-projectors.js",
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
@@ -2086,22 +2086,22 @@
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
           "name": "rejects Aggressive journal facts from the Conservative recovery replay adapter",
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
           "name": "defers LPR SELL replay unless its mixed-allocation evidence is persisted",
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-fact-validators.test.js",
           "name": "rejects fact types without an owning strategy validator",
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-fact-validators.test.js",
           "name": "keeps the historical fact name only as a persistence compatibility alias",
           "kind": "failure"
         },
@@ -2121,7 +2121,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
+          "path": "src/bootstrap/create-harvester-strategy-fact-validators.test.js",
           "name": "routes Conservative recovery-cycle facts through their owning strategy validators",
           "kind": "normal"
         },
@@ -4125,7 +4125,7 @@
         "src/domain/orders/order-ownership.js",
         "src/strategies/coin-grabber/aggressive/domain/inventory-basis.js",
         "src/strategies/coin-grabber/aggressive/domain/resolve-sell-fill-allocations.js",
-        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+        "src/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/strategies/coin-grabber/aggressive/domain/submission-ownership.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
@@ -5026,7 +5026,7 @@
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
         "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
         "src/shared/domain/orders/strategy-submission-ownership.js",
-        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+        "src/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/index.js",
@@ -8690,7 +8690,7 @@
       }
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-journal-replay-adapters.js",
+      "path": "src/bootstrap/create-harvester-journal-replay-adapters.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8699,7 +8699,7 @@
       }
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-operational-state-projectors.js",
+      "path": "src/bootstrap/create-harvester-operational-state-projectors.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8754,7 +8754,7 @@
       }
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
+      "path": "src/bootstrap/create-harvester-strategy-fact-validators.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8763,7 +8763,7 @@
       }
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+      "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
       "baseline": {
         "lines": 0,
         "branches": 0,
