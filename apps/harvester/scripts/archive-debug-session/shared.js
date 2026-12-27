@@ -31,7 +31,7 @@ import {
 } from "../archive-metadata.js"
 
 
-export const PACKAGE_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+export const PACKAGE_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 
 export const SOURCE_DIRECTORIES = Object.freeze(["logs", "recovery-facts"])
 
