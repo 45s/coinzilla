@@ -86,6 +86,7 @@ import {
   createLegacyPositionReducerOrderOwnership,
   resolveLegacyPositionReducerJournalStrategyId,
   prepareLegacyPositionReducerJournalReplayItem,
+  isLegacyPositionReducerOrder,
   createLegacyPositionReducerRestoredState,
 } from "../../strategies/legacy-position-reducer/index.js"
 
@@ -141,6 +142,7 @@ export function createHarvesterJournalReplayAdapters() {
     replayFill: replayJournalFill,
     replayRecoveryCycle: replayConservativeRecoveryCycle,
     createOrderOwnership: createLegacyPositionReducerOrderOwnership,
+    isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
     createOrderRestorationState: createConservativeOrderRestorationState,
     createOrderRestorationResult: createConservativeOrderRestorationResult,
     createRestoredState: ({ replayState, orderState }) => ({
