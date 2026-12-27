@@ -274,9 +274,9 @@ errors })
    * writeErrors so flush/close cannot report durable success after an omitted event.
    */
   async appendRecord({
-                       event,
-                       line,
-                     }) {
+    event,
+    line,
+  }) {
     if (this.appendFailed) {
       const previousAppendError = this.writeErrors.find(
         (error) => error instanceof JournalEventAppendError,
@@ -295,15 +295,15 @@ errors })
     try {
       await this.store.append(line)
       return toResult({
-                        written: true,
-                        durable: false,
-                        recordId: event.id,
-                      })
+        written: true,
+        durable: false,
+        recordId: event.id,
+      })
     } catch (cause) {
       const error = new JournalEventAppendError({
-                                                  event,
-                                                  cause,
-                                                })
+        event,
+        cause,
+      })
       this.writeFailed = true
       this.appendFailed = true
       this.writeErrors.push(error)
@@ -336,17 +336,17 @@ errors })
       line = serializeJournalRecord({ event })
     } catch (cause) {
       const error = new JournalEventSerializationError({
-                                                         event,
-                                                         cause,
-                                                       })
+        event,
+        cause,
+      })
       this.writeFailed = true
       this.writeErrors.push(error)
       return toResult({ error })
     }
     const task = this.writeQueue.then(() => this.appendRecord({
-                                                                event,
-                                                                line,
-                                                              }))
+      event,
+      line,
+    }))
     this.writeQueue = task.then(() => undefined)
     return task
   }
