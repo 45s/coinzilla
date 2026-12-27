@@ -460,6 +460,35 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
   })
 }
 
+async function executeBrokerCancellation({ broker, callback, order, reason, logger, state }) {
+  logOrderLifecycle({
+    logger,
+    order,
+    ownership: state?.registry?.getOwnership?.({ clientOrderId: order.clientOrderId }),
+    status: "CANCEL_REQUESTED",
+  })
+  try {
+    const cancelResult = await broker.cancelOrder({ order })
+    return persistCancellationClassification({
+      callback,
+      order,
+      reason,
+      cancelResult,
+      logger,
+      state,
+    })
+  } catch (error) {
+    return handleCancellationRpcException({
+      error,
+      callback,
+      order,
+      reason,
+      logger,
+      state,
+    })
+  }
+}
+
 async function cancelOrderWithOperationalStateTransition({ dependencies, order, reason }) {
   const {
     broker,
@@ -496,30 +525,11 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
     })
     return recordedOutcome ?? pauseGate
   }
-  logOrderLifecycle({
-    logger,
-    order,
-    ownership: state?.registry?.getOwnership?.({ clientOrderId: order.clientOrderId }),
-    status: "CANCEL_REQUESTED",
-  })
-  let cancelResult
-  try {
-    cancelResult = await broker.cancelOrder({ order })
-  } catch (error) {
-    return handleCancellationRpcException({
-      error,
-      callback: onOperationalStateCancellationOutcome,
-      order,
-      reason,
-      logger,
-      state,
-    })
-  }
-  return persistCancellationClassification({
+  return executeBrokerCancellation({
+    broker,
     callback: onOperationalStateCancellationOutcome,
     order,
     reason,
-    cancelResult,
     logger,
     state,
   })
