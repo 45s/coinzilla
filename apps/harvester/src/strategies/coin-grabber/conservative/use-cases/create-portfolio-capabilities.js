@@ -102,7 +102,7 @@ export function createPortfolioCapabilities({
       logger,
       input,
     }),
-    getRecoveryLedger: ({ marketId } = {}) => state.recoveryLedgers.get(marketId),
+    getRecoveryLedger: ({ marketId } = {}) => conservativeState.recoveryLedgers.get(marketId),
     ...createTradingAccountingWorkflow({
       state: conservativeState,
       enqueueTransition,
@@ -113,7 +113,7 @@ export function createPortfolioCapabilities({
       onOperationalStateExecutionFill,
     }),
     ...createRecoveryCycleWorkflow({
-      state,
+      state: conservativeState,
       enqueueTransition,
       logger,
       onOperationalStateRecoveryCycleCompleted,
