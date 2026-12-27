@@ -52,7 +52,7 @@ test("preserves typed initialization failure identity and cause in safe availabi
     error: {
       code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
       message: "YouTube database could not be opened.",
-      reason: "unable to open database file",
+      reason: "SQLITE_CANTOPEN: unable to open database file",
     },
   }, "The unavailable API response must retain the owning error code and actionable safe reason.")
   assert.equal(logs.length, 1,
