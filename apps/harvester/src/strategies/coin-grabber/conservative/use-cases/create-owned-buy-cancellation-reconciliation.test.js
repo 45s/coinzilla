@@ -444,7 +444,8 @@ test("accepts an applied terminal cancellation registry update", async () => {
 })
 
 test("fails closed when BUY fill history cannot be read or belongs to another order", async () => {
-  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED", executed: "0.1" })
+  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED",
+executed: "0.1" })
   const cancellation = createCanonicalBuyOrder({
     status: "CANCELED",
     executed: "0.1",
@@ -481,7 +482,8 @@ data: [createCanonicalBuyFill({ clientOrderId: "other" })] }) },
 })
 
 test("rejects fill totals that disagree with terminal executed quantity", async () => {
-  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED", executed: "0.1" })
+  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED",
+executed: "0.1" })
   const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
 executed: "0.1" })
   const result = await reconcileOwnedBuyCancellationFills({
@@ -500,7 +502,8 @@ data: [] }) },
 })
 
 test("returns failed execution accounting transitions without claiming fill reconciliation", async () => {
-  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED", executed: "0.1" })
+  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED",
+executed: "0.1" })
   const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
 executed: "0.1" })
   const processingFailure = new Error("fill accounting failed")
@@ -522,7 +525,8 @@ errors: [processingFailure] }),
 })
 
 test("rejects malformed and conflicting duplicate BUY execution history facts", async () => {
-  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED", executed: "0.1" })
+  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED",
+executed: "0.1" })
   const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
 executed: "0.1" })
   const invalidHistory = await reconcileOwnedBuyCancellationFills({
@@ -562,7 +566,8 @@ data: [{ tradeId: "not-a-Fill" }] }) },
 })
 
 test("applies every reconciled BUY fill after the terminal order quantity is verified", async () => {
-  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED", executed: "0.1" })
+  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED",
+executed: "0.1" })
   const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
 executed: "0.1" })
   const result = await reconcileOwnedBuyCancellationFills({
@@ -654,7 +659,8 @@ test("returns a typed failure when cancellation reconciliation is still non-term
 })
 
 test("reconciles multiple BUY fills in deterministic execution-time order", async () => {
-  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED", executed: "0.1" })
+  const order = createCanonicalBuyOrder({ status: "PARTIALLY_FILLED",
+executed: "0.1" })
   const cancellation = createCanonicalBuyOrder({ status: "CANCELED",
 executed: "0.1" })
   const processedTradeIds = []
