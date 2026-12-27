@@ -13,6 +13,10 @@ import {
   applyOwnedBuyCancellationToRegistry,
   validateOwnedBuyCancellationResponse,
 } from "./create-owned-buy-cancellation-response-reconciliation.js"
+export {
+  applyOwnedBuyCancellationToRegistry,
+  validateOwnedBuyCancellationResponse,
+}
 export { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-fill-reconciliation.js"
 
 const RECONCILIATION_REQUIRED_BUY_STATUSES = new Set([
