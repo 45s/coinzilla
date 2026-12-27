@@ -640,6 +640,26 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.test.js",
           "name": "confirms the Journal write-only flush before reporting submission evidence durable",
           "kind": "normal"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.test.js",
+          "name": "returns owner-specific fallback errors for rejected or non-durable submission evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.test.js",
+          "name": "publishes submission failures with explicit and fallback decision reasons",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.test.js",
+          "name": "rejects malformed local submission deferral evidence before treating it as a notification",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.test.js",
+          "name": "fails closed when a definite broker rejection cannot release its pending registry entry",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1973,6 +1993,51 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
           "name": "classifies a confirmed NOT_SENT broker cancellation with its own code and reason",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "fails closed when BUY fill history cannot be read or belongs to another order",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "rejects fill totals that disagree with terminal executed quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "returns failed execution accounting transitions without claiming fill reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "rejects malformed and conflicting duplicate BUY execution history facts",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "applies every reconciled BUY fill after the terminal order quantity is verified",
+          "kind": "integration"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "reconciles multiple BUY fills in deterministic execution-time order",
+          "kind": "integration"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "rejects non-canonical broker cancellation payloads",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.test.js",
+          "name": "returns a typed failure when cancellation reconciliation is still non-terminal",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.test.js",
+          "name": "omits unavailable ownership when the account registry cannot resolve it",
           "kind": "failure"
         }
       ],
@@ -3659,6 +3724,11 @@
           "path": "test/telegram-notification-journal.test.js",
           "name": "keeps lifecycle notification projections Journal-safe when optional strategy IDs are unresolved",
           "kind": "integration"
+        },
+        {
+          "path": "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
+          "name": "wraps a throwing publisher capability accessor with a typed publication error",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -7199,6 +7269,11 @@
           "path": "src/use-cases/operator-control/read-operator-state.test.js",
           "name": "rejects an unauthorized query before reading runtime or engine state",
           "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/bootstrap/notifications/subscribe-harvester-telegram-notifications.test.js",
+          "name": "maps Harvester lifecycle, broker, order, execution, and account events into actionable Telegram events",
+          "kind": "integration"
         }
       ]
     },
@@ -7295,6 +7370,21 @@
           "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
           "name": "keeps the composite cursor at the minimum after a peer cursor write fails",
           "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "name": "uses a single legacy session mode when the fill has no exact order purpose evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "name": "rejects replay when no item, order, or session can establish a strategy owner",
+          "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "name": "rejects unsupported explicit strategy identities and malformed recovery projections",
+          "kind": "failure"
         }
       ]
     },
@@ -7379,6 +7469,11 @@
           "path": "src/use-cases/record-process-boundaries.test.js",
           "name": "rejects malformed process-boundary and configuration-baseline facts",
           "kind": "failure"
+        },
+        {
+          "path": "apps/harvester/src/bootstrap/harvester-operational-state-callbacks.test.js",
+          "name": "composes every durable Operational State callback with the owning store and exact facts",
+          "kind": "integration"
         }
       ]
     }
