@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
-import { createFileOperationalStateStore } from "../infrastructure/operational-state/create-file-store.js"
+import { createFileOperationalStateStore } from "../operation-state/infrastructure/create-file-store.js"
 import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
