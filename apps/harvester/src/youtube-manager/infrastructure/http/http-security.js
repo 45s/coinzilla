@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import { toYoutubeManagerSafeDiagnostic } from "../../application/errors/youtube-manager-initialization-error.js"
-import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError } from "./http-response.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 
 export const SESSION_COOKIE = "youtube_manager_session"
 export const CSRF_COOKIE = "youtube_manager_csrf"
