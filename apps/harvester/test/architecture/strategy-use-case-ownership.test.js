@@ -182,6 +182,11 @@ test("shared Portfolio workflow delegates strategy capabilities without owning s
     "Strategy-specific accounting, recovery, grid and inventory behavior must be implemented by strategy-owned capabilities.",
   )
   assert.match(source, /createPortfolioCapabilities/, "The shared workflow must receive strategy-specific capabilities through composition.")
+  assert.doesNotMatch(
+    source,
+    /onOperationalStateRecoveryCycle|onRecoveryCycleCompleted/,
+    "Conservative recovery-cycle persistence and publication ports must be composed directly into Conservative capabilities.",
+  )
 })
 
 
