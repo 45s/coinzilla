@@ -1,3 +1,4 @@
+import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
 import { corsHeaders, sendError, sendJson, sendRedirect } from "./http-response.js"
 import { readPairingBody, hasValidPairingBody } from "./http-request-body.js"
 import {
@@ -20,7 +21,8 @@ async function issuePairingSession({ request, pairSession, body }) {
     })
     return issuedSession === null ? { status: "invalid" } : { status: "issued",
 issuedSession }
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "pair-session" })
     return { status: "unavailable" }
   }
 }
@@ -163,7 +165,8 @@ allowedOrigins }),
   }
   try {
     await revokeSession(request)
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "revoke-session" })
     sendError({
       request,
       response,
@@ -255,7 +258,8 @@ dashboardOrigin: request.headers.origin })
 allowedOrigins }),
       body: result,
     })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "oauth-start" })
     sendError({
       request,
       response,
@@ -297,7 +301,8 @@ location: `${allowedOrigins[0]}/?youtubeManager=unavailable` })
       : allowedOrigins[0]
     sendRedirect({ response,
 location: `${dashboardOrigin}/?youtubeManager=connected` })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "oauth-callback" })
     sendRedirect({ response,
 location: `${allowedOrigins[0]}/?youtubeManager=authorization_failed` })
   }
