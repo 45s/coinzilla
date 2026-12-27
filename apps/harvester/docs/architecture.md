@@ -107,7 +107,7 @@ The LPR bounded context is named `legacy-position-reducer` in source, public API
 >
 ## Strategy-isolated DDD architecture — delivered (issue #2106)
 
-The strategy-first source migration is now present in the production tree: Aggressive and Conservative are owned by `strategies/coin-grabber/`, and Legacy Position Reducer by `strategies/legacy-position-reducer/`. Consumers outside those bounded contexts use their public `index.js` contracts; shared bootstrap is limited to application-wide composition. Shared Operational State validation receives the composed strategy-fact validator registry, and the Conservative evaluator supplies its explicit strategy identity to shared Portfolio balance queries. `OrderRegistry` preserves a fully reconciled FILLED order against later non-FILLED snapshots that report no additional execution. Exact-head CI, coverage and Windows Scenario Runner remain required before this PR can be marked ready.
+The strategy-first source migration is now present in the production tree: Aggressive and Conservative are owned by `strategies/coin-grabber/`, and Legacy Position Reducer by `strategies/legacy-position-reducer/`. Consumers outside those bounded contexts use their public `index.js` contracts; root `src/bootstrap/` is the cross-strategy composition boundary; `src/shared/` contains only strategy-neutral contracts and utilities. Shared Operational State validation receives the composed strategy-fact validator registry, and the Conservative evaluator supplies its explicit strategy identity to shared Portfolio balance queries. `OrderRegistry` preserves a fully reconciled FILLED order against later non-FILLED snapshots that report no additional execution. Exact-head CI, coverage and Windows Scenario Runner remain required before this PR can be marked ready.
 
 ### Legacy Position Reducer accounting workflow decomposition — PR #2119
 
@@ -1288,7 +1288,7 @@ LPR submission-gate consumers must register `createLegacyPositionReducerSubmissi
 
 Order-event processing is a shared application orchestration boundary. Strategy-owned fill accounting and terminal-order reconciliation are supplied through public strategy adapters; the shared workflow owns only event validation, ordering, provider attribution, and result publication.
 
-The shared bootstrap supplies each public order-event adapter with the Conservative engine's canonical BUY/SELL execution-fill recorders. These recorders update per-order fill identity and quantity totals only after strategy accounting succeeds; the same recorder instances are retained by the engine for complete-order reconciliation. Adapter composition must pass these callbacks explicitly rather than relying on optional defaults.
+The root bootstrap supplies each public order-event adapter with the Conservative engine's canonical BUY/SELL execution-fill recorders. These recorders update per-order fill identity and quantity totals only after strategy accounting succeeds; the same recorder instances are retained by the engine for complete-order reconciliation. Adapter composition must pass these callbacks explicitly rather than relying on optional defaults.
 
 Each strategy now exposes a public order-event adapter. Conservative owns its fill accounting and recovery-sell state cleanup; Aggressive owns grid BUY/SELL inventory allocation and terminal reconciliation; LPR owns staged mixed-SELL reconciliation and durable STOP behavior. Shared orchestration consumes only these adapter contracts.
 
@@ -1296,7 +1296,7 @@ Shared order-event orchestration now resolves an injected adapter from registere
 
 `createHarvesterOrderEventContext` is the composition boundary for the three public order-event adapters. It binds strategy IDs to public entrypoints and passes only the resulting registry into the shared application workflow; the shared workflow does not import or inspect strategy implementations.
 
-Direct tests now cover Conservative fill identity/state cleanup, Aggressive originating-lot allocation and terminal reconciliation, LPR SELL staging and STOP-on-failure, and the shared bootstrap registry's canonical strategy mappings.
+Direct tests now cover Conservative fill identity/state cleanup, Aggressive originating-lot allocation and terminal reconciliation, LPR SELL staging and STOP-on-failure, and the root bootstrap registry's canonical strategy mappings.
 
 The shared order-event unit tests now use the same public strategy-adapter registry as production bootstrap, so Conservative, Aggressive and LPR fill paths are verified through the composition contract rather than private policy branches in the shared workflow. The Legacy Position Reducer BUY-accounting scenario harness likewise supplies the public LPR order-event adapter when exercising shared event orchestration directly; a raw accounting callback alone is not a strategy registration.
 
