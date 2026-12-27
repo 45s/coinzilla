@@ -139,6 +139,22 @@ function resolveDashboardOrigins(env) {
 }
 
 /**
+ * Resolve only the local Dashboard origins needed to display an unavailable
+ * feature diagnostic. Invalid origin configuration falls back to the safe
+ * built-in loopback origins so a broken optional feature remains diagnosable.
+ *
+ * @param {{ env?: Record<string, unknown> }} [options]
+ * @returns {readonly string[]}
+ */
+export function resolveSafeDashboardOrigins({ env = {} } = {}) {
+  try {
+    return resolveDashboardOrigins(env)
+  } catch {
+    return DEFAULT_DASHBOARD_ORIGINS
+  }
+}
+
+/**
  * Resolve the YouTube Manager listener and persistence configuration.
  *
  * @param {{ env?: Record<string, unknown> }} [options]
