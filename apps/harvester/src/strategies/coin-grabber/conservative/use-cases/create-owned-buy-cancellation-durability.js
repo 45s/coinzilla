@@ -5,7 +5,7 @@ import { logOrderLifecycle } from "../../../../application/logging/order-lifecyc
 import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-publication-error.js"
 import { createCancellationBoundaryError } from "./owned-buy-cancellation-errors.js"
 
-function reportCancellationBoundaryFailure({ logger, error } = {}) {
+export function reportCancellationBoundaryFailure({ logger, error } = {}) {
   if (!error) {
     return
   }
