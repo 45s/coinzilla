@@ -1,5 +1,5 @@
 import { StrategyId, normalizeStrategyId } from "../domain/strategy-ids.js"
-import { resolveAggressiveJournalStrategyId } from "../../strategies/coin-grabber/aggressive/index.js"
+import { rejectAggressiveJournalReplay, resolveAggressiveJournalStrategyId } from "../../strategies/coin-grabber/aggressive/index.js"
 
 function findOrderForJournalFill({ item, orders }) {
   return (Array.isArray(orders) ? orders : []).find(
@@ -135,7 +135,7 @@ function replayJournalFill({
     })
   }
   if (strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
-    throw new Error("Aggressive journal replay is not supported by the current Journal replay composition")
+    rejectAggressiveJournalReplay()
   }
   throw new Error(`No strategy journal replay adapter for ${strategyId}`)
 }
