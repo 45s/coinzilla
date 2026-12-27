@@ -370,3 +370,134 @@ nodeTest("preserves thrown durable Journal flush failures", async () => {
   assert.equal(result.ok, false, "A thrown durable flush failure must be converted into a failed intent result.")
   assert.equal(result.errors[0], flushError, "The thrown flush error must remain the original cause.")
 })
+
+nodeTest("classifies an asynchronous shutdown cancellation intent with a stable reason and order context", async () => {
+  const logs = []
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => new Promise(() => undefined),
+      flushWrites: async () => ({ ok: true, durable: true }),
+    },
+    logger: {
+      error: (record) => logs.push(record),
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    dataResult: {
+      ok: true,
+      data: {
+        symbol: "ADAUSDT",
+        side: "BUY",
+        reason: "PROCESS_SHUTDOWN",
+        clientOrderId: "shutdown-buy-1",
+        brokerOrderId: "broker-shutdown-buy-1",
+        ownership: { strategyId: "coin-grabber" },
+      },
+    },
+  })
+
+  const error = result.errors?.[0]
+  assert.equal(result.ok, false, "An asynchronous cancellation-intent observer must not authorize broker cancellation.")
+  assert.equal(error?.name, "ConservativeDurableIntentPublicationError", "Durable-intent failures must use the Conservative-owned custom error.")
+  assert.equal(error?.code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_ASYNC_PUBLICATION_NOT_ALLOWED", "Asynchronous intent publication must expose its stable failure code.")
+  assert.equal(error?.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "The shutdown cancellation decision must retain its workflow reason code.")
+  assert.equal(error?.context.symbol, "ADAUSDT", "The failure context must identify the affected market.")
+  assert.equal(error?.context.clientOrderId, "shutdown-buy-1", "The failure context must identify the affected client order.")
+  assert.equal(error?.context.brokerOrderId, "broker-shutdown-buy-1", "The failure context must identify the affected broker order.")
+  assert.match(error?.explanation ?? "", /^REASON: /, "The failure must include an operator-readable explanation.")
+  assert.equal(logs.length, 1, "The durable-intent owner must emit one actionable structured failure record.")
+  assert.equal(logs[0].component, "ConservativeDurableIntentPublisher", "The diagnostic must identify the owning component.")
+  assert.equal(logs[0].operation, "publish-durable-intent", "The diagnostic must identify the failed operation.")
+  assert.equal(logs[0].reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "The diagnostic must retain the shutdown decision reason.")
+  assert.equal(logs[0].error, error, "The structured diagnostic must retain the exact typed failure.")
+})
+
+nodeTest("wraps a Journal flush rejection with its original cause and stable operation context", async () => {
+  const cause = new Error("Journal append failed")
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+      flushWrites: async () => { throw cause },
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    dataResult: {
+      ok: true,
+      data: {
+        symbol: "ADAUSDT",
+        side: "BUY",
+        reason: "PROCESS_SHUTDOWN",
+        clientOrderId: "shutdown-buy-2",
+      },
+    },
+  })
+
+  const error = result.errors?.[0]
+  assert.equal(result.ok, false, "A rejected Journal durability barrier must fail the cancellation-intent operation.")
+  assert.equal(error?.name, "ConservativeDurableIntentPublicationError", "The caller must receive an operation-specific custom error.")
+  assert.equal(error?.code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_JOURNAL_FLUSH_FAILED", "Journal flush rejection must expose its stable failure code.")
+  assert.equal(error?.cause, cause, "The custom error must preserve the original Journal failure as its cause.")
+  assert.equal(error?.context.eventName, HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED, "The custom error must identify the source lifecycle event.")
+  assert.equal(error?.context.symbol, "ADAUSDT", "The custom error must retain the affected market.")
+  assert.equal(error?.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "The custom error must preserve the shutdown decision reason.")
+})
+
+nodeTest("classifies a missing Journal durability acknowledgement instead of returning a generic Error", async () => {
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+      flushWrites: async () => ({ ok: true, durable: false }),
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    dataResult: {
+      ok: true,
+      data: {
+        symbol: "ADAUSDT",
+        side: "BUY",
+        reason: "PROCESS_SHUTDOWN",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "A flush without durable confirmation must fail closed.")
+  assert.equal(result.errors?.[0]?.name, "ConservativeDurableIntentPublicationError", "A missing durability acknowledgement must use the owning custom error.")
+  assert.equal(result.errors?.[0]?.code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_JOURNAL_ACKNOWLEDGEMENT_MISSING", "A missing durability acknowledgement must have its own stable failure code.")
+  assert.match(result.errors?.[0]?.explanation ?? "", /^REASON: /, "A missing durability acknowledgement must explain why the broker operation is blocked.")
+})
+
+nodeTest("classifies a missing Journal flush capability with an actionable custom error", async () => {
+  const publishDurableIntent = createDurableIntentPublisher({
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+    },
+  })
+
+  const result = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_CANCELLATION_REQUESTED,
+    reasonCode: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    dataResult: {
+      ok: true,
+      data: {
+        symbol: "ADAUSDT",
+        side: "BUY",
+        reason: "PROCESS_SHUTDOWN",
+      },
+    },
+  })
+
+  assert.equal(result.ok, false, "A missing write-only Journal flush capability must block the cancellation.")
+  assert.equal(result.errors?.[0]?.name, "ConservativeDurableIntentPublicationError", "A missing Journal capability must use the owning custom error.")
+  assert.equal(result.errors?.[0]?.code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_JOURNAL_FLUSH_UNAVAILABLE", "A missing Journal capability must expose a stable failure code.")
+  assert.equal(result.errors?.[0]?.reasonCode, "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE", "A missing Journal capability must retain the shutdown decision reason.")
+})
+
