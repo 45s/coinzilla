@@ -1,4 +1,18 @@
 import { createHash, randomBytes } from "node:crypto"
+import { SystemCustomError } from "@coinzilla/utils"
+
+export class YouTubeManagerOAuthTransactionPersistenceError extends SystemCustomError {
+  constructor({ code, message, cause }) {
+    super(message, {
+      code,
+      context: {
+        component: "youtube-manager",
+        operation: "oauth-transaction-persistence",
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
+  }
+}
 
 const TRANSACTION_LIFETIME_MS = 10 * 60 * 1_000
 
@@ -121,7 +135,10 @@ ownerId: row.ownerId }
         row.keyVersion,
       )
       if (result.changes !== 1) {
-        throw new Error("OAuth verifier rotation lost its state precondition.")
+        throw new YouTubeManagerOAuthTransactionPersistenceError({
+          code: "YOUTUBE_MANAGER_OAUTH_VERIFIER_ROTATION_CONFLICT",
+          message: "An OAuth verifier could not be rotated because its pending state changed.",
+        })
       }
       rotated += 1
     }
