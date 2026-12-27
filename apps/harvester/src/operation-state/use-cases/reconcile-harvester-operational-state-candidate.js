@@ -35,7 +35,7 @@ function createReconciliationEvidenceDigest({ targetMarket, historyRetentionEvid
     .digest("hex")
 }
 
-async function readVerifiedProjection({ operationalStateStore, projectOperationalState }) {
+async function readVerifiedProjection({ operationalStateStore, projectOperationalState, strategyReplayAdapters }) {
   const read = await operationalStateStore.readAll()
   if (read?.ok !== true || read.data?.durableWriteSupported !== true || !Array.isArray(read.data.records)) {
     return toResult({
@@ -44,7 +44,7 @@ async function readVerifiedProjection({ operationalStateStore, projectOperationa
         : [new Error("Durable-fact stream is not verified and durably readable")],
     })
   }
-  return projectOperationalState({ records: read.data.records })
+  return projectOperationalState({ records: read.data.records, strategyReplayAdapters })
 }
 
 function createHistoryRetentionEvidence({ projection, targetMarket }) {
@@ -146,7 +146,7 @@ async function resolveTargetMarketBlockers({
   return { resolvedSafetyBlockerIds }
 }
 
-async function readUnresolvedSafetyBlockers({ operationalStateStore, projectOperationalState, resolvedSafetyBlockerIds, unresolvedSafetyBlockers }) {
+async function readUnresolvedSafetyBlockers({ operationalStateStore, projectOperationalState, strategyReplayAdapters, resolvedSafetyBlockerIds, unresolvedSafetyBlockers }) {
   if (resolvedSafetyBlockerIds.length === 0) {
     return unresolvedSafetyBlockers
   }
@@ -160,7 +160,7 @@ async function readUnresolvedSafetyBlockers({ operationalStateStore, projectOper
         : [new Error("Resolved safety blockers could not be verified in the Operational State Store")],
     })
   }
-  const verifiedProjection = projectOperationalState({ records: readback.data.records })
+  const verifiedProjection = projectOperationalState({ records: readback.data.records, strategyReplayAdapters })
   if (verifiedProjection?.ok !== true) {
     return verifiedProjection
   }
@@ -170,6 +170,7 @@ async function readUnresolvedSafetyBlockers({ operationalStateStore, projectOper
 async function resolveMarketSafetyBlockers({
   operationalStateStore,
   projectOperationalState,
+  strategyReplayAdapters,
   projection,
   targetMarket,
   historyRetentionEvidence,
@@ -189,6 +190,7 @@ async function resolveMarketSafetyBlockers({
   const remainingBlockers = await readUnresolvedSafetyBlockers({
     operationalStateStore,
     projectOperationalState,
+    strategyReplayAdapters,
     resolvedSafetyBlockerIds: resolution.resolvedSafetyBlockerIds,
     unresolvedSafetyBlockers,
   })
@@ -298,6 +300,7 @@ async function runCandidateMarketReconciliation({ input, projection, candidate }
   const safetyBlockers = await resolveMarketSafetyBlockers({
     operationalStateStore,
     projectOperationalState,
+    strategyReplayAdapters: input.strategyReplayAdapters,
     projection,
     targetMarket,
     historyRetentionEvidence,
