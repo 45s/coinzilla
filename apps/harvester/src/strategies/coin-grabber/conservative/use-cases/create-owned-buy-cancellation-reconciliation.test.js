@@ -608,3 +608,67 @@ test("publishes confirmed cancellation and already-terminal non-FILLED outcomes 
   assert.match(rejectedResult.explanation, /terminal state REJECTED/)
   assert.equal(rejectedResult.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INTERRUPTED_BY_REJECTED")
 })
+
+
+test("rejects non-canonical broker cancellation payloads", async () => {
+  const order = createCanonicalBuyOrder()
+  const result = await validateOwnedBuyCancellationResponse({
+    context: {
+      markCancellationFailure: async (input) => ({ ok: false, errors: [input.error] }),
+      markCancellationUnknown: async (input) => ({ ok: false, errors: [input.error] }),
+    },
+    order,
+    result: { ok: true, data: { status: "CANCELED" } },
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_UNCONFIRMED")
+})
+
+test("returns a typed failure when cancellation reconciliation is still non-terminal", () => {
+  const order = createCanonicalBuyOrder({ status: "OPEN" })
+  const result = publishOwnedBuyCancellationResult({
+    context: {
+      publishOrderCancelled: () => { throw new Error("open order cannot be reported as cancelled") },
+      publishOrderCancelFailed: () => undefined,
+    },
+    reconciledOrder: order,
+    fills: { data: { reconciled: 0 } },
+    reasonPrefix: "SHUTDOWN",
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_INTERRUPTED_BY_OPEN")
+  assert.equal(result.pauseReason, result.reasonCode)
+})
+
+test("reconciles multiple BUY fills in deterministic execution-time order", async () => {
+  const order = createCanonicalBuyOrder({ executed: "0.1" })
+  const cancellation = createCanonicalBuyOrder({ status: "CANCELED", executed: "0.1" })
+  const processedTradeIds = []
+  const result = await reconcileOwnedBuyCancellationFills({
+    context: {
+      broker: {
+        getFills: async () => ({
+          ok: true,
+          data: [
+            createCanonicalBuyFill({ tradeId: "trade-2", quantity: "0.05", executedAt: 2 }),
+            createCanonicalBuyFill({ tradeId: "trade-1", quantity: "0.05", executedAt: 1 }),
+          ],
+        }),
+      },
+      state: { registry: { getOrder: () => order } },
+      processExecutionFillTransition: async ({ fill }) => {
+        processedTradeIds.push(fill.tradeId)
+        return { ok: true }
+      },
+    },
+    order,
+    cancellation,
+    reasonPrefix: "SHUTDOWN",
+    pauseOnFailure: false,
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.data.reconciled, 2)
+  assert.deepEqual(processedTradeIds, ["trade-1", "trade-2"])
+})
