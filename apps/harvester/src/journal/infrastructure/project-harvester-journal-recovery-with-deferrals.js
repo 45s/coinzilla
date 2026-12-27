@@ -1,5 +1,4 @@
 import { toResult } from "@coinzilla/utils"
-import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import {
   projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryCore,
 } from "../application/project-harvester-journal-recovery.js"
@@ -7,7 +6,6 @@ import {
 const DEFERRED_EVENT = "order.submission_deferred"
 const SUBMISSION_REQUESTED_EVENT = "order.submission_requested"
 const REASON_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/
-const defaultStrategyProjectionAdapters = createHarvesterJournalReplayAdapters()
 
 function requireDeferralData({ payload } = {}) {
   const data = payload?.data
@@ -113,8 +111,8 @@ function projectDeferredSubmissions({ records } = {}) {
   return Object.freeze(deferredSubmissions)
 }
 
-export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership, isStrategyManagedSellOrder, strategyProjectionAdapters = defaultStrategyProjectionAdapters } = {}) {
-  const managedSellClassifier = isStrategyManagedSellOrder ?? strategyProjectionAdapters.isStrategyManagedSellOrder
+export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership, isStrategyManagedSellOrder, strategyProjectionAdapters } = {}) {
+  const managedSellClassifier = isStrategyManagedSellOrder ?? strategyProjectionAdapters?.isStrategyManagedSellOrder
   if (!Array.isArray(records)) {
     return projectHarvesterJournalRecoveryCore({
       records,
