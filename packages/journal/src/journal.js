@@ -7,6 +7,17 @@ import { serializeJournalRecord } from "./helpers/journal-record.js"
 import { readJournalRecords } from "./read-journal-records.js"
 import { replayJournalRecords } from "./replay-journal-records.js"
 
+function createJournalErrorLogFields({ error, errors } = {}) {
+  const primaryError = error ?? errors[0]
+  return {
+    ...(primaryError === undefined ? {} : { error: primaryError }),
+    ...(primaryError?.code === undefined ? {} : { code: primaryError.code }),
+    ...(primaryError?.explanation === undefined ? {} : { reason: primaryError.explanation }),
+    ...(primaryError?.cause === undefined ? {} : { cause: primaryError.cause }),
+    errors,
+  }
+}
+
 
 /**
  * Persist EventBus source events as ordered JSONL records and recover them later.
@@ -682,13 +693,7 @@ durable: true })
         message,
         component: "Journal",
         ...context,
-        ...(error === undefined && errors[0] === undefined ? {} : {
-          error: error ?? errors[0],
-        }),
-        ...((error ?? errors[0])?.code === undefined ? {} : { code: (error ?? errors[0]).code }),
-        ...((error ?? errors[0])?.explanation === undefined ? {} : { reason: (error ?? errors[0]).explanation }),
-        ...((error ?? errors[0])?.cause === undefined ? {} : { cause: (error ?? errors[0]).cause }),
-        errors,
+        ...createJournalErrorLogFields({ error, errors }),
       })
     } catch {
       // Logging must not interrupt journal cleanup or error reporting.
