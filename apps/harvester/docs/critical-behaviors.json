@@ -1888,6 +1888,26 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
           "name": "keeps cancellation blocked when its structured diagnostic logger throws",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "preserves thrown Operational State outcome persistence failures as typed causes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "blocks cancellation when the strategy safety-pause event is not acknowledged",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "classifies invalid strategy safety-pause event data before broker cancellation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.test.js",
+          "name": "wraps broker cancellation exceptions and retains unknown-outcome reason",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
