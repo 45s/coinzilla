@@ -24,10 +24,6 @@ import {
   } from "./projection/order-lifecycle-events.js"
 import { handleFillAppliedEvent } from "./projection/fill-events.js"
 import {
-     handleRecoveryCompletedEvent,
-    handleRecoveryNotCompletedEvent 
-  } from "./projection/recovery-cycle-events.js"
-import {
      handleStrategyPausedEvent,
     handleExecutionSafetyEvent 
   } from "./projection/strategy-safety-events.js"
@@ -97,8 +93,6 @@ const JOURNAL_EVENT_HANDLERS = Object.freeze({
   [EVENT.CANCELLED]: handleCancelledEvent,
   [EVENT.CANCEL_FAILED]: handleCancelFailedEvent,
   [EVENT.FILL_APPLIED]: handleFillAppliedEvent,
-  [EVENT.RECOVERY_COMPLETED]: handleRecoveryCompletedEvent,
-  [EVENT.RECOVERY_NOT_COMPLETED]: handleRecoveryNotCompletedEvent,
   [EVENT.STRATEGY_PAUSED]: handleStrategyPausedEvent,
   [EVENT.EXECUTION_UNOWNED_ORDER]: handleExecutionSafetyEvent,
   [EVENT.EXECUTION_INVALID_FILL]: handleExecutionSafetyEvent,
@@ -170,7 +164,15 @@ function prepareJournalRecoveryRecord({ record, payload, name, state }) {
 }
 
 
-function dispatchJournalRecoveryEvent({ data, name, fileName, sequence, session, state }) {
+function dispatchJournalRecoveryEvent({ data, name, fileName, sequence, session, state, strategyProjectionAdapters }) {
+  if (name === EVENT.RECOVERY_COMPLETED) {
+    strategyProjectionAdapters.handleRecoveryCompletedEvent({ data, sequence, state })
+    return
+  }
+  if (name === EVENT.RECOVERY_NOT_COMPLETED) {
+    strategyProjectionAdapters.handleRecoveryNotCompletedEvent({ data, sequence, state })
+    return
+  }
   const handler = JOURNAL_EVENT_HANDLERS[name]
   if (handler) {
     handler({
@@ -194,7 +196,7 @@ function dispatchJournalRecoveryEvent({ data, name, fileName, sequence, session,
 }
 
 
-function processJournalRecoveryRecord({ record, sequence, state }) {
+function processJournalRecoveryRecord({ record, sequence, state, strategyProjectionAdapters }) {
   const payload = requireObject({
     value: record?.payload,
     field: "Journal record payload",
@@ -221,24 +223,18 @@ function processJournalRecoveryRecord({ record, sequence, state }) {
       name,
       sequence,
       state,
+      strategyProjectionAdapters,
     })
   }
 }
 
 
-function assertFullyFilledSellOutcomesResolved({ state }) {
-  for (const [symbol, pendingSell] of state.lastFullyFilledSellBySymbol) {
-    if (pendingSell.outcome === undefined) {
-      throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.JOURNAL_RECOVERY_INVALID,
-      message: `fully filled SELL has no explicit recovery-cycle outcome for ${symbol}`,
-    })
-    }
-  }
+function assertFullyFilledSellOutcomesResolved({ state, strategyProjectionAdapters }) {
+  strategyProjectionAdapters.assertRecoveryProjectionComplete({ state })
 }
 
 
-function createJournalRecoveryProjectionData({ state }) {
+function createJournalRecoveryProjectionData({ state, strategyProjectionAdapters }) {
   const sessions = [...state.sessionsByFile.values()].map((session) => Object.freeze({
     ...session,
     uncleanTradingShutdown: (session.tradingEnabled || session.hasTradingActivity) && (
@@ -264,7 +260,8 @@ function createJournalRecoveryProjectionData({ state }) {
     sequence,
     commissions: Object.freeze(fill.commissions.map((commission) => Object.freeze({ ...commission }))),
   }))
-  const recoveryCycles = state.cycles.map((cycle) => Object.freeze({ ...cycle }))
+  const strategyProjection = strategyProjectionAdapters.createRecoveryProjection({ state })
+  const recoveryCycles = strategyProjection.recoveryCycles
   const pausedMarkets = [...state.pausedMarkets].map(([symbol, reason]) => Object.freeze({
      symbol,
 reason 
@@ -277,7 +274,7 @@ reason
     orders: Object.freeze(orders),
     fills: Object.freeze(fills),
     recoveryCycles: Object.freeze(recoveryCycles),
-    recoveryCycleEvaluations: Object.freeze(state.recoveryCycleEvaluations),
+    recoveryCycleEvaluations: strategyProjection.recoveryCycleEvaluations,
     pausedMarkets: Object.freeze(pausedMarkets),
     stickySafetyBlockers: Object.freeze(state.stickySafetyBlockers),
     sessions: Object.freeze(sessions),
@@ -296,15 +293,25 @@ reason
 export function projectHarvesterJournalRecovery({
      records,
     validateStrategySubmissionOwnership,
-    isStrategyManagedSellOrder 
+    isStrategyManagedSellOrder,
+    strategyProjectionAdapters,
   } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Harvester Journal recovery records must be an array")
     }
+    if (!strategyProjectionAdapters ||
+        typeof strategyProjectionAdapters.onFillApplied !== "function" ||
+        typeof strategyProjectionAdapters.handleRecoveryCompletedEvent !== "function" ||
+        typeof strategyProjectionAdapters.handleRecoveryNotCompletedEvent !== "function" ||
+        typeof strategyProjectionAdapters.assertRecoveryProjectionComplete !== "function" ||
+        typeof strategyProjectionAdapters.createRecoveryProjection !== "function") {
+      throw new TypeError("Harvester Journal recovery requires complete strategy-owned projection adapters")
+    }
     const state = createProjectionState({
       validateStrategySubmissionOwnership,
       isStrategyManagedSellOrder,
+      strategyProjectionAdapters,
     })
     for (const [sequence, record] of records.entries()) {
       processJournalRecoveryRecord({
@@ -313,9 +320,9 @@ sequence,
 state 
   })
     }
-    assertFullyFilledSellOutcomesResolved({ state })
+    assertFullyFilledSellOutcomesResolved({ state, strategyProjectionAdapters })
     return toResult({
-     data: createJournalRecoveryProjectionData({ state }) 
+     data: createJournalRecoveryProjectionData({ state, strategyProjectionAdapters }) 
   })
   } catch (error) {
     return toResult({ error })
