@@ -2,7 +2,9 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
 import { createHarvesterOperationalStateProjectors } from "../../shared/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const runtimeSessionId = "historical-rs-session"
 const fingerprint = "f".repeat(64)
 
