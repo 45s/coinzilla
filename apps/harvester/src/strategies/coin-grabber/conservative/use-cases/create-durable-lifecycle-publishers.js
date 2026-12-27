@@ -9,27 +9,35 @@ import {
 } from "./durable-intent-publication-error.js"
 
 function createDurableIntentContext({ eventName, data } = {}) {
+  const {
+    symbol,
+    side,
+    clientOrderId,
+    brokerOrderId,
+    reason,
+    ownership = {},
+  } = data ?? {}
   const context = {}
   if (typeof eventName === "string") {
     context.eventName = eventName
   }
-  if (typeof data?.symbol === "string") {
-    context.symbol = data.symbol
+  if (typeof symbol === "string") {
+    context.symbol = symbol
   }
-  if (typeof data?.side === "string") {
-    context.side = data.side
+  if (typeof side === "string") {
+    context.side = side
   }
-  if (typeof data?.clientOrderId === "string") {
-    context.clientOrderId = data.clientOrderId
+  if (typeof clientOrderId === "string") {
+    context.clientOrderId = clientOrderId
   }
-  if (typeof data?.brokerOrderId === "string") {
-    context.brokerOrderId = data.brokerOrderId
+  if (typeof brokerOrderId === "string") {
+    context.brokerOrderId = brokerOrderId
   }
-  if (typeof data?.ownership?.strategyId === "string") {
-    context.strategyId = data.ownership.strategyId
+  if (typeof ownership.strategyId === "string") {
+    context.strategyId = ownership.strategyId
   }
-  if (typeof data?.reason === "string") {
-    context.intentReason = data.reason
+  if (typeof reason === "string") {
+    context.intentReason = reason
   }
   return context
 }
