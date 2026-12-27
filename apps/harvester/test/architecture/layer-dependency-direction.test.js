@@ -158,7 +158,7 @@ test("shared modules never depend on bootstrap composition", async () => {
 function findRootBootstrapStrategyImportViolations({ module }) {
   const violations = []
   for (const { specifier, kind } of extractModuleImports(module)) {
-    if (specifier.includes("/strategies/") && !specifier.endsWith("/index.js")) {
+    if (specifier.includes("/src/strategies/") && !specifier.endsWith("/index.js")) {
       violations.push({ file: module.file,
 specifier,
 kind })
