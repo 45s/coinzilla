@@ -65,13 +65,17 @@ test("serves YouTube routes through the existing Harvester API listener", async 
   }
 })
 
-test("serves the Harvester API on IPv6 loopback for localhost Dashboard requests", async () => {
+test("serves the Harvester API and shared WebSocket adapter on IPv6 loopback", async () => {
+  const eventBus = new EventBus()
   const api = await startTradingHistoryApiServer({
     queries: createQueries(),
     environment: "testnet",
+    eventBus,
     port: 0,
   })
   try {
+    assert.ok(api.addresses.some((address) => address.address === "::1"),
+      "The same API port must be available on IPv6 loopback.")
     const response = await fetch(
       `http://[::1]:${api.address.port}/api/v1/youtube-manager/health/ready`,
       { headers: { origin: "http://localhost:4200" } },
@@ -81,6 +85,7 @@ test("serves the Harvester API on IPv6 loopback for localhost Dashboard requests
     assert.equal((await response.json()).error.code, "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE")
   } finally {
     await api.close()
+    await eventBus.close()
   }
 })
 
