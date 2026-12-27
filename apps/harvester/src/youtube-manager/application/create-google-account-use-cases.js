@@ -42,8 +42,10 @@ async function persistAuthorizedAccount({
                                           accounts,
                                         }) {
   if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
-    const revokeFailure = await revokeUnpersistedRefreshToken({ googleOAuth,
-refreshToken: tokens.refreshToken })
+    const revokeFailure = await revokeUnpersistedRefreshToken({
+      googleOAuth,
+      refreshToken: tokens.refreshToken,
+    })
     throw new YouTubeManagerOAuthError({
       code: "YOUTUBE_SCOPE_NOT_GRANTED",
       message: "The required YouTube comment permission was not granted.",
@@ -62,11 +64,15 @@ refreshToken: tokens.refreshToken })
       scopes: tokens.scope,
       refreshToken: tokens.refreshToken,
     })
-    return Object.freeze({ accountId,
-identity })
+    return Object.freeze({
+      accountId,
+      identity,
+    })
   } catch (failure) {
-    const revokeFailure = await revokeUnpersistedRefreshToken({ googleOAuth,
-refreshToken: tokens.refreshToken })
+    const revokeFailure = await revokeUnpersistedRefreshToken({
+      googleOAuth,
+      refreshToken: tokens.refreshToken,
+    })
     if (failure instanceof YouTubeManagerOAuthError && !revokeFailure) {
       throw failure
     }
@@ -188,8 +194,10 @@ async function getAccessToken({
                                 googleOAuth,
                                 accounts,
                               }) {
-  const refreshToken = accounts.getRefreshToken({ ownerId,
-accountId })
+  const refreshToken = accounts.getRefreshToken({
+    ownerId,
+    accountId,
+  })
   if (!refreshToken) {
     throw new YouTubeManagerOAuthError({
       code: "REAUTHORIZATION_REQUIRED",
@@ -202,8 +210,10 @@ accountId })
   } catch (failure) {
     if (failure?.code === "invalid_grant") {
       try {
-        accounts.markReauthorizationRequired({ ownerId,
-accountId })
+        accounts.markReauthorizationRequired({
+          ownerId,
+          accountId,
+        })
       } catch (cause) {
         throw new YouTubeManagerOAuthError({
           code: "REAUTHORIZATION_STATE_UPDATE_FAILED",
@@ -225,9 +235,11 @@ accountId })
   }
   if (tokens.refreshToken) {
     try {
-      accounts.replaceRefreshToken({ ownerId,
-accountId,
-refreshToken: tokens.refreshToken })
+      accounts.replaceRefreshToken({
+        ownerId,
+        accountId,
+        refreshToken: tokens.refreshToken,
+      })
     } catch (cause) {
       throw new YouTubeManagerOAuthError({
         code: "REFRESH_CREDENTIAL_PERSISTENCE_FAILED",
@@ -248,8 +260,10 @@ async function disconnectAccount({
                                    googleOAuth,
                                    accounts,
                                  }) {
-  const refreshToken = accounts.getRefreshToken({ ownerId,
-accountId })
+  const refreshToken = accounts.getRefreshToken({
+    ownerId,
+    accountId,
+  })
   if (refreshToken) {
     try {
       await googleOAuth.revokeToken({ token: refreshToken })
@@ -261,9 +275,11 @@ accountId })
       })
     }
   }
-  return accounts.disconnect({ ownerId,
-accountId,
-status: "revoked" })
+  return accounts.disconnect({
+    ownerId,
+    accountId,
+    status: "revoked",
+  })
 }
 
 /**
