@@ -2,7 +2,11 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { restoreHarvesterJournalState } from "./restore-state.js"
 import { restoreOrderState } from "./restore-order-state.js"
-import { restoreConservativeOrderCancellationState } from "../../strategies/coin-grabber/conservative/index.js"
+import {
+  createConservativeOrderRestorationResult,
+  createConservativeOrderRestorationState,
+  restoreConservativeOrderCancellationState,
+} from "../../strategies/coin-grabber/conservative/index.js"
 
 const strategyReplayAdapters = {
   assertReplaySupported() {},
@@ -13,6 +17,8 @@ const strategyReplayAdapters = {
     : null,
   createTrailingBuySymbols: () => new Set(),
   restoreOrderCancellation: restoreConservativeOrderCancellationState,
+  createOrderRestorationState: createConservativeOrderRestorationState,
+  createOrderRestorationResult: createConservativeOrderRestorationResult,
   createRestoredState: () => ({}),
 }
 
