@@ -38,8 +38,7 @@ export function replayConservativeFill({ item, fill, sequence, market, state }) 
   }
 }
 
-export function replayConservativeRecoveryCycle({ item, sequence, market, state }) {
-  const strategyState = getConservativeJournalReplayState({ state })
+function validateConservativeRecoveryCycleReplay({ item, market, state, strategyState }) {
   if (item.marketId !== market.id) {
     throw new Error(
       `Recovery-cycle market identity conflicts with canonical exchange metadata for ${item.symbol}`,
@@ -59,27 +58,48 @@ export function replayConservativeRecoveryCycle({ item, sequence, market, state 
     left: recoveryLedger.netSellProceeds,
     right: position.spent.amount,
   })
-  if (compareDecimal({
-    left: realizedNetProfit,
-    right: item.realizedNetProfit,
-  }) !== 0) {
+  if (
+    compareDecimal({
+      left: realizedNetProfit,
+      right: item.realizedNetProfit,
+    }) !== 0
+  ) {
     throw new Error(
       `Recovery-cycle realized profit conflicts with replayed fills for ${item.symbol}`,
     )
   }
-  if (compareDecimal({
-    left: position.baseQuantity.amount,
-    right: item.freeQuantity,
-  }) !== 0) {
+  if (
+    compareDecimal({
+      left: position.baseQuantity.amount,
+      right: item.freeQuantity,
+    }) !== 0
+  ) {
     throw new Error(
       `Recovery-cycle completion must allocate all replayed active inventory (keepQuantity plus validated dust) for ${item.symbol}`,
     )
   }
+  return {
+    recoveryLedger,
+    position,
+  }
+}
+
+function applyConservativeRecoveryCycleReplay({
+  item,
+  sequence,
+  market,
+  state,
+  strategyState,
+  recoveryLedger,
+  position,
+}) {
   let nextPortfolio = state.portfolio
-  if (compareDecimal({
-    left: item.freeQuantity,
-    right: "0",
-  }) > 0) {
+  if (
+    compareDecimal({
+      left: item.freeQuantity,
+      right: "0",
+    }) > 0
+  ) {
     nextPortfolio = nextPortfolio.allocateFreeQuantity({
       marketId: market.id,
       strategyId: StrategyId.COIN_GRABBER,
@@ -98,6 +118,24 @@ export function replayConservativeRecoveryCycle({ item, sequence, market, state 
   strategyState.recoveryLedgers.set(market.id, resetLedger)
   strategyState.completedOrderClientIds.add(item.completedOrderClientId)
   strategyState.completedCycleSequenceBySymbol.set(item.symbol, sequence)
+}
+
+export function replayConservativeRecoveryCycle({ item, sequence, market, state }) {
+  const strategyState = getConservativeJournalReplayState({ state })
+  const replay = validateConservativeRecoveryCycleReplay({
+    item,
+    market,
+    state,
+    strategyState,
+  })
+  applyConservativeRecoveryCycleReplay({
+    item,
+    sequence,
+    market,
+    state,
+    strategyState,
+    ...replay,
+  })
 }
 
 export function createConservativeTrailingBuySymbols({
@@ -190,19 +228,38 @@ export function restoreConservativeOrderCancellationState({
 }
 
 
-export function resolveConservativeJournalStrategyId({ item, matchingOrder, strategyMode } = {}) {
-  const explicitStrategyId = item?.strategyId ?? matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
-  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
-    try {
-      return normalizeStrategyId({ strategyId: explicitStrategyId }) === StrategyId.COIN_GRABBER
-        ? StrategyId.COIN_GRABBER
-        : undefined
-    } catch {
-      return undefined
-    }
+function resolveExplicitConservativeStrategyId({ explicitStrategyId }) {
+  try {
+    return normalizeStrategyId({ strategyId: explicitStrategyId }) === StrategyId.COIN_GRABBER
+      ? StrategyId.COIN_GRABBER
+      : undefined
+  } catch {
+    return undefined
   }
+}
+
+function isConservativeJournalPurpose({ item, matchingOrder, strategyMode }) {
   const purpose = item?.purpose ?? matchingOrder?.purpose
-  return purpose === "CONSERVATIVE_BUY" || purpose === "CONSERVATIVE_SELL" || strategyMode === "conservative"
+  return (
+    purpose === "CONSERVATIVE_BUY" ||
+    purpose === "CONSERVATIVE_SELL" ||
+    strategyMode === "conservative"
+  )
+}
+
+export function resolveConservativeJournalStrategyId({
+  item,
+  matchingOrder,
+  strategyMode,
+} = {}) {
+  const explicitStrategyId =
+    item?.strategyId ??
+    matchingOrder?.strategyId ??
+    matchingOrder?.ownership?.strategyId
+  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
+    return resolveExplicitConservativeStrategyId({ explicitStrategyId })
+  }
+  return isConservativeJournalPurpose({ item, matchingOrder, strategyMode })
     ? StrategyId.COIN_GRABBER
     : undefined
 }
