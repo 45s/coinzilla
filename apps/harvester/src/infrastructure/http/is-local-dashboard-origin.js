@@ -12,7 +12,7 @@ export function isLocalDashboardOrigin(origin) {
   try {
     const parsedOrigin = new URL(origin)
     return parsedOrigin.protocol === "http:"
-      && (parsedOrigin.hostname === "127.0.0.1" || parsedOrigin.hostname === "localhost")
+      && (parsedOrigin.hostname === "127.0.0.1" || parsedOrigin.hostname === "localhost" || parsedOrigin.hostname === "[::1]")
       && parsedOrigin.origin === origin
       && parsedOrigin.username === ""
       && parsedOrigin.password === ""
