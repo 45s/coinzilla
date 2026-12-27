@@ -46,25 +46,25 @@ function normalizeAssociatedData(value) {
  *
  * @param {{ keys: Record<string, string | Buffer>, activeKeyVersion: string }} options
  */
-export function createCredentialCipher({ keys, activeKeyVersion }) {
+function resolveEncryptionKeys({ keys, activeKeyVersion }) {
   if (!keys || typeof keys !== "object" || Array.isArray(keys)) {
     throw new TypeError("Credential encryption keys must be an object keyed by version.")
   }
   if (typeof activeKeyVersion !== "string" || activeKeyVersion.trim() === "") {
     throw new TypeError("An active credential encryption key version is required.")
   }
-  const normalizedKeys = new Map(
-    Object.entries(keys).map(([version, key]) => [
-      version,
-      normalizeKey({
-        value: key,
-        version,
-      }),
-    ]),
-  )
+  const normalizedKeys = new Map(Object.entries(keys).map(([version, key]) => [
+    version,
+    normalizeKey({ value: key, version }),
+  ]))
   if (!normalizedKeys.has(activeKeyVersion)) {
     throw new TypeError("The active credential encryption key version is not configured.")
   }
+  return normalizedKeys
+}
+
+export function createCredentialCipher({ keys, activeKeyVersion }) {
+  const normalizedKeys = resolveEncryptionKeys({ keys, activeKeyVersion })
 
   return Object.freeze({
     activeKeyVersion,
