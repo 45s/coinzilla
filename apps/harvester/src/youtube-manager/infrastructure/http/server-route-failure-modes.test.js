@@ -333,7 +333,7 @@ async function assertOAuthCallbackFailure({ port }) {
     { redirect: "manual" },
   )
   assert.equal(response.status, 303)
-  assert.equal(response.headers.get("location"), `${origin}/?youtubeManager=authorization_failed`)
+  assert.equal(response.headers.get("location"), `${origin}/?youtubeManager=authorization_failed&youtubeManagerErrorCode=YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED`)
 }
 
 async function assertLogoutRejectsInvalidCsrf({ port }) {
