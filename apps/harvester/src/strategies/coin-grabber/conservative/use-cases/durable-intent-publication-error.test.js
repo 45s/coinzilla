@@ -58,3 +58,17 @@ test("factory creates typed durable-intent errors and rejects invalid diagnostic
     "The error factory must reject explanations that do not use the required REASON prefix.",
   )
 })
+
+test("supports cause-free errors without optional workflow reason or explanation", () => {
+  const error = createConservativeDurableIntentPublicationError({
+    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.JOURNAL_FLUSH_UNAVAILABLE,
+    message: "Journal write-only flush capability is unavailable.",
+    context: { eventName: "harvester.order_cancellation_requested" },
+  })
+
+  assert.equal(error.cause, undefined, "A missing lower-level error must not fabricate a cause.")
+  assert.equal(error.reasonCode, undefined, "A workflow reason must remain absent when the caller has no decision contract.")
+  assert.equal(error.explanation, undefined, "An explanation must remain absent when it was not supplied.")
+  assert.deepEqual(error.context, { eventName: "harvester.order_cancellation_requested" }, "The error must retain only the supplied safe context.")
+})
+
