@@ -254,8 +254,14 @@ function createHarnessEnginePorts({
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
-  onOperationalStateCancellationIntent,
-  onOperationalStateCancellationOutcome,
+  onOperationalStateCancellationIntent = async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
+  onOperationalStateCancellationOutcome = async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
 }) {
   return {
     getPortfolio: () => portfolio,
