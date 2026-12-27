@@ -6,75 +6,9 @@ import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-public
 import { createCancellationBoundaryError } from "./owned-buy-cancellation-errors.js"
 
 export function reportCancellationBoundaryFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  error,
-} = {}) {
+                                                    logger,
+                                                    error,
+                                                  } = {}) {
   if (!error) {
     return
   }
@@ -97,47 +31,12 @@ export function reportCancellationBoundaryFailure({
 }
 
 async function persistCancellationIntent({
-
-
-
-
-
-
-
-  callback,
-
-
-
-
-
-
-
-  order,
-
-
-
-
-
-
-
-  reason,
-
-
-
-
-
-
-
-  logger,
-
-
-
-
-
-
-
-  state,
-}) {
+                                           callback,
+                                           order,
+                                           reason,
+                                           logger,
+                                           state,
+                                         }) {
   if (typeof callback !== "function") {
     const error = createCancellationBoundaryError({
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_NOT_DURABLE,
@@ -149,61 +48,7 @@ async function persistCancellationIntent({
       explanation: `REASON: Operational State cancellation-intent persistence is unavailable for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
     reportCancellationBoundaryFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       error,
     })
     return createPauseBoundaryNotSentResult(error)
@@ -211,61 +56,7 @@ async function persistCancellationIntent({
   let intentResult
   try {
     intentResult = await callback({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       order,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       reason,
     })
   } catch (cause) {
@@ -280,64 +71,8 @@ async function persistCancellationIntent({
       cause,
       explanation: `REASON: Operational State threw while persisting the cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
-    reportCancellationBoundaryFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      error,
-    })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return createPauseBoundaryNotSentResult(error)
   }
   if (intentResult?.ok !== true || intentResult.data?.durable !== true) {
@@ -352,99 +87,22 @@ async function persistCancellationIntent({
       cause: intentResult?.errors?.[0],
       explanation: `REASON: Operational State did not acknowledge durable cancellation intent for ${order.market.symbol}; broker cancellation was not attempted.`,
     })
-    reportCancellationBoundaryFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      error,
-    })
+    reportCancellationBoundaryFailure({ logger,
+error })
     return createPauseBoundaryNotSentResult(error)
   }
   return undefined
 }
 
 function createCancellationOutcomeFailure({
-
-
-
-  logger,
-
-
-
-  order,
-
-
-
-  reason,
-
-
-
-  state,
-
-
-
-  cause,
-
-
-
-  code,
-
-
-
-  explanation,
-}) {
+                                            logger,
+                                            order,
+                                            reason,
+                                            state,
+                                            cause,
+                                            code,
+                                            explanation,
+                                          }) {
   const error = createCancellationBoundaryError({
     code,
     operation: "persist-operational-state-cancellation-outcome",
@@ -456,101 +114,28 @@ function createCancellationOutcomeFailure({
     explanation,
   })
   reportCancellationBoundaryFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    error,
-  })
+                                      logger,
+                                      error,
+                                    })
   return {
-
     ok: false,
-
     cancellationOutcome: "OUTCOME_UNKNOWN",
-
     errors: [error],
   }
 }
 
 async function persistCancellationOutcome({
-
   callback,
-
   order,
-
   canceledOrder,
-
   reason,
-
   outcome,
-
   logger,
-
   state,
 }) {
   if (typeof callback !== "function") {
     return createCancellationOutcomeFailure({
-      logger,
-      order,
-      reason,
-      state,
+      logger, order, reason, state,
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE,
       explanation: `REASON: Operational State cancellation-outcome persistence is unavailable for ${order.market.symbol}; the broker cancellation outcome cannot be considered durable.`,
     })
@@ -558,38 +143,14 @@ async function persistCancellationOutcome({
   let result
   try {
     result = await callback({
-
-
-
-
-
-      order,
-
-
-
-
-
-      canceledOrder,
-
-
-
-
-
-      reason,
-
-
-
-
-
-      outcome,
-    })
+                              order,
+                              canceledOrder,
+                              reason,
+                              outcome,
+                            })
   } catch (cause) {
     return createCancellationOutcomeFailure({
-      logger,
-      order,
-      reason,
-      state,
-      cause,
+      logger, order, reason, state, cause,
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_PERSISTENCE_FAILED,
       explanation: `REASON: Operational State threw while persisting the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
     })
@@ -598,80 +159,16 @@ async function persistCancellationOutcome({
     return undefined
   }
   return createCancellationOutcomeFailure({
-    logger,
-    order,
-    reason,
-    state,
-    cause: result?.errors?.[0],
+    logger, order, reason, state, cause: result?.errors?.[0],
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_OUTCOME_NOT_DURABLE,
     explanation: `REASON: Operational State did not acknowledge the ${outcome} cancellation outcome for ${order.market.symbol}; the cancellation result remains unknown.`,
   })
 }
 
 function classifyCancellationResponse({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  cancelResult,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  order,
-}) {
+    cancelResult,
+    order,
+  }) {
   let outcome
   let canceledOrder
   if (cancelResult?.ok === true && cancelResult.data instanceof CanonicalOrder) {
@@ -699,99 +196,19 @@ function classifyCancellationResponse({
     outcome = "UNCONFIRMED"
   }
   return {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     outcome,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     canceledOrder,
   }
 }
 
 async function handleCancellationRpcException({
-
-
-
-
-
-  error,
-
-
-
-
-
-  callback,
-
-
-
-
-
-  order,
-
-
-
-
-
-  reason,
-
-
-
-
-
-  logger,
-
-
-
-
-
-  state,
-}) {
+                                                error,
+                                                callback,
+                                                order,
+                                                reason,
+                                                logger,
+                                                state,
+                                              }) {
   const brokerError = createCancellationBoundaryError({
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_FAILED,
     operation: "cancel-owned-buy-order",
@@ -802,56 +219,8 @@ async function handleCancellationRpcException({
     cause: error,
     explanation: `REASON: The broker cancellation request failed for ${order.market.symbol}; exchange outcome is unknown and authoritative reconciliation is required.`,
   })
-  reportCancellationBoundaryFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    error: brokerError,
-  })
+  reportCancellationBoundaryFailure({ logger,
+error: brokerError })
   const recorded = await persistCancellationOutcome({
     callback,
     order,
@@ -862,11 +231,7 @@ async function handleCancellationRpcException({
   })
   if (recorded?.ok === false) {
     return {
-
-
       ...recorded,
-
-
       errors: [brokerError, ...(recorded.errors ?? [])],
     }
   }
@@ -878,82 +243,16 @@ async function handleCancellationRpcException({
 }
 
 async function persistCancellationClassification({
-
-
-
   callback,
-
-
-
   order,
-
-
-
   reason,
-
-
-
   cancelResult,
-
-
-
   logger,
-
-
-
   state,
 }) {
   if (callback) {
     const classification = classifyCancellationResponse({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       cancelResult,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       order,
     })
     const outcomeFailure = await persistCancellationOutcome({
@@ -969,9 +268,9 @@ async function persistCancellationClassification({
       return {
         ...outcomeFailure,
         errors: [
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ...(Array.isArray(cancelResult?.errors) ? cancelResult.errors : []),
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ...(outcomeFailure.errors ?? []),
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ],
+          ...(Array.isArray(cancelResult?.errors) ? cancelResult.errors : []),
+          ...(outcomeFailure.errors ?? []),
+        ],
       }
     }
     if (["UNKNOWN", "UNCONFIRMED"].includes(classification.outcome)) {
@@ -985,58 +284,8 @@ async function persistCancellationClassification({
         cause: cancelResult?.errors?.[0],
         explanation: `REASON: The broker cancellation response did not confirm the owned order identity and terminal state for ${order.market.symbol}; authoritative reconciliation is required.`,
       })
-      reportCancellationBoundaryFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        error,
-      })
+      reportCancellationBoundaryFailure({ logger,
+error })
       return {
         ok: false,
         cancellationOutcome: "OUTCOME_UNKNOWN",
@@ -1055,15 +304,7 @@ function createPauseBoundaryNotSentResult(errors) {
     cancellationOutcome: "NOT_SENT",
     errors: failures,
     ...(error?.reasonCode === undefined ? {} : {
-
-
-
-
       pauseReason: error.reasonCode,
-
-
-
-
       reasonCode: error.reasonCode,
     }),
     ...(error?.explanation === undefined ? {} : { explanation: error.explanation }),
@@ -1071,67 +312,10 @@ function createPauseBoundaryNotSentResult(errors) {
 }
 
 function requiresStrategySafetyPauseBoundary({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  state,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  symbol,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  reason,
-}) {
+                                               state,
+                                               symbol,
+                                               reason,
+                                             }) {
   return reason === "STRATEGY_SAFETY_PAUSE" ||
     state.strategySafetyPauseCancellationInProgress.has(symbol) ||
     state.strategySafetyPauseStatuses.get(symbol)?.status === "CANCELLING"
@@ -1160,127 +344,17 @@ function createSafetyPauseBoundaryFailure({
     cause,
     explanation,
   })
-  reportCancellationBoundaryFailure({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    logger,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    error,
-  })
+  reportCancellationBoundaryFailure({ logger,
+error })
   return createPauseBoundaryNotSentResult(error)
 }
 
 function mapStrategySafetyPauseEvent({
-
-
-
-
-
-
-
-
-
-
-
-
-  state,
-
-
-
-
-
-
-
-
-
-
-
-
-  order,
-
-
-
-
-
-
-
-
-
-
-
-
-  reason,
-
-
-
-
-
-
-
-
-
-
-
-
-  logger,
-}) {
+                                       state,
+                                       order,
+                                       reason,
+                                       logger,
+                                     }) {
   const dataResult = mapStrategyPausedData({
     symbol: order.market.symbol,
     reason: state.strategySafetyPauseStatuses.get(order.market.symbol)?.reason,
@@ -1303,37 +377,13 @@ function mapStrategySafetyPauseEvent({
 }
 
 async function publishStrategyPauseEvent({
-
-
-
-
-  eventPublisher,
-
-
-
-
-  data,
-
-
-
-
-  order,
-
-
-
-
-  reason,
-
-
-
-
-  state,
-
-
-
-
-  logger,
-}) {
+                                           eventPublisher,
+                                           data,
+                                           order,
+                                           reason,
+                                           state,
+                                           logger,
+                                         }) {
   const { symbol } = order.market
   try {
     const publication = await eventPublisher.publish({
@@ -1357,37 +407,7 @@ async function publishStrategyPauseEvent({
     }
     const status = state.strategySafetyPauseStatuses.get(symbol)
     state.strategySafetyPauseStatuses.set(symbol, Object.freeze({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       ...status,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       pauseEventPublished: true,
     }))
     return undefined
@@ -1408,42 +428,12 @@ async function publishStrategyPauseEvent({
 }
 
 async function publishStrategySafetyPauseEvent({
-
-
-
-
-
-
-  state,
-
-
-
-
-
-
-  eventPublisher,
-
-
-
-
-
-
-  order,
-
-
-
-
-
-
-  reason,
-
-
-
-
-
-
-  logger,
-}) {
+                                                 state,
+                                                 eventPublisher,
+                                                 order,
+                                                 reason,
+                                                 logger,
+                                               }) {
   const { symbol } = order.market
   if (typeof eventPublisher?.publish !== "function") {
     return createSafetyPauseBoundaryFailure({
@@ -1458,48 +448,10 @@ async function publishStrategySafetyPauseEvent({
       explanation: `REASON: The strategy safety-pause event publisher is unavailable for ${symbol}; BUY cancellation was not sent.`,
     })
   }
-  const dataResult = mapStrategySafetyPauseEvent({
-
-
-
-
-
-
-
-
-
-    state,
-
-
-
-
-
-
-
-
-
-    order,
-
-
-
-
-
-
-
-
-
-    reason,
-
-
-
-
-
-
-
-
-
-    logger,
-  })
+  const dataResult = mapStrategySafetyPauseEvent({ state,
+order,
+reason,
+logger })
   if (dataResult?.ok === false) {
     return dataResult
   }
@@ -1514,40 +466,10 @@ async function publishStrategySafetyPauseEvent({
 }
 
 async function ensureStrategySafetyPauseAtBrokerBoundary({
-
-
-
-
-
-
   state,
-
-
-
-
-
-
   eventPublisher,
-
-
-
-
-
-
   order,
-
-
-
-
-
-
   reason,
-
-
-
-
-
-
   logger,
 }) {
   const { symbol } = order.market
@@ -1555,56 +477,8 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
   // Explicit safety-pause cancellations and durable CANCELLING status both
   // require the pause boundary, even if the in-memory marker has unwound.
   if (!requiresStrategySafetyPauseBoundary({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     state,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     symbol,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     reason,
   })) {
     return undefined
@@ -1628,66 +502,22 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
     return undefined
   }
   return publishStrategySafetyPauseEvent({
-
-
-
-
     state,
-
-
-
-
     eventPublisher,
-
-
-
-
     order,
-
-
-
-
     reason,
-
-
-
-
     logger,
   })
 }
 
 async function executeBrokerCancellation({
-
-
-
-
-  broker,
-
-
-
-
-  callback,
-
-
-
-
-  order,
-
-
-
-
-  reason,
-
-
-
-
-  logger,
-
-
-
-
-  state,
-}) {
+                                           broker,
+                                           callback,
+                                           order,
+                                           reason,
+                                           logger,
+                                           state,
+                                         }) {
   logOrderLifecycle({
     logger,
     order,
@@ -1717,61 +547,10 @@ async function executeBrokerCancellation({
 }
 
 async function cancelOrderWithOperationalStateTransition({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  dependencies,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  order,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  reason,
-}) {
+                                                           dependencies,
+                                                           order,
+                                                           reason,
+                                                         }) {
   const {
     broker,
     onOperationalStateCancellationIntent,
@@ -1809,9 +588,9 @@ async function cancelOrderWithOperationalStateTransition({
       return {
         ...recordedOutcome,
         errors: [
-                                ...(pauseGate.errors ?? []),
-                                ...(recordedOutcome.errors ?? []),
-                                ],
+          ...(pauseGate.errors ?? []),
+          ...(recordedOutcome.errors ?? []),
+        ],
       }
     }
     return pauseGate
@@ -1828,67 +607,7 @@ async function cancelOrderWithOperationalStateTransition({
 
 
 export function createConservativeOrderCancellationCommand({
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   dependencies,
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   state,
 } = {}) {
   const {
