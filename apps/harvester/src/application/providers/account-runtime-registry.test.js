@@ -28,17 +28,20 @@ test("creates independent in-memory trading state for each provider account", ()
 
   assert.notEqual(first.state.portfolio, second.state.portfolio, "Accounts must not share Portfolio instances.")
   assert.notEqual(first.state.orderRegistry, second.state.orderRegistry, "Accounts must not share OrderRegistry instances.")
-  assert.notEqual(first.state.recoveryLedgers, second.state.recoveryLedgers, "Strategy accounting ledgers must remain account-local.")
+  assert.equal(Object.hasOwn(first.state, "recoveryLedgers"), false, "Conservative RecoveryLedger state must remain inside its strategy-owned capability.")
+  assert.equal(Object.hasOwn(second.state, "recoveryLedgers"), false, "Conservative RecoveryLedger state must not be owned by the generic account runtime.")
   assert.equal(Object.hasOwn(first.state, "aggressiveInventoryBasisLedgers"), false, "Aggressive inventory-basis state must not be owned by the shared account runtime.")
   assert.equal(Object.hasOwn(first.state, "aggressiveGridStates"), false, "Aggressive grid state must remain inside its strategy-owned capability.")
-  assert.notEqual(first.state.legacyPositionReducerBuyExecutionByCycle, second.state.legacyPositionReducerBuyExecutionByCycle, "LPR BUY execution accumulators must remain account-local.")
-  assert.equal(first.state.legacyPositionReducerBuyExecutionByCycle instanceof Map, true, "LPR BUY execution state must be an account-local Map.")
-  assert.equal(first.state.legacyPositionReducerSellReservations instanceof Map, true, "LPR SELL reservations must be an account-local Map.")
-  assert.equal(first.state.legacyPositionReducerCycleStates instanceof Map, true, "RS cycle state must be account-local.")
-  assert.equal(first.state.legacyPositionReducerCycleOutcomes instanceof Map, true, "RS cycle outcomes must be account-local.")
-  assert.notEqual(first.state.legacyPositionReducerCycleStates, second.state.legacyPositionReducerCycleStates)
-  assert.notEqual(first.state.legacyPositionReducerCycleOutcomes, second.state.legacyPositionReducerCycleOutcomes)
-  assert.notEqual(first.state.legacyPositionReducerSellReservations, second.state.legacyPositionReducerSellReservations, "LPR SELL reservations must not be shared across accounts.")
+  for (const property of [
+    "legacyPositions",
+    "legacyPositionReducerBuyExecutionByCycle",
+    "legacyPositionReducerSellReservations",
+    "legacyPositionReducerCycleStates",
+    "legacyPositionReducerCycleOutcomes",
+  ]) {
+    assert.equal(Object.hasOwn(first.state, property), false, `LPR state ${property} must remain inside the LPR bounded context.`)
+    assert.equal(Object.hasOwn(second.state, property), false, `LPR state ${property} must not be owned by the generic account runtime.`)
+  }
   assert.notEqual(first.state.journalFills, second.state.journalFills, "Applied-fill identities must remain account-local.")
   assert.notEqual(first.state.pausedMarkets, second.state.pausedMarkets, "A pause in one account must not pause another account.")
   assert.notEqual(first.marketMetadata, second.marketMetadata, "Market metadata state must not be shared across account contexts.")
@@ -165,7 +168,6 @@ test("shares one account Portfolio, OrderRegistry, and serialized queue across C
   assert.equal(conservative.getPortfolio(), state.portfolio)
   assert.equal(legacyPositionReducer.getPortfolio(), state.portfolio)
   assert.equal(legacyPositionReducer.getOrderRegistry(), state.orderRegistry)
-  assert.equal(state.legacyPositions instanceof Map, true)
   assertSharedMapProperty({
     state,
     property: "legacyPositions",
@@ -175,16 +177,6 @@ test("shares one account Portfolio, OrderRegistry, and serialized queue across C
     state,
     conservative,
     legacyPositionReducer,
-  })
-  assertSharedMapProperty({
-    state,
-    property: "recoveryLedgers",
-    value: new Map(),
-  })
-  assertSharedMapProperty({
-    state,
-    property: "legacyPositionReducerBuyExecutionByCycle",
-    value: new Map(),
   })
   assertSharedOrderRegistryProperty({
     state,
