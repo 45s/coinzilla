@@ -400,7 +400,7 @@ test("rejects unsupported API content types and oversized JSON bodies", async ()
 })
 
 test("returns a safe native failure code without exposing private exception details", async () => {
-  const storageFailure = Object.assign(new Error("private database path and credentials"), {
+  const storageFailure = Object.assign(new Error("unable to open C:\\Users\\operator\\private.db with access_token=secret"), {
     code: "SQLITE_CANTOPEN",
   })
   await withServer({
@@ -416,10 +416,12 @@ test("returns a safe native failure code without exposing private exception deta
       assert.equal(response.status, 503)
       const body = await response.json()
       assert.equal(body.error.code, "ACCOUNTS_UNAVAILABLE")
-      assert.equal(body.error.reason, "The underlying operation failed with SQLITE_CANTOPEN. See the Harvester log entry for component=youtube-manager to inspect the underlying cause.",
-        "The response should expose a safe, actionable reason without revealing the native exception message.")
-      assert.equal(JSON.stringify(body).includes("private database path and credentials"), false,
-        "The response must not disclose the native exception message.")
+      assert.equal(body.error.reason, "SQLITE_CANTOPEN: unable to open [redacted path] with access_token=[redacted]",
+        "The response should expose the actual sanitized failure reason.")
+      assert.equal(JSON.stringify(body).includes("C:\\\\Users\\\\operator") , false,
+        "The response must not disclose an absolute filesystem path.")
+      assert.equal(JSON.stringify(body).includes("access_token=secret"), false,
+        "The response must not disclose credential material.")
     },
   })
 })
