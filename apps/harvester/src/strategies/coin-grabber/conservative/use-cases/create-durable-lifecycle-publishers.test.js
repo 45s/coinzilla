@@ -520,7 +520,8 @@ nodeTest("wraps synchronous lifecycle publisher exceptions with event and order 
       publish: () => { throw cause },
       flushWrites: async () => {
         flushCalls += 1
-        return { ok: true, durable: true }
+        return { ok: true,
+durable: true }
       },
     },
     logger: { error: (record) => logs.push(record) },
@@ -558,7 +559,8 @@ nodeTest("rejects an explicitly pending cancellation publication without awaitin
       publish: () => ({ pending: true }),
       flushWrites: async () => {
         flushCalls += 1
-        return { ok: true, durable: true }
+        return { ok: true,
+durable: true }
       },
     },
   })
