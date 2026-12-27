@@ -16,6 +16,7 @@ import { RecoveryLedger, updateTradingAccounting } from "../../strategies/coin-g
 import { isLegacyPositionReducerOrder } from "../../strategies/legacy-position-reducer/index.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const projectHarvesterJournalRecovery = (options = {}) =>
   projectHarvesterJournalRecoveryWithoutPolicy({
     validateStrategySubmissionOwnership,
@@ -25,7 +26,7 @@ const projectHarvesterJournalRecovery = (options = {}) =>
   })
 const restoreHarvesterJournalState = (options = {}) =>
   restoreHarvesterJournalStateWithoutAdapters({
-    strategyReplayAdapters: createHarvesterJournalReplayAdapters(),
+    strategyReplayAdapters,
     ...options,
   })
 
