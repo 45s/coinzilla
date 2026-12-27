@@ -115,9 +115,12 @@ function resolveExplicitJournalStrategyId({ explicitStrategyId, purposeCandidate
 }
 
 function resolveLegacyJournalModeStrategyId({ item, matchingOrder, sessions }) {
-  const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
+  const strategyMode = resolveLegacyJournalStrategyMode({ item,
+sessions })
   const modeCandidates = resolveStrategyCandidates({
-    context: { item, matchingOrder, strategyMode },
+    context: { item,
+matchingOrder,
+strategyMode },
     resolvers: [
       resolveAggressiveJournalStrategyId,
       resolveConservativeJournalStrategyId,
@@ -128,7 +131,7 @@ function resolveLegacyJournalModeStrategyId({ item, matchingOrder, sessions }) {
     candidates: modeCandidates,
     evidence: "mode",
   })
-  if (modeStrategyId) return modeStrategyId
+  if (modeStrategyId) {return modeStrategyId}
   if (strategyMode) {
     throw new Error(
       `Legacy Journal replay cannot infer a strategy identity from mode ${strategyMode}`,
@@ -140,9 +143,12 @@ function resolveLegacyJournalModeStrategyId({ item, matchingOrder, sessions }) {
 }
 
 function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
-  const matchingOrder = findOrderForJournalFill({ item, orders })
-  const explicitStrategyId = getExplicitJournalStrategyId({ item, matchingOrder })
-  const purposeContext = createLegacyJournalPurposeContext({ item, matchingOrder })
+  const matchingOrder = findOrderForJournalFill({ item,
+orders })
+  const explicitStrategyId = getExplicitJournalStrategyId({ item,
+matchingOrder })
+  const purposeContext = createLegacyJournalPurposeContext({ item,
+matchingOrder })
   const purposeCandidates = resolveStrategyCandidates({
     context: purposeContext,
     resolvers: [
@@ -152,15 +158,18 @@ function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
     ],
   })
   if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
-    return resolveExplicitJournalStrategyId({ explicitStrategyId, purposeCandidates })
+    return resolveExplicitJournalStrategyId({ explicitStrategyId,
+purposeCandidates })
   }
 
   const purposeStrategyId = resolveUniqueStrategyCandidate({
     candidates: purposeCandidates,
     evidence: "purpose",
   })
-  if (purposeStrategyId) return purposeStrategyId
-  return resolveLegacyJournalModeStrategyId({ item, matchingOrder, sessions })
+  if (purposeStrategyId) {return purposeStrategyId}
+  return resolveLegacyJournalModeStrategyId({ item,
+matchingOrder,
+sessions })
 }
 
 function replayJournalFill({
