@@ -71,35 +71,6 @@ export function createSessionStreamFileInventory({ selection, artifactProvenance
   }
 }
 
-export function resolveRecoveryProcessIdentityStatus(selection) {
-  const identity = selection.recoveryProcessIdentity
-  if (!identity) {
-    return "missing"
-  }
-  if (identity.runtimeSessionId !== selection.recoveryRuntimeSessionId) {
-    return "mismatched"
-  }
-  const matchingSessions = selection.sessions.filter((session) =>
-    session.runtimeSessionId === selection.recoveryRuntimeSessionId
-  )
-  if (matchingSessions.length === 0) {
-    return "unverifiable"
-  }
-  if (matchingSessions.length > 1) {
-    return "mismatched"
-  }
-  const [session] = matchingSessions
-  if (Number.isSafeInteger(identity.processId) && session.processId !== identity.processId) {
-    return "mismatched"
-  }
-  if (identity.startedAt && session.startedAt !== identity.startedAt) {
-    return "mismatched"
-  }
-  if (identity.source?.commit && session.sourceRevision !== identity.source.commit) {
-    return "mismatched"
-  }
-  return "matched"
-}
 
 export function resolveOverallEvidenceStatus({ selection, recoveryProcessIdentityStatus, unverifiableSessions, streams } = {}) {
   if (selection.status === "ambiguous" || selection.runtimeCorrelationStatus === "unverifiable") {
