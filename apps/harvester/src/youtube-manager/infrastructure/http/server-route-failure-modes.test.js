@@ -470,6 +470,10 @@ test("logs readiness-check exceptions and returns only a safe native reason code
     },
   })
   assert.equal(logs.length, 1)
-  assert.equal(logs[0].error, readinessError,
-    "The original readiness exception must remain available in structured logs.")
+  assert.equal(logs[0].error.name, "Error")
+  assert.equal(logs[0].error.code, "SQLITE_CANTOPEN")
+  assert.equal(logs[0].error.message, "private database path",
+    "The safe summary must preserve only the sanitized diagnostic message.")
+  assert.notEqual(logs[0].error, readinessError,
+    "The logger must never receive the raw native Error object.")
 })
