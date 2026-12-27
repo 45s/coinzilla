@@ -5,7 +5,7 @@ import os from "node:os"
 import path from "node:path"
 
 import { Journal } from "./journal.js"
-import { JournalEventWriteError, JOURNAL_EVENT_WRITE_ERROR_CODES } from "./journal-event-write-error.js"
+import { JournalEventSerializationError, JOURNAL_EVENT_WRITE_ERROR_CODES } from "./journal-event-write-error.js"
 
 test("reports a typed Journal serialization failure with event identity and original cause", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "coinzilla-journal-write-error-"))
@@ -45,8 +45,8 @@ reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE" },
 
     const flushed = await journal.flushWrites()
     assert.equal(flushed.ok, false)
-    assert.equal(flushed.errors[0] instanceof JournalEventWriteError, true)
-    assert.equal(flushed.errors[0].name, "JournalEventWriteError")
+    assert.equal(flushed.errors[0] instanceof JournalEventSerializationError, true)
+    assert.equal(flushed.errors[0].name, "JournalEventSerializationError")
     assert.equal(flushed.errors[0].code, JOURNAL_EVENT_WRITE_ERROR_CODES.SERIALIZATION_FAILED)
     assert.equal(flushed.errors[0].cause instanceof TypeError, true)
     assert.match(flushed.errors[0].cause.message, /data.*strategyId/)
