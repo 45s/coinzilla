@@ -889,7 +889,7 @@ function subscribeToWebSocketUpdates({
  * Failed reads remain explicit and never become fabricated empty snapshots.
  * An empty provider list is a valid snapshot for a Harvester with no active accounts.
  *
- * @param {{server: object, eventBus: object, operator?: object}} input
+ * @param {{server?: object, servers?: object[], eventBus: object, operator?: object}} input
  * @returns {Readonly<{close: () => Promise<void>}>}
  */
 export function attachTradingHistoryWebSocket({ server, servers, eventBus, exchangeAccounts = [], subscribeExchangeAccountUpdates, operator } = {}) {
