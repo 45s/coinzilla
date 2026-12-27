@@ -1,9 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { projectHarvesterJournalRecovery } from "./project-harvester-journal-recovery-with-deferrals.js"
+import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutAdapters } from "./project-harvester-journal-recovery-with-deferrals.js"
 import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const strategyProjectionAdapters = createHarvesterJournalReplayAdapters()
+const projectHarvesterJournalRecovery = (options = {}) =>
+  projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters, ...options })
 
 function record({ name, data, id = name })
   return {
