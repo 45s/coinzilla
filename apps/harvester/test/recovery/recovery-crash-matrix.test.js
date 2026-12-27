@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutAdapters } from "../../src/journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
 import { restoreHarvesterJournalState } from "../../src/journal/application/restore-state.js"
-import { createHarvesterJournalReplayAdapters } from "../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterJournalReplayAdapters } from "../../src/bootstrap/create-harvester-journal-replay-adapters.js"
 import { createRecoveryCrashFixture } from "../../test-support/recovery/recovery-crash-fixtures.js"
 
 function mapRestoredOrders({ orderRegistry }) {
