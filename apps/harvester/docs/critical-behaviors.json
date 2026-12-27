@@ -2986,6 +2986,7 @@
       "title": "Shutdown ordering, process-lock retention and safe release",
       "sourceModules": [
         "src/bootstrap/providers/start-provider-accounts.js",
+        "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
         "src/bootstrap/shutdown/create-shutdown-coordinator.js",
         "src/bootstrap/shutdown/create-shutdown-handler.js",
         "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
@@ -3445,6 +3446,11 @@
           "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
           "name": "shares one ten-minute deadline across participant proof, final sweep and re-proof",
           "kind": "failure"
+        },
+        {
+          "path": "test/telegram-notification-journal.test.js",
+          "name": "omits unresolved optional strategy IDs from derived notification events before Journal persistence",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -12749,6 +12755,15 @@
     },
     {
       "path": "src/bootstrap/start-harvester/service-startup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
