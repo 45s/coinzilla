@@ -4,7 +4,7 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { isLegacyPositionReducerOrder } from "../index.js"
 import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutPolicy } from "../../../journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterJournalReplayAdapters } from "../../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterJournalReplayAdapters } from "../../../bootstrap/create-harvester-journal-replay-adapters.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
