@@ -1983,7 +1983,10 @@
         "src/operation-state/infrastructure/helpers/operational-state-decimal-validation.js",
         "src/operation-state/infrastructure/operational-state-canonical.js",
         "src/operation-state/use-cases/initialize-operational-state-cli.js",
-        "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.js"
+        "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.js",
+        "src/bootstrap/harvester-operational-state-callbacks.js",
+        "src/bootstrap/operational-state/harvester-operational-state-startup.js",
+        "src/bootstrap/operational-state/prepare-process-operational-state-store.js"
       ],
       "integrationRequired": true,
       "tests": [
