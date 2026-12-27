@@ -59,3 +59,5 @@ export {
 export { createLegacyPositionReducerOperationalStateProjector } from "./infrastructure/project-operational-state.js"
 export { validateLegacyPositionReducerConfiguration } from "./infrastructure/validate-config.js"
 export { isLegacyPositionReducerOrder } from "./infrastructure/project-operational-state.js"
+
+export { validateLegacyPositionReducerStopRaisedFact, rejectLegacyPositionReducerHistoricalMixedSellAppend } from "./infrastructure/validate-strategy-facts.js"
