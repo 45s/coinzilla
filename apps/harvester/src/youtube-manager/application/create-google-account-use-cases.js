@@ -1,29 +1,42 @@
+import { SystemCustomError } from "@coinzilla/utils"
+
 const REQUIRED_YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 
-export class YouTubeManagerOAuthError extends Error {
-  constructor({ code, message }) {
-    super(message)
-    this.name = "YouTubeManagerOAuthError"
-    this.code = code
+export class YouTubeManagerOAuthError extends SystemCustomError {
+  constructor({ code, message, cause }) {
+    super(message, {
+      code,
+      context: {
+        component: "youtube-manager",
+        operation: "google-oauth",
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
   }
 }
 
 async function revokeUnpersistedRefreshToken({ googleOAuth, refreshToken }) {
-  if (!refreshToken) {return}
+  if (!refreshToken) {return null}
   try {
     await googleOAuth.revokeToken({ token: refreshToken })
-  } catch {
-    // Never persist a credential when verification or account persistence failed.
+    return null
+  } catch (error) {
+    return error
   }
 }
 
 async function persistAuthorizedAccount({ tokens, transaction, googleOAuth, accounts }) {
   if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
-    await revokeUnpersistedRefreshToken({ googleOAuth,
+    const revokeFailure = await revokeUnpersistedRefreshToken({ googleOAuth,
 refreshToken: tokens.refreshToken })
     throw new YouTubeManagerOAuthError({
       code: "YOUTUBE_SCOPE_NOT_GRANTED",
       message: "The required YouTube comment permission was not granted.",
+      ...(revokeFailure ? {
+        cause: new AggregateError([revokeFailure], "The unpersisted Google credential could not be revoked.", {
+          cause: revokeFailure,
+        }),
+      } : {}),
     })
   }
   try {
@@ -37,9 +50,20 @@ refreshToken: tokens.refreshToken })
     return Object.freeze({ accountId,
 identity })
   } catch (failure) {
-    await revokeUnpersistedRefreshToken({ googleOAuth,
+    const revokeFailure = await revokeUnpersistedRefreshToken({ googleOAuth,
 refreshToken: tokens.refreshToken })
-    throw failure
+    if (failure instanceof YouTubeManagerOAuthError && !revokeFailure) {
+      throw failure
+    }
+    throw new YouTubeManagerOAuthError({
+      code: "GOOGLE_ACCOUNT_LINK_FAILED",
+      message: "Google account identity could not be verified or saved.",
+      cause: revokeFailure
+        ? new AggregateError([failure, revokeFailure], "Google account linking and credential cleanup both failed.", {
+          cause: failure,
+        })
+        : failure,
+    })
   }
 }
 
@@ -77,10 +101,19 @@ async function completeAuthorization({
       message: "Google did not return an authorization code.",
     })
   }
-  const tokens = await googleOAuth.exchangeAuthorizationCode({
-    code,
-    codeVerifier: transaction.codeVerifier,
-  })
+  let tokens
+  try {
+    tokens = await googleOAuth.exchangeAuthorizationCode({
+      code,
+      codeVerifier: transaction.codeVerifier,
+    })
+  } catch (cause) {
+    throw new YouTubeManagerOAuthError({
+      code: "GOOGLE_AUTHORIZATION_CODE_EXCHANGE_FAILED",
+      message: "Google could not complete the authorization-code exchange.",
+      cause,
+    })
+  }
   const linkedAccount = await persistAuthorizedAccount({ tokens,
 transaction,
 googleOAuth,
@@ -105,22 +138,40 @@ accountId })
     tokens = await googleOAuth.refreshAccessToken({ refreshToken })
   } catch (failure) {
     if (failure?.code === "invalid_grant") {
-      accounts.markReauthorizationRequired({ ownerId,
+      try {
+        accounts.markReauthorizationRequired({ ownerId,
 accountId })
+      } catch (cause) {
+        throw new YouTubeManagerOAuthError({
+          code: "REAUTHORIZATION_STATE_UPDATE_FAILED",
+          message: "The Google account requires reauthorization, but its local account state could not be updated.",
+          cause,
+        })
+      }
       throw new YouTubeManagerOAuthError({
         code: "REAUTHORIZATION_REQUIRED",
         message: "This Google account must be reauthorized.",
+        cause: failure,
       })
     }
     throw new YouTubeManagerOAuthError({
       code: "GOOGLE_TEMPORARILY_UNAVAILABLE",
       message: "Google authorization is temporarily unavailable.",
+      cause: failure,
     })
   }
   if (tokens.refreshToken) {
-    accounts.replaceRefreshToken({ ownerId,
+    try {
+      accounts.replaceRefreshToken({ ownerId,
 accountId,
 refreshToken: tokens.refreshToken })
+    } catch (cause) {
+      throw new YouTubeManagerOAuthError({
+        code: "REFRESH_CREDENTIAL_PERSISTENCE_FAILED",
+        message: "Google rotated its refresh credential, but Harvester could not persist the replacement securely.",
+        cause,
+      })
+    }
   }
   return Object.freeze({
     accessToken: tokens.accessToken,
@@ -134,10 +185,11 @@ accountId })
   if (refreshToken) {
     try {
       await googleOAuth.revokeToken({ token: refreshToken })
-    } catch {
+    } catch (cause) {
       throw new YouTubeManagerOAuthError({
         code: "GOOGLE_REVOCATION_FAILED",
         message: "Google could not confirm credential revocation.",
+        cause,
       })
     }
   }
