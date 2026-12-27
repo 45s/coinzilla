@@ -112,7 +112,7 @@ function projectDeferredSubmissions({ records } = {}) {
 }
 
 export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership, isStrategyManagedSellOrder, strategyProjectionAdapters } = {}) {
-  const managedSellClassifier = isStrategyManagedSellOrder ?? strategyProjectionAdapters?.isStrategyManagedSellOrder
+  const managedSellClassifier = isStrategyManagedSellOrder
   if (!Array.isArray(records)) {
     return projectHarvesterJournalRecoveryCore({
       records,
