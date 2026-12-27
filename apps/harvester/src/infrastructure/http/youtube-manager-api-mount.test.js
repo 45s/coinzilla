@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { EventBus } from "@coinzilla/event-bus"
-import { startTradingHistoryApi } from "../../bootstrap/trading-history/start-trading-history-api.js"
+import { startHarvesterLocalApi } from "../../bootstrap/start-harvester-local-api.js"
 import { startTradingHistoryApiServer } from "./trading-history-api.js"
 
 function createQueries() {
@@ -106,10 +106,15 @@ test("returns an explicit unavailable response when optional YouTube initializat
   }
 })
 
-test("composes a specific missing-pairing reason without requiring Trading History persistence", async () => {
+test("composes a specific missing-pairing reason outside the Trading History bootstrap", async () => {
   const eventBus = new EventBus()
   let serverInput
-  const api = await startTradingHistoryApi({
+  const api = await startHarvesterLocalApi({
+    startApi: async ({ startServer, ...input }) => {
+      serverInput = await startServer({ ...input, queries: createQueries(), environment: "testnet" })
+      return { address: serverInput.address, close: () => serverInput.close() }
+    },
+    startServer: async () => ({ address: { address: "127.0.0.1", port: 4201 }, close: async () => {} }),
     database: null,
     eventBus,
     env: {
@@ -235,11 +240,11 @@ test("answers local Dashboard preflight requests while YouTube initialization is
   }
 })
 
-test("starts YouTube Manager through Harvester composition without trading-history persistence", async () => {
+test("starts YouTube Manager through process-level composition without trading-history persistence", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-youtube-api-"))
   const eventBus = new EventBus()
   const pairingCode = "test-only-pairing-code-32-characters"
-  const api = await startTradingHistoryApi({
+  const api = await startHarvesterLocalApi({
     database: null,
     eventBus,
     env: {
