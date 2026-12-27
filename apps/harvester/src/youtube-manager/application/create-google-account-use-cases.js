@@ -69,6 +69,39 @@ refreshToken: tokens.refreshToken })
   }
 }
 
+async function exchangeAuthorizationCode({ code, transaction, googleOAuth }) {
+  try {
+    return await googleOAuth.exchangeAuthorizationCode({
+      code,
+      codeVerifier: transaction.codeVerifier,
+    })
+  } catch (cause) {
+    throw new YouTubeManagerOAuthError({
+      code: "GOOGLE_AUTHORIZATION_CODE_EXCHANGE_FAILED",
+      message: "Google could not complete the authorization-code exchange.",
+      cause,
+      dashboardOrigin: transaction.dashboardOrigin,
+    })
+  }
+}
+
+async function linkAuthorizationAccount({ tokens, transaction, googleOAuth, accounts }) {
+  try {
+    return await persistAuthorizedAccount({ tokens, transaction, googleOAuth, accounts })
+  } catch (cause) {
+    if (cause instanceof YouTubeManagerOAuthError) {
+      cause.dashboardOrigin = transaction.dashboardOrigin
+      throw cause
+    }
+    throw new YouTubeManagerOAuthError({
+      code: "GOOGLE_ACCOUNT_LINK_FAILED",
+      message: "Google account identity could not be verified or saved.",
+      cause,
+      dashboardOrigin: transaction.dashboardOrigin,
+    })
+  }
+}
+
 async function completeAuthorization({
   state,
   code,
@@ -106,44 +139,13 @@ async function completeAuthorization({
       dashboardOrigin: transaction.dashboardOrigin,
     })
   }
-  let tokens
-  try {
-    tokens = await googleOAuth.exchangeAuthorizationCode({
-      code,
-      codeVerifier: transaction.codeVerifier,
-    })
-  } catch (cause) {
-    throw new YouTubeManagerOAuthError({
-      code: "GOOGLE_AUTHORIZATION_CODE_EXCHANGE_FAILED",
-      message: "Google could not complete the authorization-code exchange.",
-      cause,
-      dashboardOrigin: transaction.dashboardOrigin,
-    })
-  }
-  let linkedAccount
-  try {
-    linkedAccount = await persistAuthorizedAccount({ tokens,
-transaction,
-googleOAuth,
-accounts })
-  } catch (cause) {
-    if (cause instanceof YouTubeManagerOAuthError) {
-      cause.dashboardOrigin = transaction.dashboardOrigin
-      throw cause
-    }
-    throw new YouTubeManagerOAuthError({
-      code: "GOOGLE_ACCOUNT_LINK_FAILED",
-      message: "Google account identity could not be verified or saved.",
-      cause,
-      dashboardOrigin: transaction.dashboardOrigin,
-    })
-  }
+  const tokens = await exchangeAuthorizationCode({ code, transaction, googleOAuth })
+  const linkedAccount = await linkAuthorizationAccount({ tokens, transaction, googleOAuth, accounts })
   return Object.freeze({
     accountId: linkedAccount.accountId,
     dashboardOrigin: transaction.dashboardOrigin,
   })
 }
-
 async function getAccessToken({ ownerId, accountId, googleOAuth, accounts }) {
   const refreshToken = accounts.getRefreshToken({ ownerId,
 accountId })
