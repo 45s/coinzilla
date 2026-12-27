@@ -290,3 +290,39 @@ test("strategy-owned domain and use-case modules do not remain in generic roots"
     "Strategy application workflows and their direct tests must be owned by src/strategies/<strategy>/use-cases, not a generic use-cases/strategies tree.",
   )
 })
+
+
+test("Journal application owns generic replay contracts, not strategy-specific replay policy", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const journalApplication = modules.filter(({ file }) =>
+    file.startsWith("apps/harvester/src/journal/application/")
+  )
+  const strategyPolicy = /assertLegacyPositionReducerJournalReplayDeferred|createLegacyPositionReducerOrderOwnership|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|LEGACY_POSITION_REDUCER/
+  const violations = journalApplication
+    .filter(({ source }) => strategyPolicy.test(source))
+    .map(({ file }) => file)
+    .sort()
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "Journal application must orchestrate generic replay and restoration contracts without interpreting Legacy Position Reducer policy.",
+      "Strategy-owned replay deferrals, order ownership and cancellation classification belong in the strategy bounded context and are injected through generic capabilities.",
+      JSON.stringify(violations, null, 2),
+    ].join("\\n"),
+  )
+})
+
+test("shared Journal replay bootstrap composes strategy adapters without owning legacy strategy inference", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const adapter = modules.find(({ file }) =>
+    file === "apps/harvester/src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
+  )
+  assert.ok(adapter, "Journal replay composition must remain discoverable")
+  assert.doesNotMatch(
+    adapter.source,
+    /GRID_BUY|GRID_SELL|CONSERVATIVE_BUY|CONSERVATIVE_SELL|RECOVERY_BUY|RECOVERY_SELL|strategyIdByLegacyMode|resolveLegacyJournalStrategyIdFromPurpose/,
+    "Legacy purpose and mode interpretation must be implemented by strategy-owned replay capabilities, not the shared composition root.",
+  )
+})
