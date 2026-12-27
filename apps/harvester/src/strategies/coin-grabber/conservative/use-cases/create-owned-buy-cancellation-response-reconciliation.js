@@ -1,5 +1,8 @@
 import { CanonicalOrder } from "@coinzilla/entities"
-import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-publication-error.js"
+import {
+  CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
+  ConservativeDurableIntentPublicationError,
+} from "./durable-intent-publication-error.js"
 import { createOwnedBuyReconciliationError } from "./owned-buy-cancellation-errors.js"
 
 function isNotSentCancellationResult(result) {
