@@ -45,7 +45,7 @@
       "src/infrastructure/process/process-resource-cleanup.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-market-book.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.test.js",
-      "src/shared/bootstrap/create-harvester-order-event-context.test.js",
+      "src/bootstrap/create-harvester-order-event-context.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.test.js",
