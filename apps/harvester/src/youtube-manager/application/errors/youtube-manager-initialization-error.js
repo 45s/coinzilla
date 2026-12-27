@@ -40,10 +40,16 @@ function resolveUnderlyingError({ error, depth = 0 } = {}) {
     return error
   }
   if (error instanceof AggregateError && error.errors.length > 0) {
-    return resolveUnderlyingError({ error: error.errors[0], depth: depth + 1 })
+    return resolveUnderlyingError({
+      error: error.errors[0],
+      depth: depth + 1,
+    })
   }
   if (error.cause instanceof Error) {
-    return resolveUnderlyingError({ error: error.cause, depth: depth + 1 })
+    return resolveUnderlyingError({
+      error: error.cause,
+      depth: depth + 1,
+    })
   }
   return error
 }
@@ -100,6 +106,36 @@ export class YoutubeManagerInitializationError extends SystemCustomError {
 }
 
 
+function createSafeErrorSummaryBase({ error } = {}) {
+  return {
+    name: typeof error?.name === "string" ? error.name : "Error",
+    message: redactDiagnosticText(error?.message ?? String(error ?? "")),
+  }
+}
+
+function addSafeErrorCode({ summary, error } = {}) {
+  if (typeof error?.code === "string" && /^[A-Z0-9_.-]{1,80}$/.test(error.code)) {
+    summary.code = error.code
+  }
+}
+
+function addSafeErrorCauses({ summary, error, depth } = {}) {
+  if (error?.cause !== undefined) {
+    summary.cause = toYoutubeManagerSafeErrorSummary({
+      error: error.cause,
+      depth: depth + 1,
+    })
+  }
+  if (error instanceof AggregateError && error.errors.length > 0) {
+    summary.errors = error.errors.slice(0, 3).map((nestedError) => (
+      toYoutubeManagerSafeErrorSummary({
+        error: nestedError,
+        depth: depth + 1,
+      })
+    ))
+  }
+}
+
 export function toYoutubeManagerSafeErrorSummary({ error, depth = 0 } = {}) {
   if (depth >= 4) {
     return Object.freeze({
@@ -107,21 +143,16 @@ export function toYoutubeManagerSafeErrorSummary({ error, depth = 0 } = {}) {
       message: "The diagnostic cause chain was truncated.",
     })
   }
-  const summary = {
-    name: typeof error?.name === "string" ? error.name : "Error",
-    message: redactDiagnosticText(error?.message ?? String(error ?? "")),
-  }
-  if (typeof error?.code === "string" && /^[A-Z0-9_.-]{1,80}$/.test(error.code)) {
-    summary.code = error.code
-  }
-  if (error?.cause !== undefined) {
-    summary.cause = toYoutubeManagerSafeErrorSummary({ error: error.cause, depth: depth + 1 })
-  }
-  if (error instanceof AggregateError && error.errors.length > 0) {
-    summary.errors = error.errors.slice(0, 3).map((nestedError) => (
-      toYoutubeManagerSafeErrorSummary({ error: nestedError, depth: depth + 1 })
-    ))
-  }
+  const summary = createSafeErrorSummaryBase({ error })
+  addSafeErrorCode({
+    summary,
+    error,
+  })
+  addSafeErrorCauses({
+    summary,
+    error,
+    depth,
+  })
   return Object.freeze(summary)
 }
 
