@@ -531,7 +531,7 @@ errors: [processingFailure] }),
           ok: true,
           data: [
             createCanonicalBuyFill({ quantity: "0.05" }),
-            createCanonicalBuyFill({ quantity: "0.05" }),
+            createCanonicalBuyFill({ quantity: "0.04" }),
           ],
         }),
       },
