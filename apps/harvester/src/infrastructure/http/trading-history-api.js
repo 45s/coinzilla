@@ -568,7 +568,10 @@ export async function startTradingHistoryApiServer({
       port: server.address().port,
     })
   } catch (error) {
-    logIpv6LoopbackBindFailure({ logger, error })
+    logIpv6LoopbackBindFailure({
+      logger,
+      error,
+    })
   }
   return Object.freeze({
     address: server.address(),
