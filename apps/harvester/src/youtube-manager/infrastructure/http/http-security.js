@@ -211,7 +211,7 @@ export function isYoutubeManagerRequest(request) {
   }
 }
 
-export function handleRequestFailure({ request, response, error, logger } = {}) {
+export function handleRequestFailure({ request, response, error, logger, allowedOrigins } = {}) {
   const diagnostic = toYoutubeManagerSafeDiagnostic({
     error,
     fallbackCode: "YOUTUBE_MANAGER_REQUEST_FAILED",
@@ -237,6 +237,10 @@ export function handleRequestFailure({ request, response, error, logger } = {}) 
       code: diagnostic.code,
       message: diagnostic.message,
       reason: diagnostic.reason,
+      headers: corsHeaders({
+        origin: request?.headers?.origin,
+        allowedOrigins: allowedOrigins ?? [],
+      }),
     })
     return
   }
