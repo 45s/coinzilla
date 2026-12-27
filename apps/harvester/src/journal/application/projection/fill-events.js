@@ -278,27 +278,6 @@ sequence })
   if (order.side === "BUY") {
     order.lastBuyFillSequence = sequence
   }
-  if (
-    order.side === "SELL" &&
-    state.isStrategyManagedSellOrder?.({ order }) !== true &&
-    compareDecimal({
-      left: cumulativeFillQuantity,
-      right: order.quantity,
-    }) === 0
-  ) {
-    const previousFullyFilledSell = state.lastFullyFilledSellBySymbol.get(order.symbol)
-    if (previousFullyFilledSell && previousFullyFilledSell.outcome !== "CONTINUE_SELL_THROUGH") {
-      throw new JournalProjectionError({
-      code: JOURNAL_PROJECTION_ERROR_CODES.FILL_IDENTITY_INVALID,
-      message: `Multiple fully filled Harvester SELL orders require an explicit continue-sell-through outcome for ${order.symbol}`,
-    })
-    }
-    state.lastFullyFilledSellBySymbol.set(order.symbol, {
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-      sequence,
-    })
-  }
 }
 
 
@@ -325,4 +304,5 @@ fingerprint,
 order,
 sequence,
 state })
+  state.strategyProjectionAdapters?.onFillApplied?.({ fill, order, sequence, state })
 }
