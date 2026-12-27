@@ -467,7 +467,7 @@ test("logs readiness-check exceptions and returns only a safe native failure rea
       assert.equal(response.status, 503)
       const body = await response.json()
       assert.equal(body.error.code, "YOUTUBE_MANAGER_READINESS_CHECK_FAILED")
-      assert.equal(body.error.reason, "The underlying operation failed with SQLITE_CANTOPEN. See the Harvester log entry for component=youtube-manager to inspect the underlying cause.")
+      assert.equal(body.error.reason, "SQLITE_CANTOPEN: private database path")
       assert.equal(JSON.stringify(body).includes("private database path"), false)
     },
   })
