@@ -16,3 +16,8 @@ export function resolveAggressiveJournalStrategyId({ item, matchingOrder, strate
     ? StrategyId.COIN_GRABBER_AGGRESSIVE
     : undefined
 }
+
+
+export function rejectAggressiveJournalReplay() {
+  throw new Error("Aggressive journal replay is not supported by this strategy")
+}
