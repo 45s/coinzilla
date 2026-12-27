@@ -11,7 +11,7 @@ import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
-import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
+import { projectHarvesterOperationalState } from "../operation-state/infrastructure/project-harvester.js"
 import { runOfflineMarketRecovery } from "../../scripts/recovery-market-context.js"
 
 const runtimeSessionId = "operator-recovery-session"
