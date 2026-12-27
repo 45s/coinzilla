@@ -4,7 +4,7 @@ import {
   createHarvesterMarketDataFreshness,
   createHarvesterPortfolioWorkflow,
   initializeHarvesterMarketMetadata,
-} from "../shared/bootstrap/start-harvester-runtime-contexts.js"
+} from "./start-harvester-runtime-contexts.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 
 nodeTest("evaluates market price and book freshness against the injected startup clock", () => {
