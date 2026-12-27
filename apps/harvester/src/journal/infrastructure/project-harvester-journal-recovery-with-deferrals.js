@@ -114,11 +114,12 @@ function projectDeferredSubmissions({ records } = {}) {
 }
 
 export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership, isStrategyManagedSellOrder, strategyProjectionAdapters = defaultStrategyProjectionAdapters } = {}) {
+  const managedSellClassifier = isStrategyManagedSellOrder ?? strategyProjectionAdapters.isStrategyManagedSellOrder
   if (!Array.isArray(records)) {
     return projectHarvesterJournalRecoveryCore({
       records,
       validateStrategySubmissionOwnership,
-      isStrategyManagedSellOrder,
+      isStrategyManagedSellOrder: managedSellClassifier,
       strategyProjectionAdapters,
     })
   }
@@ -128,7 +129,7 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
       return projectHarvesterJournalRecoveryCore({
         records,
         validateStrategySubmissionOwnership,
-        isStrategyManagedSellOrder,
+        isStrategyManagedSellOrder: managedSellClassifier,
         strategyProjectionAdapters,
       })
     }
@@ -138,7 +139,7 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
     const projection = projectHarvesterJournalRecoveryCore({
       records: normalizeSubmissionDeferralRecords({ records }),
       validateStrategySubmissionOwnership,
-      isStrategyManagedSellOrder,
+      isStrategyManagedSellOrder: managedSellClassifier,
       strategyProjectionAdapters,
     })
     if (projection?.ok !== true) {
