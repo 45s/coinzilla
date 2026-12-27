@@ -1,4 +1,4 @@
-import { hasControlCharacters } from "../../security/local-operator-identity.js"
+import { hasControlCharacters } from "../../../infrastructure/security/local-operator-identity.js"
 import {
   requireNonEmptyString,
   sha256OperationalStateValue,
