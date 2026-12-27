@@ -1,0 +1,82 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { SystemCustomError } from "@coinzilla/utils"
+import { initializeOptionalYoutubeManager } from "./initialize-optional-youtube-manager.js"
+
+test("reports missing pairing configuration as an explicit optional-feature diagnostic", async () => {
+  const result = await initializeOptionalYoutubeManager({
+    env: {},
+    logger: { warn() {} },
+  })
+
+  assert.equal(result.feature, null,
+    "YouTube must remain optional when pairing is not configured.")
+  assert.deepEqual(result.availability, {
+    state: "unavailable",
+    error: {
+      code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
+      message: "YouTube Manager pairing is not configured.",
+      reason: "Set YOUTUBE_MANAGER_PAIRING_CODE to a deployment-managed secret containing 32–512 characters.",
+    },
+  }, "The API must expose the exact safe configuration reason instead of a generic unavailable response.")
+})
+
+test("preserves typed initialization failure identity and cause in safe availability diagnostics", async () => {
+  const cause = Object.assign(new Error("unable to open database file"), {
+    code: "SQLITE_CANTOPEN",
+  })
+  const initializationError = new SystemCustomError("YouTube database could not be opened.", {
+    code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
+    context: { stage: "database-open" },
+    cause,
+  })
+  const logs = []
+  const result = await initializeOptionalYoutubeManager({
+    env: {
+      YOUTUBE_MANAGER_PAIRING_CODE: "a".repeat(40),
+    },
+    createFeature: async () => {
+      throw initializationError
+    },
+    logger: {
+      warn(entry) {
+        logs.push(entry)
+      },
+    },
+  })
+
+  assert.equal(result.feature, null,
+    "An optional YouTube initialization failure must not prevent the existing Harvester API from starting.")
+  assert.deepEqual(result.availability, {
+    state: "unavailable",
+    error: {
+      code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
+      message: "YouTube database could not be opened.",
+      reason: "unable to open database file",
+    },
+  }, "The unavailable API response must retain the owning error code and actionable safe reason.")
+  assert.equal(logs.length, 1,
+    "One initialization failure must produce exactly one actionable structured warning.")
+  assert.equal(logs[0].error, initializationError,
+    "The structured log must retain the original typed error and its native cause.")
+  assert.equal(logs[0].errorCode, "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED")
+  assert.equal(logs[0].stage, "database-open")
+})
+
+test("does not expose credential material or filesystem paths in availability diagnostics", async () => {
+  const result = await initializeOptionalYoutubeManager({
+    env: {
+      YOUTUBE_MANAGER_PAIRING_CODE: "b".repeat(40),
+    },
+    createFeature: async () => {
+      throw Object.assign(new Error("failed opening C:\\Users\\operator\\private\\youtube.db with token=secret"), {
+        code: "SQLITE_CANTOPEN",
+      })
+    },
+    logger: { warn() {} },
+  })
+
+  assert.equal(result.availability.error.code, "YOUTUBE_MANAGER_INITIALIZATION_FAILED")
+  assert.doesNotMatch(JSON.stringify(result.availability), /C:\\\\Users|private|token=secret|youtube\.db/i,
+    "User-facing diagnostics must not disclose absolute paths or credential material.")
+})
