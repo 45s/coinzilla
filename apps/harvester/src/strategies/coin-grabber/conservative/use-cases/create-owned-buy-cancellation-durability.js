@@ -5,7 +5,10 @@ import { logOrderLifecycle } from "../../../../application/logging/order-lifecyc
 import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-publication-error.js"
 import { createCancellationBoundaryError } from "./owned-buy-cancellation-errors.js"
 
-export function reportCancellationBoundaryFailure({ logger, error } = {}) {
+export function reportCancellationBoundaryFailure({
+                                                    logger,
+                                                    error,
+                                                  } = {}) {
   if (!error) {
     return
   }
@@ -27,7 +30,13 @@ export function reportCancellationBoundaryFailure({ logger, error } = {}) {
   }
 }
 
-async function persistCancellationIntent({ callback, order, reason, logger, state }) {
+async function persistCancellationIntent({
+                                           callback,
+                                           order,
+                                           reason,
+                                           logger,
+                                           state,
+                                         }) {
   if (typeof callback !== "function") {
     const error = createCancellationBoundaryError({
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.OPERATIONAL_STATE_INTENT_NOT_DURABLE,
@@ -85,7 +94,15 @@ error })
   return undefined
 }
 
-function createCancellationOutcomeFailure({ logger, order, reason, state, cause, code, explanation }) {
+function createCancellationOutcomeFailure({
+                                            logger,
+                                            order,
+                                            reason,
+                                            state,
+                                            cause,
+                                            code,
+                                            explanation,
+                                          }) {
   const error = createCancellationBoundaryError({
     code,
     operation: "persist-operational-state-cancellation-outcome",
@@ -96,7 +113,10 @@ function createCancellationOutcomeFailure({ logger, order, reason, state, cause,
     cause,
     explanation,
   })
-  reportCancellationBoundaryFailure({ logger, error })
+  reportCancellationBoundaryFailure({
+                                      logger,
+                                      error,
+                                    })
   return {
     ok: false,
     cancellationOutcome: "OUTCOME_UNKNOWN",
@@ -122,7 +142,12 @@ async function persistCancellationOutcome({
   }
   let result
   try {
-    result = await callback({ order, canceledOrder, reason, outcome })
+    result = await callback({
+                              order,
+                              canceledOrder,
+                              reason,
+                              outcome,
+                            })
   } catch (cause) {
     return createCancellationOutcomeFailure({
       logger, order, reason, state, cause,
@@ -176,7 +201,14 @@ function classifyCancellationResponse({
   }
 }
 
-async function handleCancellationRpcException({ error, callback, order, reason, logger, state }) {
+async function handleCancellationRpcException({
+                                                error,
+                                                callback,
+                                                order,
+                                                reason,
+                                                logger,
+                                                state,
+                                              }) {
   const brokerError = createCancellationBoundaryError({
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_FAILED,
     operation: "cancel-owned-buy-order",
@@ -279,7 +311,11 @@ function createPauseBoundaryNotSentResult(errors) {
   }
 }
 
-function requiresStrategySafetyPauseBoundary({ state, symbol, reason }) {
+function requiresStrategySafetyPauseBoundary({
+                                               state,
+                                               symbol,
+                                               reason,
+                                             }) {
   return reason === "STRATEGY_SAFETY_PAUSE" ||
     state.strategySafetyPauseCancellationInProgress.has(symbol) ||
     state.strategySafetyPauseStatuses.get(symbol)?.status === "CANCELLING"
@@ -313,7 +349,12 @@ error })
   return createPauseBoundaryNotSentResult(error)
 }
 
-function mapStrategySafetyPauseEvent({ state, order, reason, logger }) {
+function mapStrategySafetyPauseEvent({
+                                       state,
+                                       order,
+                                       reason,
+                                       logger,
+                                     }) {
   const dataResult = mapStrategyPausedData({
     symbol: order.market.symbol,
     reason: state.strategySafetyPauseStatuses.get(order.market.symbol)?.reason,
@@ -335,7 +376,14 @@ function mapStrategySafetyPauseEvent({ state, order, reason, logger }) {
   })
 }
 
-async function publishStrategyPauseEvent({ eventPublisher, data, order, reason, state, logger }) {
+async function publishStrategyPauseEvent({
+                                           eventPublisher,
+                                           data,
+                                           order,
+                                           reason,
+                                           state,
+                                           logger,
+                                         }) {
   const { symbol } = order.market
   try {
     const publication = await eventPublisher.publish({
@@ -379,7 +427,13 @@ async function publishStrategyPauseEvent({ eventPublisher, data, order, reason, 
   }
 }
 
-async function publishStrategySafetyPauseEvent({ state, eventPublisher, order, reason, logger }) {
+async function publishStrategySafetyPauseEvent({
+                                                 state,
+                                                 eventPublisher,
+                                                 order,
+                                                 reason,
+                                                 logger,
+                                               }) {
   const { symbol } = order.market
   if (typeof eventPublisher?.publish !== "function") {
     return createSafetyPauseBoundaryFailure({
@@ -456,7 +510,14 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({
   })
 }
 
-async function executeBrokerCancellation({ broker, callback, order, reason, logger, state }) {
+async function executeBrokerCancellation({
+                                           broker,
+                                           callback,
+                                           order,
+                                           reason,
+                                           logger,
+                                           state,
+                                         }) {
   logOrderLifecycle({
     logger,
     order,
@@ -485,7 +546,11 @@ async function executeBrokerCancellation({ broker, callback, order, reason, logg
   }
 }
 
-async function cancelOrderWithOperationalStateTransition({ dependencies, order, reason }) {
+async function cancelOrderWithOperationalStateTransition({
+                                                           dependencies,
+                                                           order,
+                                                           reason,
+                                                         }) {
   const {
     broker,
     onOperationalStateCancellationIntent,
