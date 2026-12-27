@@ -71,8 +71,14 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
     assert.deepEqual(migrations, [
-      { version: 1, name: "harvester-youtube-manager" },
-      { version: 2, name: "youtube-submission-error-explanations" },
+      {
+        version: 1,
+        name: "harvester-youtube-manager",
+      },
+      {
+        version: 2,
+        name: "youtube-submission-error-explanations",
+      },
     ])
     const columns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)

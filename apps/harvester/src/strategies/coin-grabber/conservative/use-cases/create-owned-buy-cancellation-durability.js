@@ -104,7 +104,10 @@ async function persistCancellationOutcome({
       state,
       explanation: `REASON: Operational State cancellation-outcome persistence is unavailable for ${order.market.symbol}; the broker cancellation outcome cannot be considered durable.`,
     })
-    reportCancellationBoundaryFailure({ logger, error })
+    reportCancellationBoundaryFailure({
+      logger,
+      error,
+    })
     return {
       ok: false,
       cancellationOutcome: "OUTCOME_UNKNOWN",

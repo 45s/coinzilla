@@ -192,7 +192,10 @@ test("retains safety-pause publication and outcome persistence failures before b
 
   const result = await command({
     order: {
-      market: { symbol: "ADAUSDT", id: "ada-usdt" },
+      market: {
+        symbol: "ADAUSDT",
+        id: "ada-usdt",
+      },
       side: "BUY",
       clientOrderId: "shutdown-buy-pause-outcome",
       brokerOrderId: "broker-buy-pause-outcome",
