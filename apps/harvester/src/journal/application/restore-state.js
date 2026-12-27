@@ -347,10 +347,7 @@ function replayRecoveryCycleEvent({
 function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters, sessions, orders }) {
   const state = {
     portfolio: new Portfolio(),
-    recoveryLedgers: new Map(),
-    completedOrderClientIds: new Set(),
-    trailingBuySequenceBySymbol: new Map(),
-    completedCycleSequenceBySymbol: new Map(),
+    strategyReplayState: new Map(),
   }
   for (const event of events) {
     const { value: item, sequence, type } = event
@@ -388,7 +385,6 @@ function assertStrategyReplayAdapters(strategyReplayAdapters) {
       typeof strategyReplayAdapters.replayFill !== "function" ||
       typeof strategyReplayAdapters.replayRecoveryCycle !== "function" ||
       typeof strategyReplayAdapters.createOrderOwnership !== "function" ||
-      typeof strategyReplayAdapters.createTrailingBuySymbols !== "function" ||
       typeof strategyReplayAdapters.restoreOrderCancellation !== "function" ||
       typeof strategyReplayAdapters.createOrderRestorationState !== "function" ||
       typeof strategyReplayAdapters.createOrderRestorationResult !== "function" ||
@@ -419,7 +415,6 @@ function createRestoredJournalStateResult({
   return Object.freeze({
     ...strategyReplayAdapters.createRestoredState({ replayState, orderState }),
     portfolio: replayState.portfolio,
-    recoveryLedgers: replayState.recoveryLedgers,
     orderRegistry,
     journalFills: Object.freeze([...data.fills]),
     stickySafetyBlockers: Object.freeze([...stickySafetyBlockers]),
@@ -430,8 +425,6 @@ function createRestoredJournalStateResult({
     marketHistoryCoverage: Object.freeze([...(data.marketHistoryCoverage ?? [])]),
     pausedMarkets,
     durablePausedMarkets,
-    completedOrderClientIds: replayState.completedOrderClientIds,
-    trailingBuySymbols,
     requiresExchangeReconciliation: data.requiresExchangeReconciliation === true,
   })
 }
@@ -470,10 +463,6 @@ function createRestoredJournalState({
     requireMarket,
     restoreOrder,
   })
-  const trailingBuySymbols = strategyReplayAdapters.createTrailingBuySymbols({
-    completedCycleSequenceBySymbol: replayState.completedCycleSequenceBySymbol,
-    trailingBuySequenceBySymbol: replayState.trailingBuySequenceBySymbol,
-  })
   const orderRegistry = createRestoredOrderRegistry({ orderState })
   return createRestoredJournalStateResult({
     data,
@@ -485,7 +474,6 @@ function createRestoredJournalState({
     orderRegistry,
     pausedMarkets,
     durablePausedMarkets,
-    trailingBuySymbols,
   })
 }
 
