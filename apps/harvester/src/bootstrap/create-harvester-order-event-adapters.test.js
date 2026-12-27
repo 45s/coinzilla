@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { handleLegacyPositionReducerOrderStatus } from "../strategies/legacy-position-reducer/index.js"
-import { createHarvesterOrderEventAdapters } from "../shared/bootstrap/create-harvester-order-event-adapters.js"
+import { createHarvesterOrderEventAdapters } from "./create-harvester-order-event-adapters.js"
 
 test("composes isolated public order-event adapters for all strategy identities", async () => {
   const calls = []
