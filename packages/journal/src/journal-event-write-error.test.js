@@ -9,6 +9,7 @@ import { JOURNAL_STORE } from "./journal-store-injection.js"
 import {
   JournalEventAppendError,
   JournalEventSerializationError,
+  JournalSessionSyncError,
   JOURNAL_EVENT_WRITE_ERROR_CODES,
 } from "./journal-event-write-error.js"
 
