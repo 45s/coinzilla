@@ -117,6 +117,24 @@ test("requires explicit human confirmation before creating a submission", async 
   assert.deepEqual(calls.submit, [])
 })
 
+test("persists a key-ring-specific explanation when the assigned credential cannot be decrypted", async () => {
+  const { useCases } = createFakes({
+    tokenError: Object.assign(new Error("credential key unavailable"), {
+      code: "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE",
+    }),
+  })
+  const result = await useCases.confirmAndSubmit({
+    ownerId: "owner",
+    draftId: "draft-id",
+    submissionKey: "confirmation-key-key-missing",
+    confirmed: true,
+  })
+  assert.equal(result.status, "failed")
+  assert.equal(result.errorCode, "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE")
+  assert.equal(result.errorMessage,
+    "The encryption key version required by this Google account is missing. Restore it in YOUTUBE_MANAGER_CREDENTIAL_KEYS before submitting.")
+})
+
 test("submits only the assigned draft account and records the confirmed result", async () => {
   const { calls, useCases } = createFakes()
   const result = await useCases.confirmAndSubmit({
