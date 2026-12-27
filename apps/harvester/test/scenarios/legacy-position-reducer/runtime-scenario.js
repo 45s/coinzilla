@@ -32,7 +32,7 @@ import {
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../src/../../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterOrderEventAdapters } from "../../../src/shared/bootstrap/create-harvester-order-event-adapters.js"
+import { createHarvesterOrderEventAdapters } from "../../../src/../../../src/bootstrap/create-harvester-order-event-adapters.js"
 import { TRADING_ENVIRONMENTS } from "../../../src/domain/trading-environment.js"
 import {
   createLegacyPosition,
