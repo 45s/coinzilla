@@ -1,5 +1,8 @@
 import { defaultLogger } from "@coinzilla/utils"
-import { toYoutubeManagerSafeDiagnostic } from "../../application/errors/youtube-manager-initialization-error.js"
+import {
+  toYoutubeManagerSafeDiagnostic,
+  toYoutubeManagerSafeErrorSummary,
+} from "../../application/errors/youtube-manager-initialization-error.js"
 
 function resolveRoute(request) {
   try {
@@ -38,7 +41,7 @@ export function logYoutubeManagerRouteFailure({
         : "YOUTUBE_MANAGER_REQUEST_FAILED",
       causeCode: error?.code,
       reason: diagnostic.reason,
-      error,
+      error: toYoutubeManagerSafeErrorSummary(error),
     })
   } catch {
     // Logging must not change the already-failed route outcome.
