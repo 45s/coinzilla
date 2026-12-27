@@ -1,6 +1,6 @@
 import { FileSystemJournalStore } from "./adapters/filesystem-journal-store.js"
 import { JOURNAL_STORE } from "./journal-store-injection.js"
-import { JournalEventWriteError } from "./journal-event-write-error.js"
+import { JournalEventAppendError, JournalEventSerializationError } from "./journal-event-write-error.js"
 
 import { defaultLogger, toResult } from "@coinzilla/utils"
 import { serializeJournalRecord } from "./helpers/journal-record.js"
@@ -239,9 +239,8 @@ errors })
     try {
       line = serializeJournalRecord({ event })
     } catch (cause) {
-      const error = new JournalEventWriteError({
+      const error = new JournalEventSerializationError({
         event,
-        phase: "SERIALIZE",
         cause,
       })
       this.writeFailed = true
@@ -261,9 +260,8 @@ errors })
 durable: false,
 recordId: event.id })
       } catch (cause) {
-        const error = new JournalEventWriteError({
+        const error = new JournalEventAppendError({
           event,
-          phase: "APPEND",
           cause,
         })
         this.writeFailed = true
