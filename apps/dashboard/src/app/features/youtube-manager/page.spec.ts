@@ -27,6 +27,7 @@ const unknownSubmission: CommentSubmission = {
   status: 'unknown',
   youtubeCommentId: null,
   errorCode: 'youtube_network_outcome_unknown',
+  errorMessage: 'The YouTube request outcome is unknown. YouTube may have accepted the comment; do not retry this draft automatically.',
   createdAt: '2026-12-18T00:00:00.000Z',
   completedAt: '2026-12-18T00:00:01.000Z',
 };
