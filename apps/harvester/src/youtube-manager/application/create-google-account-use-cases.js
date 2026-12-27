@@ -3,15 +3,17 @@ import { SystemCustomError } from "@coinzilla/utils"
 const REQUIRED_YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 
 export class YouTubeManagerOAuthError extends SystemCustomError {
-  constructor({ code, message, cause }) {
+  constructor({ code, message, cause, dashboardOrigin }) {
     super(message, {
       code,
       context: {
         component: "youtube-manager",
         operation: "google-oauth",
+        ...(dashboardOrigin ? { dashboardOrigin } : {}),
       },
       ...(cause === undefined ? {} : { cause }),
     })
+    this.dashboardOrigin = dashboardOrigin ?? null
   }
 }
 
@@ -87,18 +89,21 @@ async function completeAuthorization({
     throw new YouTubeManagerOAuthError({
       code: "OAUTH_REDIRECT_MISMATCH",
       message: "The authorization request is invalid.",
+      dashboardOrigin: transaction.dashboardOrigin,
     })
   }
   if (typeof error === "string" && error !== "") {
     throw new YouTubeManagerOAuthError({
       code: "OAUTH_ACCESS_DENIED",
       message: "Google authorization was not completed.",
+      dashboardOrigin: transaction.dashboardOrigin,
     })
   }
   if (typeof code !== "string" || code.trim() === "" || code.length > 4_096) {
     throw new YouTubeManagerOAuthError({
       code: "OAUTH_CODE_MISSING",
       message: "Google did not return an authorization code.",
+      dashboardOrigin: transaction.dashboardOrigin,
     })
   }
   let tokens
@@ -112,12 +117,27 @@ async function completeAuthorization({
       code: "GOOGLE_AUTHORIZATION_CODE_EXCHANGE_FAILED",
       message: "Google could not complete the authorization-code exchange.",
       cause,
+      dashboardOrigin: transaction.dashboardOrigin,
     })
   }
-  const linkedAccount = await persistAuthorizedAccount({ tokens,
+  let linkedAccount
+  try {
+    linkedAccount = await persistAuthorizedAccount({ tokens,
 transaction,
 googleOAuth,
 accounts })
+  } catch (cause) {
+    if (cause instanceof YouTubeManagerOAuthError) {
+      cause.dashboardOrigin = transaction.dashboardOrigin
+      throw cause
+    }
+    throw new YouTubeManagerOAuthError({
+      code: "GOOGLE_ACCOUNT_LINK_FAILED",
+      message: "Google account identity could not be verified or saved.",
+      cause,
+      dashboardOrigin: transaction.dashboardOrigin,
+    })
+  }
   return Object.freeze({
     accountId: linkedAccount.accountId,
     dashboardOrigin: transaction.dashboardOrigin,
