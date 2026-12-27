@@ -28,6 +28,23 @@ describe('YOUTUBE_MANAGER_API_BASE_URL', () => {
     ).toBe('http://localhost:4201/api/v1/youtube-manager');
   });
 
+  it('preserves the IPv6 loopback hostname when Dashboard is opened through ::1', () => {
+    TestBed.configureTestingModule({
+      providers: [{
+        provide: DOCUMENT,
+        useValue: {
+          location: { hostname: '[::1]' },
+          querySelector: () => null,
+        } as unknown as Document,
+      }],
+    });
+
+    expect(
+      TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL),
+      'The API URL must retain the IPv6 loopback host so SameSite cookies and Host/Origin checks remain valid.',
+    ).toBe('http://[::1]:4201/api/v1/youtube-manager');
+  });
+
   it('honors the configured Harvester API port while preserving the same-site hostname', () => {
     TestBed.configureTestingModule({
       providers: [{
