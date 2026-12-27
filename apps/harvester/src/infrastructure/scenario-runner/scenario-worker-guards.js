@@ -1,10 +1,14 @@
 import { syncBuiltinESMExports } from "node:module"
-import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path"
-import { fileURLToPath } from "node:url"
+import { resolve as resolvePath, sep } from "node:path"
 import filesystem from "node:fs"
 import filesystemPromises from "node:fs/promises"
 import {
   createBlockedOperation,
+  HsrIsolationOperationBlockedError,
+  assertScenarioReadAllowed,
+  resolveScenarioReadPath,
+  isAllowedScenarioReadPath,
+  describeBlockedScenarioRead,
   installGlobalNetworkGuards,
   installScenarioModuleGuards,
   isWritableOpenFlags,
@@ -14,84 +18,6 @@ const originalRealpath = filesystem.realpath
 const originalRealpathNative = filesystem.realpath.native
 const originalRealpathSync = filesystem.realpathSync
 const originalRealpathSyncNative = filesystem.realpathSync.native
-const SCENARIO_REPOSITORY_ROOT = originalRealpathSync(
-  resolvePath(fileURLToPath(new URL("../../../../../", import.meta.url))),
-)
-const SENSITIVE_PATH_SEGMENTS = new Set([
-  ".aws", ".config", ".docker", ".env", ".ssh", "account-data", "account-state",
-  "accounts-data", "credentials", "database-data", "journal-data",
-  "recovery-facts", "secrets", "sync-history", "trading-history-data", "user-data",
-  "wallet-data", "wallet-state",
-])
-
-function resolveScenarioReadPath({ path }) {
-  let candidate
-  if (typeof path === "string") {
-    candidate = path
-  } else if (Buffer.isBuffer(path)) {
-    candidate = path.toString()
-  } else if (path instanceof URL) {
-    candidate = fileURLToPath(path)
-  } else {
-    return null
-  }
-  const resolved = resolvePath(candidate)
-  try {
-    return originalRealpathSync(resolved)
-  } catch {
-    return resolved
-  }
-}
-
-function isWithinScenarioRepository({ path }) {
-  const relativePath = relative(SCENARIO_REPOSITORY_ROOT, path)
-  return relativePath === "" ||
-    (relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
-}
-
-function isAllowedScenarioReadPath({ path }) {
-  const resolved = resolveScenarioReadPath({ path })
-  if (resolved === null || !isWithinScenarioRepository({ path: resolved })) {
-    return false
-  }
-  const normalized = resolved.split(sep).join("/").toLowerCase()
-  const segments = normalized.split("/")
-  const fileName = segments.at(-1) ?? ""
-  const sensitiveExtension = /\.(?:db(?:-wal|-shm)?|sqlite(?:3)?(?:-wal|-shm)?|wal|journal|key|pem|p12|pfx|secret|credential)$/i
-  const isUserDataProductionSource = normalized.includes("/apps/harvester/src/bootstrap/user-data/") &&
-    /\.(?:c|m)?js$/i.test(fileName)
-  return !segments.some((segment) => SENSITIVE_PATH_SEGMENTS.has(segment) &&
-    !(segment === "user-data" && isUserDataProductionSource)) &&
-    !fileName.startsWith(".env") &&
-    fileName !== ".npmrc" &&
-    fileName !== ".netrc" &&
-    !sensitiveExtension.test(fileName)
-}
-
-function describeBlockedScenarioRead({ path }) {
-  const resolved = resolveScenarioReadPath({ path })
-  if (resolved === null) {
-    return "<unresolved-path>"
-  }
-  if (!isWithinScenarioRepository({ path: resolved })) {
-    return "<outside-repository>"
-  }
-  return relative(SCENARIO_REPOSITORY_ROOT, resolved) || "."
-}
-
-function assertScenarioReadAllowed({ path }) {
-  if (!isAllowedScenarioReadPath({ path })) {
-    const blockedPath = describeBlockedScenarioRead({ path })
-    throw Object.assign(
-      new Error(`Scenario isolation policy blocked filesystem read: ${blockedPath}`),
-      {
-        code: "SCENARIO_READ_BLOCKED",
-        blockedPath,
-      },
-    )
-  }
-}
-
 function createGuardedCallbackRead({ original }) {
   return function guardedFilesystemRead(...readArguments) {
     try {

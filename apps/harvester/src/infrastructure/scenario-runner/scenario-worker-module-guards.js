@@ -1,4 +1,4 @@
-import { createRequire, registerHooks, syncBuiltinESMExports } from "node:module"
+import { createRequire, registerHooks } from "node:module"
 import { SystemCustomError } from "@coinzilla/utils"
 import { HsrBrokerOperationBlockedError } from "./create-hsr-broker-boundary.js"
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path"
@@ -7,11 +7,7 @@ import { fileURLToPath } from "node:url"
 const require = createRequire(import.meta.url)
 const Module = require("node:module")
 const filesystem = require("node:fs")
-const filesystemPromises = require("node:fs/promises")
-const originalRealpath = filesystem.realpath
-const originalRealpathNative = filesystem.realpath.native
 const originalRealpathSync = filesystem.realpathSync
-const originalRealpathSyncNative = filesystem.realpathSync.native
 const SCENARIO_REPOSITORY_ROOT = originalRealpathSync(
   resolvePath(fileURLToPath(new URL("../../../../../", import.meta.url))),
 )
@@ -49,7 +45,7 @@ const forbiddenModules = new Set([
 ])
 const GUARDED_LOAD = Symbol.for("coinzilla.scenario-worker.guarded-load")
 
-class HsrIsolationOperationBlockedError extends SystemCustomError {
+export class HsrIsolationOperationBlockedError extends SystemCustomError {
   constructor({ operation, kind } = {}) {
     const operationValue = String(operation)
     super(`NOT_ALLOWED_IN_HSR: Harvester Scenario Runner blocked ${kind}: ${operationValue}.`, {
@@ -133,6 +129,75 @@ function isForbiddenPersistenceModule({ request, parent } = {}) {
     return false
   }
 }
+
+export function resolveScenarioReadPath({ path }) {
+  let candidate
+  if (typeof path === "string") {
+    candidate = path
+  } else if (Buffer.isBuffer(path)) {
+    candidate = path.toString()
+  } else if (path instanceof URL) {
+    candidate = fileURLToPath(path)
+  } else {
+    return null
+  }
+  const resolved = resolvePath(candidate)
+  try {
+    return originalRealpathSync(resolved)
+  } catch {
+    return resolved
+  }
+}
+
+export function isWithinScenarioRepository({ path }) {
+  const relativePath = relative(SCENARIO_REPOSITORY_ROOT, path)
+  return relativePath === "" ||
+    (relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
+}
+
+export function isAllowedScenarioReadPath({ path }) {
+  const resolved = resolveScenarioReadPath({ path })
+  if (resolved === null || !isWithinScenarioRepository({ path: resolved })) {
+    return false
+  }
+  const normalized = resolved.split(sep).join("/").toLowerCase()
+  const segments = normalized.split("/")
+  const fileName = segments.at(-1) ?? ""
+  const sensitiveExtension = /\.(?:db(?:-wal|-shm)?|sqlite(?:3)?(?:-wal|-shm)?|wal|journal|key|pem|p12|pfx|secret|credential)$/i
+  const isUserDataProductionSource = normalized.includes("/apps/harvester/src/bootstrap/user-data/") &&
+    /\.(?:c|m)?js$/i.test(fileName)
+  return !segments.some((segment) => SENSITIVE_PATH_SEGMENTS.has(segment) &&
+    !(segment === "user-data" && isUserDataProductionSource)) &&
+    !fileName.startsWith(".env") &&
+    fileName !== ".npmrc" &&
+    fileName !== ".netrc" &&
+    !sensitiveExtension.test(fileName)
+}
+
+export function describeBlockedScenarioRead({ path }) {
+  const resolved = resolveScenarioReadPath({ path })
+  if (resolved === null) {
+    return "<unresolved-path>"
+  }
+  if (!isWithinScenarioRepository({ path: resolved })) {
+    return "<outside-repository>"
+  }
+  return relative(SCENARIO_REPOSITORY_ROOT, resolved) || "."
+}
+
+export function assertScenarioReadAllowed({ path }) {
+  if (!isAllowedScenarioReadPath({ path })) {
+    const blockedPath = describeBlockedScenarioRead({ path })
+    throw Object.assign(
+      new Error(`Scenario isolation policy blocked filesystem read: ${blockedPath}`),
+      {
+        code: "SCENARIO_READ_BLOCKED",
+        blockedPath,
+      },
+    )
+  }
+}
+
 
 export function createBlockedOperation({ operation, kind }) {
   return function blockScenarioOperation() {
