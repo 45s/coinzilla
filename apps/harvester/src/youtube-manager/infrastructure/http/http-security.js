@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import { toYoutubeManagerSafeDiagnostic } from "../../application/errors/youtube-manager-initialization-error.js"
 import { corsHeaders, sendError } from "./http-response.js"
 
 export const SESSION_COOKIE = "youtube_manager_session"
@@ -200,14 +201,28 @@ export function isYoutubeManagerRequest(request) {
   }
 }
 
-export function handleRequestFailure({ request, response } = {}) {
+export function handleRequestFailure({ request, response, error, logger } = {}) {
+  const diagnostic = toYoutubeManagerSafeDiagnostic(error)
+  try {
+    logger?.error?.({
+      message: diagnostic.message,
+      component: "youtube-manager",
+      operation: "http-request",
+      errorCode: diagnostic.code,
+      reason: diagnostic.reason,
+      error,
+    })
+  } catch {
+    // Diagnostic logging must never mask the original request failure.
+  }
   if (!response.headersSent) {
     sendError({
       request,
       response,
       statusCode: 500,
-      code: "INTERNAL_ERROR",
-      message: "The request could not be completed.",
+      code: diagnostic.code,
+      message: diagnostic.message,
+      reason: diagnostic.reason,
     })
     return
   }
