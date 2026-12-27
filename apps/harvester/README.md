@@ -520,7 +520,7 @@ Configure the optional feature only when needed:
 - `YOUTUBE_MANAGER_PAIRING_CODE`: one-time local pairing secret (32–512 characters).
 - `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: JSON key ring of versioned 32-byte base64url AES keys and the active version. Google OAuth is disabled unless this deployment-managed key ring is valid.
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: optional Google OAuth client credentials. The default callback is `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`; override only with an exact loopback callback on `HARVESTER_API_PORT`.
-- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: comma-separated exact loopback Dashboard origins; defaults to `http://127.0.0.1:4200,http://localhost:4200`.
+- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: comma-separated exact loopback Dashboard origins; defaults to `http://127.0.0.1:4200,http://localhost:4200,http://[::1]:4200`.
 - `YOUTUBE_MANAGER_DATABASE_PATH`: optional absolute path override for the dedicated YouTube SQLite file (default `data/youtube-manager/youtube-manager.db`).
 
 The feature creates and migrates its dedicated SQLite database automatically at startup, stores encrypted OAuth credentials and application records through its repositories, and closes its database connection during API shutdown. No backup/restore commands or manual database scripts are required for normal operation.
