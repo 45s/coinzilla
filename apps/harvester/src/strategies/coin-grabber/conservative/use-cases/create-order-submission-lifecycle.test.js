@@ -11,6 +11,11 @@ import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
+import {
+  persistSubmissionEvidence,
+  publishSubmissionFailure,
+  publishSubmissionDeferral,
+} from "./create-order-submission-lifecycle-failure-handlers.js"
 import { ConservativeOrderSubmissionLifecycleError, CONSERVATIVE_ORDER_SUBMISSION_LIFECYCLE_ERROR_CODES } from "./order-submission-lifecycle-error.js"
 
 const baseAsset = new Asset({
@@ -730,3 +735,77 @@ nodeTest("exposes owner-specific structured failures for Conservative submission
   assert.equal(error.context.clientOrderId, "client-1")
   assert.equal(error instanceof TypeError, false)
 });
+
+
+nodeTest("returns owner-specific fallback errors for rejected or non-durable submission evidence", async () => {
+  const publicationFailure = await persistSubmissionEvidence({
+    publication: { ok: false },
+    eventPublisher: {},
+  })
+  assert.equal(publicationFailure.code, "HARVESTER_CONSERVATIVE_LIFECYCLE_EVIDENCE_PUBLICATION_FAILED")
+
+  const missingFlush = await persistSubmissionEvidence({
+    publication: { ok: true },
+    eventPublisher: {},
+  })
+  assert.equal(missingFlush.code, "HARVESTER_CONSERVATIVE_DURABLE_JOURNAL_FLUSH_CAPABILITY_MISSING")
+
+  const missingAcknowledgement = await persistSubmissionEvidence({
+    publication: { ok: true },
+    eventPublisher: {
+      flushWrites: async () => ({ ok: true, durable: false }),
+    },
+  })
+  assert.equal(missingAcknowledgement.code, "HARVESTER_CONSERVATIVE_LIFECYCLE_EVIDENCE_NOT_DURABLE")
+})
+
+nodeTest("publishes submission failures with explicit and fallback decision reasons", () => {
+  const events = []
+  const eventPublisher = {
+    publish: (event) => {
+      events.push(event)
+      return { ok: true }
+    },
+  }
+  const order = createPendingBuyOrder()
+  publishSubmissionFailure({
+    eventPublisher,
+    order,
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+    outcome: "UNKNOWN",
+  })
+  publishSubmissionFailure({
+    eventPublisher,
+    order,
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+    outcome: "REJECTED",
+    error: new Error("filter rejected"),
+    reasonCode: "EXCHANGE_FILTER_REJECTED",
+    explanation: "REASON: Exchange filter rejected the order.",
+  })
+
+  assert.equal(events[0].data.reasonCode, "BROKER_SUBMISSION_OUTCOME_UNKNOWN")
+  assert.match(events[0].data.explanation, /remains UNKNOWN/)
+  assert.equal(events[1].data.reasonCode, "EXCHANGE_FILTER_REJECTED")
+  assert.equal(events[1].data.explanation, "REASON: Exchange filter rejected the order.")
+})
+
+nodeTest("rejects malformed local submission deferral evidence before treating it as a notification", () => {
+  const events = []
+  assert.throws(
+    () => publishSubmissionDeferral({
+      eventPublisher: {
+        publish: (event) => {
+          events.push(event)
+          return { ok: true }
+        },
+      },
+      order: {},
+      reason: "",
+      purpose: "CONSERVATIVE_BUY",
+      registered: false,
+    }),
+    /Local submission deferral evidence is invalid/,
+  )
+  assert.equal(events.length, 1, "The invalid mapping must be reported once before the local failure is thrown.")
+})
