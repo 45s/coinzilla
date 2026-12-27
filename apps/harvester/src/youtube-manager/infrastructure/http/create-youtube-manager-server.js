@@ -73,7 +73,7 @@ function resolveReadiness({ isReady, request, logger } = {}) {
   }
 }
 
-function handleHealthRequest({ request, response, pathname, isReady, logger }) {
+function handleHealthRequest({ request, response, pathname, isReady, logger, allowedOrigins }) {
   const readiness = pathname === "/api/v1/youtube-manager/health/ready"
     ? resolveReadiness({
       isReady,
@@ -92,6 +92,10 @@ function handleHealthRequest({ request, response, pathname, isReady, logger }) {
       status: readiness.ready ? "ok" : "unavailable",
       ...(readiness.error ? { error: readiness.error } : {}),
     },
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
   })
 }
 
@@ -115,6 +119,7 @@ allowedOrigins })
       statusCode: 403,
       code: "PREFLIGHT_REJECTED",
       message: "The browser request is not allowed.",
+      headers: corsHeaders({ origin, allowedOrigins }),
     })
     return
   }
@@ -124,24 +129,34 @@ allowedOrigins }))
   response.end()
 }
 
-function handleNotFound({ request, response }) {
+function handleNotFound({ request, response, allowedOrigins }) {
   sendError({
     request,
     response,
     statusCode: 404,
     code: "NOT_FOUND",
     message: "The requested resource was not found.",
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
   })
 }
 
-function handleMethodNotAllowed({ request, response, allow }) {
+function handleMethodNotAllowed({ request, response, allow, allowedOrigins }) {
   sendError({
     request,
     response,
     statusCode: 405,
     code: "METHOD_NOT_ALLOWED",
     message: "The requested method is not supported.",
-    headers: { allow },
+    headers: {
+      allow,
+      ...corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
+    },
   })
 }
 
@@ -151,6 +166,7 @@ async function handlePairingRoute({ context, pathname }) {
   if (request.method !== "POST") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "POST, OPTIONS" })
     return true
   }
@@ -361,7 +377,7 @@ allowedOrigins })
 }
 
 function handleHealthRoute({ context, pathname }) {
-  const { request, response, isReady, logger } = context
+  const { request, response, isReady, logger, allowedOrigins } = context
   if (!HEALTH_PATHS.has(pathname)) {return false}
   if (request.method !== "GET" && request.method !== "HEAD") {
     handleMethodNotAllowed({ request,
@@ -389,6 +405,10 @@ response,
 statusCode: 400,
 code: "BAD_REQUEST",
       message: "The request target is invalid.",
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
     })
     return
   }
@@ -409,7 +429,8 @@ pathname }
   if (await handleDraftRoute(routeContext)) {return}
   if (await handleSubmissionRoute(routeContext)) {return}
   handleNotFound({ request,
-response })
+response,
+allowedOrigins })
 }
 
 
