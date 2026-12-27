@@ -97,17 +97,25 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
 
 
 
+function findSharedStrategyImportViolations({ module }) {
+  const violations = []
+  for (const { specifier } of extractModuleImports(module)) {
+    if (/\\/strategies\\//.test(specifier)) {
+      violations.push({ file: module.file, specifier })
+    }
+  }
+  return violations
+}
+
 test("shared modules never import strategy implementations", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
-  const violations = modules
-    .filter(({ file }) => file.startsWith("apps/harvester/src/shared/"))
-    .flatMap((module) =>
-      extractModuleImports(module)
-        .filter(({ specifier }) => /\/strategies\//.test(specifier))
-        .map(({ specifier }) => ({ file: module.file,
-specifier }))
-    )
-    .sort((left, right) => left.file.localeCompare(right.file) || left.specifier.localeCompare(right.specifier))
+  const violations = []
+  for (const module of modules) {
+    if (!module.file.startsWith("apps/harvester/src/shared/")) {
+      continue
+    }
+    violations.push(...findSharedStrategyImportViolations({ module }))
+  }
 
   assert.deepEqual(
     violations,
@@ -115,7 +123,6 @@ specifier }))
     "Strategy implementations may be composed only at the root bootstrap boundary, never from shared modules.",
   )
 })
-
 test("Journal and Operational State communicate only through Journal application contracts", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = []
