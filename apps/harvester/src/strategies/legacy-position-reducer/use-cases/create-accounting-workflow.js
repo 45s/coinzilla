@@ -145,10 +145,18 @@ function createLegacyPositionReducerWorkflowState({
           sharedState.updateQueue = value
         },
         legacyPositions: createLegacyPositionMap(initialLegacyPositions),
-        legacyPositionReducerBuyExecutionByCycle: new Map(),
-        legacyPositionReducerSellReservations: new Map(),
-        legacyPositionReducerCycleStates: new Map(),
-        legacyPositionReducerCycleOutcomes: new Map(),
+        legacyPositionReducerBuyExecutionByCycle: sharedState.legacyPositionReducerBuyExecutionByCycle instanceof Map
+          ? sharedState.legacyPositionReducerBuyExecutionByCycle
+          : new Map(),
+        legacyPositionReducerSellReservations: sharedState.legacyPositionReducerSellReservations instanceof Map
+          ? sharedState.legacyPositionReducerSellReservations
+          : new Map(),
+        legacyPositionReducerCycleStates: sharedState.legacyPositionReducerCycleStates instanceof Map
+          ? sharedState.legacyPositionReducerCycleStates
+          : new Map(),
+        legacyPositionReducerCycleOutcomes: sharedState.legacyPositionReducerCycleOutcomes instanceof Map
+          ? sharedState.legacyPositionReducerCycleOutcomes
+          : new Map(),
       }
     : {
         portfolio: initialPortfolio ?? new Portfolio(),
