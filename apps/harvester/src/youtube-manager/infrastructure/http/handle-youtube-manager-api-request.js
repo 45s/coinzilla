@@ -1,4 +1,4 @@
-import { sendError } from "./http-response.js"
+import { sendJson } from "./http-response.js"
 import { isYoutubeManagerRequest } from "./http-security.js"
 
 const DEFAULT_UNAVAILABLE_DIAGNOSTIC = Object.freeze({
@@ -33,13 +33,18 @@ export async function handleYoutubeManagerApiRequest({
     return true
   }
   const diagnostic = availability?.error ?? DEFAULT_UNAVAILABLE_DIAGNOSTIC
-  sendError({
+  sendJson({
     request,
     response,
     statusCode: 503,
-    code: diagnostic.code,
-    message: diagnostic.message,
-    reason: diagnostic.reason,
+    body: {
+      ok: false,
+      error: {
+        code: diagnostic.code,
+        message: diagnostic.message,
+        reason: diagnostic.reason,
+      },
+    },
   })
   return true
 }
