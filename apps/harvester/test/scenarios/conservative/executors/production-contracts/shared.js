@@ -51,6 +51,7 @@ export const projectOperationalState = ({ records } = {}) => projectHarvesterOpe
   records,
   validateStrategySubmissionOwnership,
   strategyProjectors,
+  strategyReplayAdapters,
 })
 
 export const recordIntent = (options = {}) => recordOrderSubmissionIntent({
