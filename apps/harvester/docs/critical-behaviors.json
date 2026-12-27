@@ -1981,7 +1981,8 @@
         "src/journal/application/restore-order-state.js",
         "src/operation-state/infrastructure/helpers/operational-state-decimal-validation.js",
         "src/operation-state/infrastructure/operational-state-canonical.js",
-        "src/operation-state/use-cases/initialize-operational-state-cli.js"
+        "src/operation-state/use-cases/initialize-operational-state-cli.js",
+        "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2164,6 +2165,11 @@
           "path": "src/operation-state/infrastructure/operational-state-integrity-error.test.js",
           "name": "creates cause-free integrity errors and validates their diagnostic contract",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
+          "name": "accepts canonical LPR STOP facts and keeps historical mixed-SELL fact identifiers read-only",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
