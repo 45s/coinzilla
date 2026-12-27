@@ -199,6 +199,7 @@ allowedOrigins })
   }
   handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET, HEAD, DELETE, OPTIONS" })
   return true
 }
@@ -209,6 +210,7 @@ async function handleOAuthRoute({ context, pathname }) {
     if (request.method !== "POST") {
       handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "POST, OPTIONS" })
       return true
     }
@@ -224,6 +226,7 @@ allowedOrigins })
     if (request.method !== "GET") {
       handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET" })
       return true
     }
@@ -243,6 +246,7 @@ async function handleAccountRoute({ context, pathname }) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET, HEAD, OPTIONS" })
       return true
     }
@@ -258,6 +262,7 @@ allowedOrigins })
   if (request.method !== "DELETE") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "DELETE, OPTIONS" })
     return true
   }
@@ -295,6 +300,7 @@ allowedOrigins })
   }
   handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET, HEAD, POST, OPTIONS" })
   return true
 }
@@ -307,6 +313,7 @@ async function handleDraftActionRoute({ context, pathname }) {
   if (request.method !== "POST") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "POST, OPTIONS" })
     return true
   }
@@ -338,6 +345,7 @@ async function handleDraftItemRoute({ context, pathname }) {
   if (request.method !== "PATCH") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "PATCH, OPTIONS" })
     return true
   }
@@ -365,6 +373,7 @@ async function handleSubmissionRoute({ context, pathname }) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET, HEAD, OPTIONS" })
     return true
   }
@@ -382,6 +391,7 @@ function handleHealthRoute({ context, pathname }) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: HEALTH_ALLOWED_METHODS })
     return true
   }
@@ -389,7 +399,8 @@ allow: HEALTH_ALLOWED_METHODS })
 response,
 pathname,
 isReady,
-logger })
+logger,
+allowedOrigins })
   return true
 }
 
