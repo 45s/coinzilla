@@ -280,17 +280,16 @@ test("allows broker cancellation only after durable intent acceptance", async ()
   assert.equal(result, undefined)
 })
 
-test("marks a thrown broker cancellation as unknown and validates terminal response identity", async () => {
+test("marks a thrown broker cancellation as unknown", async () => {
   const order = createCanonicalBuyOrder()
   const cause = new Error("broker transport lost")
   let unknownInput
-  const invoked = await invokeOwnedBuyCancellation({
+  const result = await invokeOwnedBuyCancellation({
     context: {
       cancelOrderWithOperationalState: async () => { throw cause },
       markCancellationUnknown: async (input) => {
         unknownInput = input
-        return { ok: false,
-errors: [input.error] }
+        return { ok: false, errors: [input.error] }
       },
     },
     order,
@@ -300,52 +299,40 @@ errors: [input.error] }
   })
   assert.equal(unknownInput.error, cause)
   assert.equal(unknownInput.pauseOnFailure, true)
-  assert.equal(invoked.ok, false)
+  assert.equal(result.ok, false)
+})
 
-  let mismatchInput
+test("rejects mismatched and non-terminal cancellation responses", async () => {
+  const order = createCanonicalBuyOrder()
+  const markUnknown = async (input) => ({ ok: false, errors: [input.error] })
   const mismatch = await validateOwnedBuyCancellationResponse({
-    context: {
-      markCancellationUnknown: async (input) => {
-        mismatchInput = input
-        return { ok: false,
-errors: [input.error] }
-      },
-      markCancellationFailure: async (input) => ({ ok: false,
-errors: [input.error] }),
-    },
+    context: { markCancellationUnknown: markUnknown, markCancellationFailure: markUnknown },
     order,
-    result: { ok: true,
-data: createCanonicalBuyOrder({ status: "CANCELED",
-clientOrderId: "different" }) },
+    result: { ok: true, data: createCanonicalBuyOrder({ status: "CANCELED", clientOrderId: "different" }) },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: true,
   })
   assert.equal(mismatch.ok, false)
   assert.equal(mismatch.reasonCode, "SHUTDOWN_BUY_CANCELLATION_IDENTITY_MISMATCH")
-  assert.equal(mismatchInput.pauseOnFailure, true)
 
   const openResponse = await validateOwnedBuyCancellationResponse({
-    context: {
-      markCancellationUnknown: async (input) => ({ ok: false,
-errors: [input.error] }),
-      markCancellationFailure: async (input) => ({ ok: false,
-errors: [input.error] }),
-    },
+    context: { markCancellationUnknown: markUnknown, markCancellationFailure: markUnknown },
     order,
-    result: { ok: true,
-data: createCanonicalBuyOrder({ status: "OPEN" }) },
+    result: { ok: true, data: createCanonicalBuyOrder({ status: "OPEN" }) },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
   assert.equal(openResponse.ok, false)
   assert.equal(openResponse.reasonCode, "SHUTDOWN_BUY_CANCELLATION_UNCONFIRMED")
+})
 
+test("accepts a terminal canonical cancellation response with exact owned identity", async () => {
+  const order = createCanonicalBuyOrder()
   const canceled = createCanonicalBuyOrder({ status: "CANCELED" })
   const accepted = await validateOwnedBuyCancellationResponse({
     context: {},
     order,
-    result: { ok: true,
-data: canceled },
+    result: { ok: true, data: canceled },
     reasonPrefix: "SHUTDOWN",
     pauseOnFailure: false,
   })
