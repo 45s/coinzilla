@@ -542,3 +542,22 @@ test("Operational State follows its documented bounded-context and process-compo
     "Process-wide Operational State composition stays under src/bootstrap/operational-state as required by Harvester AGENTS.md.",
   )
 })
+
+
+test("Operational State process composition is grouped under its bootstrap bounded context", async () => {
+  const bootstrapDirectory = path.join(sourceRoot, "bootstrap")
+  const contextDirectory = path.join(bootstrapDirectory, "operational-state")
+  const rootFiles = await readdir(bootstrapDirectory)
+  const contextFiles = await readdir(contextDirectory)
+
+  assert.ok(
+    contextFiles.includes("callbacks.js") && contextFiles.includes("create-projectors.js"),
+    "Operational State-specific callbacks and strategy-projector composition belong under src/bootstrap/operational-state.",
+  )
+  assert.equal(
+    rootFiles.includes("harvester-operational-state-callbacks.js") ||
+      rootFiles.includes("create-harvester-operational-state-projectors.js"),
+    false,
+    "Context-specific Operational State composition must not be scattered across the generic bootstrap root.",
+  )
+})
