@@ -13638,6 +13638,24 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/bootstrap/providers/provider-account-routing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
