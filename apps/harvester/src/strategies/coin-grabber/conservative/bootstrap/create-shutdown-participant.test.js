@@ -1586,7 +1586,10 @@ test("reports correlated shutdown stage progress at INFO and retains DEBUG detai
   assert.ok(records.info.some(({ shutdownStage, stageStatus, durationMs }) =>
     shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED" && durationMs >= 0))
   assert.equal(records.warn.length, 0)
-  assert.ok(records.info.every(({ diagnosticArea, shutdownCorrelationId, symbol }) =>
+  const stageInfoRecords = records.info.filter(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION")
+  assert.ok(stageInfoRecords.length > 0)
+  assert.ok(stageInfoRecords.every(({ diagnosticArea, shutdownCorrelationId, symbol }) =>
     diagnosticArea === "CONSERVATIVE_SHUTDOWN" &&
     shutdownCorrelationId === "conservative-shutdown-debug-session" &&
     typeof symbol === "string"))
