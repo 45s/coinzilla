@@ -13,7 +13,13 @@ function createDefaultMarketMetadata({ symbol }) {
       quoteAsset: { code: "FDUSD" },
     },
     supportedOrderTypes: ["LIMIT", "LIMIT_MAKER"],
-    unvalidatedConstraints: [],
+    unvalidatedConstraints: [
+      {
+        type: "UNMAPPED_FILTER",
+        scope: "MARKET",
+        sourceFilterType: "UNKNOWN_FILTER",
+      },
+    ],
     tradingRules: {
       constraints: [
         {
@@ -61,13 +67,16 @@ function createDefaultMarketMetadata({ symbol }) {
   }
 }
 
-function createAdapter({ calls, getSymbolFilters }) {
+function createAdapter({ calls, getSymbolFilters, disconnectError }) {
   return {
     async connect() {
       calls.connected += 1
     },
     async disconnect() {
       calls.disconnected += 1
+      if (disconnectError) {
+        throw disconnectError
+      }
     },
     async getSymbolFilters({ symbol }) {
       calls.requested.push(symbol)
@@ -115,7 +124,7 @@ function createTestEnvironment() {
     TEST_API_SECRET: "test-secret",
   }
 }
-async function createFixture({ getSymbolFilters } = {}) {
+async function createFixture({ getSymbolFilters, disconnectError } = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-market-specifications-"))
   const specificationPath = path.join(directory, "token-specification.json")
   await writeFile(
@@ -141,11 +150,13 @@ async function createFixture({ getSymbolFilters } = {}) {
   const adapter = createAdapter({
     calls,
     getSymbolFilters,
+    disconnectError,
   })
   return {
     directory,
     specificationPath,
     calls,
+    adapter,
     appConfig: createAppConfig(),
     env: createTestEnvironment(),
     adapterFactories: {
@@ -173,7 +184,11 @@ function assertPersistedMarketMetadata({ registry, calls }) {
   assert.equal(market.tradingRules.find((rule) => rule.type === "MIN_NOTIONAL").value, "5")
   assert.equal(market.tradingRules.find((rule) => rule.type === "MAX_NOTIONAL").value, "1000000")
   assert.deepEqual(market.supportedOrderTypes, ["LIMIT", "LIMIT_MAKER"])
-  assert.deepEqual(market.unvalidatedConstraints, [])
+  assert.deepEqual(market.unvalidatedConstraints, [{
+    type: "UNMAPPED_FILTER",
+    scope: "MARKET",
+    sourceFilterType: "UNKNOWN_FILTER",
+  }])
   assert.equal(calls.connected, 1)
   assert.equal(calls.disconnected, 1)
   assert.deepEqual(calls.requested, ["LINKFDUSD"])
