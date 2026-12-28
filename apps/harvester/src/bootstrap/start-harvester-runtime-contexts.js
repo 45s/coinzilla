@@ -264,6 +264,7 @@ function createHarvesterTradingEngineOptions({ startup, portfolio, resources, fr
       onOperationalStateSubmissionIntent: startup.onOperationalStateSubmissionIntent,
       onOperationalStateSubmissionOutcome: startup.onOperationalStateSubmissionOutcome,
       requireOperationalStateSubmissionDurability: Boolean(startup.operationalStateStore),
+      requireOperationalStateCancellationDurability: Boolean(startup.operationalStateStore),
       onOperationalStateCancellationIntent: startup.onOperationalStateCancellationIntent,
       onOperationalStateCancellationOutcome: startup.onOperationalStateCancellationOutcome,
       onOperationalStateStrategyMarketPaused: startup.onOperationalStateStrategyMarketPaused,
