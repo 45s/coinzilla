@@ -49,9 +49,6 @@ function validateTradingRules({ tradingRules, symbol }) {
     byType.set(constraint.type, constraint)
   }
 
-  if (REQUIRED_TRADING_RULE_TYPES.some((type) => !byType.has(type))) {
-    throw new Error(`Broker metadata for ${symbol} is missing a canonical trading constraint`)
-  }
   return tradingRules
 }
 
