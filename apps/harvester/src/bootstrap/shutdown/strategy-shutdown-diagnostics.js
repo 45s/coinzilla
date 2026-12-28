@@ -187,7 +187,7 @@ function summarizeStrategySafetySnapshot(snapshot) {
       ? { revision: snapshot.revision }
       : {}),
     ...(snapshot.error === undefined ? {} : {
-      error: summarizeDiagnosticNestedError(snapshot.error),
+      error: summarizeDiagnosticNestedError({ error: snapshot.error }),
     }),
     ...(markets === undefined ? {} : {
       marketCount: markets.length,
