@@ -82,6 +82,39 @@ function createAdapter({ calls, getSymbolFilters }) {
   }
 }
 
+function createAppConfig() {
+  return {
+    brokers: {
+      instances: [
+        {
+          providerInstanceId: "metadata-provider",
+          providerType: "test-broker",
+          accountId: "metadata-account",
+          environment: "testnet",
+          credentials: {
+            apiKeyEnv: "TEST_API_KEY",
+            apiSecretEnv: "TEST_API_SECRET",
+          },
+        },
+      ],
+    },
+    strategies: {
+      strategy: {
+        pairs: {
+          LINKUSDT: {},
+          LINKFDUSD: {},
+        },
+      },
+    },
+  }
+}
+
+function createTestEnvironment() {
+  return {
+    TEST_API_KEY: "test-key",
+    TEST_API_SECRET: "test-secret",
+  }
+}
 async function createFixture({ getSymbolFilters } = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-market-specifications-"))
   const specificationPath = path.join(directory, "token-specification.json")
@@ -109,45 +142,17 @@ async function createFixture({ getSymbolFilters } = {}) {
     calls,
     getSymbolFilters,
   })
-  const appConfig = {
-    brokers: {
-      instances: [
-        {
-          providerInstanceId: "metadata-provider",
-          providerType: "test-broker",
-          accountId: "metadata-account",
-          environment: "testnet",
-          credentials: {
-            apiKeyEnv: "TEST_API_KEY",
-            apiSecretEnv: "TEST_API_SECRET",
-          },
-        },
-      ],
-    },
-    strategies: {
-      strategy: {
-        pairs: {
-          LINKUSDT: {},
-          LINKFDUSD: {},
-        },
-      },
-    },
-  }
   return {
     directory,
     specificationPath,
     calls,
-    appConfig,
-    env: {
-      TEST_API_KEY: "test-key",
-      TEST_API_SECRET: "test-secret",
-    },
+    appConfig: createAppConfig(),
+    env: createTestEnvironment(),
     adapterFactories: {
       "test-broker": () => adapter,
     },
   }
 }
-
 test("startup synchronization adds missing markets and preserves existing operator metadata", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.directory, { recursive: true, force: true }))
