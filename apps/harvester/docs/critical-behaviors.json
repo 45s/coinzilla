@@ -102,7 +102,10 @@
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/synchronize-account-history/",
     "src/bootstrap/",
-    "src/infrastructure/http/trading-history-api-server.js"
+    "src/infrastructure/http/trading-history-api-server.js",
+    "src/shared/infrastructure/",
+    "src/operational-state/domain/",
+    "src/operational-state/application/durable-fact-identity.js"
   ],
   "behaviors": [
     {
@@ -2298,7 +2301,10 @@
         "src/operational-state/infrastructure/helpers/validate-execution-facts.js",
         "src/operational-state/infrastructure/helpers/validate-lifecycle-facts.js",
         "src/operational-state/infrastructure/helpers/validate-order-facts.js",
-        "src/bootstrap/harvester-runtime-setup.js"
+        "src/bootstrap/harvester-runtime-setup.js",
+        "src/shared/infrastructure/sha256.js",
+        "src/operational-state/domain/durable-fact-identity.js",
+        "src/operational-state/application/durable-fact-identity.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2510,6 +2516,31 @@
         {
           "path": "src/bootstrap/harvester-runtime-setup.test.js",
           "name": "forwards original strategy pause failure to the durable operational-state recorder",
+          "kind": "normal"
+        },
+        {
+          "path": "src/operational-state/domain/durable-fact-identity.test.js",
+          "name": "exports neutral durable-fact identity bounds",
+          "kind": "normal"
+        },
+        {
+          "path": "src/operational-state/domain/durable-fact-identity.test.js",
+          "name": "requires canonical non-empty identity strings within the supplied bound",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/infrastructure/sha256.test.js",
+          "name": "calculates the canonical SHA-256 digest of UTF-8 text",
+          "kind": "normal"
+        },
+        {
+          "path": "test/architecture/layer-dependency-direction.test.js",
+          "name": "Operational State record schema bounds remain owned by its infrastructure context",
+          "kind": "normal"
+        },
+        {
+          "path": "test/architecture/layer-dependency-direction.test.js",
+          "name": "Operational State fact identity belongs to its bounded context and exposes a public application contract",
           "kind": "normal"
         }
       ],
@@ -4075,7 +4106,9 @@
         "src/strategies/coin-grabber/conservative/use-cases/project-journal-recovery-cycles.js",
         "src/strategies/coin-grabber/aggressive/use-cases/resolve-journal-strategy.js",
         "src/shared/domain/durable-fact-decimal-validation.js",
-        "src/shared/domain/durable-fact-schema.js"
+        "src/operational-state/application/durable-fact-identity.js",
+        "src/shared/infrastructure/sha256.js",
+        "src/operational-state/domain/durable-fact-identity.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -4132,6 +4165,21 @@
         {
           "path": "src/use-cases/audit-recovered-account-state.test.js",
           "name": "reconciles a third-asset commission when the fee asset is also a market asset",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/infrastructure/sha256.test.js",
+          "name": "calculates the canonical SHA-256 digest of UTF-8 text",
+          "kind": "normal"
+        },
+        {
+          "path": "test/architecture/layer-dependency-direction.test.js",
+          "name": "Operational State record schema bounds remain owned by its infrastructure context",
+          "kind": "normal"
+        },
+        {
+          "path": "test/architecture/layer-dependency-direction.test.js",
+          "name": "Operational State fact identity belongs to its bounded context and exposes a public application contract",
           "kind": "normal"
         }
       ],
@@ -13145,7 +13193,16 @@
       }
     },
     {
-      "path": "src/shared/domain/durable-fact-schema.js",
+      "path": "src/shared/infrastructure/sha256.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/domain/durable-fact-identity.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -13344,6 +13401,15 @@
     },
     {
       "path": "src/bootstrap/harvester-runtime-setup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/application/durable-fact-identity.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

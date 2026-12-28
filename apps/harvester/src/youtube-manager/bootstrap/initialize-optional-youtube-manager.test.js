@@ -152,3 +152,15 @@ test("distinguishes invalid pairing configuration from an unconfigured optional 
     },
   })
 })
+
+
+test("returns a feature-owned request adapter when optional initialization is unavailable", async () => {
+  const result = await initializeOptionalYoutubeManager({
+    env: {},
+    logger: { warn() {} },
+  })
+
+  assert.equal(result.feature, null)
+  assert.equal(typeof result.requestHandler, "function",
+    "The optional feature must own unavailable-route diagnostics even when its database or pairing is unavailable.")
+})

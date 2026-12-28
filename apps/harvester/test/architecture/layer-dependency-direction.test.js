@@ -11,7 +11,7 @@ const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
-  domain: ["src/domain", "src/ledger/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
+  domain: ["src/domain", "src/ledger/domain", "src/operational-state/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
   application: ["src/journal/application", "src/operational-state/application", "src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/youtube-manager/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
   useCases: ["src/operational-state/use-cases", "src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
   infrastructure: ["src/journal/infrastructure", "src/operational-state/infrastructure", "src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
@@ -408,13 +408,13 @@ test("strategy contexts do not import private Operational State infrastructure",
     collectProductionModules({ directory: path.join(sourceRoot, relativeRoot) }),
   ))).flat()
   const violations = strategyModules
-    .filter(({ source }) => /from ["'][^"']*\/operational-state\/infrastructure\//.test(source))
+    .filter(({ source }) => /from ["'][^"']*\/operational-state\/(?:domain|infrastructure)\//.test(source))
     .map(({ file }) => file)
     .sort()
   assert.deepEqual(
     violations,
     [],
-    "Strategy-owned fact validation must use shared contracts or injected capabilities, never private Operational State infrastructure.",
+    "Strategy-owned fact validation must use the public Operational State application contract, never private Operational State domain or infrastructure modules.",
   )
 })
 
@@ -559,5 +559,138 @@ test("Operational State process composition is grouped under its bootstrap bound
       rootFiles.includes("create-harvester-operational-state-projectors.js"),
     false,
     "Context-specific Operational State composition must not be scattered across the generic bootstrap root.",
+  )
+})
+
+
+test("Operational State canonical serialization is implemented inside its owning bounded context", async () => {
+  const sharedInfrastructureFiles = await listDirectoryNames(
+    path.join(sourceRoot, "shared/infrastructure"),
+  )
+  const operationalStateCanonicalPath = path.join(
+    sourceRoot,
+    "operational-state/infrastructure/canonical.js",
+  )
+  const operationalStateCanonicalSource = await readFile(operationalStateCanonicalPath, "utf8")
+
+  assert.equal(
+    sharedInfrastructureFiles.includes("durable-fact-canonical.js"),
+    false,
+    "Shared infrastructure must not contain the mixed Operational State canonicalization implementation.",
+  )
+  assert.match(
+    operationalStateCanonicalSource,
+    /export function canonicalizeOperationalStateValue/,
+    "Operational State canonical JSON normalization must be implemented by its owning infrastructure context.",
+  )
+  assert.match(
+    operationalStateCanonicalSource,
+    /export function canonicalStringifyOperationalStateValue/,
+    "Operational State canonical serialization must remain directly owned by its infrastructure context.",
+  )
+  assert.match(
+    operationalStateCanonicalSource,
+    /export function digestOperationalStateRecord/,
+    "Operational State record integrity digests must remain directly owned by its infrastructure context.",
+  )
+})
+
+
+test("Operational State fact identity belongs to its bounded context and exposes a public application contract", async () => {
+  const sharedDomainFiles = await listDirectoryNames(
+    path.join(sourceRoot, "shared/domain"),
+  )
+  const operationalStateDomainFiles = await listDirectoryNames(
+    path.join(sourceRoot, "operational-state/domain"),
+  )
+  const sharedInfrastructureFiles = await listDirectoryNames(
+    path.join(sourceRoot, "shared/infrastructure"),
+  )
+  const operationalStateIdentitySource = await readFile(
+    path.join(sourceRoot, "operational-state/domain/durable-fact-identity.js"),
+    "utf8",
+  )
+  const operationalStateIdentityContractSource = await readFile(
+    path.join(sourceRoot, "operational-state/application/durable-fact-identity.js"),
+    "utf8",
+  )
+
+  assert.equal(
+    sharedDomainFiles.includes("durable-fact-identity.js"),
+    false,
+    "Durable-fact identity constraints belong to Operational State, not generic shared domain.",
+  )
+  assert.ok(
+    operationalStateDomainFiles.includes("durable-fact-identity.js"),
+    "Operational State domain must own durable-fact identity constraints and canonical identity validation.",
+  )
+  assert.match(
+    operationalStateIdentitySource,
+    /export const MAX_FACT_ID_LENGTH/,
+    "The maximum durable-fact identity length must be defined by Operational State.",
+  )
+  assert.match(
+    operationalStateIdentityContractSource,
+    /from ["']\.\.\/domain\/durable-fact-identity\.js["']/,
+    "Cross-context consumers must use the public Operational State application identity contract.",
+  )
+  assert.equal(
+    sharedInfrastructureFiles.includes("durable-fact-hash.js"),
+    false,
+    "Shared infrastructure must not expose a durable-fact-specific hashing contract.",
+  )
+  assert.ok(
+    sharedInfrastructureFiles.includes("sha256.js"),
+    "Shared infrastructure may expose the generic SHA-256 primitive without owning durable-fact semantics.",
+  )
+})
+
+
+test("Operational State record schema bounds remain owned by its infrastructure context", async () => {
+  const sharedDomainFiles = await listDirectoryNames(
+    path.join(sourceRoot, "shared/domain"),
+  )
+  const operationalStateSchemaSource = await readFile(
+    path.join(sourceRoot, "operational-state/infrastructure/helpers/fact-schema.js"),
+    "utf8",
+  )
+
+  assert.equal(
+    sharedDomainFiles.includes("durable-fact-schema.js"),
+    false,
+    "Shared domain must not own the Operational State record-envelope schema module.",
+  )
+  assert.match(
+    operationalStateSchemaSource,
+    /export const FORMAT_VERSION/,
+    "Operational State format version must be defined by its owning infrastructure context.",
+  )
+  assert.match(
+    operationalStateSchemaSource,
+    /export const MAX_RECORD_BYTES/,
+    "Operational State record-size bounds must be defined by its owning infrastructure context.",
+  )
+})
+
+
+test("Trading History HTTP infrastructure does not import or name YouTube Manager", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = modules
+    .filter(({ file }) =>
+      file.startsWith("apps/harvester/src/infrastructure/http/trading-history-api") ||
+      file.startsWith("apps/harvester/src/bootstrap/trading-history/")
+    )
+    .filter(({ source }) => /youtube-manager|YoutubeManager|youtubeManager/.test(source))
+    .map(({ file }) => file)
+    .sort()
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "Trading History transport and composition must not depend on YouTube Manager's private infrastructure or feature-specific request/availability fields.",
+      "The process-level local API composition root injects feature-owned request handlers through a neutral additionalRequestHandler port.",
+      JSON.stringify(violations, null, 2),
+    ].join("\\n"),
   )
 })

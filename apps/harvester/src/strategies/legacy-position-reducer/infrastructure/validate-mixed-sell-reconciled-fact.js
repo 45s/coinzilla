@@ -1,7 +1,7 @@
 import { createLegacyPositionReducerAccountingError } from "../domain/accounting-error.js"
 
-import { requireNonEmptyString, sha256OperationalStateValue } from "../../../shared/infrastructure/durable-fact-canonical.js"
-import { MAX_FACT_ID_LENGTH } from "../../../shared/domain/durable-fact-schema.js"
+import { MAX_FACT_ID_LENGTH, requireNonEmptyString } from "../../../operational-state/application/durable-fact-identity.js"
+import { sha256Utf8 } from "../../../shared/infrastructure/sha256.js"
 
 function createReconciliationFactId({ factType, marketId, cycleId, sellOrderClientId, sellOrderBrokerOrderId }) {
   const identity = JSON.stringify([
@@ -14,7 +14,7 @@ function createReconciliationFactId({ factType, marketId, cycleId, sellOrderClie
   const prefix = factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED"
     ? "legacy-position-reducer-mixed-sell-reconciled"
     : "recovery-seller-mixed-sell-reconciled"
-  return `${prefix}:${sha256OperationalStateValue(identity)}`
+  return `${prefix}:${sha256Utf8(identity)}`
 }
 
 function validateAssetIdentity({ canonicalData }) {
