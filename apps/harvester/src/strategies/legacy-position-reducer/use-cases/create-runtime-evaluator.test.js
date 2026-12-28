@@ -243,36 +243,21 @@ function createRuntime({
   }
 }
 
-test("logs the final SELL submission deferral reason instead of the stale profitable-policy reason", async () => {
+test("logs the final account-safety deferral instead of the stale BUY eligibility reason", async () => {
   const records = []
   const runtime = createRuntime({
     logger: { debug: (record) => records.push(record) },
-    recoveryPosition: {
-      positionId: "rs-position-1",
-      quantity: "1",
-      spent: "10",
-    },
-    getLegacyPositionReducerMarketMetadata: async () => ({
-      market: { id: "binance:ZROUSDT", symbol },
-      tradingRules: {
-        constraints: [{
-          type: "PRICE_INCREMENT",
-          status: "SUPPORTED",
-          value: { amount: "0.1" },
-        }],
-      },
-    }),
-    evaluateSellDecision: () => ({
+    evaluateBuyDecision: () => ({
       decision: {
         outcome: "SUBMIT",
-        reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
-        explanation: "REASON: The single mixed SELL passes all profitability and supported exchange-filter requirements",
+        reasonCode: "BUY_TRANCHE_ELIGIBLE",
+        explanation: "REASON: The original BUY policy decision was eligible.",
       },
-      orderIntent: {
-        side: "SELL",
-        type: "LIMIT_MAKER",
+      action: {
+        side: "BUY",
+        type: "LIMIT",
         quantity: "1",
-        plan: { price: "12.4" },
+        price: "12.3",
       },
     }),
     submitOrder: async () => ({
@@ -280,12 +265,13 @@ test("logs the final SELL submission deferral reason instead of the stale profit
       data: {
         submitted: false,
         deferred: true,
-        reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
-        reason: "Order price bounds could not be authoritatively resolved for ZROUSDT SELL",
+        reasonCode: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+        reason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+        explanation: "REASON: BUY submission blocked by account safety rule USER_DATA_RECONCILIATION_REQUIRED (blockerId=account-blocker-1); account-level safety admission is closed.",
         decision: {
           outcome: "SUBMIT",
-          reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
-          explanation: "REASON: The single mixed SELL passes all profitability and supported exchange-filter requirements",
+          reasonCode: "BUY_TRANCHE_ELIGIBLE",
+          explanation: "REASON: The original BUY policy decision was eligible.",
         },
       },
     }),
@@ -295,11 +281,11 @@ test("logs the final SELL submission deferral reason instead of the stale profit
   const result = records.find((record) =>
     record.message === "LPR_ORDER_TRACE runtime.transition.result")
 
-  assert.equal(result.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
-    "The final submission gate reason must override the earlier profitable policy reason.")
+  assert.equal(result.reasonCode, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+    "The final account-wide gate reason must override the earlier BUY policy reason.")
   assert.equal(result.reason,
-    "REASON: Order price bounds could not be authoritatively resolved for ZROUSDT SELL",
-    "The runtime result must explain the actual price-evidence deferral.")
+    "REASON: BUY submission blocked by account safety rule USER_DATA_RECONCILIATION_REQUIRED (blockerId=account-blocker-1); account-level safety admission is closed.",
+    "The runtime result must preserve the exact account blocker predicate and identity.")
 })
 
 test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
