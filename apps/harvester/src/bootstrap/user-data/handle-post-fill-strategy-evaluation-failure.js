@@ -17,7 +17,7 @@ function markPostFillReconciliationRequired({
     stage,
     retryable: true,
   }
-  logger.error?.({
+  logger?.error?.({
     message,
     symbol,
     ...(error ? { error } : {}),
