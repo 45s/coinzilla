@@ -148,3 +148,36 @@ test("supports API resources without close methods or optional feature resources
   assert.equal(service.address, api.address)
   await assert.doesNotReject(service.close())
 })
+
+
+test("flattens nested optional feature cleanup errors and preserves the caught aggregate", async () => {
+  const startupError = new Error("API startup failed")
+  const firstCleanupError = new Error("first feature cleanup failed")
+  const secondCleanupError = new Error("second feature cleanup failed")
+  const cleanupError = new AggregateError([
+    firstCleanupError,
+    secondCleanupError,
+  ], "optional feature cleanup failed")
+
+  await assert.rejects(startHarvesterLocalApi({
+    initializeYoutubeManager: async () => ({
+      feature: {
+        close: async () => { throw cleanupError },
+      },
+      availability: {
+        state: "available",
+        error: null,
+      },
+    }),
+    startApi: async () => { throw startupError },
+  }), (error) => {
+    assert.ok(error instanceof AggregateError)
+    assert.deepEqual(error.errors, [
+      startupError,
+      firstCleanupError,
+      secondCleanupError,
+    ])
+    assert.equal(error.cause, cleanupError)
+    return true
+  })
+})
