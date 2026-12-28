@@ -295,3 +295,35 @@ test("accepts Binance avgPrice evidence without a response symbol because the re
     source: "AVERAGE_PRICE",
   }, "A valid Binance avgPrice response must resolve current SELL bounds even though the response omits symbol.")
 })
+
+
+test("rejects an average-price response that explicitly identifies a different market", async () => {
+  const mismatch = await resolveDynamicOrderPriceBounds({
+    symbol: "ADAUSDT",
+    side: "SELL",
+    exchangeInfo: exchangeInfo([{
+      filterType: "PERCENT_PRICE",
+      multiplierUp: "1.2",
+      multiplierDown: "0.8",
+      avgPriceMins: 5,
+    }]),
+    request: async ({ method }) => {
+      if (method === "referencePrice") {
+        const error = new Error("No reference price")
+        error.code = -2043
+        throw error
+      }
+      return {
+        data: {
+          symbol: "OTHERUSDT",
+          mins: 5,
+          price: "10",
+          closeTime: 200,
+        },
+      }
+    },
+  }).then(() => null, (error) => error)
+
+  assert.match(mismatch.message, /market\/window does not match/,
+    "An explicit mismatched response market must remain a fail-closed price-evidence error.")
+})
