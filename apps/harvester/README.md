@@ -222,7 +222,7 @@ The registry remains grouped by base asset, with each token's `markets` object k
 }
 ```
 
-Startup validates broker market identity, supported price/quantity increments and the broker's canonical trading-rule metadata before adding a missing entry. Full exchange constraints (minimum/maximum price and quantity, notional bounds, supported order types and unmodeled constraints) remain available through the broker's canonical `TradingRules` response and are checked by the existing market-readiness workflow; the precision registry does not replace those runtime checks.
+Startup validates broker market identity, all eight canonical trading-rule constraints, supported order types and unvalidated-constraint diagnostics before adding a missing entry. Each new registry entry persists exact supported/unsupported rule statuses and decimal values, supported order types, and unvalidated constraint diagnostics alongside `pricePrecision` and `quantityPrecision`. The existing market-readiness workflow still validates the current broker snapshot and concrete orders; persisted metadata does not replace those runtime checks.
 
 Synchronization is read-only: it never places, cancels or modifies orders. Writes are serialized with an exclusive lock and committed using an atomic same-directory rename. Only missing markets are added. Existing registry entries—including manually maintained precision—are never refreshed or overwritten. A broker/API failure, unsupported market, mismatched identity, malformed metadata, or incomplete required constraints fails startup with an actionable market-specific diagnostic. There is no separate generator command.
 
