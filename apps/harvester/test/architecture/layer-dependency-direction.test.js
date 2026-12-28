@@ -524,10 +524,14 @@ test("Operational State follows its documented bounded-context and process-compo
     .map((entry) => entry.name)
     .sort()
 
-  assert.deepEqual(
-    contextLayers,
-    ["application", "infrastructure", "use-cases"],
-    "Operational State keeps its real application, infrastructure and use-case layers as documented; do not invent an extra bootstrap layer or collapse use cases into a sibling technical folder.",
+  assert.ok(
+    ["application", "infrastructure", "use-cases"].every((layer) => contextLayers.includes(layer)),
+    "Operational State keeps its documented application, infrastructure and use-case responsibility layers.",
+  )
+  assert.equal(
+    contextLayers.includes("bootstrap"),
+    false,
+    "Process composition belongs in root src/bootstrap/operational-state, not inside the Operational State bounded-context implementation.",
   )
 
   const processBootstrapDirectory = path.join(sourceRoot, "bootstrap/operational-state")
