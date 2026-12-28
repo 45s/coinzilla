@@ -2,7 +2,7 @@
 
 ## Issue #2285 — actionable shutdown market evidence
 
-**Status: IMPLEMENTED AND VERIFIED.** Exact PR head `90cb4944fe6413aa5472a261ae52ba2ba649188f` passed Harvester targeted regressions, Harvester unit tests and coverage, workspace unit tests/coverage, strict ESLint, Repository Quality, actionlint, external documentation links, Windows Scenario Runner, Ubuntu/Windows process-lock checks and production dependency audit. Source inspection found that the
+**Status: IMPLEMENTED AND VERIFIED.** Implementation commit `90cb4944fe6413aa5472a261ae52ba2ba649188f` passed Harvester targeted regressions, Harvester unit tests and coverage, workspace unit tests/coverage, strict ESLint, Repository Quality, actionlint, external documentation links, Windows Scenario Runner, Ubuntu/Windows process-lock checks and production dependency audit. The follow-up commit only updates this roadmap status. Source inspection found that the
 Conservative participant already exposed detailed market safety evidence, but the shared strategy
 diagnostic projection discarded `marketSafetyDiagnostics`; terminal participant failures were also
 DEBUG-only.
