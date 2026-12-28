@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { createSubmissionDiagnostic } from "./transition-policy-diagnostic-data.js"
 
 function getLegacyPositionReducerEvaluationSkipReason({
   dependencies,
@@ -101,15 +102,32 @@ function isHumanReasonText(value) {
     !isReasonCode(value)
 }
 
-function getExplicitLegacyPositionReducerReason({ result, decision } = {}) {
-  const candidates = [
-    decision?.explanation,
-    decision?.reason,
+function getExplicitLegacyPositionReducerReason({ result, decision, outcome } = {}) {
+  const resultCandidates = [
     result.data?.explanation,
     result.data?.reasonText,
     isReasonCode(result.data?.reason) ? null : result.data?.reason,
   ]
+  const isFinalSubmissionOutcome = [
+    "DEFERRED",
+    "BROKER_REJECTED",
+    "AUTHORIZATION_DENIED",
+  ].includes(outcome)
+  const candidates = isFinalSubmissionOutcome
+    ? resultCandidates
+    : [
+      decision?.explanation,
+      decision?.reason,
+      ...resultCandidates,
+    ]
   return candidates.find(isHumanReasonText) ?? null
+}
+
+function ensureLegacyPositionReducerReasonPrefix(reason) {
+  if (typeof reason !== "string" || !reason.trim()) {
+    return "REASON: The LPR transition completed without a human-readable decision reason."
+  }
+  return reason.startsWith("REASON: ") ? reason : `REASON: ${reason}`
 }
 
 function resolveLegacyPositionReducerFallbackReason({ result, reasonCode, outcome } = {}) {
@@ -134,22 +152,32 @@ function resolveLegacyPositionReducerFallbackReason({ result, reasonCode, outcom
 }
 
 function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } = {}) {
+  if (["DEFERRED", "BROKER_REJECTED", "AUTHORIZATION_DENIED"].includes(outcome)) {
+    const submissionDiagnostic = createSubmissionDiagnostic({
+      submission: result,
+      lifecycleDecision: decision,
+    })
+    return ensureLegacyPositionReducerReasonPrefix(submissionDiagnostic.reason)
+  }
   const explicitReason = getExplicitLegacyPositionReducerReason({
     result,
     decision,
+    outcome,
   })
   if (explicitReason) {
-    return explicitReason
+    return ensureLegacyPositionReducerReasonPrefix(explicitReason)
   }
   const reasonCode = getLegacyPositionReducerEvaluationReasonCode({
     result,
     decision,
   })
-  return resolveLegacyPositionReducerFallbackReason({
-    result,
-    reasonCode,
-    outcome,
-  })
+  return ensureLegacyPositionReducerReasonPrefix(
+    resolveLegacyPositionReducerFallbackReason({
+      result,
+      reasonCode,
+      outcome,
+    }),
+  )
 }
 
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {
