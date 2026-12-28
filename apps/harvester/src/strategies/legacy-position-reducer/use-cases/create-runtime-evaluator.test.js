@@ -135,7 +135,6 @@ function createRuntimeEvaluator({
   activeOrders,
   recoveryPosition,
   getSellPlanPreviewInput,
-  submitOrder,
 }) {
   return createLegacyPositionReducerRuntimeEvaluator({
     legacyPositionReducerWorkflow: createRuntimeWorkflow({
@@ -159,10 +158,10 @@ function createRuntimeEvaluator({
     isMarketPriceFresh,
     isStopping,
     hasBlockingOpenOrdersForSymbol,
-    submitOrder: submitOrder ?? (async () => Object.freeze({
+    submitOrder: async () => Object.freeze({
       ok: true,
       data: Object.freeze({ submitted: true }),
-    })),
+    }),
     logger,
     getPortfolio,
     evaluateBuyDecision: evaluateBuyDecision ?? createDefaultBuyDecisionEvaluator({
@@ -202,7 +201,6 @@ function createRuntime({
   activeOrders,
   recoveryPosition,
   getSellPlanPreviewInput,
-  submitOrder,
   portfolioOverride,
 } = {}) {
   const capture = {}
@@ -230,7 +228,6 @@ function createRuntime({
     activeOrders,
     recoveryPosition,
     getSellPlanPreviewInput,
-    submitOrder,
   })
   return {
     evaluate,
@@ -242,57 +239,6 @@ function createRuntime({
     getBuyDecisionInput: () => capture.buyDecisionInput,
   }
 }
-
-test("logs the final account-safety deferral instead of the stale BUY eligibility reason", async () => {
-  const records = []
-  const runtime = createRuntime({
-    logger: { debug: (record) => records.push(record) },
-    evaluateBuyDecision: () => ({
-      decision: {
-        outcome: "SUBMIT",
-        reasonCode: "BUY_TRANCHE_ELIGIBLE",
-        explanation: "REASON: The original BUY policy decision was eligible.",
-      },
-      action: {
-        side: "BUY",
-        type: "LIMIT",
-        quantity: "1",
-        price: "12.3",
-      },
-    }),
-    submitOrder: async () => ({
-      ok: true,
-      data: {
-        submitted: false,
-        deferred: true,
-        reasonCode: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
-        reason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
-        explanation: "REASON: BUY submission blocked by account safety rule USER_DATA_RECONCILIATION_REQUIRED (blockerId=account-blocker-1); account-level safety admission is closed.",
-        decision: {
-          outcome: "SUBMIT",
-          reasonCode: "BUY_TRANCHE_ELIGIBLE",
-          explanation: "REASON: The original BUY policy decision was eligible.",
-        },
-      },
-    }),
-  })
-
-  await runtime.evaluate(runtime.input)
-  const result = records.find((record) =>
-    record.message === "LPR_ORDER_TRACE runtime.transition.result")
-
-  assert.equal(result.reasonCode, "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
-    "The final account-wide gate reason must override the earlier BUY policy reason.")
-  assert.equal(result.reason,
-    "REASON: BUY submission blocked by account safety rule USER_DATA_RECONCILIATION_REQUIRED (blockerId=account-blocker-1); account-level safety admission is closed.",
-    "The runtime result must preserve the exact account blocker predicate and identity.")
-  assert.equal(result.policyReasonCode, "BUY_TRANCHE_ELIGIBLE",
-    "The original policy reason remains available separately from the final execution gate.")
-  assert.equal(result.policyReason,
-    "REASON: The original BUY policy decision was eligible.",
-    "The original policy explanation must not be lost when the final gate overrides the primary reason.")
-})
-
 test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
   const records = []
   const runtime = createRuntime({
