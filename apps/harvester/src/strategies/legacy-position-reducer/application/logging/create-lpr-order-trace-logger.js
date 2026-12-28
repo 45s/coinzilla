@@ -81,8 +81,14 @@ function resolveFinalSubmissionReasonFallback({ data, result, reasonCode } = {})
 }
 
 function resolveFinalSubmissionReason({ data, result, reasonCode } = {}) {
-  return resolveFinalSubmissionReasonFromData({ data, reasonCode }) ??
-    resolveFinalSubmissionReasonFallback({ data, result, reasonCode })
+  return resolveFinalSubmissionReasonFromData({
+    data,
+    reasonCode,
+  }) ?? resolveFinalSubmissionReasonFallback({
+    data,
+    result,
+    reasonCode,
+  })
 }
 
 function createFinalSubmissionDiagnostic({ record } = {}) {
