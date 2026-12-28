@@ -406,4 +406,3 @@ A non-trivial implementation is not complete merely because code was changed or 
 - What remains unverified, blocked, or intentionally out of scope?
 
 If an item cannot be answered, state the gap explicitly. Do not invent evidence or convert an unverified assumption into a completion claim.
-
