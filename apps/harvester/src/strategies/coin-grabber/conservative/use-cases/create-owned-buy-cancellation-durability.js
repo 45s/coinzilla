@@ -327,6 +327,7 @@ export function createConservativeOrderCancellationCommand({
     eventPublisher,
     onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome,
+    requireOperationalStateCancellationDurability = true,
     logger,
   } = dependencies
   return (options = {}) => cancelOrderWithOperationalStateTransition({
