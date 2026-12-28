@@ -797,10 +797,22 @@ test("rejects missing provider collections before resolving execution routes", (
 
 test("rejects provider instances with invalid identifiers, provider types, or environments", () => {
   const invalidProviders = [
-    { ...providers[0], providerInstanceId: " " },
-    { ...providers[0], providerType: "" },
-    { ...providers[0], providerType: undefined },
-    { ...providers[0], environment: TRADING_ENVIRONMENTS.BOTH },
+    {
+      ...providers[0],
+      providerInstanceId: " ",
+    },
+    {
+      ...providers[0],
+      providerType: "",
+    },
+    {
+      ...providers[0],
+      providerType: undefined,
+    },
+    {
+      ...providers[0],
+      environment: TRADING_ENVIRONMENTS.BOTH,
+    },
   ]
 
   for (const invalidProvider of invalidProviders) {
@@ -833,7 +845,15 @@ test("rejects an enabled strategy with a malformed pair map", () => {
 })
 
 test("rejects malformed execution-routing containers", () => {
-  for (const executionRouting of [null, [], { routes: {} }, { unexpected: true, routes: [] }]) {
+  for (const executionRouting of [
+    null,
+    [],
+    { routes: {} },
+    {
+      unexpected: true,
+      routes: [],
+    },
+  ]) {
     assert.throws(
       () => resolveExecutionRoutesByProvider({
         appConfig: createAppConfig({ executionRouting }),
