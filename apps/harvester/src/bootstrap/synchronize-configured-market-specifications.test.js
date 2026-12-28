@@ -33,13 +33,13 @@ async function createFixture({ getSymbolFilters } = {}) {
             tradingRules: {
               constraints: [
                 { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
-                { type: "MIN_PRICE", status: "UNSUPPORTED" },
-                { type: "MAX_PRICE", status: "UNSUPPORTED" },
+                { type: "MIN_PRICE", status: "SUPPORTED", value: { amount: "0.0001" } },
+                { type: "MAX_PRICE", status: "SUPPORTED", value: { amount: "100000" } },
                 { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: { amount: "0.001" } },
                 { type: "MIN_QUANTITY", status: "SUPPORTED", value: { amount: "0.001" } },
-                { type: "MAX_QUANTITY", status: "UNSUPPORTED" },
+                { type: "MAX_QUANTITY", status: "SUPPORTED", value: { amount: "100000" } },
                 { type: "MIN_NOTIONAL", status: "SUPPORTED", value: { amount: "5" } },
-                { type: "MAX_NOTIONAL", status: "UNSUPPORTED" },
+                { type: "MAX_NOTIONAL", status: "SUPPORTED", value: { amount: "1000000" } },
               ],
             },
           },
@@ -88,6 +88,10 @@ test("startup synchronization adds missing markets and preserves existing operat
     assert.equal(registry.LINK.markets.LINKFDUSD.pricePrecision, 2, "Missing market price precision must be derived from broker increments.")
     assert.equal(registry.LINK.markets.LINKFDUSD.quantityPrecision, 3, "Missing market quantity precision must be derived from broker increments.")
     assert.equal(registry.LINK.markets.LINKFDUSD.tradingRules.length, 8, "The canonical specification must persist all eight trading constraints.")
+    assert.equal(registry.LINK.markets.LINKFDUSD.tradingRules.find((rule) => rule.type === "PRICE_INCREMENT").value, "0.01", "The exact price increment must be persisted.")
+    assert.equal(registry.LINK.markets.LINKFDUSD.tradingRules.find((rule) => rule.type === "QUANTITY_INCREMENT").value, "0.001", "The exact quantity increment must be persisted.")
+    assert.equal(registry.LINK.markets.LINKFDUSD.tradingRules.find((rule) => rule.type === "MIN_NOTIONAL").value, "5", "The minimum notional must be persisted.")
+    assert.equal(registry.LINK.markets.LINKFDUSD.tradingRules.find((rule) => rule.type === "MAX_NOTIONAL").value, "1000000", "The maximum notional must be persisted when supported.")
     assert.deepEqual(registry.LINK.markets.LINKFDUSD.supportedOrderTypes, ["LIMIT", "LIMIT_MAKER"], "Supported order types must be persisted.")
     assert.deepEqual(registry.LINK.markets.LINKFDUSD.unvalidatedConstraints, [], "Unvalidated constraint diagnostics must be persisted.")
     assert.equal(fixture.calls.connected, 1, "The configured broker must be connected for metadata reads.")
