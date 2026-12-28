@@ -34,7 +34,7 @@ Every setting must have one clear owner and one authoritative source.
 | Domain/strategy settings | Domain owner | Harvester CG and Legacy Position Reducer market maps in `cg-coin-grabber.js` and `legacy-position-reducer.js`; keep strategy values with their strategy. Historical RS identifiers are compatibility inputs, not canonical configuration modules |
 | Integration/provider settings | Integration owner, composed by the application | Harvester `brokers.instances` descriptors and explicit provider environment |
 | Deployment/runtime settings | Operator/deployment boundary | `.env.example`, deployment environment variables, secret manager values, process arguments |
-| Generated/reference metadata | Owning data contract | Harvester `token-specification.json` is exchange-derived precision metadata, not a second source of strategy investment/quantity settings |
+| Generated/reference metadata | Owning data contract | Harvester `token-specification.json` is broker-derived market identity, precision and trading-rule metadata, not a second source of strategy investment/quantity settings |
 
 Do not duplicate one setting in multiple files or environment variables without an explicit precedence/compatibility rule. Do not create separate application runtime config objects when the owning application already has one canonical boundary.
 
