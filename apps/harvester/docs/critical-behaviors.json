@@ -2297,7 +2297,8 @@
         "src/bootstrap/operational-state/prepare-process-store.js",
         "src/operational-state/infrastructure/helpers/validate-execution-facts.js",
         "src/operational-state/infrastructure/helpers/validate-lifecycle-facts.js",
-        "src/operational-state/infrastructure/helpers/validate-order-facts.js"
+        "src/operational-state/infrastructure/helpers/validate-order-facts.js",
+        "src/bootstrap/harvester-runtime-setup.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2504,6 +2505,11 @@
         {
           "path": "src/bootstrap/operational-state/callbacks.test.js",
           "name": "does not expose Operational State callbacks when no store is configured",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/harvester-runtime-setup.test.js",
+          "name": "forwards original strategy pause failure to the durable operational-state recorder",
           "kind": "normal"
         }
       ],
@@ -3021,7 +3027,8 @@
         "src/operational-state/infrastructure/map-fact.js",
         "src/operational-state/infrastructure/project-harvester-facts.js",
         "src/operational-state/infrastructure/project-harvester-session-records.js",
-        "src/bootstrap/operational-state/callbacks.js"
+        "src/bootstrap/operational-state/callbacks.js",
+        "src/bootstrap/harvester-runtime-setup.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3293,6 +3300,11 @@
         {
           "path": "src/bootstrap/operational-state/callbacks.test.js",
           "name": "assigns monotonic runtime-scoped transition identities to market pause callbacks",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/harvester-runtime-setup.test.js",
+          "name": "forwards original strategy pause failure to the durable operational-state recorder",
           "kind": "normal"
         }
       ],
@@ -13323,6 +13335,15 @@
     },
     {
       "path": "src/bootstrap/start-harvester/shutdown-lifecycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/harvester-runtime-setup.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
