@@ -1,6 +1,9 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { CONSERVATIVE_DURABLE_INTENT_ERROR_CODES } from "./durable-intent-publication-error.js"
+import {
+  CONSERVATIVE_DURABLE_INTENT_ERROR_CODES,
+  ConservativeDurableIntentPublicationError,
+} from "./durable-intent-publication-error.js"
 import { createCancellationBoundaryError } from "./owned-buy-cancellation-errors.js"
 import { reportCancellationBoundaryFailure } from "./create-owned-buy-cancellation-durability.js"
 import { getBuyCancellationReasonPrefix } from "./owned-buy-cancellation-reason.js"
@@ -136,7 +139,9 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix 
       reasonPrefix,
     })
   } catch (cause) {
-    const error = createCancellationBoundaryError({
+    const error = cause instanceof ConservativeDurableIntentPublicationError
+      ? cause
+      : createCancellationBoundaryError({
       code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.CANCELLATION_WORKFLOW_FAILED,
       operation: "execute-owned-buy-cancellation-workflow",
       order,
