@@ -2109,7 +2109,9 @@
         "src/bootstrap/account/open-order-audit.js",
         "src/bootstrap/account/account-assets.js",
         "src/bootstrap/providers/provider-types.js",
-        "src/shared/domain/broker-identifiers.js"
+        "src/shared/domain/broker-identifiers.js",
+        "src/bootstrap/providers/provider-account-routing.js",
+        "src/bootstrap/providers/provider-account-runtime-lifecycle.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2186,6 +2188,46 @@
         {
           "path": "src/shared/domain/broker-identifiers.test.js",
           "name": "exposes immutable strategy broker selectors",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "provider routing resolves execution ownership separately from market-data ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "provider capabilities include only the operations required by assigned routes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "market-data broker resolver fails closed when a configured provider is unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "rejects a symbol assigned to multiple market-data providers",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "rejects an execution route without a configured market-data provider",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "rejects execution and market-data providers from different environments",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "rejects execution metadata when its market-data source is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "returns no execution routes for a provider without configured route ownership",
           "kind": "normal"
         }
       ],
@@ -3427,7 +3469,8 @@
         "src/infrastructure/process/harvester-shutdown-events.js",
         "src/infrastructure/process/process-resource-cleanup.js",
         "src/bootstrap/start-harvester-local-api.js",
-        "src/bootstrap/start-harvester/shutdown-lifecycle.js"
+        "src/bootstrap/start-harvester/shutdown-lifecycle.js",
+        "src/bootstrap/providers/provider-account-runtime-lifecycle.js"
       ],
       "tests": [
         {
@@ -3854,6 +3897,16 @@
           "path": "src/bootstrap/start-harvester/shutdown-lifecycle.test.js",
           "name": "does not add strategy shutdown participants when trading is disabled",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.test.js",
+          "name": "multi-account runtime stops providers in reverse order and aggregates durable acknowledgement",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.test.js",
+          "name": "multi-account runtime withholds aggregate STOPPED when one provider stop is unconfirmed",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -13604,6 +13657,24 @@
     },
     {
       "path": "src/shared/domain/broker-identifiers.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/providers/provider-account-routing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
