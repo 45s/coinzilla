@@ -2,6 +2,7 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
+import { createSubmissionDiagnostic } from "./transition-policy-diagnostic-data.js"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 function ensureLprReasonPrefix(reason) {
@@ -657,14 +658,28 @@ function normalizeRuntimeTransitionResult({ result }) {
   return toResult({ data: result })
 }
 
-function resolveRuntimeTransitionReasonCode({ decision, result } = {}) {
+function hasFinalSubmissionOutcome(result) {
+  const data = result?.data
+  return data?.submitted === true ||
+    data?.deferred === true ||
+    data?.rejected === true ||
+    data?.allowed === false
+}
+
+function resolveRuntimeTransitionReasonCode({ decision, result, submissionDiagnostic } = {}) {
+  if (submissionDiagnostic) {
+    return submissionDiagnostic.reasonCode ?? decision?.reasonCode ?? null
+  }
   if (decision?.reasonCode) {
     return decision.reasonCode
   }
   return result?.data?.reasonCode ?? null
 }
 
-function resolveRuntimeTransitionReason({ decision, result } = {}) {
+function resolveRuntimeTransitionReason({ decision, result, submissionDiagnostic } = {}) {
+  if (submissionDiagnostic) {
+    return ensureLprReasonPrefix(submissionDiagnostic.reason)
+  }
   if (decision?.explanation) {
     return ensureLprReasonPrefix(decision.explanation)
   }
@@ -682,19 +697,36 @@ function resolveRuntimeTransitionReason({ decision, result } = {}) {
 
 function createRuntimeTransitionResultDiagnostic({ symbol, result } = {}) {
   const decision = result?.data?.decision
-  return {
+  const submissionDiagnostic = hasFinalSubmissionOutcome(result)
+    ? createSubmissionDiagnostic({
+      submission: result,
+      lifecycleDecision: decision,
+    })
+    : null
+  const diagnostic = {
     message: "LPR_ORDER_TRACE runtime.transition.result",
     symbol,
     reasonCode: resolveRuntimeTransitionReasonCode({
       decision,
       result,
+      submissionDiagnostic,
     }),
     reason: resolveRuntimeTransitionReason({
       decision,
       result,
+      submissionDiagnostic,
     }),
     result,
   }
+  if (submissionDiagnostic && decision?.reasonCode) {
+    diagnostic.policyReasonCode = decision.reasonCode
+  }
+  if (submissionDiagnostic && (decision?.explanation || decision?.reason)) {
+    diagnostic.policyReason = ensureLprReasonPrefix(
+      decision.explanation ?? decision.reason,
+    )
+  }
+  return diagnostic
 }
 
 async function evaluateResolvedRuntimeTransition({ input, context, evaluateTransition, logger }) {
