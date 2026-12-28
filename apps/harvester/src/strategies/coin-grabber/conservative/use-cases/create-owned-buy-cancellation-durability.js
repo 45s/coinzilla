@@ -347,20 +347,16 @@ export function createConservativeOrderCancellationCommand({
     eventPublisher,
     onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome,
-    requireOperationalStateCancellationDurability,
+    requireOperationalStateCancellationDurability = true,
     logger,
   } = dependencies
-  const operationalStateDurabilityRequired =
-    requireOperationalStateCancellationDurability ??
-    (typeof onOperationalStateCancellationIntent === "function" ||
-      typeof onOperationalStateCancellationOutcome === "function")
   return (options = {}) => cancelOrderWithOperationalStateTransition({
     dependencies: {
       broker,
       eventPublisher,
       onOperationalStateCancellationIntent,
       onOperationalStateCancellationOutcome,
-      requireOperationalStateCancellationDurability: operationalStateDurabilityRequired,
+      requireOperationalStateCancellationDurability,
       logger,
       state,
     },
