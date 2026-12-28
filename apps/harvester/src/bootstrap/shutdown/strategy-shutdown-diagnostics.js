@@ -271,6 +271,9 @@ export function createStrategyShutdownDiagnosticRecord({
           value: error.status,
           maxLength: 40,
         }) ?? null,
+        ...(error.message === undefined ? {} : {
+          failureMessage: summarizeDiagnosticText(error.message),
+        }),
         pendingOperation: error.pendingOperation === true,
         ...(Number.isFinite(error.elapsedMs)
           ? { operationElapsedMs: error.elapsedMs }
