@@ -50,7 +50,7 @@ function validateOptionalCallbacks({
   requireOperationalStateSubmissionDurability,
   onOperationalStateCancellationIntent,
   onOperationalStateCancellationOutcome,
-  requireOperationalStateCancellationDurability = true,
+  requireOperationalStateCancellationDurability = false,
   onOperationalStateStrategyMarketPaused,
   hasUnownedOpenOrdersForSymbol,
 } = {}) {
