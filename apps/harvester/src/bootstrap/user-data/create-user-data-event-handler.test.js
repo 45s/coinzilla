@@ -3,6 +3,8 @@ import assert from "node:assert/strict"
 import { createUserDataEventHandler } from "./create-user-data-event-handler.js"
 import { createUserDataStatusHandler } from "./create-user-data-status-handler.js"
 import { getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
+import { handleFailedOrderEvent } from "./handle-failed-user-data-order-event.js"
+import { refreshAccountSnapshotBeforeEvaluation } from "./handle-post-fill-strategy-evaluation-failure.js"
 
 const test = (...args) => nodeTest(`[create-user-data-event-handler.test.js] ${args[0]}`, ...args.slice(1))
 
@@ -888,4 +890,76 @@ test("does not duplicate raw trade receipt and generic processed logs at the use
     [],
     "The user-data boundary must not print raw receipt or generic processed messages; canonical lifecycle transitions own those logs.",
   )
+})
+
+test("treats a terminal durability failure as accounting-unsafe and logs its specific cause", async () => {
+  const state = createState({ ready: true, recoveryGeneration: 7 })
+  const logs = []
+  await handleFailedOrderEvent({
+    processed: {
+      failure: {
+        category: "DURABILITY",
+        stage: "JOURNAL_WRITE",
+        retryable: false,
+      },
+      errors: [new Error("journal append failed")],
+    },
+    event: {
+      eventType: "executionReport",
+      executionType: "NEW",
+      executedOrder: {
+        market: { symbol: "ADAUSDT" },
+        brokerOrderId: "durability-order",
+        clientOrderId: "durability-client",
+        status: "REJECTED",
+      },
+    },
+    tradingEngine: { getOrders: () => [] },
+    state,
+    logger: { error: (entry) => logs.push(entry) },
+  })
+
+  assert.equal(state.ready, false)
+  assert.equal(state.requiresReconciliation, true)
+  assert.equal(state.accountingFailed, true)
+  assert.equal(state.retryableRecoveryFailure, null)
+  assert.equal(state.status, "EXECUTION_ACCOUNTING_FAILED")
+  assert.equal(logs[0].message, "user-data durability barrier failed")
+  assert.equal(logs[0].failureCategory, "DURABILITY")
+})
+
+test("marks post-fill reconciliation required when snapshot refresh is unavailable without requiring a logger", async () => {
+  const state = createState({ ready: true, recoveryGeneration: 9 })
+  const refreshed = await refreshAccountSnapshotBeforeEvaluation({
+    state,
+    symbol: "LINKUSDT",
+  })
+
+  assert.equal(refreshed, false)
+  assert.equal(state.ready, false)
+  assert.equal(state.requiresReconciliation, true)
+  assert.equal(state.status, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
+  assert.deepEqual(state.retryableRecoveryFailure, {
+    generation: 9,
+    category: "REST_RECONCILIATION",
+    stage: "POST_FILL_ACCOUNT_SNAPSHOT_REFRESH",
+    retryable: true,
+  })
+})
+
+test("logs the original post-fill snapshot refresh exception when a logger is available", async () => {
+  const state = createState({ ready: true })
+  const error = new Error("snapshot refresh transport failed")
+  const logs = []
+  const refreshed = await refreshAccountSnapshotBeforeEvaluation({
+    state,
+    refreshAccountSnapshot: async () => { throw error },
+    symbol: "LINKUSDT",
+    logger: { error: (entry) => logs.push(entry) },
+  })
+
+  assert.equal(refreshed, false)
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0].error, error)
+  assert.equal(logs[0].symbol, "LINKUSDT")
 })
