@@ -530,7 +530,7 @@ nodeTest("explains deferred submission gates with and without a stable reason co
     "REASON: Order submission was deferred because the final execution gate CUSTOM_FINAL_GATE_REJECTED rejected the action."],
     [{
       deferred: true,
-    }, undefined, "REASON: Order submission was deferred by a final execution gate."],
+    }, undefined, "REASON: The final execution gate deferred submission without providing a reason code or explanation."],
   ]) {
     const loggerCalls = []
     await evaluateLegacyPositionReducerTransitionForMarket({
