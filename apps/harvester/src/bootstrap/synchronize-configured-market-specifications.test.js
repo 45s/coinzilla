@@ -84,11 +84,12 @@ test("startup synchronization adds missing markets and preserves existing operat
       pricePrecision: 3,
       quantityPrecision: 2,
     }, "Existing market precision must remain unchanged.")
-    assert.deepEqual(registry.LINK.markets.LINKFDUSD, {
-      quoteAsset: "FDUSD",
-      pricePrecision: 2,
-      quantityPrecision: 3,
-    }, "Missing market precision must be derived from broker increments.")
+    assert.equal(registry.LINK.markets.LINKFDUSD.quoteAsset, "FDUSD", "The synchronized market must retain its quote asset.")
+    assert.equal(registry.LINK.markets.LINKFDUSD.pricePrecision, 2, "Missing market price precision must be derived from broker increments.")
+    assert.equal(registry.LINK.markets.LINKFDUSD.quantityPrecision, 3, "Missing market quantity precision must be derived from broker increments.")
+    assert.equal(registry.LINK.markets.LINKFDUSD.tradingRules.length, 8, "The canonical specification must persist all eight trading constraints.")
+    assert.deepEqual(registry.LINK.markets.LINKFDUSD.supportedOrderTypes, ["LIMIT", "LIMIT_MAKER"], "Supported order types must be persisted.")
+    assert.deepEqual(registry.LINK.markets.LINKFDUSD.unvalidatedConstraints, [], "Unvalidated constraint diagnostics must be persisted.")
     assert.equal(fixture.calls.connected, 1, "The configured broker must be connected for metadata reads.")
     assert.equal(fixture.calls.disconnected, 1, "The configured broker must be disconnected after metadata reads.")
     assert.deepEqual(fixture.calls.requested, ["LINKFDUSD"], "Only missing markets must be requested.")
