@@ -7666,7 +7666,8 @@
         "src/bootstrap/synchronize-configured-market-specifications.js",
         "src/infrastructure/config/load-app-config.js",
         "src/infrastructure/config/token-specifications.js",
-        "src/infrastructure/config/write-token-specifications-atomically.js"
+        "src/infrastructure/config/write-token-specifications-atomically.js",
+        "src/bootstrap/providers/resolve-provider-instances.js"
       ],
       "integrationRequired": false,
       "tests": [
