@@ -60,6 +60,9 @@ export function createMarketSpecification({ metadata } = {}) {
       quoteAsset,
       pricePrecision: decimalPlaces(tickSize),
       quantityPrecision: decimalPlaces(stepSize),
+      ...(Array.isArray(metadata.tradingRules) ? { tradingRules: metadata.tradingRules } : {}),
+      ...(Array.isArray(metadata.supportedOrderTypes) ? { supportedOrderTypes: metadata.supportedOrderTypes } : {}),
+      ...(Array.isArray(metadata.unvalidatedConstraints) ? { unvalidatedConstraints: metadata.unvalidatedConstraints } : {}),
     }),
   })
 }
@@ -94,6 +97,20 @@ export function validateTokenSpecifications(tokenSpecifications) {
 field: `${baseAsset}.${symbol}.pricePrecision` })
       requirePrecision({ value: market.quantityPrecision,
 field: `${baseAsset}.${symbol}.quantityPrecision` })
+      if (market.tradingRules !== undefined || market.supportedOrderTypes !== undefined || market.unvalidatedConstraints !== undefined) {
+        if (!Array.isArray(market.tradingRules) || market.tradingRules.length !== 8 ||
+            !Array.isArray(market.supportedOrderTypes) || market.supportedOrderTypes.length === 0 ||
+            !Array.isArray(market.unvalidatedConstraints)) {
+          throw new TypeError("Token specification " + baseAsset + "." + symbol + " contains incomplete canonical market metadata")
+        }
+        const priceIncrement = market.tradingRules.find((rule) => rule.type === "PRICE_INCREMENT")
+        const quantityIncrement = market.tradingRules.find((rule) => rule.type === "QUANTITY_INCREMENT")
+        if (priceIncrement?.status !== "SUPPORTED" || quantityIncrement?.status !== "SUPPORTED" ||
+            decimalPlaces(priceIncrement.value) !== market.pricePrecision ||
+            decimalPlaces(quantityIncrement.value) !== market.quantityPrecision) {
+          throw new Error("Token specification " + baseAsset + "." + symbol + " precision does not match its canonical increments")
+        }
+      }
       if (marketOwners.has(symbol)) {
         throw new Error(`Market ${symbol} is assigned to multiple token entries`)
       }
