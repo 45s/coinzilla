@@ -4,7 +4,7 @@ import test from "node:test"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
-} from "./operational-state-canonical.js"
+} from "./canonical.js"
 import {
   createManifestCheckpoint,
   parseJsonLines,
@@ -14,7 +14,7 @@ import {
 } from "./record-validation.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "../../bootstrap/create-harvester-strategy-fact-validators.js"
-import { OperationalStateIntegrityError } from "./operational-state-integrity-error.js"
+import { OperationalStateIntegrityError } from "./integrity-error.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyFactValidators = createHarvesterStrategyFactValidators()

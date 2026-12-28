@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { validateExecutionFillAppliedFact } from "./validate-operational-state-execution-facts.js"
+import { validateExecutionFillAppliedFact } from "./validate-execution-facts.js"
 
 const MARKET_ID = "binance:BTCUSDT"
 const FILL_ID = `${MARKET_ID}:trade-1`

@@ -6,7 +6,7 @@ import { projectHarvesterOperationalState } from "../infrastructure/project-harv
 import { createHarvesterJournalReplayAdapters } from "../../bootstrap/create-harvester-journal-replay-adapters.js"
 import { createHarvesterOperationalStateProjectors } from "../../bootstrap/create-harvester-operational-state-projectors.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { reconcileHarvesterOperationalStateCandidate } from "./reconcile-harvester-operational-state-candidate.js"
+import { reconcileHarvesterOperationalStateCandidate } from "./reconcile-candidate.js"
 
 const market = new Market({
   venue: "binance",

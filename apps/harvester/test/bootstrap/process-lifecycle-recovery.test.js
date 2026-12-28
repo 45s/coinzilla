@@ -6,7 +6,7 @@ import * as shared from "./start-harvester-test-support.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
-} from "../../src/operational-state/infrastructure/operational-state-canonical.js"
+} from "../../src/operational-state/infrastructure/canonical.js"
 import { createManifestCheckpoint } from "../../src/operational-state/infrastructure/record-validation.js"
 
 const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared

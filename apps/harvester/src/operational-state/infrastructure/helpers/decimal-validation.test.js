@@ -4,7 +4,7 @@ import {
   isCanonicalDecimalString,
   isPositiveCanonicalDecimalString,
   isSignedCanonicalDecimalString,
-} from "./operational-state-decimal-validation.js"
+} from "./decimal-validation.js"
 
 test("accepts canonical non-negative exact decimal strings", () => {
   for (const value of ["0", "1", "12", "0.01", "12.3400"]) {
