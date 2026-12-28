@@ -109,7 +109,9 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
 function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
   const knownSymbols = new Set()
   for (const token of Object.values(tokenSpecifications)) {
-    for (const symbol of Object.keys(token.markets)) knownSymbols.add(symbol)
+    for (const symbol of Object.keys(token.markets)) {
+      knownSymbols.add(symbol)
+    }
   }
   const missingSymbols = new Set()
   for (const strategy of Object.values(strategies ?? {})) {
@@ -118,7 +120,9 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
       continue
     }
     for (const symbol of Object.keys(strategy.pairs)) {
-      if (!knownSymbols.has(symbol)) missingSymbols.add(symbol)
+      if (!knownSymbols.has(symbol)) {
+        missingSymbols.add(symbol)
+      }
     }
   }
   return [...missingSymbols].sort()
@@ -142,10 +146,13 @@ export async function loadAppConfig(sourceOrOptions = {}) {
     sourceUrl,
   })
   let tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
-  const missingSymbols = findMissingConfiguredMarkets({ strategies: rawConfig?.strategies, tokenSpecifications })
+  const missingSymbols = findMissingConfiguredMarkets({
+    strategies: rawConfig?.strategies,
+    tokenSpecifications,
+  })
   if (missingSymbols.length > 0) {
     if (typeof options.synchronizeMarketSpecifications !== "function") {
-      throw new Error("Missing token specification metadata for configured markets: " + missingSymbols.join(", "))
+      throw new Error(`Missing token specification metadata for configured markets: ${missingSymbols.join(", ")}`)
     }
     await options.synchronizeMarketSpecifications({
       appConfig: rawConfig,
