@@ -166,3 +166,37 @@ test("emits failed participant diagnostics at warning level while retaining debu
   assert.equal(records.warn.length, 1)
   assert.equal(records.warn[0].safetySnapshot.markets[0].blockers[0], "JOURNAL_NOT_DURABLE")
 })
+
+
+test("contains diagnostic projection failures so logging cannot interrupt shutdown", () => {
+  assert.doesNotThrow(() => logStrategyShutdownDiagnostic({
+    logger: {
+      debug() {
+        throw new Error("must not escape");
+      },
+      warn() {
+        throw new Error("must not escape");
+      },
+    },
+    diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
+    status: "FAILED",
+    now() {
+      throw new Error("clock unavailable");
+    },
+  }))
+})
+
+test("falls back to error logging when warning level is unavailable", () => {
+  const records = []
+  logStrategyShutdownDiagnostic({
+    logger: {
+      debug() {},
+      error: (record) => records.push(record),
+    },
+    diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
+    status: "FAILED",
+    safetySnapshot: [{ symbol: "LINKUSDT", blockers: ["JOURNAL_NOT_DURABLE"] }],
+  })
+  assert.equal(records.length, 1)
+  assert.equal(records[0].safetySnapshot.markets[0].blockers[0], "JOURNAL_NOT_DURABLE")
+})
