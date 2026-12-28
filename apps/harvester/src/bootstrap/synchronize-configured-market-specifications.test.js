@@ -155,7 +155,10 @@ async function createFixture({ getSymbolFilters } = {}) {
 }
 test("startup synchronization adds missing markets and preserves existing operator metadata", async (t) => {
   const fixture = await createFixture()
-  t.after(() => rm(fixture.directory, { recursive: true, force: true }))
+  t.after(() => rm(fixture.directory, {
+    recursive: true,
+    force: true,
+  }))
   await synchronizeConfiguredMarketSpecifications({
     appConfig: fixture.appConfig,
     env: fixture.env,
@@ -262,7 +265,10 @@ test("rejects incomplete canonical trading rules before writing market precision
     )
     assert.equal(fixture.calls.disconnected, 1, "The broker must be disconnected after invalid metadata.")
   } finally {
-    await rm(fixture.directory, { recursive: true, force: true })
+    await rm(fixture.directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 
