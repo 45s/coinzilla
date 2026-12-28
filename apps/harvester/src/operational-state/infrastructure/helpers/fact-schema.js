@@ -8,4 +8,4 @@ export const SEQUENCE_PATTERN = /^(0|[1-9][0-9]*)$/
 export {
   MAX_FACT_ID_LENGTH,
   SHA256_PATTERN,
-} from "../../../shared/domain/durable-fact-identity.js"
+} from "../../domain/durable-fact-identity.js"

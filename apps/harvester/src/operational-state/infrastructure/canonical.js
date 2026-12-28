@@ -1,5 +1,5 @@
-import { sha256DurableFactValue } from "../../shared/infrastructure/durable-fact-hash.js"
-export { requireNonEmptyString } from "../../shared/domain/durable-fact-identity.js"
+import { sha256Utf8 } from "../../shared/infrastructure/sha256.js"
+export { requireNonEmptyString } from "../domain/durable-fact-identity.js"
 
 const MAX_JSON_DEPTH = 12
 const MAX_ARRAY_LENGTH = 1024
@@ -124,7 +124,7 @@ export function canonicalStringifyOperationalStateValue(value) {
  * @returns {string}
  */
 export function sha256OperationalStateValue(value) {
-  return sha256DurableFactValue(value)
+  return sha256Utf8(value)
 }
 
 /**

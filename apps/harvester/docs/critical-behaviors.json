@@ -103,7 +103,9 @@
     "src/use-cases/synchronize-account-history/",
     "src/bootstrap/",
     "src/infrastructure/http/trading-history-api-server.js",
-    "src/shared/infrastructure/"
+    "src/shared/infrastructure/",
+    "src/operational-state/domain/",
+    "src/operational-state/application/durable-fact-identity.js"
   ],
   "behaviors": [
     {
@@ -13148,7 +13150,7 @@
       }
     },
     {
-      "path": "src/shared/infrastructure/durable-fact-hash.js",
+      "path": "src/shared/infrastructure/sha256.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -13157,7 +13159,7 @@
       }
     },
     {
-      "path": "src/shared/domain/durable-fact-identity.js",
+      "path": "src/operational-state/domain/durable-fact-identity.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -13356,6 +13358,15 @@
     },
     {
       "path": "src/bootstrap/harvester-runtime-setup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/application/durable-fact-identity.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
