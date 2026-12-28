@@ -54,9 +54,14 @@ export function logYoutubeManagerRouteFailure({
 }
 
 export function resolveYoutubeManagerSafeFailureReason(error) {
-  return toYoutubeManagerSafeDiagnostic({
-    error,
-    fallbackCode: "YOUTUBE_MANAGER_REQUEST_FAILED",
-    fallbackMessage: "The YouTube Manager request could not be completed.",
-  }).reason
+  if (typeof error?.code === "string" &&
+      error.code.startsWith("YOUTUBE_MANAGER_") &&
+      typeof error.reason === "string") {
+    return toYoutubeManagerSafeDiagnostic({
+      error,
+      fallbackCode: "YOUTUBE_MANAGER_REQUEST_FAILED",
+      fallbackMessage: "The YouTube Manager request could not be completed.",
+    }).reason
+  }
+  return "The underlying operation failed. See the Harvester log entry for component=youtube-manager to inspect the cause."
 }
