@@ -3,6 +3,35 @@ import { resolveProviderInstances } from "./providers/resolve-provider-instances
 import { mergeTokenSpecifications, validateTokenSpecifications } from "../infrastructure/config/token-specifications.js"
 import { writeTokenSpecificationsAtomically } from "../infrastructure/config/write-token-specifications-atomically.js"
 
+const REQUIRED_TRADING_RULE_TYPES = Object.freeze([
+  "PRICE_INCREMENT", "MIN_PRICE", "MAX_PRICE", "QUANTITY_INCREMENT",
+  "MIN_QUANTITY", "MAX_QUANTITY", "MIN_NOTIONAL", "MAX_NOTIONAL",
+])
+
+function validateTradingRules({ tradingRules, symbol }) {
+  const constraints = tradingRules?.constraints
+  if (!Array.isArray(constraints) || constraints.length !== REQUIRED_TRADING_RULE_TYPES.length) {
+    throw new Error(`Broker metadata for ${symbol} must contain all eight canonical trading constraints`)
+  }
+  const byType = new Map()
+  for (const constraint of constraints) {
+    if (!constraint || !REQUIRED_TRADING_RULE_TYPES.includes(constraint.type) || byType.has(constraint.type)) {
+      throw new Error(`Broker metadata for ${symbol} contains an unknown or duplicate trading constraint`)
+    }
+    if (constraint.status === "SUPPORTED") {
+      if (typeof constraint.value?.amount !== "string") {
+        throw new Error(`Supported ${constraint.type} for ${symbol} must contain an exact decimal amount`)
+      }
+    } else if (!["UNSUPPORTED", "DYNAMIC", "UNKNOWN"].includes(constraint.status) || constraint.value !== undefined) {
+      throw new Error(`Broker metadata for ${symbol} contains an invalid ${constraint.type} status`)
+    }
+    byType.set(constraint.type, constraint)
+  }
+  if (REQUIRED_TRADING_RULE_TYPES.some((type) => !byType.has(type))) {
+    throw new Error(`Broker metadata for ${symbol} is missing a canonical trading constraint`)
+  }
+  return tradingRules
+}
 function resolveIncrement({ tradingRules, type, symbol }) {
   const constraint = tradingRules?.constraints?.find((item) => item.type === type)
   if (constraint?.status !== "SUPPORTED" || typeof constraint.value?.amount !== "string") {
@@ -13,6 +42,7 @@ function resolveIncrement({ tradingRules, type, symbol }) {
 
 function resolveMetadata({ symbol, data }) {
   const market = data?.market
+  validateTradingRules({ tradingRules: data?.tradingRules, symbol })
   if (market?.symbol !== symbol || typeof market?.baseAsset?.code !== "string" || typeof market?.quoteAsset?.code !== "string") {
     throw new Error(`Broker returned incomplete or mismatched market identity for ${symbol}`)
   }
