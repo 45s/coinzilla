@@ -488,8 +488,8 @@ test("Operational State filenames rely on their bounded-context folder for conte
   const directory = path.join(sourceRoot, "operational-state")
   const files = await collectOperationalStateFilePaths(directory)
   const redundantNames = files
-    .filter((file) => /^(?:operational-state(?:-|\\.)|validate-operational-state-|map-operational-state-|project-harvester-operational-state-|create-file-operational-state-|initialize-operational-state-|reconcile-harvester-operational-state-)/.test(path.basename(file)))
-    .map((file) => path.relative(harvesterRoot, file).replaceAll("\\\\", "/"))
+    .filter((file) => /^(?:operational-state(?:-|\.)|validate-operational-state-|map-operational-state-|project-harvester-operational-state-|create-file-operational-state-|initialize-operational-state-|reconcile-harvester-operational-state-)/.test(path.basename(file)))
+    .map((file) => path.relative(harvesterRoot, file).replaceAll("\\", "/"))
     .sort()
 
   assert.deepEqual(
