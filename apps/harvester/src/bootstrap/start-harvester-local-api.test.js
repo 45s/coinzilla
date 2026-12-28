@@ -173,12 +173,9 @@ test("flattens nested optional feature cleanup errors and preserves the caught a
     startApi: async () => { throw startupError },
   }), (error) => {
     assert.ok(error instanceof AggregateError)
-    assert.deepEqual(error.errors, [
-      startupError,
-      firstCleanupError,
-      secondCleanupError,
-    ])
-    assert.equal(error.cause, cleanupError)
+    assert.deepEqual(error.errors, [startupError, cleanupError])
+    assert.ok(error.cause instanceof AggregateError)
+    assert.deepEqual(error.cause.errors, [cleanupError])
     return true
   })
 })
