@@ -1555,8 +1555,8 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
 })
 
 
-test("records correlated DEBUG outcomes for every Conservative shutdown stage", async () => {
-  const records = []
+test("reports correlated shutdown stage progress at INFO and retains DEBUG details", async () => {
+  const records = { debug: [], info: [], warn: [] }
   const engine = createFakeEngine({ symbols: ["DOGEUSDT"] })
   const participant = createConservativeShutdownParticipant({
     engine,
@@ -1564,7 +1564,11 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
       durable: true }) },
     drainUserDataEvents: async () => {},
     getShutdownBlockers: () => [],
-    logger: { debug: (record) => records.push(record) },
+    logger: {
+      debug: (record) => records.debug.push(record),
+      info: (record) => records.info.push(record),
+      warn: (record) => records.warn.push(record),
+    },
     shutdownCorrelationId: "conservative-shutdown-debug-session",
   })
 
@@ -1572,16 +1576,13 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
   const result = await participant.waitUntilSafe()
 
   assert.equal(result.ok, true)
-  assert.ok(records.length > 0, "Every executed Conservative shutdown stage must emit a DEBUG diagnostic.")
-  assert.ok(records.some(({ shutdownStage,
-    stageStatus }) =>
+  assert.ok(records.debug.length > 0, "Every executed Conservative shutdown stage must retain DEBUG diagnostics.")
+  assert.ok(records.info.some(({ shutdownStage, stageStatus }) =>
     shutdownStage === "OWNED_ORDER_RECONCILIATION" && stageStatus === "STARTED"))
-  assert.ok(records.some(({ shutdownStage,
-    stageStatus }) =>
-    shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED"))
-  assert.ok(records.every(({ diagnosticArea,
-    shutdownCorrelationId,
-    symbol }) =>
+  assert.ok(records.info.some(({ shutdownStage, stageStatus, durationMs }) =>
+    shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED" && durationMs >= 0))
+  assert.equal(records.warn.length, 0)
+  assert.ok(records.info.every(({ diagnosticArea, shutdownCorrelationId, symbol }) =>
     diagnosticArea === "CONSERVATIVE_SHUTDOWN" &&
     shutdownCorrelationId === "conservative-shutdown-debug-session" &&
     typeof symbol === "string"))
