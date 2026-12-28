@@ -232,7 +232,7 @@ test("Conservative recovery and pause invariants remain inside the owning bounde
   await assert.rejects(access(genericRecoveryValidator), { code: "ENOENT" })
 
   const sharedFactValidation = await readFile(
-    path.join(sourceRoot, "operation-state/infrastructure/fact-validation.js"),
+    path.join(sourceRoot, "operational-state/infrastructure/fact-validation.js"),
     "utf8",
   )
   assert.doesNotMatch(

@@ -14,7 +14,7 @@ import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
-import { projectHarvesterOperationalState } from "../operation-state/infrastructure/project-harvester.js"
+import { projectHarvesterOperationalState } from "../operational-state/infrastructure/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "./create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "./create-harvester-strategy-fact-validators.js"
 import { createHarvesterOperationalStateProjectors } from "./create-harvester-operational-state-projectors.js"

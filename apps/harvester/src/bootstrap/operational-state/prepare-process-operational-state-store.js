@@ -1,6 +1,6 @@
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
-import { createFileOperationalStateStore } from "../../operation-state/infrastructure/create-file-store.js"
-import { resolveOperationalStateDirectory } from "../../operation-state/infrastructure/resolve-directory.js"
+import { createFileOperationalStateStore } from "../../operational-state/infrastructure/create-file-store.js"
+import { resolveOperationalStateDirectory } from "../../operational-state/infrastructure/resolve-directory.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "../create-harvester-strategy-fact-validators.js"
 

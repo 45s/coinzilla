@@ -10,10 +10,10 @@ import {
   isAuthenticatedLocalOperatorIdentity,
   LOCAL_OPERATOR_ID_PATTERN,
 } from "../src/infrastructure/security/local-operator-identity.js"
-import { projectHarvesterOperationalState } from "../src/operation-state/infrastructure/project-harvester.js"
+import { projectHarvesterOperationalState } from "../src/operational-state/infrastructure/project-harvester.js"
 import { createHarvesterJournalReplayAdapters } from "../src/bootstrap/create-harvester-journal-replay-adapters.js"
-import { createFileOperationalStateStore } from "../src/operation-state/infrastructure/create-file-store.js"
-import { resolveOperationalStateDirectory } from "../src/operation-state/infrastructure/resolve-directory.js"
+import { createFileOperationalStateStore } from "../src/operational-state/infrastructure/create-file-store.js"
+import { resolveOperationalStateDirectory } from "../src/operational-state/infrastructure/resolve-directory.js"
 import { runOfflineAccountBlockerResolution } from "../src/use-cases/resolve-offline-user-data-account-blockers.js"
 import { runOfflineMarketRecovery } from "./recovery-market-context.js"
 

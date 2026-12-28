@@ -8,7 +8,7 @@ import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
-import { projectHarvesterOperationalState } from "../operation-state/infrastructure/project-harvester.js"
+import { projectHarvesterOperationalState } from "../operational-state/infrastructure/project-harvester.js"
 import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
 
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()

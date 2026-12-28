@@ -36,7 +36,7 @@ apps/harvester/recovery-facts/
 | `facts.jsonl` | Append-only sequence of committed operational facts. Each record carries its sequence, fact identity/type, payload, and integrity metadata. |
 | `manifest.jsonl` | Append-only committed-head checkpoints. The store uses it to establish which fact sequence/digest is committed. |
 
-The store implementation is in `apps/harvester/src/operation-state/infrastructure/create-file-store.js`. File names are `facts.jsonl` and `manifest.jsonl`.
+The store implementation is in `apps/harvester/src/operational-state/infrastructure/create-file-store.js`. File names are `facts.jsonl` and `manifest.jsonl`.
 
 ### Directory override
 
@@ -47,7 +47,7 @@ The same resolver is used by the diagnostic and the runtime:
 - If unset, the default above is used.
 - If set, both files are expected in that directory.
 
-Resolver: `apps/harvester/src/operation-state/infrastructure/resolve-directory.js`.
+Resolver: `apps/harvester/src/operational-state/infrastructure/resolve-directory.js`.
 
 **Important:** before inspecting or copying data, confirm which directory was actually selected. Do not assume the default if the environment may override it.
 
@@ -217,9 +217,9 @@ The stream error / possible network interruption remains a hypothesis, not the d
 | Path | Responsibility |
 | --- | --- |
 | `apps/harvester/scripts/diagnose-operational-state.js` | CLI entry point and safe diagnostic report/exit codes. |
-| `apps/harvester/src/operation-state/infrastructure/resolve-directory.js` | Default and environment override for store directory. |
-| `apps/harvester/src/operation-state/infrastructure/create-file-store.js` | JSONL files, committed checkpoints, integrity verification/read path. |
-| `apps/harvester/src/operation-state/infrastructure/project-harvester.js` | Offline operational facts-to-recovery projection and invariants. |
+| `apps/harvester/src/operational-state/infrastructure/resolve-directory.js` | Default and environment override for store directory. |
+| `apps/harvester/src/operational-state/infrastructure/create-file-store.js` | JSONL files, committed checkpoints, integrity verification/read path. |
+| `apps/harvester/src/operational-state/infrastructure/project-harvester.js` | Offline operational facts-to-recovery projection and invariants. |
 | `apps/harvester/src/use-cases/record-order-submission-intent.js` | Durable order submission-intent fact producer. |
 | `apps/harvester/src/use-cases/record-execution-fill.js` | Durable execution-fill fact producer. |
 | `apps/harvester/src/use-cases/execute-strategy-decision.js` | Common order execution flow; intent must precede broker placement and missing required callbacks fail closed. |

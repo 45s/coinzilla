@@ -12,9 +12,9 @@ import { createLegacyPositionReducerStopDecision, createLegacyPositionReducerSto
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
-} from "../../../operation-state/infrastructure/operational-state-canonical.js"
-import { createFileOperationalStateStore } from "../../../operation-state/infrastructure/create-file-store.js"
-import { createManifestCheckpoint } from "../../../operation-state/infrastructure/record-validation.js"
+} from "../../../operational-state/infrastructure/operational-state-canonical.js"
+import { createFileOperationalStateStore } from "../../../operational-state/infrastructure/create-file-store.js"
+import { createManifestCheckpoint } from "../../../operational-state/infrastructure/record-validation.js"
 import { resolveLegacyPositionReducerStop } from "./resolve-stop.js"
 
 

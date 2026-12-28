@@ -4,9 +4,9 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import * as fsPromises from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { createFileOperationalStateStore } from "../../operation-state/infrastructure/create-file-store.js"
+import { createFileOperationalStateStore } from "../../operational-state/infrastructure/create-file-store.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
-import { DEFAULT_OPERATIONAL_STATE_DIRECTORY } from "../../operation-state/infrastructure/resolve-directory.js"
+import { DEFAULT_OPERATIONAL_STATE_DIRECTORY } from "../../operational-state/infrastructure/resolve-directory.js"
 import { prepareProcessOperationalStateStore } from "./prepare-process-operational-state-store.js"
 
 const config = ({

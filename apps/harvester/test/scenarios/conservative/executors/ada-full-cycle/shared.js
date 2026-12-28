@@ -35,7 +35,7 @@ import { recordOrderCancellationOutcome } from "../../../../../src/use-cases/rec
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../../../../src/use-cases/record-safety-control-facts.js"
 import { recordProcessStarted } from "../../../../../src/use-cases/record-process-started.js"
 import { recordConfigurationBaseline } from "../../../../../src/use-cases/record-configuration-baseline.js"
-import { projectHarvesterOperationalState } from "../../../../../src/operation-state/infrastructure/project-harvester.js"
+import { projectHarvesterOperationalState } from "../../../../../src/operational-state/infrastructure/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterOperationalStateProjectors } from "../../../../../src/bootstrap/create-harvester-operational-state-projectors.js"
 import { createHarvesterJournalReplayAdapters } from "../../../../../src/bootstrap/create-harvester-journal-replay-adapters.js"
@@ -43,7 +43,7 @@ import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
   normalizeOperationalStateRecordedAt,
-} from "../../../../../src/operation-state/infrastructure/operational-state-canonical.js"
+} from "../../../../../src/operational-state/infrastructure/operational-state-canonical.js"
 
 
 export const BASE_ASSET = new Asset({

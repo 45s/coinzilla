@@ -252,7 +252,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - `apps/harvester/src/use-cases/create-portfolio-workflow.js`
 - `apps/harvester/src/use-cases/record-execution-fill.js`
 - `apps/harvester/src/use-cases/record-recovery-cycle-completed.js`
-- `apps/harvester/src/operation-state/infrastructure/project-harvester.js`
+- `apps/harvester/src/operational-state/infrastructure/project-harvester.js`
 
 ---
 

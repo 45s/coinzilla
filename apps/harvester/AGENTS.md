@@ -4,7 +4,7 @@ These instructions apply to all work in `apps/harvester/` and take precedence ov
 
 ## Bounded-context ownership
 
-Journal code belongs under `src/journal/`; Operational State code belongs under `src/operation-state/`. Keep only layers with real responsibilities. Journal and Operational State must not depend on each other's private infrastructure. Keep process composition in `src/bootstrap/operational-state/`; do not move filesystem persistence or fact projection there. Journal remains optional evidence/projection infrastructure, never trading-state authority. Preserve Operational State durability, verified-read and fail-closed invariants. Update the architecture document, documentation index, critical-behavior inventory and roadmap whenever these ownership rules or paths change.
+Journal code belongs under `src/journal/`; Operational State code belongs under `src/operational-state/`. Keep only layers with real responsibilities. Journal and Operational State must not depend on each other's private infrastructure. Keep process composition in `src/bootstrap/operational-state/`; do not move filesystem persistence or fact projection there. Journal remains optional evidence/projection infrastructure, never trading-state authority. Preserve Operational State durability, verified-read and fail-closed invariants. Update the architecture document, documentation index, critical-behavior inventory and roadmap whenever these ownership rules or paths change.
 
 ## Understand applicable Harvester requirements
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { sha256OperationalStateValue } from "../../../operation-state/infrastructure/operational-state-canonical.js"
+import { sha256OperationalStateValue } from "../../../operational-state/infrastructure/operational-state-canonical.js"
 import { validateLegacyPositionReducerMixedSellReconciledFact } from "./validate-mixed-sell-reconciled-fact.js"
 import {
   LegacyPositionReducerAccountingError,

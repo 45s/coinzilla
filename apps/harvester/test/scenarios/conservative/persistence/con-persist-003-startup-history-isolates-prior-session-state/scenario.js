@@ -83,7 +83,7 @@ export const scenario = defineScenario({
       "src/bootstrap/start-harvester.js",
       "src/application/operator/create-harvester-readiness-report.js",
       "src/bootstrap/subscriptions/subscribe-to-market-data.js",
-      "src/operation-state/infrastructure/project-harvester.js",
+      "src/operational-state/infrastructure/project-harvester.js",
     ],
       relatedExistingTests: [
       {

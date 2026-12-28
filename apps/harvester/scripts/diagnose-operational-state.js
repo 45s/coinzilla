@@ -1,9 +1,9 @@
 import { pathToFileURL } from "node:url"
 import { captureBuildMetadata } from "@coinzilla/utils"
 import harvesterPackage from "../package.json" with { type: "json" }
-import { createFileOperationalStateStore } from "../src/operation-state/infrastructure/create-file-store.js"
-import { resolveOperationalStateDirectory } from "../src/operation-state/infrastructure/resolve-directory.js"
-import { projectHarvesterOperationalState } from "../src/operation-state/infrastructure/project-harvester.js"
+import { createFileOperationalStateStore } from "../src/operational-state/infrastructure/create-file-store.js"
+import { resolveOperationalStateDirectory } from "../src/operational-state/infrastructure/resolve-directory.js"
+import { projectHarvesterOperationalState } from "../src/operational-state/infrastructure/project-harvester.js"
 import { createHarvesterJournalReplayAdapters } from "../src/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
