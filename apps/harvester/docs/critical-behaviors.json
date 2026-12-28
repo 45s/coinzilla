@@ -7709,6 +7709,56 @@
           "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
           "name": "rejects malformed registry content before replacing the current file",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "rejects malformed and unsupported broker market metadata",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "returns without broker initialization when no markets are missing",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "requires a configured broker for missing market specifications",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "rejects configured broker adapters without the market metadata contract",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "rejects conflicting canonical market metadata from configured brokers",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "reports cleanup failure after successful metadata synchronization",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "preserves metadata failure when broker cleanup also fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
+          "name": "creates a missing market registry using default file permissions",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
+          "name": "rejects invalid lock retry settings before acquiring the lock",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
+          "name": "leaves malformed existing registry content untouched",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
