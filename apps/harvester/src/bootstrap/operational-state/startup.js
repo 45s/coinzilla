@@ -17,7 +17,7 @@ import {
 } from "../../use-cases/record-safety-control-facts.js"
 import { projectHarvesterOperationalState } from "../../operational-state/infrastructure/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterOperationalStateProjectors } from "../create-harvester-operational-state-projectors.js"
+import { createHarvesterOperationalStateProjectors } from "./create-projectors.js"
 import { createHarvesterJournalReplayAdapters } from "../create-harvester-journal-replay-adapters.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../../application/events/user-data-readiness-event-dto.js"

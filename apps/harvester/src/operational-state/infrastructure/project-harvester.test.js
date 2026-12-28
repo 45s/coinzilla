@@ -5,7 +5,7 @@ import {
   createOperationalProjectionState,
   processOperationalStateRecord,
 } from "./project-harvester-facts.js"
-import { createHarvesterOperationalStateProjectors } from "../../bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterOperationalStateProjectors } from "../../bootstrap/operational-state/create-projectors.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterJournalReplayAdapters } from "../../bootstrap/create-harvester-journal-replay-adapters.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"

@@ -17,7 +17,11 @@ src/
     infrastructure/
     use-cases/
   bootstrap/
-    operational-state/   # process composition and startup wiring only
+    operational-state/   # Operational State process composition and startup wiring
+      callbacks.js
+      create-projectors.js
+      prepare-process-store.js
+      startup.js
     trading-history/
       create-trading-history-scenario-runner-host.js  # scenario runner adapter composition
 ```

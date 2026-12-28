@@ -153,7 +153,8 @@
         "src/operational-state/infrastructure/helpers/validate-execution-facts.js",
         "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-intent-handlers.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.js",
+        "src/bootstrap/operational-state/callbacks.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -661,6 +662,16 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.test.js",
           "name": "fails closed when a definite broker rejection cannot release its pending registry entry",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/operational-state/callbacks.test.js",
+          "name": "uses one fail-closed strategy ownership validator for both submission callbacks by default",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/operational-state/callbacks.test.js",
+          "name": "forwards the composed strategy ownership validator to durable submission outcome recording",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -2253,7 +2264,7 @@
         "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
         "src/operational-state/use-cases/reconcile-candidate.js",
         "src/operational-state/use-cases/initialize-store.js",
-        "src/bootstrap/create-harvester-operational-state-projectors.js",
+        "src/bootstrap/operational-state/create-projectors.js",
         "src/strategies/coin-grabber/conservative/infrastructure/project-operational-state.js",
         "src/strategies/legacy-position-reducer/infrastructure/project-operational-state.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/project-operational-state.js",
@@ -2281,7 +2292,7 @@
         "src/operational-state/infrastructure/canonical.js",
         "src/operational-state/use-cases/initialize-cli.js",
         "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.js",
-        "src/bootstrap/harvester-operational-state-callbacks.js",
+        "src/bootstrap/operational-state/callbacks.js",
         "src/bootstrap/operational-state/startup.js",
         "src/bootstrap/operational-state/prepare-process-store.js",
         "src/operational-state/infrastructure/helpers/validate-execution-facts.js",
@@ -2483,6 +2494,16 @@
         {
           "path": "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
           "name": "keeps historical mixed-SELL fact identifiers read-only",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/operational-state/callbacks.test.js",
+          "name": "composes every durable Operational State callback with the owning store and exact facts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/operational-state/callbacks.test.js",
+          "name": "does not expose Operational State callbacks when no store is configured",
           "kind": "normal"
         }
       ],
@@ -2999,7 +3020,8 @@
         "src/use-cases/errors/account-blocker-resolution-error.js",
         "src/operational-state/infrastructure/map-fact.js",
         "src/operational-state/infrastructure/project-harvester-facts.js",
-        "src/operational-state/infrastructure/project-harvester-session-records.js"
+        "src/operational-state/infrastructure/project-harvester-session-records.js",
+        "src/bootstrap/operational-state/callbacks.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3267,6 +3289,11 @@
           "path": "src/use-cases/errors/account-blocker-resolution-error.test.js",
           "name": "supports cause-free account blocker errors and rejects invalid diagnostic data",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/operational-state/callbacks.test.js",
+          "name": "assigns monotonic runtime-scoped transition identities to market pause callbacks",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -7556,7 +7583,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/harvester-operational-state-callbacks.test.js",
+          "path": "src/bootstrap/operational-state/callbacks.test.js",
           "name": "composes every durable Operational State callback with the owning store and exact facts",
           "kind": "integration"
         }
@@ -9114,7 +9141,7 @@
       }
     },
     {
-      "path": "src/bootstrap/create-harvester-operational-state-projectors.js",
+      "path": "src/bootstrap/operational-state/create-projectors.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -13115,7 +13142,7 @@
       }
     },
     {
-      "path": "src/bootstrap/harvester-operational-state-callbacks.js",
+      "path": "src/bootstrap/operational-state/callbacks.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

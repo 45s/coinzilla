@@ -18,7 +18,7 @@ import { recordOrderSubmissionOutcome } from "../../src/use-cases/record-order-s
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "../../src/bootstrap/create-harvester-strategy-fact-validators.js"
 import { createHarvesterJournalReplayAdapters } from "../../src/bootstrap/create-harvester-journal-replay-adapters.js"
-import { createHarvesterOperationalStateProjectors } from "../../src/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterOperationalStateProjectors } from "../../src/bootstrap/operational-state/create-projectors.js"
 import { recordExecutionFill } from "../../src/use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../src/use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../src/use-cases/record-order-cancellation-outcome.js"
