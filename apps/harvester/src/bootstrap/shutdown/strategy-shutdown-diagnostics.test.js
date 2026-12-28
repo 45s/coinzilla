@@ -95,12 +95,12 @@ const marketSafetyEvidence = {
     marketPriceEventIdAtCoverage: null,
     currentMarketPriceEventId: 911,
     buyEvidenceMatches: true,
-    findings: [{
+    findings: Array.from({ length: 12 }, (_, index) => ({
       symbol: "DOGEUSDT",
-      reason: "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+      reason: `RECOVERY_SELL_COVERAGE_UNVERIFIED_${index}`,
       requiredQuantity: "398",
       committedQuantity: "0",
-    }],
+    })),
   },
   marketPrice: {
     available: true,
@@ -127,6 +127,15 @@ const marketSafetyEvidence = {
   },
   externalBlockers: [],
   apiKey: "must-not-be-logged",
+  deepDetails: {
+    level1: {
+      level2: {
+        level3: {
+          level4: "must-be-truncated",
+        },
+      },
+    },
+  },
 }
 
 test("preserves bounded Conservative market safety evidence through the strategy failure snapshot", () => {
@@ -150,6 +159,11 @@ test("preserves bounded Conservative market safety evidence through the strategy
   assert.equal(market.marketSafetyDiagnostics.orders.activeOwnedSellOrders[0].brokerOrderId, "784978")
   assert.equal(market.marketSafetyDiagnostics.apiKey, undefined,
     "Sensitive diagnostic keys must be removed while preserving operational evidence.")
+  assert.equal(market.marketSafetyDiagnostics.recoverySellCoverage.findings.length, 10,
+    "Nested diagnostic arrays must remain bounded.")
+  assert.equal(market.marketSafetyDiagnostics.deepDetails.level1.level2.level3.level4,
+    "[DIAGNOSTIC_DEPTH_LIMIT]",
+    "Nested diagnostic objects must remain bounded by depth.")
 })
 test("emits failed participant diagnostics at warning level while retaining debug diagnostics", () => {
   const records = { debug: [], warn: [] }
@@ -170,20 +184,26 @@ test("emits failed participant diagnostics at warning level while retaining debu
 })
 
 
-test("contains diagnostic projection failures so logging cannot interrupt shutdown", () => {
+test("contains diagnostic projection and logger failures so shutdown remains unaffected", () => {
   assert.doesNotThrow(() => logStrategyShutdownDiagnostic({
     logger: {
       debug() {
-        throw new Error("must not escape");
+        throw new Error("debug logger unavailable")
       },
       warn() {
-        throw new Error("must not escape");
+        throw new Error("warning logger unavailable")
       },
     },
     diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
     status: "FAILED",
+  }))
+
+  assert.doesNotThrow(() => logStrategyShutdownDiagnostic({
+    logger: {},
+    diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
+    status: "FAILED",
     now() {
-      throw new Error("clock unavailable");
+      throw new Error("clock unavailable")
     },
   }))
 })
