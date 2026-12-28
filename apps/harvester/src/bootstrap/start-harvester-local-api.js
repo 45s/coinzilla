@@ -53,11 +53,7 @@ export async function startHarvesterLocalApi({
       throw new AggregateError(
         [startupError, ...cleanupErrors],
         "Harvester local API startup and optional feature cleanup both failed",
-        {
-          cause: cleanupErrors.length === 1
-            ? cleanupErrors[0]
-            : cleanupError,
-        },
+        { cause: cleanupError },
       )
     }
     throw startupError
