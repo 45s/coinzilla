@@ -18,7 +18,10 @@ function createYoutubeManager({ close, requestHandler = () => undefined } = {}) 
 test("composes the API and optional YouTube feature and closes both resources", async () => {
   const calls = []
   const api = {
-    address: { address: "127.0.0.1", port: 4201 },
+    address: {
+      address: "127.0.0.1",
+      port: 4201,
+    },
     close: async () => calls.push("api"),
   }
   const feature = createYoutubeManager({
@@ -54,7 +57,10 @@ test("continues optional feature cleanup after the API close operation fails", a
       close: async () => calls.push("youtube"),
     }),
     startApi: async () => ({
-      address: { address: "127.0.0.1", port: 4201 },
+      address: {
+      address: "127.0.0.1",
+      port: 4201,
+    },
       close: async () => {
         calls.push("api")
         throw apiError
@@ -78,7 +84,10 @@ test("reports both API and optional feature close failures", async () => {
       close: async () => { throw featureError },
     }),
     startApi: async () => ({
-      address: { address: "127.0.0.1", port: 4201 },
+      address: {
+      address: "127.0.0.1",
+      port: 4201,
+    },
       close: async () => { throw apiError },
     }),
   })
@@ -120,7 +129,10 @@ test("aggregates API startup and optional feature cleanup failures", async () =>
 
 test("supports API resources without close methods or optional feature resources", async () => {
   const api = {
-    address: { address: "127.0.0.1", port: 4201 },
+    address: {
+      address: "127.0.0.1",
+      port: 4201,
+    },
   }
   const service = await startHarvesterLocalApi({
     initializeYoutubeManager: async () => ({
