@@ -1,4 +1,5 @@
 import { EXTERNAL_ORDERS_POLICIES } from "./src/domain/external-orders-policy.js";
+import { BROKER_IDS } from "./src/shared/domain/broker-identifiers.js";
 import { TRADING_ENVIRONMENTS } from "./src/domain/trading-environment.js";
 
 /**
@@ -10,6 +11,7 @@ import { TRADING_ENVIRONMENTS } from "./src/domain/trading-environment.js";
 export const tradingPairs = {
   LINKUSDT: {
     enabled: true,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -23,6 +25,7 @@ export const tradingPairs = {
   },
   LINKFDUSD: {
     enabled: true,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -36,6 +39,7 @@ export const tradingPairs = {
   },
   ZROUSDT: {
     enabled: true,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -49,6 +53,7 @@ export const tradingPairs = {
   },
   ZROFDUSD: {
     enabled: true,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -62,6 +67,7 @@ export const tradingPairs = {
   },
   DOGEUSDT: {
     enabled: true,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -75,6 +81,7 @@ export const tradingPairs = {
   },
   SOLFDUSD: {
     enabled: false,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -88,6 +95,7 @@ export const tradingPairs = {
   },
   ADAUSDT: {
     enabled: true,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -101,6 +109,7 @@ export const tradingPairs = {
   },
   ADAFDUSD: {
     enabled: false,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -114,6 +123,7 @@ export const tradingPairs = {
   },
   WLDFDUSD: {
     enabled: true,
+    broker: BROKER_IDS.BINANCE,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
     enableVolatilityProtection: false,
     externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
