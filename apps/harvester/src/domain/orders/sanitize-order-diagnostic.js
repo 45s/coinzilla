@@ -20,12 +20,12 @@ const DECIMAL_FIELDS = new Set([
 ])
 
 const ENUM_FIELDS = new Set([
-  "reasonCode", "sellEligibilityReasonCode", "code", "name", "outcome", "status", "side", "purpose",
+  "reasonCode", "policyReasonCode", "sellEligibilityReasonCode", "code", "name", "outcome", "status", "side", "purpose",
   "type", "stage", "decision", "kind", "branch", "source",
 ])
 
 const TEXT_FIELDS = new Set([
-  "reason", "explanation", "sellEligibilityReason",
+  "reason", "policyReason", "explanation", "sellEligibilityReason",
   "buyAdmissionBlockedReason", "sellAdmissionBlockedReason", "sellEligibilityReasonCode",
   "failedGates", "sellEligibilityFailedGates",
 ])
@@ -36,7 +36,7 @@ const SCALAR_FIELDS = new Set([
   "originalPrice", "profitabilityFloor",
   "price", "quantity", "executedQuantity", "executedQuoteQuantity", "clientOrderId",
   "brokerOrderId", "orderId", "strategyId", "positionId", "cycleId", "outcome",
-  "reason", "reasonCode", "code", "name", "ok", "durable", "submitted", "deferred",
+  "reason", "reasonCode", "policyReason", "policyReasonCode", "code", "name", "ok", "durable", "submitted", "deferred",
   "submittedOrders", "submittedOrdersCount", "branch", "durableIntentAttempted",
   "durableIntentCommitted", "registrationAttempted", "portfolioReaderAvailable",
   "canonicalPortfolioReaderAvailable", "portfolioStateShared",
