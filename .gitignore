@@ -28,6 +28,5 @@ node_modules
 **/*.sqlite.enc
 /apps/harvester/backups/
 
-# Runtime coordination and atomic-write artifacts for Harvester market metadata
-/apps/harvester/token-specification.json.market-specifications.lock
+# Temporary file used only while atomically replacing the canonical Harvester market specification
 /apps/harvester/.token-specification.json.*.tmp.json
