@@ -1,5 +1,28 @@
 # Harvester logging
 
+## Conservative shutdown stage console records
+
+Conservative shutdown stage transitions are rendered with their actual stage,
+status, and market identity instead of the generic participant diagnostic
+message. The compact terminal form is:
+
+```text
+22:00:48 shutdown stage OWNED_ORDER_RECONCILIATION STARTED ADAUSDT
+22:00:49 shutdown stage OWNED_ORDER_RECONCILIATION COMPLETED ADAUSDT | durationMs=842
+22:00:49 shutdown stage RECOVERY_SELL_COVERAGE TIMED_OUT ADAUSDT | durationMs=15000 code=RECOVERY_PRICE_REFRESH_TIMEOUT reason=FRESH_MARKET_PRICE_NOT_RECEIVED timeoutMs=15000 retryable=true
+```
+
+A different market, stage, or status produces a different console fingerprint
+and cannot be hidden as a duplicate of another transition. Only genuinely
+identical consecutive records may be summarized by the existing repeat counter.
+The terminal line keeps the stage/market/status identity and bounded safe
+failure details; the correlated DEBUG/TRACE JSONL record retains the complete
+bounded structured evidence, including the operation key, native failure and
+cause identity, and detailed market-safety snapshot. Credential-like or
+otherwise unsafe free-form detail is omitted from the compact terminal line.
+These diagnostics are observational only and never change shutdown safety.
+
+
 Harvester uses the shared `Logger` and `defaultLogger` from `@coinzilla/utils`.
 Do not add an application-local logger or write application diagnostics directly
 to the terminal.
