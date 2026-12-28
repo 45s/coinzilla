@@ -106,9 +106,9 @@ field: `${baseAsset}.${symbol}.quantityPrecision` })
 }
 
 /**
- * Merge fresh metadata for one market into the base-token registry without mutating it.
+ * Add one missing market to the base-token registry without mutating it.
  *
- * An existing market is refreshed; sibling quote markets and other tokens are preserved.
+ * Existing market metadata is operator-maintained and is never overwritten.
  *
  * @param {{tokenSpecifications: object, metadata: object}} options - Existing registry and fresh Binance metadata.
  * @returns {object} New token registry.
@@ -118,6 +118,9 @@ export function mergeTokenSpecifications({ tokenSpecifications = {}, metadata } 
   const { baseAsset, market } = createMarketSpecification({ metadata })
   const { symbol } = metadata
   const existingToken = tokenSpecifications[baseAsset]
+  if (existingToken?.markets && Object.hasOwn(existingToken.markets, symbol)) {
+    return tokenSpecifications
+  }
 
   const updated = {
     ...tokenSpecifications,
