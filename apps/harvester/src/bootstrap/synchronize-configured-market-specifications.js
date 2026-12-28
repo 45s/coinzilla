@@ -70,7 +70,7 @@ function normalizeTradingRules({ tradingRules }) {
       status,
       ...(value === undefined ? {} : { value: value.amount }),
     }))
-    .sort((left, right) => left.type.localeCompare(right.type))
+
 }
 
 function normalizeUnvalidatedConstraints({ constraints }) {
@@ -80,11 +80,7 @@ function normalizeUnvalidatedConstraints({ constraints }) {
       scope,
       sourceFilterType,
     }))
-    .sort((left, right) =>
-      `${left.type}:${left.scope}:${left.sourceFilterType}`.localeCompare(
-        `${right.type}:${right.scope}:${right.sourceFilterType}`,
-      ),
-    )
+
 }
 
 function resolveMetadata({ symbol, data }) {
@@ -135,17 +131,13 @@ async function readSpecifications({ specificationPath }) {
   return validateTokenSpecifications(JSON.parse(source))
 }
 
-function createAdapters({
-    providers,
-    logger,
-  }) {
+function createAdapters(options) {
+  const { providers, logger } = options
   return providers.map((provider) => provider.brokerAdapterFactory({ logger }))
 }
 
-function assertAdapterContracts({
-      adapters,
-      providers,
-    }) {
+function assertAdapterContracts(options) {
+  const { adapters, providers } = options
   adapters.forEach((adapter, index) => {
     if (
       typeof adapter?.getSymbolFilters !== "function" ||
@@ -159,16 +151,15 @@ function assertAdapterContracts({
   })
 }
 
-async function connectAdapters({ adapters }) {
+async function connectAdapters(options) {
+  const { adapters } = options
   for (const adapter of adapters) {
     await adapter.connect()
   }
 }
 
-async function disconnectAdapters({
-      adapters,
-      logger,
-    }) {
+async function disconnectAdapters(options) {
+  const { adapters, logger } = options
   const failures = []
   for (const adapter of [...adapters].reverse()) {
     try {
@@ -193,10 +184,8 @@ async function disconnectAdapters({
   }
 }
 
-async function fetchMarketMetadata({
-      adapter,
-      symbol,
-    }) {
+async function fetchMarketMetadata(options) {
+  const { adapter, symbol } = options
   const result = await adapter.getSymbolFilters({ symbol })
   if (!result?.ok || !result.data) {
     const details = result?.errors?.map((error) => error?.message ?? String(error)).join("; ")
@@ -209,37 +198,36 @@ async function fetchMarketMetadata({
   })
 }
 
-async function fetchCanonicalMarketMetadata({
-      adapters,
-      symbol,
-    }) {
+async function fetchCanonicalMarketMetadata(options) {
+  const { adapters, symbol } = options
   const metadataByProvider = []
   for (const adapter of adapters) {
-    metadataByProvider.push(await fetchMarketMetadata({ adapter, symbol }))
+    metadataByProvider.push(await fetchMarketMetadata({
+      adapter,
+      symbol,
+    }))
   }
   const [canonical, ...otherMetadata] = metadataByProvider
-  if (
-    otherMetadata.some((metadata) =>
-      JSON.stringify(metadata) !== JSON.stringify(canonical),
-    )
-  ) {
+  if (otherMetadata.some((metadata) => JSON.stringify(metadata) !== JSON.stringify(canonical))) {
     throw new Error(`Configured brokers returned conflicting market metadata for ${symbol}`)
   }
   return canonical
 }
 
-async function fetchMissingMarketMetadata({ adapters, missingSymbols }) {
+async function fetchMissingMarketMetadata(options) {
+  const { adapters, missingSymbols } = options
   const metadata = []
   for (const symbol of missingSymbols) {
-    metadata.push(await fetchCanonicalMarketMetadata({ adapters, symbol }))
+    metadata.push(await fetchCanonicalMarketMetadata({
+      adapters,
+      symbol,
+    }))
   }
   return metadata
 }
 
-function mergeMissingMarketMetadata({
-      current,
-      metadata,
-    }) {
+function mergeMissingMarketMetadata(options) {
+  const { current, metadata } = options
   let updated = current
   for (const marketMetadata of metadata) {
     const { baseAsset, symbol } = marketMetadata
@@ -278,17 +266,28 @@ export async function synchronizeConfiguredMarketSpecifications({
     throw new Error("Market metadata synchronization requires a configured broker")
   }
 
-  const adapters = createAdapters({ providers, logger })
+  const adapters = createAdapters({
+    providers,
+    logger,
+  })
   let operationError
   try {
-    assertAdapterContracts({ adapters, providers })
-    await connectAdapters({ adapters })
+    assertAdapterContracts({
+      adapters,
+      providers,
+    })
+    await connectAdapters({
+      adapters,
+    })
     const current = await readSpecifications({ specificationPath })
     const metadata = await fetchMissingMarketMetadata({
       adapters,
       missingSymbols,
     })
-    const updated = mergeMissingMarketMetadata({ current, metadata })
+    const updated = mergeMissingMarketMetadata({
+      current,
+      metadata,
+    })
     if (updated !== current) {
       await writeTokenSpecificationsAtomically({
         specificationPath,
@@ -301,7 +300,10 @@ export async function synchronizeConfiguredMarketSpecifications({
 
   let cleanupError
   try {
-    await disconnectAdapters({ adapters, logger })
+    await disconnectAdapters({
+      adapters,
+      logger,
+    })
   } catch (error) {
     cleanupError = error
   }
