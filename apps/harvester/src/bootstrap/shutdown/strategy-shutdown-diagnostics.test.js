@@ -238,3 +238,24 @@ test("falls back to error logging when warning level is unavailable", () => {
   assert.equal(records.length, 1)
   assert.equal(records[0].safetySnapshot.markets[0].blockers[0], "JOURNAL_NOT_DURABLE")
 })
+
+
+test("preserves readable text for non-object shutdown diagnostic shapes", () => {
+  const record = createStrategyShutdownDiagnosticRecord({
+    safetySnapshot: {
+      error: "safety snapshot unavailable",
+      markets: [
+        "market snapshot unavailable",
+        {
+          symbol: "ADAUSDT",
+          blockers: [],
+          pendingOrders: ["order identity unavailable"],
+        },
+      ],
+    },
+  })
+
+  assert.equal(record.safetySnapshot.error, "safety snapshot unavailable")
+  assert.equal(record.safetySnapshot.markets[0], "market snapshot unavailable")
+  assert.equal(record.safetySnapshot.markets[1].pendingOrders[0], "order identity unavailable")
+})
