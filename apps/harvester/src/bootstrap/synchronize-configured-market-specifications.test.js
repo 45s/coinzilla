@@ -416,7 +416,7 @@ test("uses the legacy Binance provider when explicit broker instances are absent
   assert.deepEqual(fixture.calls.requested, ["LINKFDUSD"])
 })
 
-test("requires a configured broker for missing market specifications", async () => {
+test("rejects an explicitly empty provider-instance configuration", async () => {
   const fixture = await createFixture()
   fixture.appConfig.brokers.instances = []
   await assertSynchronizationFailure({
