@@ -288,6 +288,7 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
           decision: {
             outcome: "SUBMIT",
             reasonCode: "BUY_TRANCHE_ELIGIBLE",
+            explanation: "REASON: The original BUY policy decision was eligible.",
           },
           reason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
         },
@@ -308,7 +309,8 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
   assert.equal(completed.submitted, false)
   assert.equal(completed.deferred, true)
   assert.equal(completed.reason,
-    "Order submission was deferred because an account-wide safety blocker is active.")
+    "REASON: Order submission was deferred because an account-wide safety blocker is active.",
+    "The final account-safety deferral must replace the stale BUY eligibility explanation and retain REASON formatting.")
 })
 
 nodeTest("classifies broker rejection and authorization denial outcomes in LPR diagnostics", async () => {
