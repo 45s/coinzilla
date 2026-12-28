@@ -116,6 +116,8 @@ export async function synchronizeConfiguredMarketSpecifications({
       adapters.push(adapter)
       await adapter.connect()
     }
+    const current = await readSpecifications({ specificationPath })
+    let updated = current
     for (const symbol of missingSymbols) {
       const metadataByProvider = []
       for (const adapter of adapters) {
@@ -130,11 +132,12 @@ export async function synchronizeConfiguredMarketSpecifications({
       if (metadataByProvider.some((metadata) => JSON.stringify(metadata) !== JSON.stringify(canonical))) {
         throw new Error(`Configured brokers returned conflicting market metadata for ${symbol}`)
       }
-      const current = await readSpecifications({ specificationPath })
-      if (!current[canonical.baseAsset]?.markets?.[symbol]) {
-        const updated = mergeTokenSpecifications({ tokenSpecifications: current, metadata: canonical })
-        await writeTokenSpecificationsAtomically({ specificationPath, tokenSpecifications: updated })
+      if (!updated[canonical.baseAsset]?.markets?.[symbol]) {
+        updated = mergeTokenSpecifications({ tokenSpecifications: updated, metadata: canonical })
       }
+    }
+    if (updated !== current) {
+      await writeTokenSpecificationsAtomically({ specificationPath, tokenSpecifications: updated })
     }
   } catch (error) {
     operationError = error
