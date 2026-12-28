@@ -64,3 +64,88 @@ test("strategy shutdown diagnostic logging is best-effort and cannot interrupt s
     status: "WAITING",
   }))
 })
+
+
+test("preserves bounded Conservative market safety evidence through the strategy failure snapshot", () => {
+  const record = createStrategyShutdownDiagnosticRecord({
+    diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
+    participant: { strategyId: "CG_coinGrabber" },
+    status: "FAILED",
+    safetySnapshot: [{
+      symbol: "DOGEUSDT",
+      status: "UNSAFE",
+      blockers: ["RECOVERY_SELL_COVERAGE_UNVERIFIED"],
+      marketSafetyDiagnostics: {
+        safetyInputs: {
+          shutdownBuyGateActive: true,
+          reconciliationComplete: true,
+          journalDurable: true,
+        },
+        recoverySellCoverage: {
+          resultOk: false,
+          covered: false,
+          failureCode: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+          failureReason: "MARKET_PRICE_REFRESH_TIMEOUT",
+          marketPriceEventIdAtCoverage: null,
+          currentMarketPriceEventId: 911,
+          buyEvidenceMatches: true,
+          findings: [{
+            symbol: "DOGEUSDT",
+            reason: "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+            requiredQuantity: "398",
+            committedQuantity: "0",
+          }],
+        },
+        marketPrice: {
+          available: true,
+          price: "0.05027000",
+          timestamp: 1798249977,
+          eventId: 911,
+        },
+        pause: {
+          durablePaused: false,
+          reason: null,
+        },
+        orders: {
+          activeOwnedSellCount: 1,
+          activeOwnedSellOrders: [{
+            clientOrderId: "recovery-sell-1",
+            brokerOrderId: "784978",
+            side: "SELL",
+            status: "OPEN",
+            remainingQuantity: "398",
+          }],
+        },
+        pendingTransitions: {
+          recoverySellReplan: false,
+        },
+        externalBlockers: [],
+      },
+    }],
+  })
+
+  const market = record.safetySnapshot.markets[0]
+  assert.equal(market.marketSafetyDiagnostics.recoverySellCoverage.failureReason,
+    "MARKET_PRICE_REFRESH_TIMEOUT")
+  assert.equal(market.marketSafetyDiagnostics.recoverySellCoverage.currentMarketPriceEventId, 911)
+  assert.equal(market.marketSafetyDiagnostics.marketPrice.price, "0.05027000")
+  assert.equal(market.marketSafetyDiagnostics.orders.activeOwnedSellOrders[0].brokerOrderId, "784978")
+})
+
+test("emits failed participant diagnostics at warning level while retaining debug diagnostics", () => {
+  const records = { debug: [], warn: [] }
+  logStrategyShutdownDiagnostic({
+    logger: {
+      debug: (record) => records.debug.push(record),
+      warn: (record) => records.warn.push(record),
+    },
+    diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
+    participant: { strategyId: "CG_coinGrabber" },
+    status: "FAILED",
+    safetySnapshot: [{ symbol: "ADAUSDT", blockers: ["JOURNAL_NOT_DURABLE"] }],
+  })
+
+  assert.equal(records.debug.length, 1)
+  assert.equal(records.warn.length, 1)
+  assert.equal(records.warn[0].safetySnapshot.markets[0].blockers[0], "JOURNAL_NOT_DURABLE")
+})
