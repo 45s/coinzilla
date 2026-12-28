@@ -297,7 +297,13 @@ export function createStrategyShutdownDiagnosticRecord({
 }
 
 export function logStrategyShutdownDiagnostic(options = {}) {
-  const record = createStrategyShutdownDiagnosticRecord(options)
+  let record
+  try {
+    record = createStrategyShutdownDiagnosticRecord(options)
+  } catch {
+    // Diagnostic projection is best-effort and cannot affect safety proof.
+    return
+  }
   try {
     options.logger?.debug?.(record)
   } catch {
