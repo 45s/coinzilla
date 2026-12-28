@@ -193,6 +193,17 @@ function createDefaultLoadConfig({ options, env, logger }) {
       }),
   })
 }
+function createPersistenceDependencies({ start, prepareOverride, prepareLedgerOverride, startApiOverride, logger }) {
+  return {
+    ...createPersistenceDependencies({
+      start,
+      prepareOverride,
+      prepareLedgerOverride,
+      startApiOverride,
+      logger,
+    }),
+  }
+}
 function createMainDependencies({ options }) {
   const {
     logger = defaultLogger,
