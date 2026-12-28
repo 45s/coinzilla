@@ -181,6 +181,15 @@ tradeId: data.tradeId },
  * Notifiers owns bounded queueing, transport and delivery.
  */
 function createPolicyFilteredNotificationEventBus({ eventBus, policy } = {}) {
+  const pendingStartupOrderEvents = []
+  let startupNotificationObserved = false
+
+  async function flushPendingStartupOrderEvents() {
+    for (const pending of pendingStartupOrderEvents.splice(0)) {
+      await pending.handler(pending.event)
+    }
+  }
+
   return Object.freeze({
     subscribe: ({ name, handler }) => eventBus.subscribe({
       name,
@@ -190,6 +199,19 @@ function createPolicyFilteredNotificationEventBus({ eventBus, policy } = {}) {
           data: event.data,
         })) {
           return
+        }
+        if (name === "order.submitted" && !startupNotificationObserved) {
+          pendingStartupOrderEvents.push({ handler, event })
+          return
+        }
+        if (name === "bot.started") {
+          await handler(event)
+          startupNotificationObserved = true
+          await flushPendingStartupOrderEvents()
+          return
+        }
+        if (name === "bot.startup_failed") {
+          await flushPendingStartupOrderEvents()
         }
         await handler(event)
       },
