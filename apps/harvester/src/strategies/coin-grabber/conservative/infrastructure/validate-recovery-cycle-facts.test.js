@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { addDecimal } from "@coinzilla/utils"
-import { sha256DurableFactValue } from "../../../../shared/infrastructure/durable-fact-hash.js"
+import { sha256Utf8 } from "../../../../shared/infrastructure/sha256.js"
 import {
   validateConservativeRecoveryCycleCompletedFact,
   validateConservativeRecoveryCycleNotCompletedFact,

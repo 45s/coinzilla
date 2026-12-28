@@ -11,7 +11,7 @@ const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
-  domain: ["src/domain", "src/ledger/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
+  domain: ["src/domain", "src/ledger/domain", "src/operational-state/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
   application: ["src/journal/application", "src/operational-state/application", "src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/youtube-manager/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
   useCases: ["src/operational-state/use-cases", "src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
   infrastructure: ["src/journal/infrastructure", "src/operational-state/infrastructure", "src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
@@ -408,13 +408,13 @@ test("strategy contexts do not import private Operational State infrastructure",
     collectProductionModules({ directory: path.join(sourceRoot, relativeRoot) }),
   ))).flat()
   const violations = strategyModules
-    .filter(({ source }) => /from ["'][^"']*\/operational-state\/infrastructure\//.test(source))
+    .filter(({ source }) => /from ["'][^"']*\/operational-state\/(?:domain|infrastructure)\//.test(source))
     .map(({ file }) => file)
     .sort()
   assert.deepEqual(
     violations,
     [],
-    "Strategy-owned fact validation must use shared contracts or injected capabilities, never private Operational State infrastructure.",
+    "Strategy-owned fact validation must use the public Operational State application contract, never private Operational State domain or infrastructure modules.",
   )
 })
 
