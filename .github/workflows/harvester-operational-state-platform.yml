@@ -42,4 +42,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Test Operational State startup initialization and verification
-        run: pnpm --filter @coinzilla/harvester exec node --test src/bootstrap/operational-state/prepare-process-operational-state-store.test.js
+        run: pnpm --filter @coinzilla/harvester exec node --test src/bootstrap/operational-state/prepare-process-store.test.js
