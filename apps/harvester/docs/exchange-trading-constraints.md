@@ -41,6 +41,13 @@ The current Conservative execution path submits ordinary `LIMIT` or `LIMIT_MAKER
 
 ## Current behavior and limitations
 
+## Startup market-specification synchronization
+
+Before strict strategy-pair configuration resolution, Harvester identifies configured markets that are absent from the centralized token-specification registry and requests their metadata through the configured broker adapters' read-only market-metadata capability. It persists only complete, validated canonical facts (market identity, exact increments, precision, supported order types, all canonical trading-rule statuses/values, and unvalidated-constraint diagnostics). The process never places or mutates orders.
+
+Existing registry entries are operator-maintained and are not refreshed or overwritten by this startup operation. Missing or conflicting broker metadata, unsupported constraints, and broker configuration errors fail startup with a diagnostic rather than creating guessed defaults. Concurrent writers serialize and merge against the latest registry before atomically replacing it. The strategy pair configuration remains the source of strategy parameters; the registry remains the shared source of market metadata.
+
+Every configured provider instance used for metadata synchronization must have a valid, distinct credential environment-variable mapping. If no broker is configured, startup reports that the missing market specifications cannot be synchronized.
 ## Harvester filter-request policy
 
 - Bootstrap fetches exchange metadata once for every configured symbol and validates order-readiness constraints for enabled markets; disabled markets retain canonical metadata without order-readiness validation. Harvester reuses each process-local snapshot. There is no periodic TTL refresh or background polling.
