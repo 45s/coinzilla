@@ -1,7 +1,6 @@
 import test from "node:test"
-import fs from "node:fs/promises"
+import fs, { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { writeTokenSpecificationsAtomically } from "./write-token-specifications-atomically.js"
@@ -148,7 +147,10 @@ test("rejects a missing specification path before filesystem access", async () =
 
 test("fails safely when the existing registry permissions cannot be inspected", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-stat-error-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const specificationPath = path.join(directory, "token-specification.json")
   await writeFile(specificationPath, JSON.stringify({}))
   t.mock.method(fs, "stat", async () => {
@@ -167,7 +169,10 @@ test("fails safely when the existing registry permissions cannot be inspected", 
 
 test("preserves the registry and cleans up when the temporary write fails", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-write-error-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const specificationPath = path.join(directory, "token-specification.json")
   const original = JSON.stringify({})
   await writeFile(specificationPath, original)
@@ -188,7 +193,10 @@ test("preserves the registry and cleans up when the temporary write fails", asyn
 
 test("cleans up the temporary file when atomic replacement fails", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-rename-error-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const specificationPath = path.join(directory, "token-specification.json")
   const original = JSON.stringify({})
   await writeFile(specificationPath, original)
@@ -209,7 +217,10 @@ test("cleans up the temporary file when atomic replacement fails", async (t) => 
 
 test("preserves both replacement and cleanup errors when atomic replacement and cleanup fail", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-cleanup-error-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const specificationPath = path.join(directory, "token-specification.json")
   const original = JSON.stringify({})
   await writeFile(specificationPath, original)
@@ -220,21 +231,21 @@ test("preserves both replacement and cleanup errors when atomic replacement and 
     throw new Error("temporary cleanup failed")
   })
 
-  await assert.rejects(
-    writeTokenSpecificationsAtomically({
+  let operationError
+  try {
+    await writeTokenSpecificationsAtomically({
       specificationPath,
       tokenSpecifications: {},
-    }),
-    (error) => {
-      assert.ok(error instanceof AggregateError)
-      assert.match(error.message, /replacement failed and temporary-file cleanup was incomplete/)
-      assert.deepEqual(error.errors.map((item) => item.message), [
-        "atomic replacement failed",
-        "temporary cleanup failed",
-      ])
-      return true
-    },
-  )
+    })
+  } catch (error) {
+    operationError = error
+  }
+  assert.ok(operationError instanceof AggregateError)
+  assert.match(operationError.message, /replacement failed and temporary-file cleanup was incomplete/)
+  assert.deepEqual(operationError.errors.map((item) => item.message), [
+    "atomic replacement failed",
+    "temporary cleanup failed",
+  ])
   assert.equal(await readFile(specificationPath, "utf8"), original)
 })
 
