@@ -110,7 +110,7 @@ test("waits for an active writer and then merges the new market", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-wait-"))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const specificationPath = path.join(directory, "token-specification.json")
-  const lockPath = specificationPath + ".market-specifications.lock"
+  const lockPath = `${specificationPath}.market-specifications.lock`
   await writeFile(specificationPath, "{}", "utf8")
   await writeFile(lockPath, "active", "utf8")
   setTimeout(() => releaseInitialLock({ lockPath }), 20)
