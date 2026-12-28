@@ -130,7 +130,7 @@ test("rejects execution metadata when its market-data source is missing", () => 
     () => createProviderAccountExecutionInput({
       provider,
       providers: [provider],
-      appConfig: {},
+      appConfig,
       executionSymbolsByProvider: new Map([["primary", ["BTCUSDT"]]]),
       marketDataProviderBySymbol: new Map([["BTCUSDT", "missing"]]),
     }),
@@ -147,7 +147,7 @@ test("returns no execution routes for a provider without configured route owners
   const input = createProviderAccountExecutionInput({
     provider: externalProvider,
     providers: [provider],
-    appConfig: {},
+    appConfig,
     executionSymbolsByProvider: new Map([["external", ["BTCUSDT"]]]),
     marketDataProviderBySymbol: new Map([["BTCUSDT", "primary"]]),
   })
