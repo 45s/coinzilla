@@ -90,6 +90,39 @@ async function writeTemporarySpecifications({ temporaryPath, tokenSpecifications
   )
 }
 
+function createWritePaths({ specificationPath }) {
+  const absolutePath = path.resolve(specificationPath)
+  const directory = path.dirname(absolutePath)
+  const fileName = path.basename(absolutePath)
+  return {
+    absolutePath,
+    lockPath: `${absolutePath}.market-specifications.lock`,
+    temporaryPath: path.join(
+      directory,
+      `.${fileName}.${randomUUID()}.tmp.json`,
+    ),
+  }
+}
+
+async function persistRegistryUnderLock({ absolutePath, temporaryPath, tokenSpecifications }) {
+  const current = await readCurrentSpecifications({
+    specificationPath: absolutePath,
+  })
+  const merged = mergeCurrentSpecifications({
+    current,
+    candidate: tokenSpecifications,
+  })
+  const mode = await resolveFileMode({
+    specificationPath: absolutePath,
+  })
+  await writeTemporarySpecifications({
+    temporaryPath,
+    tokenSpecifications: merged,
+    mode,
+  })
+  await rename(temporaryPath, absolutePath)
+}
+
 async function cleanupWriteArtifacts({ temporaryPath, temporaryCreated, lockHandle, lockPath }) {
   if (temporaryCreated) {
     await removeIfPresent(temporaryPath)
@@ -103,38 +136,16 @@ async function cleanupWriteArtifacts({ temporaryPath, temporaryCreated, lockHand
   }
 }
 
-/**
- * Atomically persist a validated token registry while serializing concurrent writers.
- * Existing market entries are preserved; additions are merged with the latest file
- * contents while the exclusive lock is held.
- */
-export async function writeTokenSpecificationsAtomically({
-  specificationPath,
-  tokenSpecifications,
-  lockRetryAttempts = 40,
-  lockRetryDelayMs = 50,
-} = {}) {
-  if (typeof specificationPath !== "string" || !specificationPath.trim()) {
-    throw new TypeError("specificationPath must be a non-empty file path")
-  }
-  validateTokenSpecifications(tokenSpecifications)
-  if (
-    !Number.isInteger(lockRetryAttempts) ||
-    lockRetryAttempts < 0 ||
-    !Number.isInteger(lockRetryDelayMs) ||
-    lockRetryDelayMs < 0
-  ) {
-    throw new TypeError("Market specification lock retry settings must be non-negative integers")
-  }
-
-  const absolutePath = path.resolve(specificationPath)
-  const directory = path.dirname(absolutePath)
-  const fileName = path.basename(absolutePath)
-  const lockPath = `${absolutePath}.market-specifications.lock`
-  const temporaryPath = path.join(
-    directory,
-    `.${fileName}.${randomUUID()}.tmp.json`,
-  )
+async function replaceRegistryAtomically(options) {
+  const {
+    specificationPath,
+    tokenSpecifications,
+    lockRetryAttempts,
+    lockRetryDelayMs,
+  } = options
+  const { absolutePath, lockPath, temporaryPath } = createWritePaths({
+    specificationPath,
+  })
   let lockHandle
   let temporaryCreated = false
   let operationError
@@ -152,19 +163,12 @@ export async function writeTokenSpecificationsAtomically({
       }),
       "utf8",
     )
-    const current = await readCurrentSpecifications({ specificationPath: absolutePath })
-    const merged = mergeCurrentSpecifications({
-      current,
-      candidate: tokenSpecifications,
-    })
-    const mode = await resolveFileMode({ specificationPath: absolutePath })
     temporaryCreated = true
-    await writeTemporarySpecifications({
+    await persistRegistryUnderLock({
+      absolutePath,
       temporaryPath,
-      tokenSpecifications: merged,
-      mode,
+      tokenSpecifications,
     })
-    await rename(temporaryPath, absolutePath)
     temporaryCreated = false
   } catch (error) {
     operationError = error
@@ -194,4 +198,37 @@ export async function writeTokenSpecificationsAtomically({
   if (cleanupError) {
     throw cleanupError
   }
+}
+
+/**
+ * Atomically persist a validated token registry while serializing concurrent writers.
+ * Existing market entries are preserved; additions are merged with the latest file
+ * contents while the exclusive lock is held.
+ */
+export async function writeTokenSpecificationsAtomically(options = {}) {
+  const {
+    specificationPath,
+    tokenSpecifications,
+    lockRetryAttempts = 40,
+    lockRetryDelayMs = 50,
+  } = options
+  if (typeof specificationPath !== "string" || !specificationPath.trim()) {
+    throw new TypeError("specificationPath must be a non-empty file path")
+  }
+  validateTokenSpecifications(tokenSpecifications)
+  if (
+    !Number.isInteger(lockRetryAttempts) ||
+    lockRetryAttempts < 0 ||
+    !Number.isInteger(lockRetryDelayMs) ||
+    lockRetryDelayMs < 0
+  ) {
+    throw new TypeError("Market specification lock retry settings must be non-negative integers")
+  }
+
+  await replaceRegistryAtomically({
+    specificationPath,
+    tokenSpecifications,
+    lockRetryAttempts,
+    lockRetryDelayMs,
+  })
 }
