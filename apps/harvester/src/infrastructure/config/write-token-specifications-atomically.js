@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto"
-import { readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
+import fs from "node:fs/promises"
 import path from "node:path"
 import { validateTokenSpecifications } from "./token-specifications.js"
 
 async function readCurrentSpecifications({ specificationPath }) {
   try {
     return validateTokenSpecifications(
-      JSON.parse(await readFile(specificationPath, "utf8")),
+      JSON.parse(await fs.readFile(specificationPath, "utf8")),
     )
   } catch (error) {
     if (error?.code === "ENOENT") {
@@ -39,7 +39,7 @@ function mergeCurrentSpecifications({ current, candidate }) {
 
 async function resolveFileMode({ specificationPath }) {
   try {
-    return (await stat(specificationPath)).mode & 0o777
+    return (await fs.stat(specificationPath)).mode & 0o777
   } catch (error) {
     if (error?.code === "ENOENT") {
       return 0o644
@@ -50,7 +50,7 @@ async function resolveFileMode({ specificationPath }) {
 
 async function removeTemporaryFile({ temporaryPath }) {
   try {
-    await unlink(temporaryPath)
+    await fs.unlink(temporaryPath)
   } catch (error) {
     if (error?.code !== "ENOENT") {
       throw error
@@ -70,16 +70,16 @@ async function replaceRegistryAtomically({ specificationPath, tokenSpecification
   let temporaryCreated = false
   let operationError
   try {
-    await writeFile(temporaryPath, `${JSON.stringify(tokenSpecifications, null, 2)}\n`, {
+    await fs.writeFile(temporaryPath, `${JSON.stringify(tokenSpecifications, null, 2)}\n`, {
       encoding: "utf8",
       flag: "wx",
       mode,
     })
     temporaryCreated = true
     validateTokenSpecifications(
-      JSON.parse(await readFile(temporaryPath, "utf8")),
+      JSON.parse(await fs.readFile(temporaryPath, "utf8")),
     )
-    await rename(temporaryPath, absolutePath)
+    await fs.rename(temporaryPath, absolutePath)
     temporaryCreated = false
   } catch (error) {
     operationError = error
