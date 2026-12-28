@@ -7,7 +7,7 @@ import path from "node:path"
 import { createFileOperationalStateStore } from "../../operational-state/infrastructure/create-file-store.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { DEFAULT_OPERATIONAL_STATE_DIRECTORY } from "../../operational-state/infrastructure/resolve-directory.js"
-import { prepareProcessOperationalStateStore } from "./prepare-process-operational-state-store.js"
+import { prepareProcessOperationalStateStore } from "./prepare-process-store.js"
 
 const config = ({
   recovery = false,

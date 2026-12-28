@@ -1,17 +1,17 @@
-import { createOperationalStateIntegrityError } from "./integrity-error.js"
+import { createOperationalStateIntegrityError } from "./operational-state-integrity-error.js"
 
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
   requireNonEmptyString,
-} from "./canonical.js"
+} from "./operational-state-canonical.js"
 import {
   FORMAT_VERSION,
   MAX_FACT_ID_LENGTH,
   MAX_RUNTIME_SESSION_ID_LENGTH,
   SEQUENCE_PATTERN,
   SHA256_PATTERN,
-} from "./helpers/fact-schema.js"
+} from "./helpers/operational-state-fact-schema.js"
 import { FACT_TYPES, validateFactData } from "./fact-validation.js"
 
 export function validateFactInput({ fact, runtimeSessionId, validateStrategySubmissionOwnership, strategyFactValidators }) {

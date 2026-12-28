@@ -1,10 +1,10 @@
-import { requireNonEmptyString } from "../canonical.js"
-import { createOperationalStateIntegrityError } from "../integrity-error.js"
-import { MAX_FACT_ID_LENGTH } from "./fact-schema.js"
+import { requireNonEmptyString } from "../operational-state-canonical.js"
+import { createOperationalStateIntegrityError } from "../operational-state-integrity-error.js"
+import { MAX_FACT_ID_LENGTH } from "./operational-state-fact-schema.js"
 import {
   isCanonicalDecimalString,
   isPositiveCanonicalDecimalString,
-} from "./decimal-validation.js"
+} from "./operational-state-decimal-validation.js"
 
 function validateProviderIdentity({ canonicalData }) {
   const fields = ["providerInstanceId", "providerType", "accountId"]

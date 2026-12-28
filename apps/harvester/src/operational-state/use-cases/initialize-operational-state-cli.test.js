@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { DEFAULT_OPERATIONAL_STATE_DIRECTORY, resolveOperationalStateDirectory } from "../infrastructure/resolve-directory.js"
-import { runInitializeOperationalState } from "./initialize-cli.js"
+import { runInitializeOperationalState } from "./initialize-operational-state-cli.js"
 
 const runWithDefaultDirectory = (options) => runInitializeOperationalState({
   resolveDirectory: resolveOperationalStateDirectory,

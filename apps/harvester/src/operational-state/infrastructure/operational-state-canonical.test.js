@@ -6,7 +6,7 @@ import {
   digestOperationalStateRecord,
   normalizeOperationalStateRecordedAt,
   requireNonEmptyString,
-} from "./canonical.js"
+} from "./operational-state-canonical.js"
 
 test("canonicalizes nested object keys while preserving array order and exact decimal strings", () => {
   const value = {

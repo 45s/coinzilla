@@ -468,3 +468,33 @@ test("shared Journal replay bootstrap composes strategy adapters without owning 
     "The Journal replay composition root may depend only on strategy public entrypoints.",
   )
 })
+
+
+async function collectOperationalStateFilePaths(directory) {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const nestedPaths = await Promise.all(
+    entries.map(async (entry) => {
+      const entryPath = path.join(directory, entry.name)
+      if (entry.isDirectory()) {
+        return collectOperationalStateFilePaths(entryPath)
+      }
+      return entry.isFile() && entry.name.endsWith(".js") ? [entryPath] : []
+    }),
+  )
+  return nestedPaths.flat()
+}
+
+test("Operational State filenames rely on their bounded-context folder for context identity", async () => {
+  const directory = path.join(sourceRoot, "operational-state")
+  const files = await collectOperationalStateFilePaths(directory)
+  const redundantNames = files
+    .filter((file) => /^(?:operational-state(?:-|\\.)|validate-operational-state-|map-operational-state-|project-harvester-operational-state-|create-file-operational-state-|initialize-operational-state-|reconcile-harvester-operational-state-)/.test(path.basename(file)))
+    .map((file) => path.relative(harvesterRoot, file).replaceAll("\\\\", "/"))
+    .sort()
+
+  assert.deepEqual(
+    redundantNames,
+    [],
+    "Operational State's bounded-context folder supplies its identity; internal module and test filenames must describe their responsibility without repeating the context name.",
+  )
+})

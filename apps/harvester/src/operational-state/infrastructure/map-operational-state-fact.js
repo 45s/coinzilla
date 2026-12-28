@@ -1,4 +1,4 @@
-import { createOperationalStateIntegrityError } from "./integrity-error.js"
+import { createOperationalStateIntegrityError } from "./operational-state-integrity-error.js"
 import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 export const EVENT = Object.freeze({

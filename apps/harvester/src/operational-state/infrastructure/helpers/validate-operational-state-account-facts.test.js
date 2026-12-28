@@ -4,7 +4,7 @@ import {
   validateAccountSnapshotCapturedFact,
   validateAccountOpenOrdersCapturedFact,
   validateMarketHistoryCoverageConfirmedFact,
-} from "./validate-account-facts.js"
+} from "./validate-operational-state-account-facts.js"
 
 const COMPLETE_ACCOUNT_SNAPSHOT = {
   phase: "PREFLIGHT",

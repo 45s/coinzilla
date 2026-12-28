@@ -43,7 +43,7 @@ import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
   normalizeOperationalStateRecordedAt,
-} from "../../../../../src/operational-state/infrastructure/canonical.js"
+} from "../../../../../src/operational-state/infrastructure/operational-state-canonical.js"
 
 
 export const BASE_ASSET = new Asset({

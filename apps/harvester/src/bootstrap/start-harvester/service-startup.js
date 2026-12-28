@@ -4,7 +4,7 @@ import { createStartupExchangeHistorySynchronizer } from "../history/create-star
 import { subscribeToMarketData } from "../subscriptions/subscribe-to-market-data.js"
 import { subscribeToUserData } from "../user-data/subscribe-to-user-data.js"
 import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit } from "../readiness/startup-readiness-audit.js"
-import { publishInitialUserDataReadiness } from "../operational-state/harvester-operational-state-startup.js"
+import { publishInitialUserDataReadiness } from "../operational-state/startup.js"
 import { getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 import { getSafeStartupErrorCode } from "./readiness.js"
 import { createHarvesterPortfolioWorkflow, initializeHarvesterMarketMetadata } from "../start-harvester-runtime-contexts.js"

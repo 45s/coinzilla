@@ -1,9 +1,9 @@
-import { requireNonEmptyString } from "../canonical.js"
-import { MAX_FACT_ID_LENGTH } from "./fact-schema.js"
+import { requireNonEmptyString } from "../operational-state-canonical.js"
+import { MAX_FACT_ID_LENGTH } from "./operational-state-fact-schema.js"
 import {
   isCanonicalDecimalString,
   isPositiveCanonicalDecimalString,
-} from "./decimal-validation.js"
+} from "./operational-state-decimal-validation.js"
 
 function factIdForExecutionFill(fillId) {
   return `execution-fill-applied:${  fillId}`

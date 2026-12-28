@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { sha256OperationalStateValue } from "../canonical.js"
+import { sha256OperationalStateValue } from "../operational-state-canonical.js"
 import {
   validateOperatorMarketControlFact,
   validateOperatorBuyControlFact,
@@ -11,7 +11,7 @@ import {
   validateConfigurationBaselineFact,
   validateProcessStartedFact,
   validateProcessStoppedFact,
-} from "./validate-lifecycle-facts.js"
+} from "./validate-operational-state-lifecycle-facts.js"
 
 const DIGEST = "a".repeat(64)
 

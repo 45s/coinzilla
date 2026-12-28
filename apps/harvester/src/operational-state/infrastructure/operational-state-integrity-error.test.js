@@ -3,7 +3,7 @@ import test from "node:test"
 import {
   createOperationalStateIntegrityError,
   OperationalStateIntegrityError,
-} from "./integrity-error.js"
+} from "./operational-state-integrity-error.js"
 
 test("preserves typed Operational State integrity details and original cause", () => {
   const cause = new Error("record digest mismatch")

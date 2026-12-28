@@ -1,13 +1,13 @@
 import { addDecimal, compareDecimal } from "@coinzilla/utils"
-import { requireNonEmptyString } from "../canonical.js"
+import { requireNonEmptyString } from "../operational-state-canonical.js"
 import {
   MAX_FACT_ID_LENGTH,
   SHA256_PATTERN,
-} from "./fact-schema.js"
+} from "./operational-state-fact-schema.js"
 import {
   isCanonicalDecimalString,
   isPositiveCanonicalDecimalString,
-} from "./decimal-validation.js"
+} from "./operational-state-decimal-validation.js"
 
 function validateAccountSnapshotFields({ canonicalData }) {
   const allowedFields = new Set(["phase", "auditStatus", "sourceTime", "assetCount", "balances", "auditReasons"])
