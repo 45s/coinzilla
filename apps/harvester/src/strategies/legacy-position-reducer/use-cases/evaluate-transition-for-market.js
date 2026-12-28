@@ -124,26 +124,12 @@ function getExplicitLegacyPositionReducerReason({ result, decision, outcome } = 
 }
 
 function ensureLegacyPositionReducerReasonPrefix(reason) {
-  if (typeof reason !== "string" || !reason.trim()) {
-    return "REASON: The LPR transition completed without a human-readable decision reason."
-  }
   return reason.startsWith("REASON: ") ? reason : `REASON: ${reason}`
 }
 
-function resolveLegacyPositionReducerFallbackReason({ result, reasonCode, outcome } = {}) {
+function resolveLegacyPositionReducerFallbackReason({ reasonCode } = {}) {
   if (LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS[reasonCode]) {
     return LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS[reasonCode]
-  }
-  if (outcome === "BROKER_REJECTED" || result.data?.rejected === true) {
-    return "The broker rejected the order submission."
-  }
-  if (outcome === "AUTHORIZATION_DENIED" || result.data?.allowed === false) {
-    return "The final submission authorization gate denied the action."
-  }
-  if (result.data?.deferred === true) {
-    return reasonCode
-      ? `Order submission was deferred because gate ${reasonCode} rejected the action.`
-      : "Order submission was deferred by a final execution gate."
   }
   if (reasonCode) {
     return `LPR decision was not executed because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
@@ -173,9 +159,7 @@ function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } 
   })
   return ensureLegacyPositionReducerReasonPrefix(
     resolveLegacyPositionReducerFallbackReason({
-      result,
       reasonCode,
-      outcome,
     }),
   )
 }
