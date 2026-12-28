@@ -250,6 +250,25 @@ nodeTest("cancels only the owned BUY and reconciles its canonical terminal state
   assert.deepEqual(harness.calls.pauses, [])
 })
 
+nodeTest("allows the Journal-backed cancellation path when Operational State is not configured", async () => {
+  const harness = createCancellationHarness({
+    active: true,
+    dependencyOverrides: {
+      onOperationalStateCancellationIntent: undefined,
+      onOperationalStateCancellationOutcome: undefined,
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "PROCESS_SHUTDOWN",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
+  assert.deepEqual(harness.calls.published, ["conservative-owned-buy"])
+})
+
 nodeTest("does not send cancellation when durable operational intent fails", async () => {
   const cause = new Error("durable cancellation intent unavailable")
   const logs = []
