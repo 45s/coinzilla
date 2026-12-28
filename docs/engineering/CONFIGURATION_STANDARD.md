@@ -150,7 +150,7 @@ Use deterministic offline tests by default. Tests that require credentials or ex
 - **Exchange safety:** Binance `TRADING_MODE` is governed by ADR-0002. Provider-specific modes must be explicit and validated; ADR-0003 prevents assuming every provider shares Binance's environment vocabulary.
 - **Operational paths:** `HARVESTER_DATABASE_DIRECTORY` and `OPERATIONAL_STATE_DIRECTORY` are resolved by infrastructure path adapters from an injected environment object; they are not duplicated into `appConfig`.
 - **Generated market metadata:** `token-specification.json` is resolved by exact market symbol before the effective app configuration is validated; strategy pair maps do not duplicate exchange tick/step metadata.
-- **CLI configuration:** Harvester's `config:symbol` accepts injected arguments/environment and uses TESTNET only as the safe metadata-endpoint default.
+- **Startup market metadata:** Harvester synchronizes only missing configured markets through the selected broker before strict configuration validation; it never overwrites existing registry entries.
 
 ## 12. Change checklist
 
