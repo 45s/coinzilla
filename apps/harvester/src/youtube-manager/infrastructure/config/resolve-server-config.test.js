@@ -88,6 +88,14 @@ test("rejects incomplete, malformed and unknown active credential key rings", ()
   const key = Buffer.alloc(32, 7).toString("base64url")
   for (const env of [
     { YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: key }) },
+    {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: key }),
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "",
+    },
+    {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: " ",
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
+    },
     { YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1" },
     {
       YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: "not-a-key" }),
