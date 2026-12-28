@@ -11,7 +11,10 @@ import {
   handleRequestFailure,
   validateServerOptions,
 } from "./http-security.js"
-import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
+import {
+  logYoutubeManagerRouteFailure,
+  resolveYoutubeManagerSafeFailureReason,
+} from "./log-youtube-manager-route-failure.js"
 import {
   handlePairingRequest,
   handleSessionRequest,
@@ -67,7 +70,7 @@ function resolveReadiness({ isReady, request, logger } = {}) {
       error: {
         code: "YOUTUBE_MANAGER_READINESS_CHECK_FAILED",
         message: "YouTube Manager readiness check failed.",
-        reason: "The underlying operation failed. See the Harvester log entry for component=youtube-manager to inspect the cause.",
+        reason: resolveYoutubeManagerSafeFailureReason(error),
       },
     }
   }
