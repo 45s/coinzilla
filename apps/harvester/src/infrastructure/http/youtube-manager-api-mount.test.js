@@ -116,19 +116,21 @@ test("composes a specific missing-pairing reason outside the Trading History boo
         queries: createQueries(),
         environment: "testnet",
       })
-      serverInput = server
       return {
         address: server.address,
         close: () => server.close(),
       }
     },
-    startServer: async () => ({
-      address: {
-        address: "127.0.0.1",
-        port: 4201,
-      },
-      close: async () => {},
-    }),
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
     database: null,
     eventBus,
     env: {
