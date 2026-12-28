@@ -337,7 +337,7 @@ nodeTest("uses the final dynamic price-bound explanation instead of the profitab
       }),
     },
     options: { symbol: "ADAUSDT" },
-    conservativeResult: { ok: true, data: {} },
+    conservativeResult: {\n      ok: true,\n      data: {},\n    },
   })
 
   const completed = loggerCalls.find((event) =>
