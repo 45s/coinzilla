@@ -3,7 +3,9 @@ import { BROKER_IDS } from "./src/shared/domain/broker-identifiers.js";
 import { TRADING_ENVIRONMENTS } from "./src/domain/trading-environment.js";
 
 const commonCoinGrabberFields = {
+  enabled: true,
   broker: BROKER_IDS.BINANCE,
+  tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
   enableVolatilityProtection: false,
   externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
 };
@@ -11,14 +13,14 @@ const commonCoinGrabberFields = {
 /**
  * Operator-maintained CG coin-grabber market configuration.
  *
- * Keep one entry per symbol. TRADING_MODE selects entries by tradingEnvironment:
- * TESTNET includes TRADING_ENVIRONMENTS.TESTNET and BOTH; LIVE includes LIVE and BOTH.
+ * Keep one entry per symbol. TESTNET is the default trading environment;
+ * LIVE markets and disabled markets override the shared defaults explicitly.
+ * TRADING_MODE selects entries by tradingEnvironment: TESTNET includes TESTNET
+ * and BOTH; LIVE includes LIVE and BOTH.
  */
 export const tradingPairs = {
   LINKUSDT: {
     ...commonCoinGrabberFields,
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     investment: 200,
     orderQuantity: 2,
     keepQuantity: 0.01,
@@ -29,7 +31,6 @@ export const tradingPairs = {
   },
   LINKFDUSD: {
     ...commonCoinGrabberFields,
-    enabled: true,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
     investment: 200,
     orderQuantity: 2,
@@ -41,8 +42,6 @@ export const tradingPairs = {
   },
   ZROUSDT: {
     ...commonCoinGrabberFields,
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     investment: 100,
     orderQuantity: 5,
     keepQuantity: 0.01,
@@ -53,7 +52,6 @@ export const tradingPairs = {
   },
   ZROFDUSD: {
     ...commonCoinGrabberFields,
-    enabled: true,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
     investment: 120,
     orderQuantity: 5,
@@ -65,8 +63,6 @@ export const tradingPairs = {
   },
   DOGEUSDT: {
     ...commonCoinGrabberFields,
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     investment: 100,
     orderQuantity: 400,
     keepQuantity: 1,
@@ -78,7 +74,6 @@ export const tradingPairs = {
   SOLFDUSD: {
     ...commonCoinGrabberFields,
     enabled: false,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     investment: 100,
     orderQuantity: 1,
     keepQuantity: 0,
@@ -89,8 +84,6 @@ export const tradingPairs = {
   },
   ADAUSDT: {
     ...commonCoinGrabberFields,
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     investment: 200,
     orderQuantity: 50,
     keepQuantity: 0,
@@ -113,7 +106,6 @@ export const tradingPairs = {
   },
   WLDFDUSD: {
     ...commonCoinGrabberFields,
-    enabled: true,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
     investment: 100,
     orderQuantity: 20,
