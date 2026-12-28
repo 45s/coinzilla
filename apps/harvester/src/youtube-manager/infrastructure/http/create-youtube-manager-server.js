@@ -11,7 +11,7 @@ import {
   handleRequestFailure,
   validateServerOptions,
 } from "./http-security.js"
-import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
+import { logYoutubeManagerRouteFailure } from "./log-youtube-manager-route-failure.js"
 import {
   handlePairingRequest,
   handleSessionRequest,
