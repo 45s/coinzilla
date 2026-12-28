@@ -150,10 +150,11 @@ function createConservativeStageDiagnosticRecord({
 } = {}) {
   try {
     return {
-      message: "Conservative shutdown stage diagnostic",
+      message: `Conservative shutdown ${stage} ${status} for ${symbol}`,
       diagnosticArea: "CONSERVATIVE_SHUTDOWN",
       diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
       shutdownCorrelationId: stageDiagnostics.shutdownCorrelationId ?? null,
+      stageOperationKey: `${symbol}:${stage}`,
       symbol,
       shutdownStage: stage,
       stageStatus: status,
@@ -161,8 +162,11 @@ function createConservativeStageDiagnosticRecord({
       ...(error ? {
         failureCode: error.code ?? null,
         failureName: error.name ?? "Error",
+        failureMessage: typeof error.message === "string" ? error.message : String(error),
         pendingOperation: error.pendingOperation === true,
         ...(typeof error.reason === "string" ? { failureReason: error.reason } : {}),
+        ...(typeof error.cause?.name === "string" ? { causeName: error.cause.name } : {}),
+        ...(typeof error.cause?.message === "string" ? { causeMessage: error.cause.message } : {}),
         ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
         ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
         ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
