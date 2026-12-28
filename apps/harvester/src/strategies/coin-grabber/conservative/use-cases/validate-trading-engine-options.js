@@ -50,6 +50,7 @@ function validateOptionalCallbacks({
   requireOperationalStateSubmissionDurability,
   onOperationalStateCancellationIntent,
   onOperationalStateCancellationOutcome,
+  requireOperationalStateCancellationDurability = true,
   onOperationalStateStrategyMarketPaused,
   hasUnownedOpenOrdersForSymbol,
 } = {}) {
@@ -75,6 +76,14 @@ function validateOptionalCallbacks({
   if ((onOperationalStateCancellationIntent === undefined) !==
       (onOperationalStateCancellationOutcome === undefined)) {
     throw new TypeError("onOperationalStateCancellationIntent and onOperationalStateCancellationOutcome must be provided together")
+  }
+  if (typeof requireOperationalStateCancellationDurability !== "boolean") {
+    throw new TypeError("requireOperationalStateCancellationDurability must be a boolean")
+  }
+  if (requireOperationalStateCancellationDurability &&
+      (onOperationalStateCancellationIntent === undefined ||
+       onOperationalStateCancellationOutcome === undefined)) {
+    throw new TypeError("onOperationalStateCancellationIntent and onOperationalStateCancellationOutcome are required when cancellation durability is enabled")
   }
   if (onOperationalStateStrategyMarketPaused !== undefined &&
       typeof onOperationalStateStrategyMarketPaused !== "function") {
@@ -129,6 +138,7 @@ export function validateConservativeTradingEngineOptions({
   requireOperationalStateSubmissionDurability,
   onOperationalStateCancellationIntent,
   onOperationalStateCancellationOutcome,
+  requireOperationalStateCancellationDurability,
   onOperationalStateStrategyMarketPaused,
   hasUnownedOpenOrdersForSymbol,
   evaluateLegacyPositionReducerTransition,
@@ -158,6 +168,7 @@ export function validateConservativeTradingEngineOptions({
     requireOperationalStateSubmissionDurability,
     onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome,
+    requireOperationalStateCancellationDurability,
     onOperationalStateStrategyMarketPaused,
     hasUnownedOpenOrdersForSymbol,
   })
