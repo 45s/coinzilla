@@ -102,7 +102,8 @@
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/synchronize-account-history/",
     "src/bootstrap/",
-    "src/infrastructure/http/trading-history-api-server.js"
+    "src/infrastructure/http/trading-history-api-server.js",
+    "src/shared/infrastructure/"
   ],
   "behaviors": [
     {
@@ -2298,7 +2299,8 @@
         "src/operational-state/infrastructure/helpers/validate-execution-facts.js",
         "src/operational-state/infrastructure/helpers/validate-lifecycle-facts.js",
         "src/operational-state/infrastructure/helpers/validate-order-facts.js",
-        "src/bootstrap/harvester-runtime-setup.js"
+        "src/bootstrap/harvester-runtime-setup.js",
+        "src/shared/infrastructure/durable-fact-hash.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -4075,7 +4077,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/project-journal-recovery-cycles.js",
         "src/strategies/coin-grabber/aggressive/use-cases/resolve-journal-strategy.js",
         "src/shared/domain/durable-fact-decimal-validation.js",
-        "src/shared/domain/durable-fact-schema.js"
+        "src/shared/domain/durable-fact-identity.js",
+        "src/shared/infrastructure/durable-fact-hash.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -13145,7 +13148,16 @@
       }
     },
     {
-      "path": "src/shared/domain/durable-fact-schema.js",
+      "path": "src/shared/infrastructure/durable-fact-hash.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/durable-fact-identity.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

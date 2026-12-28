@@ -5,8 +5,6 @@ import { handleOperatorControlRequest } from "./operator-control-api.js"
 import { handleExchangeAccountRequest } from "./exchange-account-api.js"
 import { handleTradingConsoleRequest } from "../../trading-console/infrastructure/trading-console-api.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
-import { handleYoutubeManagerApiRequest } from "../../youtube-manager/infrastructure/http/handle-youtube-manager-api-request.js"
-
 const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
 
 function handleOptionsRequest({ request,
@@ -181,18 +179,3 @@ export async function handleEarlyRequestRoutes({
   })
 }
 
-export async function handleOptionalYoutubeManagerRequest({
-  request,
-  response,
-  youtubeManagerRequestHandler,
-  youtubeManagerAvailability,
-  getServer,
-} = {}) {
-  return handleYoutubeManagerApiRequest({
-    request,
-    response,
-    requestHandler: youtubeManagerRequestHandler,
-    availability: youtubeManagerAvailability,
-    getServer,
-  })
-}
