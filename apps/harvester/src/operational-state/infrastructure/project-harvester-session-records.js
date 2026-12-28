@@ -1,7 +1,7 @@
 /**
  * Builds deterministic synthetic journal records from projected operational sessions.
  */
-import { EVENT, mapFact } from "./map-operational-state-fact.js"
+import { EVENT, mapFact } from "./map-fact.js"
 import { makeEventRecord } from "./project-harvester-facts.js"
 
 function sortSessionsByStartedSequence({ sessions }) {

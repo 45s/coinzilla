@@ -1,10 +1,10 @@
 import * as nodeFileSystem from "node:fs/promises"
 import path from "node:path"
-import { requireNonEmptyString } from "./operational-state-canonical.js"
+import { requireNonEmptyString } from "./canonical.js"
 import {
   DEFAULT_SCHEMA_VERSION,
   MAX_RUNTIME_SESSION_ID_LENGTH,
-} from "./helpers/operational-state-fact-schema.js"
+} from "./helpers/fact-schema.js"
 import {
   parseJsonLines,
   validateFactRecord,

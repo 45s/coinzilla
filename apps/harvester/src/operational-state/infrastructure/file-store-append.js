@@ -2,12 +2,12 @@ import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
   normalizeOperationalStateRecordedAt,
-} from "./operational-state-canonical.js"
+} from "./canonical.js"
 import { toResult } from "@coinzilla/utils"
 import {
   FORMAT_VERSION,
   MAX_RECORD_BYTES,
-} from "./helpers/operational-state-fact-schema.js"
+} from "./helpers/fact-schema.js"
 import {
   createManifestCheckpoint,
   validateFactInput,

@@ -2,7 +2,7 @@
  * Applies validated operational-state facts to the in-memory projection state.
  * This module owns fact semantics; synthetic journal formatting is separate.
  */
-import { createOperationalStateIntegrityError } from "./operational-state-integrity-error.js"
+import { createOperationalStateIntegrityError } from "./integrity-error.js"
 
 function requireRecord({ record,
   index }) {
