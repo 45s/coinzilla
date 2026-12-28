@@ -325,7 +325,8 @@ nodeTest("pauses the market when broker fill history cannot be reconciled", asyn
   })
 
   assert.equal(result.ok, false)
-  assert.equal(result.errors[0], error)
+  assert.equal(result.errors[0].cause, error)
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_BUY_FILL_HISTORY_RECONCILIATION_FAILED")
   assert.equal(harness.calls.pauses.length, 1)
   assert.equal(harness.calls.pauses[0].reason, "OPERATOR_BUY_PAUSE_BUY_FILL_RECONCILIATION_FAILED")
   assert.equal(harness.state.registry.getOrder({
