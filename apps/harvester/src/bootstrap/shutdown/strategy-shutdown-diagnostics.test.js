@@ -58,7 +58,7 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
   assert.equal(record.failureTimeoutMs, 600000)
   assert.equal(record.cause.code, "MARKET_STREAM_TIMEOUT")
   assert.equal(record.cause.reason, "NO_FRESH_EVENT")
-  assert.equal(record.cause.cause.cause.truncated, true)
+  assert.equal(record.cause.cause.cause.cause.truncated, true)
 })
 
 test("strategy shutdown diagnostic logging is best-effort and cannot interrupt shutdown", () => {
