@@ -242,6 +242,23 @@ function createHarnessAccountSnapshot({ quoteFreeBalance, baseFreeBalance }) {
   })
 }
 
+function createHarnessAccountingPorts({ accountedFillIds, accountedFills }) {
+  return {
+    updateTradingAccounting: async ({ fill }) => {
+      if (accountedFillIds.has(fill.id)) {
+        return { ok: true, data: { applied: false, duplicate: true } }
+      }
+      accountedFillIds.add(fill.id)
+      accountedFills.push(fill)
+      return { ok: true, data: { applied: true, duplicate: false } }
+    },
+    completeRecoveryCycle: async () => ({
+      ok: true,
+      data: { eligible: true, freeQuantity: "0.1", realizedNetProfit: "1" },
+    }),
+  }
+}
+
 function createHarnessEnginePorts({
   portfolio,
   recoveryLedgersByMarket,
@@ -254,14 +271,8 @@ function createHarnessEnginePorts({
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
-  onOperationalStateCancellationIntent = async () => ({
-    ok: true,
-    data: { durable: true },
-  }),
-  onOperationalStateCancellationOutcome = async () => ({
-    ok: true,
-    data: { durable: true },
-  }),
+  onOperationalStateCancellationIntent = async () => ({ ok: true, data: { durable: true } }),
+  onOperationalStateCancellationOutcome = async () => ({ ok: true, data: { durable: true } }),
 }) {
   return {
     getPortfolio: () => portfolio,
@@ -269,28 +280,8 @@ function createHarnessEnginePorts({
     getRecoveryLedger: ({ marketId }) =>
       recoveryLedgersByMarket.get(marketId) ?? RecoveryLedger.empty({ market: marketsById.get(marketId) }),
     getMarketMetadata: ({ symbol }) => metadataBySymbol.get(symbol),
-    getAccountSnapshot: createHarnessAccountSnapshot({
-      quoteFreeBalance,
-      baseFreeBalance,
-    }),
-    updateTradingAccounting: async ({ fill }) => {
-      if (accountedFillIds.has(fill.id)) {
-        return { ok: true,
-data: { applied: false,
-duplicate: true } }
-      }
-      accountedFillIds.add(fill.id)
-      accountedFills.push(fill)
-      return { ok: true,
-data: { applied: true,
-duplicate: false } }
-    },
-    completeRecoveryCycle: async () => ({
-      ok: true,
-      data: { eligible: true,
-freeQuantity: "0.1",
-realizedNetProfit: "1" },
-    }),
+    getAccountSnapshot: createHarnessAccountSnapshot({ quoteFreeBalance, baseFreeBalance }),
+    ...createHarnessAccountingPorts({ accountedFillIds, accountedFills }),
     canTrade: () => true,
     isMarketPriceFresh: () => true,
     isMarketBookFresh: () => true,
@@ -298,11 +289,9 @@ realizedNetProfit: "1" },
     onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome,
     isStopping: () => false,
-    onPause: async ({ symbol, reason }) => pauses.push({ symbol,
-reason }),
+    onPause: async ({ symbol, reason }) => pauses.push({ symbol, reason }),
     getVolatilityData: volatilityProtectionEnabled
-      ? () => ({ ok: false,
-error: new Error("test volatility snapshot unavailable") })
+      ? () => ({ ok: false, error: new Error("test volatility snapshot unavailable") })
       : undefined,
   }
 }
