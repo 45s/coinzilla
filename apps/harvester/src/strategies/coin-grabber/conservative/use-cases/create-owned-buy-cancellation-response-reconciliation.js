@@ -193,16 +193,24 @@ async function markOwnedBuyCancellationFailure({
 }
 
 function createUnconfirmedCancellationResponseError({
-                                                      order,
-                                                      reasonPrefix,
-                                                      result,
-                                                    } = {}) {
-  return result?.errors?.[0] ?? createOwnedBuyReconciliationError({
-    code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
+  order,
+  reasonPrefix,
+  result,
+} = {}) {
+  if (result?.errors?.[0]) {
+    return result.errors[0]
+  }
+  const notSent = isNotSentCancellationResult(result)
+  return createOwnedBuyReconciliationError({
+    code: notSent
+      ? CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_NOT_SENT
+      : CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_OUTCOME_UNCONFIRMED,
     operation: "validate-broker-cancellation-response",
     order,
-    reasonCode: `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`,
-    explanation: `REASON: Broker did not confirm a canonical BUY cancellation during ${reasonPrefix}; the exchange outcome must be reconciled before shutdown can proceed.`,
+    reasonCode: `${reasonPrefix}_BUY_CANCELLATION_${notSent ? "NOT_SENT" : "UNCONFIRMED"}`,
+    explanation: notSent
+      ? `REASON: The broker confirmed that BUY cancellation for ${order.market.symbol} was not sent; the owned order remains active and requires a safe retry after the blocking condition is resolved.`
+      : `REASON: Broker did not confirm a canonical BUY cancellation during ${reasonPrefix}; the exchange outcome must be reconciled before shutdown can proceed.`,
   })
 }
 
