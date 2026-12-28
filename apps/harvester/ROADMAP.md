@@ -1,5 +1,9 @@
 # Harvester roadmap
 
+## Issue #2290 — per-market broker selection
+
+**Status: IMPLEMENTED — exact-head CI verification in [PR #2291](https://github.com/45s/coinzilla/pull/2291).** All operator-maintained Conservative and LPR strategy pair entries now explicitly declare `broker: BROKER_IDS.BINANCE` as the default; the execution resolver assigns each enabled `(strategyId, symbol)` to exactly one configured provider account in the market's trading environment. Missing and ambiguous matches fail closed through owner-specific `ExecutionRoutingError` codes and safe context; explicit execution routes must agree with the market selector, and existing single-provider Binance configuration remains compatible. Market-data routing is independent. Bitunix Spot/Futures selectors remain rejected until the broker-owned production-readiness gates tracked by #1185, #1339 and the Brokers roadmap are complete. See [issue #2290](https://github.com/45s/coinzilla/issues/2290).
+
 ## Issue #2287 — automatic startup market specification synchronization
 
 **Status: IN PROGRESS — implementation and exact-head CI verification.** Harvester now has a single startup synchronization path: missing markets are discovered from configured strategy pairs, fetched through configured broker adapters, validated against canonical market identity and supported price/quantity increments, and added to the shared token registry before strict application-config validation. Existing registry entries are preserved. The old `config:symbol` command and its implementation/tests are being removed; there must be no second metadata-generation path. The synchronization performs read-only broker calls only and fails closed on missing, malformed, unsupported or conflicting broker metadata. Focused regression tests cover startup ordering, additions, preservation and broker failure. See [issue #2287](https://github.com/45s/coinzilla/issues/2287).

@@ -300,16 +300,21 @@ function createMainMultiProviderAppConfig(providerInstances) {
 }
 
 function assignSecondaryExecutionRoute({ config, secondaryProvider }) {
-  const secondaryRoute = Object.entries(config.strategies.CG_coinGrabber.pairs).find(
-    ([, pair]) => pair.tradingEnvironment === secondaryProvider.environment ||
-      pair.tradingEnvironment === "both"
+  const secondarySymbols = new Set(
+    Object.entries(config.strategies.CG_coinGrabber.pairs)
+      .filter(([, pair]) => pair.tradingEnvironment === secondaryProvider.environment)
+      .map(([symbol]) => symbol),
   )
-  if (!secondaryRoute) {
+  if (secondarySymbols.size === 0) {
     return
   }
-  const [secondarySymbol] = secondaryRoute
+  // This fixture exercises explicit routes to a synthetic provider type;
+  // omit Binance selectors for every market assigned to that provider.
+  for (const symbol of secondarySymbols) {
+    delete config.strategies.CG_coinGrabber.pairs[symbol].broker
+  }
   config.executionRouting.routes = config.executionRouting.routes.map((route) =>
-    route.symbol === secondarySymbol
+    secondarySymbols.has(route.symbol)
       ? {
         ...route,
         providerInstanceId: secondaryProvider.providerInstanceId,

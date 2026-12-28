@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { validateLegacyPositionReducerConfiguration } from "./validate-config.js"
 
 function createPair(overrides = {}) {
@@ -155,4 +156,16 @@ test("rejects invalid pair precision", () => {
       })),
     )
   }
+})
+
+test("accepts known broker selectors and rejects unknown selectors on LPR markets", () => {
+  const config = createConfig()
+  const pair = config.strategies["legacy-position-reducer"].pairs.BTCUSDT
+  pair.broker = BROKER_IDS.BINANCE
+  assert.doesNotThrow(() => validateLegacyPositionReducerConfiguration(config))
+  pair.broker = "bitunix"
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(config),
+    /\.broker.*binance/i,
+  )
 })

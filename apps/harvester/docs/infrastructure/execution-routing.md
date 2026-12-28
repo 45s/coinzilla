@@ -1,6 +1,6 @@
 # Harvester multi-provider execution routing
 
-**Status:** Complete and merged in [PR #1455](https://github.com/45s/coinzilla/pull/1455), merge commit `fdc951468648efa1fa17c93dd8c3f6ea78a23d84`. The exact feature head `11d084dfafeefaad880a54f1ae9bd7de6ff43df8` passed required workspace tests and coverage, Harvester targeted tests, full/strict ESLint, syntax, actionlint, repository policy, maintained Markdown/anchor, dependency audit, Utils tests and External Documentation Links. Execution routes are explicit per `(strategyId, symbol)` and independent from market-data source routes; orders remain pinned to their originating provider/account. The production adapter-factory map still registers Binance only, so this completed routing foundation does not enable Bitunix or another exchange. No live or TESTNET exchange operations were performed.
+**Status:** Multi-provider execution routing was introduced in [PR #1455](https://github.com/45s/coinzilla/pull/1455). This document also describes the per-market `broker` selector added in [issue #2290](https://github.com/45s/coinzilla/issues/2290): when explicit execution routes are absent, each enabled market can select one configured provider type directly in its strategy pair definition. Market-data routing remains separate. The production adapter-factory map still registers Binance only; this routing change does not itself register Bitunix or clear its provider capability/readiness restrictions. No live or TESTNET exchange operations were performed.
 
 ## Ownership model
 
@@ -33,6 +33,33 @@ The example deliberately routes BTC execution to the secondary account while sou
 A single execution account may own multiple symbols whose market-data sources differ. The per-symbol `marketDataProviderIdentities` map is authoritative; the legacy singular `marketDataProviderInstanceId` is populated only when all assigned symbols share one source and is `null` for mixed-source accounts. A `null` singular value is not permission to fall back to the execution provider.
 
 Every enabled executable strategy/market must have one execution route and one market-data route. Every configured provider instance must own at least one execution route; data-only provider instances are explicitly unsupported in this runtime. Duplicate, missing, disabled-market, unsupported-strategy, unknown-provider, and environment-incompatible routes fail closed. A strategy/market cannot be routed to multiple accounts. Market-data and execution routing are not interchangeable.
+
+## Per-market broker selection
+
+Every operator-maintained strategy pair declares its execution provider with `broker`; the current pair configuration explicitly defaults this field to `BROKER_IDS.BINANCE`. The value selects one configured `brokers.instances[].providerType` and the market's configured `tradingEnvironment`. Runtime comparisons use the canonical `BROKER_IDS`, `PROVIDER_TYPES`, and `TRADING_ENVIRONMENTS` exports; the string values below are configuration serialization values, not duplicated source constants. Provider environment validation and eligibility both use the shared `TRADING_ENVIRONMENTS` definition. Only `BROKER_IDS.BINANCE` is currently admitted. Bitunix Spot remains excluded under #1185; Bitunix Futures remains excluded by the Brokers production-readiness policy and #1339 until authoritative recovery, private-channel acceptance, complete account-wide fill/fee semantics, and deployment-provided distributed pacing are verified. A Bitunix selector is rejected; a configured provider implementation or method surface alone is not production admission. When multiple accounts of the same provider type/environment exist, the selector is ambiguous and startup requires an explicit `executionRouting.routes` entry instead. A selector never falls back to another broker.
+
+Example in a strategy's pair map:
+
+```js
+LINKUSDT: {
+  enabled: true,
+  broker: BROKER_IDS.BINANCE,
+  tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+},
+ETHUSDT: {
+  enabled: true,
+  broker: BROKER_IDS.BINANCE,
+  tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+},
+```
+
+For multi-provider configurations without an explicit execution route table, every enabled strategy-market must have a broker selector. Current operator-maintained pair maps already declare `BROKER_IDS.BINANCE` by default. Explicit route tables remain supported, but each route must agree with the market's `broker` selector. The operator-maintained Conservative and LPR pair maps explicitly set `broker: BROKER_IDS.BINANCE`; this makes the intended provider visible in configuration and ensures provider matching is enforced in both single- and multi-provider routing. Compatibility callers constructing older in-memory pair maps without `broker` retain legacy single-provider inference. Market-data sources are still selected only by `marketDataRouting.routes`; `broker` does not alter data-source routing.
+
+The selector is routing metadata, not provider readiness evidence. A provider must still be registered by the production adapter factory and pass its declared required capabilities before account startup. In particular, this change does not bypass Bitunix Spot/Futures production exclusions or authorize LIVE mutations.
+
+## Routing failure contract
+
+Execution-routing configuration and resolution failures are reported as the Harvester-owned `ExecutionRoutingError`. Each failure has a stable `HARVESTER_EXECUTION_ROUTING_*` code and immutable, safe scalar context identifying the affected strategy, market, provider instance, broker selector, environment or route index where applicable. Callers should branch on the error class/code rather than parse the message or rely on native `TypeError`. Missing, ambiguous, conflicting or environment-incompatible selections fail closed; the resolver never falls back to the only available provider when a market explicitly selected another broker.
 
 ## Strategy route identity at the runtime boundary
 
