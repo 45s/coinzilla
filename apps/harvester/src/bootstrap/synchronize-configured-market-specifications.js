@@ -280,6 +280,9 @@ export async function synchronizeConfiguredMarketSpecifications({
   if (!Array.isArray(missingSymbols) || missingSymbols.length === 0) {
     return
   }
+  if (!Array.isArray(appConfig?.brokers?.instances) || appConfig.brokers.instances.length === 0) {
+    throw new Error("Market metadata synchronization requires a configured broker")
+  }
   const providers = resolveProviderInstances({
     appConfig,
     env,
