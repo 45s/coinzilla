@@ -29,37 +29,76 @@ function ensureLprReasonPrefix(reason) {
   return reason.startsWith("REASON: ") ? reason : `REASON: ${reason}`
 }
 
-function createFinalSubmissionDiagnostic({ record } = {}) {
-  const result = record?.result
-  const data = result?.data ?? {}
-  const isFinalSubmissionOutcome = data.submitted === true ||
+function hasFinalSubmissionOutcome(data = {}) {
+  return data.submitted === true ||
     data.deferred === true ||
     data.rejected === true ||
     data.allowed === false
-  if (!isFinalSubmissionOutcome) {
+}
+
+function getFinalSubmissionReasonCode(data = {}) {
+  if (data.reasonCode) {
+    return data.reasonCode
+  }
+  return isReasonCode(data.reason) ? data.reason : null
+}
+
+function resolveFinalSubmissionReasonFromData({ data, reasonCode } = {}) {
+  if (data.explanation) {
+    return data.explanation
+  }
+  if (data.reasonText) {
+    return data.reasonText
+  }
+  if (!data.reason) {
+    return null
+  }
+  if (!isReasonCode(data.reason)) {
+    return data.reason
+  }
+  return FINAL_SUBMISSION_REASON_DESCRIPTIONS[data.reason] ??
+    `Order submission was deferred because final execution gate ${reasonCode ?? data.reason} rejected the action.`
+}
+
+function resolveFinalSubmissionReasonFallback({ data, result, reasonCode } = {}) {
+  const errorMessage = result?.errors?.[0]?.message
+  if (errorMessage) {
+    return errorMessage
+  }
+  if (data.submitted === true) {
+    return "The broker acknowledged the order submission."
+  }
+  if (data.rejected === true) {
+    return "The broker rejected the order submission."
+  }
+  if (data.allowed === false) {
+    return "The final submission authorization gate denied the action."
+  }
+  if (reasonCode) {
+    return `Order submission was deferred because final execution gate ${reasonCode} rejected the action.`
+  }
+  return "Order submission was deferred by a final execution gate."
+}
+
+function resolveFinalSubmissionReason({ data, result, reasonCode } = {}) {
+  return resolveFinalSubmissionReasonFromData({ data, reasonCode }) ??
+    resolveFinalSubmissionReasonFallback({ data, result, reasonCode })
+}
+
+function createFinalSubmissionDiagnostic({ record } = {}) {
+  const result = record?.result
+  const data = result?.data ?? {}
+  if (!hasFinalSubmissionOutcome(data)) {
     return null
   }
 
   const decision = data.decision ?? {}
-  const reasonCode = data.reasonCode ??
-    (isReasonCode(data.reason) ? data.reason : null)
-  const reason = data.explanation ??
-    data.reasonText ??
-    (data.reason
-      ? isReasonCode(data.reason)
-        ? FINAL_SUBMISSION_REASON_DESCRIPTIONS[data.reason] ??
-          `Order submission was deferred because final execution gate ${data.reason} rejected the action.`
-        : data.reason
-      : null) ??
-    result?.errors?.[0]?.message ??
-    (data.submitted
-      ? "The broker acknowledged the order submission."
-      : data.rejected
-        ? "The broker rejected the order submission."
-        : data.allowed === false
-          ? "The final submission authorization gate denied the action."
-          : "Order submission was deferred by a final execution gate.")
-
+  const reasonCode = getFinalSubmissionReasonCode(data)
+  const reason = resolveFinalSubmissionReason({
+    data,
+    result,
+    reasonCode,
+  })
   const policyReason = decision.explanation ?? decision.reason ?? record.reason
   return {
     reasonCode,
