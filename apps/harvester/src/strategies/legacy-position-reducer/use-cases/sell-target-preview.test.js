@@ -2,12 +2,18 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { getLegacyPositionReducerSellTargetPreview } from "./sell-target-preview.js"
 
-function createFixture({
-  refreshResult = {
-    ok: true,
-    data: {},
-  },
-  planResult = {
+function createActiveSell() {
+  return {
+    status: "OPEN",
+    type: "LIMIT",
+    originalQuantity: { amount: "60" },
+    executedQuantity: { amount: "5" },
+    limitPrice: { amount: "12.3" },
+  }
+}
+
+function createDefaultPlanResult() {
+  return {
     ok: true,
     data: {
       sellDecision: {
@@ -19,28 +25,11 @@ function createFixture({
         },
       },
     },
-  },
-  stopResult = {
-    ok: true,
-    data: { durable: true },
-  },
-} = {}) {
-  const calls = []
-  const activeSell = {
-    status: "OPEN",
-    type: "LIMIT",
-    originalQuantity: { amount: "60" },
-    executedQuantity: { amount: "5" },
-    limitPrice: { amount: "12.3" },
   }
-  const order = {
-    status: "PARTIALLY_FILLED",
-    market: { symbol: "ADAUSDT" },
-  }
-  const state = {
-    cycle: "current-runtime-state",
-  }
-  const dependencies = {
+}
+
+function createDependencies({ calls, refreshResult, planResult, stopResult }) {
+  return {
     refreshAccountSnapshot: async (input) => {
       calls.push({
         stage: "refresh",
@@ -63,12 +52,37 @@ function createFixture({
       return stopResult
     },
   }
+}
+
+function createFixture({
+  refreshResult = {
+    ok: true,
+    data: {},
+  },
+  planResult = createDefaultPlanResult(),
+  stopResult = {
+    ok: true,
+    data: { durable: true },
+  },
+} = {}) {
+  const calls = []
+  const state = {
+    cycle: "current-runtime-state",
+  }
   return {
     calls,
-    activeSell,
-    order,
+    activeSell: createActiveSell(),
+    order: {
+      status: "PARTIALLY_FILLED",
+      market: { symbol: "ADAUSDT" },
+    },
     state,
-    dependencies,
+    dependencies: createDependencies({
+      calls,
+      refreshResult,
+      planResult,
+      stopResult,
+    }),
   }
 }
 

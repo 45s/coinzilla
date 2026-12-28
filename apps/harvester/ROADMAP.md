@@ -871,3 +871,6 @@ The first exact-head strict ESLint run identified object-property layout violati
 
 
 The next strict changed-file ESLint pass found one test-fixture function-length violation in the cancellation regression suite. The fixture is decomposed into small order/state factories; this remains test-only cleanup with no runtime behavior change.
+
+
+A follow-up strict ESLint pass identified the SELL target preview test fixture as exceeding the per-function line limit. Default target data, active SELL construction, and dependency ports are now factored into small test-only factories. No production behavior changes.
