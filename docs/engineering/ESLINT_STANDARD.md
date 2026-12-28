@@ -248,7 +248,7 @@ Representative findings from the audit:
 - Complexity: `apps/harvester/scripts/audit-testnet-account.js:138`, `apps/harvester/scripts/calibrate-volatility-thresholds.js:124`, and `apps/harvester/src/bootstrap/shutdown/create-shutdown-handler.js:17` (complexity 20).
 - Function length: `apps/harvester/src/domain/portfolio/portfolio.js:202`, `apps/harvester/src/infrastructure/brokers/bitunix-market-metadata.js:98`, and `apps/harvester/src/infrastructure/telegram/operator/handlers.js:8` (80 counted lines).
 - Statements: `apps/harvester/src/bootstrap/shutdown/create-shutdown-handler.js:584` (43), `packages/utils/src/format-log-content.js:47` (42), and `packages/brokers/src/infrastructure/binance/broker-websocket/tests/user-data-session.recovery.test.js:101` (40).
-- Depth: `apps/harvester/scripts/config-symbol/write-token-specification.js:108`, `apps/harvester/src/application/events/publish-lifecycle-event.js:19`, and `apps/harvester/src/infrastructure/process-lock/acquire-harvester-process-lock.js:119` (depth 4).
+- Depth: `apps/harvester/src/application/events/publish-lifecycle-event.js:19` and `apps/harvester/src/infrastructure/process-lock/acquire-harvester-process-lock.js:119` (depth 4).
 - Nested callbacks: `apps/harvester/scripts/eslint.test.js:53`, `packages/brokers/src/application/user-data-session.test.js:106`, and `packages/entities` tests are representative of the three-level callback pattern.
 
 This is a significant migration burden, particularly for `max-nested-callbacks: 2` and `max-lines-per-function: 60`. It validates the approved progressive strategy: do not refactor hundreds of legacy functions in one campaign. Each file must meet all strict thresholds when it is next modified.
