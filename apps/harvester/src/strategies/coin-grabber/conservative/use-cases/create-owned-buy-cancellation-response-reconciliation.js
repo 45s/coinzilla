@@ -418,7 +418,7 @@ function createUnconfirmedTerminalRegistryFailure({ context, order, reasonPrefix
     reasonPrefix,
     operation: "verify-cancellation-registry-terminal-order",
     reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
-    explanation: "REASON: The final order registry read did not confirm the exact owned terminal BUY order after cancellation; shutdown must keep the order unresolved.",
+    explanation: "REASON: The final order registry did not confirm the exact owned terminal BUY order after cancellation; shutdown must keep the order unresolved.",
   })
 }
 
