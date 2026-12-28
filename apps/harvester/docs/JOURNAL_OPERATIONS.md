@@ -308,7 +308,12 @@ market price, source timestamp and accepted event ID, in each market safety
 marker. The participant exposes the same per-market evidence in its final
 safety snapshot. Every unsafe market emits the correlated DEBUG event
 `CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN` with its exact blocker codes and
-bounded evidence snapshot. The participant-level `PARTICIPANT_WAIT_FAILED`,
+bounded evidence snapshot. The owning market boundary also emits this event
+identity at ERROR with the exact blockers, safety revision and bounded
+`marketSafetyDiagnostics`; operators do not need DEBUG enabled to see why a
+market remains unsafe. Safety-auditor failures likewise include stable failure
+code, reason, retryability, timeout and cause identity in the ERROR record.
+The participant-level `PARTICIPANT_WAIT_FAILED`,
 `PARTICIPANT_WAIT_TIMED_OUT` and equivalent terminal failure diagnostics also
 emit at WARN (falling back to ERROR when WARN is unavailable), not only DEBUG.
 That operator-visible record preserves `marketSafetyDiagnostics` through the
