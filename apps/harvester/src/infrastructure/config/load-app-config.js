@@ -37,6 +37,7 @@ function resolveLoadOptions(sourceOrOptions) {
     source: options.source ?? DEFAULT_CONFIG_URL,
     tokenSpecificationsPath,
     strategyConfigValidators: options.strategyConfigValidators,
+    synchronizeMarketSpecifications: options.synchronizeMarketSpecifications,
   }
 }
 
@@ -116,13 +117,39 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
  * @returns {Promise<object>} Validated effective application configuration.
  * @throws {TypeError|SyntaxError|Error} If either source is missing, malformed, or inconsistent.
  */
+function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
+  const knownSymbols = new Set()
+  for (const token of Object.values(tokenSpecifications)) {
+    for (const symbol of Object.keys(token.markets)) knownSymbols.add(symbol)
+  }
+  const missingSymbols = new Set()
+  for (const strategy of Object.values(strategies ?? {})) {
+    for (const symbol of Object.keys(strategy?.pairs ?? {})) {
+      if (!knownSymbols.has(symbol)) missingSymbols.add(symbol)
+    }
+  }
+  return [...missingSymbols].sort()
+}
+
 export async function loadAppConfig(sourceOrOptions = {}) {
   const options = resolveLoadOptions(sourceOrOptions)
   const sourceUrl = resolveConfigUrl(options.source)
   const rawConfig = await importAppConfig({
     sourceUrl,
   })
-  const tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  let tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  const missingSymbols = findMissingConfiguredMarkets({ strategies: rawConfig?.strategies, tokenSpecifications })
+  if (missingSymbols.length > 0) {
+    if (typeof options.synchronizeMarketSpecifications !== "function") {
+      throw new Error("Missing token specification metadata for configured markets: " + missingSymbols.join(", "))
+    }
+    await options.synchronizeMarketSpecifications({
+      appConfig: rawConfig,
+      missingSymbols,
+      specificationPath: resolve(options.tokenSpecificationsPath),
+    })
+    tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  }
   const effectiveConfig = {
     ...rawConfig,
     strategies: resolveConfiguredStrategies({
