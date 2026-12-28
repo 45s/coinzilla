@@ -150,7 +150,7 @@ function assertAdapterContracts(options) {
         `Configured broker ${providers[index].providerInstanceId} does not support read-only market metadata synchronization`,
       )
     }
-  })
+  }
 }
 
 async function connectAdapters(options) {
