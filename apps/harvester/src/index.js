@@ -208,8 +208,6 @@ function createMainDependencies({ options }) {
   const {
     logger = defaultLogger,
     env = process.env,
-  } = options
-  const {
     start = startHarvester,
     createEventBus = ({ logger: eventBusLogger } = {}) => new EventBus({ logger: eventBusLogger }),
     createJournalService = createDefaultJournalService,
