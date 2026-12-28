@@ -311,8 +311,8 @@ function createFinalOwnedOrderSweepError({
     message: error?.message ?? String(error),
   }))
   const message = unresolvedOrders.length > 0
-    ? `The final owned-order shutdown sweep could not prove terminality for ${unresolvedOrders.length} order(s): ${JSON.stringify(unresolvedOrders)}. Operation failures: ${JSON.stringify(report)}`
-    : `The final owned-order shutdown sweep failed in ${failures.length} operation(s): ${JSON.stringify(report)}`
+    ? `Shutdown safety could not be proven: the final owned-order sweep could not prove terminality for ${unresolvedOrders.length} order(s): ${JSON.stringify(unresolvedOrders)}. Operation failures: ${JSON.stringify(report)}`
+    : `Shutdown safety could not be proven: the final owned-order sweep failed in ${failures.length} operation(s): ${JSON.stringify(report)}`
   const error = new ShutdownSafetyProofError({
     code: unresolvedOrders.length > 0
       ? "UNRESOLVED_OWNED_ORDERS_REMAIN"
