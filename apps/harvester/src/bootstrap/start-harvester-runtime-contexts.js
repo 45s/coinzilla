@@ -215,6 +215,18 @@ function createLegacyPositionReducerRuntimeOptions({ startup } = {}) {
   }
 }
 
+function createOperationalStateRuntimeOptions({ startup } = {}) {
+  return {
+    onOperationalStateSubmissionIntent: startup.onOperationalStateSubmissionIntent,
+    onOperationalStateSubmissionOutcome: startup.onOperationalStateSubmissionOutcome,
+    requireOperationalStateSubmissionDurability: Boolean(startup.operationalStateStore),
+    requireOperationalStateCancellationDurability: Boolean(startup.operationalStateStore),
+    onOperationalStateCancellationIntent: startup.onOperationalStateCancellationIntent,
+    onOperationalStateCancellationOutcome: startup.onOperationalStateCancellationOutcome,
+    onOperationalStateStrategyMarketPaused: startup.onOperationalStateStrategyMarketPaused,
+  }
+}
+
 function createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness } = {}) {
   return {
       createHarvesterTradingEngine: createHarvesterTradingEngineFactory,
@@ -261,13 +273,7 @@ function createHarvesterTradingEngineOptions({ startup, portfolio, resources, fr
       userDataState: resources.userDataState,
       accountSnapshotManagerRef: startup.accountSnapshotManagerRef,
       candleHistoryService: resources.candleHistoryService,
-      onOperationalStateSubmissionIntent: startup.onOperationalStateSubmissionIntent,
-      onOperationalStateSubmissionOutcome: startup.onOperationalStateSubmissionOutcome,
-      requireOperationalStateSubmissionDurability: Boolean(startup.operationalStateStore),
-      requireOperationalStateCancellationDurability: Boolean(startup.operationalStateStore),
-      onOperationalStateCancellationIntent: startup.onOperationalStateCancellationIntent,
-      onOperationalStateCancellationOutcome: startup.onOperationalStateCancellationOutcome,
-      onOperationalStateStrategyMarketPaused: startup.onOperationalStateStrategyMarketPaused,
+      ...createOperationalStateRuntimeOptions({ startup }),
       onSafetyBlockerRaised: startup.onSafetyBlockerRaised,
       logger: startup.logger,
       recoveredState: portfolio.recoveredState,
