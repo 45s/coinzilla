@@ -4,6 +4,48 @@ const isRecord = (value) => value !== null && typeof value === "object" && !Arra
 const isAssetCode = (value) => typeof value === "string" && /^[A-Z0-9]{1,20}$/.test(value)
 const isMarketSymbol = (value) => typeof value === "string" && /^[A-Z0-9]{5,20}$/.test(value)
 
+const tradingRuleTypes = new Set(["PRICE_INCREMENT", "MIN_PRICE", "MAX_PRICE", "QUANTITY_INCREMENT", "MIN_QUANTITY", "MAX_QUANTITY", "MIN_NOTIONAL", "MAX_NOTIONAL"])
+const tradingRuleStatuses = new Set(["SUPPORTED", "UNSUPPORTED", "DYNAMIC", "UNKNOWN"])
+
+function validateExtendedMarketMetadata({ market, baseAsset, symbol }) {
+  const fields = ["tradingRules", "supportedOrderTypes", "unvalidatedConstraints"]
+  if (!fields.some((field) => Object.hasOwn(market, field))) return
+  if (!fields.every((field) => Object.hasOwn(market, field)) || !Array.isArray(market.tradingRules) || market.tradingRules.length !== 8) {
+    throw new TypeError("Token specification " + baseAsset + "." + symbol + " contains incomplete canonical market metadata")
+  }
+  const rules = new Map()
+  for (const rule of market.tradingRules) {
+    if (!isRecord(rule) || !tradingRuleTypes.has(rule.type) || rules.has(rule.type) || !tradingRuleStatuses.has(rule.status)) {
+      throw new TypeError("Token specification " + baseAsset + "." + symbol + " contains an invalid or duplicate trading rule")
+    }
+    if (rule.status === "SUPPORTED") {
+      if (typeof rule.value !== "string") throw new TypeError("Supported " + rule.type + " for " + symbol + " must contain a decimal value")
+      normalizeDecimalString({ value: rule.value, allowNegative: false, field: symbol + "." + rule.type })
+    } else if (Object.hasOwn(rule, "value")) {
+      throw new TypeError("Unsupported " + rule.type + " for " + symbol + " must not contain a value")
+    }
+    rules.set(rule.type, rule)
+  }
+  if (rules.size !== 8) throw new TypeError("Token specification " + baseAsset + "." + symbol + " is missing a canonical trading rule")
+  const priceIncrement = rules.get("PRICE_INCREMENT")
+  const quantityIncrement = rules.get("QUANTITY_INCREMENT")
+  if (priceIncrement.status !== "SUPPORTED" || quantityIncrement.status !== "SUPPORTED" ||
+      decimalPlaces(priceIncrement.value) !== market.pricePrecision ||
+      decimalPlaces(quantityIncrement.value) !== market.quantityPrecision) {
+    throw new Error("Token specification " + baseAsset + "." + symbol + " precision does not match its canonical increments")
+  }
+  if (!Array.isArray(market.supportedOrderTypes) || market.supportedOrderTypes.length === 0 ||
+      market.supportedOrderTypes.some((type) => typeof type !== "string" || !type.trim()) ||
+      new Set(market.supportedOrderTypes).size !== market.supportedOrderTypes.length) {
+    throw new TypeError("Token specification " + baseAsset + "." + symbol + " contains invalid supported order types")
+  }
+  if (!Array.isArray(market.unvalidatedConstraints) || market.unvalidatedConstraints.some((constraint) =>
+    !isRecord(constraint) || typeof constraint.type !== "string" || !constraint.type.trim() ||
+    typeof constraint.scope !== "string" || !constraint.scope.trim() ||
+    typeof constraint.sourceFilterType !== "string" || !constraint.sourceFilterType.trim())) {
+    throw new TypeError("Token specification " + baseAsset + "." + symbol + " contains invalid unvalidated constraint diagnostics")
+  }
+}
 function requirePrecision({ value, field }) {
   if (!Number.isInteger(value) || value < 0) {
     throw new TypeError(`${field} must be a non-negative integer`)
@@ -97,20 +139,7 @@ export function validateTokenSpecifications(tokenSpecifications) {
 field: `${baseAsset}.${symbol}.pricePrecision` })
       requirePrecision({ value: market.quantityPrecision,
 field: `${baseAsset}.${symbol}.quantityPrecision` })
-      if (market.tradingRules !== undefined || market.supportedOrderTypes !== undefined || market.unvalidatedConstraints !== undefined) {
-        if (!Array.isArray(market.tradingRules) || market.tradingRules.length !== 8 ||
-            !Array.isArray(market.supportedOrderTypes) || market.supportedOrderTypes.length === 0 ||
-            !Array.isArray(market.unvalidatedConstraints)) {
-          throw new TypeError("Token specification " + baseAsset + "." + symbol + " contains incomplete canonical market metadata")
-        }
-        const priceIncrement = market.tradingRules.find((rule) => rule.type === "PRICE_INCREMENT")
-        const quantityIncrement = market.tradingRules.find((rule) => rule.type === "QUANTITY_INCREMENT")
-        if (priceIncrement?.status !== "SUPPORTED" || quantityIncrement?.status !== "SUPPORTED" ||
-            decimalPlaces(priceIncrement.value) !== market.pricePrecision ||
-            decimalPlaces(quantityIncrement.value) !== market.quantityPrecision) {
-          throw new Error("Token specification " + baseAsset + "." + symbol + " precision does not match its canonical increments")
-        }
-      }
+      validateExtendedMarketMetadata({ market, baseAsset, symbol })
       if (marketOwners.has(symbol)) {
         throw new Error(`Market ${symbol} is assigned to multiple token entries`)
       }
