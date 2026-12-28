@@ -2204,6 +2204,31 @@
           "path": "src/bootstrap/providers/provider-account-routing.test.js",
           "name": "market-data broker resolver fails closed when a configured provider is unavailable",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "rejects a symbol assigned to multiple market-data providers",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "rejects an execution route without a configured market-data provider",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "rejects execution and market-data providers from different environments",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "rejects execution metadata when its market-data source is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-account-routing.test.js",
+          "name": "returns no execution routes for a provider without configured route ownership",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
