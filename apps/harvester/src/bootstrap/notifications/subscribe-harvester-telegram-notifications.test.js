@@ -224,3 +224,31 @@ data: {} }),
   )
   await bridge.close()
 })
+
+
+test("delivers BOT STARTED before order-submitted notifications emitted during provider startup", async () => {
+  const eventBus = createEventBus()
+  const delivered = []
+  const bridge = await subscribeHarvesterTelegramNotifications({
+    eventBus,
+    notifier: {
+      sendMessage: async (message) => delivered.push(message),
+    },
+    telegramConfig: { profile: "trader" },
+  })
+
+  const orderHandler = eventBus.handlers.get("order.submitted").at(-1)
+  const startedHandler = eventBus.handlers.get("bot.started").at(-1)
+  await orderHandler({
+    name: "order.submitted",
+    data: { symbol: "DOGEUSDT", side: "BUY", price: "0.04799", quantity: "400" },
+  })
+
+  assert.deepEqual(delivered, [], "Order notifications must wait until startup has been announced")
+  await startedHandler({ name: "bot.started", data: {} })
+
+  assert.equal(delivered[0], "🚀 BOT STARTED", "BOT STARTED must be delivered before startup-time order submissions")
+  assert.equal(delivered.length, 2, "The deferred order notification must be delivered exactly once")
+  assert.match(delivered[1], /BUY DOGE\/USDT ORDER SUBMITTED/)
+  await bridge.close()
+})
