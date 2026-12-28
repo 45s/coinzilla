@@ -136,8 +136,20 @@ async function cleanupWriteArtifacts({ temporaryPath, temporaryCreated, lockHand
   }
 }
 
-function throwWriteErrors({ operationError, cleanupError }) {
-  throwWriteErrors({ operationError, cleanupError })
+function throwWriteErrors(options) {
+  const { operationError, cleanupError } = options
+  if (operationError && cleanupError) {
+    throw new AggregateError(
+      [operationError, cleanupError],
+      "Market specification write failed and cleanup was incomplete",
+    )
+  }
+  if (operationError) {
+    throw operationError
+  }
+  if (cleanupError) {
+    throw cleanupError
+  }
 }
 async function replaceRegistryAtomically(options) {
   const {
@@ -189,18 +201,10 @@ async function replaceRegistryAtomically(options) {
     cleanupError = error
   }
 
-  if (operationError && cleanupError) {
-    throw new AggregateError(
-      [operationError, cleanupError],
-      "Market specification write failed and cleanup was incomplete",
-    )
-  }
-  if (operationError) {
-    throw operationError
-  }
-  if (cleanupError) {
-    throw cleanupError
-  }
+  throwWriteErrors({
+    operationError,
+    cleanupError,
+  })
 }
 
 /**
