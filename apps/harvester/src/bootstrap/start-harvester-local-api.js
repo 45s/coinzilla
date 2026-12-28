@@ -47,10 +47,17 @@ export async function startHarvesterLocalApi({
     try {
       await closeFeatureResources({ feature: youtubeManager.feature })
     } catch (cleanupError) {
+      const cleanupErrors = cleanupError instanceof AggregateError
+        ? cleanupError.errors
+        : [cleanupError]
       throw new AggregateError(
-        [startupError, cleanupError],
+        [startupError, ...cleanupErrors],
         "Harvester local API startup and optional feature cleanup both failed",
-        { cause: cleanupError },
+        {
+          cause: cleanupErrors.length === 1
+            ? cleanupErrors[0]
+            : cleanupError,
+        },
       )
     }
     throw startupError
