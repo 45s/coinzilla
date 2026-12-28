@@ -313,12 +313,15 @@ identity at ERROR with the exact blockers, safety revision and bounded
 `marketSafetyDiagnostics`; operators do not need DEBUG enabled to see why a
 market remains unsafe. Safety-auditor failures likewise include stable failure
 code, reason, retryability, timeout and cause identity in the ERROR record.
-The participant-level `PARTICIPANT_WAIT_FAILED`,
-`PARTICIPANT_WAIT_TIMED_OUT` and equivalent terminal failure diagnostics also
-emit at WARN (falling back to ERROR when WARN is unavailable), not only DEBUG.
-That operator-visible record preserves `marketSafetyDiagnostics` through the
-aggregate strategy/process failure projection; successful/start diagnostics
-remain DEBUG-only.
+Conservative shutdown stage transitions emit correlated INFO records
+when a stage starts and completes (including elapsed duration on completion),
+while retaining the full DEBUG trace. Failed, blocked, aborted and timed-out
+stages emit WARN (falling back to ERROR when WARN is unavailable). The
+participant-level `PARTICIPANT_WAIT_FAILED`, `PARTICIPANT_WAIT_TIMED_OUT` and
+equivalent terminal failure diagnostics also emit at WARN. Those
+operator-visible records preserve `marketSafetyDiagnostics` through the
+aggregate strategy/process failure projection; successful/start participant
+wait diagnostics remain DEBUG-only.
 
 The bounded `marketSafetyDiagnostics` snapshot records the BUY-gate,
 reconciliation and Journal durability inputs; strategy pause reason/status and
