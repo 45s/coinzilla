@@ -36,6 +36,8 @@
       "src/bootstrap/start-harvester/shutdown-lifecycle.test.js",
       "src/bootstrap/shutdown/strategy-shutdown-diagnostics.test.js",
       "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.test.js",
+      "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.test.js",
+      "src/infrastructure/logging/shutdown-phase-console-transport.test.js",
       "src/bootstrap/start-harvester/market-data-lifecycle.test.js",
       "src/bootstrap/start-harvester/service-startup.test.js",
       "src/bootstrap/start-harvester-runtime-contexts.test.js",
