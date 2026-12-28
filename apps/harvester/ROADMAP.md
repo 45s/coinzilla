@@ -1,5 +1,9 @@
 # Harvester roadmap
 
+## Issue #2287 — automatic startup market specification synchronization
+
+**Status: IN PROGRESS — implementation and exact-head CI verification.** Harvester now has a single startup synchronization path: missing markets are discovered from configured strategy pairs, fetched through configured broker adapters, validated against canonical market identity and supported price/quantity increments, and added to the shared token registry before strict application-config validation. Existing registry entries are preserved. The old `config:symbol` command and its implementation/tests are being removed; there must be no second metadata-generation path. The synchronization performs read-only broker calls only and fails closed on missing, malformed, unsupported or conflicting broker metadata. Focused regression tests cover startup ordering, additions, preservation and broker failure. See [issue #2287](https://github.com/45s/coinzilla/issues/2287).
+
 ## Issue #2285 — actionable shutdown market evidence
 
 **Status: IMPLEMENTED AND VERIFIED.** Implementation commit `90cb4944fe6413aa5472a261ae52ba2ba649188f` passed Harvester targeted regressions, Harvester unit tests and coverage, workspace unit tests/coverage, strict ESLint, Repository Quality, actionlint, external documentation links, Windows Scenario Runner, Ubuntu/Windows process-lock checks and production dependency audit. The follow-up commit only updates this roadmap status. Source inspection found that the
