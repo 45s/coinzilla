@@ -35,6 +35,7 @@
       "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.test.js",
       "src/bootstrap/start-harvester/shutdown-lifecycle.test.js",
       "src/bootstrap/shutdown/strategy-shutdown-diagnostics.test.js",
+      "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.test.js",
       "src/bootstrap/start-harvester/market-data-lifecycle.test.js",
       "src/bootstrap/start-harvester/service-startup.test.js",
       "src/bootstrap/start-harvester-runtime-contexts.test.js",
