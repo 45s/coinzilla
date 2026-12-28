@@ -36,7 +36,7 @@ right: "0" }) <= 0) {
 /**
  * Build one market specification from authoritative broker exchange increments.
  *
- * @param {{metadata: object}} options - Normalized public Binance market metadata.
+ * @param {{metadata: object}} options - Normalized broker market metadata.
  * @returns {{baseAsset: string, market: object}} Base-token identity and pair-specific precision.
  */
 export function createMarketSpecification({ metadata } = {}) {
@@ -45,13 +45,13 @@ export function createMarketSpecification({ metadata } = {}) {
   }
   const { symbol, baseAsset, quoteAsset, tickSize, stepSize } = metadata
   if (!isMarketSymbol(symbol)) {
-    throw new TypeError("metadata.symbol must be a normalized Binance market symbol")
+    throw new TypeError("metadata.symbol must be a normalized market symbol")
   }
   if (!isAssetCode(baseAsset) || !isAssetCode(quoteAsset)) {
     throw new TypeError("metadata must contain normalized baseAsset and quoteAsset codes")
   }
   if (symbol !== `${baseAsset}${quoteAsset}`) {
-    throw new Error(`Binance market symbol ${symbol} does not match baseAsset + quoteAsset`)
+    throw new Error(`Market symbol ${symbol} does not match baseAsset + quoteAsset`)
   }
 
   return Object.freeze({
@@ -109,7 +109,7 @@ field: `${baseAsset}.${symbol}.quantityPrecision` })
  *
  * Existing market metadata is operator-maintained and is never overwritten.
  *
- * @param {{tokenSpecifications: object, metadata: object}} options - Existing registry and fresh Binance metadata.
+ * @param {{tokenSpecifications: object, metadata: object}} options - Existing registry and fresh broker metadata.
  * @returns {object} New token registry.
  */
 export function mergeTokenSpecifications({ tokenSpecifications = {}, metadata } = {}) {
