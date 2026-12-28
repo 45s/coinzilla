@@ -329,7 +329,7 @@ async function cancelOrderWithOperationalStateTransition({
   return executeBrokerCancellation({
     broker,
     callback: onOperationalStateCancellationOutcome,
-    required: requireOperationalStateCancellationDurability,
+    requireOperationalStateCancellationDurability,
     order,
     reason,
     logger,
