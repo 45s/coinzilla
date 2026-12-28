@@ -308,6 +308,9 @@ function assignSecondaryExecutionRoute({ config, secondaryProvider }) {
     return
   }
   const [secondarySymbol] = secondaryRoute
+  // This fixture exercises an explicit route to a synthetic provider type;
+  // omit the Binance selector so the route table remains authoritative.
+  delete config.strategies.CG_coinGrabber.pairs[secondarySymbol].broker
   config.executionRouting.routes = config.executionRouting.routes.map((route) =>
     route.symbol === secondarySymbol
       ? {
