@@ -194,6 +194,39 @@ function assertPersistedMarketMetadata({ registry, calls }) {
   assert.deepEqual(calls.requested, ["LINKFDUSD"])
 }
 
+async function assertSynchronizationFailure({ fixture, expected, logger }) {
+  const before = await readFile(fixture.specificationPath, "utf8")
+  try {
+    await assert.rejects(
+      synchronizeConfiguredMarketSpecifications({
+        appConfig: fixture.appConfig,
+        env: fixture.env,
+        adapterFactories: fixture.adapterFactories,
+        missingSymbols: ["LINKFDUSD"],
+        specificationPath: fixture.specificationPath,
+        logger,
+      }),
+      expected,
+    )
+    assert.equal(await readFile(fixture.specificationPath, "utf8"), before)
+  } finally {
+    await rm(fixture.directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+}
+
+function createMetadataFixture({ mutate }) {
+  return async ({ symbol }) => {
+    const data = createDefaultMarketMetadata({ symbol })
+    mutate(data)
+    return {
+      ok: true,
+      data,
+    }
+  }
+}
 test("startup synchronization adds missing markets and preserves existing operator metadata", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.directory, {
@@ -295,4 +328,159 @@ test("startup synchronization fails closed and leaves the registry unchanged whe
     "A failed broker read must not modify the registry.",
   )
   assert.equal(fixture.calls.disconnected, 1, "The broker must be disconnected after a failed metadata read.")
+})
+
+test("rejects malformed and unsupported broker market metadata", async () => {
+  const cases = [
+    {
+      mutate: (data) => { data.tradingRules.constraints[1].type = "PRICE_INCREMENT" },
+      expected: /unknown or duplicate trading constraint/,
+    },
+    {
+      mutate: (data) => { delete data.tradingRules.constraints[0].value },
+      expected: /Supported PRICE_INCREMENT for LINKFDUSD must contain an exact decimal amount/,
+    },
+    {
+      mutate: (data) => { data.tradingRules.constraints[1].status = "UNSUPPORTED" },
+      expected: /Unsupported MIN_PRICE for LINKFDUSD must not contain a value/,
+    },
+    {
+      mutate: (data) => {
+        data.tradingRules.constraints[0].status = "UNSUPPORTED"
+        delete data.tradingRules.constraints[0].value
+      },
+      expected: /missing supported PRICE_INCREMENT/,
+    },
+    {
+      mutate: (data) => { data.market.symbol = "WRONG" },
+      expected: /incomplete or mismatched market identity/,
+    },
+    {
+      mutate: (data) => { data.supportedOrderTypes = [] },
+      expected: /missing supported order types or constraint diagnostics/,
+    },
+  ]
+  for (const item of cases) {
+    const fixture = await createFixture({
+      getSymbolFilters: createMetadataFixture(item),
+    })
+    await assertSynchronizationFailure({
+      fixture,
+      expected: item.expected,
+    })
+  }
+})
+
+test("returns without broker initialization when no markets are missing", async () => {
+  await synchronizeConfiguredMarketSpecifications({
+    missingSymbols: [],
+  })
+})
+
+test("requires a configured broker for missing market specifications", async () => {
+  const fixture = await createFixture()
+  fixture.appConfig.brokers.instances = []
+  await assertSynchronizationFailure({
+    fixture,
+    expected: /requires a configured broker/,
+  })
+})
+
+test("rejects configured broker adapters without the market metadata contract", async () => {
+  const fixture = await createFixture()
+  fixture.adapterFactories["test-broker"] = () => ({
+    async connect() {},
+    async disconnect() {},
+  })
+  await assertSynchronizationFailure({
+    fixture,
+    expected: /does not support read-only market metadata synchronization/,
+  })
+})
+
+test("rejects conflicting canonical market metadata from configured brokers", async () => {
+  const fixture = await createFixture()
+  const secondCalls = {
+    connected: 0,
+    disconnected: 0,
+    requested: [],
+  }
+  const secondAdapter = createAdapter({
+    calls: secondCalls,
+    getSymbolFilters: async ({ symbol }) => {
+      const data = createDefaultMarketMetadata({ symbol })
+      data.supportedOrderTypes = ["MARKET"]
+      return {
+        ok: true,
+        data,
+      }
+    },
+  })
+  const secondProvider = {
+    ...fixture.appConfig.brokers.instances[0],
+    providerInstanceId: "metadata-provider-2",
+    accountId: "metadata-account-2",
+  }
+  fixture.appConfig.brokers.instances.push(secondProvider)
+  let adapterIndex = 0
+  fixture.adapterFactories["test-broker"] = () => {
+    const adapters = [fixture.adapter, secondAdapter]
+    const adapter = adapters[adapterIndex]
+    adapterIndex += 1
+    return adapter
+  }
+  await assertSynchronizationFailure({
+    fixture,
+    expected: /conflicting market metadata/,
+  })
+  assert.equal(secondCalls.disconnected, 1)
+})
+
+test("reports cleanup failure after successful metadata synchronization", async () => {
+  const fixture = await createFixture({
+    disconnectError: new Error("disconnect failed"),
+  })
+  await assert.rejects(
+    synchronizeConfiguredMarketSpecifications({
+      appConfig: fixture.appConfig,
+      env: fixture.env,
+      adapterFactories: fixture.adapterFactories,
+      missingSymbols: ["LINKFDUSD"],
+      specificationPath: fixture.specificationPath,
+      logger: {
+        error() {
+          throw new Error("logger failed")
+        },
+      },
+    }),
+    /Unable to close broker adapters after market metadata synchronization/,
+  )
+  await rm(fixture.directory, {
+    recursive: true,
+    force: true,
+  })
+})
+
+test("preserves metadata failure when broker cleanup also fails", async () => {
+  const fixture = await createFixture({
+    disconnectError: new Error("disconnect failed"),
+    getSymbolFilters: async () => ({
+      ok: false,
+      errors: [new Error("exchange unavailable")],
+    }),
+  })
+  await assert.rejects(
+    synchronizeConfiguredMarketSpecifications({
+      appConfig: fixture.appConfig,
+      env: fixture.env,
+      adapterFactories: fixture.adapterFactories,
+      missingSymbols: ["LINKFDUSD"],
+      specificationPath: fixture.specificationPath,
+    }),
+    /Market metadata synchronization failed and broker cleanup was incomplete/,
+  )
+  await rm(fixture.directory, {
+    recursive: true,
+    force: true,
+  })
 })
