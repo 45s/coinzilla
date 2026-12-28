@@ -135,6 +135,7 @@ function createRuntimeEvaluator({
   activeOrders,
   recoveryPosition,
   getSellPlanPreviewInput,
+  submitOrder,
 }) {
   return createLegacyPositionReducerRuntimeEvaluator({
     legacyPositionReducerWorkflow: createRuntimeWorkflow({
@@ -158,10 +159,10 @@ function createRuntimeEvaluator({
     isMarketPriceFresh,
     isStopping,
     hasBlockingOpenOrdersForSymbol,
-    submitOrder: async () => Object.freeze({
+    submitOrder: submitOrder ?? (async () => Object.freeze({
       ok: true,
       data: Object.freeze({ submitted: true }),
-    }),
+    })),
     logger,
     getPortfolio,
     evaluateBuyDecision: evaluateBuyDecision ?? createDefaultBuyDecisionEvaluator({
@@ -201,6 +202,7 @@ function createRuntime({
   activeOrders,
   recoveryPosition,
   getSellPlanPreviewInput,
+  submitOrder,
   portfolioOverride,
 } = {}) {
   const capture = {}
@@ -228,6 +230,7 @@ function createRuntime({
     activeOrders,
     recoveryPosition,
     getSellPlanPreviewInput,
+    submitOrder,
   })
   return {
     evaluate,
@@ -239,6 +242,66 @@ function createRuntime({
     getBuyDecisionInput: () => capture.buyDecisionInput,
   }
 }
+
+test("logs the final SELL submission deferral reason instead of the stale profitable-policy reason", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    recoveryPosition: {
+      positionId: "rs-position-1",
+      quantity: "1",
+      spent: "10",
+    },
+    getLegacyPositionReducerMarketMetadata: async () => ({
+      market: { id: "binance:ZROUSDT", symbol },
+      tradingRules: {
+        constraints: [{
+          type: "PRICE_INCREMENT",
+          status: "SUPPORTED",
+          value: { amount: "0.1" },
+        }],
+      },
+    }),
+    evaluateSellDecision: () => ({
+      decision: {
+        outcome: "SUBMIT",
+        reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+        explanation: "REASON: The single mixed SELL passes all profitability and supported exchange-filter requirements",
+      },
+      orderIntent: {
+        side: "SELL",
+        type: "LIMIT_MAKER",
+        quantity: "1",
+        plan: { price: "12.4" },
+      },
+    }),
+    submitOrder: async () => ({
+      ok: true,
+      data: {
+        submitted: false,
+        deferred: true,
+        reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
+        reason: "Order price bounds could not be authoritatively resolved for ZROUSDT SELL",
+        decision: {
+          outcome: "SUBMIT",
+          reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+          explanation: "REASON: The single mixed SELL passes all profitability and supported exchange-filter requirements",
+        },
+      },
+    }),
+  })
+
+  await runtime.evaluate(runtime.input)
+  const result = records.find((record) =>
+    record.message === "LPR_ORDER_TRACE runtime.transition.result")
+
+  assert.equal(result.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
+    "The final submission gate reason must override the earlier profitable policy reason.")
+  assert.equal(result.reason,
+    "REASON: Order price bounds could not be authoritatively resolved for ZROUSDT SELL",
+    "The runtime result must explain the actual price-evidence deferral.")
+})
+
 test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
   const records = []
   const runtime = createRuntime({
