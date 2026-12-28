@@ -1,7 +1,13 @@
 import { resolveMarketDataSymbolsByProvider } from "./resolve-market-data-symbols-by-provider.js"
 import { resolveExecutionRoutesByProvider, resolveExecutionSymbolsByProvider } from "./resolve-execution-symbols-by-provider.js"
 
-function createMarketDataProviderBySymbol({ marketDataSymbolsByProvider }) {
+/**
+ * Build the unique market-data provider lookup from the validated provider route map.
+ *
+ * @param {{marketDataSymbolsByProvider: Map<string, string[]>}} input
+ * @returns {Map<string, string>} Symbol to provider instance ID.
+ */
+export function createMarketDataProviderBySymbol({ marketDataSymbolsByProvider }) {
   const providerBySymbol = new Map()
   for (const [providerInstanceId, symbols] of marketDataSymbolsByProvider) {
     for (const symbol of symbols) {
@@ -14,7 +20,13 @@ function createMarketDataProviderBySymbol({ marketDataSymbolsByProvider }) {
   return providerBySymbol
 }
 
-function assertExecutionAndMarketDataEnvironments({
+/**
+ * Ensure execution and market-data providers for each symbol use the same environment.
+ *
+ * @param {{providers: object[], executionSymbolsByProvider: Map<string, string[]>, marketDataProviderBySymbol: Map<string, string>}} input
+ * @returns {void}
+ */
+export function assertExecutionAndMarketDataEnvironments({
   providers,
   executionSymbolsByProvider,
   marketDataProviderBySymbol,
