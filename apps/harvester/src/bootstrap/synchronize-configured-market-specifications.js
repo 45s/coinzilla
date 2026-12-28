@@ -138,7 +138,7 @@ function createAdapters(options) {
 
 function assertAdapterContracts(options) {
   const { adapters, providers } = options
-  adapters.forEach((adapter, index) => {
+  for (const [index, adapter] of adapters.entries()) {
     if (
       typeof adapter?.getSymbolFilters !== "function" ||
       typeof adapter?.connect !== "function" ||
