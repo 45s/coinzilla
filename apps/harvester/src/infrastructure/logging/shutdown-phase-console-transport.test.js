@@ -249,3 +249,59 @@ test("preserves full shutdown diagnostics in DEBUG and TRACE files while keeping
     output.destroy()
   }
 })
+
+
+test("renders distinct Conservative shutdown market stages without collapsing them as duplicates", () => {
+  const output = new PassThrough()
+  let written = ""
+  output.on("data", (chunk) => { written += chunk.toString() })
+  const transport = createHarvesterConsoleTransport({
+    output,
+    color: false,
+  })
+  const transitions = [
+    {
+      shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
+      stageStatus: "STARTED",
+      symbol: "ADAUSDT",
+    },
+    {
+      shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
+      stageStatus: "STARTED",
+      symbol: "LINKUSDT",
+    },
+    {
+      shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
+      stageStatus: "FAILED",
+      symbol: "ADAUSDT",
+      failureCode: "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+      failureReason: "FRESH_MARKET_PRICE_NOT_RECEIVED",
+    },
+  ]
+
+  for (const transition of transitions) {
+    transport.write({
+      timestamp: SHUTDOWN_PHASE_TEST_TIMESTAMP,
+      level: transition.stageStatus === "FAILED" ? "warn" : "info",
+      method: transition.stageStatus === "FAILED" ? "warn" : "info",
+      data: {
+        message: "Conservative shutdown stage diagnostic",
+        diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
+        ...transition,
+      },
+    })
+  }
+
+  const expectedTime = getExpectedShutdownTime()
+  assert.deepEqual(
+    written.trimEnd().split("\\n"),
+    [
+      `${expectedTime} shutdown stage SHUTDOWN_SAFETY_AUDIT STARTED ADAUSDT`,
+      `${expectedTime} shutdown stage SHUTDOWN_SAFETY_AUDIT STARTED LINKUSDT`,
+      `${expectedTime} shutdown stage SHUTDOWN_SAFETY_AUDIT FAILED ADAUSDT | code=RECOVERY_SELL_COVERAGE_UNVERIFIED reason=FRESH_MARKET_PRICE_NOT_RECEIVED`,
+    ],
+    "Each market and terminal stage status must remain separately visible in the operator console.",
+  )
+  transport.close()
+  output.destroy()
+})
