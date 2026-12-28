@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { validateAppConfig } from "./app-config.js"
-import { resolvePairSpecifications } from "./token-specifications.js"
+import { resolvePairSpecifications, validateTokenSpecifications } from "./token-specifications.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
 
 const DEFAULT_CONFIG_URL = new URL("../../../config/index.js", import.meta.url)
@@ -37,6 +37,7 @@ function resolveLoadOptions(sourceOrOptions) {
     source: options.source ?? DEFAULT_CONFIG_URL,
     tokenSpecificationsPath,
     strategyConfigValidators: options.strategyConfigValidators,
+    synchronizeMarketSpecifications: options.synchronizeMarketSpecifications,
   }
 }
 
@@ -71,9 +72,9 @@ async function readTokenSpecifications(specificationPath) {
   }
 
   try {
-    return JSON.parse(source)
+    return validateTokenSpecifications(JSON.parse(source))
   } catch (cause) {
-    throw new Error(`Harvester token specifications at ${specificationPath} are not valid JSON`, { cause })
+    throw new Error(`Harvester token specifications at ${specificationPath} are malformed or not valid JSON`, { cause })
   }
 }
 
@@ -105,6 +106,28 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
   return resolvedStrategies
 }
 
+function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
+  const knownSymbols = new Set()
+  for (const token of Object.values(tokenSpecifications)) {
+    for (const symbol of Object.keys(token.markets)) {
+      knownSymbols.add(symbol)
+    }
+  }
+  const missingSymbols = new Set()
+  for (const strategy of Object.values(strategies ?? {})) {
+    if (!strategy || typeof strategy !== "object" || Array.isArray(strategy) ||
+        !strategy.pairs || typeof strategy.pairs !== "object" || Array.isArray(strategy.pairs)) {
+      continue
+    }
+    for (const symbol of Object.keys(strategy.pairs)) {
+      if (!knownSymbols.has(symbol)) {
+        missingSymbols.add(symbol)
+      }
+    }
+  }
+  return [...missingSymbols].sort()
+}
+
 /**
  * Load and validate the named appConfig export, enriching strategy pairs from the shared token registry.
  *
@@ -122,7 +145,22 @@ export async function loadAppConfig(sourceOrOptions = {}) {
   const rawConfig = await importAppConfig({
     sourceUrl,
   })
-  const tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  let tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  const missingSymbols = findMissingConfiguredMarkets({
+    strategies: rawConfig?.strategies,
+    tokenSpecifications,
+  })
+  if (missingSymbols.length > 0) {
+    if (typeof options.synchronizeMarketSpecifications !== "function") {
+      throw new Error(`Missing token specification metadata for configured markets: ${missingSymbols.join(", ")}`)
+    }
+    await options.synchronizeMarketSpecifications({
+      appConfig: rawConfig,
+      missingSymbols,
+      specificationPath: resolve(options.tokenSpecificationsPath),
+    })
+    tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  }
   const effectiveConfig = {
     ...rawConfig,
     strategies: resolveConfiguredStrategies({

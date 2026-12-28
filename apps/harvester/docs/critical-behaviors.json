@@ -105,7 +105,10 @@
     "src/infrastructure/http/trading-history-api-server.js",
     "src/shared/infrastructure/",
     "src/operational-state/domain/",
-    "src/operational-state/application/durable-fact-identity.js"
+    "src/operational-state/application/durable-fact-identity.js",
+    "src/infrastructure/config/load-app-config.js",
+    "src/infrastructure/config/token-specifications.js",
+    "src/infrastructure/config/write-token-specifications-atomically.js"
   ],
   "behaviors": [
     {
@@ -7655,6 +7658,105 @@
           "kind": "integration"
         }
       ]
+    },
+    {
+      "id": "MARKET_SPECIFICATION_SYNCHRONIZATION",
+      "title": "Broker-derived market specification synchronization before strategy configuration resolution",
+      "sourceModules": [
+        "src/bootstrap/synchronize-configured-market-specifications.js",
+        "src/infrastructure/config/load-app-config.js",
+        "src/infrastructure/config/token-specifications.js",
+        "src/infrastructure/config/write-token-specifications-atomically.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "test/infrastructure/config/load-app-config.test.js",
+          "name": "synchronizes missing configured markets before strict pair resolution",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "startup synchronization adds missing markets and preserves existing operator metadata",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "rejects incomplete canonical trading rules before writing market precision",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "startup synchronization fails closed and leaves the registry unchanged when broker metadata is unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
+          "name": "atomically adds market metadata without replacing existing operator specifications",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
+          "name": "rejects malformed registry content before replacing the current file",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "rejects malformed and unsupported broker market metadata",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "returns without broker initialization when no markets are missing",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "requires a configured broker for missing market specifications",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "rejects configured broker adapters without the market metadata contract",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "rejects conflicting canonical market metadata from configured brokers",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "reports cleanup failure after successful metadata synchronization",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
+          "name": "preserves metadata failure when broker cleanup also fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
+          "name": "creates a missing market registry using default file permissions",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
+          "name": "leaves malformed existing registry content untouched",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "limitation": "The tests use deterministic broker adapters and never place or mutate exchange orders.",
+      "invariants": [
+        "Resolve configured strategy markets from the broker only when their exact market specification is missing; finish strict configuration resolution before runtime composition.",
+        "Persist only authoritative broker market identity, exact increments, all canonical trading-rule statuses/values, supported order types and unvalidated-constraint diagnostics; never fabricate unsupported exchange facts.",
+        "Existing operator-maintained market specifications are immutable during startup synchronization; only missing entries may be added.",
+        "Validate and merge against the existing canonical registry, then atomically replace it from a same-directory temporary file; do not maintain a separate market-specification lock subsystem.",
+        "Broker/API failures, unsupported or mismatched markets, incomplete constraints and conflicting provider metadata fail startup without partially persisting the batch.",
+        "Market metadata synchronization is read-only and does not place, cancel, amend or otherwise mutate exchange orders.",
+        "Strategy-owned pair configuration remains the source of strategy settings; market specifications are centralized and shared by every strategy."
+      ]
     }
   ],
   "coverageBaseline": {
@@ -13435,6 +13537,42 @@
     },
     {
       "path": "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/synchronize-configured-market-specifications.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/config/load-app-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/config/token-specifications.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/config/write-token-specifications-atomically.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

@@ -27,3 +27,6 @@ node_modules
 **/*.sqlite3-*
 **/*.sqlite.enc
 /apps/harvester/backups/
+
+# Temporary file used only while atomically replacing the canonical Harvester market specification
+/apps/harvester/.token-specification.json.*.tmp.json

@@ -41,6 +41,13 @@ The current Conservative execution path submits ordinary `LIMIT` or `LIMIT_MAKER
 
 ## Current behavior and limitations
 
+## Startup market-specification synchronization
+
+Before strict strategy-pair configuration resolution, Harvester identifies configured markets that are absent from the centralized token-specification registry and requests their metadata through the configured broker adapters' read-only market-metadata capability. It persists only complete, validated canonical facts (market identity, exact increments, precision, supported order types, all canonical trading-rule statuses/values, and unvalidated-constraint diagnostics). The process never places or mutates orders.
+
+Existing registry entries are operator-maintained and are not refreshed or overwritten by this startup operation. Missing or conflicting broker metadata, unsupported constraints, and broker configuration errors fail startup with a diagnostic rather than creating guessed defaults. The existing registry is re-read immediately before persistence; existing market entries win over synchronization candidates. The validated result is written to a uniquely named temporary file in the same directory and atomically renamed over the canonical registry, so an interrupted write cannot leave the canonical JSON partially written. The temporary file is removed after a successful write or handled failure; no separate market-specification lock file or lock-retry mechanism is maintained. The strategy pair configuration remains the source of strategy parameters; the registry remains the shared source of market metadata.
+
+Every configured provider instance used for metadata synchronization must have a valid, distinct credential environment-variable mapping. If no broker is configured, startup reports that the missing market specifications cannot be synchronized.
 ## Harvester filter-request policy
 
 - Bootstrap fetches exchange metadata once for every configured symbol and validates order-readiness constraints for enabled markets; disabled markets retain canonical metadata without order-readiness validation. Harvester reuses each process-local snapshot. There is no periodic TTL refresh or background polling.
@@ -75,7 +82,7 @@ The Binance broker method itself still queries public `exchangeInfo` and authent
 
 These constraints are retained as immutable `unvalidatedConstraints` diagnostics (`type`, `scope`, `sourceFilterType`). They are not claimed to have passed local validation. Binance evaluates them when an order is submitted and can definitively reject an order. A definite filter rejection is handled as `DEFINITE_EXCHANGE_FILTER_REJECTED`; it must not become an ambiguous/UNKNOWN order or a phantom reservation. This avoids a false safety claim while also avoiding a blanket startup/configuration outage for constraints the application cannot independently evaluate. Supported static price/quantity/notional rules, required metadata completeness, and supported order types remain locally validated and fail closed.
 
-The credential-free `pnpm run config:symbol` generator reads public `exchangeInfo` and ticker data only. It cannot query authenticated `myFilters`, so account-specific constraints are checked by Harvester during authenticated startup. The command updates only `token-specification.json`; its preview shows the derived per-market precision and retains public unvalidated-filter diagnostics. It does not create strategy pairs or persist exchange filters. See the [generator instructions](../README.md#generate-or-refresh-market-metadata).
+Harvester no longer has a separate market-metadata generator. Startup retrieves canonical market metadata through the configured broker adapter before validating strategy pairs. The broker response includes supported trading rules and unvalidated-constraint diagnostics used by the existing market-readiness checks; only missing complete market specifications are added, including exact trading-rule statuses/values, supported order types and unvalidated-constraint diagnostics; existing entries are preserved. See the [startup synchronization contract](../README.md#market-specification-synchronization).
 
 ## Bitunix Spot market-rule evidence — pending Brokers integration
 

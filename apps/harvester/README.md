@@ -201,17 +201,11 @@ The first configured account owns the process-wide Telegram Command Center; seco
 
 The default production provider-adapter factory map currently supports Binance. Unsupported provider types fail clearly until their complete production adapter is registered. Bitunix is not a configured Harvester provider while [#1185](https://github.com/45s/coinzilla/issues/1185) remains open. Do not add a temporary observer or partial provider facade; future Bitunix integration must use the complete provider-instance, BrokerPort, capability, account-lifecycle, execution-routing and market-data contracts. See [ADR-0003](../../docs/architecture/decisions/ADR-0003-multi-provider-routing.md), [ADR-0004](../../docs/architecture/decisions/ADR-0004-complete-bitunix-provider-integration.md), and [issue #1339](https://github.com/45s/coinzilla/issues/1339).
 
-### Generate or refresh market metadata
+### Market specification synchronization
 
-Use the interactive generator to retrieve Binance precision metadata instead of guessing it:
+Harvester synchronizes missing market specifications automatically during startup. When a market is added to any strategy pair configuration but is absent from `token-specification.json`, startup requests authoritative metadata from the configured broker adapter before strict application-configuration validation. The synchronization is broker-neutral and shared by all strategies; strategy configuration remains the sole source of strategy settings.
 
-```sh
-pnpm --filter @coinzilla/harvester config:symbol
-```
-
-The generator asks only for a Binance market symbol and confirmation. It uses `TRADING_MODE` to select the public metadata endpoint (defaulting to TESTNET when unset), fetches the market's exchange metadata, and atomically updates `apps/harvester/token-specification.json`. The file is grouped by base asset (`LINK`, `POL`, `APE`, etc.); each token contains a `markets` map keyed by exact market symbol. This lets quote markets share one token entry without incorrectly assuming that their price or quantity increments are identical.
-
-Example shape:
+The registry remains grouped by base asset, with each token's `markets` object keyed by exact market symbol. Each market entry stores the quote asset and precision counts derived from the broker's exact price and quantity increments; newly synchronized entries also persist complete canonical trading-rule metadata:
 
 ```json
 {
@@ -222,25 +216,15 @@ Example shape:
         "quoteAsset": "USDT",
         "pricePrecision": 3,
         "quantityPrecision": 2
-      },
-      "LINKFDUSD": {
-        "quoteAsset": "FDUSD",
-        "pricePrecision": 2,
-        "quantityPrecision": 3
       }
     }
   }
 }
 ```
 
-`quantityPrecision` is the number of decimal places needed to express the market's `LOT_SIZE.stepSize` (for example, a step of `0.01` means precision `2`). It is not the step size itself and does not replace runtime exchange-filter validation.
-The `app-config.test.js` validation fixture mirrors these registry precision values for every operator-configured pair so direct validator tests remain deterministic.
+Startup validates broker market identity, all eight canonical trading-rule constraints, supported order types and unvalidated-constraint diagnostics before adding a missing entry. Each new registry entry persists exact supported/unsupported rule statuses and decimal values, supported order types, and unvalidated constraint diagnostics alongside `pricePrecision` and `quantityPrecision`. The existing market-readiness workflow still validates the current broker snapshot and concrete orders; persisted metadata does not replace those runtime checks.
 
-For each market, `pricePrecision` is derived from `PRICE_FILTER.tickSize` and `quantityPrecision` from `LOT_SIZE.stepSize`. These values are precision counts, not exchange filters and not substitutes for the actual tick/step/notional constraints that Harvester validates at startup and before order submission. The registry is the only source for these precision fields; do not add them to `cg-coin-grabber.js`.
-
-**The generator does not add or modify strategy pairs.** After generating metadata, add the market's strategy settings to the single `tradingPairs` map in `apps/harvester/cg-coin-grabber.js` when you want Harvester to consider that market. Do not include `pricePrecision` or `quantityPrecision` in that pair entry. At runtime, `loadAppConfig` resolves the exact market specification and enriches the effective pair config. A missing, malformed, or multiply assigned market specification fails configuration loading before broker startup.
-
-The generator also prints any public exchange constraints that it does not evaluate as diagnostics; these are not written into the precision registry. It writes only the shared JSON registry, uses an exclusive lock and atomic rename, and requires no Binance credentials. If it reports an existing lock, inspect its PID/timestamp and confirm no generator is running before removing a stale lock. It never places, cancels, or modifies orders.
+Synchronization is read-only: it never places, cancels or modifies orders. Before writing, startup re-reads the canonical registry and preserves existing entries—including manually maintained precision—without refreshing or overwriting them. New metadata is validated in a uniquely named temporary file beside the registry, then committed with an atomic same-directory rename. The temporary file is cleaned after handled success or failure; no separate market-specification lock file or retry subsystem is maintained. A broker/API failure, unsupported market, mismatched identity, malformed metadata, or incomplete required constraints fails startup with an actionable market-specific diagnostic. There is no separate generator command.
 
 `investment` is the maximum quote-currency capital allocated to that pair. It is denominated in the quote asset named by the symbol: `ZROUSDT` uses USDT, while `ZROFDUSD` uses FDUSD. It is a per-pair allocation limit, not an order size. `orderQuantity` is the base-asset size of each individual order; multiple orders can be placed over time while staying within the pair's total investment allocation. `keepQuantity` remains the retained base-asset quantity; `minProfit` is the minimum net profit in that pair's quote asset.
 

@@ -36,6 +36,7 @@ import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./l
 import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
 import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
 import { cleanupProcessStartupFailure } from "./infrastructure/process/process-startup-failure-cleanup.js"
+import { synchronizeConfiguredMarketSpecifications } from "./bootstrap/synchronize-configured-market-specifications.js"
 
 
 
@@ -177,19 +178,55 @@ function createProviderAdapterFactories({ options } = {}) {
   }
 }
 
+function createDefaultLoadConfig({ options, env, logger }) {
+  return (source) => loadAppConfig({
+    source,
+    strategyConfigValidators: createHarvesterStrategyConfigValidators(),
+    synchronizeMarketSpecifications: ({ appConfig, missingSymbols, specificationPath }) =>
+      synchronizeConfiguredMarketSpecifications({
+        appConfig,
+        env,
+        adapterFactories: createProviderAdapterFactories({ options }),
+        missingSymbols,
+        specificationPath,
+        logger,
+      }),
+  })
+}
+function createPersistenceDependencies(options) {
+  const { start, prepareOverride, prepareLedgerOverride, startApiOverride, logger } = options
+  return {
+    prepareOrderHistoryPersistence: resolveOrderHistoryPersistencePreparer({
+      start,
+      override: prepareOverride,
+      logger,
+    }),
+    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
+      start,
+      override: prepareLedgerOverride,
+    }),
+    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
+    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
+    startTradingHistoryApi: resolveTradingHistoryApiStarter({
+      start,
+      override: startApiOverride,
+    }),
+  }
+}
 function createMainDependencies({ options }) {
   const {
-    start = startHarvester,
     logger = defaultLogger,
+    env = process.env,
+    start = startHarvester,
     createEventBus = ({ logger: eventBusLogger } = {}) => new EventBus({ logger: eventBusLogger }),
     createJournalService = createDefaultJournalService,
     acquireProcessLock = acquireHarvesterProcessLocks,
-    loadConfig = (source) => loadAppConfig({
-      source,
-      strategyConfigValidators: createHarvesterStrategyConfigValidators(),
+    loadConfig = createDefaultLoadConfig({
+      options,
+      env,
+      logger,
     }),
     configSource,
-    env = process.env,
     registerSignalHandler = (...args) => process.on(...args),
     closeLogger = async () => {},
     setIntervalFn,
@@ -216,26 +253,17 @@ function createMainDependencies({ options }) {
     clearIntervalFn,
     createTelegramNotifier,
     createOperationalStateStore,
-    prepareOrderHistoryPersistence: resolveOrderHistoryPersistencePreparer({
+    ...createPersistenceDependencies({
       start,
-      override: prepareOverride,
+      prepareOverride,
+      prepareLedgerOverride,
+      startApiOverride,
       logger,
-    }),
-    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
-      start,
-      override: prepareLedgerOverride,
-    }),
-    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
-    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
-    startTradingHistoryApi: resolveTradingHistoryApiStarter({
-      start,
-      override: startApiOverride,
     }),
     providerAdapterFactories: createProviderAdapterFactories({ options }),
     processIdentity,
   }
 }
-
 function createInitialProcessResources() {
   return {
     processStartedPublication: Promise.resolve({

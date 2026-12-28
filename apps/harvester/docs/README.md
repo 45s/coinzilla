@@ -38,7 +38,7 @@ This is the entry point for Harvester-specific documentation. Repository-wide ru
 - [Harvester README](../README.md) — setup, runtime, configuration and operational overview
 - [Harvester-hosted YouTube Manager integration](./youtube-manager-integration.md) — canonical ownership, identity/security, OAuth, per-comment submission and persistence contract
 - [Ledger MongoDB persistence](persistence/ledger.md) — optional execution-history storage, synchronization cursors, accounting read model and failure behavior.
-- [Shared token specification generator](../README.md#generate-or-refresh-market-metadata) — retrieve and maintain exchange-derived market precision through `pnpm run config:symbol`; strategy pairs remain operator-owned
+- [Shared token specification registry](../README.md#market-specification-synchronization) — startup synchronizes missing exchange-derived market precision through the configured broker; strategy pairs remain operator-owned
 - [Harvester agent instructions](../AGENTS.md) — task-relevant documentation review, domain constraints and concise communication
 - [Harvester roadmap](../ROADMAP.md) — current domain work and status
 - [Operational State Store first-start initialization (ADR-0007)](architecture/decisions/0007-initialize-empty-operational-state-ledger.md) — startup creates the directory, both JSONL streams and genesis only when the directory is missing or empty; existing partial/corrupt data is never repaired.

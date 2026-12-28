@@ -34,7 +34,7 @@ Every setting must have one clear owner and one authoritative source.
 | Domain/strategy settings | Domain owner | Harvester CG and Legacy Position Reducer market maps in `cg-coin-grabber.js` and `legacy-position-reducer.js`; keep strategy values with their strategy. Historical RS identifiers are compatibility inputs, not canonical configuration modules |
 | Integration/provider settings | Integration owner, composed by the application | Harvester `brokers.instances` descriptors and explicit provider environment |
 | Deployment/runtime settings | Operator/deployment boundary | `.env.example`, deployment environment variables, secret manager values, process arguments |
-| Generated/reference metadata | Owning data contract | Harvester `token-specification.json` is exchange-derived precision metadata, not a second source of strategy investment/quantity settings |
+| Generated/reference metadata | Owning data contract | Harvester `token-specification.json` is broker-derived market identity, precision and trading-rule metadata, not a second source of strategy investment/quantity settings |
 
 Do not duplicate one setting in multiple files or environment variables without an explicit precedence/compatibility rule. Do not create separate application runtime config objects when the owning application already has one canonical boundary.
 
@@ -78,7 +78,7 @@ The diagram describes the general pattern; the owning domain's actual startup co
 - Missing or invalid safety-sensitive selections must fail closed. Do not invent a production/live default, infer exchange mode from `NODE_ENV`, or turn an invalid explicit value into a default.
 - If multiple sources may set one value, document the exact precedence and whether an explicit empty value overrides a default. Do not let import order or incidental environment state decide.
 - Keep operator-owned strategy values separate from exchange-derived metadata and generated files.
-- A CLI utility's safe default does not become a runtime default. For example, Harvester's `config:symbol` TESTNET fallback selects the public metadata endpoint for that generator only; it does not select a runtime trading environment.
+- Startup market metadata synchronization uses the already-resolved configured broker environment; it does not select or override the runtime trading environment.
 
 For Binance, [ADR-0002](../architecture/decisions/ADR-0002-explicit-binance-trading-environment.md) is definitive: `TRADING_MODE` must be exactly `testnet` or `live`; missing, empty or unsupported values fail closed; `NODE_ENV` must not select or influence the exchange endpoint. This is an explicit operator choice, not a separate trading-enable flag.
 
@@ -150,7 +150,7 @@ Use deterministic offline tests by default. Tests that require credentials or ex
 - **Exchange safety:** Binance `TRADING_MODE` is governed by ADR-0002. Provider-specific modes must be explicit and validated; ADR-0003 prevents assuming every provider shares Binance's environment vocabulary.
 - **Operational paths:** `HARVESTER_DATABASE_DIRECTORY` and `OPERATIONAL_STATE_DIRECTORY` are resolved by infrastructure path adapters from an injected environment object; they are not duplicated into `appConfig`.
 - **Generated market metadata:** `token-specification.json` is resolved by exact market symbol before the effective app configuration is validated; strategy pair maps do not duplicate exchange tick/step metadata.
-- **CLI configuration:** Harvester's `config:symbol` accepts injected arguments/environment and uses TESTNET only as the safe metadata-endpoint default.
+- **Startup market metadata:** Harvester synchronizes only missing configured markets through the selected broker before strict configuration validation; it never overwrites existing registry entries.
 
 ## 12. Change checklist
 
