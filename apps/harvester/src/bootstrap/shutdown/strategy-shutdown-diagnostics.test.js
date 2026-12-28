@@ -17,7 +17,16 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
     now: () => 150,
     error: Object.assign(
       new Error("x".repeat(400)),
-      { code: "E".repeat(150) },
+      {
+        code: "E".repeat(150),
+        reason: "MARKET_PRICE_REFRESH_TIMEOUT",
+        retryable: true,
+        timeoutMs: 600000,
+        cause: Object.assign(new Error("native refresh cause"), {
+          code: "MARKET_STREAM_TIMEOUT",
+          reason: "NO_FRESH_EVENT",
+        }),
+      },
     ),
     safetySnapshot: [{
       strategyId: "legacy-position-reducer",
@@ -38,6 +47,11 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
   assert.equal(record.safetySnapshot.markets[0].blockers.length, 10)
   assert.equal(record.safetySnapshot.markets[0].pendingOrders.length, 10)
   assert.ok(record.safetySnapshot.markets[0].blockers[0].message.length <= 240)
+  assert.equal(record.failureReason, "MARKET_PRICE_REFRESH_TIMEOUT")
+  assert.equal(record.retryable, true)
+  assert.equal(record.failureTimeoutMs, 600000)
+  assert.equal(record.cause.code, "MARKET_STREAM_TIMEOUT")
+  assert.equal(record.cause.reason, "NO_FRESH_EVENT")
 })
 
 test("strategy shutdown diagnostic logging is best-effort and cannot interrupt shutdown", () => {
@@ -120,6 +134,7 @@ test("preserves bounded Conservative market safety evidence through the strategy
           recoverySellReplan: false,
         },
         externalBlockers: [],
+        apiKey: "must-not-be-logged",
       },
     }],
   })
@@ -130,6 +145,8 @@ test("preserves bounded Conservative market safety evidence through the strategy
   assert.equal(market.marketSafetyDiagnostics.recoverySellCoverage.currentMarketPriceEventId, 911)
   assert.equal(market.marketSafetyDiagnostics.marketPrice.price, "0.05027000")
   assert.equal(market.marketSafetyDiagnostics.orders.activeOwnedSellOrders[0].brokerOrderId, "784978")
+  assert.equal(market.marketSafetyDiagnostics.apiKey, undefined,
+    "Sensitive diagnostic keys must be removed while preserving operational evidence.")
 })
 
 test("emits failed participant diagnostics at warning level while retaining debug diagnostics", () => {
