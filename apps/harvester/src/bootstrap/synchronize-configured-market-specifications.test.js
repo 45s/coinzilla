@@ -52,25 +52,30 @@ function createDefaultTradingRules() {
   }
 }
 
-function createDefaultMarketMetadata({ symbol }) {
+function createDefaultMarketIdentity({ symbol }) {
   return {
-    market: {
-      symbol,
-      baseAsset: { code: "LINK" },
-      quoteAsset: { code: "FDUSD" },
-    },
-    supportedOrderTypes: ["LIMIT", "LIMIT_MAKER"],
-    unvalidatedConstraints: [
-      {
-        type: "UNMAPPED_FILTER",
-        scope: "MARKET",
-        sourceFilterType: "UNKNOWN_FILTER",
-      },
-    ],
-    tradingRules: createDefaultTradingRules(),
+    symbol,
+    baseAsset: { code: "LINK" },
+    quoteAsset: { code: "FDUSD" },
   }
 }
 
+function createDefaultUnvalidatedConstraints() {
+  return [{
+    type: "UNMAPPED_FILTER",
+    scope: "MARKET",
+    sourceFilterType: "UNKNOWN_FILTER",
+  }]
+}
+
+function createDefaultMarketMetadata({ symbol }) {
+  return {
+    market: createDefaultMarketIdentity({ symbol }),
+    supportedOrderTypes: ["LIMIT", "LIMIT_MAKER"],
+    unvalidatedConstraints: createDefaultUnvalidatedConstraints(),
+    tradingRules: createDefaultTradingRules(),
+  }
+}
 function createAdapter({ calls, getSymbolFilters, disconnectError }) {
   return {
     async connect() {
