@@ -178,28 +178,37 @@ function createProviderAdapterFactories({ options } = {}) {
   }
 }
 
+function createDefaultLoadConfig({ options, env, logger }) {
+  return (source) => loadAppConfig({
+    source,
+    strategyConfigValidators: createHarvesterStrategyConfigValidators(),
+    synchronizeMarketSpecifications: ({ appConfig, missingSymbols, specificationPath }) =>
+      synchronizeConfiguredMarketSpecifications({
+        appConfig,
+        env,
+        adapterFactories: createProviderAdapterFactories({ options }),
+        missingSymbols,
+        specificationPath,
+        logger,
+      }),
+  })
+}
 function createMainDependencies({ options }) {
   const {
-    start = startHarvester,
     logger = defaultLogger,
+    env = process.env,
+  } = options
+  const {
+    start = startHarvester,
     createEventBus = ({ logger: eventBusLogger } = {}) => new EventBus({ logger: eventBusLogger }),
     createJournalService = createDefaultJournalService,
     acquireProcessLock = acquireHarvesterProcessLocks,
-    loadConfig = (source) => loadAppConfig({
-      source,
-      strategyConfigValidators: createHarvesterStrategyConfigValidators(),
-      synchronizeMarketSpecifications: ({ appConfig, missingSymbols, specificationPath }) =>
-        synchronizeConfiguredMarketSpecifications({
-          appConfig,
-          env,
-          adapterFactories: createProviderAdapterFactories({ options }),
-          missingSymbols,
-          specificationPath,
-          logger,
-        }),
+    loadConfig = createDefaultLoadConfig({
+      options,
+      env,
+      logger,
     }),
     configSource,
-    env = process.env,
     registerSignalHandler = (...args) => process.on(...args),
     closeLogger = async () => {},
     setIntervalFn,
@@ -245,7 +254,6 @@ function createMainDependencies({ options }) {
     processIdentity,
   }
 }
-
 function createInitialProcessResources() {
   return {
     processStartedPublication: Promise.resolve({
