@@ -1523,7 +1523,10 @@ test("uses the explicit API environment ahead of the process trading-mode settin
     startServer: async (input) => {
       serverInput = input
       return {
-        address: { address: "127.0.0.1", port: 4201 },
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
         close: async () => {},
       }
     },
