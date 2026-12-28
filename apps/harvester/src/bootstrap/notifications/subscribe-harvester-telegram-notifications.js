@@ -207,9 +207,17 @@ function createPolicyFilteredNotificationEventBus({ eventBus, policy } = {}) {
           return
         }
         if (name === "bot.started") {
-          await handler(event)
+          let startupNotificationError
+          try {
+            await handler(event)
+          } catch (error) {
+            startupNotificationError = error
+          }
           startupNotificationObserved = true
           await flushPendingStartupOrderEvents()
+          if (startupNotificationError) {
+            throw startupNotificationError
+          }
           return
         }
         if (name === "bot.startup_failed") {
