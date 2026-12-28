@@ -51,8 +51,8 @@ test("refuses to write while another market specification synchronization holds 
   await writeFile(specificationPath + ".market-specifications.lock", "active", "utf8")
 
   await assert.rejects(
-    writeTokenSpecificationsAtomically({ specificationPath, tokenSpecifications: {} }),
-    /Market specification synchronization is already running/,
+    writeTokenSpecificationsAtomically({ specificationPath, tokenSpecifications: {}, lockRetryAttempts: 0 }),
+    /Market specification synchronization lock is still held/,
     "A concurrent writer must not replace or race the active registry write.",
   )
   assert.equal(await readFile(specificationPath, "utf8"), "{}", "A lock conflict must leave the registry untouched.")
