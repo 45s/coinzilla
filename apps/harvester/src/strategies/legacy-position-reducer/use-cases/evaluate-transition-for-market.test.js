@@ -592,7 +592,12 @@ nodeTest("preserves a thrown LPR evaluation error and its nested cause in failur
 nodeTest("reports generic non-final LPR outcomes without inventing final-gate predicates", async () => {
   for (const [data, expectedReason] of [
     [{ decision: { outcome: "SKIPPED" } }, "REASON: LPR transition completed without a human-readable policy explanation."],
-    [{ decision: { outcome: "SKIPPED", reasonCode: "CUSTOM_POLICY_WAIT" } }, "REASON: LPR decision was not executed because custom policy wait."],
+    [{
+      decision: {
+        outcome: "SKIPPED",
+        reasonCode: "CUSTOM_POLICY_WAIT",
+      },
+    }, "REASON: LPR decision was not executed because custom policy wait."],
   ]) {
     const loggerCalls = []
     await evaluateLegacyPositionReducerTransitionForMarket({
@@ -607,7 +612,10 @@ nodeTest("reports generic non-final LPR outcomes without inventing final-gate pr
         }),
       },
       options: { symbol: "ADAUSDT" },
-      conservativeResult: { ok: true, data: {} },
+      conservativeResult: {
+        ok: true,
+        data: {},
+      },
     })
     const completed = loggerCalls.find((event) =>
       event.message === "LPR_ORDER_TRACE evaluation.completed")
