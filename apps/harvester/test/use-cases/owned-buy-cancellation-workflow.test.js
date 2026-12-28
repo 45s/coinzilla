@@ -10,8 +10,14 @@ import {
 import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import { createConservativeOwnedBuyCancellationWorkflow } from "../../src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.js"
 
-const baseAsset = new Asset({ id: "ada", code: "ADA" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+const baseAsset = new Asset({
+  id: "ada",
+  code: "ADA",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
 const market = new Market({
   venue: "binance",
   symbol: "ADAUSDT",
@@ -26,25 +32,35 @@ function createOrder({ status, updatedAt }) {
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "0.5", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "10", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: "0", asset: baseAsset }),
+    limitPrice: new Money({
+      amount: "0.5",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "10",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
     status,
     createdAt: 1,
     acknowledgedAt: 1,
     updatedAt,
-    ...(status === "CANCELED" ? { completedAt: updatedAt } : {}),
+    ...(status === "CANCELED" ? {
+      completedAt: updatedAt,
+    } : {}),
   })
 }
 
-test("fails closed when the final owned-order registry read throws after broker cancellation", async () => {
-  const originalOrder = createOrder({ status: "OPEN", updatedAt: 2 })
-  const canceledOrder = createOrder({ status: "CANCELED", updatedAt: 3 })
-  const registryError = new Error("final order registry read failed")
+function createRegistryWithFinalReadFailure({ originalOrder, canceledOrder, registryError }) {
   let registryReads = 0
   const registry = {
     orders: [originalOrder],
-    getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+    getOwnership: () => ({
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
     getActiveOrders: () => [originalOrder],
     getOrder: () => {
       registryReads += 1
@@ -58,8 +74,11 @@ test("fails closed when the final owned-order registry read throws after broker 
       unknown: false,
     }),
   }
-  const published = []
-  const context = {
+  return registry
+}
+
+function createCancellationContext({ registry, canceledOrder, published }) {
+  return {
     state: {
       registry,
       strategySafetyPauseCancellationInProgress: new Set(),
@@ -68,12 +87,19 @@ test("fails closed when the final owned-order registry read throws after broker 
       durablePausedMarkets: new Set(),
     },
     broker: {
-      getFills: async () => ({ ok: true, data: [] }),
+      getFills: async () => ({
+        ok: true,
+        data: [],
+      }),
     },
-    ensureCancellationEligible: async () => ({ ok: true }),
+    ensureCancellationEligible: async () => ({
+      ok: true,
+    }),
     publishDurableIntent: async () => ({
       ok: true,
-      data: { durable: true },
+      data: {
+        durable: true,
+      },
     }),
     cancelOrderWithOperationalState: async () => ({
       ok: true,
@@ -87,11 +113,40 @@ test("fails closed when the final owned-order registry read throws after broker 
       ok: false,
       errors: [error],
     }),
-    publishOrderCancelled: ({ order }) => published.push(order.clientOrderId),
+    publishOrderCancelled: ({ order }) => {
+      published.push(order.clientOrderId)
+    },
     publishOrderCancelFailed: () => undefined,
-    pause: async () => ({ ok: true }),
+    pause: async () => ({
+      ok: true,
+    }),
   }
-  const cancelOwnedBuyOrders = createConservativeOwnedBuyCancellationWorkflow({ context })
+}
+
+test("fails closed when the final owned-order registry read throws after broker cancellation", async () => {
+  const originalOrder = createOrder({
+    status: "OPEN",
+    updatedAt: 2,
+  })
+  const canceledOrder = createOrder({
+    status: "CANCELED",
+    updatedAt: 3,
+  })
+  const registryError = new Error("final order registry read failed")
+  const registry = createRegistryWithFinalReadFailure({
+    originalOrder,
+    canceledOrder,
+    registryError,
+  })
+  const published = []
+  const context = createCancellationContext({
+    registry,
+    canceledOrder,
+    published,
+  })
+  const cancelOwnedBuyOrders = createConservativeOwnedBuyCancellationWorkflow({
+    context,
+  })
 
   const result = await cancelOwnedBuyOrders({
     reason: "PROCESS_SHUTDOWN",
@@ -100,7 +155,13 @@ test("fails closed when the final owned-order registry read throws after broker 
 
   assert.equal(result.ok, false)
   assert.equal(result.errors[0].cause, registryError)
-  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_REGISTRY_RECONCILIATION_FAILED")
-  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED")
+  assert.equal(
+    result.errors[0].code,
+    "HARVESTER_CONSERVATIVE_DURABLE_INTENT_REGISTRY_RECONCILIATION_FAILED",
+  )
+  assert.equal(
+    result.reasonCode,
+    "SHUTDOWN_BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
+  )
   assert.deepEqual(published, ["owned-buy"])
 })
