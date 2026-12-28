@@ -851,7 +851,7 @@ Status: CORE DDD ACCEPTANCE COMPLETE IN MERGED PR #2279; the post-merge Operatio
 
 ## Issue #1955 — provider-account startup responsibilities
 
-**Status: FIRST DECOMPOSITION SLICE IMPLEMENTED IN [PR #2292](https://github.com/45s/coinzilla/pull/2292); exact-head CI verification pending.** The 913-line provider-account startup coordinator is split by responsibility while preserving `startProviderAccounts` as the stable composition entry point:
+**Status: IMPLEMENTATION COMPLETE IN [PR #2292](https://github.com/45s/coinzilla/pull/2292); source verification passed on implementation commit `eb66da6c643c9d3d20466bcdfd28a669a7b0d601`. PR remains open for review.** Harvester unit tests, targeted regression tests, Conservative scenario execution, workspace quality, strict ESLint, dependency audit, external documentation links, Windows Scenario Runner, and all package tests passed. The two new modules meet their 80% coverage floors: routing 98.06% lines / 85.71% branches / 100% functions; runtime lifecycle 91.36% / 83.52% / 100%. No runtime or trading behavior changed. The 913-line provider-account startup coordinator is split by responsibility while preserving `startProviderAccounts` as the stable composition entry point:
 
 - `bootstrap/providers/provider-account-routing.js` owns execution/market-data route resolution, provider capability requirements, and market-data broker lookup.
 - `bootstrap/providers/provider-account-runtime-lifecycle.js` owns aggregate runtime shutdown, reverse-order stop/rollback, deferred market-data startup cleanup, and failed-account lifecycle results.
