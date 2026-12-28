@@ -408,39 +408,50 @@ function matchesMarketBroker({ selectedBroker, providerType }) {
     providerType === PROVIDER_TYPES.BINANCE
 }
 
+function assignSingleProviderMarket({ provider, strategyId, symbol, pair, assignments }) {
+  if (pair?.enabled !== true) {
+    return
+  }
+  const marketEnvironment = pair.tradingEnvironment
+  const environmentMatches = !marketEnvironment ||
+    marketEnvironment === TRADING_ENVIRONMENTS.BOTH ||
+    marketEnvironment === provider.environment
+  const brokerMatches = pair.broker === undefined || matchesMarketBroker({
+    selectedBroker: pair.broker,
+    providerType: provider.providerType,
+  })
+  if (pair.broker !== undefined && (!brokerMatches || !environmentMatches)) {
+    throw createExecutionRoutingError({
+      message: `No configured provider instance matches broker ${pair.broker} for its trading environment`,
+      code: EXECUTION_ROUTING_ERROR_CODES.BROKER_PROVIDER_NOT_FOUND,
+      context: {
+        strategyId,
+        symbol,
+        selectedBroker: typeof pair.broker === "string" ? pair.broker : null,
+        marketEnvironment: typeof marketEnvironment === "string" ? marketEnvironment : null,
+      },
+    })
+  }
+  if (!environmentMatches) {
+    return
+  }
+  assignments.set(createRouteKey({
+    strategyId,
+    symbol,
+  }), provider.providerInstanceId)
+}
+
 function createSingleProviderRouteAssignments({ provider, pairsByStrategy }) {
   const assignments = new Map()
   for (const [strategyId, pairs] of pairsByStrategy) {
     for (const [symbol, pair] of Object.entries(pairs)) {
-      if (pair?.enabled !== true) {
-        continue
-      }
-      const marketEnvironment = pair.tradingEnvironment
-      const environmentMatches = !marketEnvironment ||
-        marketEnvironment === TRADING_ENVIRONMENTS.BOTH ||
-        marketEnvironment === provider.environment
-      if (pair.broker === undefined) {
-        if (environmentMatches) {
-          assignments.set(createRouteKey({ strategyId, symbol }), provider.providerInstanceId)
-        }
-        continue
-      }
-      if (!matchesMarketBroker({
-        selectedBroker: pair.broker,
-        providerType: provider.providerType,
-      }) || !environmentMatches) {
-        throw createExecutionRoutingError({
-          message: `No configured provider instance matches broker ${pair.broker} for its trading environment`,
-          code: EXECUTION_ROUTING_ERROR_CODES.BROKER_PROVIDER_NOT_FOUND,
-          context: {
-            strategyId,
-            symbol,
-            selectedBroker: typeof pair.broker === "string" ? pair.broker : null,
-            marketEnvironment: typeof marketEnvironment === "string" ? marketEnvironment : null,
-          },
-        })
-      }
-      assignments.set(createRouteKey({ strategyId, symbol }), provider.providerInstanceId)
+      assignSingleProviderMarket({
+        provider,
+        strategyId,
+        symbol,
+        pair,
+        assignments,
+      })
     }
   }
   return assignments
