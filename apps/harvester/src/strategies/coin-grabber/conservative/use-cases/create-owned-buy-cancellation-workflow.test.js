@@ -827,3 +827,29 @@ nodeTest("fails closed when an owned BUY has an unknown broker cancellation stat
   assert.deepEqual(harness.calls.brokerCancels, [], "The broker must not receive a second cancellation while the prior outcome is unknown.")
   assert.deepEqual(harness.calls.published, [], "An unknown cancellation outcome must not be published as terminal.")
 })
+
+
+nodeTest("reports a broker-phase cancellation workflow failure with its stable shutdown reason", async () => {
+  const cause = new Error("unknown cancellation outcome persistence failed")
+  const harness = createCancellationHarness({
+    active: true,
+    contextOverrides: {
+      markCancellationUnknown: async () => { throw cause },
+    },
+  })
+  harness.context.cancelOrderWithOperationalState = async () => {
+    throw new Error("broker cancellation transport failed")
+  }
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "PROCESS_SHUTDOWN",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.CANCELLATION_WORKFLOW_FAILED)
+  assert.equal(result.errors[0].cause, cause)
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_OUTCOME_UNCONFIRMED")
+  assert.deepEqual(harness.calls.published, [])
+  assert.deepEqual(harness.calls.pauses, [])
+})
