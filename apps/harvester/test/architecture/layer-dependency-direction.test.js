@@ -498,3 +498,19 @@ test("Operational State filenames rely on their bounded-context folder for conte
     "Operational State's bounded-context folder supplies its identity; internal module and test filenames must describe their responsibility without repeating the context name.",
   )
 })
+
+
+test("Operational State process-bootstrap filenames rely on their parent folder for context identity", async () => {
+  const directory = path.join(sourceRoot, "bootstrap/operational-state")
+  const files = await collectOperationalStateFilePaths(directory)
+  const redundantNames = files
+    .filter((file) => /^(?:operational-state(?:-|\.)|harvester-operational-state-|prepare-process-operational-state-)/.test(path.basename(file)))
+    .map((file) => path.relative(harvesterRoot, file).replaceAll("\\", "/"))
+    .sort()
+
+  assert.deepEqual(
+    redundantNames,
+    [],
+    "The Operational State process-bootstrap folder supplies its context identity; startup and process-store modules must use responsibility-based filenames.",
+  )
+})
