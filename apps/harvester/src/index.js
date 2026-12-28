@@ -193,14 +193,23 @@ function createDefaultLoadConfig({ options, env, logger }) {
       }),
   })
 }
-function createPersistenceDependencies({ start, prepareOverride, prepareLedgerOverride, startApiOverride, logger }) {
+function createPersistenceDependencies(options) {
+  const { start, prepareOverride, prepareLedgerOverride, startApiOverride, logger } = options
   return {
-    ...createPersistenceDependencies({
+    prepareOrderHistoryPersistence: resolveOrderHistoryPersistencePreparer({
       start,
-      prepareOverride,
-      prepareLedgerOverride,
-      startApiOverride,
+      override: prepareOverride,
       logger,
+    }),
+    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
+      start,
+      override: prepareLedgerOverride,
+    }),
+    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
+    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
+    startTradingHistoryApi: resolveTradingHistoryApiStarter({
+      start,
+      override: startApiOverride,
     }),
   }
 }
@@ -244,20 +253,12 @@ function createMainDependencies({ options }) {
     clearIntervalFn,
     createTelegramNotifier,
     createOperationalStateStore,
-    prepareOrderHistoryPersistence: resolveOrderHistoryPersistencePreparer({
+    ...createPersistenceDependencies({
       start,
-      override: prepareOverride,
+      prepareOverride,
+      prepareLedgerOverride,
+      startApiOverride,
       logger,
-    }),
-    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
-      start,
-      override: prepareLedgerOverride,
-    }),
-    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
-    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
-    startTradingHistoryApi: resolveTradingHistoryApiStarter({
-      start,
-      override: startApiOverride,
     }),
     providerAdapterFactories: createProviderAdapterFactories({ options }),
     processIdentity,
