@@ -400,6 +400,28 @@ function reconcileAlreadyFilledCancellation({
   }
 }
 
+function createUnregisteredCancellationFailure({ context, order, reasonPrefix } = {}) {
+  return createCancellationRegistryFailure({
+    context,
+    order,
+    reasonPrefix,
+    operation: "verify-cancellation-order-ownership",
+    reasonSuffix: "BUY_CANCELLATION_NOT_REGISTERED",
+    explanation: "REASON: BUY cancellation response is not registered as a Harvester-owned order; no unowned order state may be adopted.",
+  })
+}
+
+function createUnconfirmedTerminalRegistryFailure({ context, order, reasonPrefix } = {}) {
+  return createCancellationRegistryFailure({
+    context,
+    order,
+    reasonPrefix,
+    operation: "verify-cancellation-registry-terminal-order",
+    reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
+    explanation: "REASON: The final order registry read did not confirm the exact owned terminal BUY order after cancellation; shutdown must keep the order unresolved.",
+  })
+}
+
 function applyCancellationRegistryUpdate({
                                            context,
                                            order,
@@ -423,14 +445,7 @@ function applyCancellationRegistryUpdate({
     }
     const update = context.state.registry.applyUpdate({ order: cancellation })
     if (update.unknown) {
-      return createCancellationRegistryFailure({
-        context,
-        order,
-        reasonPrefix,
-        operation: "verify-cancellation-order-ownership",
-        reasonSuffix: "BUY_CANCELLATION_NOT_REGISTERED",
-        explanation: "REASON: BUY cancellation response is not registered as a Harvester-owned order; no unowned order state may be adopted.",
-      })
+      return createUnregisteredCancellationFailure({ context, order, reasonPrefix })
     }
     context.state.registry = update.registry
     const reconciledOrder = resolveCurrentRegistryOrder({
@@ -441,14 +456,7 @@ function applyCancellationRegistryUpdate({
       order,
       reconciledOrder,
     })) {
-      return createCancellationRegistryFailure({
-        context,
-        order,
-        reasonPrefix,
-        operation: "verify-cancellation-registry-terminal-order",
-        reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
-        explanation: "REASON: The final order registry read did not confirm the exact owned terminal BUY order after cancellation; shutdown must keep the order unresolved.",
-      })
+      return createUnconfirmedTerminalRegistryFailure({ context, order, reasonPrefix })
     }
     return {
       ok: true,

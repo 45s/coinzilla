@@ -227,6 +227,16 @@ function createOperationalStateRuntimeOptions({ startup } = {}) {
   }
 }
 
+function createAggressiveRuntimeOptions({ portfolio } = {}) {
+  return {
+    aggressivePairs: GC_AGGRESSIVE_CONFIG.enabled === true ? GC_AGGRESSIVE_CONFIG.pairs : {},
+    aggressiveAcceptanceComplete: GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
+    getAggressiveGridState: portfolio.getAggressiveGridState,
+    transitionAggressiveGridState: portfolio.transitionAggressiveGridState,
+    getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
+  }
+}
+
 function createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness } = {}) {
   return {
       createHarvesterTradingEngine: createHarvesterTradingEngineFactory,
@@ -244,11 +254,7 @@ function createHarvesterTradingEngineOptions({ startup, portfolio, resources, fr
       getAdditionalTrackedBaseQuantity: portfolio.getAdditionalTrackedBaseQuantity,
       getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
       ...createLegacyPositionReducerRuntimeOptions({ startup }),
-      aggressivePairs: GC_AGGRESSIVE_CONFIG.enabled === true ? GC_AGGRESSIVE_CONFIG.pairs : {},
-      aggressiveAcceptanceComplete: GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
-      getAggressiveGridState: portfolio.getAggressiveGridState,
-      transitionAggressiveGridState: portfolio.transitionAggressiveGridState,
-      getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
+      ...createAggressiveRuntimeOptions({ portfolio }),
       volatilityPairs: startup.pairs,
       volatilityLogger: startup.logger,
       legacyPositionReducerWorkflow: portfolio.legacyPositionReducerWorkflow,
