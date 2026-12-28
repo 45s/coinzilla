@@ -3,7 +3,10 @@ import test from "node:test"
 import { validateOwnedBuyCancellationResponse } from "./create-owned-buy-cancellation-response-reconciliation.js"
 
 const order = Object.freeze({
-  market: Object.freeze({ id: "binance:ADAUSDT", symbol: "ADAUSDT" }),
+  market: Object.freeze({
+    id: "binance:ADAUSDT",
+    symbol: "ADAUSDT",
+  }),
   side: "BUY",
   clientOrderId: "owned-buy-1",
   brokerOrderId: "broker-buy-1",
@@ -17,7 +20,10 @@ test("returns a typed, actionable failure for an unconfirmed broker cancellation
       state: {},
       markCancellationFailure: async (input) => {
         failureInput = input
-        return { ok: false, errors: [input.error] }
+        return {
+          ok: false,
+          errors: [input.error],
+        }
       },
     },
     order,
