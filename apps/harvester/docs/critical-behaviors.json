@@ -7712,7 +7712,7 @@
         },
         {
           "path": "src/bootstrap/synchronize-configured-market-specifications.test.js",
-          "name": "requires a configured broker for missing market specifications",
+          "name": "rejects an explicitly empty provider-instance configuration",
           "kind": "failure"
         },
         {
