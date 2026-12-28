@@ -254,6 +254,7 @@ nodeTest("allows the Journal-backed cancellation path when Operational State is 
   const harness = createCancellationHarness({
     active: true,
     dependencyOverrides: {
+      requireOperationalStateCancellationDurability: false,
       onOperationalStateCancellationIntent: undefined,
       onOperationalStateCancellationOutcome: undefined,
     },
