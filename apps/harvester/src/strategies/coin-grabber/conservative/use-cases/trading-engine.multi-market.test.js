@@ -255,15 +255,25 @@ function createHarnessAccountingPorts({ accountedFillIds, accountedFills }) {
   return {
     updateTradingAccounting: async ({ fill }) => {
       if (accountedFillIds.has(fill.id)) {
-        return { ok: true, data: { applied: false, duplicate: true } }
+        return {
+          ok: true,
+          data: { applied: false, duplicate: true },
+        }
       }
       accountedFillIds.add(fill.id)
       accountedFills.push(fill)
-      return { ok: true, data: { applied: true, duplicate: false } }
+      return {
+        ok: true,
+        data: { applied: true, duplicate: false },
+      }
     },
     completeRecoveryCycle: async () => ({
       ok: true,
-      data: { eligible: true, freeQuantity: "0.1", realizedNetProfit: "1" },
+      data: {
+        eligible: true,
+        freeQuantity: "0.1",
+        realizedNetProfit: "1",
+      },
     }),
   }
 }
@@ -280,8 +290,14 @@ function createHarnessEnginePorts({
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
-  onOperationalStateCancellationIntent = async () => ({ ok: true, data: { durable: true } }),
-  onOperationalStateCancellationOutcome = async () => ({ ok: true, data: { durable: true } }),
+  onOperationalStateCancellationIntent = async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
+  onOperationalStateCancellationOutcome = async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
 }) {
   return {
     getPortfolio: () => portfolio,
@@ -300,7 +316,10 @@ function createHarnessEnginePorts({
     isStopping: () => false,
     onPause: async ({ symbol, reason }) => pauses.push({ symbol, reason }),
     getVolatilityData: volatilityProtectionEnabled
-      ? () => ({ ok: false, error: new Error("test volatility snapshot unavailable") })
+      ? () => ({
+          ok: false,
+          error: new Error("test volatility snapshot unavailable"),
+        })
       : undefined,
   }
 }
