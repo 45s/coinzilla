@@ -81,7 +81,8 @@ function createConfiguredServer({ createRequestHandler, queries,
    scenarioWorkspace,
    tradingConsoles,
    ledger,
-   additionalRequestHandler } = {}) {
+   youtubeManagerRequestHandler,
+   youtubeManagerAvailability } = {}) {
   const serverReference = { server: null }
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
@@ -97,7 +98,8 @@ function createConfiguredServer({ createRequestHandler, queries,
     scenarioWorkspace,
     tradingConsoles,
     ledger,
-    additionalRequestHandler,
+    youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
     getServer: () => serverReference.server,
   }))
   serverReference.server = server
@@ -140,7 +142,8 @@ function createTradingHistoryApiServer({ createRequestHandler, configuration,
   scenarioWorkspace,
   tradingConsoles,
    ledger,
-   additionalRequestHandler }) {
+   youtubeManagerRequestHandler,
+   youtubeManagerAvailability }) {
   const serverOptions = {
     queries: configuration.queries,
     environment: configuration.environment,
@@ -153,7 +156,8 @@ function createTradingHistoryApiServer({ createRequestHandler, configuration,
     scenarioWorkspace,
     tradingConsoles,
     ledger,
-    additionalRequestHandler,
+    youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
   }
   const server = createConfiguredServer({
     ...serverOptions,
@@ -224,7 +228,8 @@ export async function startTradingHistoryApiServer({
   scenarioWorkspace,
   tradingConsoles,
   ledger,
-  additionalRequestHandler,
+  youtubeManagerRequestHandler,
+  youtubeManagerAvailability,
   createRequestHandler,
 } = {}) {
   const configuration = validateApiServerConfiguration({
@@ -247,7 +252,8 @@ export async function startTradingHistoryApiServer({
     scenarioWorkspace,
     tradingConsoles,
     ledger,
-    additionalRequestHandler,
+    youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
   })
   await startPrimaryServer({
     server,

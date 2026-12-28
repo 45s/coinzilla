@@ -4,29 +4,8 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { EventBus } from "@coinzilla/event-bus"
-import { SystemCustomError } from "@coinzilla/utils"
-import { initializeOptionalYoutubeManager } from "../../youtube-manager/bootstrap/initialize-optional-youtube-manager.js"
 import { startHarvesterLocalApi } from "../../bootstrap/start-harvester-local-api.js"
 import { startTradingHistoryApiServer } from "./trading-history-api.js"
-
-
-async function createUnavailableRequestHandler({ env = {}, createFeature } = {}) {
-  const result = await initializeOptionalYoutubeManager({
-    env,
-    createFeature,
-    logger: { warn() {} },
-  })
-  return result.requestHandler
-}
-
-function createDatabaseOpenError({ message = "YouTube Manager could not open its dedicated SQLite database.", reason = "unable to open database file" } = {}) {
-  const cause = Object.assign(new Error(reason), { code: "SQLITE_CANTOPEN" })
-  return new SystemCustomError(message, {
-    code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
-    context: { stage: "database-open" },
-    cause,
-  })
-}
 
 function createQueries() {
   return Object.freeze({
@@ -63,7 +42,7 @@ test("serves YouTube routes through the existing Harvester API listener", async 
     queries: createQueries(),
     environment: "testnet",
     port: 0,
-    additionalRequestHandler: async ({ request, response, server }) => {
+    youtubeManagerRequestHandler: async ({ request, response, server }) => {
       receivedServer = server
       response.writeHead(200, { "content-type": "application/json" })
       response.end(JSON.stringify({
@@ -88,13 +67,11 @@ test("serves YouTube routes through the existing Harvester API listener", async 
 
 test("serves the Harvester API and shared WebSocket adapter on IPv6 loopback", async () => {
   const eventBus = new EventBus()
-  const additionalRequestHandler = await createUnavailableRequestHandler()
   const api = await startTradingHistoryApiServer({
     queries: createQueries(),
     environment: "testnet",
     eventBus,
     port: 0,
-    additionalRequestHandler,
   })
   try {
     assert.ok(api.addresses.some((address) => address.address === "::1"),
@@ -105,7 +82,7 @@ test("serves the Harvester API and shared WebSocket adapter on IPv6 loopback", a
     )
     assert.equal(response.status, 503)
     assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:4200")
-    assert.equal((await response.json()).error.code, "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED")
+    assert.equal((await response.json()).error.code, "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE")
   } finally {
     await api.close()
     await eventBus.close()
@@ -113,19 +90,17 @@ test("serves the Harvester API and shared WebSocket adapter on IPv6 loopback", a
 })
 
 test("returns an explicit unavailable response when optional YouTube initialization failed", async () => {
-  const additionalRequestHandler = await createUnavailableRequestHandler()
   const api = await startTradingHistoryApiServer({
     queries: createQueries(),
     environment: "testnet",
     port: 0,
-    additionalRequestHandler,
   })
   try {
     const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/session`)
     assert.equal(response.status, 503)
     const body = await response.json()
     assert.equal(body.ok, false)
-    assert.equal(body.error.code, "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED")
+    assert.equal(body.error.code, "HARVESTER_YOUTUBE_MANAGER_UNAVAILABLE")
   } finally {
     await api.close()
   }
@@ -168,10 +143,16 @@ test("composes a specific missing-pairing reason outside the Trading History boo
     },
   })
   try {
-    assert.equal(typeof serverInput.additionalRequestHandler, "function",
-      "The process composition root must inject the feature-owned adapter even when pairing is unavailable.")
-    assert.equal("youtubeManagerAvailability" in serverInput, false,
-      "The generic Trading History transport must not receive feature-specific availability state.")
+    assert.equal(serverInput.youtubeManagerRequestHandler, undefined)
+    assert.deepEqual(serverInput.youtubeManagerAvailability, {
+      state: "unavailable",
+      dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"],
+      error: {
+        code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
+        message: "YouTube Manager pairing is not configured.",
+        reason: "Set YOUTUBE_MANAGER_PAIRING_CODE to a deployment-managed secret containing 32–512 characters.",
+      },
+    })
   } finally {
     await api.close()
     await eventBus.close()
@@ -183,10 +164,14 @@ test("returns the feature-owned initialization code and safe reason when YouTube
     queries: createQueries(),
     environment: "testnet",
     port: 0,
-    additionalRequestHandler: await createUnavailableRequestHandler({
-      env: { YOUTUBE_MANAGER_PAIRING_CODE: "a".repeat(40) },
-      createFeature: async () => { throw createDatabaseOpenError() },
-    }),
+    youtubeManagerAvailability: {
+      state: "unavailable",
+      error: {
+        code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
+        message: "YouTube Manager could not open its dedicated SQLite database.",
+        reason: "SQLITE_CANTOPEN: unable to open database file",
+      },
+    },
   })
   try {
     const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/health/ready`, {
@@ -215,18 +200,15 @@ test("returns unavailable diagnostics with custom Dashboard-origin CORS", async 
     queries: createQueries(),
     environment: "testnet",
     port: 0,
-    additionalRequestHandler: await createUnavailableRequestHandler({
-      env: {
-        YOUTUBE_MANAGER_PAIRING_CODE: "b".repeat(40),
-        YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "http://localhost:4300",
+    youtubeManagerAvailability: {
+      state: "unavailable",
+      dashboardOrigins: ["http://localhost:4300"],
+      error: {
+        code: "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED",
+        message: "YouTube Manager could not open its database.",
+        reason: "SQLITE_CANTOPEN: unable to open [redacted path]",
       },
-      createFeature: async () => {
-        throw createDatabaseOpenError({
-          message: "YouTube Manager could not open its database.",
-          reason: "unable to open [redacted path]",
-        })
-      },
-    }),
+    },
   })
   try {
     const response = await fetch(
@@ -242,12 +224,10 @@ test("returns unavailable diagnostics with custom Dashboard-origin CORS", async 
 })
 
 test("answers local Dashboard preflight requests while YouTube initialization is unavailable", async () => {
-  const additionalRequestHandler = await createUnavailableRequestHandler()
   const api = await startTradingHistoryApiServer({
     queries: createQueries(),
     environment: "testnet",
     port: 0,
-    additionalRequestHandler,
   })
   try {
     const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/pairing`, {

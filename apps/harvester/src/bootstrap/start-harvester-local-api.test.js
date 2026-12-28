@@ -5,9 +5,9 @@ import { startHarvesterLocalApi } from "./start-harvester-local-api.js"
 function createYoutubeManager({ close, requestHandler = () => undefined } = {}) {
   return {
     feature: {
+      requestHandler,
       close,
     },
-    requestHandler,
     availability: {
       state: "available",
       error: null,
@@ -43,8 +43,8 @@ test("composes the API and optional YouTube feature and closes both resources", 
   })
 
   assert.equal(service.address, api.address)
-  assert.equal(serverInput.additionalRequestHandler, feature.requestHandler)
-  assert.equal("youtubeManagerAvailability" in serverInput, false)
+  assert.equal(serverInput.youtubeManagerRequestHandler, feature.feature.requestHandler)
+  assert.equal(serverInput.youtubeManagerAvailability, feature.availability)
   await service.close()
   assert.deepEqual(calls, ["api", "youtube"])
 })

@@ -1,52 +1,10 @@
 import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js"
-import { handleYoutubeManagerApiRequest } from "../infrastructure/http/handle-youtube-manager-api-request.js"
 import { resolveSafeDashboardOrigins } from "../infrastructure/config/resolve-server-config.js"
 import {
   YoutubeManagerInitializationError,
   toYoutubeManagerSafeDiagnostic,
   toYoutubeManagerSafeErrorSummary,
 } from "../application/errors/youtube-manager-initialization-error.js"
-
-function createRequestHandler({ feature, availability } = {}) {
-  return ({ request, response, server } = {}) => handleYoutubeManagerApiRequest({
-    request,
-    response,
-    requestHandler: feature?.requestHandler,
-    availability,
-    getServer: () => server,
-  })
-}
-
-function createUnavailableResult({ availability, dashboardOrigins } = {}) {
-  const unavailable = Object.freeze({
-    ...availability,
-    dashboardOrigins,
-  })
-  return Object.freeze({
-    feature: null,
-    availability: unavailable,
-    requestHandler: createRequestHandler({
-      feature: null,
-      availability: unavailable,
-    }),
-  })
-}
-
-function createAvailableResult({ feature, dashboardOrigins } = {}) {
-  const availability = Object.freeze({
-    state: "available",
-    error: null,
-    dashboardOrigins,
-  })
-  return Object.freeze({
-    feature,
-    availability,
-    requestHandler: createRequestHandler({
-      feature,
-      availability,
-    }),
-  })
-}
 
 function resolvePairingAvailability({ env } = {}) {
   const pairingCode = env?.YOUTUBE_MANAGER_PAIRING_CODE
@@ -90,34 +48,11 @@ function logInitializationFailure({ logger, error, diagnostic } = {}) {
   }
 }
 
-function createInitializationFailureResult({ cause, logger, dashboardOrigins } = {}) {
-  const error = cause instanceof YoutubeManagerInitializationError
-    || (typeof cause?.code === "string" && cause.code.startsWith("YOUTUBE_MANAGER_"))
-    ? cause
-    : new YoutubeManagerInitializationError({
-      stage: "application",
-      cause,
-    })
-  const diagnostic = toYoutubeManagerSafeDiagnostic({ error })
-  logInitializationFailure({
-    logger,
-    error,
-    diagnostic,
-  })
-  return createUnavailableResult({
-    availability: {
-      state: "unavailable",
-      error: diagnostic,
-    },
-    dashboardOrigins,
-  })
-}
-
 /**
  * Initialize YouTube independently of Harvester's trading-history persistence.
  *
  * @param {{ env?: object, logger?: object, createFeature?: Function }} input
- * @returns {Promise<{ feature: object | null, availability: object, requestHandler: Function }>}
+ * @returns {Promise<{ feature: object | null, availability: object }>}
  */
 export async function initializeOptionalYoutubeManager({
   env = process.env,
@@ -127,9 +62,12 @@ export async function initializeOptionalYoutubeManager({
   const dashboardOrigins = resolveSafeDashboardOrigins({ env })
   const pairingAvailability = resolvePairingAvailability({ env })
   if (pairingAvailability) {
-    return createUnavailableResult({
-      availability: pairingAvailability,
-      dashboardOrigins,
+    return Object.freeze({
+      feature: null,
+      availability: Object.freeze({
+        ...pairingAvailability,
+        dashboardOrigins,
+      }),
     })
   }
   try {
@@ -137,15 +75,35 @@ export async function initializeOptionalYoutubeManager({
       env,
       logger,
     })
-    return createAvailableResult({
+    return Object.freeze({
       feature,
-      dashboardOrigins,
+      availability: Object.freeze({
+        state: "available",
+        error: null,
+        dashboardOrigins,
+      }),
     })
   } catch (cause) {
-    return createInitializationFailureResult({
-      cause,
+    const error = cause instanceof YoutubeManagerInitializationError
+      || (typeof cause?.code === "string" && cause.code.startsWith("YOUTUBE_MANAGER_"))
+      ? cause
+      : new YoutubeManagerInitializationError({
+        stage: "application",
+        cause,
+      })
+    const diagnostic = toYoutubeManagerSafeDiagnostic({ error })
+    logInitializationFailure({
       logger,
-      dashboardOrigins,
+      error,
+      diagnostic,
+    })
+    return Object.freeze({
+      feature: null,
+      availability: Object.freeze({
+        state: "unavailable",
+        error: diagnostic,
+        dashboardOrigins,
+      }),
     })
   }
 }

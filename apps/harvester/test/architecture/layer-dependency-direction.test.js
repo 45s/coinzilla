@@ -600,8 +600,18 @@ test("Operational State record schema bounds remain owned by its infrastructure 
   const sharedDomainFiles = await listDirectoryNames(
     path.join(sourceRoot, "shared/domain"),
   )
-  const sharedIdentitySource = await readFile(
-    path.join(sourceRoot, "shared/domain/durable-fact-identity.js"),
+  const operationalStateDomainFiles = await listDirectoryNames(
+    path.join(sourceRoot, "operational-state/domain"),
+  )
+  const sharedInfrastructureFiles = await listDirectoryNames(
+    path.join(sourceRoot, "shared/infrastructure"),
+  )
+  const operationalStateIdentitySource = await readFile(
+    path.join(sourceRoot, "operational-state/domain/durable-fact-identity.js"),
+    "utf8",
+  )
+  const operationalStateIdentityContractSource = await readFile(
+    path.join(sourceRoot, "operational-state/application/durable-fact-identity.js"),
     "utf8",
   )
   const operationalStateSchemaSource = await readFile(
@@ -614,10 +624,33 @@ test("Operational State record schema bounds remain owned by its infrastructure 
     false,
     "Shared domain must not own the Operational State record-envelope schema module.",
   )
-  assert.doesNotMatch(
-    sharedIdentitySource,
-    /FORMAT_VERSION|DEFAULT_SCHEMA_VERSION|MAX_RUNTIME_SESSION_ID_LENGTH|MAX_FACT_DATA_BYTES|MAX_RECORD_BYTES|SEQUENCE_PATTERN/,
-    "Shared durable-fact contracts may expose generic identity constraints, not Operational State record-envelope or storage limits.",
+  assert.equal(
+    sharedDomainFiles.includes("durable-fact-identity.js"),
+    false,
+    "Durable-fact identity constraints belong to Operational State, not generic shared domain.",
+  )
+  assert.ok(
+    operationalStateDomainFiles.includes("durable-fact-identity.js"),
+    "Operational State domain must own durable-fact identity constraints and canonical identity validation.",
+  )
+  assert.match(
+    operationalStateIdentitySource,
+    /export const MAX_FACT_ID_LENGTH/,
+    "The maximum durable-fact identity length must be defined by Operational State.",
+  )
+  assert.match(
+    operationalStateIdentityContractSource,
+    /from ["']\.\.\/domain\/durable-fact-identity\.js["']/,
+    "Cross-context consumers must use the public Operational State application identity contract.",
+  )
+  assert.equal(
+    sharedInfrastructureFiles.includes("durable-fact-hash.js"),
+    false,
+    "Shared infrastructure must not expose a durable-fact-specific hashing contract.",
+  )
+  assert.ok(
+    sharedInfrastructureFiles.includes("sha256.js"),
+    "Shared infrastructure may expose the generic SHA-256 primitive without owning durable-fact semantics.",
   )
   assert.match(
     operationalStateSchemaSource,

@@ -7,9 +7,9 @@ import { startTradingHistoryApi } from "../../src/bootstrap/trading-history/star
 function createYoutubeManager({ close, requestHandler = () => undefined } = {}) {
   return {
     feature: {
+      requestHandler,
       close,
     },
-    requestHandler,
     availability: Object.freeze({
       state: "available",
       error: null,
@@ -38,9 +38,8 @@ test("composes the optional YouTube feature and closes API resources before the 
     },
   })
 
-  assert.equal(serverInput.additionalRequestHandler, feature.requestHandler)
-  assert.equal("youtubeManagerAvailability" in serverInput, false,
-    "Trading History transport must receive only a neutral feature-handler port.")
+  assert.equal(serverInput.youtubeManagerRequestHandler, feature.feature.requestHandler)
+  assert.equal(serverInput.youtubeManagerAvailability, feature.availability)
   assert.deepEqual(service.address, {
     address: "127.0.0.1",
     port: 4201,

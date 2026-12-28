@@ -1,5 +1,5 @@
 import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
-import { handleEarlyRequestRoutes } from "./trading-history-api-auxiliary-routes.js"
+import { handleEarlyRequestRoutes, handleOptionalYoutubeManagerRequest } from "./trading-history-api-auxiliary-routes.js"
 import {
   API_PREFIX,
   LIST_ROUTES,
@@ -230,6 +230,22 @@ function handleRequestFailure({ error, logger, request, response, route } = {}) 
 
 
 
+async function handleYoutubeManagerRoute({
+  request,
+  response,
+  youtubeManagerRequestHandler,
+  youtubeManagerAvailability,
+  getServer,
+} = {}) {
+  return handleOptionalYoutubeManagerRequest({
+    request,
+    response,
+    youtubeManagerRequestHandler,
+    youtubeManagerAvailability,
+    getServer,
+  })
+}
+
 function createRequestHandler({ queries,
    environment,
    logger,
@@ -241,7 +257,8 @@ function createRequestHandler({ queries,
    scenarioWorkspace,
    tradingConsoles,
    ledger,
-   additionalRequestHandler,
+   youtubeManagerRequestHandler,
+   youtubeManagerAvailability,
    getServer } = {}) {
   return async (...requestArguments) => {
     const [request, response] = requestArguments
@@ -253,10 +270,12 @@ function createRequestHandler({ queries,
     response.tradingHistoryOrigin = isLocalDashboardOrigin(request.headers.origin) ? request.headers.origin : undefined
     response.scenarioRunnerOrigin = response.tradingHistoryOrigin
     try {
-      if (typeof additionalRequestHandler === "function" && await additionalRequestHandler({
+      if (await handleYoutubeManagerRoute({
         request,
         response,
-        server: getServer(),
+        youtubeManagerRequestHandler,
+        youtubeManagerAvailability,
+        getServer,
       })) {
         return
       }

@@ -39,7 +39,8 @@ export async function startHarvesterLocalApi({
       ...options,
       startServer: (serverOptions) => startServer({
         ...serverOptions,
-        additionalRequestHandler: youtubeManager.requestHandler,
+        youtubeManagerRequestHandler: youtubeManager.feature?.requestHandler,
+        youtubeManagerAvailability: youtubeManager.availability,
       }),
     })
   } catch (startupError) {

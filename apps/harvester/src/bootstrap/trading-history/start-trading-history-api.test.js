@@ -1450,7 +1450,7 @@ test("keeps Harvester API startup available when YouTube pairing is not configur
   })
   try {
     assert.equal(
-      serverInput.additionalRequestHandler,
+      serverInput.youtubeManagerRequestHandler,
       undefined,
       "An unavailable optional YouTube database must not be mounted as a partially initialized handler.",
     )
@@ -1494,7 +1494,7 @@ test("keeps Harvester API startup available when its independent YouTube SQLite 
   })
   try {
     assert.equal(
-      serverInput.additionalRequestHandler,
+      serverInput.youtubeManagerRequestHandler,
       undefined,
       "An invalid independent YouTube database path must fail closed without mounting a partial feature.",
     )
