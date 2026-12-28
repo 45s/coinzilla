@@ -514,3 +514,27 @@ test("Operational State process-bootstrap filenames rely on their parent folder 
     "The Operational State process-bootstrap folder supplies its context identity; startup and process-store modules must use responsibility-based filenames.",
   )
 })
+
+
+test("Operational State follows its documented bounded-context and process-composition layout", async () => {
+  const contextDirectory = path.join(sourceRoot, "operational-state")
+  const contextEntries = await readdir(contextDirectory, { withFileTypes: true })
+  const contextLayers = contextEntries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+
+  assert.deepEqual(
+    contextLayers,
+    ["application", "infrastructure", "use-cases"],
+    "Operational State keeps its real application, infrastructure and use-case layers as documented; do not invent an extra bootstrap layer or collapse use cases into a sibling technical folder.",
+  )
+
+  const processBootstrapDirectory = path.join(sourceRoot, "bootstrap/operational-state")
+  const processBootstrapEntries = await readdir(processBootstrapDirectory)
+  assert.ok(
+    processBootstrapEntries.includes("startup.js") &&
+      processBootstrapEntries.includes("prepare-process-store.js"),
+    "Process-wide Operational State composition stays under src/bootstrap/operational-state as required by Harvester AGENTS.md.",
+  )
+})
