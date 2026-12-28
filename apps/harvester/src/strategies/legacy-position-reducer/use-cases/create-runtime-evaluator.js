@@ -2,8 +2,8 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
-import { createSubmissionDiagnostic } from "./transition-policy-diagnostic-data.js"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
+import { createSubmissionDiagnostic } from "./transition-policy-diagnostic-data.js"
 
 function ensureLprReasonPrefix(reason) {
   if (typeof reason !== "string" || !reason.trim()) {
