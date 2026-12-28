@@ -146,8 +146,9 @@ function emitConservativeStageDiagnostic({ stageDiagnostics,
   status,
   timing,
   error } = {}) {
+  let record
   try {
-    stageDiagnostics.logger?.debug?.({
+    record = {
       message: "Conservative shutdown stage diagnostic",
       diagnosticArea: "CONSERVATIVE_SHUTDOWN",
       diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
@@ -165,9 +166,34 @@ function emitConservativeStageDiagnostic({ stageDiagnostics,
         ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
         ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
       } : {}),
-    })
+    }
   } catch {
-    // A diagnostic failure must not affect Conservative shutdown safety.
+    // A diagnostic projection failure must not affect shutdown safety.
+    return
+  }
+  try {
+    stageDiagnostics.logger?.debug?.(record)
+  } catch {
+    // DEBUG diagnostics are best-effort.
+  }
+  if (status === "STARTED" || status === "COMPLETED") {
+    try {
+      stageDiagnostics.logger?.info?.(record)
+    } catch {
+      // Operator-visible progress logging is best-effort.
+    }
+    return
+  }
+  if (!["FAILED", "BLOCKED", "ABORTED", "TIMED_OUT"].includes(status)) {
+    return
+  }
+  try {
+    const failureLogger = typeof stageDiagnostics.logger?.warn === "function"
+      ? stageDiagnostics.logger.warn
+      : stageDiagnostics.logger?.error
+    failureLogger?.call(stageDiagnostics.logger, record)
+  } catch {
+    // Operator-visible failure logging is best-effort.
   }
 }
 
