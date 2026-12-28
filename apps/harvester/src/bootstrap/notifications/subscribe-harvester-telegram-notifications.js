@@ -203,7 +203,10 @@ function createPolicyFilteredNotificationEventBus({ eventBus, policy } = {}) {
           return
         }
         if (startupOrderingEnabled && name === "order.submitted" && !startupNotificationObserved) {
-          pendingStartupOrderEvents.push({ handler, event })
+          pendingStartupOrderEvents.push({
+            handler,
+            event,
+          })
           return
         }
         if (name === "bot.started") {
