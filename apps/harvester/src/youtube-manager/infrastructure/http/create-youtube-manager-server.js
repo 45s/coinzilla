@@ -67,7 +67,7 @@ function resolveReadiness({ isReady, request, logger } = {}) {
       error: {
         code: "YOUTUBE_MANAGER_READINESS_CHECK_FAILED",
         message: "YouTube Manager readiness check failed.",
-        reason: resolveYoutubeManagerSafeFailureReason(error),
+        reason: "The underlying operation failed. See the Harvester log entry for component=youtube-manager to inspect the cause.",
       },
     }
   }
