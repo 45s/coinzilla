@@ -234,6 +234,7 @@ async function executeBrokerCancellation({
     const cancelResult = await broker.cancelOrder({ order })
     return persistCancellationClassification({
       callback,
+      required: requireOperationalStateCancellationDurability,
       order,
       reason,
       cancelResult,
@@ -243,6 +244,7 @@ async function executeBrokerCancellation({
   } catch (error) {
     return handleCancellationRpcException({
       error,
+      required: requireOperationalStateCancellationDurability,
       callback,
       order,
       reason,
@@ -267,6 +269,7 @@ async function cancelOrderWithOperationalStateTransition({
   } = dependencies
   const intentFailure = await persistCancellationIntent({
     callback: onOperationalStateCancellationIntent,
+    required: requireOperationalStateCancellationDurability,
     order,
     reason,
     logger,
