@@ -1,9 +1,8 @@
 import { compareDecimal, normalizeDecimalString } from "@coinzilla/utils"
-import { isValidBinanceSpotSymbol } from "../../domain/binance-market-symbol.js"
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const isAssetCode = (value) => typeof value === "string" && /^[A-Z0-9]{1,20}$/.test(value)
-const isMarketSymbol = isValidBinanceSpotSymbol
+const isMarketSymbol = (value) => typeof value === "string" && /^[A-Z0-9]{5,20}$/.test(value)
 
 function requirePrecision({ value, field }) {
   if (!Number.isInteger(value) || value < 0) {
@@ -14,7 +13,7 @@ function requirePrecision({ value, field }) {
 /**
  * Count the effective decimal places in a positive exchange increment.
  *
- * @param {string} value - Exact decimal increment returned by Binance.
+ * @param {string} value - Exact decimal increment returned by the configured broker.
  * @returns {number} Number of fractional decimal places after trailing zeroes are removed.
  */
 export function decimalPlaces(value) {
@@ -35,7 +34,7 @@ right: "0" }) <= 0) {
 }
 
 /**
- * Build one market specification from authoritative Binance exchange increments.
+ * Build one market specification from authoritative broker exchange increments.
  *
  * @param {{metadata: object}} options - Normalized public Binance market metadata.
  * @returns {{baseAsset: string, market: object}} Base-token identity and pair-specific precision.
