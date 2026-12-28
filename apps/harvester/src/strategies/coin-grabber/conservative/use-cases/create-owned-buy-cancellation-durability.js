@@ -222,6 +222,7 @@ async function executeBrokerCancellation({
                                            reason,
                                            logger,
                                            state,
+                                           requireOperationalStateCancellationDurability = true,
                                          }) {
   logOrderLifecycle({
     logger,
@@ -260,6 +261,7 @@ async function cancelOrderWithOperationalStateTransition({
     broker,
     onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome,
+    requireOperationalStateCancellationDurability,
     logger,
     state,
   } = dependencies
@@ -283,6 +285,7 @@ async function cancelOrderWithOperationalStateTransition({
   if (pauseGate) {
     const recordedOutcome = await persistCancellationOutcome({
       callback: onOperationalStateCancellationOutcome,
+      required: requireOperationalStateCancellationDurability,
       order,
       reason,
       outcome: "NOT_SENT",
@@ -303,6 +306,7 @@ async function cancelOrderWithOperationalStateTransition({
   return executeBrokerCancellation({
     broker,
     callback: onOperationalStateCancellationOutcome,
+    required: requireOperationalStateCancellationDurability,
     order,
     reason,
     logger,
