@@ -527,7 +527,7 @@ nodeTest("explains deferred submission gates with and without a stable reason co
       deferred: true,
       reason: "CUSTOM_FINAL_GATE_REJECTED",
     }, "CUSTOM_FINAL_GATE_REJECTED",
-    "REASON: Order submission was deferred because gate CUSTOM_FINAL_GATE_REJECTED rejected the action."],
+    "REASON: Order submission was deferred because the final execution gate CUSTOM_FINAL_GATE_REJECTED rejected the action."],
     [{
       deferred: true,
     }, undefined, "REASON: Order submission was deferred by a final execution gate."],
