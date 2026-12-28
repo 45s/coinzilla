@@ -28,6 +28,8 @@ async function createFixture({ getSymbolFilters } = {}) {
           ok: true,
           data: {
             market: { symbol, baseAsset: { code: "LINK" }, quoteAsset: { code: "FDUSD" } },
+            supportedOrderTypes: ["LIMIT", "LIMIT_MAKER"],
+            unvalidatedConstraints: [],
             tradingRules: {
               constraints: [
                 { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
