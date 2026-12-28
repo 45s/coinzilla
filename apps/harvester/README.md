@@ -205,7 +205,7 @@ The default production provider-adapter factory map currently supports Binance. 
 
 Harvester synchronizes missing market specifications automatically during startup. When a market is added to any strategy pair configuration but is absent from `token-specification.json`, startup requests authoritative metadata from the configured broker adapter before strict application-configuration validation. The synchronization is broker-neutral and shared by all strategies; strategy configuration remains the sole source of strategy settings.
 
-The registry remains grouped by base asset, with each token's `markets` object keyed by exact market symbol. Each market entry stores the quote asset and precision counts derived from the broker's exact price and quantity increments:
+The registry remains grouped by base asset, with each token's `markets` object keyed by exact market symbol. Each market entry stores the quote asset and precision counts derived from the broker's exact price and quantity increments; newly synchronized entries also persist complete canonical trading-rule metadata:
 
 ```json
 {
