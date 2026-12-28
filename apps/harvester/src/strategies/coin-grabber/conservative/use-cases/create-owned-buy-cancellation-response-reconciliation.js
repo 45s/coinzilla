@@ -371,6 +371,35 @@ function isExactTerminalRegistryOrder({ order, reconciledOrder } = {}) {
     ["CANCELED", "FILLED", "REJECTED", "EXPIRED"].includes(reconciledOrder?.status)
 }
 
+function reconcileAlreadyFilledCancellation({
+  context,
+  order,
+  currentOrder,
+  cancellation,
+  reasonPrefix,
+}) {
+  if (currentOrder?.status !== "FILLED" || cancellation.status !== "CANCELED") {
+    return null
+  }
+  if (!isExactTerminalRegistryOrder({
+    order,
+    reconciledOrder: currentOrder,
+  })) {
+    return createCancellationRegistryFailure({
+      context,
+      order,
+      reasonPrefix,
+      operation: "verify-filled-order-ownership",
+      reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
+      explanation: "REASON: The existing FILLED OrderRegistry record does not match the exact owned BUY identity; cancellation reconciliation remains unresolved.",
+    })
+  }
+  return {
+    ok: true,
+    data: { reconciledOrder: currentOrder },
+  }
+}
+
 function applyCancellationRegistryUpdate({
                                            context,
                                            order,
@@ -379,24 +408,18 @@ function applyCancellationRegistryUpdate({
                                          }) {
   try {
     const currentOrder = resolveCurrentRegistryOrder({
-                                                       registry: context.state.registry,
-                                                       order,
-                                                     })
-    if (currentOrder?.status === "FILLED" && cancellation.status === "CANCELED") {
-      if (!isExactTerminalRegistryOrder({ order, reconciledOrder: currentOrder })) {
-        return createCancellationRegistryFailure({
-          context,
-          order,
-          reasonPrefix,
-          operation: "verify-filled-order-ownership",
-          reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
-          explanation: "REASON: The existing FILLED OrderRegistry record does not match the exact owned BUY identity; cancellation reconciliation remains unresolved.",
-        })
-      }
-      return {
-        ok: true,
-        data: { reconciledOrder: currentOrder },
-      }
+      registry: context.state.registry,
+      order,
+    })
+    const filledCancellation = reconcileAlreadyFilledCancellation({
+      context,
+      order,
+      currentOrder,
+      cancellation,
+      reasonPrefix,
+    })
+    if (filledCancellation) {
+      return filledCancellation
     }
     const update = context.state.registry.applyUpdate({ order: cancellation })
     if (update.unknown) {
@@ -411,10 +434,13 @@ function applyCancellationRegistryUpdate({
     }
     context.state.registry = update.registry
     const reconciledOrder = resolveCurrentRegistryOrder({
-                                                          registry: context.state.registry,
-                                                          order,
-                                                        })
-    if (!isExactTerminalRegistryOrder({ order, reconciledOrder })) {
+      registry: context.state.registry,
+      order,
+    })
+    if (!isExactTerminalRegistryOrder({
+      order,
+      reconciledOrder,
+    })) {
       return createCancellationRegistryFailure({
         context,
         order,
