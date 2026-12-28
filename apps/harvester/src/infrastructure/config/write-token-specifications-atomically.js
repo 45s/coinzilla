@@ -70,7 +70,7 @@ async function replaceRegistryAtomically({ specificationPath, tokenSpecification
   let temporaryCreated = false
   let operationError
   try {
-    await writeFile(temporaryPath, `${JSON.stringify(tokenSpecifications, null, 2)}\\n`, {
+    await writeFile(temporaryPath, `${JSON.stringify(tokenSpecifications, null, 2)}\n`, {
       encoding: "utf8",
       flag: "wx",
       mode,
