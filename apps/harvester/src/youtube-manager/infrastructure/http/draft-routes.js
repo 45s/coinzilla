@@ -1,6 +1,7 @@
-import { corsHeaders, sendError, sendJson } from "./http-response.js"
 import { readApiJsonBody } from "./http-request-body.js"
+import { corsHeaders, sendError, sendJson } from "./http-response.js"
 import { requireMutationSession, resolveAuthenticatedSession } from "./http-security.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 
 const SAFE_USE_CASE_MESSAGES = Object.freeze({
   ACCOUNT_NOT_CONNECTED: "Select a connected YouTube account.",
@@ -15,6 +16,11 @@ const SAFE_USE_CASE_MESSAGES = Object.freeze({
 })
 
 function sendUseCaseError({ request, response, error, allowedOrigins }) {
+  logYoutubeManagerRouteFailure({
+    request,
+    error,
+    operation: "draft-use-case",
+  })
   const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)
     ? error.code
     : "REQUEST_FAILED"
@@ -43,6 +49,9 @@ function sendUseCaseError({ request, response, error, allowedOrigins }) {
     message: Object.hasOwn(SAFE_USE_CASE_MESSAGES, code)
       ? SAFE_USE_CASE_MESSAGES[code]
       : "The request could not be completed.",
+    reason: conflictCodes.has(code)
+      ? undefined
+      : resolveYoutubeManagerSafeFailureReason(error),
     headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
   })
@@ -72,12 +81,18 @@ statusCode: 200,
 headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
 body: { drafts } })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "list-drafts",
+    })
     sendError({ request,
 response,
 statusCode: 503,
 code: "DRAFTS_UNAVAILABLE",
 message: "Draft data is temporarily unavailable.",
+reason: resolveYoutubeManagerSafeFailureReason(error),
 headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }) })
   }
@@ -292,12 +307,18 @@ statusCode: 200,
 headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
 body: { submissions } })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "submission-history",
+    })
     sendError({ request,
 response,
 statusCode: 503,
 code: "SUBMISSIONS_UNAVAILABLE",
 message: "Submission history is temporarily unavailable.",
+reason: resolveYoutubeManagerSafeFailureReason(error),
 headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }) })
   }

@@ -79,6 +79,9 @@ function createSharedState() {
     orderRegistry: OrderRegistry.empty(),
     legacyPositions: new Map(),
     legacyPositionReducerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerSellReservations: new Map(),
+    legacyPositionReducerCycleStates: new Map(),
+    legacyPositionReducerCycleOutcomes: new Map(),
     updateQueue: Promise.resolve(),
   }
 }

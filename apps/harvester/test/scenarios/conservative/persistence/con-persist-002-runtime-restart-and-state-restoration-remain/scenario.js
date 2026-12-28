@@ -50,7 +50,7 @@ export const scenario = defineScenario({
       relatedRequirements: ["CON-SPEC-7.1"],
       relatedCriticalBehaviors: [],
       relatedSourceFiles: [
-      "src/shared/application/restore-harvester-operational-state.js",
+      "src/operational-state/application/restore-state.js",
       "src/bootstrap/start-harvester.js",
       "src/application/operator/create-harvester-readiness-report.js",
     ],

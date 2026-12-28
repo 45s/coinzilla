@@ -1,5 +1,5 @@
-import { corsHeaders, sendError, sendJson, sendRedirect } from "./http-response.js"
 import { readPairingBody, hasValidPairingBody } from "./http-request-body.js"
+import { corsHeaders, sendError, sendJson, sendRedirect } from "./http-response.js"
 import {
   CSRF_COOKIE,
   SESSION_COOKIE,
@@ -8,6 +8,7 @@ import {
   hasValidLocalRequestContext,
   resolveAuthenticatedSession,
 } from "./http-security.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 
 async function issuePairingSession({ request, pairSession, body }) {
   if (typeof pairSession !== "function") {return { status: "unavailable" }}
@@ -20,8 +21,16 @@ async function issuePairingSession({ request, pairSession, body }) {
     })
     return issuedSession === null ? { status: "invalid" } : { status: "issued",
 issuedSession }
-  } catch {
-    return { status: "unavailable" }
+  } catch (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "pair-session",
+    })
+    return {
+      status: "unavailable",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
+    }
   }
 }
 
@@ -103,6 +112,7 @@ response,
 statusCode: 503,
 code: "PAIRING_UNAVAILABLE",
       message: "Pairing is temporarily unavailable.",
+      reason: result.reason ?? "See the Harvester log entry for component=youtube-manager to inspect the underlying cause.",
       headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
     })
@@ -127,6 +137,26 @@ allowedOrigins })
     headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
     body: { authenticated: true },
+  })
+}
+
+function sendLogoutFailure({ request, response, error, allowedOrigins } = {}) {
+  logYoutubeManagerRouteFailure({
+    request,
+    error,
+    operation: "revoke-session",
+  })
+  sendError({
+    request,
+    response,
+    statusCode: 503,
+    code: "SESSION_UNAVAILABLE",
+    message: "The session could not be revoked.",
+    reason: resolveYoutubeManagerSafeFailureReason(error),
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
   })
 }
 
@@ -163,15 +193,12 @@ allowedOrigins }),
   }
   try {
     await revokeSession(request)
-  } catch {
-    sendError({
+  } catch (error) {
+    sendLogoutFailure({
       request,
       response,
-      statusCode: 503,
-      code: "SESSION_UNAVAILABLE",
-      message: "The session could not be revoked.",
-      headers: corsHeaders({ origin: request.headers.origin,
-allowedOrigins }),
+      error,
+      allowedOrigins,
     })
     return
   }
@@ -255,13 +282,19 @@ dashboardOrigin: request.headers.origin })
 allowedOrigins }),
       body: result,
     })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "oauth-start",
+    })
     sendError({
       request,
       response,
       statusCode: 503,
       code: "OAUTH_UNAVAILABLE",
       message: "Google authorization is temporarily unavailable.",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
       headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
     })
@@ -297,8 +330,20 @@ location: `${allowedOrigins[0]}/?youtubeManager=unavailable` })
       : allowedOrigins[0]
     sendRedirect({ response,
 location: `${dashboardOrigin}/?youtubeManager=connected` })
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "oauth-callback",
+    })
+    const dashboardOrigin = allowedOrigins.includes(error?.dashboardOrigin)
+      ? error.dashboardOrigin
+      : allowedOrigins[0]
+    const callbackErrorCode = typeof error?.code === "string"
+      && /^[A-Z0-9_]{1,80}$/.test(error.code)
+      ? error.code
+      : "YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED"
     sendRedirect({ response,
-location: `${allowedOrigins[0]}/?youtubeManager=authorization_failed` })
+location: `${dashboardOrigin}/?youtubeManager=authorization_failed&youtubeManagerErrorCode=${encodeURIComponent(callbackErrorCode)}` })
   }
 }

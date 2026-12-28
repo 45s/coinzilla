@@ -20,7 +20,7 @@ export const scenario = makeSharedAccountReservationScenario({
   "rsReservationOwner": "legacy-position-reducer"
 },
   implementation: [
-  "apps/harvester/src/shared/bootstrap/create-harvester-trading-engine.js",
+  "apps/harvester/src/bootstrap/create-harvester-trading-engine.js",
   "apps/harvester/src/domain/orders/allocate-order-commitments.js"
 ],
 })

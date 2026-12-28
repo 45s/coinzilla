@@ -4,6 +4,7 @@ import { Injectable, inject } from '@angular/core';
 export type YouTubeManagerOAuthCallbackResult =
   | 'connected'
   | 'authorization_failed'
+  | `authorization_failed:${string}`
   | 'unavailable'
   | null;
 
@@ -36,12 +37,21 @@ export class YouTubeManagerBrowserPlatform {
     ) {
       return null;
     }
+    const callbackErrorCode = query.get('youtubeManagerErrorCode');
     query.delete('youtubeManager');
+    query.delete('youtubeManagerErrorCode');
     const nextSearch = query.toString();
     const nextUrl = view.location.pathname
       + (nextSearch ? `?${nextSearch}` : '')
       + view.location.hash;
     view.history.replaceState(null, '', nextUrl);
+    if (
+      result === 'authorization_failed'
+      && typeof callbackErrorCode === 'string'
+      && /^[A-Z0-9_]{1,80}$/.test(callbackErrorCode)
+    ) {
+      return `authorization_failed:${callbackErrorCode}`;
+    }
     return result;
   }
 }

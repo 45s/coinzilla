@@ -200,7 +200,10 @@ test("marks invalid_grant accounts for reauthorization but preserves credentials
   await assert.rejects(
     revoked.useCases.getAccessToken({ ownerId: "owner",
 accountId: "account-id" }),
-    (error) => error.code === "REAUTHORIZATION_REQUIRED" && !error.message.includes("sensitive"),
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "REAUTHORIZATION_REQUIRED"
+      && error.cause?.code === "invalid_grant"
+      && !error.message.includes("sensitive"),
   )
   assert.deepEqual(revoked.calls.reauthorization, [{ ownerId: "owner",
 accountId: "account-id" }])
@@ -215,7 +218,9 @@ accountId: "account-id" }])
   await assert.rejects(
     unavailable.useCases.getAccessToken({ ownerId: "owner",
 accountId: "account-id" }),
-    (error) => error.code === "GOOGLE_TEMPORARILY_UNAVAILABLE",
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "GOOGLE_TEMPORARILY_UNAVAILABLE"
+      && error.cause?.message === "network timeout",
   )
   assert.deepEqual(unavailable.calls.reauthorization, [])
 })
@@ -236,7 +241,9 @@ accountId: "account-id" }), true)
   await assert.rejects(
     failed.useCases.disconnectAccount({ ownerId: "owner",
 accountId: "account-id" }),
-    (error) => error.code === "GOOGLE_REVOCATION_FAILED",
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "GOOGLE_REVOCATION_FAILED"
+      && error.cause?.message === "provider failure",
   )
 })
 
@@ -277,7 +284,9 @@ test("revokes an unpersisted refresh token when Google identity verification fai
       state: "state-value-012345678901234567890123",
       code: "google-code",
     }),
-    /private userinfo transport detail/,
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "GOOGLE_ACCOUNT_LINK_FAILED"
+      && error.cause?.message === "private userinfo transport detail",
   )
   assert.deepEqual(calls.upserts, [])
   assert.deepEqual(calls.revoked, [{ token: "refresh-token" }])

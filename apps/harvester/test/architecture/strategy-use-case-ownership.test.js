@@ -151,6 +151,24 @@ test("strategy-owned filenames rely on their bounded-context folder for strategy
     "Every strategy folder supplies its identity; domain, use-case, bootstrap and infrastructure filenames must describe responsibility without repeating the strategy name.",
   )
 })
+test("generic account runtime registry owns only account-wide state", async () => {
+  const source = await readFile(path.join(sourceRoot, "application/providers/account-runtime-registry.js"), "utf8")
+  assert.doesNotMatch(
+    source,
+    /StrategyId|Conservative|Aggressive|LegacyPositionReducer|recoveryLedgers|legacyPositions|legacyPositionReducer/,
+    "The account runtime registry must not declare or validate strategy-owned state; strategies create and own their own accounting state.",
+  )
+})
+
+test("generic Portfolio workflow does not own Conservative recovery accounting state", async () => {
+  const source = await readFile(path.join(sourceRoot, "use-cases/create-portfolio-workflow.js"), "utf8")
+  assert.doesNotMatch(
+    source,
+    /RecoveryLedger|recoveryLedgers|initialRecoveryLedgers|Conservative/,
+    "The account Portfolio workflow owns only the shared Portfolio and transition queue; Conservative owns RecoveryLedger state.",
+  )
+})
+
 test("shared Portfolio workflow delegates strategy capabilities without owning strategy implementation", async () => {
   const source = await readFile(path.join(sourceRoot, "use-cases/create-portfolio-workflow.js"), "utf8")
   assert.equal(
@@ -164,6 +182,11 @@ test("shared Portfolio workflow delegates strategy capabilities without owning s
     "Strategy-specific accounting, recovery, grid and inventory behavior must be implemented by strategy-owned capabilities.",
   )
   assert.match(source, /createPortfolioCapabilities/, "The shared workflow must receive strategy-specific capabilities through composition.")
+  assert.doesNotMatch(
+    source,
+    /onOperationalStateRecoveryCycle|onRecoveryCycleCompleted/,
+    "Conservative recovery-cycle persistence and publication ports must be composed directly into Conservative capabilities.",
+  )
 })
 
 
@@ -209,7 +232,7 @@ test("Conservative recovery and pause invariants remain inside the owning bounde
   await assert.rejects(access(genericRecoveryValidator), { code: "ENOENT" })
 
   const sharedFactValidation = await readFile(
-    path.join(sourceRoot, "infrastructure/operational-state/fact-validation.js"),
+    path.join(sourceRoot, "operational-state/infrastructure/fact-validation.js"),
     "utf8",
   )
   assert.doesNotMatch(
@@ -219,7 +242,7 @@ test("Conservative recovery and pause invariants remain inside the owning bounde
   )
 
   const strategyFactValidators = await readFile(
-    path.join(sourceRoot, "shared/bootstrap/create-harvester-strategy-fact-validators.js"),
+    path.join(sourceRoot, "bootstrap/create-harvester-strategy-fact-validators.js"),
     "utf8",
   )
   assert.match(

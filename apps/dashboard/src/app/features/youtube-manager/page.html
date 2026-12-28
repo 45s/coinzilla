@@ -29,7 +29,8 @@
   } @else if (pairingState() === 'unavailable') {
     <section class="state-panel error-state">
       <strong>Local YouTube Manager unavailable</strong>
-      <p>Start Harvester and verify the optional YouTube Manager configuration, then retry. The feature runs inside Harvester and never submits trading commands.</p>
+      <p>{{ errorMessage() ?? 'The optional YouTube Manager feature could not be initialized.' }}</p>
+      <p>The feature runs inside Harvester and does not depend on Trading History. Correct the reported reason and retry.</p>
       <button type="button" class="quiet-button" (click)="initialize()">Retry connection</button>
     </section>
   } @else if (pairingState() === 'unpaired') {
@@ -183,6 +184,7 @@
                     <span class="submission-state" [class.warning]="latest.status === 'unknown'" [class.connected]="latest.status === 'succeeded'">
                       Latest attempt #{{ latest.attemptNumber }} · {{ latest.status.toUpperCase() }}
                       @if (latest.errorCode) { · {{ latest.errorCode }} }
+                      @if (latest.errorMessage) { · {{ latest.errorMessage }} }
                     </span>
                   }
                 </div>
@@ -228,6 +230,7 @@
                 <span>Draft {{ submission.draftId }} · {{ submission.createdAt | date:'medium' }}</span>
                 @if (submission.youtubeCommentId) { <small>YouTube comment ID: {{ submission.youtubeCommentId }}</small> }
                 @if (submission.errorCode) { <small>{{ submission.errorCode }}</small> }
+                @if (submission.errorMessage) { <small>{{ submission.errorMessage }}</small> }
               </div>
               <span class="status-tag" [class.connected]="submission.status === 'succeeded'" [class.warning]="submission.status === 'unknown'" [class.failed]="submission.status === 'failed'">{{ submission.status.toUpperCase() }}</span>
             </article>

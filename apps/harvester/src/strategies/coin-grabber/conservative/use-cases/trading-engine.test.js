@@ -18,13 +18,13 @@ import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { evaluateRecoveryCompletion } from "../domain/recovery-completion.js"
 import { createMarketBook, isPostOnlyOrderCrossing, RecoveryLedger, updateTradingAccounting, conservativeStrategyPolicy } from "../index.js"
-import { createHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
+import { createHarvesterTradingEngine } from "../../../../bootstrap/create-harvester-trading-engine.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createAccountIntegritySafetyHalt } from "../../../../use-cases/create-account-integrity-safety-halt.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../domain/strategy.js"
-import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createLatestTransitionEvaluator } from "../../../../bootstrap/create-latest-transition-evaluator.js"
 
 const baseAsset = new Asset({
   id: "doge",
@@ -354,6 +354,14 @@ const DEFAULT_HARNESS_OPTIONS = {
   },
   canTrade: canTradeByDefault,
   isStopping: stoppingByDefault,
+  onOperationalStateCancellationIntent: async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
+  onOperationalStateCancellationOutcome: async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
 }
 
 async function createHarness(options = {}) {

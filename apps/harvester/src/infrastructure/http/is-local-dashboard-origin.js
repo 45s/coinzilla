@@ -11,8 +11,9 @@ export function isLocalDashboardOrigin(origin) {
   }
   try {
     const parsedOrigin = new URL(origin)
+    const loopbackHost = ["127.0.0.1", "localhost", "[::1]"].includes(parsedOrigin.hostname)
     return parsedOrigin.protocol === "http:"
-      && (parsedOrigin.hostname === "127.0.0.1" || parsedOrigin.hostname === "localhost")
+      && loopbackHost
       && parsedOrigin.origin === origin
       && parsedOrigin.username === ""
       && parsedOrigin.password === ""

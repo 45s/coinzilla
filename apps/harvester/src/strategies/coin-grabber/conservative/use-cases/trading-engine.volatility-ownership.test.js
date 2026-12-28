@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js";
 import { conservativeStrategyPolicy } from "../index.js";
-import { createHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js";
-import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js";
+import { createHarvesterTradingEngine } from "../../../../bootstrap/create-harvester-trading-engine.js";
+import { createLatestTransitionEvaluator } from "../../../../bootstrap/create-latest-transition-evaluator.js";
 
 const rsOnlyMarketSymbol = "LINEAUSDT";
 const rsOnlyMarketSnapshot = {

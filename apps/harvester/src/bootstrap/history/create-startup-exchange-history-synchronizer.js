@@ -312,12 +312,17 @@ function resolveConfiguredHistorySymbols({ appConfig } = {}) {
 }
 
 function resolveStartupHistorySymbols({ startup } = {}) {
-  return [
+  const symbolScopes = [
     startup?.executionSymbols,
     startup?.marketSymbols,
     resolveConfiguredHistorySymbols({ appConfig: startup?.appConfig }),
     startup?.enabledSymbols,
-  ].find((symbols) => Array.isArray(symbols) && symbols.length > 0) ?? []
+  ]
+  return [...new Set(symbolScopes.flatMap((symbols) =>
+    Array.isArray(symbols)
+      ? symbols.filter((symbol) => typeof symbol === "string" && symbol.trim().length > 0)
+      : [],
+  ))]
 }
 
 export function createStartupExchangeHistorySynchronizer({

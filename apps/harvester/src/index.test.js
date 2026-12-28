@@ -9,7 +9,7 @@ import { HARVESTER_EVENT_NAMES } from "./application/events/event-names.js"
 import { appConfig as defaultAppConfig } from "../config/index.js"
 import { main as startMain, runDirectExecution } from "./index.js"
 import { describeProcessError } from "./infrastructure/logging/describe-process-error.js"
-import { prepareOptionalJournal } from "./infrastructure/journal/prepare-optional-journal.js"
+import { prepareOptionalJournal } from "./journal/infrastructure/prepare-optional-journal.js"
 import { UnvalidatedMarketExchangeConstraintsError } from "./domain/market/errors/unvalidated-market-exchange-constraints-error.js"
 import { StrategyId } from "./shared/domain/strategy-ids.js"
 

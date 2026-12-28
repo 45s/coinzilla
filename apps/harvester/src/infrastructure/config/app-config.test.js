@@ -12,7 +12,7 @@ import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { OPERATOR_CONTROL_CONFIG } from "../../../config/operator-control.js"
 import { appConfig } from "../../../config/index.js"
 import { loadAppConfig } from "./load-app-config.js"
-import { createHarvesterStrategyConfigValidators } from "../../shared/bootstrap/create-harvester-strategy-config-validators.js"
+import { createHarvesterStrategyConfigValidators } from "../../bootstrap/create-harvester-strategy-config-validators.js"
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 const validateConfig = (config) => validateAppConfig({

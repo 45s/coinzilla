@@ -1,11 +1,20 @@
+import { SystemCustomError } from "@coinzilla/utils"
+
 const COMMENT_THREADS_ENDPOINT = "https://youtube.googleapis.com/youtube/v3/commentThreads"
 const REQUEST_TIMEOUT_MS = 15_000
 
-export class YouTubeDataApiError extends Error {
-  constructor({ code, status = 0, outcome = "failed" }) {
-    super("The YouTube API request could not be completed.")
-    this.name = "YouTubeDataApiError"
-    this.code = code
+export class YouTubeDataApiError extends SystemCustomError {
+  constructor({ code, status = 0, outcome = "failed", cause }) {
+    super("The YouTube API request could not be completed.", {
+      code,
+      context: {
+        component: "youtube-manager",
+        operation: "insert-top-level-comment",
+        status,
+        outcome,
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
     this.status = status
     this.outcome = outcome
   }
@@ -70,12 +79,13 @@ status: response.status })
 async function readResponsePayload({ response }) {
   try {
     return await response.json()
-  } catch {
+  } catch (cause) {
     const code = response.ok ? "youtube_response_invalid" : "youtube_outcome_unknown"
     throw new YouTubeDataApiError({
       code,
       status: response.status,
       outcome: "unknown",
+      cause,
     })
   }
 }
@@ -116,10 +126,11 @@ commentText })
         response = await fetchImpl(createCommentRequest({ accessToken,
 videoId,
 commentText }))
-      } catch {
+      } catch (cause) {
         throw new YouTubeDataApiError({
           code: "youtube_network_outcome_unknown",
           outcome: "unknown",
+          cause,
         })
       }
       const payload = await readResponsePayload({ response })

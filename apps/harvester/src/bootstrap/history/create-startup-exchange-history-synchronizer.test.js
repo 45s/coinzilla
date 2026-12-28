@@ -548,11 +548,22 @@ test("reports an already-running startup synchronization without starting anothe
   assert.equal(fixture.logs.error.length, 0)
 })
 
-test("uses resolved market symbols before configured fallback symbols", async () => {
+test("synchronizes the union of execution, resolved, configured, and enabled market scopes", async () => {
   const fixture = createHistoryFixture()
-  fixture.startup.executionSymbols = []
-  fixture.startup.marketSymbols = ["ETHUSDT"]
-  fixture.startup.appConfig.marketSymbols = ["BTCUSDT"]
+  fixture.startup.executionSymbols = ["LINKUSDT", "ZROUSDT", "DOGEUSDT"]
+  fixture.startup.marketSymbols = ["LINKUSDT", "ZROUSDT", "DOGEUSDT"]
+  fixture.startup.enabledSymbols = ["ADAUSDT", "ARBUSDT", "LINEAUSDT"]
+  fixture.startup.appConfig.marketSymbols = ["ADAUSDT", "ARBUSDT"]
+  fixture.startup.appConfig.strategies = {
+    legacyPositionReducer: {
+      enabled: true,
+      pairs: {
+        ADAUSDT: { enabled: true },
+        ARBUSDT: { enabled: true },
+        LINEAUSDT: { enabled: true },
+      },
+    },
+  }
   let receivedSymbols = []
   const synchronize = createStartupExchangeHistorySynchronizer({
     createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
@@ -569,13 +580,11 @@ test("uses resolved market symbols before configured fallback symbols", async ()
 
   await synchronize(fixture)
 
-  assert.deepEqual(receivedSymbols, ["ETHUSDT"])
-
-  fixture.startup.marketSymbols = []
-  fixture.startup.appConfig.marketSymbols = ["DOGEUSDT"]
-  await synchronize(fixture)
-
-  assert.deepEqual(receivedSymbols, ["DOGEUSDT"])
+  assert.deepEqual(
+    receivedSymbols,
+    ["LINKUSDT", "ZROUSDT", "DOGEUSDT", "ADAUSDT", "ARBUSDT", "LINEAUSDT"],
+    "Startup Ledger history must cover every configured/enabled market, not stop at the first non-empty strategy execution list.",
+  )
 })
 
 test("preserves safe diagnostics and provider error codes from unexpected failures", async () => {

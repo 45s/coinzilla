@@ -27,6 +27,7 @@ const unknownSubmission: CommentSubmission = {
   status: 'unknown',
   youtubeCommentId: null,
   errorCode: 'youtube_network_outcome_unknown',
+  errorMessage: 'The YouTube request outcome is unknown. YouTube may have accepted the comment; do not retry this draft automatically.',
   createdAt: '2026-12-18T00:00:00.000Z',
   completedAt: '2026-12-18T00:00:01.000Z',
 };
@@ -49,6 +50,7 @@ describe('YouTubeManagerComponent', () => {
     listDrafts: ReturnType<typeof vi.fn>;
     listSubmissions: ReturnType<typeof vi.fn>;
     submitDraft: ReturnType<typeof vi.fn>;
+    createDraft: ReturnType<typeof vi.fn>;
   };
   let platform: {
     confirm: ReturnType<typeof vi.fn>;
@@ -64,6 +66,7 @@ describe('YouTubeManagerComponent', () => {
       listDrafts: vi.fn().mockResolvedValue({ drafts: [draft] }),
       listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
       submitDraft: vi.fn().mockResolvedValue({ submission: unknownSubmission }),
+      createDraft: vi.fn().mockRejectedValue(new Error('The YouTube Manager session is missing its CSRF token. Pair the Dashboard again.')),
     };
     platform = {
       confirm: vi.fn().mockReturnValue(false),
@@ -99,6 +102,18 @@ describe('YouTubeManagerComponent', () => {
     expect(api.listDrafts).toHaveBeenCalledTimes(1);
   });
 
+  it('requires explicit account assignment instead of selecting the first connected account', () => {
+    const component = fixture.componentInstance;
+    expect(component.selectedAccountId()).toBe('');
+    component.videoUrl.set('https://youtu.be/abcdefghijk');
+    component.commentBody.set('one manually assigned comment');
+    expect(component.canCreateDraft()).toBe(false);
+
+    component.updateSelectedAccount({ target: { value: 'account-1' } } as unknown as Event);
+    expect(component.selectedAccountId()).toBe('account-1');
+    expect(component.canCreateDraft()).toBe(true);
+  });
+
   it('requires a separate browser confirmation for each individual public comment', async () => {
     const confirm = platform.confirm;
     confirm.mockReturnValueOnce(false).mockReturnValueOnce(true);
@@ -115,6 +130,7 @@ describe('YouTubeManagerComponent', () => {
     expect(api.submitDraft).toHaveBeenCalledTimes(1);
     expect(api.submitDraft).toHaveBeenCalledWith('draft-1', '00000000-0000-4000-8000-000000000001');
     expect(fixture.componentInstance.noticeMessage()).toContain('outcome is unknown');
+    expect(fixture.componentInstance.noticeMessage()).toContain('do not retry this draft automatically');
     expect(fixture.componentInstance.canSubmitDraft(draft)).toBe(false);
   });
 
@@ -136,6 +152,37 @@ describe('YouTubeManagerComponent', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed'));
   });
 
+  it('shows an actionable message for a typed Google OAuth callback failure', async () => {
+    fixture.destroy();
+    platform.readOAuthCallbackResult.mockReturnValue('authorization_failed:YOUTUBE_SCOPE_NOT_GRANTED');
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('YouTube comment permission was not granted'));
+  });
+
+  it('surfaces feature-owned browser client errors instead of replacing them with generic fallbacks', async () => {
+    const component = fixture.componentInstance;
+    component.selectedAccountId.set('account-1');
+    component.videoUrl.set('https://youtu.be/abcdefghijk');
+    component.commentBody.set('one manually assigned comment');
+
+    await component.createDraft();
+
+    expect(component.errorMessage()).toBe(
+      'The YouTube Manager session is missing its CSRF token. Pair the Dashboard again.',
+    );
+  });
+
+  it('explains missing historical encryption keys after an OAuth callback', async () => {
+    fixture.destroy();
+    platform.readOAuthCallbackResult.mockReturnValue(
+      'authorization_failed:YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE',
+    );
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('YOUTUBE_MANAGER_CREDENTIAL_KEYS'));
+  });
+
   it('displays the safe error message returned by the local service', async () => {
     api.listAccounts.mockRejectedValue(new HttpErrorResponse({
       status: 503,
@@ -143,23 +190,36 @@ describe('YouTubeManagerComponent', () => {
         error: {
           code: 'OAUTH_UNAVAILABLE',
           message: 'Google authorization is temporarily unavailable.',
+          reason: 'The credential store could not be opened.',
         },
       },
     }));
     await fixture.componentInstance.refreshData();
-    expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
+    expect(fixture.componentInstance.errorMessage()).toBe(
+      'CODE: OAUTH_UNAVAILABLE — Google authorization is temporarily unavailable. REASON: The credential store could not be opened.',
+    );
   });
 
   it('describes the optional Harvester-hosted feature when its API is unavailable', async () => {
     fixture.destroy();
-    api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 503 }));
+    api.getSession.mockRejectedValue(new HttpErrorResponse({
+      status: 503,
+      error: {
+        error: {
+          code: 'YOUTUBE_MANAGER_DATABASE_OPEN_FAILED',
+          message: 'YouTube Manager could not open its dedicated SQLite database.',
+          reason: 'SQLITE_CANTOPEN: unable to open database file',
+        },
+      },
+    }));
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
     await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('unavailable'));
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Start Harvester and verify the optional YouTube Manager configuration');
+    expect(text).toContain('CODE: YOUTUBE_MANAGER_DATABASE_OPEN_FAILED — YouTube Manager could not open its dedicated SQLite database. REASON: SQLITE_CANTOPEN: unable to open database file');
+    expect(text).toContain('does not depend on Trading History');
     expect(text).not.toContain('isolated YouTube Manager service');
     expect(text).not.toContain('does not use Harvester');
   });

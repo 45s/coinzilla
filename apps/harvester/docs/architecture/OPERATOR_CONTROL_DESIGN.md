@@ -28,7 +28,7 @@ apps/harvester/src/
       authorize-operator-actor.js
       create-harvester-operator.js
     ports/
-      operational-state.port.js
+      store.port.js
   use-cases/
     operator-control/
       pause-market.js

@@ -244,7 +244,7 @@ function makeWorkflow({
   })
 }
 
-test("initializes missing shared workflow maps and rejects malformed frozen state", () => {
+test("keeps LPR accounting maps inside its workflow when composing mutable or frozen account state", () => {
   const sharedState = {
     portfolio: new Portfolio(),
     orderRegistry: OrderRegistry.empty(),
@@ -259,9 +259,12 @@ test("initializes missing shared workflow maps and rejects malformed frozen stat
     "legacyPositionReducerCycleStates",
     "legacyPositionReducerCycleOutcomes",
   ]) {
-    assert.equal(sharedState[key] instanceof Map, true, `sharedState.${key} must be initialized as a Map.`)
+    assert.equal(Object.hasOwn(sharedState, key), false,
+      `The generic account state must not acquire the LPR-owned ${key} map.`)
   }
   assert.equal(workflow.getOrderRegistry(), sharedState.orderRegistry)
+  assert.equal(workflow.getOrCreateCycleState({ marketId: market.id }).status, "ACCUMULATING",
+    "The LPR workflow must initialize and use its private cycle-state map.")
 
   const frozenState = Object.freeze({
     portfolio: new Portfolio(),
@@ -269,10 +272,10 @@ test("initializes missing shared workflow maps and rejects malformed frozen stat
     legacyPositions: new Map(),
     updateQueue: Promise.resolve(),
   })
-  assert.throws(
-    () => createLegacyPositionReducerAccountingWorkflow({ sharedState: frozenState }),
-    /sharedState\.legacyPositionReducerBuyExecutionByCycle must be a Map/,
-  )
+  const frozenWorkflow = createLegacyPositionReducerAccountingWorkflow({ sharedState: frozenState })
+  assert.equal(frozenWorkflow.getOrderRegistry(), frozenState.orderRegistry)
+  assert.equal(frozenWorkflow.getOrCreateCycleState({ marketId: market.id }).status, "ACCUMULATING",
+    "The LPR workflow must compose over frozen generic account state without mutating it.")
 })
 
 test("keeps a stable current cycle identity until the cycle is completed", () => {

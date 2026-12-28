@@ -9,8 +9,8 @@ import {
   hasControlCharacters,
   isAuthenticatedLocalOperatorIdentity,
 } from "../src/infrastructure/security/local-operator-identity.js"
-import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
-import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
+import { createFileOperationalStateStore } from "../src/operational-state/infrastructure/create-file-store.js"
+import { resolveOperationalStateDirectory } from "../src/operational-state/infrastructure/resolve-directory.js"
 import { createLegacyPositionReducerStopWorkflow } from "../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))

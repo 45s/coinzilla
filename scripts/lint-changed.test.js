@@ -157,12 +157,14 @@ test("strict policy inherits the canonical workspace rules and overrides only ap
     harvesterStrictConfig,
     unrelatedStrictConfig,
     harvesterTestStrictConfig,
+    consolidatedScenarioStrictConfig,
   ] = await Promise.all([
     workspace.calculateConfigForFile("scripts/eslint-policy.test.js"),
     strict.calculateConfigForFile("scripts/eslint-policy.test.js"),
     strict.calculateConfigForFile("apps/harvester/src/strict-policy-fixture.js"),
     strict.calculateConfigForFile("packages/utils/src/strict-policy-fixture.js"),
     strict.calculateConfigForFile("apps/harvester/src/strict-policy-fixture.test.js"),
+    strict.calculateConfigForFile("apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js"),
   ]);
 
   assert.deepEqual(workspaceConfig.rules.complexity, [2, { max: 20 }], "The existing workspace complexity threshold must remain 20.");
@@ -189,6 +191,7 @@ test("strict policy inherits the canonical workspace rules and overrides only ap
   ], "Changed Harvester production JavaScript must have a 600-line responsibility-size ceiling.");
   assert.deepEqual(unrelatedStrictConfig.rules["max-lines"], workspaceConfig.rules["max-lines"], "The Harvester file-size policy must not affect other workspaces.");
   assert.deepEqual(harvesterTestStrictConfig.rules["max-lines"], workspaceConfig.rules["max-lines"], "The production file-size policy must not constrain test-suite files.");
+  assert.deepEqual(consolidatedScenarioStrictConfig.rules["max-lines"], workspaceConfig.rules["max-lines"], "The consolidated canonical HSR scenario registry must remain exempt from the production module-size ceiling.");
 
   assert.deepEqual(strictConfig.rules.eqeqeq, workspaceConfig.rules.eqeqeq, "Unrelated canonical rules must be inherited unchanged.");
   assert.deepEqual(strictConfig.languageOptions.globals, workspaceConfig.languageOptions.globals, "Canonical runtime globals must be inherited unchanged.");

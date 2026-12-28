@@ -76,17 +76,7 @@ function createSerializedAccountTransitionQueue() {
   }
 }
 
-function defineCoreAccountStateProperties({
-  state,
-  getPortfolio,
-  setPortfolio,
-  getRecoveryLedgers,
-  setRecoveryLedgers,
-  getOrderRegistry,
-  setOrderRegistry,
-  getLegacyPositions,
-  setLegacyPositions,
-}) {
+function defineCoreAccountStateProperties({ state, getPortfolio, setPortfolio, getOrderRegistry, setOrderRegistry, getUpdateQueue, setUpdateQueue }) {
   const definitions = [
     {
       property: "portfolio",
@@ -96,13 +86,6 @@ function defineCoreAccountStateProperties({
       errorMessage: "Account workflow portfolio must be a Portfolio",
     },
     {
-      property: "recoveryLedgers",
-      getValue: getRecoveryLedgers,
-      setValue: setRecoveryLedgers,
-      isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow recoveryLedgers must be a Map",
-    },
-    {
       property: "orderRegistry",
       getValue: getOrderRegistry,
       setValue: setOrderRegistry,
@@ -110,136 +93,31 @@ function defineCoreAccountStateProperties({
       errorMessage: "Account workflow orderRegistry must be an OrderRegistry",
     },
     {
-      property: "legacyPositions",
-      getValue: getLegacyPositions,
-      setValue: setLegacyPositions,
-      isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow legacyPositions must be a Map",
+      property: "updateQueue",
+      getValue: getUpdateQueue,
+      setValue: setUpdateQueue,
+      isValid: (value) => value !== null && typeof value?.then === "function",
+      errorMessage: "Account workflow updateQueue must be Promise-like",
     },
   ]
   for (const definition of definitions) {
-    defineValidatedStateProperty({
-      state,
-      ...definition,
-    })
+    defineValidatedStateProperty({ state,
+...definition })
   }
-}
-
-function defineLegacyPositionReducerExecutionStateProperties({
-  state,
-  getLegacyPositionReducerBuyExecutionByCycle,
-  setLegacyPositionReducerBuyExecutionByCycle,
-  getLegacyPositionReducerSellReservations,
-  setLegacyPositionReducerSellReservations,
-}) {
-  const definitions = [
-    {
-      property: "legacyPositionReducerBuyExecutionByCycle",
-      getValue: getLegacyPositionReducerBuyExecutionByCycle,
-      setValue: setLegacyPositionReducerBuyExecutionByCycle,
-      isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow legacyPositionReducerBuyExecutionByCycle must be a Map",
-    },
-    {
-      property: "legacyPositionReducerSellReservations",
-      getValue: getLegacyPositionReducerSellReservations,
-      setValue: setLegacyPositionReducerSellReservations,
-      isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow legacyPositionReducerSellReservations must be a Map",
-    },
-  ]
-  for (const definition of definitions) {
-    defineValidatedStateProperty({
-      state,
-      ...definition,
-    })
-  }
-}
-
-function defineLegacyPositionReducerCycleStateProperties({
-  state,
-  getLegacyPositionReducerCycleStates,
-  setLegacyPositionReducerCycleStates,
-  getLegacyPositionReducerCycleOutcomes,
-  setLegacyPositionReducerCycleOutcomes,
-}) {
-  const definitions = [
-    {
-      property: "legacyPositionReducerCycleStates",
-      getValue: getLegacyPositionReducerCycleStates,
-      setValue: setLegacyPositionReducerCycleStates,
-      isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow legacyPositionReducerCycleStates must be a Map",
-    },
-    {
-      property: "legacyPositionReducerCycleOutcomes",
-      getValue: getLegacyPositionReducerCycleOutcomes,
-      setValue: setLegacyPositionReducerCycleOutcomes,
-      isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow legacyPositionReducerCycleOutcomes must be a Map",
-    },
-  ]
-  for (const definition of definitions) {
-    defineValidatedStateProperty({
-      state,
-      ...definition,
-    })
-  }
-}
-
-function defineAccountQueueStateProperty({ state, getUpdateQueue, setUpdateQueue }) {
-  defineValidatedStateProperty({
-    state,
-    property: "updateQueue",
-    getValue: getUpdateQueue,
-    setValue: setUpdateQueue,
-    isValid: (value) => value !== null && typeof value?.then === "function",
-    errorMessage: "Account workflow updateQueue must be Promise-like",
-  })
-}
-
-function defineLegacyPositionReducerAccountStateProperties(input) {
-  defineLegacyPositionReducerExecutionStateProperties(input)
-  defineLegacyPositionReducerCycleStateProperties(input)
-  defineAccountQueueStateProperty(input)
-}
-
-function defineAccountTradingStateProperties(input) {
-  defineCoreAccountStateProperties(input)
-  defineLegacyPositionReducerAccountStateProperties(input)
 }
 
 function createAccountTradingState() {
-  // CG and LPR accounting share one account-level serialization queue and canonical state.
   let portfolio = new Portfolio()
-  let recoveryLedgers = new Map()
   let orderRegistry = OrderRegistry.empty()
-  let legacyPositions = new Map()
-  let legacyPositionReducerBuyExecutionByCycle = new Map()
-  let legacyPositionReducerSellReservations = new Map()
-  let legacyPositionReducerCycleStates = new Map()
-  let legacyPositionReducerCycleOutcomes = new Map()
   let updateQueue = Promise.resolve()
   const state = createAccountStateCollections()
   state.runTransition = createSerializedAccountTransitionQueue()
-  defineAccountTradingStateProperties({
+  defineCoreAccountStateProperties({
     state,
     getPortfolio: () => portfolio,
     setPortfolio: (value) => { portfolio = value },
-    getRecoveryLedgers: () => recoveryLedgers,
-    setRecoveryLedgers: (value) => { recoveryLedgers = value },
     getOrderRegistry: () => orderRegistry,
     setOrderRegistry: (value) => { orderRegistry = value },
-    getLegacyPositions: () => legacyPositions,
-    setLegacyPositions: (value) => { legacyPositions = value },
-    getLegacyPositionReducerBuyExecutionByCycle: () => legacyPositionReducerBuyExecutionByCycle,
-    setLegacyPositionReducerBuyExecutionByCycle: (value) => { legacyPositionReducerBuyExecutionByCycle = value },
-    getLegacyPositionReducerSellReservations: () => legacyPositionReducerSellReservations,
-    setLegacyPositionReducerSellReservations: (value) => { legacyPositionReducerSellReservations = value },
-    getLegacyPositionReducerCycleStates: () => legacyPositionReducerCycleStates,
-    setLegacyPositionReducerCycleStates: (value) => { legacyPositionReducerCycleStates = value },
-    getLegacyPositionReducerCycleOutcomes: () => legacyPositionReducerCycleOutcomes,
-    setLegacyPositionReducerCycleOutcomes: (value) => { legacyPositionReducerCycleOutcomes = value },
     getUpdateQueue: () => updateQueue,
     setUpdateQueue: (value) => { updateQueue = value },
   })

@@ -10,7 +10,7 @@ import {
 import { makeEventPublisher } from "../src/application/events/event-publisher.js"
 import { publishLifecycleEvent } from "../src/application/events/publish-lifecycle-event.js"
 import { createBinanceBrokerAdapter } from "../src/infrastructure/brokers/binance-broker-adapter.js"
-import { prepareOptionalJournal } from "../src/infrastructure/journal/prepare-optional-journal.js"
+import { prepareOptionalJournal } from "../src/journal/infrastructure/prepare-optional-journal.js"
 
 const EVENT_BUS_CLOSE_TIMEOUT_MS = 5000
 
@@ -135,40 +135,123 @@ function createAuditOutcome({ snapshot, orders }) {
   })
 }
 
-async function cleanupAuditResources({ broker, journalService, eventBus }) {
-  const cleanupErrors = []
-  if (broker && typeof broker.disconnect === "function") {
-    try {
-      await broker.disconnect()
-    } catch (error) {
-      cleanupErrors.push(error)
-    }
+async function cleanupBroker({ broker }) {
+  if (!broker || typeof broker.disconnect !== "function") {
+    return []
   }
-  if (journalService && typeof journalService.close === "function") {
-    try {
-      const result = await journalService.close()
-      if (result?.ok !== true) {
-        cleanupErrors.push(...(result?.errors?.length ? result.errors : [
-          new Error("TESTNET account audit Journal close failed"),
-        ]))
-      }
-    } catch (error) {
-      cleanupErrors.push(error)
-    }
+  try {
+    await broker.disconnect()
+    return []
+  } catch (error) {
+    return [error]
   }
-  if (eventBus && typeof eventBus.close === "function") {
-    try {
-      const result = await eventBus.close({ timeoutMs: EVENT_BUS_CLOSE_TIMEOUT_MS })
-      if (result?.ok !== true) {
-        cleanupErrors.push(...(result?.errors?.length ? result.errors : [
-          new Error("TESTNET account audit EventBus close failed"),
-        ]))
-      }
-    } catch (error) {
-      cleanupErrors.push(error)
-    }
+}
+
+function getCleanupErrors({ result, message }) {
+  if (result?.ok === true) {
+    return []
   }
-  return cleanupErrors
+  if (result?.errors?.length) {
+    return result.errors
+  }
+  return [new Error(message)]
+}
+
+async function cleanupJournal({ journalService }) {
+  if (!journalService || typeof journalService.close !== "function") {
+    return []
+  }
+  try {
+    const result = await journalService.close()
+    return getCleanupErrors({
+      result,
+      message: "TESTNET account audit Journal close failed",
+    })
+  } catch (error) {
+    return [error]
+  }
+}
+
+async function cleanupEventBus({ eventBus }) {
+  if (!eventBus || typeof eventBus.close !== "function") {
+    return []
+  }
+  try {
+    const result = await eventBus.close({ timeoutMs: EVENT_BUS_CLOSE_TIMEOUT_MS })
+    return getCleanupErrors({
+      result,
+      message: "TESTNET account audit EventBus close failed",
+    })
+  } catch (error) {
+    return [error]
+  }
+}
+
+async function cleanupAuditResources(resources) {
+  return [
+    ...await cleanupBroker(resources),
+    ...await cleanupJournal(resources),
+    ...await cleanupEventBus(resources),
+  ]
+}
+
+/**
+ * Capture a read-only TESTNET account baseline without starting Harvester,
+ * subscribing to market streams, or enabling the trading engine.
+ */
+async function executeTestnetAccountAudit({
+  resources,
+  env,
+  logger,
+  now,
+  createEventBus,
+  createJournalService,
+  brokerAdapterFactory,
+}) {
+  assertAuditEnvironment({ env })
+  resources.eventBus = createEventBus({ eventBusLogger: logger })
+  resources.journalService = await createReadyJournal({
+    eventBus: resources.eventBus,
+    logger,
+    env,
+    createJournalService,
+  })
+  const eventPublisher = makeEventPublisher({
+    eventBus: resources.eventBus,
+    logger,
+    flush: () => resources.journalService.flush(),
+  })
+  resources.broker = brokerAdapterFactory({
+    config: {
+      apiKey: env.BINANCE_API_KEY,
+      apiSecret: env.BINANCE_API_SECRET_KEY,
+    },
+    logger,
+  })
+  await resources.broker.connect()
+  const snapshot = await captureAccountSnapshot({
+    broker: resources.broker,
+    eventPublisher,
+  })
+  const orders = await captureOpenOrders({
+    broker: resources.broker,
+    eventPublisher,
+    now,
+  })
+  return createAuditOutcome({
+    snapshot,
+    orders,
+  })
+}
+
+function mergeCleanupErrors({ outcome, cleanupErrors }) {
+  if (cleanupErrors.length === 0) {
+    return outcome
+  }
+  return toResult({
+    errors: [...(outcome?.errors ?? []), ...cleanupErrors],
+    ...(outcome?.data === undefined ? {} : { data: outcome.data }),
+  })
 }
 
 /**
@@ -183,46 +266,17 @@ export async function runTestnetAccountAudit({
   createJournalService = prepareOptionalJournal,
   brokerAdapterFactory = createBinanceBrokerAdapter,
 } = {}) {
-  let eventBus
-  let journalService
-  let broker
+  const resources = {}
   let outcome
-
   try {
-    assertAuditEnvironment({ env })
-    eventBus = createEventBus({ eventBusLogger: logger })
-    journalService = await createReadyJournal({
-      eventBus,
-      logger,
+    outcome = await executeTestnetAccountAudit({
+      resources,
       env,
-      createJournalService,
-    })
-    const eventPublisher = makeEventPublisher({
-      eventBus,
       logger,
-      flush: () => journalService.flush(),
-    })
-    broker = brokerAdapterFactory({
-      config: {
-        apiKey: env.BINANCE_API_KEY,
-        apiSecret: env.BINANCE_API_SECRET_KEY,
-      },
-      logger,
-    })
-    await broker.connect()
-
-    const snapshot = await captureAccountSnapshot({
-      broker,
-      eventPublisher,
-    })
-    const orders = await captureOpenOrders({
-      broker,
-      eventPublisher,
       now,
-    })
-    outcome = createAuditOutcome({
-      snapshot,
-      orders,
+      createEventBus,
+      createJournalService,
+      brokerAdapterFactory,
     })
     logger.info?.({
       message: "TESTNET account preflight audit durably journaled",
@@ -235,19 +289,12 @@ export async function runTestnetAccountAudit({
   } catch (error) {
     outcome = toResult({ error })
   } finally {
-    const cleanupErrors = await cleanupAuditResources({
-      broker,
-      journalService,
-      eventBus,
+    const cleanupErrors = await cleanupAuditResources(resources)
+    outcome = mergeCleanupErrors({
+      outcome,
+      cleanupErrors,
     })
-    if (cleanupErrors.length > 0) {
-      outcome = toResult({
-        errors: [...(outcome?.errors ?? []), ...cleanupErrors],
-        ...(outcome?.data === undefined ? {} : { data: outcome.data }),
-      })
-    }
   }
-
   return outcome ?? toResult({ error: new Error("TESTNET account audit did not produce a result") })
 }
 

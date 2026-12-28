@@ -1,9 +1,44 @@
-export class CommentSubmissionUseCaseError extends Error {
-  constructor({ code, message }) {
-    super(message)
-    this.name = "CommentSubmissionUseCaseError"
-    this.code = code
+import { SystemCustomError } from "@coinzilla/utils"
+
+export class CommentSubmissionUseCaseError extends SystemCustomError {
+  constructor({ code, message, cause }) {
+    super(message, {
+      code,
+      context: {
+        component: "youtube-manager",
+        operation: "submit-comment",
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
   }
+}
+
+const SUBMISSION_FAILURE_MESSAGES = Object.freeze({
+  reauthorization_required: "The assigned Google account must be reauthorized before another submission.",
+  REAUTHORIZATION_REQUIRED: "The assigned Google account must be reauthorized before another submission.",
+  google_authorization_unavailable: "Google could not issue an access token. Check the account connection and Google OAuth availability.",
+  GOOGLE_TEMPORARILY_UNAVAILABLE: "Google could not issue an access token. Check the account connection and Google OAuth availability.",
+  YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE: "The encryption key version required by this Google account is missing. Restore it in YOUTUBE_MANAGER_CREDENTIAL_KEYS before submitting.",
+  YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED: "The stored Google credential could not be authenticated and decrypted. Verify the configured credential key ring.",
+  REFRESH_CREDENTIAL_PERSISTENCE_FAILED: "Google rotated the account refresh credential, but Harvester could not securely save the replacement. Check the YouTube Manager database and encryption key ring.",
+  quota_exceeded: "YouTube API quota or rate limits prevented this submission. Wait for the applicable quota window.",
+  comments_disabled: "Comments are disabled for this video.",
+  youtube_request_rejected: "YouTube rejected the comment. Check the video and comment requirements.",
+  youtube_forbidden: "YouTube denied permission to publish this comment. Reconnect the assigned account and verify its permissions.",
+  youtube_network_outcome_unknown: "The YouTube request outcome is unknown. YouTube may have accepted the comment; do not retry this draft automatically.",
+  youtube_outcome_unknown: "YouTube did not confirm whether the comment was accepted. Do not retry this draft automatically.",
+  youtube_response_invalid: "YouTube returned an invalid response. The comment outcome cannot be confirmed; do not retry automatically.",
+  youtube_response_incomplete: "YouTube returned an incomplete success response. The comment outcome cannot be confirmed; do not retry automatically.",
+})
+
+function resolveSubmissionFailureMessage(error) {
+  if (typeof error?.code === "string" && Object.hasOwn(SUBMISSION_FAILURE_MESSAGES, error.code)) {
+    return SUBMISSION_FAILURE_MESSAGES[error.code]
+  }
+  if (error?.outcome === "unknown") {
+    return SUBMISSION_FAILURE_MESSAGES.youtube_outcome_unknown
+  }
+  return "The comment was not confirmed as posted. Review the Harvester diagnostic before taking another action."
 }
 
 async function submitWithAccessToken({
@@ -27,7 +62,7 @@ async function submitWithAccessToken({
       youtubeCommentId: result.commentId,
     })
   } catch (error) {
-    if (error?.code === "reauthorization_required") {
+    if (["reauthorization_required", "REAUTHORIZATION_REQUIRED"].includes(error?.code)) {
       await googleAccounts.markAccountReauthorizationRequired({
         ownerId,
         accountId: started.submission.accountId,
@@ -38,6 +73,7 @@ async function submitWithAccessToken({
       submissionId: started.submission.id,
       status: error?.outcome === "failed" ? "failed" : "unknown",
       errorCode: typeof error?.code === "string" ? error.code : "youtube_outcome_unknown",
+      errorMessage: resolveSubmissionFailureMessage(error),
     })
   }
 }
@@ -71,6 +107,7 @@ async function confirmAndSubmit({ submissions, googleAccounts, youtubeApi, input
       submissionId: started.submission.id,
       status: "failed",
       errorCode: typeof error?.code === "string" ? error.code : "google_authorization_unavailable",
+      errorMessage: resolveSubmissionFailureMessage(error),
     })
   }
   const { accessToken } = token

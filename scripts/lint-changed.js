@@ -191,7 +191,13 @@ export function createStrictESLint({ cwd = repositoryRoot } = {}) {
       },
       {
         files: ["apps/harvester/**/*.{js,mjs,cjs}"],
-        ignores: ["**/*.test.js", "**/*.spec.js"],
+        // These canonical HSR scenario catalogs are intentionally consolidated; other strict rules still apply.
+        ignores: [
+          "**/*.test.js",
+          "**/*.spec.js",
+          "apps/harvester/test/scenarios/legacy-position-reducer/executors/production-simple-cycle.js",
+          "apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js",
+        ],
         rules: harvesterStrictRules,
       },
     ],

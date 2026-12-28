@@ -16,7 +16,7 @@ import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate
 import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { isPostOnlyOrderCrossing } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { createLegacyPositionReducerSubmissionPolicy } from "../../../../src/strategies/legacy-position-reducer/index.js"
-import { createHarvesterOrderEventAdapters } from "../../../../src/shared/bootstrap/create-harvester-order-event-adapters.js"
+import { createHarvesterOrderEventAdapters } from "../../../../src/bootstrap/create-harvester-order-event-adapters.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { simpleCyclePairConfig } from "../buy-sell-buy/production-simple-cycle/fixture.js"
 import tokenSpecification from "../../../../token-specification.json" with { type: "json" }

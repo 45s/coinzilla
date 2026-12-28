@@ -1,4 +1,5 @@
 import { createGoogleOAuthProvider } from "@coinzilla/google-services"
+import { YoutubeManagerInitializationError } from "../application/errors/youtube-manager-initialization-error.js"
 import { resolveServerConfig } from "../infrastructure/config/resolve-server-config.js"
 import { createCredentialCipher } from "../infrastructure/crypto/create-credential-cipher.js"
 import { createYoutubeManagerRequestHandler } from "../infrastructure/http/create-youtube-manager-server.js"
@@ -120,7 +121,7 @@ function createApplicationServices({ config, database, repositories }) {
   }
 }
 
-function createServerDependencies({ config, database, sessions, application }) {
+function createServerDependencies({ config, database, sessions, application, logger }) {
   const { googleAccountUseCases, drafts, submissions, submissionUseCases } = application
   return {
     isReady: () => database.state === "connected",
@@ -149,6 +150,7 @@ function createServerDependencies({ config, database, sessions, application }) {
     submitComment: submissionUseCases ? (input) => submissionUseCases.confirmAndSubmit(input) : undefined,
     listSubmissionHistory: (input) => submissions.list(input),
     allowedDashboardOrigins: config.dashboardOrigins,
+    logger,
   }
 }
 
@@ -158,36 +160,61 @@ async function closeYoutubeManagerResources({ database } = {}) {
   }
 }
 
-async function initializeYoutubeManagerApplication({ config, database } = {}) {
-  await initializeYoutubeManagerPersistence({ database })
-  const sessions = createLocalSessionRepository({
-    database,
-    pairingCode: config.pairingCode,
-  })
-  await sessions.initialize()
-  const repositories = createCredentialRepositories({
-    config,
-    database,
-  })
-  await initializeCredentialStorage({
-    database,
-    ...repositories,
-  })
-  const application = createApplicationServices({
-    config,
-    database,
-    repositories,
-  })
-  const requestHandler = createYoutubeManagerRequestHandler(
-    createServerDependencies({
+async function initializeYoutubeManagerApplication({ config, database, logger } = {}) {
+  let sessions
+  try {
+    sessions = createLocalSessionRepository({
+      database,
+      pairingCode: config.pairingCode,
+    })
+    await sessions.initialize()
+  } catch (cause) {
+    throw new YoutubeManagerInitializationError({
+      stage: "session-storage",
+      cause,
+    })
+  }
+
+  let repositories
+  try {
+    repositories = createCredentialRepositories({
       config,
       database,
-      sessions,
-      application,
-    }),
-  )
-  return {
-    requestHandler,
+    })
+    await initializeCredentialStorage({
+      database,
+      ...repositories,
+    })
+  } catch (cause) {
+    throw new YoutubeManagerInitializationError({
+      stage: "credential-storage",
+      cause,
+    })
+  }
+
+  try {
+    const application = createApplicationServices({
+      config,
+      database,
+      repositories,
+    })
+    const requestHandler = createYoutubeManagerRequestHandler(
+      createServerDependencies({
+        config,
+        database,
+        sessions,
+        application,
+        logger,
+      }),
+    )
+    return {
+      requestHandler,
+    }
+  } catch (cause) {
+    throw new YoutubeManagerInitializationError({
+      stage: "application",
+      cause,
+    })
   }
 }
 
@@ -198,31 +225,53 @@ async function initializeYoutubeManagerApplication({ config, database } = {}) {
  * @param {{ env?: object }} input
  * @returns {Promise<{ requestHandler: Function, close: () => Promise<void> }>}
  */
-export async function createYoutubeManagerFeature({ env = process.env } = {}) {
-  const config = resolveServerConfig({ env })
-  if (!config.pairingCode) {
-    throw new TypeError("YOUTUBE_MANAGER_PAIRING_CODE is required to initialize the local YouTube Manager.")
-  }
-  const database = await createYoutubeManagerDatabase({ env })
+export async function createYoutubeManagerFeature({ env = process.env, logger } = {}) {
+  let stage = "configuration"
+  let database
   try {
+    const config = resolveServerConfig({ env })
+    if (!config.pairingCode) {
+      throw new YoutubeManagerInitializationError({
+        stage: "pairing",
+        cause: new Error("Set YOUTUBE_MANAGER_PAIRING_CODE to a deployment-managed secret containing 32–512 characters."),
+      })
+    }
+    stage = "database-open"
+    database = await createYoutubeManagerDatabase({ env })
+    stage = "database-migration"
+    await initializeYoutubeManagerPersistence({ database })
+    stage = "application"
     const { requestHandler } = await initializeYoutubeManagerApplication({
       config,
       database,
+      logger,
     })
     return Object.freeze({
       requestHandler,
       close: () => closeYoutubeManagerResources({ database }),
     })
-  } catch (error) {
-    try {
-      await closeYoutubeManagerResources({ database })
-    } catch (closeError) {
-      throw new AggregateError(
-        [error, closeError],
-        "YouTube Manager initialization and SQLite cleanup both failed",
-        { cause: closeError },
-      )
+  } catch (cause) {
+    const initializationError = cause instanceof YoutubeManagerInitializationError
+      ? cause
+      : new YoutubeManagerInitializationError({
+        stage,
+        cause,
+      })
+    if (database) {
+      try {
+        await closeYoutubeManagerResources({ database })
+      } catch (closeCause) {
+        const cleanupCause = new AggregateError(
+          [initializationError, closeCause],
+          "YouTube Manager initialization and SQLite cleanup both failed",
+          { cause: initializationError },
+        )
+        throw new YoutubeManagerInitializationError({
+          stage: "cleanup",
+          cause: cleanupCause,
+        })
+      }
     }
-    throw error
+    throw initializationError
   }
 }

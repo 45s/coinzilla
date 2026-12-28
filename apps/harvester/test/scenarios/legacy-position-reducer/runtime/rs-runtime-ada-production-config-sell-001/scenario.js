@@ -107,8 +107,8 @@ export const scenario = defineScenario({
   ],
   implementation: [
     "apps/harvester/src/bootstrap/start-harvester.js",
-    "apps/harvester/src/shared/bootstrap/create-harvester-portfolio-context.js",
-    "apps/harvester/src/shared/bootstrap/start-harvester-runtime-contexts.js",
+    "apps/harvester/src/bootstrap/create-harvester-portfolio-context.js",
+    "apps/harvester/src/bootstrap/start-harvester-runtime-contexts.js",
     "apps/harvester/src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",

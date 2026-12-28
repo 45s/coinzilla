@@ -12,13 +12,16 @@ export function sendJson({ request, response, statusCode, body, headers = {} }) 
   response.end(request.method === "HEAD" ? undefined : JSON.stringify(body))
 }
 
-export function sendError({ request, response, statusCode, code, message, headers }) {
+export function sendError({ request, response, statusCode, code, message, reason, headers }) {
   sendJson({ request,
 response,
 statusCode,
 headers,
-body: { error: { code,
-message } } })
+body: { error: {
+  code,
+  message,
+  ...(typeof reason === "string" && reason.trim() !== "" ? { reason } : {}),
+} } })
 }
 
 export function sendRedirect({ response, location }) {
@@ -39,4 +42,13 @@ export function corsHeaders({ origin, allowedOrigins }) {
     "access-control-max-age": "600",
     vary: "Origin",
   }
+}
+
+export function sendNoContent({ response, headers = {} }) {
+  applyResponseHeaders(response)
+  for (const [name, value] of Object.entries(headers)) {
+    response.setHeader(name, value)
+  }
+  response.writeHead(204)
+  response.end()
 }

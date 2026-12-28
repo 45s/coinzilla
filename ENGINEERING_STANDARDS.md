@@ -381,3 +381,28 @@ Treat required CI as a production safety boundary, not as advisory feedback.
 - Keep unit tests deterministic and offline. Integration tests requiring credentials or network access must remain explicitly separate.
 - Report workflow availability, actual successful runs, and branch-protection enforcement as three distinct facts.
 - When changing policy enforcement, add regression tests for both the passing case and representative invalid configurations.
+
+## Evidence-driven implementation workflow — mandatory for AI agents
+
+Use this workflow for every non-trivial implementation or defect-fix task. It supplements the Definition of Done and test-first requirements above; it does not introduce a separate approval role or review-agent requirement.
+
+1. **Trace the real execution path before editing.** Identify the entry point, owning use case/domain, relevant adapters and external boundaries, callers/consumers, configuration, persistence, and existing tests. Read the actual source; do not design a fix from a summary, isolated snippet, or test name.
+2. **Reproduce the problem.** For a reported defect, create or identify a focused regression test that demonstrates the incorrect observable behavior. Run it against the current implementation and confirm the failure is caused by the defect. Preserve the exact failure evidence in the task/PR record. If reproduction is not practical, explain the concrete limitation and the alternative evidence used; never claim reproduction occurred when it did not.
+3. **Write down the contract before implementation.** State the expected externally observable behavior, relevant invariants, safety constraints, boundary conditions, and failure behavior. Include what must not change (for example public contracts, ownership, ordering, idempotency, financial precision, or fail-closed barriers) where applicable.
+4. **Make the smallest cohesive change.** Fix the root cause at the owning boundary. Avoid speculative rewrites, duplicate abstractions, compatibility shims, broad exception handling, weakened validation, and unrelated cleanup. Preserve domain ownership and existing safety controls.
+5. **Test behavior, not implementation details.** Follow RED → GREEN → REFACTOR. Cover the normal path plus relevant boundary, malformed-input, failure, retry, concurrency/race, cancellation, cleanup, and neighboring-feature interactions. Regression tests must fail for the original defect and pass after the fix. Do not mock away the behavior being verified; mock only external boundaries.
+6. **Verify the real integration path.** In addition to focused unit tests, exercise the affected public contract or production composition path when the risk crosses module, adapter, persistence, process, or API boundaries. Verify both the expected result and important negative guarantees (for example no side effect, no duplicate event, no success reported on an unknown outcome). A passing isolated unit test alone is not evidence that cross-component wiring works.
+7. **Check for collateral damage.** Inspect all affected callers, consumers, imports, configuration, tests, documentation, and generated/registered paths. Run the affected package checks and applicable workspace/CI checks. Review the complete diff for unrelated changes, weakened assertions, skipped tests, lint suppressions, stale references, and undocumented behavior changes.
+8. **Report evidence precisely.** Record the exact tests/checks run and their outcomes, the exact commit/PR head SHA validated by CI, and any checks not run with reasons. Summarize the changed behavior and regression coverage. Distinguish source inspection, automated test evidence, CI evidence, and live/runtime observation. Never describe an unrun check, inferred behavior, or unobserved runtime path as verified.
+
+### Completion evidence
+
+A non-trivial implementation is not complete merely because code was changed or a focused test passes. Its handoff/PR summary must make it possible to answer:
+
+- What observable defect or requirement was addressed, and what was the root cause?
+- Which invariants and failure guarantees were preserved?
+- Which regression tests reproduce the original problem, and what meaningful integration path was exercised?
+- What exact commands and CI workflows passed, and on which exact head SHA?
+- What remains unverified, blocked, or intentionally out of scope?
+
+If an item cannot be answered, state the gap explicitly. Do not invent evidence or convert an unverified assumption into a completion claim.

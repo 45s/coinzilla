@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { validateFactData } from "../../../infrastructure/operational-state/fact-validation.js"
-import { validateFactInput } from "../../../infrastructure/operational-state/record-validation.js"
+import { validateFactData } from "../../../operational-state/infrastructure/fact-validation.js"
+import { validateFactInput } from "../../../operational-state/infrastructure/record-validation.js"
 import { recordLegacyPositionReducerMixedSellReconciled } from "./record-mixed-sell-reconciled.js"
-import { createHarvesterStrategyFactValidators } from "../../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategyFactValidators } from "../../../bootstrap/create-harvester-strategy-fact-validators.js"
 
 const strategyFactValidators = createHarvesterStrategyFactValidators()
 

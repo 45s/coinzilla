@@ -13,7 +13,7 @@ import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-e
 import { defaultLogger } from "@coinzilla/utils"
 import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
-import { createHarvesterStrategyConfigValidators } from "./shared/bootstrap/create-harvester-strategy-config-validators.js"
+import { createHarvesterStrategyConfigValidators } from "././bootstrap/create-harvester-strategy-config-validators.js"
 import { configureHarvesterLogging } from "./infrastructure/logging/configure-harvester-logging.js"
 import { strategyLogMarkers } from "./bootstrap/strategy-metadata.js"
 import { createLedgerConsoleRecordPresentation } from "./ledger/infrastructure/logging/create-ledger-console-presentation.js"
@@ -31,7 +31,7 @@ import {
 } from "./bootstrap/process-startup-resources.js"
 import { publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
 import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
-import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./bootstrap/trading-history/start-trading-history-api.js"
+import { startHarvesterLocalApi } from "./bootstrap/start-harvester-local-api.js"
 import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
 import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
 import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
@@ -118,7 +118,7 @@ function resolveTradingHistoryApiStarter({ start, override } = {}) {
     return override
   }
   if (start === startHarvester) {
-    return startTradingHistoryApiDefault
+    return startHarvesterLocalApi
   }
   // An injected runtime adapter is a test/embedding boundary, not a request to
   // bind the production HTTP listener as an unrelated process side effect.

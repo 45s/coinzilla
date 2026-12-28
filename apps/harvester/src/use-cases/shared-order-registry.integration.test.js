@@ -8,13 +8,13 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { createAccountRuntimeRegistry } from "../application/providers/account-runtime-registry.js"
-import { createLatestTransitionEvaluator } from "../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createLatestTransitionEvaluator } from "../bootstrap/create-latest-transition-evaluator.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import {
   RecoveryLedger,
   conservativeStrategyPolicy,
 } from "../strategies/coin-grabber/conservative/index.js"
-import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../shared/bootstrap/create-harvester-trading-engine.js"
+import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../bootstrap/create-harvester-trading-engine.js"
 import {
   createLegacyPositionReducerAccountingWorkflow,
   createLegacyPositionReducerStopWorkflow,

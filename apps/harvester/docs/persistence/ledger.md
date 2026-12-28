@@ -15,6 +15,7 @@ The compact model does not create permanent per-fill Ledger records. Existing le
 - `HARVESTER_LEDGER_MONGODB_URI` — MongoDB connection URI. Keep credentials in the local environment; never commit or log the URI.
 - `HARVESTER_LEDGER_MONGODB_DATABASE` — optional database name; defaults to `coinzilla_ledger`.
 - `TRADING_MODE` selects the existing SQLite `testnet/` or `live/` file. Preserve both files and their contents.
+- Startup broker-history synchronization uses the deduplicated union of the provider account's execution symbols, resolved market symbols, configured strategy-pair symbols, and effective enabled symbols. These scopes are complementary: an execution-symbol list must not suppress configured LPR/other strategy markets merely because another strategy supplied the first non-empty list. Each provider account remains scoped to its own effective configuration.
 
 Each enabled store is expected for a fully converged run, but an unavailable store does not disable another healthy store. The available store continues synchronizing; durable status is `partially_completed`, the missing store is reported, and cross-store convergence remains pending. If a write fails after another store accepted the page, the shared checkpoint is not advanced; retry replays the same broker page and per-store trade watermarks prevent double counting. Trading startup, strategy decisions, process locks, Journal and shutdown behavior are outside this feature scope.
 

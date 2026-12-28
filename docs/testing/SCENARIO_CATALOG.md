@@ -206,7 +206,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN`
   - `does not refresh exchange filters for post-only rejection or an ambiguous broker outcome`
   - `pauses the market when filters cannot be refreshed after a definite broker filter rejection`
-- `apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js`
+- `apps/harvester/src/bootstrap/create-latest-transition-evaluator.test.js`
   - `does not refresh exchange filters before Conservative strategy evaluation`
 - `apps/harvester/src/use-cases/trading-engine.multi-market.test.js`
   - `reuses startup exchange filters when planning a recovery SELL without a runtime request`
@@ -252,7 +252,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - `apps/harvester/src/use-cases/create-portfolio-workflow.js`
 - `apps/harvester/src/use-cases/record-execution-fill.js`
 - `apps/harvester/src/use-cases/record-recovery-cycle-completed.js`
-- `apps/harvester/src/infrastructure/operational-state/project-harvester.js`
+- `apps/harvester/src/operational-state/infrastructure/project-harvester.js`
 
 ---
 
@@ -701,7 +701,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `sells the residual exactly at the MIN_QUANTITY boundary`
   - `sells the residual exactly at the QUANTITY_INCREMENT boundary`
   - `sells the residual exactly at the MIN_NOTIONAL boundary`
-- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js)
+- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/bootstrap/create-latest-transition-evaluator.test.js)
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
@@ -1168,7 +1168,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `sells the residual exactly at the MIN_QUANTITY boundary`
   - `sells the residual exactly at the QUANTITY_INCREMENT boundary`
   - `sells the residual exactly at the MIN_NOTIONAL boundary`
-- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js)
+- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/bootstrap/create-latest-transition-evaluator.test.js)
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
@@ -1177,7 +1177,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (restart reevaluation asserts no duplicate recovery SELL)
   - `does not cancel a recovery SELL when cancellation intent publication is still pending`
-- [`prepare-optional-journal.test.js`](../../apps/harvester/src/infrastructure/journal/prepare-optional-journal.test.js)
+- [`prepare-optional-journal.test.js`](../../apps/harvester/src/journal/infrastructure/prepare-optional-journal.test.js)
   - `exposes a write-only durable flush without draining the global EventBus`
   - `fails closed when the underlying Journal has no write-only flush capability`
   - `marks Journal degraded when write-only flush returns a failure`
@@ -1767,7 +1767,7 @@ The package entries below make the repository-wide scope visible, but their exac
 
 **Failure and ownership controls:** reject an unclean stop, mismatched session/configuration baseline, missing market evidence, incomplete or contradictory account/order/fill/balance/accounting evidence, unverified producer provenance, forged OS identity, conflicting action-ID reuse, partial/non-durable append, and failed readback. Exact retries may resume a partially committed action only with the same operator, action ID, reason, blocker set, and evidence. Legacy Position Reducer STOP remains exclusively owned by its dedicated resolver; legacy untagged Legacy Position Reducer facts retain compatibility, while an explicit user-data producer with the reserved Legacy Position Reducer reason remains blocking. The workflow never clears Legacy Position Reducer STOP, resets runtime state, reopens admission, calls an exchange, or mutates orders/balances.
 
-**Coverage:** `resolve-offline-user-data-account-blockers.test.js` (including `authenticates the operator against the current OS account before reading evidence`, `durably resolves after clean stop and leaves readiness blocked for restart`, `fails closed for incomplete or contradictory market audit evidence`, `retries a partially appended multi-blocker action and accepts exact duplicate replay`, and `requires the production offline market audit adapter to be injected`); `resolve-user-data-account-blockers.test.js`; `reconcile-terminal-order-fills.test.js` (including terminal REST/stream identity, duplicate, quantity-parity, and reconciliation-acknowledgement failure cases); `record-safety-control-facts.test.js`; `project-harvester-operational-state.test.js`; `create-recovery-seller-stop-workflow.test.js`; `start-harvester.test.js` (`allows only an observation-only restart after account resolution and verifies a fresh durable PREFLIGHT snapshot pair`); and `subscribe-to-user-data.test.js` (`post-resolution restart accepts only a fresh durable account and clean open-order PREFLIGHT pair`, `post-resolution restart accepts a reconciled owned open-orders PREFLIGHT audit`, `post-resolution restart remains blocked when the account PREFLIGHT snapshot is stale`, `post-resolution restart remains blocked when PREFLIGHT finds an unowned external order`). Tracking and remaining operational acceptance: [issue #1828](https://github.com/45s/coinzilla/issues/1828), [PR #1886](https://github.com/45s/coinzilla/pull/1886).
+**Coverage:** `resolve-offline-user-data-account-blockers.test.js` (including `authenticates the operator against the current OS account before reading evidence`, `durably resolves after clean stop and leaves readiness blocked for restart`, `fails closed for incomplete or contradictory market audit evidence`, `retries a partially appended multi-blocker action and accepts exact duplicate replay`, and `requires the production offline market audit adapter to be injected`); `resolve-user-data-account-blockers.test.js`; `reconcile-terminal-order-fills.test.js` (including terminal REST/stream identity, duplicate, quantity-parity, and reconciliation-acknowledgement failure cases); `record-safety-control-facts.test.js`; `project-harvester.test.js`; `create-recovery-seller-stop-workflow.test.js`; `start-harvester.test.js` (`allows only an observation-only restart after account resolution and verifies a fresh durable PREFLIGHT snapshot pair`); and `subscribe-to-user-data.test.js` (`post-resolution restart accepts only a fresh durable account and clean open-order PREFLIGHT pair`, `post-resolution restart accepts a reconciled owned open-orders PREFLIGHT audit`, `post-resolution restart remains blocked when the account PREFLIGHT snapshot is stale`, `post-resolution restart remains blocked when PREFLIGHT finds an unowned external order`). Tracking and remaining operational acceptance: [issue #1828](https://github.com/45s/coinzilla/issues/1828), [PR #1886](https://github.com/45s/coinzilla/pull/1886).
 
 ## HARVESTER-ACC-005 — Graceful shutdown is fail-closed and durably acknowledged
 

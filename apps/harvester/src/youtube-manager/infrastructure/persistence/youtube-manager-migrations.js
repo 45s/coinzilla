@@ -107,11 +107,21 @@ function migrateYouTubeManagerTables(transaction) {
   transaction.exec(YOUTUBE_MANAGER_SCHEMA_SQL)
 }
 
+function addSubmissionErrorExplanations(transaction) {
+  transaction.exec("ALTER TABLE comment_submissions ADD COLUMN error_message TEXT")
+}
+
 export const YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS = Object.freeze([
   Object.freeze({
     version: 1,
     name: "harvester-youtube-manager",
     checksumSource: YOUTUBE_MANAGER_SCHEMA_SQL,
     up: migrateYouTubeManagerTables,
+  }),
+  Object.freeze({
+    version: 2,
+    name: "youtube-submission-error-explanations",
+    checksumSource: "ALTER TABLE comment_submissions ADD COLUMN error_message TEXT",
+    up: addSubmissionErrorExplanations,
   }),
 ])

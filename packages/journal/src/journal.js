@@ -1,10 +1,25 @@
 import { FileSystemJournalStore } from "./adapters/filesystem-journal-store.js"
 import { JOURNAL_STORE } from "./journal-store-injection.js"
+import { JournalEventAppendError, JournalEventSerializationError, JournalSessionSyncError, JournalOperationStateError } from "./journal-event-write-error.js"
 
 import { defaultLogger, toResult } from "@coinzilla/utils"
 import { serializeJournalRecord } from "./helpers/journal-record.js"
 import { readJournalRecords } from "./read-journal-records.js"
 import { replayJournalRecords } from "./replay-journal-records.js"
+
+function createJournalErrorLogFields({
+                                       error,
+                                       errors,
+                                     } = {}) {
+  const primaryError = error ?? errors[0]
+  return {
+    ...(primaryError === undefined ? {} : { error: primaryError }),
+    ...(primaryError?.code === undefined ? {} : { code: primaryError.code }),
+    ...(primaryError?.explanation === undefined ? {} : { reason: primaryError.explanation }),
+    ...(primaryError?.cause === undefined ? {} : { cause: primaryError.cause }),
+    errors,
+  }
+}
 
 
 /**
@@ -45,6 +60,8 @@ export class Journal {
     this.closed = false
     this.writeErrors = []
     this.writeFailed = false
+    this.writeFailureReported = false
+    this.reportedSyncFailures = new Set()
     this.appendFailed = false
     this.closeDurable = false
   }
@@ -81,7 +98,11 @@ export class Journal {
    */
   async start() {
     if (this.started || this.starting || this.closing || this.closed) {
-      return toResult({ error: new Error("Journal has already started or closed") })
+      return toResult({ error: new JournalOperationStateError({
+            code: "JOURNAL_START_NOT_ALLOWED_IN_CURRENT_STATE",
+            operation: "start",
+            message: "Journal has already started or closed",
+          }) })
     }
     if (!this.eventBus || typeof this.eventBus.subscribeAll !== "function") {
       return toResult({ error: new TypeError("A valid eventBus is required") })
@@ -96,6 +117,42 @@ export class Journal {
     return startPromise
   }
 
+  reportWriteFailure({
+                       writeResult,
+                       event,
+                     } = {}) {
+    if (writeResult?.ok !== false || this.writeFailureReported) {
+      return
+    }
+    const [error] = writeResult.errors
+    const {
+      context = {},
+      code = "JOURNAL_EVENT_WRITE_FAILED",
+      explanation,
+      message,
+      reasonCode,
+    } = error
+    const {
+      eventId = event.id,
+      eventName = event.name,
+    } = context
+    this.writeFailureReported = true
+    this.reportError({
+      message: "Journal failed to persist an EventBus source event",
+      component: "Journal",
+      operation: "append-event",
+      eventId,
+      eventName,
+      attemptedEventId: event.id,
+      attemptedEventName: event.name,
+      code,
+      reason: explanation ?? `REASON: ${message ?? "Journal event persistence failed without an error message."}`,
+      ...(reasonCode === undefined ? {} : { reasonCode }),
+      error,
+      errors: writeResult.errors,
+    })
+  }
+
   /**
    * Subscribe the Journal writer to source events.
    * @private
@@ -105,14 +162,10 @@ export class Journal {
     return this.eventBus.subscribeAll({
       handler: async (event) => {
         const writeResult = await this.record({ event })
-        if (!writeResult.ok) {
-          this.reportError({
-            message: "Failed to write journal event",
-            errors: writeResult.errors,
-            eventId: event.id,
-            eventName: event.name,
-          })
-        }
+        this.reportWriteFailure({
+          writeResult,
+          event,
+        })
       },
     })
   }
@@ -139,18 +192,30 @@ export class Journal {
     try {
       await this.store.ensureDirectory()
       if (this.closing || this.closed) {
-        return toResult({ error: new Error("Journal was closed during startup") })
+        return toResult({ error: new JournalOperationStateError({
+            code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
+            operation: "start",
+            message: "Journal was closed during startup",
+          }) })
       }
       await this.store.acquireWriter()
       if (this.closing || this.closed) {
-        const errors = [new Error("Journal was closed during startup")]
+        const errors = [new JournalOperationStateError({
+            code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
+            operation: "start",
+            message: "Journal was closed during startup",
+          })]
         this.startupCleanupErrors = await this.cleanupStoreResources(errors)
         return toResult({ errors })
       }
       const { filePath } = await this.store.createSession(this.sessionIdentity)
       this.filePath = filePath
       if (this.closing || this.closed) {
-        const errors = [new Error("Journal was closed during startup")]
+        const errors = [new JournalOperationStateError({
+            code: "JOURNAL_START_INTERRUPTED_BY_CLOSE",
+            operation: "start",
+            message: "Journal was closed during startup",
+          })]
         this.startupCleanupErrors = await this.cleanupStoreResources(errors)
         return toResult({ errors })
       }
@@ -208,57 +273,99 @@ errors })
    * A serialization failure poisons the active writer and is retained in
    * writeErrors so flush/close cannot report durable success after an omitted event.
    */
+  async appendRecord({
+    event,
+    line,
+  }) {
+    if (this.appendFailed) {
+      const previousAppendError = this.writeErrors.find(
+        (error) => error instanceof JournalEventAppendError,
+      )
+      return toResult({
+        error: previousAppendError ?? new JournalEventAppendError({
+          event,
+          cause: new JournalOperationStateError({
+            code: "JOURNAL_APPEND_BLOCKED_BY_PREVIOUS_FAILURE",
+            operation: "append-event",
+            message: "A previous Journal append failure poisoned the active session.",
+          }),
+        }),
+      })
+    }
+    try {
+      await this.store.append(line)
+      return toResult({
+        written: true,
+        durable: false,
+        recordId: event.id,
+      })
+    } catch (cause) {
+      const error = new JournalEventAppendError({
+        event,
+        cause,
+      })
+      this.writeFailed = true
+      this.appendFailed = true
+      this.writeErrors.push(error)
+      return toResult({ error })
+    }
+  }
+
   async record({ event } = {}) {
     if (!this.started || this.closing || this.closed || !this.filePath) {
       return toResult({
-        error: new Error("Journal is not accepting records"),
+        error: new JournalOperationStateError({
+          code: "JOURNAL_RECORD_ADMISSION_CLOSED",
+          operation: "record",
+          message: "Journal is not accepting records",
+        }),
       })
     }
     if (this.writeFailed) {
-      return toResult({
-        error: new Error("Journal session is failed after a previous write error or serialization error"),
-      })
+      const errors = this.writeErrors.length > 0
+        ? this.writeErrors
+        : [new JournalOperationStateError({
+          code: "JOURNAL_WRITE_FAILURE_NOT_RETAINED",
+          operation: "record",
+          message: "Journal session is failed, but its original write failure was not retained",
+        })]
+      return toResult({ errors })
     }
-
     let line
     try {
       line = serializeJournalRecord({ event })
-    } catch (error) {
+    } catch (cause) {
+      const error = new JournalEventSerializationError({
+        event,
+        cause,
+      })
       this.writeFailed = true
       this.writeErrors.push(error)
       return toResult({ error })
     }
-
-    const task = this.writeQueue.then(async () => {
-      if (this.appendFailed) {
-        return toResult({
-          error: new Error("Journal session is failed after a previous append error"),
-        })
-      }
-      try {
-        await this.store.append(line)
-        return toResult({ written: true,
-durable: false,
-recordId: event.id })
-      } catch (error) {
-        this.writeFailed = true
-        this.appendFailed = true
-        this.writeErrors.push(error)
-        return toResult({ error })
-      }
-    })
-
+    const task = this.writeQueue.then(() => this.appendRecord({
+      event,
+      line,
+    }))
     this.writeQueue = task.then(() => undefined)
     return task
   }
-
   /**
    * Read and validate all persisted sessions. Call before start or after close.
    * @param {{ maxRecords?: number, maxSessions?: number, maxBytes?: number, maxRecordBytes?: number }} options
    */
-  async read({ maxRecords, maxSessions, maxBytes, maxRecordBytes } = {}) {
+  async read({
+               maxRecords,
+               maxSessions,
+               maxBytes,
+               maxRecordBytes,
+             } = {}) {
     if (this.started || this.starting || this.closing) {
-      return toResult({ error: new Error("Journal records can only be read while the journal is stopped") })
+      return toResult({ error: new JournalOperationStateError({
+            code: "JOURNAL_READ_REQUIRES_STOPPED_STATE",
+            operation: "read",
+            message: "Journal records can only be read while the journal is stopped",
+          }) })
     }
     return readJournalRecords({
       store: this.store,
@@ -274,9 +381,19 @@ recordId: event.id })
    * Replay a fully validated snapshot in deterministic order.
    * @param {{ handler: (input: { record: object }) => unknown, maxRecords?: number, maxSessions?: number, maxBytes?: number, maxRecordBytes?: number }} options
    */
-  async replay({ handler, maxRecords, maxSessions, maxBytes, maxRecordBytes } = {}) {
+  async replay({
+                 handler,
+                 maxRecords,
+                 maxSessions,
+                 maxBytes,
+                 maxRecordBytes,
+               } = {}) {
     if (this.started || this.starting || this.closing) {
-      return toResult({ error: new Error("Journal can only be replayed while stopped") })
+      return toResult({ error: new JournalOperationStateError({
+            code: "JOURNAL_REPLAY_REQUIRES_STOPPED_STATE",
+            operation: "replay",
+            message: "Journal can only be replayed while stopped",
+          }) })
     }
     return replayJournalRecords({
       store: this.store,
@@ -294,12 +411,14 @@ recordId: event.id })
    * Concurrent flushes are serialized; close rejects new flushes and waits for accepted flushes.
    *
    * @returns {Promise<object>} Result; only successful file-content sync reports durable: true.
-   * @remarks Serialization failures logged by the EventBus subscription are not
-   * currently included in this durability result; see Journal issue #889.
    */
   async flush() {
     if (!this.started || !this.filePath || this.closeInProgress || this.closing || this.closed) {
-      return toResult({ error: new Error("Journal must be started to flush durable records") })
+      return toResult({ error: new JournalOperationStateError({
+            code: "JOURNAL_FLUSH_REQUIRES_STARTED_STATE",
+            operation: "flush",
+            message: "Journal must be started to flush durable records",
+          }) })
     }
 
     const flushPromise = this.flushQueue.then(() => this.flushLifecycle())
@@ -326,7 +445,11 @@ recordId: event.id })
    */
   async flushWrites() {
     if (!this.started || !this.filePath || this.closeInProgress || this.closing || this.closed) {
-      return toResult({ error: new Error("Journal must be started to flush durable writes") })
+      return toResult({ error: new JournalOperationStateError({
+            code: "JOURNAL_WRITE_FLUSH_REQUIRES_STARTED_STATE",
+            operation: "flush-writes",
+            message: "Journal must be started to flush durable writes",
+          }) })
     }
 
     const flushPromise = this.writeFlushQueue.then(() => this.flushWritesLifecycle())
@@ -358,7 +481,7 @@ recordId: event.id })
 
     if (errors.length === 0 && this.filePath && !this.closed) {
       try {
-        await this.syncSession()
+        await this.syncSession({ operation: "flush-writes" })
       } catch (error) {
         errors.push(error)
       }
@@ -380,8 +503,32 @@ recordId: event.id })
    * @private
    * @returns {Promise<void>} Resolves only after the active session file is synced.
    */
-  async syncSession() {
-    const syncPromise = this.syncQueue.then(() => this.store.sync())
+  async syncSession({ operation = "flush" } = {}) {
+    const syncPromise = this.syncQueue.then(async () => {
+      try {
+        await this.store.sync()
+      } catch (cause) {
+        const error = new JournalSessionSyncError({
+          operation,
+          cause,
+        })
+        if (!this.reportedSyncFailures.has(cause)) {
+          this.reportedSyncFailures.add(cause)
+          this.reportError({
+            message: error.message,
+            component: "Journal",
+            operation: "sync-session",
+            phase: "SYNC",
+            trigger: operation,
+            code: error.code,
+            reason: error.explanation,
+            error,
+            cause,
+          })
+        }
+        throw error
+      }
+    })
     this.syncQueue = syncPromise.then(() => undefined, () => undefined)
     return syncPromise
   }
@@ -405,7 +552,7 @@ recordId: event.id })
     if (errors.length === 0 && this.filePath && !this.closed) {
       try {
         // record() acknowledges a completed write; flush() acknowledges an fsync.
-        await this.syncSession()
+        await this.syncSession({ operation: "flush" })
       } catch (error) {
         errors.push(error)
       }
@@ -431,7 +578,11 @@ filePath: this.filePath })
     if (this.closed) {
       if (!this.closeDurable) {
         return toResult({
-          error: new Error("Journal closed without durable confirmation"),
+          error: new JournalOperationStateError({
+            code: "JOURNAL_CLOSE_NOT_DURABLE",
+            operation: "close",
+            message: "Journal closed without durable confirmation",
+          }),
           closed: true,
           durable: false,
         })
@@ -441,7 +592,11 @@ durable: true })
     }
     if (this.closeInProgress || this.closing) {
       return toResult({
-        error: new Error("Journal is already closing"),
+        error: new JournalOperationStateError({
+            code: "JOURNAL_CLOSE_ALREADY_IN_PROGRESS",
+            operation: "close",
+            message: "Journal is already closing",
+          }),
       })
     }
 
@@ -555,7 +710,7 @@ durable: true })
     if (this.filePath) {
       try {
         // Sync the final queued writes before closing the session file.
-        await this.store.sync()
+        await this.syncSession({ operation: "close-session" })
       } catch (error) {
         errors.push(error)
       }
@@ -605,11 +760,21 @@ durable: true })
     })
   }
 
-  reportError({ message, errors, ...context } = {}) {
+  reportError({
+    message,
+    errors = [],
+    error,
+    ...context
+  } = {}) {
     try {
-      this.logger.error?.(message, {
+      this.logger.error?.({
+        message,
+        component: "Journal",
         ...context,
-        errors,
+        ...createJournalErrorLogFields({
+          error,
+          errors,
+        }),
       })
     } catch {
       // Logging must not interrupt journal cleanup or error reporting.

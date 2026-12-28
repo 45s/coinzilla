@@ -7,6 +7,7 @@ import path from "node:path"
 import test from "node:test"
 import { createSqliteDatabase } from "@coinzilla/db"
 import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js"
+import { YoutubeManagerInitializationError } from "../application/errors/youtube-manager-initialization-error.js"
 
 const DASHBOARD_ORIGIN = "http://127.0.0.1:4200"
 const PAIRING_CODE = "feature-test-pairing-code-with-more-than-32-characters"
@@ -186,7 +187,9 @@ test("closes its independent database when YouTube initialization fails", async 
         databasePath: filename,
       }),
     }),
-    /already exists/,
+    (error) => error instanceof YoutubeManagerInitializationError
+      && error.code === "YOUTUBE_MANAGER_DATABASE_MIGRATION_FAILED"
+      && error.cause?.message?.includes("already exists"),
   )
 
   const reopened = createSqliteDatabase({ filename })
@@ -202,4 +205,46 @@ test("closes its independent database when YouTube initialization fails", async 
   } finally {
     await reopened.close()
   }
+})
+
+test("wraps invalid YouTube configuration in an owner-specific custom error", async () => {
+  await assert.rejects(
+    () => createYoutubeManagerFeature({
+      env: {
+        NODE_ENV: "test",
+        YOUTUBE_MANAGER_PAIRING_CODE: PAIRING_CODE,
+        YOUTUBE_MANAGER_CREDENTIAL_KEYS: "{invalid-json",
+        YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
+      },
+    }),
+    (error) => {
+      assert.ok(error instanceof YoutubeManagerInitializationError)
+      assert.equal(error.code, "YOUTUBE_MANAGER_CONFIGURATION_INVALID")
+      assert.equal(error.stage, "configuration")
+      assert.ok(error.cause instanceof Error,
+        "The original configuration parser failure must remain available as cause.")
+      assert.match(error.reason, /YOUTUBE_MANAGER_CREDENTIAL_KEYS/)
+      return true
+    },
+  )
+})
+
+test("classifies unsafe database paths before opening SQLite", async () => {
+  await assert.rejects(
+    () => createYoutubeManagerFeature({
+      env: {
+        NODE_ENV: "test",
+        YOUTUBE_MANAGER_PAIRING_CODE: PAIRING_CODE,
+        YOUTUBE_MANAGER_DATABASE_PATH: path.parse(process.cwd()).root,
+      },
+    }),
+    (error) => {
+      assert.ok(error instanceof YoutubeManagerInitializationError)
+      assert.equal(error.code, "YOUTUBE_MANAGER_DATABASE_OPEN_FAILED")
+      assert.equal(error.stage, "database-open")
+      assert.ok(error.cause instanceof Error)
+      assert.match(error.reason, /filesystem root/i)
+      return true
+    },
+  )
 })

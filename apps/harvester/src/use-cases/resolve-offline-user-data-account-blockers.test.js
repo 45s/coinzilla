@@ -11,8 +11,13 @@ import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
-import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
+import { projectHarvesterOperationalState } from "../operational-state/infrastructure/project-harvester.js"
+import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
 import { runOfflineMarketRecovery } from "../../scripts/recovery-market-context.js"
+
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({ records,
+strategyReplayAdapters })
 
 const runtimeSessionId = "operator-recovery-session"
 const fingerprint = "f".repeat(64)
@@ -27,7 +32,7 @@ async function runOfflineAccountBlockerResolutionWithAdapter(options = {}) {
   return runOfflineAccountBlockerResolution({
     ...options,
     reconcileMarket: options.reconcileMarket ?? runOfflineMarketRecovery,
-    projectOperationalState: projectHarvesterOperationalState,
+    projectOperationalState,
     isAuthenticatedLocalOperatorIdentity,
   })
 }
@@ -560,7 +565,7 @@ test("durably resolves after clean stop and leaves readiness blocked for restart
   }
   const result = await resolveUserDataAccountBlockers({
     operationalStateStore: store,
-    projectOperationalState: projectHarvesterOperationalState,
+    projectOperationalState,
     isAuthenticatedLocalOperatorIdentity,
     reconcileAccount: async () => ({
       ok: true,

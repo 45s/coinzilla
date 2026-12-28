@@ -6,7 +6,7 @@ import { loadAppConfig } from "../../src/infrastructure/config/load-app-config.j
 import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../src/domain/external-orders-policy.js"
 import { validateAppConfig } from "../../src/infrastructure/config/app-config.js"
-import { createHarvesterStrategyConfigValidators } from "../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
+import { createHarvesterStrategyConfigValidators } from "../../src/bootstrap/create-harvester-strategy-config-validators.js"
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 const validateConfig = (config) => validateAppConfig({

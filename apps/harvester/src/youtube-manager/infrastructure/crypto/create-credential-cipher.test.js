@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import test from "node:test"
-import { createCredentialCipher } from "./create-credential-cipher.js"
+import {
+  createCredentialCipher,
+  YouTubeManagerCredentialDecryptionError,
+} from "./create-credential-cipher.js"
 
 function createKeys() {
   return {
@@ -32,7 +35,9 @@ test("encrypts credentials with authenticated encryption and decrypts with the m
       envelope,
       associatedData: "owner-2:account-1",
     }),
-    /authenticate|Unsupported state|bad decrypt/i,
+    (error) => error instanceof YouTubeManagerCredentialDecryptionError
+      && error.code === "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED"
+      && /authenticate|Unsupported state|bad decrypt/i.test(error.cause?.message ?? ""),
     "A credential encrypted for one owner/account context must not decrypt in another context.",
   )
 })
@@ -86,6 +91,67 @@ test("rejects malformed keys and missing active key versions", () => {
   )
 })
 
+test("reports unavailable historical keys as a typed credential-decryption failure", () => {
+  const cipher = createCredentialCipher({
+    keys: { v2: randomBytes(32) },
+    activeKeyVersion: "v2",
+  })
+  assert.throws(
+    () => cipher.decrypt({
+      envelope: {
+        keyVersion: "v1",
+        nonce: "AAAAAAAAAAAAAAAA",
+        tag: "AAAAAAAAAAAAAAAAAAAAAA",
+        ciphertext: "AQ",
+      },
+      associatedData: "owner-1:account-1",
+    }),
+    (error) => error instanceof YouTubeManagerCredentialDecryptionError
+      && error.code === "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE",
+  )
+})
+
+test("preserves authenticated-decryption failures as the native cause", () => {
+  const cipher = createCredentialCipher({
+    keys: { v1: randomBytes(32) },
+    activeKeyVersion: "v1",
+  })
+  const envelope = cipher.encrypt({
+    plaintext: "refresh-token",
+    associatedData: "owner-1:account-1",
+  })
+  const failure = (() => {
+    try {
+      cipher.decrypt({
+        envelope: {
+          ...envelope,
+          tag: Buffer.alloc(16).toString("base64url"),
+        },
+        associatedData: "owner-1:account-1",
+      })
+    } catch (error) {
+      return error
+    }
+    return null
+  })()
+  assert.ok(failure instanceof YouTubeManagerCredentialDecryptionError)
+  assert.equal(failure.code, "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED")
+  assert.ok(failure.cause instanceof Error)
+})
+
+test("classifies malformed stored credential envelopes with a typed cause", () => {
+  const cipher = createCredentialCipher({
+    keyRing: new Map([["v1", Buffer.alloc(32, 7)]]),
+    activeKeyVersion: "v1",
+  })
+  assert.throws(
+    () => cipher.decrypt({ version: 1 }),
+    (error) => error instanceof YouTubeManagerCredentialDecryptionError
+      && error.code === "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED"
+      && error.cause instanceof TypeError,
+  )
+})
+
 test("rejects incomplete envelopes and missing associated data", () => {
   const cipher = createCredentialCipher({
     keys: { v1: randomBytes(32) },
@@ -104,7 +170,9 @@ test("rejects incomplete envelopes and missing associated data", () => {
       envelope: {},
       associatedData: "owner-1:account-1",
     }),
-    /key version/,
+    (error) => error instanceof YouTubeManagerCredentialDecryptionError
+      && error.code === "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_FAILED"
+      && error.cause instanceof TypeError,
     "Decryption must reject envelopes that do not identify a configured key version.",
   )
 })

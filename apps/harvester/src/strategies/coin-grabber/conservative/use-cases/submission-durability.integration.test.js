@@ -6,9 +6,9 @@ import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { conservativeStrategyPolicy } from "../domain/strategy-policy.js"
 import { createConservativeSubmissionPolicy } from "../index.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
-import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../../../../bootstrap/create-harvester-trading-engine.js"
+import { createLatestTransitionEvaluator } from "../../../../bootstrap/create-latest-transition-evaluator.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
 
 // This integration fixture uses an in-memory fake broker and never connects to an exchange.

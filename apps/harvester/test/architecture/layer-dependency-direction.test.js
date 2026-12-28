@@ -5,15 +5,16 @@ import test from "node:test"
 import { fileURLToPath } from "node:url"
 
 import { findDddLayerDependencyViolations, findStrategyBoundaryViolations } from "../../../../scripts/ddd-layer-boundaries.js"
+import { extractModuleImports } from "../../../../scripts/module-import-analysis.js"
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
   domain: ["src/domain", "src/ledger/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
-  application: ["src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/youtube-manager/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
-  useCases: ["src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
-  infrastructure: ["src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
+  application: ["src/journal/application", "src/operational-state/application", "src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/youtube-manager/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
+  useCases: ["src/operational-state/use-cases", "src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
+  infrastructure: ["src/journal/infrastructure", "src/operational-state/infrastructure", "src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
   bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/trading-console/bootstrap", "src/youtube-manager/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap"],
 }
 const forbiddenExternalPackages = [
@@ -94,6 +95,146 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
 })
 
 
+
+
+function findSharedStrategyImportViolations({ module }) {
+  const violations = []
+  for (const { specifier } of extractModuleImports(module)) {
+    if (/\/strategies\//.test(specifier)) {
+      violations.push({ file: module.file,
+specifier })
+    }
+  }
+  return violations
+}
+
+test("shared modules never import strategy implementations", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = []
+  for (const module of modules) {
+    if (!module.file.startsWith("apps/harvester/src/shared/")) {
+      continue
+    }
+    violations.push(...findSharedStrategyImportViolations({ module }))
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    "Strategy implementations may be composed only at the root bootstrap boundary, never from shared modules.",
+  )
+})
+function findSharedBootstrapImportViolations({ module }) {
+  const violations = []
+  for (const { specifier, kind } of extractModuleImports(module)) {
+    if (specifier.includes("/bootstrap/")) {
+      violations.push({
+        file: module.file,
+        specifier,
+        kind,
+      })
+    }
+  }
+  return violations
+}
+
+test("shared modules never depend on bootstrap composition", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = []
+  for (const module of modules) {
+    if (!module.file.startsWith("apps/harvester/src/shared/")) {
+      continue
+    }
+    violations.push(...findSharedBootstrapImportViolations({ module }))
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    "Shared contracts and primitives must remain inward-facing and independent of bootstrap composition.",
+  )
+})
+
+function findRootBootstrapStrategyImportViolations({ module }) {
+  const violations = []
+  for (const { specifier, kind } of extractModuleImports(module)) {
+    if (/strategies\/(?:coin-grabber|legacy-position-reducer)\//.test(specifier) && !specifier.endsWith("/index.js")) {
+      violations.push({ file: module.file,
+specifier,
+kind })
+    }
+  }
+  return violations
+}
+
+test("root bootstrap composes strategies only through public entrypoints", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = []
+  for (const module of modules) {
+    if (!module.file.startsWith("apps/harvester/src/bootstrap/")) {
+      continue
+    }
+    violations.push(...findRootBootstrapStrategyImportViolations({ module }))
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    "Root bootstrap may wire strategy capabilities only through each strategy's public index.js.",
+  )
+})
+
+test("Journal and Operational State contain no concrete strategy policy", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const concreteStrategyPolicy = /\bStrategyId\b|LegacyPositionReducer|Conservative|Aggressive|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|recoveryLedgers|trailingBuySequenceBySymbol|replacementIntents|completedCycleSequenceBySymbol/
+  const violations = []
+  for (const module of modules) {
+    const isJournal = module.file.startsWith("apps/harvester/src/journal/")
+    const isOperationalState = module.file.startsWith("apps/harvester/src/operational-state/")
+    if ((isJournal || isOperationalState) && concreteStrategyPolicy.test(module.source)) {
+      violations.push(module.file)
+    }
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    "Journal and Operational State must persist and coordinate strategy-owned facts only through neutral contracts; strategy policy belongs to its owner.",
+  )
+})
+
+test("Journal and Operational State communicate only through Journal application contracts", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = []
+
+  for (const module of modules) {
+    const isJournal = module.file.startsWith("apps/harvester/src/journal/")
+    const isOperationalState = module.file.startsWith("apps/harvester/src/operational-state/")
+    if (!isJournal && !isOperationalState) {
+      continue
+    }
+
+    for (const { specifier } of extractModuleImports(module)) {
+      if (isJournal && /operational-state/.test(specifier)) {
+        violations.push({
+          file: module.file,
+          specifier,
+          reason: "Journal must not depend on Operational State",
+        })
+      }
+      if (isOperationalState && /journal/.test(specifier) &&
+          !specifier.endsWith("/journal/application/index.js")) {
+        violations.push({
+          file: module.file,
+          specifier,
+          reason: "Operational State may consume only the Journal application contract",
+        })
+      }
+    }
+  }
+
+  assert.deepEqual(violations, [])
+})
 
 test("generic Harvester domain modules do not import or enumerate concrete strategy identities", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
@@ -253,5 +394,170 @@ test("strategy-owned domain and use-case modules do not remain in generic roots"
     legacyUseCaseStrategyEntries,
     [],
     "Strategy application workflows and their direct tests must be owned by src/strategies/<strategy>/use-cases, not a generic use-cases/strategies tree.",
+  )
+})
+
+
+test("strategy contexts do not import private Operational State infrastructure", async () => {
+  const strategyRoots = [
+    "strategies/coin-grabber/aggressive",
+    "strategies/coin-grabber/conservative",
+    "strategies/legacy-position-reducer",
+  ]
+  const strategyModules = (await Promise.all(strategyRoots.map((relativeRoot) =>
+    collectProductionModules({ directory: path.join(sourceRoot, relativeRoot) }),
+  ))).flat()
+  const violations = strategyModules
+    .filter(({ source }) => /from ["'][^"']*\/operational-state\/infrastructure\//.test(source))
+    .map(({ file }) => file)
+    .sort()
+  assert.deepEqual(
+    violations,
+    [],
+    "Strategy-owned fact validation must use shared contracts or injected capabilities, never private Operational State infrastructure.",
+  )
+})
+
+test("Journal application owns generic replay contracts, not strategy-specific replay policy", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const journalApplication = modules.filter(({ file }) =>
+    file.startsWith("apps/harvester/src/journal/application/")
+  )
+  const strategyPolicy = /assertLegacyPositionReducerJournalReplayDeferred|createLegacyPositionReducerOrderOwnership|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|LEGACY_POSITION_REDUCER|legacyPositionReducerBuyExecutionByCycle|recoveryLedgers|trailingBuySequenceBySymbol|completedCycleSequenceBySymbol|replacementIntents|trailingBuyRepriceIntents|recoveryManagedPausedMarkets|recoveryManagedCancellationClientOrderIds|realizedNetProfit|activeQuantity|keepQuantity|minProfit|sellOrderClientId|sellOrderBrokerOrderId|CONTINUE_SELL_THROUGH|recoveryCycleEvaluations|recoveryCycles|FullyFilledSellOutcomesResolved/
+  const violations = journalApplication
+    .filter(({ source }) => strategyPolicy.test(source))
+    .map(({ file }) => file)
+    .sort()
+  const directStrategyImports = journalApplication
+    .filter(({ source }) => /from ["'][^"']*\/strategies\//.test(source))
+    .map(({ file }) => file)
+    .sort()
+  assert.deepEqual(
+    directStrategyImports,
+    [],
+    "Journal application must consume injected capabilities and must not import strategy implementations.",
+  )
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "Journal application must orchestrate generic replay and restoration contracts without interpreting Legacy Position Reducer policy.",
+      "Strategy-owned replay deferrals, order ownership and cancellation classification belong in the strategy bounded context and are injected through generic capabilities.",
+      JSON.stringify(violations, null, 2),
+    ].join("\\n"),
+  )
+})
+
+test("shared Journal replay bootstrap composes strategy adapters without owning legacy strategy inference", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const adapter = modules.find(({ file }) =>
+    file === "apps/harvester/src/bootstrap/create-harvester-journal-replay-adapters.js"
+  )
+  assert.ok(adapter, "Journal replay composition must remain discoverable")
+  assert.doesNotMatch(
+    adapter.source,
+    /GRID_BUY|GRID_SELL|CONSERVATIVE_BUY|CONSERVATIVE_SELL|RECOVERY_BUY|RECOVERY_SELL|strategyIdByLegacyMode|resolveLegacyJournalStrategyIdFromPurpose/,
+    "Legacy purpose and mode interpretation must be implemented by strategy-owned replay capabilities, not strategy-neutral shared code.",
+  )
+  const strategyImports = [...adapter.source.matchAll(/from ["']([^"']*\/strategies\/[^"']+)["']/g)]
+    .map(([, importPath]) => importPath)
+  assert.deepEqual(
+    strategyImports.filter((importPath) => !importPath.endsWith("/index.js")),
+    [],
+    "The Journal replay composition root may depend only on strategy public entrypoints.",
+  )
+})
+
+
+async function collectOperationalStateFilePaths(directory) {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const nestedPaths = await Promise.all(
+    entries.map(async (entry) => {
+      const entryPath = path.join(directory, entry.name)
+      if (entry.isDirectory()) {
+        return collectOperationalStateFilePaths(entryPath)
+      }
+      return entry.isFile() && entry.name.endsWith(".js") ? [entryPath] : []
+    }),
+  )
+  return nestedPaths.flat()
+}
+
+test("Operational State filenames rely on their bounded-context folder for context identity", async () => {
+  const directory = path.join(sourceRoot, "operational-state")
+  const files = await collectOperationalStateFilePaths(directory)
+  const redundantNames = files
+    .filter((file) => /^(?:operational-state(?:-|\.)|validate-operational-state-|map-operational-state-|project-harvester-operational-state-|create-file-operational-state-|initialize-operational-state-|reconcile-harvester-operational-state-)/.test(path.basename(file)))
+    .map((file) => path.relative(harvesterRoot, file).replaceAll("\\", "/"))
+    .sort()
+
+  assert.deepEqual(
+    redundantNames,
+    [],
+    "Operational State's bounded-context folder supplies its identity; internal module and test filenames must describe their responsibility without repeating the context name.",
+  )
+})
+
+
+test("Operational State process-bootstrap filenames rely on their parent folder for context identity", async () => {
+  const directory = path.join(sourceRoot, "bootstrap/operational-state")
+  const files = await collectOperationalStateFilePaths(directory)
+  const redundantNames = files
+    .filter((file) => /^(?:operational-state(?:-|\.)|harvester-operational-state-|prepare-process-operational-state-)/.test(path.basename(file)))
+    .map((file) => path.relative(harvesterRoot, file).replaceAll("\\", "/"))
+    .sort()
+
+  assert.deepEqual(
+    redundantNames,
+    [],
+    "The Operational State process-bootstrap folder supplies its context identity; startup and process-store modules must use responsibility-based filenames.",
+  )
+})
+
+
+test("Operational State follows its documented bounded-context and process-composition layout", async () => {
+  const contextDirectory = path.join(sourceRoot, "operational-state")
+  const contextEntries = await readdir(contextDirectory, { withFileTypes: true })
+  const contextLayers = contextEntries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+
+  assert.ok(
+    ["application", "infrastructure", "use-cases"].every((layer) => contextLayers.includes(layer)),
+    "Operational State keeps its documented application, infrastructure and use-case responsibility layers.",
+  )
+  assert.equal(
+    contextLayers.includes("bootstrap"),
+    false,
+    "Process composition belongs in root src/bootstrap/operational-state, not inside the Operational State bounded-context implementation.",
+  )
+
+  const processBootstrapDirectory = path.join(sourceRoot, "bootstrap/operational-state")
+  const processBootstrapEntries = await readdir(processBootstrapDirectory)
+  assert.ok(
+    processBootstrapEntries.includes("startup.js") &&
+      processBootstrapEntries.includes("prepare-process-store.js"),
+    "Process-wide Operational State composition stays under src/bootstrap/operational-state as required by Harvester AGENTS.md.",
+  )
+})
+
+
+test("Operational State process composition is grouped under its bootstrap bounded context", async () => {
+  const bootstrapDirectory = path.join(sourceRoot, "bootstrap")
+  const contextDirectory = path.join(bootstrapDirectory, "operational-state")
+  const rootFiles = await readdir(bootstrapDirectory)
+  const contextFiles = await readdir(contextDirectory)
+
+  assert.ok(
+    contextFiles.includes("callbacks.js") && contextFiles.includes("create-projectors.js"),
+    "Operational State-specific callbacks and strategy-projector composition belong under src/bootstrap/operational-state.",
+  )
+  assert.equal(
+    rootFiles.includes("harvester-operational-state-callbacks.js") ||
+      rootFiles.includes("create-harvester-operational-state-projectors.js"),
+    false,
+    "Context-specific Operational State composition must not be scattered across the generic bootstrap root.",
   )
 })

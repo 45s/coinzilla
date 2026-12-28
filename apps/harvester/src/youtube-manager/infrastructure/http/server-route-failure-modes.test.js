@@ -171,6 +171,7 @@ test("rejects invalid session cookie contexts, invalid pairing output and invali
         },
       })
       assert.equal(invalidPreflight.status, 403)
+      assert.equal(invalidPreflight.headers.get("access-control-allow-origin"), origin)
 
       const invalidHeaderPreflight = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/drafts`, {
         method: "OPTIONS",
@@ -202,6 +203,7 @@ test("rejects malformed draft JSON and unknown route methods before calling use 
         body: "{",
       })
       assert.equal(malformed.status, 400)
+      assert.equal(malformed.headers.get("access-control-allow-origin"), origin)
       assert.equal(invoked, false)
 
       const wrongMethod = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/drafts/draft-1/ready`, {
@@ -209,6 +211,12 @@ test("rejects malformed draft JSON and unknown route methods before calling use 
         headers: mutationHeaders(),
       })
       assert.equal(wrongMethod.status, 405)
+      assert.equal(wrongMethod.headers.get("access-control-allow-origin"), origin)
+      const missingRoute = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/not-a-route`, {
+        headers: { origin },
+      })
+      assert.equal(missingRoute.status, 404)
+      assert.equal(missingRoute.headers.get("access-control-allow-origin"), origin)
       assert.equal(invoked, false)
     },
   })
@@ -323,6 +331,7 @@ async function assertFailingRoutes({ port }) {
       ...(item.body === undefined ? {} : { body: item.body }),
     })
     assert.equal(response.status, item.expected, `${item.method} ${item.path} must fail safely.`)
+    assert.equal(response.headers.get("access-control-allow-origin"), origin)
     assert.equal((await response.text()).includes("private operation detail"), false)
   }
 }
@@ -333,7 +342,7 @@ async function assertOAuthCallbackFailure({ port }) {
     { redirect: "manual" },
   )
   assert.equal(response.status, 303)
-  assert.equal(response.headers.get("location"), `${origin}/?youtubeManager=authorization_failed`)
+  assert.equal(response.headers.get("location"), `${origin}/?youtubeManager=authorization_failed&youtubeManagerErrorCode=YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED`)
 }
 
 async function assertLogoutRejectsInvalidCsrf({ port }) {
@@ -345,6 +354,7 @@ async function assertLogoutRejectsInvalidCsrf({ port }) {
     },
   })
   assert.equal(response.status, 403)
+  assert.equal(response.headers.get("access-control-allow-origin"), origin)
 }
 
 test("maps Google and repository failures to safe HTTP responses", async () => {
@@ -397,4 +407,116 @@ test("rejects unsupported API content types and oversized JSON bodies", async ()
       assert.equal(oversized.status, 413)
     },
   })
+})
+
+test("returns a safe native failure code without exposing private exception details", async () => {
+  const storageFailure = Object.assign(new Error("unable to open C:\\Users\\operator\\private.db with access_token=secret"), {
+    code: "SQLITE_CANTOPEN",
+  })
+  await withServer({
+    serverOptions: {
+      listAccounts: async () => {
+        throw storageFailure
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/accounts`, {
+        headers: { origin },
+      })
+      assert.equal(response.status, 503)
+      const body = await response.json()
+      assert.equal(body.error.code, "ACCOUNTS_UNAVAILABLE")
+      assert.equal(body.error.reason, "SQLITE_CANTOPEN: unable to open [redacted path] with access_token=[redacted]",
+        "The response should expose the actual sanitized failure reason.")
+      assert.equal(JSON.stringify(body).includes("C:\\\\Users\\\\operator") , false,
+        "The response must not disclose an absolute filesystem path.")
+      assert.equal(JSON.stringify(body).includes("access_token=secret"), false,
+        "The response must not disclose credential material.")
+    },
+  })
+})
+
+test("keeps unexpected request failure diagnostics readable by the configured Dashboard origin", async () => {
+  const failure = new Error("unable to open C:\\Users\\operator\\youtube.db")
+  await withServer({
+    serverOptions: {
+      resolveSession: async () => Object.defineProperty({}, "ownerId", {
+        get() {
+          throw failure
+        },
+      }),
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
+        headers: { origin },
+      })
+      assert.equal(response.status, 500)
+      assert.equal(response.headers.get("access-control-allow-origin"), origin)
+      const body = await response.json()
+      assert.equal(body.error.code, "YOUTUBE_MANAGER_REQUEST_FAILED")
+      assert.equal(body.error.reason, "unable to open [redacted path]")
+      assert.equal(JSON.stringify(body).includes("C:\\\\Users"), false)
+    },
+  })
+})
+
+test("reports disconnected database readiness with a feature-owned reason", async () => {
+  await withServer({
+    serverOptions: {
+      isReady: () => false,
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`, {
+        headers: { origin },
+      })
+      assert.equal(response.status, 503)
+      assert.equal(response.headers.get("access-control-allow-origin"), origin)
+      assert.deepEqual(await response.json(), {
+        status: "unavailable",
+        error: {
+          code: "YOUTUBE_MANAGER_NOT_READY",
+          message: "YouTube Manager is not ready.",
+          reason: "The dedicated YouTube Manager SQLite database is not connected.",
+        },
+      })
+    },
+  })
+})
+
+test("logs readiness-check exceptions and returns only a safe native failure reason", async () => {
+  const readinessError = Object.assign(new Error("unable to open C:\\Users\\operator\\private.db"), {
+    code: "SQLITE_CANTOPEN",
+  })
+  const logs = []
+  await withServer({
+    serverOptions: {
+      isReady: () => {
+        throw readinessError
+      },
+      logger: {
+        error(entry) {
+          logs.push(entry)
+        },
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`, {
+        headers: { origin },
+      })
+      assert.equal(response.status, 503)
+      assert.equal(response.headers.get("access-control-allow-origin"), origin)
+      const body = await response.json()
+      assert.equal(body.error.code, "YOUTUBE_MANAGER_READINESS_CHECK_FAILED")
+      assert.equal(body.error.reason, "SQLITE_CANTOPEN: unable to open [redacted path]")
+      assert.equal(JSON.stringify(body).includes("C:\\\\Users"), false)
+    },
+  })
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0].error.name, "Error")
+  assert.equal(logs[0].errorCode, "SQLITE_CANTOPEN")
+  assert.equal(logs[0].error.code, "SQLITE_CANTOPEN")
+  assert.equal(logs[0].error.message, "unable to open [redacted path]",
+    "The safe summary must preserve only the sanitized diagnostic message.")
+  assert.notEqual(logs[0].error, readinessError,
+    "The logger must never receive the raw native Error object.")
 })

@@ -34,6 +34,7 @@ export interface CommentSubmission {
   readonly status: CommentSubmissionStatus;
   readonly youtubeCommentId: string | null;
   readonly errorCode: string | null;
+  readonly errorMessage: string | null;
   readonly createdAt: string;
   readonly completedAt: string | null;
 }

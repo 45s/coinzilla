@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { projectHarvesterJournalRecovery } from "../../src/infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
-import { restoreHarvesterJournalState } from "../../src/shared/application/restore-harvester-journal-state.js"
-import { createHarvesterJournalReplayAdapters } from "../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutAdapters } from "../../src/journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
+import { restoreHarvesterJournalState } from "../../src/journal/application/restore-state.js"
+import { createHarvesterJournalReplayAdapters } from "../../src/bootstrap/create-harvester-journal-replay-adapters.js"
 import { createRecoveryCrashFixture } from "../../test-support/recovery/recovery-crash-fixtures.js"
 
 function mapRestoredOrders({ orderRegistry }) {
@@ -68,10 +68,14 @@ function createRestoredSnapshotSummary({ state, projection }) {
 }
 
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const projectHarvesterJournalRecovery = (options = {}) =>
+  projectHarvesterJournalRecoveryWithoutAdapters({ strategyProjectionAdapters: strategyReplayAdapters,
+...options })
 
 function restoreSnapshot({ fixture, recordCount }) {
   const records = fixture.records.slice(0, recordCount)
-  const projection = projectHarvesterJournalRecovery({ records })
+  const projection = projectHarvesterJournalRecovery({ records,
+strategyProjectionAdapters: strategyReplayAdapters })
   assert.equal(
     projection.ok,
     true,
@@ -318,6 +322,7 @@ test("reconstructs final BUY fill facts across two process sessions without losi
 test("fails closed when a full SELL is present but its cycle outcome has not yet been published", () => {
   const fixture = createRecoveryCrashFixture()
   const projection = projectHarvesterJournalRecovery({
+    strategyProjectionAdapters: strategyReplayAdapters,
     records: fixture.records.slice(0, fixture.checkpoints.afterRecoverySellFillApplied),
   })
 

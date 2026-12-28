@@ -1,5 +1,5 @@
 import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
-import { createHarvesterPortfolioContext } from "../shared/bootstrap/create-harvester-portfolio-context.js"
+import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
 import {
   connectHarvesterRuntimeBroker,
   createHarvesterReadinessInputs,
@@ -12,7 +12,7 @@ import {
   createHarvesterTradingEngineActivator,
   createHarvesterUserDataEventRuntime,
   createHarvesterUserDataRecoveryRuntime,
-} from "../shared/bootstrap/start-harvester-runtime-contexts.js"
+} from "./start-harvester-runtime-contexts.js"
 import { reportHarvesterStartupFailure } from "./start-harvester/service-startup.js"
 import { createHarvesterMarketDataLifecycle } from "./start-harvester/market-data-lifecycle.js"
 import { createHarvesterRuntimeStop, startHarvesterServices } from "./start-harvester/shutdown-lifecycle.js"
@@ -23,7 +23,7 @@ import { createHarvesterCandleHistoryService, getHarvesterOperatorRuntimeSnapsho
 import { createHarvesterRuntimeResult } from "./runtime/create-harvester-runtime-result.js"
 import {
   startPendingUserDataRecovery,
-} from "./operational-state/harvester-operational-state-startup.js"
+} from "./operational-state/startup.js"
 
 // LPR-4/LPR-5 offline acceptance is complete. LPR is enabled by default; pair-level tradingEnvironment controls eligibility.
 

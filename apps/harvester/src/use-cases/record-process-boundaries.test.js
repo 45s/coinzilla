@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createFileOperationalStateStore } from "../infrastructure/operational-state/create-file-store.js"
+import { createFileOperationalStateStore } from "../operational-state/infrastructure/create-file-store.js"
 import { recordConfigurationBaseline } from "./record-configuration-baseline.js"
 import { recordProcessStarted } from "./record-process-started.js"
 import { recordProcessStopped } from "./record-process-stopped.js"

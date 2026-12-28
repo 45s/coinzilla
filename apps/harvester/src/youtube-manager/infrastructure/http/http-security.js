@@ -1,5 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import {
+  toYoutubeManagerSafeDiagnostic,
+  toYoutubeManagerSafeErrorSummary,
+} from "../../application/errors/youtube-manager-initialization-error.js"
 import { corsHeaders, sendError } from "./http-response.js"
+import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
 
 export const SESSION_COOKIE = "youtube_manager_session"
 export const CSRF_COOKIE = "youtube_manager_csrf"
@@ -53,13 +58,19 @@ export async function resolveAuthenticatedSession({ request, response, resolveSe
   let session
   try {
     session = await resolveSession(request)
-  } catch {
+  } catch (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "resolve-session",
+    })
     sendError({
       request,
       response,
       statusCode: 503,
       code: "SESSION_UNAVAILABLE",
       message: "Authentication is temporarily unavailable.",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
       headers: corsHeaders({ origin,
 allowedOrigins }),
     })
@@ -200,14 +211,36 @@ export function isYoutubeManagerRequest(request) {
   }
 }
 
-export function handleRequestFailure({ request, response } = {}) {
+export function handleRequestFailure({ request, response, error, logger, allowedOrigins } = {}) {
+  const diagnostic = toYoutubeManagerSafeDiagnostic({
+    error,
+    fallbackCode: "YOUTUBE_MANAGER_REQUEST_FAILED",
+    fallbackMessage: "The YouTube Manager request could not be completed.",
+  })
+  try {
+    logger?.error?.({
+      message: diagnostic.message,
+      component: "youtube-manager",
+      operation: "http-request",
+      errorCode: diagnostic.code,
+      reason: diagnostic.reason,
+      error: toYoutubeManagerSafeErrorSummary({ error }),
+    })
+  } catch {
+    // Diagnostic logging must never mask the original request failure.
+  }
   if (!response.headersSent) {
     sendError({
       request,
       response,
       statusCode: 500,
-      code: "INTERNAL_ERROR",
-      message: "The request could not be completed.",
+      code: diagnostic.code,
+      message: diagnostic.message,
+      reason: diagnostic.reason,
+      headers: corsHeaders({
+        origin: request?.headers?.origin,
+        allowedOrigins: allowedOrigins ?? [],
+      }),
     })
     return
   }

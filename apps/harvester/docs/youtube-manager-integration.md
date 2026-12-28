@@ -20,7 +20,7 @@ The feature is mounted at `/api/v1/youtube-manager` on Harvester's existing loop
 
 ### Local deployment configuration and diagnostics
 
-The Dashboard preserves the page hostname for YouTube API requests so strict same-site session cookies and Host/Origin checks remain valid. Harvester's existing API listener remains IPv4 loopback-only (`127.0.0.1`) and never binds to a wildcard or non-loopback interface. The default API port is `4201`. If `HARVESTER_API_PORT` is changed, the Dashboard's `meta[name="harvester-api-port"]` value must be changed to the same port. This implementation does not assume that a hostname-resolution mismatch is the cause of a browser connection failure; diagnose the actual request status and Harvester route logs.
+The Dashboard preserves the page hostname for YouTube API requests so strict same-site session cookies and Host/Origin checks remain valid. Harvester serves the existing API on separate IPv4 (`127.0.0.1`) and IPv6 (`::1`) loopback sockets; neither socket binds to a wildcard or non-loopback interface. This lets a Dashboard opened on `localhost` reach the API when the browser resolves that hostname to IPv6. The default API port is `4201`. If `HARVESTER_API_PORT` is changed, the Dashboard's `meta[name="harvester-api-port"]` value must be changed to the same port. This implementation does not assume that a hostname-resolution mismatch is the cause of a browser connection failure; diagnose the actual request status and Harvester route logs.
 
 Configure the following values in Harvester's local `.env.development` (never commit real secrets):
 
@@ -28,18 +28,32 @@ Configure the following values in Harvester's local `.env.development` (never co
 - `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: configure together. The JSON object maps key versions to 32-byte base64url-encoded keys (43 characters each). Generate a key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: required to connect Google accounts. Google OAuth is enabled only when both values and the credential key ring are configured.
 - `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI`: optional when using the default port; otherwise it must exactly match the local callback URL registered with the Google OAuth client, for example `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`.
-- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: optional comma-separated exact loopback origins. Defaults cover `http://127.0.0.1:4200` and `http://localhost:4200`.
+- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: optional comma-separated exact loopback origins. Defaults cover `http://127.0.0.1:4200`, `http://localhost:4200` and `http://[::1]:4200`.
 
 YouTube Manager owns a dedicated SQLite database at `apps/harvester/data/youtube-manager/youtube-manager.db`, independent of `components.localTradingHistory.enabled`, trading-history migrations and MongoDB Ledger persistence. Override the absolute file path with `YOUTUBE_MANAGER_DATABASE_PATH`. Its directory is created with private permissions on POSIX systems and the database file is restricted to the Harvester process owner. The database is opened and migrated by the YouTube feature and closed during API shutdown. This is distinct from a browser network failure: HTTP status 0 means the Dashboard could not reach the listener/port; it is not evidence of missing Google OAuth credentials. A reachable API with no pairing secret remains unavailable; a reachable API with no Google OAuth/key-ring configuration cannot connect Google accounts.
 
 YouTube is optional. Its configuration, key, OAuth, migration or API failures must not prevent Harvester trading or the existing API from starting. When unavailable, its endpoints return an explicit unavailable response; they must never fabricate success. Its schema and `youtube_manager_schema_migrations` history table exist only in its dedicated SQLite file. It has no dependency on, or migration access to, trading-history persistence.
+
+### Initialization and request diagnostics
+
+All YouTube-owned initialization, readiness and request failures are classified inside `src/youtube-manager/`; the Trading History HTTP layer only delegates requests to the feature adapter. Do not add YouTube configuration parsing, database setup, error classification or error-message construction to Trading History bootstrap or routes.
+
+- Missing pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED` with the exact environment variable and required length.
+- Invalid pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_INVALID`.
+- Startup failures use owner-specific stable codes: `YOUTUBE_MANAGER_CONFIGURATION_INVALID`, `YOUTUBE_MANAGER_DATABASE_OPEN_FAILED`, `YOUTUBE_MANAGER_DATABASE_MIGRATION_FAILED`, `YOUTUBE_MANAGER_SESSION_STORAGE_INITIALIZATION_FAILED`, `YOUTUBE_MANAGER_CREDENTIAL_STORAGE_INITIALIZATION_FAILED`, `YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED`, and `YOUTUBE_MANAGER_INITIALIZATION_CLEANUP_FAILED`.
+- The unavailable API response is HTTP 503 with `error.code`, `error.message`, and a safe, actionable `error.reason`. The Dashboard displays both the message and reason; HTTP status 0 remains a separate listener/network failure.
+- Structured Harvester logs retain the concrete error name, stable code, stage, safe reason and redacted cause-chain summary. The typed error retains the original cause in memory; raw Error objects/stacks are never serialized to logs. Logging failure must never interrupt Harvester startup.
+- Never return stack traces, OAuth client secrets, pairing/session/CSRF codes, encryption keys, refresh tokens, or absolute database paths to the browser. Redact paths and credential-like assignments from diagnostic reasons.
+- Runtime request failures are logged at the YouTube HTTP boundary and must not be silently converted into success or empty data.
+
+The error types and availability mapper live under `src/youtube-manager/application/errors/`; optional initialization composition lives under `src/youtube-manager/bootstrap/`; the HTTP route adapter and response mapping live under `src/youtube-manager/infrastructure/http/`. Keep those responsibilities in this bounded context.
 
 ## Identity and local security boundary
 
 This release supports one local installation owner, not remote Coinzilla identity or multiple human users. A deployment-managed one-time pairing secret establishes that owner. The owner may connect multiple independent Google accounts. Localhost access alone is not authentication.
 
 - Bind through Harvester's existing loopback listener; do not add a network listener or expose the feature publicly.
-- Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata on browser mutations. Defaults allow `http://127.0.0.1:4200` and `http://localhost:4200`; custom Dashboard ports must be explicitly configured.
+- Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata on browser mutations. Defaults allow `http://127.0.0.1:4200`, `http://localhost:4200` and `http://[::1]:4200`; custom Dashboard ports must be explicitly configured.
 - Require double-submit CSRF for authenticated browser mutations. Initial pairing uses the one-time code plus strict local request-context checks; the OAuth callback uses one-time state and PKCE.
 - Use an HttpOnly, Secure, SameSite=Strict session cookie and a separate readable CSRF cookie echoed in the request header.
 - Persist only hashes of pairing, session, CSRF and OAuth state secrets. Sessions expire and can be revoked.
@@ -68,7 +82,15 @@ A duplicate idempotency key returns the existing record without repeating the mu
 
 ## Persistence
 
-Harvester owns the YouTube schema and migrations. The YouTube feature creates its dedicated SQLite database when it starts, applies migrations automatically, stores OAuth credentials and application records through its repositories, and closes the connection during API shutdown. No manual database scripts or backup configuration are required. The database is independent of trading-history persistence and MongoDB Ledger storage.
+Harvester owns the YouTube schema and migrations. The YouTube feature creates its dedicated SQLite database when it starts, applies migrations automatically, stores OAuth credentials and application records through its repositories, and closes the connection during API shutdown. No manual database scripts or backup configuration are required. The database is independent of trading-history persistence and MongoDB Ledger storage. Its versioned migrations also add a bounded `error_message` field to comment submissions. Failed and unknown attempts retain a safe, human-readable explanation alongside the stable `error_code`; interrupted pending attempts are marked unknown with an explicit no-automatic-retry explanation. Existing version-1 databases are upgraded in place by the YouTube-owned version-2 migration.
+
+## Failure diagnostics and submission explanations
+
+YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. The Dashboard displays the code, message and reason together so the operator can correlate the UI error with the Harvester log. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, pairing secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
+
+A comment submission is a durable result rather than a transient HTTP error once the attempt has been recorded. Its history row includes `errorCode` and `errorMessage`. The Dashboard shows the explanation next to the attempt. Unknown outcomes explicitly warn that YouTube may have accepted the comment and that the draft must not be retried automatically.
+
+OAuth callback success and failure both return to the exact allowlisted Dashboard origin that initiated the state-bound authorization transaction. An unexpected HTTP request failure also retains configured local CORS headers so the browser can read its safe diagnostic instead of converting it into a network error.
 
 ## HTTP route groups
 

@@ -1,4 +1,5 @@
 import { createServer } from "node:http"
+import { DEFAULT_DASHBOARD_ORIGINS } from "../config/resolve-server-config.js"
 import {
   applyResponseHeaders,
   corsHeaders,
@@ -10,6 +11,10 @@ import {
   handleRequestFailure,
   validateServerOptions,
 } from "./http-security.js"
+import {
+  logYoutubeManagerRouteFailure,
+  resolveYoutubeManagerSafeFailureReason,
+} from "./log-youtube-manager-route-failure.js"
 import {
   handlePairingRequest,
   handleSessionRequest,
@@ -37,26 +42,63 @@ const SUBMISSIONS_PATH = "/api/v1/youtube-manager/submissions"
 const OAUTH_START_PATH = "/api/v1/youtube-manager/oauth/authorize"
 const OAUTH_CALLBACK_PATH = "/api/v1/youtube-manager/oauth/callback"
 const HEALTH_ALLOWED_METHODS = "GET, HEAD"
-const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
-  "http://127.0.0.1:4200",
-  "http://localhost:4200",
-])
-
-function isReadinessAvailable(isReady) {
+function resolveReadiness({ isReady, request, logger } = {}) {
   try {
-    return isReady() === true
-  } catch {
-    return false
+    if (isReady() === true) {
+      return {
+        ready: true,
+        error: null,
+      }
+    }
+    return {
+      ready: false,
+      error: {
+        code: "YOUTUBE_MANAGER_NOT_READY",
+        message: "YouTube Manager is not ready.",
+        reason: "The dedicated YouTube Manager SQLite database is not connected.",
+      },
+    }
+  } catch (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "readiness-check",
+      logger,
+    })
+    return {
+      ready: false,
+      error: {
+        code: "YOUTUBE_MANAGER_READINESS_CHECK_FAILED",
+        message: "YouTube Manager readiness check failed.",
+        reason: resolveYoutubeManagerSafeFailureReason(error),
+      },
+    }
   }
 }
 
-function handleHealthRequest({ request, response, pathname, isReady }) {
-  const ready = pathname !== "/api/v1/youtube-manager/health/ready" || isReadinessAvailable(isReady)
+function handleHealthRequest({ request, response, pathname, isReady, logger, allowedOrigins }) {
+  const readiness = pathname === "/api/v1/youtube-manager/health/ready"
+    ? resolveReadiness({
+      isReady,
+      request,
+      logger,
+    })
+    : {
+      ready: true,
+      error: null,
+    }
   sendJson({
     request,
     response,
-    statusCode: ready ? 200 : 503,
-    body: { status: ready ? "ok" : "unavailable" },
+    statusCode: readiness.ready ? 200 : 503,
+    body: {
+      status: readiness.ready ? "ok" : "unavailable",
+      ...(readiness.error ? { error: readiness.error } : {}),
+    },
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
   })
 }
 
@@ -80,6 +122,10 @@ allowedOrigins })
       statusCode: 403,
       code: "PREFLIGHT_REJECTED",
       message: "The browser request is not allowed.",
+      headers: corsHeaders({
+        origin,
+        allowedOrigins,
+      }),
     })
     return
   }
@@ -89,24 +135,34 @@ allowedOrigins }))
   response.end()
 }
 
-function handleNotFound({ request, response }) {
+function handleNotFound({ request, response, allowedOrigins }) {
   sendError({
     request,
     response,
     statusCode: 404,
     code: "NOT_FOUND",
     message: "The requested resource was not found.",
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
   })
 }
 
-function handleMethodNotAllowed({ request, response, allow }) {
+function handleMethodNotAllowed({ request, response, allow, allowedOrigins }) {
   sendError({
     request,
     response,
     statusCode: 405,
     code: "METHOD_NOT_ALLOWED",
     message: "The requested method is not supported.",
-    headers: { allow },
+    headers: {
+      allow,
+      ...corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
+    },
   })
 }
 
@@ -116,6 +172,7 @@ async function handlePairingRoute({ context, pathname }) {
   if (request.method !== "POST") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "POST, OPTIONS" })
     return true
   }
@@ -148,6 +205,7 @@ allowedOrigins })
   }
   handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET, HEAD, DELETE, OPTIONS" })
   return true
 }
@@ -158,6 +216,7 @@ async function handleOAuthRoute({ context, pathname }) {
     if (request.method !== "POST") {
       handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "POST, OPTIONS" })
       return true
     }
@@ -173,6 +232,7 @@ allowedOrigins })
     if (request.method !== "GET") {
       handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET" })
       return true
     }
@@ -192,6 +252,7 @@ async function handleAccountRoute({ context, pathname }) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET, HEAD, OPTIONS" })
       return true
     }
@@ -207,6 +268,7 @@ allowedOrigins })
   if (request.method !== "DELETE") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "DELETE, OPTIONS" })
     return true
   }
@@ -244,6 +306,7 @@ allowedOrigins })
   }
   handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET, HEAD, POST, OPTIONS" })
   return true
 }
@@ -256,6 +319,7 @@ async function handleDraftActionRoute({ context, pathname }) {
   if (request.method !== "POST") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "POST, OPTIONS" })
     return true
   }
@@ -287,6 +351,7 @@ async function handleDraftItemRoute({ context, pathname }) {
   if (request.method !== "PATCH") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "PATCH, OPTIONS" })
     return true
   }
@@ -314,6 +379,7 @@ async function handleSubmissionRoute({ context, pathname }) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: "GET, HEAD, OPTIONS" })
     return true
   }
@@ -326,18 +392,21 @@ allowedOrigins })
 }
 
 function handleHealthRoute({ context, pathname }) {
-  const { request, response, isReady } = context
+  const { request, response, isReady, logger, allowedOrigins } = context
   if (!HEALTH_PATHS.has(pathname)) {return false}
   if (request.method !== "GET" && request.method !== "HEAD") {
     handleMethodNotAllowed({ request,
 response,
+allowedOrigins,
 allow: HEALTH_ALLOWED_METHODS })
     return true
   }
   handleHealthRequest({ request,
 response,
 pathname,
-isReady })
+isReady,
+logger,
+allowedOrigins })
   return true
 }
 
@@ -353,6 +422,10 @@ response,
 statusCode: 400,
 code: "BAD_REQUEST",
       message: "The request target is invalid.",
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
     })
     return
   }
@@ -373,7 +446,8 @@ pathname }
   if (await handleDraftRoute(routeContext)) {return}
   if (await handleSubmissionRoute(routeContext)) {return}
   handleNotFound({ request,
-response })
+response,
+allowedOrigins })
 }
 
 
@@ -395,6 +469,7 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     submitComment,
     listSubmissionHistory,
     allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
+    logger,
   } = options
   const allowedOrigins = validateServerOptions({
     isReady,
@@ -418,15 +493,19 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     submitComment,
     listSubmissionHistory,
     allowedOrigins,
+    logger,
   }
   return ({ request, response, server } = {}) => handleRequest({
     ...dependencies,
     request,
     response,
     server,
-  }).catch(() => handleRequestFailure({
+  }).catch((error) => handleRequestFailure({
     request,
     response,
+    error,
+    logger,
+    allowedOrigins,
   }))
 }
 
@@ -462,7 +541,8 @@ function createRequestHandler({ dependencies, getServer }) {
  *   cancelDraft?: (input: { ownerId: string, draftId: string }) => unknown,
  *   submitComment?: (input: { ownerId: string, draftId: string, submissionKey: string, confirmed: true }) => unknown,
  *   listSubmissionHistory?: (input: { ownerId: string, draftId?: string }) => unknown[],
- *   allowedDashboardOrigins?: string[]
+ *   allowedDashboardOrigins?: string[],
+ *   logger?: object
  * }} [options]
  * @returns {{ server: import("node:http").Server }}
  */
@@ -483,6 +563,7 @@ export function createYoutubeManagerServer({
   submitComment,
   listSubmissionHistory,
   allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
+  logger,
 } = {}) {
   const allowedOrigins = validateServerOptions({ isReady,
 resolveSession,
@@ -504,6 +585,7 @@ cancelDraft,
 submitComment,
     listSubmissionHistory,
 allowedOrigins,
+    logger,
   }
   const serverReference = { server: null }
   const server = createServer(createRequestHandler({

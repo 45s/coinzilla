@@ -1,7 +1,8 @@
 const DEFAULT_API_PORT = 4201
-const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
+export const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
   "http://127.0.0.1:4200",
   "http://localhost:4200",
+  "http://[::1]:4200",
 ])
 
 function resolveApiPort(env) {
@@ -136,6 +137,22 @@ function resolveDashboardOrigins(env) {
     throw new TypeError("YOUTUBE_MANAGER_DASHBOARD_ORIGINS must be a comma-separated list of HTTP loopback origins.")
   }
   return Object.freeze([...new Set(origins)])
+}
+
+/**
+ * Resolve only the local Dashboard origins needed to display an unavailable
+ * feature diagnostic. Invalid origin configuration falls back to the safe
+ * built-in loopback origins so a broken optional feature remains diagnosable.
+ *
+ * @param {{ env?: Record<string, unknown> }} [options]
+ * @returns {readonly string[]}
+ */
+export function resolveSafeDashboardOrigins({ env = {} } = {}) {
+  try {
+    return resolveDashboardOrigins(env)
+  } catch {
+    return DEFAULT_DASHBOARD_ORIGINS
+  }
 }
 
 /**

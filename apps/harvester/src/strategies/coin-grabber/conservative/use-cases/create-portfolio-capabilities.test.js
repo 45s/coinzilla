@@ -6,7 +6,6 @@ import { createPortfolioCapabilities } from "./create-portfolio-capabilities.js"
 test("composes Conservative evaluation, accounting, and recovery-cycle capabilities", () => {
   const state = {
     portfolio: new Portfolio(),
-    recoveryLedgers: new Map(),
     updateQueue: Promise.resolve(),
   }
   const capabilities = createPortfolioCapabilities({
@@ -39,7 +38,6 @@ test("passes the account recovery ledger to the Conservative evaluator", () => {
   }
   const state = {
     portfolio: new Portfolio(),
-    recoveryLedgers: new Map([["ADAUSDT", ledger]]),
     updateQueue: Promise.resolve(),
   }
   let evaluatedInput
@@ -53,6 +51,7 @@ test("passes the account recovery ledger to the Conservative evaluator", () => {
     collectThirdAssetCommissions: () => new Map(),
     captureThirdAssetCommissionBaselines: async () => undefined,
     logger: { debug() {} },
+    initialRecoveryLedgers: new Map([["ADAUSDT", ledger]]),
   })
 
   const decision = capabilities.evaluateStrategy({
@@ -67,13 +66,12 @@ test("passes the account recovery ledger to the Conservative evaluator", () => {
 test("rejects missing account recovery state and strategy evaluator", () => {
   assert.throws(
     () => createPortfolioCapabilities({ state: {} }),
-    /account RecoveryLedger state/,
+    /shared account Portfolio/,
   )
   assert.throws(
     () => createPortfolioCapabilities({
       state: {
         portfolio: new Portfolio(),
-        recoveryLedgers: new Map(),
       },
     }),
     /strategy evaluator/,

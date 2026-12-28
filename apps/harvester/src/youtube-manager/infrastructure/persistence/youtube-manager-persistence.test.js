@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createSqliteDatabase } from "@coinzilla/db"
 import { initializeYoutubeManagerPersistence } from "./initialize-youtube-manager-persistence.js"
+import { YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS } from "./youtube-manager-migrations.js"
 
 async function createYoutubeDatabase() {
   const database = createSqliteDatabase({ filename: ":memory:" })
@@ -30,10 +31,58 @@ test("creates the YouTube schema in an independent database without trading-hist
     const migrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
-    assert.deepEqual(migrations, [{
-      version: 1,
-      name: "harvester-youtube-manager",
-    }])
+    assert.deepEqual(migrations, [
+      {
+        version: 1,
+        name: "harvester-youtube-manager",
+      },
+      {
+        version: 2,
+        name: "youtube-submission-error-explanations",
+      },
+    ])
+    const submissionColumns = database.prepare("PRAGMA table_info(comment_submissions)").all()
+      .map((column) => column.name)
+    assert.ok(submissionColumns.includes("error_message"),
+      "The YouTube-owned schema must persist safe submission explanations.");
+  } finally {
+    await database.close()
+  }
+})
+
+test("upgrades an existing version-1 YouTube database without recreating its tables", async () => {
+  const database = await createYoutubeDatabase()
+  try {
+    await database.migrate([YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS[0]], {
+      historyTable: "youtube_manager_schema_migrations",
+    })
+    await database.prepare(
+      "INSERT INTO youtube_manager_identity (singleton, owner_id, created_at) VALUES (1, ?, ?)",
+    ).run("existing-local-owner", "2026-12-01T00:00:00.000Z")
+
+    await initializeYoutubeManagerPersistence({ database })
+
+    const identity = database.prepare(
+      "SELECT owner_id AS ownerId FROM youtube_manager_identity WHERE singleton = 1",
+    ).get()
+    assert.equal(identity.ownerId, "existing-local-owner",
+      "The additive migration must preserve existing local YouTube ownership.")
+    const migrations = database.prepare(
+      "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
+    ).all().map((row) => ({ ...row }))
+    assert.deepEqual(migrations, [
+      {
+        version: 1,
+        name: "harvester-youtube-manager",
+      },
+      {
+        version: 2,
+        name: "youtube-submission-error-explanations",
+      },
+    ])
+    const columns = database.prepare("PRAGMA table_info(comment_submissions)").all()
+      .map((column) => column.name)
+    assert.ok(columns.includes("error_message"))
   } finally {
     await database.close()
   }

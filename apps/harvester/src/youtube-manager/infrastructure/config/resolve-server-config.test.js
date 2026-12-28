@@ -6,7 +6,7 @@ test("uses the existing Harvester API port and local Dashboard origin", () => {
   assert.deepEqual(resolveServerConfig({ env: {} }), {
     port: 4201,
     pairingCode: null,
-    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
+    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"],
     credentialKeyRing: null,
     googleOAuth: null,
   })
@@ -29,11 +29,11 @@ test("accepts a deployment-managed pairing code and exact local Dashboard origin
   const config = resolveServerConfig({
     env: {
       YOUTUBE_MANAGER_PAIRING_CODE: pairingCode,
-      YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "http://127.0.0.1:4200,http://localhost:4200",
+      YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "http://127.0.0.1:4200,http://localhost:4200,http://[::1]:4200",
     },
   })
   assert.equal(config.pairingCode, pairingCode)
-  assert.deepEqual(config.dashboardOrigins, ["http://127.0.0.1:4200", "http://localhost:4200"])
+  assert.deepEqual(config.dashboardOrigins, ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"])
 })
 
 test("rejects weak pairing codes and non-loopback Dashboard origins", () => {
@@ -143,7 +143,7 @@ test("allows the Dashboard localhost origin by default", () => {
   const config = resolveServerConfig({ env: {} })
   assert.deepEqual(
     config.dashboardOrigins,
-    ["http://127.0.0.1:4200", "http://localhost:4200"],
+    ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"],
     "Default origins must match the Dashboard API adapter for both supported loopback hostnames.",
   )
 })

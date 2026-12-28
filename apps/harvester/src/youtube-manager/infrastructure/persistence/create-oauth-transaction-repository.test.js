@@ -97,6 +97,34 @@ redirectUri: "http://localhost/callback" }),
   })
 })
 
+test("preserves credential decryption failures when consuming encrypted OAuth state", async () => {
+  const database = await createYoutubeManagerTestDatabase({ filename: ":memory:" })
+  try {
+    const original = createOAuthTransactionRepository({
+      database,
+      cipher: createCipher("v1"),
+    })
+    const created = await original.create({
+      ownerId: "local-owner",
+      redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+      dashboardOrigin: "http://127.0.0.1:4200",
+    })
+    const unavailableKey = createOAuthTransactionRepository({
+      database,
+      cipher: createCredentialCipher({
+        keys: { v2: Buffer.alloc(32, 9) },
+        activeKeyVersion: "v2",
+      }),
+    })
+    await assert.rejects(
+      unavailableKey.consume({ state: created.state }),
+      (error) => error.code === "YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE",
+    )
+  } finally {
+    await database.close()
+  }
+})
+
 test("rotates pending encrypted PKCE verifiers to the active key version", async () => {
   const database = await createYoutubeManagerTestDatabase({ filename: ":memory:" })
   try {
