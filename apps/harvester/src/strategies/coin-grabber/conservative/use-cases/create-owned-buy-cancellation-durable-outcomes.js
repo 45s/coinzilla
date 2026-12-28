@@ -128,6 +128,8 @@ function createCancellationOutcomeFailure({
     ok: false,
     cancellationOutcome: "OUTCOME_UNKNOWN",
     errors: [error],
+    reasonCode: error.reasonCode,
+    explanation: error.explanation,
   }
 }
 
