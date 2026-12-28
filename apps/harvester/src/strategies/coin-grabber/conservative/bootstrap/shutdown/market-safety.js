@@ -113,6 +113,24 @@ function emitMarketSafetyUnprovenDiagnostic({
 }
 
 
+function emitMarketSafetyError({ logger, record } = {}) {
+  try {
+    logger?.error?.(record)
+  } catch {
+    // Logging is best-effort and cannot change the shutdown safety result.
+  }
+}
+
+
+function emitMarketSafetyInfo({ logger, record } = {}) {
+  try {
+    logger?.info?.(record)
+  } catch {
+    // Logging is best-effort and cannot change the shutdown safety result.
+  }
+}
+
+
 function createMarketSafetyAuditFailureResult({
   safety,
   symbol,
@@ -134,16 +152,19 @@ function createMarketSafetyAuditFailureResult({
     error,
     shutdownCorrelationId,
   })
-  logger?.error?.({
-    message: "Conservative market shutdown safety assessment failed",
+  emitMarketSafetyError({
+    logger,
+    record: {
+      message: "Conservative market shutdown safety assessment failed",
     diagnosticArea: "CONSERVATIVE_SHUTDOWN",
     diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED",
     shutdownCorrelationId: shutdownCorrelationId ?? null,
     shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
     strategyId: StrategyId.COIN_GRABBER,
     symbol,
-    ...createFailureDiagnosticIdentity({ error }),
-    error,
+      ...createFailureDiagnosticIdentity({ error }),
+      error,
+    },
   })
   return {
     ok: false,
@@ -168,8 +189,10 @@ function createMarketSafetyUnprovenResult({
     marketSnapshot,
     shutdownCorrelationId,
   })
-  logger?.error?.({
-    message: "Conservative market is not safe to shut down",
+  emitMarketSafetyError({
+    logger,
+    record: {
+      message: "Conservative market is not safe to shut down",
     diagnosticArea: "CONSERVATIVE_SHUTDOWN",
     diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN",
     shutdownCorrelationId: shutdownCorrelationId ?? null,
@@ -180,7 +203,8 @@ function createMarketSafetyUnprovenResult({
     blockerCount: marketBlockers.length,
     shutdownSafetyRevision: safety.data.revision,
     marketRevision: marketSnapshot?.revision ?? null,
-    marketSafetyDiagnostics: marketSnapshot?.diagnostics ?? null,
+      marketSafetyDiagnostics: marketSnapshot?.diagnostics ?? null,
+    },
   })
   return {
     ok: false,
@@ -218,11 +242,14 @@ function createMarketSafetyResult({
       shutdownCorrelationId,
     })
   }
-  logger?.info?.({
-    message: "Conservative market is safe to shut down",
-    strategyId: StrategyId.COIN_GRABBER,
-    symbol,
-    shutdownSafetyRevision: safety.data.revision,
+  emitMarketSafetyInfo({
+    logger,
+    record: {
+      message: "Conservative market is safe to shut down",
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol,
+      shutdownSafetyRevision: safety.data.revision,
+    },
   })
   return {
     ok: true,
