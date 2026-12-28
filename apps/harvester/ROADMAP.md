@@ -1,3 +1,7 @@
+## Telegram startup ordering and recovery strategy attribution — Issue #2280 / PR #2279
+
+**Status: FIXED IN SOURCE; exact-head verification pending.** Startup-time `order.submitted` notifications are buffered by the Telegram adapter until the canonical `bot.started` notification is delivered, so submitted BUY/SELL messages cannot appear before BOT STARTED even though provider startup can synchronously emit orders before the process-level runtime returns. The buffer is enabled only when the selected Telegram profile subscribes to both event types; startup failure flushes already-submitted order notifications instead of dropping them. Conservative exchange-constrained dust recovery now publishes the canonical `CG_coinGrabber` strategy ID from its strategy-owned producer, so successful dust completion renders as [CG] rather than STRATEGY UNRESOLVED. Regression tests cover both behaviors. No strategy is inferred from symbol/configuration and no pause is automatically cleared. The supplied Telegram excerpt does not contain the PAUSED event/reason or operator snapshot needed to identify the specific pause trigger; preserve fail-closed behavior until that evidence is available. See Issue #2280 and PR #2279.
+ 
 # Harvester roadmap
 
 ## Issue #2280 — actionable Journal failures and shutdown durability
