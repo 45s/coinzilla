@@ -1,5 +1,10 @@
 # Harvester roadmap
 
+## Issue #2294 — distinct, actionable shutdown stage diagnostics
+
+**Status: IN PROGRESS — implementation and regression coverage added; exact-head CI verification pending.** Conservative shutdown stage records now have stage/status/market-specific terminal messages rather than the repeated generic diagnostic text. The console fingerprint includes the stage and market identity, so separate markets and statuses remain visible. Failure summaries include bounded duration, stable code, reason, timeout and retryability; structured DEBUG/TRACE records retain the detailed failure/cause identity and market-safety evidence. Added directly colocated stage-execution regressions and registered the shutdown console/stage tests in the configured targeted suite. No safety predicate, shutdown ordering, retry policy, order mutation, STOPPED acknowledgement or process-lock behavior changed. See [issue #2294](https://github.com/45s/coinzilla/issues/2294).
+
+
 ## Issue #2290 — per-market broker selection
 
 **Status: IMPLEMENTED — exact-head CI verification in [PR #2291](https://github.com/45s/coinzilla/pull/2291).** All operator-maintained Conservative and LPR strategy pair entries now explicitly declare `broker: BROKER_IDS.BINANCE` as the default; the execution resolver assigns each enabled `(strategyId, symbol)` to exactly one configured provider account in the market's trading environment. Missing and ambiguous matches fail closed through owner-specific `ExecutionRoutingError` codes and safe context; explicit execution routes must agree with the market selector, and existing single-provider Binance configuration remains compatible. Market-data routing is independent. Bitunix Spot/Futures selectors remain rejected until the broker-owned production-readiness gates tracked by #1185, #1339 and the Brokers roadmap are complete. See [issue #2290](https://github.com/45s/coinzilla/issues/2290).
