@@ -7697,16 +7697,6 @@
         },
         {
           "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
-          "name": "refuses to write while another market specification synchronization holds the lock",
-          "kind": "failure"
-        },
-        {
-          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
-          "name": "waits for an active writer and then merges the new market",
-          "kind": "normal"
-        },
-        {
-          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
           "name": "rejects malformed registry content before replacing the current file",
           "kind": "failure"
         },
@@ -7752,11 +7742,6 @@
         },
         {
           "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
-          "name": "rejects invalid lock retry settings before acquiring the lock",
-          "kind": "failure"
-        },
-        {
-          "path": "src/infrastructure/config/write-token-specifications-atomically.test.js",
           "name": "leaves malformed existing registry content untouched",
           "kind": "failure"
         }
@@ -7767,7 +7752,7 @@
         "Resolve configured strategy markets from the broker only when their exact market specification is missing; finish strict configuration resolution before runtime composition.",
         "Persist only authoritative broker market identity, exact increments, all canonical trading-rule statuses/values, supported order types and unvalidated-constraint diagnostics; never fabricate unsupported exchange facts.",
         "Existing operator-maintained market specifications are immutable during startup synchronization; only missing entries may be added.",
-        "Serialize concurrent writers and atomically merge additions against the latest registry so concurrent startups cannot lose another process's market entry.",
+        "Validate and merge against the existing canonical registry, then atomically replace it from a same-directory temporary file; do not maintain a separate market-specification lock subsystem.",
         "Broker/API failures, unsupported or mismatched markets, incomplete constraints and conflicting provider metadata fail startup without partially persisting the batch.",
         "Market metadata synchronization is read-only and does not place, cancel, amend or otherwise mutate exchange orders.",
         "Strategy-owned pair configuration remains the source of strategy settings; market specifications are centralized and shared by every strategy."
