@@ -727,10 +727,14 @@ nodeTest("does not report cancellation success when the final registry read lose
 nodeTest("reports safety-pause persistence failure without masking the original cancellation failure", async () => {
   const brokerCause = new Error("broker cancellation transport failed")
   const pauseCause = new Error("strategy safety-pause persistence failed")
+  let brokerCancellationCalls = 0
   const harness = createCancellationHarness({
     active: true,
     brokerOverrides: {
-      cancelOrder: async () => { throw brokerCause },
+      cancelOrder: async () => {
+        brokerCancellationCalls += 1
+        throw brokerCause
+      },
     },
     contextOverrides: {
       pause: async () => { throw pauseCause },
@@ -749,7 +753,7 @@ nodeTest("reports safety-pause persistence failure without masking the original 
   assert.equal(result.errors[1].cause, pauseCause)
   assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_FAILURE_PAUSE_NOT_DURABLE")
   assert.match(result.explanation, /^REASON: /)
-  assert.equal(harness.calls.brokerCancels.length, 1)
+  assert.equal(brokerCancellationCalls, 1)
 })
 
 nodeTest("returns a typed failure when cancellation eligibility throws before broker I/O", async () => {
