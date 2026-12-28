@@ -1,5 +1,24 @@
 # Harvester roadmap
 
+## Issue #2285 — actionable shutdown market evidence
+
+**Status: IMPLEMENTED AND VERIFIED.** Implementation commit `90cb4944fe6413aa5472a261ae52ba2ba649188f` passed Harvester targeted regressions, Harvester unit tests and coverage, workspace unit tests/coverage, strict ESLint, Repository Quality, actionlint, external documentation links, Windows Scenario Runner, Ubuntu/Windows process-lock checks and production dependency audit. The follow-up commit only updates this roadmap status. Source inspection found that the
+Conservative participant already exposed detailed market safety evidence, but the shared strategy
+diagnostic projection discarded `marketSafetyDiagnostics`; terminal participant failures were also
+DEBUG-only.
+
+The projection now preserves bounded safety inputs, pause state, order ownership/evidence, market-price
+event identity, Recovery SELL coverage findings and external blockers. Credential-like keys/values are
+filtered and arrays, object properties, nesting and text are bounded. Per-market unsafe and failed-audit
+records include exact blocker/evidence or failure identity at ERROR. Shutdown stage starts/completions
+are emitted at INFO with elapsed duration on completion; failed/blocked/aborted/timed-out stages and
+participant failures are emitted at WARN (or ERROR fallback) in addition to DEBUG. All shutdown
+diagnostic logger calls are best-effort and cannot change safety results. Native blocker reason,
+retryability, timeout, safe context and nested cause identity are retained. No shutdown gate, retry
+policy, order mutation or STOPPED/process-lock behavior changes. See
+[issue #2285](https://github.com/45s/coinzilla/issues/2285) and
+[PR #2286](https://github.com/45s/coinzilla/pull/2286).
+
 ## Telegram startup ordering and recovery strategy attribution — Issue #2280 / PR #2279
 
 **Status: COMPLETE — PR #2279 merged into `develop` at `c5a9821adce1f982e35144ddc8fd05a2cde71795`; exact-head CI passed (29 checks passed, one optional read-only integration check skipped).** Startup-time `order.submitted` notifications are buffered by the Telegram adapter until the canonical `bot.started` notification is delivered, so submitted BUY/SELL messages cannot appear before BOT STARTED even though provider startup can synchronously emit orders before the process-level runtime returns. The buffer is enabled only when the selected Telegram profile subscribes to both event types; startup failure flushes already-submitted order notifications instead of dropping them. Conservative exchange-constrained dust recovery now publishes the canonical `CG_coinGrabber` strategy ID from its strategy-owned producer, so successful dust completion renders as [CG] rather than STRATEGY UNRESOLVED. Regression tests cover both behaviors. No strategy is inferred from symbol/configuration and no pause is automatically cleared. The supplied Telegram excerpt does not contain the PAUSED event/reason or operator snapshot needed to identify the specific pause trigger; preserve fail-closed behavior until that evidence is available. See Issue #2280 and PR #2279.
