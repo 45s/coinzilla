@@ -195,7 +195,7 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
     "NO_REDUCIBLE_POSITION",
     "The skipped reason must be available as a stable diagnostic reason code.",
   )
-  assert.equal(loggerCalls[1].reason, "No recovery Position inventory is available for a SELL.")
+  assert.equal(loggerCalls[1].reason, "REASON: No recovery Position inventory is available for a SELL.")
 })
 
 
@@ -524,10 +524,10 @@ nodeTest("explains deferred submission gates with and without a stable reason co
       deferred: true,
       reason: "CUSTOM_FINAL_GATE_REJECTED",
     }, "CUSTOM_FINAL_GATE_REJECTED",
-    "Order submission was deferred because gate CUSTOM_FINAL_GATE_REJECTED rejected the action."],
+    "REASON: Order submission was deferred because gate CUSTOM_FINAL_GATE_REJECTED rejected the action."],
     [{
       deferred: true,
-    }, undefined, "Order submission was deferred by a final execution gate."],
+    }, undefined, "REASON: Order submission was deferred by a final execution gate."],
   ]) {
     const loggerCalls = []
     await evaluateLegacyPositionReducerTransitionForMarket({
