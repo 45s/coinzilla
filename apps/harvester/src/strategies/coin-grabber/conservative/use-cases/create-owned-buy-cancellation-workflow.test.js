@@ -798,3 +798,32 @@ nodeTest("returns a typed failure when cancellation eligibility throws before br
   assert.match(result.explanation, /^REASON: /)
   assert.deepEqual(harness.calls.brokerCancels, [], "An eligibility exception must never reach broker cancellation.")
 })
+
+
+nodeTest("fails closed when an owned BUY has an unknown broker cancellation state", async () => {
+  const harness = createCancellationHarness({ active: true })
+  const unknownOrder = createBuyOrder({ status: "UNKNOWN" })
+  const positionId = createPositionId({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  harness.state.registry = new OrderRegistry({
+    orders: [unknownOrder],
+    ownerships: [{
+      clientOrderId: unknownOrder.clientOrderId,
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId,
+      purpose: "CONSERVATIVE_BUY",
+    }],
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "PROCESS_SHUTDOWN",
+  })
+
+  assert.equal(result.ok, false, "An unknown owned BUY must remain unresolved until authoritative broker reconciliation.")
+  assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_UNRESOLVED_REQUIRES_RECONCILIATION")
+  assert.equal(result.failureReasons[0].symbol, "ADAUSDT")
+  assert.deepEqual(harness.calls.brokerCancels, [], "The broker must not receive a second cancellation while the prior outcome is unknown.")
+  assert.deepEqual(harness.calls.published, [], "An unknown cancellation outcome must not be published as terminal.")
+})
