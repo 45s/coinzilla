@@ -192,8 +192,14 @@ test("fails closed when the final owned-order registry read throws after broker 
 
 
 test("returns a typed preparation failure when cancellation eligibility throws", async () => {
-  const originalOrder = createOrder({ status: "OPEN", updatedAt: 2 })
-  const canceledOrder = createOrder({ status: "CANCELED", updatedAt: 3 })
+  const originalOrder = createOrder({
+    status: "OPEN",
+    updatedAt: 2,
+  })
+  const canceledOrder = createOrder({
+    status: "CANCELED",
+    updatedAt: 3,
+  })
   const registryError = new Error("cancellation eligibility read failed")
   const context = createCancellationContext({
     registry: createMutableRegistry({ order: originalOrder }),
@@ -216,8 +222,14 @@ test("returns a typed preparation failure when cancellation eligibility throws",
 })
 
 test("returns a typed broker-outcome failure when unknown-state persistence throws", async () => {
-  const originalOrder = createOrder({ status: "OPEN", updatedAt: 2 })
-  const canceledOrder = createOrder({ status: "CANCELED", updatedAt: 3 })
+  const originalOrder = createOrder({
+    status: "OPEN",
+    updatedAt: 2,
+  })
+  const canceledOrder = createOrder({
+    status: "CANCELED",
+    updatedAt: 3,
+  })
   const brokerError = new Error("broker cancellation transport failed")
   const outcomeError = new Error("unknown cancellation state could not be persisted")
   const context = createCancellationContext({
@@ -242,8 +254,14 @@ test("returns a typed broker-outcome failure when unknown-state persistence thro
 })
 
 test("returns a typed reconciliation failure when cancellation publication throws", async () => {
-  const originalOrder = createOrder({ status: "OPEN", updatedAt: 2 })
-  const canceledOrder = createOrder({ status: "CANCELED", updatedAt: 3 })
+  const originalOrder = createOrder({
+    status: "OPEN",
+    updatedAt: 2,
+  })
+  const canceledOrder = createOrder({
+    status: "CANCELED",
+    updatedAt: 3,
+  })
   const publicationError = new Error("cancellation publication failed")
   const context = createCancellationContext({
     registry: createMutableRegistry({ order: originalOrder }),
@@ -266,8 +284,14 @@ test("returns a typed reconciliation failure when cancellation publication throw
 })
 
 test("creates a typed cancellation failure when eligibility returns no structured errors", async () => {
-  const originalOrder = createOrder({ status: "OPEN", updatedAt: 2 })
-  const canceledOrder = createOrder({ status: "CANCELED", updatedAt: 3 })
+  const originalOrder = createOrder({
+    status: "OPEN",
+    updatedAt: 2,
+  })
+  const canceledOrder = createOrder({
+    status: "CANCELED",
+    updatedAt: 3,
+  })
   const context = createCancellationContext({
     registry: createMutableRegistry({ order: originalOrder }),
     canceledOrder,
@@ -295,8 +319,14 @@ test("creates a typed cancellation failure when eligibility returns no structure
 })
 
 test("preserves an already typed safety-pause failure from the pause callback", async () => {
-  const originalOrder = createOrder({ status: "OPEN", updatedAt: 2 })
-  const canceledOrder = createOrder({ status: "CANCELED", updatedAt: 3 })
+  const originalOrder = createOrder({
+    status: "OPEN",
+    updatedAt: 2,
+  })
+  const canceledOrder = createOrder({
+    status: "CANCELED",
+    updatedAt: 3,
+  })
   const eligibilityError = new Error("cancellation eligibility was not proven")
   const pauseError = Object.assign(
     new Error("safety-pause fact was not durable"),
