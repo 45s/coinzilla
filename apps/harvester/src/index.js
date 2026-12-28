@@ -31,7 +31,7 @@ import {
 } from "./bootstrap/process-startup-resources.js"
 import { publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
 import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
-import { startHarvesterLocalApi as startTradingHistoryApiDefault } from "./bootstrap/start-harvester-local-api.js"
+import { startHarvesterLocalApi } from "./bootstrap/start-harvester-local-api.js"
 import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
 import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
 import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
@@ -118,7 +118,7 @@ function resolveTradingHistoryApiStarter({ start, override } = {}) {
     return override
   }
   if (start === startHarvester) {
-    return startTradingHistoryApiDefault
+    return startHarvesterLocalApi
   }
   // An injected runtime adapter is a test/embedding boundary, not a request to
   // bind the production HTTP listener as an unrelated process side effect.
