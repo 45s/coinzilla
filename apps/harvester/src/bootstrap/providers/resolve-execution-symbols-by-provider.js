@@ -420,7 +420,7 @@ function assignSingleProviderMarket({ provider, strategyId, symbol, pair, assign
     selectedBroker: pair.broker,
     providerType: provider.providerType,
   })
-  if (pair.broker !== undefined && (!brokerMatches || !environmentMatches)) {
+  if (pair.broker !== undefined && !brokerMatches) {
     throw createExecutionRoutingError({
       message: `No configured provider instance matches broker ${pair.broker} for its trading environment`,
       code: EXECUTION_ROUTING_ERROR_CODES.BROKER_PROVIDER_NOT_FOUND,
