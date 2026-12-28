@@ -1,19 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { writeTokenSpecificationsAtomically } from "./write-token-specifications-atomically.js"
-
-async function releaseInitialLock({ lockPath }) {
-  try {
-    if (await readFile(lockPath, "utf8") === "active") {
-      await unlink(lockPath)
-    }
-  } catch {
-    // The writer may have already acquired or released the lock.
-  }
-}
 
 function assertRegistryContainsExpectedMarkets({ registry }) {
   assert.deepEqual(
@@ -110,7 +100,7 @@ test("rejects malformed registry content before replacing the current file", asy
       },
     }),
     /Token specification key and baseAsset must match/,
-    "Invalid candidate metadata must be rejected before acquiring the write lock.",
+    "Invalid candidate metadata must be rejected before touching the registry.",
   )
   assert.equal(
     await readFile(specificationPath, "utf8"),
@@ -143,24 +133,6 @@ test("creates a missing market registry using default file permissions", async (
   })
   const registry = JSON.parse(await readFile(specificationPath, "utf8"))
   assert.equal(registry.LINK.markets.LINKFDUSD.pricePrecision, 2)
-})
-
-test("rejects invalid lock retry settings before acquiring the lock", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-retry-"))
-  t.after(() => rm(directory, {
-    recursive: true,
-    force: true,
-  }))
-  const specificationPath = path.join(directory, "token-specification.json")
-  await assert.rejects(
-    writeTokenSpecificationsAtomically({
-      specificationPath,
-      tokenSpecifications: {},
-      lockRetryAttempts: -1,
-    }),
-    /Market specification lock retry settings must be non-negative integers/,
-  )
-  assert.deepEqual(await readdir(directory), [])
 })
 
 test("leaves malformed existing registry content untouched", async (t) => {
