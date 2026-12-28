@@ -409,11 +409,23 @@ test("uses the legacy Binance provider when explicit broker instances are absent
   })
 
   const registry = JSON.parse(await readFile(fixture.specificationPath, "utf8"))
-  assert.equal(registry.LINK.markets.LINKFDUSD.pricePrecision, 2)
-  assert.equal(registry.LINK.markets.LINKFDUSD.quantityPrecision, 3)
-  assert.equal(fixture.calls.connected, 1)
-  assert.equal(fixture.calls.disconnected, 1)
-  assert.deepEqual(fixture.calls.requested, ["LINKFDUSD"])
+  assert.equal(
+    registry.LINK.markets.LINKFDUSD.pricePrecision,
+    2,
+    "Legacy Binance metadata must persist the exact price-increment precision.",
+  )
+  assert.equal(
+    registry.LINK.markets.LINKFDUSD.quantityPrecision,
+    3,
+    "Legacy Binance metadata must persist the exact quantity-increment precision.",
+  )
+  assert.equal(fixture.calls.connected, 1, "The legacy Binance adapter must connect exactly once.")
+  assert.equal(fixture.calls.disconnected, 1, "The legacy Binance adapter must be disconnected after synchronization.")
+  assert.deepEqual(
+    fixture.calls.requested,
+    ["LINKFDUSD"],
+    "Only the missing configured market may be requested from the legacy adapter.",
+  )
 })
 
 test("rejects an explicitly empty provider-instance configuration", async () => {
