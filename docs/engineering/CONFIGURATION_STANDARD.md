@@ -78,7 +78,7 @@ The diagram describes the general pattern; the owning domain's actual startup co
 - Missing or invalid safety-sensitive selections must fail closed. Do not invent a production/live default, infer exchange mode from `NODE_ENV`, or turn an invalid explicit value into a default.
 - If multiple sources may set one value, document the exact precedence and whether an explicit empty value overrides a default. Do not let import order or incidental environment state decide.
 - Keep operator-owned strategy values separate from exchange-derived metadata and generated files.
-- A CLI utility's safe default does not become a runtime default. For example, Harvester's `config:symbol` TESTNET fallback selects the public metadata endpoint for that generator only; it does not select a runtime trading environment.
+- Startup market metadata synchronization uses the already-resolved configured broker environment; it does not select or override the runtime trading environment.
 
 For Binance, [ADR-0002](../architecture/decisions/ADR-0002-explicit-binance-trading-environment.md) is definitive: `TRADING_MODE` must be exactly `testnet` or `live`; missing, empty or unsupported values fail closed; `NODE_ENV` must not select or influence the exchange endpoint. This is an explicit operator choice, not a separate trading-enable flag.
 
