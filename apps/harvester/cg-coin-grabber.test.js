@@ -32,6 +32,25 @@ test("every CG market shares the common broker and execution policies", () => {
   }
 })
 
+test("CG markets inherit enabled TESTNET defaults and override only when needed", () => {
+  for (const [symbol, pair] of Object.entries(tradingPairs)) {
+    assert.equal(typeof pair.enabled, "boolean", `${symbol} must resolve its enabled setting.`)
+    assert.ok(
+      Object.values(TRADING_ENVIRONMENTS).includes(pair.tradingEnvironment),
+      `${symbol} must resolve a supported trading environment.`,
+    )
+  }
+
+  assert.equal(tradingPairs.LINKUSDT.enabled, true)
+  assert.equal(tradingPairs.LINKUSDT.tradingEnvironment, TRADING_ENVIRONMENTS.TESTNET)
+  assert.equal(tradingPairs.SOLFDUSD.enabled, false)
+  assert.equal(tradingPairs.SOLFDUSD.tradingEnvironment, TRADING_ENVIRONMENTS.TESTNET)
+  assert.equal(tradingPairs.LINKFDUSD.enabled, true)
+  assert.equal(tradingPairs.LINKFDUSD.tradingEnvironment, TRADING_ENVIRONMENTS.LIVE)
+  assert.equal(tradingPairs.ADAFDUSD.enabled, false)
+  assert.equal(tradingPairs.ADAFDUSD.tradingEnvironment, TRADING_ENVIRONMENTS.LIVE)
+})
+
 test("every configured TESTNET pair uses 0.1% maker and taker commission", () => {
   const testnetPairs = Object.entries(tradingPairs).filter(([, pair]) =>
     pair.tradingEnvironment === TRADING_ENVIRONMENTS.TESTNET)
