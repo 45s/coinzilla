@@ -108,6 +108,16 @@ function getStageOperationTiming({ stageDiagnostics,
 }
 
 
+function summarizeStageErrorText(value) {
+  return String(value ?? "")
+    .replace(
+      /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\\s*[:=]\\s*([^\\s,;]+)/gi,
+      "$1=[REDACTED]",
+    )
+    .slice(0, 240)
+}
+
+
 function createStageErrorDetails(error) {
   if (!error) {
     return null
@@ -115,7 +125,7 @@ function createStageErrorDetails(error) {
   return Object.freeze({
     name: error.name ?? "Error",
     code: error.code ?? null,
-    message: error.message ?? String(error),
+    message: summarizeStageErrorText(error.message ?? error),
     reason: typeof error.reason === "string" ? error.reason : null,
     retryable: typeof error.retryable === "boolean" ? error.retryable : null,
     timeoutMs: Number.isFinite(error.timeoutMs) ? error.timeoutMs : null,
@@ -162,11 +172,11 @@ function createConservativeStageDiagnosticRecord({
       ...(error ? {
         failureCode: error.code ?? null,
         failureName: error.name ?? "Error",
-        failureMessage: typeof error.message === "string" ? error.message : String(error),
+        failureMessage: summarizeStageErrorText(error.message ?? error),
         pendingOperation: error.pendingOperation === true,
-        ...(typeof error.reason === "string" ? { failureReason: error.reason } : {}),
+        ...(typeof error.reason === "string" ? { failureReason: summarizeStageErrorText(error.reason) } : {}),
         ...(typeof error.cause?.name === "string" ? { causeName: error.cause.name } : {}),
-        ...(typeof error.cause?.message === "string" ? { causeMessage: error.cause.message } : {}),
+        ...(typeof error.cause?.message === "string" ? { causeMessage: summarizeStageErrorText(error.cause.message) } : {}),
         ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
         ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
         ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
