@@ -445,7 +445,11 @@ function applyCancellationRegistryUpdate({
     }
     const update = context.state.registry.applyUpdate({ order: cancellation })
     if (update.unknown) {
-      return createUnregisteredCancellationFailure({ context, order, reasonPrefix })
+      return createUnregisteredCancellationFailure({
+        context,
+        order,
+        reasonPrefix,
+      })
     }
     context.state.registry = update.registry
     const reconciledOrder = resolveCurrentRegistryOrder({
@@ -456,7 +460,11 @@ function applyCancellationRegistryUpdate({
       order,
       reconciledOrder,
     })) {
-      return createUnconfirmedTerminalRegistryFailure({ context, order, reasonPrefix })
+      return createUnconfirmedTerminalRegistryFailure({
+        context,
+        order,
+        reasonPrefix,
+      })
     }
     return {
       ok: true,

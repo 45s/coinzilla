@@ -257,14 +257,20 @@ function createHarnessAccountingPorts({ accountedFillIds, accountedFills }) {
       if (accountedFillIds.has(fill.id)) {
         return {
           ok: true,
-          data: { applied: false, duplicate: true },
+          data: {
+            applied: false,
+            duplicate: true,
+          },
         }
       }
       accountedFillIds.add(fill.id)
       accountedFills.push(fill)
       return {
         ok: true,
-        data: { applied: true, duplicate: false },
+        data: {
+          applied: true,
+          duplicate: false,
+        },
       }
     },
     completeRecoveryCycle: async () => ({
@@ -305,8 +311,14 @@ function createHarnessEnginePorts({
     getRecoveryLedger: ({ marketId }) =>
       recoveryLedgersByMarket.get(marketId) ?? RecoveryLedger.empty({ market: marketsById.get(marketId) }),
     getMarketMetadata: ({ symbol }) => metadataBySymbol.get(symbol),
-    getAccountSnapshot: createHarnessAccountSnapshot({ quoteFreeBalance, baseFreeBalance }),
-    ...createHarnessAccountingPorts({ accountedFillIds, accountedFills }),
+    getAccountSnapshot: createHarnessAccountSnapshot({
+      quoteFreeBalance,
+      baseFreeBalance,
+    }),
+    ...createHarnessAccountingPorts({
+      accountedFillIds,
+      accountedFills,
+    }),
     canTrade: () => true,
     isMarketPriceFresh: () => true,
     isMarketBookFresh: () => true,
@@ -314,7 +326,10 @@ function createHarnessEnginePorts({
     onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome,
     isStopping: () => false,
-    onPause: async ({ symbol, reason }) => pauses.push({ symbol, reason }),
+    onPause: async ({ symbol, reason }) => pauses.push({
+      symbol,
+      reason,
+    }),
     getVolatilityData: volatilityProtectionEnabled
       ? () => ({
           ok: false,

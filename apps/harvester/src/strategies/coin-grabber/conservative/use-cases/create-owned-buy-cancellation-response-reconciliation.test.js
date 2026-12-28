@@ -48,7 +48,10 @@ test("reports a definite not-sent broker cancellation without treating it as an 
       state: {},
       markCancellationFailure: async (input) => {
         failureInput = input
-        return { ok: false, errors: [input.error] }
+        return {
+          ok: false,
+          errors: [input.error],
+        }
       },
     },
     order,
