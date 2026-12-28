@@ -220,7 +220,7 @@ function createOperationalStateRuntimeOptions({ startup } = {}) {
     onOperationalStateSubmissionIntent: startup.onOperationalStateSubmissionIntent,
     onOperationalStateSubmissionOutcome: startup.onOperationalStateSubmissionOutcome,
     requireOperationalStateSubmissionDurability: Boolean(startup.operationalStateStore),
-    requireOperationalStateCancellationDurability: startup.requireOperationalStateCancellationDurability === true,
+    requireOperationalStateCancellationDurability: Boolean(startup.operationalStateStore),
     onOperationalStateCancellationIntent: startup.onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome: startup.onOperationalStateCancellationOutcome,
     onOperationalStateStrategyMarketPaused: startup.onOperationalStateStrategyMarketPaused,
