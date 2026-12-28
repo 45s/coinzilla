@@ -193,6 +193,14 @@ test("maps Harvester lifecycle, broker, order, execution, and account events int
   assert.ok(eventBus.published.some((event) => event.data.category === "account-open-orders-blocked"))
   assert.ok(eventBus.published.some((event) => event.data.category === "user-data-reconnected-reconciliation-pending"))
   assert.ok(eventBus.published.some((event) => event.data.strategyId === "legacy-position-reducer"))
+  const strategyNeutralPause = eventBus.published.find((event) =>
+    event.name === "bot.pair_paused" && event.data.symbol === "BTCUSDT")
+  assert.equal(Object.hasOwn(strategyNeutralPause.data, "strategyId"), false,
+    "A strategy-neutral pause notification must omit optional strategyId instead of publishing undefined.")
+  const strategyNeutralAccountingFailure = eventBus.published.find((event) =>
+    event.name === "bot.recovery_failed" && event.data.message.startsWith("BTCUSDT"))
+  assert.equal(Object.hasOwn(strategyNeutralAccountingFailure.data, "strategyId"), false,
+    "A strategy-neutral accounting-failure notification must omit optional strategyId instead of publishing undefined.")
   await bridge.close()
 })
 
