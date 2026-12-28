@@ -65,7 +65,9 @@ test("waits for an active writer and then merges the new market", async (t) => {
   const lockPath = specificationPath + ".market-specifications.lock"
   await writeFile(specificationPath, "{}", "utf8")
   await writeFile(lockPath, "active", "utf8")
-  setTimeout(() => unlink(lockPath), 20)
+  setTimeout(() => readFile(lockPath, "utf8")
+    .then((contents) => contents === "active" ? unlink(lockPath) : undefined)
+    .catch(() => undefined), 20)
 
   await writeTokenSpecificationsAtomically({
     specificationPath,
