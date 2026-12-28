@@ -2286,7 +2286,8 @@
         "src/bootstrap/operational-state/prepare-process-operational-state-store.js",
         "src/shared/application/restore-harvester-journal-state.js",
         "src/shared/bootstrap/create-harvester-journal-replay-adapters.js",
-        "src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
+        "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
+        "src/shared/bootstrap/create-harvester-strategy-config-validators.js"
       ],
       "integrationRequired": true,
       "tests": [
