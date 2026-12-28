@@ -2,6 +2,10 @@ const MAX_SHUTDOWN_DIAGNOSTIC_MARKETS = 50
 const MAX_SHUTDOWN_DIAGNOSTIC_BLOCKERS = 10
 const MAX_SHUTDOWN_DIAGNOSTIC_ORDERS = 10
 const MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH = 240
+const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_DEPTH = 5
+const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_ITEMS = 10
+const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_PROPERTIES = 40
+const SENSITIVE_DIAGNOSTIC_KEY_PATTERN = /(api.?key|secret|access.?token|password|authorization|cookie|credential)/i
 
 function summarizeDiagnosticText(value) {
   if (value === undefined || value === null) {
@@ -15,6 +19,36 @@ function summarizeDiagnosticTextWithLimit({ value, maxLength } = {}) {
     return undefined
   }
   return String(value).slice(0, maxLength)
+}
+
+function summarizeDiagnosticValue(value, depth = 0) {
+  if (value === null || typeof value === "boolean" || typeof value === "number") {
+    return value
+  }
+  if (typeof value === "string") {
+    return summarizeDiagnosticText(value)
+  }
+  if (value === undefined) {
+    return undefined
+  }
+  if (depth >= MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_DEPTH) {
+    return "[DIAGNOSTIC_DEPTH_LIMIT]"
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_ITEMS)
+      .map((entry) => summarizeDiagnosticValue(entry, depth + 1))
+  }
+  if (typeof value !== "object") {
+    return summarizeDiagnosticText(value)
+  }
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !SENSITIVE_DIAGNOSTIC_KEY_PATTERN.test(key))
+    .slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_PROPERTIES)
+    .map(([key, entry]) => [
+      key,
+      summarizeDiagnosticValue(entry, depth + 1),
+    ])
+    .filter(([, entry]) => entry !== undefined))
 }
 
 function summarizeDiagnosticBlocker(blocker) {
@@ -121,6 +155,9 @@ function summarizeDiagnosticMarket(market) {
     ...(nestedError === undefined ? {} : {
       nestedError: summarizeDiagnosticNestedError(nestedError),
     }),
+    ...(market.marketSafetyDiagnostics === undefined ? {} : {
+      marketSafetyDiagnostics: summarizeDiagnosticValue(market.marketSafetyDiagnostics),
+    }),
   }
 }
 
@@ -161,9 +198,12 @@ function summarizeStrategySafetySnapshot(snapshot) {
   }
 }
 
-function summarizeDiagnosticNestedError(error) {
+function summarizeDiagnosticNestedError(error, depth = 0) {
   if (!error || typeof error !== "object") {
     return summarizeDiagnosticText(error)
+  }
+  if (depth >= 3) {
+    return { truncated: true }
   }
   return {
     ...(error.name === undefined ? {} : {
@@ -180,6 +220,17 @@ function summarizeDiagnosticNestedError(error) {
     }),
     ...(error.message === undefined ? {} : {
       message: summarizeDiagnosticText(error.message),
+    }),
+    ...(error.reason === undefined ? {} : {
+      reason: summarizeDiagnosticText(error.reason),
+    }),
+    ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
+    ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
+    ...(error.context === undefined ? {} : {
+      context: summarizeDiagnosticValue(error.context),
+    }),
+    ...(error.cause === undefined ? {} : {
+      cause: summarizeDiagnosticNestedError(error.cause, depth + 1),
     }),
   }
 }
@@ -224,6 +275,20 @@ export function createStrategyShutdownDiagnosticRecord({
         ...(Number.isFinite(error.elapsedMs)
           ? { operationElapsedMs: error.elapsedMs }
           : {}),
+        ...(error.reason === undefined ? {} : {
+          failureReason: summarizeDiagnosticText(error.reason),
+        }),
+        ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
+        ...(Number.isFinite(error.timeoutMs) ? { failureTimeoutMs: error.timeoutMs } : {}),
+        ...(error.operation === undefined ? {} : {
+          operation: summarizeDiagnosticTextWithLimit({ value: error.operation, maxLength: 100 }),
+        }),
+        ...(error.context === undefined ? {} : {
+          failureContext: summarizeDiagnosticValue(error.context),
+        }),
+        ...(error.cause === undefined ? {} : {
+          cause: summarizeDiagnosticNestedError(error.cause),
+        }),
       } : {}),
       ...(safetySnapshot === undefined ? {} : {
         safetySnapshot: summarizeStrategySafetySnapshot(safetySnapshot),
@@ -232,10 +297,22 @@ export function createStrategyShutdownDiagnosticRecord({
 }
 
 export function logStrategyShutdownDiagnostic(options = {}) {
+  const record = createStrategyShutdownDiagnosticRecord(options)
   try {
-    options.logger?.debug?.(createStrategyShutdownDiagnosticRecord(options))
+    options.logger?.debug?.(record)
   } catch {
-    // Participant diagnostics must never affect safety proof or shutdown.
+    // Debug diagnostics are best-effort and cannot affect safety proof.
+  }
+  if (!["FAILED", "TIMED_OUT", "BLOCKED", "REJECTED", "ABORTED"].includes(options.status)) {
+    return
+  }
+  try {
+    const failureLogger = typeof options.logger?.warn === "function"
+      ? options.logger.warn
+      : options.logger?.error
+    failureLogger?.call(options.logger, record)
+  } catch {
+    // Operator-visible diagnostics are best-effort and cannot affect shutdown.
   }
 }
 
