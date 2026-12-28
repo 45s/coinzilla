@@ -21,7 +21,7 @@ function summarizeDiagnosticTextWithLimit({ value, maxLength } = {}) {
   return String(value).slice(0, maxLength)
 }
 
-function summarizeDiagnosticValue(value, depth = 0) {
+function summarizeDiagnosticValue({ value, depth = 0 } = {}) {
   if (value === null || typeof value === "boolean" || typeof value === "number") {
     return value
   }
@@ -36,7 +36,7 @@ function summarizeDiagnosticValue(value, depth = 0) {
   }
   if (Array.isArray(value)) {
     return value.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_ITEMS)
-      .map((entry) => summarizeDiagnosticValue(entry, depth + 1))
+      .map((entry) => summarizeDiagnosticValue({ value: entry, depth: depth + 1 }))
   }
   if (typeof value !== "object") {
     return summarizeDiagnosticText(value)
@@ -46,7 +46,7 @@ function summarizeDiagnosticValue(value, depth = 0) {
     .slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_PROPERTIES)
     .map(([key, entry]) => [
       key,
-      summarizeDiagnosticValue(entry, depth + 1),
+      summarizeDiagnosticValue({ value: entry, depth: depth + 1 }),
     ])
     .filter(([, entry]) => entry !== undefined))
 }
@@ -153,10 +153,10 @@ function summarizeDiagnosticMarket(market) {
       .map(summarizeDiagnosticOrder),
     pendingOrdersTruncated: pendingOrders.length > MAX_SHUTDOWN_DIAGNOSTIC_ORDERS,
     ...(nestedError === undefined ? {} : {
-      nestedError: summarizeDiagnosticNestedError(nestedError),
+      nestedError: summarizeDiagnosticNestedError({ error: nestedError }),
     }),
     ...(market.marketSafetyDiagnostics === undefined ? {} : {
-      marketSafetyDiagnostics: summarizeDiagnosticValue(market.marketSafetyDiagnostics),
+      marketSafetyDiagnostics: summarizeDiagnosticValue({ value: market.marketSafetyDiagnostics }),
     }),
   }
 }
@@ -198,7 +198,7 @@ function summarizeStrategySafetySnapshot(snapshot) {
   }
 }
 
-function summarizeDiagnosticNestedError(error, depth = 0) {
+function summarizeDiagnosticNestedError({ error, depth = 0 } = {}) {
   if (!error || typeof error !== "object") {
     return summarizeDiagnosticText(error)
   }
@@ -227,10 +227,10 @@ function summarizeDiagnosticNestedError(error, depth = 0) {
     ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
     ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
     ...(error.context === undefined ? {} : {
-      context: summarizeDiagnosticValue(error.context),
+      context: summarizeDiagnosticValue({ value: error.context }),
     }),
     ...(error.cause === undefined ? {} : {
-      cause: summarizeDiagnosticNestedError(error.cause, depth + 1),
+      cause: summarizeDiagnosticNestedError({ error: error.cause, depth: depth + 1 }),
     }),
   }
 }
@@ -287,10 +287,10 @@ export function createStrategyShutdownDiagnosticRecord({
           operation: summarizeDiagnosticTextWithLimit({ value: error.operation, maxLength: 100 }),
         }),
         ...(error.context === undefined ? {} : {
-          failureContext: summarizeDiagnosticValue(error.context),
+          failureContext: summarizeDiagnosticValue({ value: error.context }),
         }),
         ...(error.cause === undefined ? {} : {
-          cause: summarizeDiagnosticNestedError(error.cause),
+          cause: summarizeDiagnosticNestedError({ error: error.cause }),
         }),
       } : {}),
       ...(safetySnapshot === undefined ? {} : {
