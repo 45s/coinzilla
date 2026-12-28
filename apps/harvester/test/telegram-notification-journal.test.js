@@ -270,6 +270,12 @@ test("preserves actual strategy ownership in Telegram order, fill, cancellation 
   })
 
   try {
+    const started = eventBus.publish({
+      name: HARVESTER_EVENT_NAMES.STARTED,
+      source: HARVESTER_EVENT_SOURCE,
+      data: {},
+    })
+    assert.equal(started.ok, true, "The notification bridge must observe startup before runtime order events.")
     publishStrategyOwnershipLifecycleEvents(eventBus)
     const flushed = await eventBus.flush()
     assert.equal(flushed.ok, true, "Every mapped event and Telegram delivery must finish before assertions.")
