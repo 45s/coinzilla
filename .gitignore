@@ -27,3 +27,7 @@ node_modules
 **/*.sqlite3-*
 **/*.sqlite.enc
 /apps/harvester/backups/
+
+# Runtime coordination and atomic-write artifacts for Harvester market metadata
+/apps/harvester/token-specification.json.market-specifications.lock
+/apps/harvester/.token-specification.json.*.tmp.json
