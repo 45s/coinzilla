@@ -136,8 +136,13 @@ function createMarketSafetyAuditFailureResult({
   })
   logger?.error?.({
     message: "Conservative market shutdown safety assessment failed",
+    diagnosticArea: "CONSERVATIVE_SHUTDOWN",
+    diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED",
+    shutdownCorrelationId: shutdownCorrelationId ?? null,
+    shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
     strategyId: StrategyId.COIN_GRABBER,
     symbol,
+    ...createFailureDiagnosticIdentity({ error }),
     error,
   })
   return {
@@ -165,10 +170,17 @@ function createMarketSafetyUnprovenResult({
   })
   logger?.error?.({
     message: "Conservative market is not safe to shut down",
+    diagnosticArea: "CONSERVATIVE_SHUTDOWN",
+    diagnosticEvent: "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN",
+    shutdownCorrelationId: shutdownCorrelationId ?? null,
+    shutdownStage: "SHUTDOWN_SAFETY_AUDIT",
     strategyId: StrategyId.COIN_GRABBER,
     symbol,
     blockers: marketBlockers,
+    blockerCount: marketBlockers.length,
     shutdownSafetyRevision: safety.data.revision,
+    marketRevision: marketSnapshot?.revision ?? null,
+    marketSafetyDiagnostics: marketSnapshot?.diagnostics ?? null,
   })
   return {
     ok: false,
