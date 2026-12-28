@@ -1,5 +1,6 @@
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
+import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   fail,
@@ -10,6 +11,7 @@ import {
 } from "../../../domain/configuration/config-validation.js"
 
 const TRADING_ENVIRONMENT_SET = new Set(Object.values(TRADING_ENVIRONMENTS))
+const BROKER_ID_SET = new Set(Object.values(BROKER_IDS))
 
 function validatePairIdentity({ symbol,
   pair,
@@ -25,6 +27,12 @@ function validatePairIdentity({ symbol,
   if (!TRADING_ENVIRONMENT_SET.has(pair.tradingEnvironment)) {
     fail({ path: `${pairPath}.tradingEnvironment`,
       expectation: "testnet, live, or both" })
+  }
+  if (pair.broker !== undefined && !BROKER_ID_SET.has(pair.broker)) {
+    fail({
+      path: `${pairPath}.broker`,
+      expectation: [...BROKER_ID_SET].join(" or "),
+    })
   }
   requireBoolean({ value: pair.enableVolatilityProtection,
     path: `${pairPath}.enableVolatilityProtection` })

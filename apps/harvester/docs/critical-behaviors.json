@@ -2107,7 +2107,9 @@
         "src/bootstrap/account/commission-baseline.js",
         "src/bootstrap/account/open-order-classification.js",
         "src/bootstrap/account/open-order-audit.js",
-        "src/bootstrap/account/account-assets.js"
+        "src/bootstrap/account/account-assets.js",
+        "src/bootstrap/providers/provider-types.js",
+        "src/shared/domain/broker-identifiers.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2175,6 +2177,16 @@
           "path": "src/bootstrap/providers/resolve-provider-instances.test.js",
           "name": "rejects duplicate provider instance identifiers",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/providers/provider-types.test.js",
+          "name": "exposes immutable canonical provider types",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/domain/broker-identifiers.test.js",
+          "name": "exposes immutable strategy broker selectors",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -13574,6 +13586,24 @@
     },
     {
       "path": "src/infrastructure/config/write-token-specifications-atomically.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/providers/provider-types.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/broker-identifiers.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

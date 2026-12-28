@@ -2,28 +2,42 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { appConfig } from "../../../config/index.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
-import { resolveExecutionRoutesByProvider, resolveExecutionSymbolsByProvider } from "./resolve-execution-symbols-by-provider.js"
+import { BROKER_IDS } from "../../shared/domain/broker-identifiers.js"
+import { PROVIDER_TYPES } from "./provider-types.js"
+import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
+import {
+  EXECUTION_ROUTING_ERROR_CODES,
+  ExecutionRoutingError,
+  resolveExecutionRoutesByProvider,
+  resolveExecutionSymbolsByProvider,
+} from "./resolve-execution-symbols-by-provider.js"
 
 const providers = [
   {
     providerInstanceId: "binance-testnet-primary",
-    providerType: "binance",
-    environment: "testnet",
+    providerType: PROVIDER_TYPES.BINANCE,
+    environment: TRADING_ENVIRONMENTS.TESTNET,
   },
   {
     providerInstanceId: "binance-live-secondary",
-    providerType: "binance",
-    environment: "live",
+    providerType: PROVIDER_TYPES.BINANCE,
+    environment: TRADING_ENVIRONMENTS.LIVE,
   },
 ]
 
 const pairs = {
-  BTCUSDT: { enabled: true,
-  tradingEnvironment: "testnet" },
-  ETHUSDT: { enabled: true,
-  tradingEnvironment: "live" },
-  SOLUSDT: { enabled: false,
-  tradingEnvironment: "both" },
+  BTCUSDT: {
+    enabled: true,
+    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+  },
+  ETHUSDT: {
+    enabled: true,
+    tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
+  },
+  SOLUSDT: {
+    enabled: false,
+    tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
+  },
 }
 
 function createAppConfig(overrides = {}) {
@@ -63,6 +77,277 @@ test("preserves the legacy single-provider route for markets eligible in its env
   ], "Legacy single-provider startup must keep routing eligible enabled markets to its existing Binance instance")
 })
 
+test("honors the admitted broker selector in legacy single-provider mode", () => {
+  const selectedConfig = createAppConfig({
+    strategies: {
+      CG_coinGrabber: {
+        pairs: {
+          BTCUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            broker: BROKER_IDS.BINANCE,
+          },
+        },
+      },
+    },
+  })
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: selectedConfig,
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "BTCUSDT",
+    }],
+  ]])
+})
+
+test("rejects a broker selector that conflicts with the legacy single provider", () => {
+  const selectedConfig = createAppConfig({
+    strategies: {
+      CG_coinGrabber: {
+        pairs: {
+          BTCUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            broker: "bitunix",
+          },
+        },
+      },
+    },
+  })
+
+  assert.throws(
+    () => resolveExecutionRoutesByProvider({
+      appConfig: selectedConfig,
+      providers: [providers[0]],
+    }),
+    (error) => {
+      assert.ok(error instanceof ExecutionRoutingError)
+      assert.equal(error.name, "ExecutionRoutingError")
+      assert.equal(error.code, EXECUTION_ROUTING_ERROR_CODES.BROKER_PROVIDER_NOT_FOUND)
+      assert.deepEqual(error.context, {
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "BTCUSDT",
+        selectedBroker: "bitunix",
+        marketEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+      })
+      assert.equal(Object.isFrozen(error.context), true)
+      return true
+    },
+  )
+})
+
+test("rejects unsupported broker selectors instead of treating them as provider types", () => {
+  const selectedConfig = createAppConfig({
+    strategies: {
+      CG_coinGrabber: {
+        pairs: {
+          BTCUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            broker: "unknown-exchange",
+          },
+        },
+      },
+    },
+  })
+
+  assert.throws(
+    () => resolveExecutionRoutesByProvider({
+      appConfig: selectedConfig,
+      providers: [{
+        providerInstanceId: "unknown-testnet-primary",
+        providerType: "unknown-exchange",
+        environment: TRADING_ENVIRONMENTS.TESTNET,
+      }],
+    }),
+    /no configured provider instance.*unknown-exchange/i,
+  )
+})
+
+test("rejects a broker selector when only a different trading environment is configured", () => {
+  const selectedConfig = createAppConfig({
+    strategies: {
+      CG_coinGrabber: {
+        pairs: {
+          BTCUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            broker: BROKER_IDS.BINANCE,
+          },
+        },
+      },
+    },
+  })
+
+  assert.throws(
+    () => resolveExecutionRoutesByProvider({
+      appConfig: selectedConfig,
+      providers: [providers[1]],
+    }),
+    /no configured provider instance.*trading environment/i,
+  )
+})
+
+test("selects provider accounts from each strategy market broker field", () => {
+  const selectedConfig = createAppConfig({
+    strategies: {
+      CG_coinGrabber: {
+        pairs: {
+          BTCUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            broker: BROKER_IDS.BINANCE,
+          },
+          ETHUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
+            broker: BROKER_IDS.BINANCE,
+          },
+        },
+      },
+    },
+  })
+
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: selectedConfig,
+    providers,
+  })
+
+  assert.deepEqual([...result], [
+    [
+      "binance-testnet-primary",
+      [{
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "BTCUSDT",
+      }],
+    ],
+    [
+      "binance-live-secondary",
+      [{
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "ETHUSDT",
+      }],
+    ],
+  ], "Each market must resolve to the admitted broker account matching its configured environment")
+})
+
+test("selects the admitted broker independently for Legacy Position Reducer markets", () => {
+  const selectedConfig = {
+    strategies: {
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          ADAUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            broker: BROKER_IDS.BINANCE,
+          },
+        },
+      },
+    },
+  }
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: selectedConfig,
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      symbol: "ADAUSDT",
+    }],
+  ]], "LPR must use the broker selected by its own market configuration without creating a CG route")
+})
+
+test("rejects a market broker selector when no matching provider account exists", () => {
+  assert.throws(
+    () => resolveExecutionRoutesByProvider({
+      appConfig: createAppConfig({
+        strategies: {
+          CG_coinGrabber: {
+            pairs: {
+              BTCUSDT: {
+                enabled: true,
+                tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+                broker: "bitunix",
+              },
+            },
+          },
+        },
+      }),
+      providers: [providers[0]],
+    }),
+    /no configured provider instance.*bitunix/i,
+    "A broker selector must never fall back to the only configured account of another provider",
+  )
+})
+
+test("rejects ambiguous market broker selectors when multiple accounts match", () => {
+  assert.throws(
+    () => resolveExecutionRoutesByProvider({
+      appConfig: createAppConfig({
+        strategies: {
+          CG_coinGrabber: {
+            pairs: {
+              BTCUSDT: {
+                enabled: true,
+                tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+                broker: BROKER_IDS.BINANCE,
+              },
+            },
+          },
+        },
+      }),
+      providers: [
+        providers[0],
+        {
+          ...providers[0],
+          providerInstanceId: "binance-testnet-secondary",
+          accountId: "secondary",
+        },
+      ],
+    }),
+    /ambiguous.*binance/i,
+    "A broker selector must not choose an arbitrary account when multiple accounts share a provider type",
+  )
+})
+
+test("rejects explicit execution routes that disagree with a market broker selector", () => {
+  assert.throws(
+    () => resolveExecutionRoutesByProvider({
+      appConfig: createAppConfig({
+        strategies: {
+          CG_coinGrabber: {
+            pairs: {
+              BTCUSDT: {
+                enabled: true,
+                tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+                broker: "bitunix",
+              },
+              ETHUSDT: {
+                enabled: true,
+                tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
+              },
+            },
+          },
+        },
+        executionRouting: {
+          routes: createRoutes(),
+        },
+      }),
+      providers,
+    }),
+    /conflicts with selected broker bitunix/i,
+    "An explicit route cannot silently override the strategy market's broker selection",
+  )
+})
+
 test("resolves every enabled strategy-market route to exactly one configured provider instance", () => {
   const result = resolveExecutionSymbolsByProvider({
     appConfig: createAppConfig({
@@ -81,11 +366,11 @@ test("routes enabled LPR markets through explicit provider assignments and dedup
   const legacyPositionReducerPairs = {
     BTCUSDT: {
       enabled: true,
-      tradingEnvironment: "testnet",
+      tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     },
     DOGEUSDT: {
       enabled: true,
-      tradingEnvironment: "testnet",
+      tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     },
   }
   const routes = [
@@ -155,7 +440,7 @@ test("infers the enabled LPR-only route in legacy single-provider TESTNET mode",
           pairs: {
             LINEAUSDT: {
               enabled: true,
-              tradingEnvironment: "testnet",
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
             },
           },
         },
@@ -178,7 +463,7 @@ test("rejects multi-provider configuration without an explicit execution route t
       appConfig: createAppConfig(),
       providers,
     }),
-    /explicit executionRouting\.routes/,
+    /broker on enabled market/,
     "Multi-provider execution must never infer a default provider or fall back to the first account",
   )
 })
@@ -324,8 +609,8 @@ test("rejects configured provider instances with no execution markets", () => {
       }),
       providers: [...providers, {
         providerInstanceId: "binance-unused",
-        providerType: "binance",
-        environment: "testnet",
+        providerType: PROVIDER_TYPES.BINANCE,
+        environment: TRADING_ENVIRONMENTS.TESTNET,
       }],
     }),
     /no execution routes; data-only provider instances are not supported/,
@@ -362,11 +647,11 @@ function createSameMarketCgAndRsRouteFixture() {
   const legacyPositionReducerPairs = {
     BTCUSDT: {
       enabled: true,
-      tradingEnvironment: "testnet",
+      tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     },
     DOGEUSDT: {
       enabled: true,
-      tradingEnvironment: "testnet",
+      tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
     },
   }
   const routes = [
@@ -421,7 +706,7 @@ test("routes default LINEAUSDT Recovery Seller only to the TESTNET provider", ()
   configuredApp.strategies.CG_coinGrabber.pairs = {
     ETHUSDT: {
       enabled: true,
-      tradingEnvironment: "live",
+      tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
     },
   }
 
@@ -471,7 +756,7 @@ test("normalizes a historical Recovery Seller route to canonical LPR provider id
           pairs: {
             LINEAUSDT: {
               enabled: true,
-              tradingEnvironment: "testnet",
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
             },
           },
         },

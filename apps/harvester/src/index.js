@@ -7,6 +7,7 @@ import { EventBus } from "@coinzilla/event-bus"
 import { TelegramNotifier } from "@coinzilla/notifiers"
 import { acquireHarvesterProcessLocks } from "./infrastructure/process-lock/acquire-harvester-process-locks.js"
 import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-broker-adapter.js"
+import { PROVIDER_TYPES } from "./bootstrap/providers/provider-types.js"
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
 import { configureTelegramNotifications } from "./bootstrap/notifications/configure-process-telegram-notifications.js"
 import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-event-dtos.js"
@@ -173,7 +174,7 @@ function resolveLedgerSynchronizationFactory({ start } = {}) {
 
 function createProviderAdapterFactories({ options } = {}) {
   return {
-    binance: createBinanceBrokerAdapter,
+    [PROVIDER_TYPES.BINANCE]: createBinanceBrokerAdapter,
     ...(options.providerAdapterFactories ?? {}),
   }
 }
