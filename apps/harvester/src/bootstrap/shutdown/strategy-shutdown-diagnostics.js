@@ -13,7 +13,7 @@ function summarizeDiagnosticText(value) {
   }
   return String(value)
     .replace(
-      /(api.?key|secret|token|password|authorization|cookie|credential|private.?key|signing.?key)\\s*[:=]\\s*([^\\s,;]+)/gi,
+      /(api.?key|secret|token|password|authorization|cookie|credential|private.?key|signing.?key)\s*[:=]\s*([^\s,;]+)/gi,
       "$1=[REDACTED]",
     )
     .slice(0, MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH)
