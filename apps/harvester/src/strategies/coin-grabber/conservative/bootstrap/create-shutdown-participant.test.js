@@ -1556,7 +1556,11 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
 
 
 test("reports correlated shutdown stage progress at INFO and retains DEBUG details", async () => {
-  const records = { debug: [], info: [], warn: [] }
+  const records = {
+    debug: [],
+    info: [],
+    warn: [],
+  }
   const engine = createFakeEngine({ symbols: ["DOGEUSDT"] })
   const participant = createConservativeShutdownParticipant({
     engine,
@@ -1623,7 +1627,11 @@ function createUnsafeMarketDebugEngine() {
 }
 
 test("emits operator-visible market blocker evidence when a market remains unsafe", async () => {
-  const records = { debug: [], error: [], warn: [] }
+  const records = {
+    debug: [],
+    error: [],
+    warn: [],
+  }
   const participant = createConservativeShutdownParticipant({
     engine: createUnsafeMarketDebugEngine(),
     eventPublisher: {
