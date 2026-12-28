@@ -153,20 +153,7 @@ async function createFixture({ getSymbolFilters } = {}) {
     },
   }
 }
-test("startup synchronization adds missing markets and preserves existing operator metadata", async (t) => {
-  const fixture = await createFixture()
-  t.after(() => rm(fixture.directory, {
-    recursive: true,
-    force: true,
-  }))
-  await synchronizeConfiguredMarketSpecifications({
-    appConfig: fixture.appConfig,
-    env: fixture.env,
-    adapterFactories: fixture.adapterFactories,
-    missingSymbols: ["LINKFDUSD"],
-    specificationPath: fixture.specificationPath,
-  })
-  const registry = JSON.parse(await readFile(fixture.specificationPath, "utf8"))
+function assertPersistedMarketMetadata({ registry, calls }) {
   assert.deepEqual(
     registry.LINK.markets.LINKUSDT,
     {
@@ -181,39 +168,35 @@ test("startup synchronization adds missing markets and preserves existing operat
   assert.equal(market.pricePrecision, 2, "Missing market price precision must use the broker increment.")
   assert.equal(market.quantityPrecision, 3, "Missing market quantity precision must use the broker increment.")
   assert.equal(market.tradingRules.length, 8, "The canonical specification must persist all eight trading constraints.")
-  assert.equal(
-    market.tradingRules.find((rule) => rule.type === "PRICE_INCREMENT").value,
-    "0.01",
-    "The exact price increment must be persisted.",
-  )
-  assert.equal(
-    market.tradingRules.find((rule) => rule.type === "QUANTITY_INCREMENT").value,
-    "0.001",
-    "The exact quantity increment must be persisted.",
-  )
-  assert.equal(
-    market.tradingRules.find((rule) => rule.type === "MIN_NOTIONAL").value,
-    "5",
-    "The minimum notional must be persisted.",
-  )
-  assert.equal(
-    market.tradingRules.find((rule) => rule.type === "MAX_NOTIONAL").value,
-    "1000000",
-    "The maximum notional must be persisted when supported.",
-  )
-  assert.deepEqual(
-    market.supportedOrderTypes,
-    ["LIMIT", "LIMIT_MAKER"],
-    "Supported order types must be persisted.",
-  )
-  assert.deepEqual(
-    market.unvalidatedConstraints,
-    [],
-    "Unvalidated constraint diagnostics must be persisted.",
-  )
-  assert.equal(fixture.calls.connected, 1, "The configured broker must be connected for metadata reads.")
-  assert.equal(fixture.calls.disconnected, 1, "The configured broker must be disconnected after metadata reads.")
-  assert.deepEqual(fixture.calls.requested, ["LINKFDUSD"], "Only missing markets must be requested.")
+  assert.equal(market.tradingRules.find((rule) => rule.type === "PRICE_INCREMENT").value, "0.01")
+  assert.equal(market.tradingRules.find((rule) => rule.type === "QUANTITY_INCREMENT").value, "0.001")
+  assert.equal(market.tradingRules.find((rule) => rule.type === "MIN_NOTIONAL").value, "5")
+  assert.equal(market.tradingRules.find((rule) => rule.type === "MAX_NOTIONAL").value, "1000000")
+  assert.deepEqual(market.supportedOrderTypes, ["LIMIT", "LIMIT_MAKER"])
+  assert.deepEqual(market.unvalidatedConstraints, [])
+  assert.equal(calls.connected, 1)
+  assert.equal(calls.disconnected, 1)
+  assert.deepEqual(calls.requested, ["LINKFDUSD"])
+}
+
+test("startup synchronization adds missing markets and preserves existing operator metadata", async (t) => {
+  const fixture = await createFixture()
+  t.after(() => rm(fixture.directory, {
+    recursive: true,
+    force: true,
+  }))
+  await synchronizeConfiguredMarketSpecifications({
+    appConfig: fixture.appConfig,
+    env: fixture.env,
+    adapterFactories: fixture.adapterFactories,
+    missingSymbols: ["LINKFDUSD"],
+    specificationPath: fixture.specificationPath,
+  })
+  const registry = JSON.parse(await readFile(fixture.specificationPath, "utf8"))
+  assertPersistedMarketMetadata({
+    registry,
+    calls: fixture.calls,
+  })
 })
 
 test("rejects incomplete canonical trading rules before writing market precision", async (t) => {
