@@ -2,7 +2,22 @@
 
 ## Issue #2285 — actionable shutdown market evidence
 
-**Status: IMPLEMENTED IN SOURCE; exact-head verification pending.** Source inspection found that the Conservative participant already exposed detailed market safety evidence, but the shared strategy diagnostic projection discarded `marketSafetyDiagnostics`; terminal participant failures were also DEBUG-only. The projection now preserves bounded safety inputs, pause state, order ownership/evidence, market-price event identity, Recovery SELL coverage findings and external blockers, while filtering credential-like keys and bounding arrays, properties, nesting and text. Per-market unsafe and failed-audit records now include the exact blocker/evidence or failure identity at ERROR. Shutdown stage starts/completions are emitted at INFO with elapsed duration on completion; failed/blocked/aborted/timed-out stages and participant failures are emitted at WARN (or ERROR fallback) in addition to DEBUG. All shutdown diagnostic logger calls are best-effort and cannot change safety results. Native blocker reason, retryability, timeout, safe context and nested cause identity are retained. No shutdown gate, retry policy, order mutation or STOPPED/process-lock behavior changes. See [issue #2285](https://github.com/45s/coinzilla/issues/2285) and [PR #2286](https://github.com/45s/coinzilla/pull/2286).
+**Status: IMPLEMENTED IN SOURCE; exact-head verification pending.** Source inspection found that the
+Conservative participant already exposed detailed market safety evidence, but the shared strategy
+diagnostic projection discarded `marketSafetyDiagnostics`; terminal participant failures were also
+DEBUG-only.
+
+The projection now preserves bounded safety inputs, pause state, order ownership/evidence, market-price
+event identity, Recovery SELL coverage findings and external blockers. Credential-like keys/values are
+filtered and arrays, object properties, nesting and text are bounded. Per-market unsafe and failed-audit
+records include exact blocker/evidence or failure identity at ERROR. Shutdown stage starts/completions
+are emitted at INFO with elapsed duration on completion; failed/blocked/aborted/timed-out stages and
+participant failures are emitted at WARN (or ERROR fallback) in addition to DEBUG. All shutdown
+diagnostic logger calls are best-effort and cannot change safety results. Native blocker reason,
+retryability, timeout, safe context and nested cause identity are retained. No shutdown gate, retry
+policy, order mutation or STOPPED/process-lock behavior changes. See
+[issue #2285](https://github.com/45s/coinzilla/issues/2285) and
+[PR #2286](https://github.com/45s/coinzilla/pull/2286).
 
 ## Telegram startup ordering and recovery strategy attribution — Issue #2280 / PR #2279
 
