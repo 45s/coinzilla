@@ -2,6 +2,29 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { cancelActiveLegacyPositionReducerSell } from "./cancel-active-sell.js"
 
+function createOrder() {
+  return {
+    clientOrderId: "lpr-sell-1",
+    brokerOrderId: "broker-sell-1",
+    market: {
+      id: "ada-market",
+      symbol: "ADAUSDT",
+    },
+  }
+}
+
+function createState() {
+  return {
+    registry: {
+      getOwnership: () => ({
+        positionId: "position-1",
+        cycleId: "cycle-1",
+      }),
+    },
+    replacementIntents: new Set(),
+  }
+}
+
 function createFixture({
   cancellationResult = {
     ok: true,
@@ -13,23 +36,7 @@ function createFixture({
   },
 } = {}) {
   const calls = []
-  const order = {
-    clientOrderId: "lpr-sell-1",
-    brokerOrderId: "broker-sell-1",
-    market: {
-      id: "ada-market",
-      symbol: "ADAUSDT",
-    },
-  }
-  const state = {
-    registry: {
-      getOwnership: () => ({
-        positionId: "position-1",
-        cycleId: "cycle-1",
-      }),
-    },
-    replacementIntents: new Set(),
-  }
+  const state = createState()
   const dependencies = {
     state,
     cancelAndReconcileRecoverySells: async (input) => {
@@ -49,7 +56,7 @@ function createFixture({
   }
   return {
     calls,
-    order,
+    order: createOrder(),
     state,
     dependencies,
   }

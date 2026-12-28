@@ -868,3 +868,6 @@ The first focused Legacy Position Reducer workflow extraction is implemented und
 ### PR #2293 CI formatting correction
 
 The first exact-head strict ESLint run identified object-property layout violations in the three new LPR responsibility tests and one unused transition-code import in the SELL target preview module. These are corrected in the follow-up commit; no runtime or trading behavior changes.
+
+
+The next strict changed-file ESLint pass found one test-fixture function-length violation in the cancellation regression suite. The fixture is decomposed into small order/state factories; this remains test-only cleanup with no runtime behavior change.
