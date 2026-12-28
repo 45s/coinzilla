@@ -122,7 +122,8 @@ test("aggregates API startup and optional feature cleanup failures", async () =>
   }), (error) => {
     assert.ok(error instanceof AggregateError)
     assert.deepEqual(error.errors, [startupError, cleanupError])
-    assert.equal(error.cause, cleanupError)
+    assert.ok(error.cause instanceof AggregateError)
+    assert.deepEqual(error.cause.errors, [cleanupError])
     return true
   })
 })
