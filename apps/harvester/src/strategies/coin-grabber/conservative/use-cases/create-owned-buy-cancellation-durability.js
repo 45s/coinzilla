@@ -254,6 +254,36 @@ async function executeBrokerCancellation({
   }
 }
 
+async function recordNotSentCancellationOutcome({
+  pauseGate,
+  callback,
+  required,
+  order,
+  reason,
+  logger,
+  state,
+}) {
+  const recordedOutcome = await persistCancellationOutcome({
+    callback,
+    required,
+    order,
+    reason,
+    outcome: "NOT_SENT",
+    logger,
+    state,
+  })
+  if (recordedOutcome?.ok === false) {
+    return {
+      ...recordedOutcome,
+      errors: [
+        ...(pauseGate.errors ?? []),
+        ...(recordedOutcome.errors ?? []),
+      ],
+    }
+  }
+  return pauseGate
+}
+
 async function cancelOrderWithOperationalStateTransition({
                                                            dependencies,
                                                            order,
@@ -286,25 +316,15 @@ async function cancelOrderWithOperationalStateTransition({
     logger,
   })
   if (pauseGate) {
-    const recordedOutcome = await persistCancellationOutcome({
+    return recordNotSentCancellationOutcome({
+      pauseGate,
       callback: onOperationalStateCancellationOutcome,
       required: requireOperationalStateCancellationDurability,
       order,
       reason,
-      outcome: "NOT_SENT",
       logger,
       state,
     })
-    if (recordedOutcome?.ok === false) {
-      return {
-        ...recordedOutcome,
-        errors: [
-          ...(pauseGate.errors ?? []),
-          ...(recordedOutcome.errors ?? []),
-        ],
-      }
-    }
-    return pauseGate
   }
   return executeBrokerCancellation({
     broker,
