@@ -150,7 +150,7 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     updateLegacyPositionReducerAccounting: options.legacyPositionReducerWorkflow?.applyBuyFill,
     completeRecoveryCycle: options.completeRecoveryCycle,
     requireOperationalStateSubmissionDurability: options.requireOperationalStateSubmissionDurability,
-    requireOperationalStateCancellationDurability: options.requireOperationalStateCancellationDurability,
+    requireOperationalStateCancellationDurability: options.requireOperationalStateCancellationDurability ?? false,
     isMarketPriceFresh: options.isMarketPriceFresh,
     isMarketBookFresh: options.isMarketBookFresh,
     getVolatilityData: typeof options.candleHistoryService?.getSnapshot === "function"
