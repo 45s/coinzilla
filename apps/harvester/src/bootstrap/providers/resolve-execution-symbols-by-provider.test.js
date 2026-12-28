@@ -844,3 +844,35 @@ test("rejects malformed execution-routing containers", () => {
     )
   }
 })
+
+
+test("preserves legacy single-provider routing for markets without an optional broker selector", () => {
+  const selectedConfig = createAppConfig({
+    strategies: {
+      CG_coinGrabber: {
+        pairs: {
+          BTCUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            broker: BROKER_IDS.BINANCE,
+          },
+          ETHUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+          },
+        },
+      },
+    },
+  })
+
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: selectedConfig,
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual(
+    [...result.get("binance-testnet-primary")].map(({ symbol }) => symbol),
+    ["BTCUSDT", "ETHUSDT"],
+    "Adding an optional broker selector to one market must not require selectors on other legacy single-provider markets",
+  )
+})
