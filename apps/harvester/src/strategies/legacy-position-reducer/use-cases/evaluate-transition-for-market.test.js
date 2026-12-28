@@ -313,6 +313,41 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
     "The final account-safety deferral must replace the stale BUY eligibility explanation and retain REASON formatting.")
 })
 
+nodeTest("uses the final dynamic price-bound explanation instead of the profitable policy explanation", async () => {
+  const loggerCalls = []
+  await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+      },
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          submitted: false,
+          deferred: true,
+          reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
+          reason: "Order price bounds could not be authoritatively resolved for ADAUSDT SELL",
+          decision: {
+            outcome: "SUBMIT",
+            reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+            explanation: "REASON: The single mixed SELL passes all profitability and supported exchange-filter requirements",
+          },
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: { ok: true, data: {} },
+  })
+
+  const completed = loggerCalls.find((event) =>
+    event.message === "LPR_ORDER_TRACE evaluation.completed")
+  assert.equal(completed.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE")
+  assert.equal(completed.reason,
+    "REASON: Order price bounds could not be authoritatively resolved for ADAUSDT SELL",
+    "The final price-evidence deferral must replace the stale profitable-policy explanation.")
+})
+
 nodeTest("classifies broker rejection and authorization denial outcomes in LPR diagnostics", async () => {
   for (const [data, expectedOutcome] of [
     [{ rejected: true }, "BROKER_REJECTED"],
