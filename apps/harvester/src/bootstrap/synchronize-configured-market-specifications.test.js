@@ -1,0 +1,115 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import { synchronizeConfiguredMarketSpecifications } from "./synchronize-configured-market-specifications.js"
+
+async function createFixture({ getSymbolFilters } = {}) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-market-specifications-"))
+  const specificationPath = path.join(directory, "token-specification.json")
+  await writeFile(specificationPath, JSON.stringify({
+    LINK: {
+      baseAsset: "LINK",
+      markets: {
+        LINKUSDT: { quoteAsset: "USDT", pricePrecision: 3, quantityPrecision: 2 },
+      },
+    },
+  }, null, 2))
+  const calls = { connected: 0, disconnected: 0, requested: [] }
+  const adapter = {
+    async connect() { calls.connected += 1 },
+    async disconnect() { calls.disconnected += 1 },
+    async getSymbolFilters({ symbol }) {
+      calls.requested.push(symbol)
+      return getSymbolFilters
+        ? getSymbolFilters({ symbol })
+        : {
+          ok: true,
+          data: {
+            market: { symbol, baseAsset: { code: "LINK" }, quoteAsset: { code: "FDUSD" } },
+            tradingRules: {
+              constraints: [
+                { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
+                { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: { amount: "0.001" } },
+                { type: "MIN_QUANTITY", status: "SUPPORTED", value: { amount: "0.001" } },
+                { type: "MIN_NOTIONAL", status: "SUPPORTED", value: { amount: "5" } },
+              ],
+            },
+          },
+        }
+    },
+  }
+  const appConfig = {
+    brokers: {
+      instances: [{
+        providerInstanceId: "metadata-provider",
+        providerType: "test-broker",
+        accountId: "metadata-account",
+        environment: "testnet",
+        credentials: { apiKeyEnv: "TEST_API_KEY", apiSecretEnv: "TEST_API_SECRET" },
+      }],
+    },
+    strategies: { strategy: { pairs: { LINKUSDT: {}, LINKFDUSD: {} } } },
+  }
+  return {
+    directory,
+    specificationPath,
+    calls,
+    appConfig,
+    env: { TEST_API_KEY: "test-key", TEST_API_SECRET: "test-secret" },
+    adapterFactories: { "test-broker": () => adapter },
+  }
+}
+
+test("startup synchronization adds missing markets and preserves existing operator metadata", async () => {
+  const fixture = await createFixture()
+  try {
+    await synchronizeConfiguredMarketSpecifications({
+      appConfig: fixture.appConfig,
+      env: fixture.env,
+      adapterFactories: fixture.adapterFactories,
+      missingSymbols: ["LINKFDUSD"],
+      specificationPath: fixture.specificationPath,
+    })
+    const registry = JSON.parse(await readFile(fixture.specificationPath, "utf8"))
+    assert.deepEqual(registry.LINK.markets.LINKUSDT, {
+      quoteAsset: "USDT",
+      pricePrecision: 3,
+      quantityPrecision: 2,
+    }, "Existing market precision must remain unchanged.")
+    assert.deepEqual(registry.LINK.markets.LINKFDUSD, {
+      quoteAsset: "FDUSD",
+      pricePrecision: 2,
+      quantityPrecision: 3,
+    }, "Missing market precision must be derived from broker increments.")
+    assert.equal(fixture.calls.connected, 1, "The configured broker must be connected for metadata reads.")
+    assert.equal(fixture.calls.disconnected, 1, "The configured broker must be disconnected after metadata reads.")
+    assert.deepEqual(fixture.calls.requested, ["LINKFDUSD"], "Only missing markets must be requested.")
+  } finally {
+    await rm(fixture.directory, { recursive: true, force: true })
+  }
+})
+
+test("startup synchronization fails closed and leaves the registry unchanged when broker metadata is unavailable", async () => {
+  const fixture = await createFixture({
+    getSymbolFilters: async () => ({ ok: false, errors: [new Error("exchange unavailable")] }),
+  })
+  try {
+    const before = await readFile(fixture.specificationPath, "utf8")
+    await assert.rejects(
+      synchronizeConfiguredMarketSpecifications({
+        appConfig: fixture.appConfig,
+        env: fixture.env,
+        adapterFactories: fixture.adapterFactories,
+        missingSymbols: ["LINKFDUSD"],
+        specificationPath: fixture.specificationPath,
+      }),
+      /Unable to synchronize market metadata for LINKFDUSD: exchange unavailable/,
+    )
+    assert.equal(await readFile(fixture.specificationPath, "utf8"), before, "A failed broker read must not modify the registry.")
+    assert.equal(fixture.calls.disconnected, 1, "The broker must be disconnected after a failed metadata read.")
+  } finally {
+    await rm(fixture.directory, { recursive: true, force: true })
+  }
+})
