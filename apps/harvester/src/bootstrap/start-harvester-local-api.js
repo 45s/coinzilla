@@ -26,9 +26,10 @@ async function closeFeatureResources({ api, feature } = {}) {
 export async function startHarvesterLocalApi({
   startApi = startTradingHistoryApi,
   startServer = startTradingHistoryApiServer,
+  initializeYoutubeManager = initializeOptionalYoutubeManager,
   ...options
 } = {}) {
-  const youtubeManager = await initializeOptionalYoutubeManager({
+  const youtubeManager = await initializeYoutubeManager({
     env: options.env,
     logger: options.logger,
   })
