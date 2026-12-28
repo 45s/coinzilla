@@ -169,17 +169,27 @@ tokenSpecificationsPath }),
 
 test("synchronizes missing configured markets before strict pair resolution", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-market-sync-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const configPath = join(directory, "config.mjs")
   await writeFile(configPath, createConfigModule(createValidConfig()), "utf8")
-  const tokenSpecificationsPath = await writeTokenSpecifications({ directory, specifications: {} })
+  const tokenSpecificationsPath = await writeTokenSpecifications({
+    directory,
+    specifications: {},
+  })
   const synchronizationCalls = []
 
   const config = await loadConfig({
     source: configPath,
     tokenSpecificationsPath,
     synchronizeMarketSpecifications: async ({ appConfig, missingSymbols, specificationPath }) => {
-      synchronizationCalls.push({ appConfig, missingSymbols, specificationPath })
+      synchronizationCalls.push({
+        appConfig,
+        missingSymbols,
+        specificationPath,
+      })
       await writeFile(specificationPath, JSON.stringify(createTokenSpecifications()), "utf8")
     },
   })
