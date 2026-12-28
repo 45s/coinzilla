@@ -44,6 +44,7 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
 
   assert.equal(record.elapsedMs, 50)
   assert.equal(record.failureCode.length, 100)
+  assert.equal(record.failureMessage.length, 240)
   assert.equal(record.safetySnapshot.markets[0].blockers.length, 10)
   assert.equal(record.safetySnapshot.markets[0].pendingOrders.length, 10)
   assert.ok(record.safetySnapshot.markets[0].blockers[0].message.length <= 240)
