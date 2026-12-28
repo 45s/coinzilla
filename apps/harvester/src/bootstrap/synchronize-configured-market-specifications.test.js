@@ -386,12 +386,54 @@ test("returns without broker initialization when no markets are missing", async 
   })
 })
 
-test("requires a configured broker for missing market specifications", async () => {
+test("uses the legacy Binance provider when explicit broker instances are absent", async (t) => {
+  const fixture = await createFixture()
+  t.after(() => rm(fixture.directory, {
+    recursive: true,
+    force: true,
+  }))
+  delete fixture.appConfig.brokers
+  fixture.env.TRADING_MODE = "testnet"
+  fixture.env.BINANCE_API_KEY = "legacy-test-key"
+  fixture.env.BINANCE_API_SECRET_KEY = "legacy-test-secret"
+  fixture.adapterFactories = {
+    binance: () => fixture.adapter,
+  }
+
+  await synchronizeConfiguredMarketSpecifications({
+    appConfig: fixture.appConfig,
+    env: fixture.env,
+    adapterFactories: fixture.adapterFactories,
+    missingSymbols: ["LINKFDUSD"],
+    specificationPath: fixture.specificationPath,
+  })
+
+  const registry = JSON.parse(await readFile(fixture.specificationPath, "utf8"))
+  assert.equal(
+    registry.LINK.markets.LINKFDUSD.pricePrecision,
+    2,
+    "Legacy Binance metadata must persist the exact price-increment precision.",
+  )
+  assert.equal(
+    registry.LINK.markets.LINKFDUSD.quantityPrecision,
+    3,
+    "Legacy Binance metadata must persist the exact quantity-increment precision.",
+  )
+  assert.equal(fixture.calls.connected, 1, "The legacy Binance adapter must connect exactly once.")
+  assert.equal(fixture.calls.disconnected, 1, "The legacy Binance adapter must be disconnected after synchronization.")
+  assert.deepEqual(
+    fixture.calls.requested,
+    ["LINKFDUSD"],
+    "Only the missing configured market may be requested from the legacy adapter.",
+  )
+})
+
+test("rejects an explicitly empty provider-instance configuration", async () => {
   const fixture = await createFixture()
   fixture.appConfig.brokers.instances = []
   await assertSynchronizationFailure({
     fixture,
-    expected: /requires a configured broker/,
+    expected: /brokers\.instances must be a non-empty array/,
   })
 })
 
