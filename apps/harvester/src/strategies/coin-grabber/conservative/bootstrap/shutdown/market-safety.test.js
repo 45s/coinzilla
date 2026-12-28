@@ -154,7 +154,12 @@ test("keeps the market blocked when safety evidence is absent or contains blocke
 })
 
 test("converts a failed safety audit to a typed error while retaining its cause", async () => {
-  const cause = new Error("audit failed")
+  const cause = Object.assign(new Error("audit failed"), {
+    code: "MARKET_PRICE_REFRESH_TIMEOUT",
+    reason: "FRESH_PRICE_NOT_RECEIVED",
+    retryable: true,
+    timeoutMs: 600000,
+  })
   const logged = []
   const result = await secureMarket(dependencies({
     logger: {
@@ -177,6 +182,11 @@ test("converts a failed safety audit to a typed error while retaining its cause"
     "The audit failure must have a stable Conservative-specific code.")
   assert.equal(logged[0].error.cause, cause,
     "The typed audit failure must retain the original audit cause.")
+  assert.equal(logged[0].diagnosticEvent, "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED")
+  assert.equal(logged[0].failureCode, "MARKET_PRICE_REFRESH_TIMEOUT")
+  assert.equal(logged[0].failureReason, "FRESH_PRICE_NOT_RECEIVED")
+  assert.equal(logged[0].retryable, true)
+  assert.equal(logged[0].timeoutMs, 600000)
 })
 
 test("turns thrown external blocker inspection into fail-closed safety evidence", async () => {
@@ -405,4 +415,62 @@ test("does not require a diagnostic logger to preserve unproven shutdown safety"
     ok: false,
     blockers: ["OPEN_ORDER_UNKNOWN"],
   })
+})
+
+
+test("logs exact market blockers and bounded safety evidence at error level", async () => {
+  const logged = []
+  const marketSafetyDiagnostics = {
+    recoverySellCoverage: {
+      resultOk: false,
+      covered: false,
+      failureReason: "MARKET_PRICE_REFRESH_TIMEOUT",
+      currentMarketPriceEventId: 911,
+    },
+    marketPrice: {
+      available: true,
+      price: "0.05027000",
+      timestamp: 1798249977,
+      eventId: 911,
+    },
+    orders: {
+      activeOwnedSellCount: 1,
+      activeOwnedSellOrders: [{
+        brokerOrderId: "784978",
+        remainingQuantity: "398",
+      }],
+    },
+  }
+  const result = await secureMarket(dependencies({
+    logger: {
+      error: (entry) => logged.push(entry),
+      debug() {},
+      info() {},
+    },
+    engine: engine({
+      auditShutdownSafety: async () => ({
+        ok: true,
+        data: {
+          revision: 10,
+          markets: [{
+            symbol: "BTCUSDT",
+            revision: 7,
+            blockers: ["RECOVERY_SELL_COVERAGE_UNVERIFIED"],
+            diagnostics: marketSafetyDiagnostics,
+          }],
+        },
+      }),
+    }),
+  }))
+
+  assert.equal(result.ok, false)
+  const record = logged.find((entry) =>
+    entry.diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
+  assert.ok(record, "The operator-visible failure must have a stable diagnostic event.")
+  assert.deepEqual(record.blockers, ["RECOVERY_SELL_COVERAGE_UNVERIFIED"])
+  assert.equal(record.marketSafetyDiagnostics.recoverySellCoverage.failureReason,
+    "MARKET_PRICE_REFRESH_TIMEOUT")
+  assert.equal(record.marketSafetyDiagnostics.marketPrice.eventId, 911)
+  assert.equal(record.marketSafetyDiagnostics.orders.activeOwnedSellOrders[0].brokerOrderId, "784978")
+  assert.equal(record.shutdownCorrelationId, "shutdown-1")
 })
