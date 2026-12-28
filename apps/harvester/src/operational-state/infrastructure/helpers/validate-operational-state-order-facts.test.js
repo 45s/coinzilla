@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { OperationalStateIntegrityError } from "../operational-state-integrity-error.js"
+import { OperationalStateIntegrityError } from "../integrity-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   validateOrderCancellationIntentFact,
   validateOrderCancellationOutcomeFact,
   validateOrderSubmissionIntentFact as validateOrderSubmissionIntentFactWithoutPolicy,
   validateOrderSubmissionOutcomeFact as validateOrderSubmissionOutcomeFactWithoutPolicy,
-} from "./validate-operational-state-order-facts.js"
+} from "./validate-order-facts.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import {
   LegacyPositionReducerTransitionError,

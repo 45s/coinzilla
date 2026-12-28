@@ -2,12 +2,12 @@ import { hasControlCharacters } from "../../../infrastructure/security/local-ope
 import {
   requireNonEmptyString,
   sha256OperationalStateValue,
-} from "../operational-state-canonical.js"
+} from "../canonical.js"
 import {
   DEFAULT_SCHEMA_VERSION,
   MAX_FACT_ID_LENGTH,
   SHA256_PATTERN,
-} from "./operational-state-fact-schema.js"
+} from "./fact-schema.js"
 
 export function validateOperatorMarketControlFact({ factType, canonicalData, factId }) {
   if (factType === "OPERATOR_MARKET_PAUSED" || factType === "OPERATOR_MARKET_RESUMED") {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { initializeHarvesterOperationalStateStore } from "./initialize-operational-state-store.js"
+import { initializeHarvesterOperationalStateStore } from "./initialize-store.js"
 
 test("requires explicit confirmation before acquiring locks or creating a ledger", async () => {
   let lockCalls = 0

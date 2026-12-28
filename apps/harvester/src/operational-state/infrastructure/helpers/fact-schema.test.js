@@ -9,7 +9,7 @@ import {
   MAX_RECORD_BYTES,
   SHA256_PATTERN,
   SEQUENCE_PATTERN,
-} from "./operational-state-fact-schema.js"
+} from "./fact-schema.js"
 import { FACT_TYPES } from "../fact-validation.js"
 
 test("exports stable schema limits and fact type allowlist", () => {
