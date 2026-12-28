@@ -7,7 +7,7 @@ import { createConservativeShutdownParticipant } from "../../strategies/coin-gra
 import { createLegacyPositionReducerShutdownParticipant } from "../../strategies/legacy-position-reducer/index.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { createHarvesterStop } from "../harvester-runtime-setup.js"
-import { throwIfStartupCleanupFailed } from "../operational-state/harvester-operational-state-startup.js"
+import { throwIfStartupCleanupFailed } from "../operational-state/startup.js"
 import { startHarvesterPreflightServices } from "./service-startup.js"
 
 async function cleanupFailedHarvesterStartup({ error,

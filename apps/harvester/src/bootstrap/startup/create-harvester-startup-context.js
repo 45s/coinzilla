@@ -11,7 +11,7 @@ import {
   createHarvesterOperationalStateCallbacks,
   persistHarvesterProcessStartFromStartup,
   resolveStartupOptionsForProcessRecovery,
-} from "../operational-state/harvester-operational-state-startup.js"
+} from "../operational-state/startup.js"
 
 const LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE = true
 

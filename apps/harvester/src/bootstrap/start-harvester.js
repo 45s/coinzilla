@@ -23,7 +23,7 @@ import { createHarvesterCandleHistoryService, getHarvesterOperatorRuntimeSnapsho
 import { createHarvesterRuntimeResult } from "./runtime/create-harvester-runtime-result.js"
 import {
   startPendingUserDataRecovery,
-} from "./operational-state/harvester-operational-state-startup.js"
+} from "./operational-state/startup.js"
 
 // LPR-4/LPR-5 offline acceptance is complete. LPR is enabled by default; pair-level tradingEnvironment controls eligibility.
 
