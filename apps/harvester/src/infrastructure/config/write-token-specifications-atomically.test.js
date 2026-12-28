@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { writeTokenSpecificationsAtomically } from "./write-token-specifications-atomically.js"
@@ -56,6 +56,31 @@ test("refuses to write while another market specification synchronization holds 
     "A concurrent writer must not replace or race the active registry write.",
   )
   assert.equal(await readFile(specificationPath, "utf8"), "{}", "A lock conflict must leave the registry untouched.")
+})
+
+test("waits for an active writer and then merges the new market", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-wait-"))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const specificationPath = path.join(directory, "token-specification.json")
+  const lockPath = specificationPath + ".market-specifications.lock"
+  await writeFile(specificationPath, "{}", "utf8")
+  await writeFile(lockPath, "active", "utf8")
+  setTimeout(() => unlink(lockPath), 20)
+
+  await writeTokenSpecificationsAtomically({
+    specificationPath,
+    tokenSpecifications: {
+      LINK: {
+        baseAsset: "LINK",
+        markets: { LINKFDUSD: { quoteAsset: "FDUSD", pricePrecision: 2, quantityPrecision: 3 } },
+      },
+    },
+    lockRetryAttempts: 10,
+    lockRetryDelayMs: 10,
+  })
+
+  const registry = JSON.parse(await readFile(specificationPath, "utf8"))
+  assert.equal(registry.LINK.markets.LINKFDUSD.pricePrecision, 2, "A waiting writer must complete after the active lock is released.")
 })
 
 test("rejects malformed registry content before replacing the current file", async (t) => {
