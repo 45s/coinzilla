@@ -5,6 +5,53 @@ import os from "node:os"
 import path from "node:path"
 import { synchronizeConfiguredMarketSpecifications } from "./synchronize-configured-market-specifications.js"
 
+function createDefaultTradingRules() {
+  return {
+    constraints: [
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: { amount: "0.01" },
+      },
+      {
+        type: "MIN_PRICE",
+        status: "SUPPORTED",
+        value: { amount: "0.0001" },
+      },
+      {
+        type: "MAX_PRICE",
+        status: "SUPPORTED",
+        value: { amount: "100000" },
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: { amount: "0.001" },
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: { amount: "0.001" },
+      },
+      {
+        type: "MAX_QUANTITY",
+        status: "SUPPORTED",
+        value: { amount: "100000" },
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: { amount: "5" },
+      },
+      {
+        type: "MAX_NOTIONAL",
+        status: "SUPPORTED",
+        value: { amount: "1000000" },
+      },
+    ],
+  }
+}
+
 function createDefaultMarketMetadata({ symbol }) {
   return {
     market: {
@@ -20,50 +67,7 @@ function createDefaultMarketMetadata({ symbol }) {
         sourceFilterType: "UNKNOWN_FILTER",
       },
     ],
-    tradingRules: {
-      constraints: [
-        {
-          type: "PRICE_INCREMENT",
-          status: "SUPPORTED",
-          value: { amount: "0.01" },
-        },
-        {
-          type: "MIN_PRICE",
-          status: "SUPPORTED",
-          value: { amount: "0.0001" },
-        },
-        {
-          type: "MAX_PRICE",
-          status: "SUPPORTED",
-          value: { amount: "100000" },
-        },
-        {
-          type: "QUANTITY_INCREMENT",
-          status: "SUPPORTED",
-          value: { amount: "0.001" },
-        },
-        {
-          type: "MIN_QUANTITY",
-          status: "SUPPORTED",
-          value: { amount: "0.001" },
-        },
-        {
-          type: "MAX_QUANTITY",
-          status: "SUPPORTED",
-          value: { amount: "100000" },
-        },
-        {
-          type: "MIN_NOTIONAL",
-          status: "SUPPORTED",
-          value: { amount: "5" },
-        },
-        {
-          type: "MAX_NOTIONAL",
-          status: "SUPPORTED",
-          value: { amount: "1000000" },
-        },
-      ],
-    },
+    tradingRules: createDefaultTradingRules(),
   }
 }
 
