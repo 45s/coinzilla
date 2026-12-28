@@ -5,6 +5,7 @@ import { legacyPositionReducerPairs } from "../../legacy-position-reducer.js"
 import { loadAppConfig } from "../../src/infrastructure/config/load-app-config.js"
 import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../src/domain/external-orders-policy.js"
+import { BROKER_IDS } from "../../src/shared/domain/broker-identifiers.js"
 import { validateAppConfig } from "../../src/infrastructure/config/app-config.js"
 import { createHarvesterStrategyConfigValidators } from "../../src/bootstrap/create-harvester-strategy-config-validators.js"
 
@@ -51,6 +52,7 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
     legacyPositionReducerPairs.LINEAUSDT,
     {
       enabled: true,
+      broker: BROKER_IDS.BINANCE,
       tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
       enableVolatilityProtection: false,
       externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
