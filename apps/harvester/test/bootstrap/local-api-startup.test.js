@@ -29,7 +29,10 @@ test("composes the optional YouTube feature and closes API resources before the 
     startServer: async (input) => {
       serverInput = input
       return {
-        address: { address: "127.0.0.1", port: 4201 },
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
         close: async () => calls.push("api"),
       }
     },
@@ -37,7 +40,10 @@ test("composes the optional YouTube feature and closes API resources before the 
 
   assert.equal(serverInput.youtubeManagerRequestHandler, feature.feature.requestHandler)
   assert.equal(serverInput.youtubeManagerAvailability, feature.availability)
-  assert.deepEqual(service.address, { address: "127.0.0.1", port: 4201 })
+  assert.deepEqual(service.address, {
+    address: "127.0.0.1",
+    port: 4201,
+  })
   await service.close()
   assert.deepEqual(calls, ["api", "feature"])
 })
@@ -109,7 +115,10 @@ test("supports optional resources without close methods", async () => {
   const service = await startHarvesterLocalApi({
     initializeYoutubeManager: async () => ({
       feature: null,
-      availability: { state: "unavailable", error: null },
+      availability: {
+        state: "unavailable",
+        error: null,
+      },
     }),
     startApi: async () => ({
       address: { port: 4201 },
@@ -130,7 +139,10 @@ test("rejects an invalid shared relational database handle before opening the AP
         env: { TRADING_MODE: "testnet" },
         startServer: async () => {
           serverStarted = true
-          return { address: { port: 4201 }, close: async () => {} }
+          return {
+            address: { port: 4201 },
+            close: async () => {},
+          }
         },
       }),
       (error) => error.code === "HARVESTER_TRADING_HISTORY_API_DATABASE_UNAVAILABLE",
