@@ -20,7 +20,7 @@ import { createMarketPriceTransitionHandler } from "../../../../../src/use-cases
 import { classifySubmissionFailure } from "../../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../../src/operational-state/infrastructure/project-harvester.js"
-import { createHarvesterOperationalStateProjectors } from "../../../../../src/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterOperationalStateProjectors } from "../../../../../src/bootstrap/operational-state/create-projectors.js"
 import { restoreHarvesterOperationalState } from "../../../../../src/operational-state/application/restore-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { executeAdaFullRecoveryCycleScenario } from "../ada-full-cycle.js"

@@ -37,7 +37,7 @@ import { recordProcessStarted } from "../../../../../src/use-cases/record-proces
 import { recordConfigurationBaseline } from "../../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../../src/operational-state/infrastructure/project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterOperationalStateProjectors } from "../../../../../src/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterOperationalStateProjectors } from "../../../../../src/bootstrap/operational-state/create-projectors.js"
 import { createHarvesterJournalReplayAdapters } from "../../../../../src/bootstrap/create-harvester-journal-replay-adapters.js"
 import {
   canonicalStringifyOperationalStateValue,
