@@ -22,7 +22,9 @@ function createStartedAccount({ providerInstanceId, calls, durableAcknowledged =
         return {
           ok: true,
           status: "STOPPED",
-          data: { durableProcessStopAcknowledged: durableAcknowledged },
+          data: {
+            durableProcessStopAcknowledged: durableAcknowledged,
+          },
         }
       },
       stopMarketData: async () => {
@@ -61,7 +63,9 @@ test("multi-account runtime stops providers in reverse order and aggregates dura
     ok: true,
     status: "STOPPED",
     stopped: true,
-    data: { durableProcessStopAcknowledged: true },
+    data: {
+          durableProcessStopAcknowledged: true,
+        },
   }, "The aggregate runtime must report STOPPED only after every provider runtime and market-data stage succeeds.")
   assert.equal(runtime.userDataReady, true, "Aggregate user-data readiness must reflect all started provider runtimes.")
 })
