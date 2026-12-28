@@ -86,6 +86,7 @@ test("multi-account runtime withholds aggregate STOPPED when one provider stop i
 
   assert.equal(result.ok, false, "An unconfirmed provider STOPPED state must fail aggregate shutdown.")
   assert.deepEqual(calls, [
+    "stop-runtime:first",
     "stop-market-data:first",
   ], "A provider whose runtime stop is unconfirmed must not have its market-data intake stopped.")
   assert.equal(startedAccounts[0].runtimeStopped, true, "Successful provider shutdown progress must be retained for retry.")
