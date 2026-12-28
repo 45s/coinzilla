@@ -896,3 +896,133 @@ test("preserves legacy single-provider routing for markets without an optional b
     "Adding an optional broker selector to one market must not require selectors on other legacy single-provider markets",
   )
 })
+
+
+test("allows an enabled legacy CG strategy with no pair map when LPR owns the single-provider route", () => {
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: {
+      strategies: {
+        CG_coinGrabber: { enabled: true },
+        "legacy-position-reducer": {
+          enabled: true,
+          pairs: {
+            LINEAUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            },
+          },
+        },
+      },
+    },
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      symbol: "LINEAUSDT",
+    }],
+  ]], "A missing legacy CG pair map must not prevent the enabled LPR market from using the single configured provider")
+})
+
+test("skips disabled markets while resolving selected single-provider routes", () => {
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: createAppConfig({
+      strategies: {
+        CG_coinGrabber: {
+          pairs: {
+            BTCUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+              broker: BROKER_IDS.BINANCE,
+            },
+            SOLUSDT: {
+              enabled: false,
+              tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
+            },
+          },
+        },
+      },
+    }),
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "BTCUSDT",
+    }],
+  ]], "Disabled strategy markets must never receive execution routes or require broker selection")
+})
+
+test("keeps unselected markets out of a single provider's incompatible environment", () => {
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: createAppConfig({
+      strategies: {
+        CG_coinGrabber: {
+          pairs: {
+            BTCUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+              broker: BROKER_IDS.BINANCE,
+            },
+            ETHUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
+            },
+          },
+        },
+      },
+    }),
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "BTCUSDT",
+    }],
+  ]], "A market without an explicit selector must retain environment-filtered legacy routing")
+})
+
+test("fails with a typed routing error when no provider matches a selected broker", () => {
+  assert.throws(
+    () => resolveExecutionRoutesByProvider({
+      appConfig: createAppConfig({
+        strategies: {
+          CG_coinGrabber: {
+            pairs: {
+              BTCUSDT: {
+                enabled: true,
+                tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+                broker: "bitunix",
+              },
+            },
+          },
+        },
+      }),
+      providers: [
+        providers[0],
+        {
+          providerInstanceId: "other-testnet-primary",
+          providerType: "other",
+          environment: TRADING_ENVIRONMENTS.TESTNET,
+        },
+      ],
+    }),
+    (error) => {
+      assert.ok(error instanceof ExecutionRoutingError, "A missing provider match must retain the routing error type")
+      assert.equal(error.code, EXECUTION_ROUTING_ERROR_CODES.BROKER_PROVIDER_NOT_FOUND, "A missing broker account must expose its stable routing code")
+      assert.deepEqual(error.context, {
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "BTCUSDT",
+        selectedBroker: "bitunix",
+        marketEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+      }, "The routing error must identify the selected broker and market environment")
+      return true
+    },
+  )
+})
