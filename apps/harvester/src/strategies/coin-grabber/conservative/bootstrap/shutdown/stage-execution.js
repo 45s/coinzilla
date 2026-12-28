@@ -140,15 +140,16 @@ function updateStageState({ previous,
 }
 
 
-function emitConservativeStageDiagnostic({ stageDiagnostics,
+function createConservativeStageDiagnosticRecord({
+  stageDiagnostics,
   symbol,
   stage,
   status,
   timing,
-  error } = {}) {
-  let record
+  error,
+} = {}) {
   try {
-    record = {
+    return {
       message: "Conservative shutdown stage diagnostic",
       diagnosticArea: "CONSERVATIVE_SHUTDOWN",
       diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
@@ -169,8 +170,17 @@ function emitConservativeStageDiagnostic({ stageDiagnostics,
     }
   } catch {
     // A diagnostic projection failure must not affect shutdown safety.
+    return null
+  }
+}
+
+
+function emitConservativeStageDiagnostic(options = {}) {
+  const record = createConservativeStageDiagnosticRecord(options)
+  if (!record) {
     return
   }
+  const { stageDiagnostics, status } = options
   try {
     stageDiagnostics.logger?.debug?.(record)
   } catch {
