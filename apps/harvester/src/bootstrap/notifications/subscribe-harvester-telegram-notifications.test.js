@@ -241,11 +241,19 @@ test("delivers BOT STARTED before order-submitted notifications emitted during p
   const startedHandler = eventBus.handlers.get("bot.started").at(-1)
   await orderHandler({
     name: "order.submitted",
-    data: { symbol: "DOGEUSDT", side: "BUY", price: "0.04799", quantity: "400" },
+    data: {
+      symbol: "DOGEUSDT",
+      side: "BUY",
+      price: "0.04799",
+      quantity: "400",
+    },
   })
 
   assert.deepEqual(delivered, [], "Order notifications must wait until startup has been announced")
-  await startedHandler({ name: "bot.started", data: {} })
+  await startedHandler({
+    name: "bot.started",
+    data: {},
+  })
 
   assert.equal(delivered[0], "🚀 BOT STARTED", "BOT STARTED must be delivered before startup-time order submissions")
   assert.equal(delivered.length, 2, "The deferred order notification must be delivered exactly once")
