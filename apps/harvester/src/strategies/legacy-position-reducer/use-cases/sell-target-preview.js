@@ -1,6 +1,5 @@
 import { compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import {
-  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
   LegacyPositionReducerStopAcknowledgementError,
   LegacyPositionReducerTransitionError,
 } from "../domain/transition-error.js"

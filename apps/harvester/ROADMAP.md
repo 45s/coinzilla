@@ -863,3 +863,8 @@ Direct tests cover route ownership/capability projection and aggregate shutdown 
 ## Issue #1957 — LPR SELL repricing responsibility decomposition
 
 The first focused Legacy Position Reducer workflow extraction is implemented under [issue #1957](https://github.com/45s/coinzilla/issues/1957), based on `develop` at `be818586ad66b2edb5227b6ce4a505cc6cef6b74`. The 1,028-line SELL-repricing coordinator is reduced to a 482-line composition boundary. Position/cycle-scoped SELL cancellation and post-cancellation custody refresh live in `cancel-active-sell.js`; refreshed target planning, exact target comparison and the durable ineligible-target STOP barrier live in `sell-target-preview.js`; terminal partial-BUY STOP admission lives in `handle-terminal-partial-buy.js`. Each responsibility has directly colocated tests and critical-behavior coverage enrollment. The existing public workflow exports and transition ordering remain unchanged: account refresh precedes planning, cancellation remains scoped to the owned Position/cycle, replacement intent remains held until custody refresh succeeds, and terminal partial-BUY inventory is not repriced until STOP is durably acknowledged. No strategy, accounting, broker or exchange behavior changes; no exchange/account operations were performed. This is the first slice of #1957, not a claim that all trading and Recovery Seller orchestration modules in that issue are complete.
+
+
+### PR #2293 CI formatting correction
+
+The first exact-head strict ESLint run identified object-property layout violations in the three new LPR responsibility tests and one unused transition-code import in the SELL target preview module. These are corrected in the follow-up commit; no runtime or trading behavior changes.
