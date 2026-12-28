@@ -2283,7 +2283,10 @@
         "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.js",
         "src/bootstrap/harvester-operational-state-callbacks.js",
         "src/bootstrap/operational-state/harvester-operational-state-startup.js",
-        "src/bootstrap/operational-state/prepare-process-operational-state-store.js"
+        "src/bootstrap/operational-state/prepare-process-operational-state-store.js",
+        "src/shared/application/restore-harvester-journal-state.js",
+        "src/shared/bootstrap/create-harvester-journal-replay-adapters.js",
+        "src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -7465,7 +7468,8 @@
         "src/bootstrap/create-harvester-strategy-config-validators.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
         "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
-        "src/strategies/legacy-position-reducer/infrastructure/validate-config.js"
+        "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
+        "src/shared/bootstrap/create-harvester-strategy-config-validators.js"
       ],
       "integrationRequired": false,
       "tests": [
