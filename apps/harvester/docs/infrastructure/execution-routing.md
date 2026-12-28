@@ -53,7 +53,7 @@ ETHUSDT: {
 },
 ```
 
-For multi-provider configurations without an explicit execution route table, every enabled strategy-market must declare `broker`. Explicit route tables remain supported, but each route must agree with the market's `broker` selector. Existing single-provider configurations without `broker` retain their legacy Binance inference. Market-data sources are still selected only by `marketDataRouting.routes`; `broker` does not alter data-source routing.
+For multi-provider configurations without an explicit execution route table, every enabled strategy-market must declare `broker`. Explicit route tables remain supported, but each route must agree with the market's `broker` selector. In legacy single-provider mode, `broker` remains optional per market: selected markets must match the configured provider and environment, while markets without a selector retain the existing environment-filtered single-provider inference. A selector never causes other markets to require one, and a mismatch fails closed. Market-data sources are still selected only by `marketDataRouting.routes`; `broker` does not alter data-source routing.
 
 The selector is routing metadata, not provider readiness evidence. A provider must still be registered by the production adapter factory and pass its declared required capabilities before account startup. In particular, this change does not bypass Bitunix Spot/Futures production exclusions or authorize LIVE mutations.
 
