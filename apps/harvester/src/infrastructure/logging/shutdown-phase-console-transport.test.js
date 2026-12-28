@@ -294,7 +294,7 @@ test("renders distinct Conservative shutdown market stages without collapsing th
 
   const expectedTime = getExpectedShutdownTime()
   assert.deepEqual(
-    written.trimEnd().split("\\n"),
+    written.trimEnd().split("\n"),
     [
       `${expectedTime} shutdown stage SHUTDOWN_SAFETY_AUDIT STARTED ADAUSDT`,
       `${expectedTime} shutdown stage SHUTDOWN_SAFETY_AUDIT STARTED LINKUSDT`,
