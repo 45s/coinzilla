@@ -54,9 +54,7 @@ export function logYoutubeManagerRouteFailure({
 }
 
 export function resolveYoutubeManagerSafeFailureReason(error) {
-  if (typeof error?.code === "string" &&
-      error.code.startsWith("YOUTUBE_MANAGER_") &&
-      typeof error.reason === "string") {
+  if (typeof error?.code === "string" && /^[A-Z0-9_]{1,80}$/.test(error.code)) {
     return toYoutubeManagerSafeDiagnostic({
       error,
       fallbackCode: "YOUTUBE_MANAGER_REQUEST_FAILED",
