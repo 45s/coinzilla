@@ -383,6 +383,16 @@ function applyCancellationRegistryUpdate({
                                                        order,
                                                      })
     if (currentOrder?.status === "FILLED" && cancellation.status === "CANCELED") {
+      if (!isExactTerminalRegistryOrder({ order, reconciledOrder: currentOrder })) {
+        return createCancellationRegistryFailure({
+          context,
+          order,
+          reasonPrefix,
+          operation: "verify-filled-order-ownership",
+          reasonSuffix: "BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED",
+          explanation: "REASON: The existing FILLED OrderRegistry record does not match the exact owned BUY identity; cancellation reconciliation remains unresolved.",
+        })
+      }
       return {
         ok: true,
         data: { reconciledOrder: currentOrder },
