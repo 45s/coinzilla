@@ -42,8 +42,14 @@ function createStartedAccount({ providerInstanceId, calls, durableAcknowledged =
 test("multi-account runtime stops providers in reverse order and aggregates durable acknowledgement", async () => {
   const calls = []
   const startedAccounts = [
-    createStartedAccount({ providerInstanceId: "first", calls }),
-    createStartedAccount({ providerInstanceId: "second", calls }),
+    createStartedAccount({
+      providerInstanceId: "first",
+      calls,
+    }),
+    createStartedAccount({
+      providerInstanceId: "second",
+      calls,
+    }),
   ]
   const runtime = createMultiAccountRuntime({
     appConfig: {},
@@ -73,8 +79,14 @@ test("multi-account runtime stops providers in reverse order and aggregates dura
 test("multi-account runtime withholds aggregate STOPPED when one provider stop is unconfirmed", async () => {
   const calls = []
   const startedAccounts = [
-    createStartedAccount({ providerInstanceId: "first", calls }),
-    createStartedAccount({ providerInstanceId: "second", calls }),
+    createStartedAccount({
+      providerInstanceId: "first",
+      calls,
+    }),
+    createStartedAccount({
+      providerInstanceId: "second",
+      calls,
+    }),
   ]
   startedAccounts[1].runtime.stop = async () => ({
     ok: true,
