@@ -286,6 +286,11 @@ test("logs the final account-safety deferral instead of the stale BUY eligibilit
   assert.equal(result.reason,
     "REASON: BUY submission blocked by account safety rule USER_DATA_RECONCILIATION_REQUIRED (blockerId=account-blocker-1); account-level safety admission is closed.",
     "The runtime result must preserve the exact account blocker predicate and identity.")
+  assert.equal(result.policyReasonCode, "BUY_TRANCHE_ELIGIBLE",
+    "The original policy reason remains available separately from the final execution gate.")
+  assert.equal(result.policyReason,
+    "REASON: The original BUY policy decision was eligible.",
+    "The original policy explanation must not be lost when the final gate overrides the primary reason.")
 })
 
 test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
