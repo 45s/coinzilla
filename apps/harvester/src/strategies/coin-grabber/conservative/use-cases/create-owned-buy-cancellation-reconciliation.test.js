@@ -463,7 +463,8 @@ executed: "0.1" })
     pauseOnFailure: true,
   })
   assert.equal(failedRead.ok, false)
-  assert.equal(failedRead.errors[0], retrievalError)
+  assert.equal(failedRead.errors[0].cause, retrievalError)
+  assert.equal(failedRead.errors[0].code, "HARVESTER_CONSERVATIVE_BUY_FILL_HISTORY_RECONCILIATION_FAILED")
   assert.equal(pauseCalls, 1)
 
   const identityMismatch = await reconcileOwnedBuyCancellationFills({
@@ -521,7 +522,8 @@ errors: [processingFailure] }),
     pauseOnFailure: false,
   })
   assert.equal(result.ok, false)
-  assert.equal(result.errors[0], processingFailure)
+  assert.equal(result.errors[0].cause, processingFailure)
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_BUY_FILL_ACCOUNTING_FAILED")
 })
 
 test("rejects malformed and conflicting duplicate BUY execution history facts", async () => {
