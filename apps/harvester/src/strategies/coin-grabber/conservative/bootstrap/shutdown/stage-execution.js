@@ -140,14 +140,16 @@ function updateStageState({ previous,
 }
 
 
-function emitConservativeStageDiagnostic({ stageDiagnostics,
+function createConservativeStageDiagnosticRecord({
+  stageDiagnostics,
   symbol,
   stage,
   status,
   timing,
-  error } = {}) {
+  error,
+} = {}) {
   try {
-    stageDiagnostics.logger?.debug?.({
+    return {
       message: "Conservative shutdown stage diagnostic",
       diagnosticArea: "CONSERVATIVE_SHUTDOWN",
       diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
@@ -165,9 +167,77 @@ function emitConservativeStageDiagnostic({ stageDiagnostics,
         ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
         ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
       } : {}),
-    })
+    }
   } catch {
-    // A diagnostic failure must not affect Conservative shutdown safety.
+    // A diagnostic projection failure must not affect shutdown safety.
+    return null
+  }
+}
+
+
+function isStageProgressStatus(status) {
+  return status === "STARTED" || status === "COMPLETED"
+}
+
+
+function isStageFailureStatus(status) {
+  return ["FAILED", "BLOCKED", "ABORTED", "TIMED_OUT"].includes(status)
+}
+
+
+function emitStageDebugRecord({ logger, record } = {}) {
+  try {
+    logger?.debug?.(record)
+  } catch {
+    // DEBUG diagnostics are best-effort.
+  }
+}
+
+
+function emitStageProgressRecord({ logger, record } = {}) {
+  try {
+    logger?.info?.(record)
+  } catch {
+    // Operator-visible progress logging is best-effort.
+  }
+}
+
+
+function emitStageFailureRecord({ logger, record } = {}) {
+  try {
+    const failureLogger = typeof logger?.warn === "function"
+      ? logger.warn
+      : logger?.error
+    failureLogger?.call(logger, record)
+  } catch {
+    // Operator-visible failure logging is best-effort.
+  }
+}
+
+
+function emitConservativeStageDiagnostic(options = {}) {
+  const record = createConservativeStageDiagnosticRecord(options)
+  if (!record) {
+    return
+  }
+  const { stageDiagnostics, status } = options
+  const { logger } = stageDiagnostics
+  emitStageDebugRecord({
+    logger,
+    record,
+  })
+  if (isStageProgressStatus(status)) {
+    emitStageProgressRecord({
+      logger,
+      record,
+    })
+    return
+  }
+  if (isStageFailureStatus(status)) {
+    emitStageFailureRecord({
+      logger,
+      record,
+    })
   }
 }
 

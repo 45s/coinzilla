@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { sha256OperationalStateValue } from "../../../operational-state/infrastructure/canonical.js"
+import { sha256Utf8 } from "../../../shared/infrastructure/sha256.js"
 import { validateLegacyPositionReducerMixedSellReconciledFact } from "./validate-mixed-sell-reconciled-fact.js"
 import {
   LegacyPositionReducerAccountingError,
@@ -35,7 +35,7 @@ function makeFact({ factType = "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED", 
     : "legacy-position-reducer-mixed-sell-reconciled"
   return {
     factType,
-    factId: `${prefix}:${sha256OperationalStateValue(identity)}`,
+    factId: `${prefix}:${sha256Utf8(identity)}`,
     canonicalData: data,
   }
 }

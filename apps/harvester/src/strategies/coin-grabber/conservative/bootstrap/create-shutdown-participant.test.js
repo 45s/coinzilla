@@ -1555,8 +1555,12 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
 })
 
 
-test("records correlated DEBUG outcomes for every Conservative shutdown stage", async () => {
-  const records = []
+test("reports correlated shutdown stage progress at INFO and retains DEBUG details", async () => {
+  const records = {
+    debug: [],
+    info: [],
+    warn: [],
+  }
   const engine = createFakeEngine({ symbols: ["DOGEUSDT"] })
   const participant = createConservativeShutdownParticipant({
     engine,
@@ -1564,7 +1568,11 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
       durable: true }) },
     drainUserDataEvents: async () => {},
     getShutdownBlockers: () => [],
-    logger: { debug: (record) => records.push(record) },
+    logger: {
+      debug: (record) => records.debug.push(record),
+      info: (record) => records.info.push(record),
+      warn: (record) => records.warn.push(record),
+    },
     shutdownCorrelationId: "conservative-shutdown-debug-session",
   })
 
@@ -1572,16 +1580,16 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
   const result = await participant.waitUntilSafe()
 
   assert.equal(result.ok, true)
-  assert.ok(records.length > 0, "Every executed Conservative shutdown stage must emit a DEBUG diagnostic.")
-  assert.ok(records.some(({ shutdownStage,
-    stageStatus }) =>
+  assert.ok(records.debug.length > 0, "Every executed Conservative shutdown stage must retain DEBUG diagnostics.")
+  assert.ok(records.info.some(({ shutdownStage, stageStatus }) =>
     shutdownStage === "OWNED_ORDER_RECONCILIATION" && stageStatus === "STARTED"))
-  assert.ok(records.some(({ shutdownStage,
-    stageStatus }) =>
-    shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED"))
-  assert.ok(records.every(({ diagnosticArea,
-    shutdownCorrelationId,
-    symbol }) =>
+  assert.ok(records.info.some(({ shutdownStage, stageStatus, durationMs }) =>
+    shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED" && durationMs >= 0))
+  assert.equal(records.warn.length, 0)
+  const stageInfoRecords = records.info.filter(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION")
+  assert.ok(stageInfoRecords.length > 0)
+  assert.ok(stageInfoRecords.every(({ diagnosticArea, shutdownCorrelationId, symbol }) =>
     diagnosticArea === "CONSERVATIVE_SHUTDOWN" &&
     shutdownCorrelationId === "conservative-shutdown-debug-session" &&
     typeof symbol === "string"))
@@ -1621,8 +1629,12 @@ function createUnsafeMarketDebugEngine() {
   })
 }
 
-test("emits actionable DEBUG evidence when a market remains unsafe", async () => {
-  const records = []
+test("emits operator-visible market blocker evidence when a market remains unsafe", async () => {
+  const records = {
+    debug: [],
+    info: [],
+    error: [],
+  }
   const participant = createConservativeShutdownParticipant({
     engine: createUnsafeMarketDebugEngine(),
     eventPublisher: {
@@ -1634,8 +1646,9 @@ test("emits actionable DEBUG evidence when a market remains unsafe", async () =>
     drainUserDataEvents: async () => {},
     getShutdownBlockers: () => [],
     logger: {
-      debug: (record) => records.push(record),
-      error() {},
+      debug: (record) => records.debug.push(record),
+      info: (record) => records.info.push(record),
+      error: (record) => records.error.push(record),
     },
     shutdownCorrelationId: "ada-shutdown-debug-session",
   })
@@ -1648,7 +1661,7 @@ test("emits actionable DEBUG evidence when a market remains unsafe", async () =>
     "ORDER_SUBMISSION_UNKNOWN",
   )
 
-  const diagnostic = records.find(({ diagnosticEvent }) =>
+  const diagnostic = records.debug.find(({ diagnosticEvent }) =>
     diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
   assert.ok(diagnostic, "An unsafe market must emit a structured DEBUG evidence record.")
   assert.equal(diagnostic.symbol, "ADAUSDT")
@@ -1663,10 +1676,21 @@ test("emits actionable DEBUG evidence when a market remains unsafe", async () =>
     diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].reason,
     "STALE_MARKET_PRICE",
   )
+  const operatorError = records.error.find(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
+  assert.ok(operatorError, "The exact market blocker evidence must be visible at ERROR.")
+  assert.equal(operatorError.marketSafetyDiagnostics.pause.reason, "ORDER_SUBMISSION_UNKNOWN")
+  assert.ok(records.info.some(({ shutdownStage, stageStatus }) =>
+    shutdownStage === "SHUTDOWN_SAFETY_AUDIT" && stageStatus === "COMPLETED"),
+  "A completed audit that proves the market unsafe must still show its stage completion.")
 })
 
-test("emits correlated DEBUG failure identity when the safety audit itself fails", async () => {
-  const records = []
+test("emits operator-visible failure identity when the safety audit itself fails", async () => {
+  const records = {
+    debug: [],
+    error: [],
+    warn: [],
+  }
   const engine = createFakeEngine({ symbols: ["ADAUSDT"] })
   engine.auditShutdownSafety = async () => ({
     ok: false,
@@ -1687,8 +1711,9 @@ test("emits correlated DEBUG failure identity when the safety audit itself fails
     drainUserDataEvents: async () => {},
     getShutdownBlockers: () => [],
     logger: {
-      debug: (record) => records.push(record),
-      error() {},
+      debug: (record) => records.debug.push(record),
+      error: (record) => records.error.push(record),
+      warn: (record) => records.warn.push(record),
     },
     shutdownCorrelationId: "ada-audit-failure-session",
   })
@@ -1696,7 +1721,7 @@ test("emits correlated DEBUG failure identity when the safety audit itself fails
   participant.beginShutdown()
   await assert.rejects(participant.waitUntilSafe())
 
-  const diagnostic = records.find(({ diagnosticEvent }) =>
+  const diagnostic = records.debug.find(({ diagnosticEvent }) =>
     diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED")
   assert.ok(diagnostic)
   assert.equal(diagnostic.symbol, "ADAUSDT")
@@ -1704,6 +1729,12 @@ test("emits correlated DEBUG failure identity when the safety audit itself fails
   assert.equal(diagnostic.failureCode, "SAFETY_SNAPSHOT_UNAVAILABLE")
   assert.equal(diagnostic.failureReason, "ORDER_STATE_UNAVAILABLE")
   assert.equal(diagnostic.retryable, false)
+  const operatorError = records.error.find(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED")
+  assert.ok(operatorError, "The failed audit identity must be visible at ERROR.")
+  assert.equal(operatorError.failureReason, "ORDER_STATE_UNAVAILABLE")
+  assert.ok(records.warn.some(({ shutdownStage, stageStatus }) =>
+    shutdownStage === "SHUTDOWN_SAFETY_AUDIT" && stageStatus === "FAILED"))
 })
 
 test("retries a timed-out fresh-price wait on the next bounded safety pass", async () => {

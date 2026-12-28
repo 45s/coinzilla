@@ -306,33 +306,38 @@ The composed-bootstrap acceptance regression in `src/bootstrap/start-harvester.t
 The Conservative shutdown auditor stores this evidence, including the current
 market price, source timestamp and accepted event ID, in each market safety
 marker. The participant exposes the same per-market evidence in its final
-safety snapshot and emits it through best-effort `logger.debug` diagnostics. Recovery coverage findings preserve active/kept/sellable inventory,
-committed and required quantities, outstanding recovery amount, active SELL
-count, inventory disposition and the required/committed prices. The participant emits a correlated DEBUG record whenever a market
-remains unsafe:
+safety snapshot. Every unsafe market emits the correlated DEBUG event
+`CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN` with its exact blocker codes and
+bounded evidence snapshot. The owning market boundary also emits this event
+identity at ERROR with the exact blockers, safety revision and bounded
+`marketSafetyDiagnostics`; operators do not need DEBUG enabled to see why a
+market remains unsafe. Safety-auditor failures likewise include stable failure
+code, reason, retryability, timeout and cause identity in the ERROR record.
+Conservative shutdown stage transitions emit correlated INFO records
+when a stage starts and completes (including elapsed duration on completion),
+while retaining the full DEBUG trace. Failed, blocked, aborted and timed-out
+stages emit WARN (falling back to ERROR when WARN is unavailable). The
+participant-level `PARTICIPANT_WAIT_FAILED`, `PARTICIPANT_WAIT_TIMED_OUT` and
+equivalent terminal failure diagnostics also emit at WARN. Those
+operator-visible records preserve `marketSafetyDiagnostics` through the
+aggregate strategy/process failure projection; successful/start participant
+wait diagnostics remain DEBUG-only.
 
-Every Conservative market that remains unsafe emits a correlated DEBUG record
-(`CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN`) containing the exact blocker
-codes and a bounded evidence snapshot. A safety-auditor operation failure emits
-`CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED` with safe failure identity,
-reason, retryability, timeout and cause-code fields. The `marketSafetyDiagnostics` snapshot records the BUY-gate, reconciliation
-and Journal durability inputs; strategy pause reason/status and unresolved
-pause orders; current Conservative-owned active BUY/SELL and unresolved order
-details; known active orders belonging to other strategies (with their
-ownership identities, but which must not block Conservative shutdown); pause
-reason/status, pause fact and event durability, cancellation/reconciliation
-counts, unresolved order references, and durable blocker identity; pending
-replacement/reprice/recovery transitions;
-Recovery SELL coverage findings with active/kept/sellable inventory,
-committed and required SELL quantities, outstanding recovery amount, active
-SELL count and exact prices; and the market-price event identity used by the
-coverage proof versus the currently accepted event.
-External blocker reasons are included separately. The log also carries the
-shutdown correlation ID, safety revision, per-market revision and exact
-blocker array. The separate audit-failure event distinguishes an unavailable
-safety snapshot from a completed audit that proves a market unsafe. Order and
-finding lists are bounded to ten entries with truncation counts, and no raw
-exchange payloads, credentials or error stacks are included.
+The bounded `marketSafetyDiagnostics` snapshot records the BUY-gate,
+reconciliation and Journal durability inputs; strategy pause reason/status and
+unresolved pause orders; current Conservative-owned active BUY/SELL and
+unresolved order details; known active orders belonging to other strategies
+(with their ownership identities, but which must not block Conservative
+shutdown); pause fact/event durability and durable blocker identity; pending
+replacement/reprice/recovery transitions; Recovery SELL coverage outcome,
+findings, active/kept/sellable inventory, committed and required SELL quantities,
+outstanding recovery amount, active SELL count and exact prices; and the market
+price event identity used by the coverage proof versus the currently accepted
+event. External blocker reasons are included separately. Failure records retain
+stable blocker codes, retryability, timeout, safe context and nested cause
+identity where present. Diagnostic arrays, object properties, nesting and text
+are bounded; credential-like keys are excluded. Diagnostics remain
+best-effort and never change the safety decision or shutdown ordering.
 
 The account order registry is shared across strategies. Conservative shutdown
 must classify each registered order by its canonical ownership before applying

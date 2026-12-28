@@ -2,12 +2,21 @@ const MAX_SHUTDOWN_DIAGNOSTIC_MARKETS = 50
 const MAX_SHUTDOWN_DIAGNOSTIC_BLOCKERS = 10
 const MAX_SHUTDOWN_DIAGNOSTIC_ORDERS = 10
 const MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH = 240
+const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_DEPTH = 5
+const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_ITEMS = 10
+const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_PROPERTIES = 40
+const SENSITIVE_DIAGNOSTIC_KEY_PATTERN = /(api.?key|secret|token|password|authorization|cookie|credential|private.?key|signing.?key)/i
 
 function summarizeDiagnosticText(value) {
   if (value === undefined || value === null) {
     return undefined
   }
-  return String(value).slice(0, MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH)
+  return String(value)
+    .replace(
+      /(api.?key|secret|token|password|authorization|cookie|credential|private.?key|signing.?key)\s*[:=]\s*([^\s,;]+)/gi,
+      "$1=[REDACTED]",
+    )
+    .slice(0, MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH)
 }
 
 function summarizeDiagnosticTextWithLimit({ value, maxLength } = {}) {
@@ -15,6 +24,42 @@ function summarizeDiagnosticTextWithLimit({ value, maxLength } = {}) {
     return undefined
   }
   return String(value).slice(0, maxLength)
+}
+
+function summarizeDiagnosticValue({ value, depth = 0 } = {}) {
+  if (value === undefined) {
+    return undefined
+  }
+  if (depth >= MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_DEPTH) {
+    return "[DIAGNOSTIC_DEPTH_LIMIT]"
+  }
+  if (value === null || typeof value === "boolean" || typeof value === "number") {
+    return value
+  }
+  if (typeof value === "string") {
+    return summarizeDiagnosticText(value)
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_ITEMS)
+      .map((entry) => summarizeDiagnosticValue({
+        value: entry,
+        depth: depth + 1,
+      }))
+  }
+  if (typeof value !== "object") {
+    return summarizeDiagnosticText(value)
+  }
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !SENSITIVE_DIAGNOSTIC_KEY_PATTERN.test(key))
+    .slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_PROPERTIES)
+    .map(([key, entry]) => [
+      key,
+      summarizeDiagnosticValue({
+        value: entry,
+        depth: depth + 1,
+      }),
+    ])
+    .filter(([, entry]) => entry !== undefined))
 }
 
 function summarizeDiagnosticBlocker(blocker) {
@@ -119,7 +164,10 @@ function summarizeDiagnosticMarket(market) {
       .map(summarizeDiagnosticOrder),
     pendingOrdersTruncated: pendingOrders.length > MAX_SHUTDOWN_DIAGNOSTIC_ORDERS,
     ...(nestedError === undefined ? {} : {
-      nestedError: summarizeDiagnosticNestedError(nestedError),
+      nestedError: summarizeDiagnosticNestedError({ error: nestedError }),
+    }),
+    ...(market.marketSafetyDiagnostics === undefined ? {} : {
+      marketSafetyDiagnostics: summarizeDiagnosticValue({ value: market.marketSafetyDiagnostics }),
     }),
   }
 }
@@ -150,7 +198,7 @@ function summarizeStrategySafetySnapshot(snapshot) {
       ? { revision: snapshot.revision }
       : {}),
     ...(snapshot.error === undefined ? {} : {
-      error: summarizeDiagnosticNestedError(snapshot.error),
+      error: summarizeDiagnosticNestedError({ error: snapshot.error }),
     }),
     ...(markets === undefined ? {} : {
       marketCount: markets.length,
@@ -161,9 +209,12 @@ function summarizeStrategySafetySnapshot(snapshot) {
   }
 }
 
-function summarizeDiagnosticNestedError(error) {
+function summarizeDiagnosticNestedError({ error, depth = 0 } = {}) {
   if (!error || typeof error !== "object") {
     return summarizeDiagnosticText(error)
+  }
+  if (depth >= 3) {
+    return { truncated: true }
   }
   return {
     ...(error.name === undefined ? {} : {
@@ -181,8 +232,72 @@ function summarizeDiagnosticNestedError(error) {
     ...(error.message === undefined ? {} : {
       message: summarizeDiagnosticText(error.message),
     }),
+    ...(error.reason === undefined ? {} : {
+      reason: summarizeDiagnosticText(error.reason),
+    }),
+    ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
+    ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
+    ...(error.context === undefined ? {} : {
+      context: summarizeDiagnosticValue({ value: error.context }),
+    }),
+    ...(error.cause === undefined ? {} : {
+      cause: summarizeDiagnosticNestedError({
+        error: error.cause,
+        depth: depth + 1,
+      }),
+    }),
   }
 }
+
+function summarizeStrategyShutdownFailure(error) {
+  return {
+    failureCode: summarizeDiagnosticTextWithLimit({
+      value: error.code,
+      maxLength: 100,
+    }) ?? null,
+    failureName: summarizeDiagnosticTextWithLimit({
+      value: error.name ?? "Error",
+      maxLength: 80,
+    }),
+    failureStatus: summarizeDiagnosticTextWithLimit({
+      value: error.status,
+      maxLength: 40,
+    }) ?? null,
+    ...(error.message === undefined ? {} : {
+      failureMessage: summarizeDiagnosticText(error.message),
+    }),
+    pendingOperation: error.pendingOperation === true,
+    ...(Number.isFinite(error.elapsedMs)
+      ? { operationElapsedMs: error.elapsedMs }
+      : {}),
+    ...(error.reason === undefined ? {} : {
+      failureReason: summarizeDiagnosticText(error.reason),
+    }),
+    ...(typeof error.retryable === "boolean"
+      ? { retryable: error.retryable }
+      : {}),
+    ...(Number.isFinite(error.timeoutMs)
+      ? { failureTimeoutMs: error.timeoutMs }
+      : {}),
+    ...(error.operation === undefined ? {} : {
+      operation: summarizeDiagnosticTextWithLimit({
+        value: error.operation,
+        maxLength: 100,
+      }),
+    }),
+    ...(error.context === undefined ? {} : {
+      failureContext: summarizeDiagnosticValue({
+        value: error.context,
+      }),
+    }),
+    ...(error.cause === undefined ? {} : {
+      cause: summarizeDiagnosticNestedError({
+        error: error.cause,
+      }),
+    }),
+  }
+}
+
 
 export function createStrategyShutdownDiagnosticRecord({
   shutdownCorrelationId,
@@ -196,46 +311,47 @@ export function createStrategyShutdownDiagnosticRecord({
   now = Date.now,
 } = {}) {
   return {
-      message: "Harvester strategy shutdown participant diagnostic",
-      diagnosticArea: "HARVESTER_STRATEGY_SHUTDOWN",
-      diagnosticEvent,
-      shutdownCorrelationId,
-      strategyId: participant?.strategyId ?? error?.strategyId ?? "UNKNOWN_STRATEGY",
-      status,
-      ...(startedAt === undefined ? {} : {
-        startedAt,
-        elapsedMs: Math.max(0, now() - startedAt),
-      }),
-      ...(timeoutMs === undefined ? {} : { timeoutMs }),
-      ...(error ? {
-        failureCode: summarizeDiagnosticTextWithLimit({
-          value: error.code,
-          maxLength: 100,
-        }) ?? null,
-        failureName: summarizeDiagnosticTextWithLimit({
-          value: error.name ?? "Error",
-          maxLength: 80,
-        }),
-        failureStatus: summarizeDiagnosticTextWithLimit({
-          value: error.status,
-          maxLength: 40,
-        }) ?? null,
-        pendingOperation: error.pendingOperation === true,
-        ...(Number.isFinite(error.elapsedMs)
-          ? { operationElapsedMs: error.elapsedMs }
-          : {}),
-      } : {}),
-      ...(safetySnapshot === undefined ? {} : {
-        safetySnapshot: summarizeStrategySafetySnapshot(safetySnapshot),
-      }),
+    message: "Harvester strategy shutdown participant diagnostic",
+    diagnosticArea: "HARVESTER_STRATEGY_SHUTDOWN",
+    diagnosticEvent,
+    shutdownCorrelationId,
+    strategyId: participant?.strategyId ?? error?.strategyId ?? "UNKNOWN_STRATEGY",
+    status,
+    ...(startedAt === undefined ? {} : {
+      startedAt,
+      elapsedMs: Math.max(0, now() - startedAt),
+    }),
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    ...(error ? summarizeStrategyShutdownFailure(error) : {}),
+    ...(safetySnapshot === undefined ? {} : {
+      safetySnapshot: summarizeStrategySafetySnapshot(safetySnapshot),
+    }),
   }
 }
 
 export function logStrategyShutdownDiagnostic(options = {}) {
+  let record
   try {
-    options.logger?.debug?.(createStrategyShutdownDiagnosticRecord(options))
+    record = createStrategyShutdownDiagnosticRecord(options)
   } catch {
-    // Participant diagnostics must never affect safety proof or shutdown.
+    // Diagnostic projection is best-effort and cannot affect safety proof.
+    return
+  }
+  try {
+    options.logger?.debug?.(record)
+  } catch {
+    // Debug diagnostics are best-effort and cannot affect safety proof.
+  }
+  if (!["FAILED", "TIMED_OUT", "BLOCKED", "REJECTED", "ABORTED"].includes(options.status)) {
+    return
+  }
+  try {
+    const failureLogger = typeof options.logger?.warn === "function"
+      ? options.logger.warn
+      : options.logger?.error
+    failureLogger?.call(options.logger, record)
+  } catch {
+    // Operator-visible diagnostics are best-effort and cannot affect shutdown.
   }
 }
 
