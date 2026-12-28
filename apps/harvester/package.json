@@ -99,6 +99,7 @@
       "src/infrastructure/config/token-specifications.test.js",
       "src/infrastructure/config/write-token-specifications-atomically.test.js",
       "src/bootstrap/synchronize-configured-market-specifications.test.js",
+      "src/bootstrap/synchronize-configured-market-specifications.legacy-provider.test.js",
       "test/critical-module-coverage.test.js",
       "test/scenarios/scenario-ownership-boundary.test.js",
       "test/critical-behavior-contract.test.js",
