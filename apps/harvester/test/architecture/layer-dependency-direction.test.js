@@ -596,7 +596,7 @@ test("Operational State canonical serialization is implemented inside its owning
 })
 
 
-test("Operational State record schema bounds remain owned by its infrastructure context", async () => {
+test("Operational State fact identity belongs to its bounded context and exposes a public application contract", async () => {
   const sharedDomainFiles = await listDirectoryNames(
     path.join(sourceRoot, "shared/domain"),
   )
@@ -614,16 +614,7 @@ test("Operational State record schema bounds remain owned by its infrastructure 
     path.join(sourceRoot, "operational-state/application/durable-fact-identity.js"),
     "utf8",
   )
-  const operationalStateSchemaSource = await readFile(
-    path.join(sourceRoot, "operational-state/infrastructure/helpers/fact-schema.js"),
-    "utf8",
-  )
 
-  assert.equal(
-    sharedDomainFiles.includes("durable-fact-schema.js"),
-    false,
-    "Shared domain must not own the Operational State record-envelope schema module.",
-  )
   assert.equal(
     sharedDomainFiles.includes("durable-fact-identity.js"),
     false,
@@ -640,7 +631,7 @@ test("Operational State record schema bounds remain owned by its infrastructure 
   )
   assert.match(
     operationalStateIdentityContractSource,
-    /from ["']\.\.\/domain\/durable-fact-identity\.js["']/,
+    /from ["']\\.\\.\\/domain\\/durable-fact-identity\\.js["']/,
     "Cross-context consumers must use the public Operational State application identity contract.",
   )
   assert.equal(
@@ -651,6 +642,23 @@ test("Operational State record schema bounds remain owned by its infrastructure 
   assert.ok(
     sharedInfrastructureFiles.includes("sha256.js"),
     "Shared infrastructure may expose the generic SHA-256 primitive without owning durable-fact semantics.",
+  )
+})
+
+
+test("Operational State record schema bounds remain owned by its infrastructure context", async () => {
+  const sharedDomainFiles = await listDirectoryNames(
+    path.join(sourceRoot, "shared/domain"),
+  )
+  const operationalStateSchemaSource = await readFile(
+    path.join(sourceRoot, "operational-state/infrastructure/helpers/fact-schema.js"),
+    "utf8",
+  )
+
+  assert.equal(
+    sharedDomainFiles.includes("durable-fact-schema.js"),
+    false,
+    "Shared domain must not own the Operational State record-envelope schema module.",
   )
   assert.match(
     operationalStateSchemaSource,
@@ -663,6 +671,7 @@ test("Operational State record schema bounds remain owned by its infrastructure 
     "Operational State record-size bounds must be defined by its owning infrastructure context.",
   )
 })
+
 
 test("Trading History HTTP infrastructure does not import or name YouTube Manager", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })

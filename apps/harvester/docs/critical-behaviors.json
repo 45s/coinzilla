@@ -2537,6 +2537,11 @@
           "path": "test/architecture/layer-dependency-direction.test.js",
           "name": "Operational State record schema bounds remain owned by its infrastructure context",
           "kind": "normal"
+        },
+        {
+          "path": "test/architecture/layer-dependency-direction.test.js",
+          "name": "Operational State fact identity belongs to its bounded context and exposes a public application contract",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -4170,6 +4175,11 @@
         {
           "path": "test/architecture/layer-dependency-direction.test.js",
           "name": "Operational State record schema bounds remain owned by its infrastructure context",
+          "kind": "normal"
+        },
+        {
+          "path": "test/architecture/layer-dependency-direction.test.js",
+          "name": "Operational State fact identity belongs to its bounded context and exposes a public application contract",
           "kind": "normal"
         }
       ],
