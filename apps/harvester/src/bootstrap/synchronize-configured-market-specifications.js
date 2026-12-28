@@ -135,11 +135,17 @@ async function readSpecifications({ specificationPath }) {
   return validateTokenSpecifications(JSON.parse(source))
 }
 
-function createAdapters({ providers, logger }) {
+function createAdapters({
+    providers,
+    logger,
+  }) {
   return providers.map((provider) => provider.brokerAdapterFactory({ logger }))
 }
 
-function assertAdapterContracts({ adapters, providers }) {
+function assertAdapterContracts({
+      adapters,
+      providers,
+    }) {
   adapters.forEach((adapter, index) => {
     if (
       typeof adapter?.getSymbolFilters !== "function" ||
@@ -159,7 +165,10 @@ async function connectAdapters({ adapters }) {
   }
 }
 
-async function disconnectAdapters({ adapters, logger }) {
+async function disconnectAdapters({
+      adapters,
+      logger,
+    }) {
   const failures = []
   for (const adapter of [...adapters].reverse()) {
     try {
@@ -184,17 +193,26 @@ async function disconnectAdapters({ adapters, logger }) {
   }
 }
 
-async function fetchMarketMetadata({ adapter, symbol }) {
+async function fetchMarketMetadata({
+      adapter,
+      symbol,
+    }) {
   const result = await adapter.getSymbolFilters({ symbol })
   if (!result?.ok || !result.data) {
     const details = result?.errors?.map((error) => error?.message ?? String(error)).join("; ")
     const detailSuffix = details ? `: ${details}` : ""
     throw new Error(`Unable to synchronize market metadata for ${symbol}${detailSuffix}`)
   }
-  return resolveMetadata({ symbol, data: result.data })
+  return resolveMetadata({
+    symbol,
+    data: result.data,
+  })
 }
 
-async function fetchCanonicalMarketMetadata({ adapters, symbol }) {
+async function fetchCanonicalMarketMetadata({
+      adapters,
+      symbol,
+    }) {
   const metadataByProvider = []
   for (const adapter of adapters) {
     metadataByProvider.push(await fetchMarketMetadata({ adapter, symbol }))
@@ -218,7 +236,10 @@ async function fetchMissingMarketMetadata({ adapters, missingSymbols }) {
   return metadata
 }
 
-function mergeMissingMarketMetadata({ current, metadata }) {
+function mergeMissingMarketMetadata({
+      current,
+      metadata,
+    }) {
   let updated = current
   for (const marketMetadata of metadata) {
     const { baseAsset, symbol } = marketMetadata
