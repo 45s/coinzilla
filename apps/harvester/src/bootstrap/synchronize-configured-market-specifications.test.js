@@ -97,6 +97,43 @@ test("startup synchronization adds missing markets and preserves existing operat
   }
 })
 
+test("rejects incomplete canonical trading rules before writing market precision", async (t) => {
+  const fixture = await createFixture({
+    getSymbolFilters: async ({ symbol }) => ({
+      ok: true,
+      data: {
+        market: { symbol, baseAsset: { code: "LINK" }, quoteAsset: { code: "FDUSD" } },
+        supportedOrderTypes: ["LIMIT"],
+        unvalidatedConstraints: [],
+        tradingRules: {
+          constraints: [
+            { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
+            { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: { amount: "0.001" } },
+          ],
+        },
+      },
+    }),
+  })
+  try {
+    const before = await readFile(fixture.specificationPath, "utf8")
+    await assert.rejects(
+      synchronizeConfiguredMarketSpecifications({
+        appConfig: fixture.appConfig,
+        env: fixture.env,
+        adapterFactories: fixture.adapterFactories,
+        missingSymbols: ["LINKFDUSD"],
+        specificationPath: fixture.specificationPath,
+      }),
+      /must contain all eight canonical trading constraints/,
+      "Incomplete exchange constraints must not be persisted as a market specification.",
+    )
+    assert.equal(await readFile(fixture.specificationPath, "utf8"), before, "Invalid canonical rules must leave the registry unchanged.")
+    assert.equal(fixture.calls.disconnected, 1, "The broker must be disconnected after invalid metadata.")
+  } finally {
+    await rm(fixture.directory, { recursive: true, force: true })
+  }
+})
+
 test("startup synchronization fails closed and leaves the registry unchanged when broker metadata is unavailable", async () => {
   const fixture = await createFixture({
     getSymbolFilters: async () => ({ ok: false, errors: [new Error("exchange unavailable")] }),
