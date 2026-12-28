@@ -49,7 +49,9 @@ function sendUseCaseError({ request, response, error, allowedOrigins }) {
     message: Object.hasOwn(SAFE_USE_CASE_MESSAGES, code)
       ? SAFE_USE_CASE_MESSAGES[code]
       : "The request could not be completed.",
-    reason: resolveYoutubeManagerSafeFailureReason(error),
+    reason: conflictCodes.has(code)
+      ? undefined
+      : resolveYoutubeManagerSafeFailureReason(error),
     headers: corsHeaders({ origin: request.headers.origin,
 allowedOrigins }),
   })
