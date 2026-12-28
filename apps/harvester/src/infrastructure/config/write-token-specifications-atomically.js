@@ -48,6 +48,16 @@ async function resolveFileMode({ specificationPath }) {
   }
 }
 
+async function removeTemporaryFile({ temporaryPath }) {
+  try {
+    await unlink(temporaryPath)
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      throw error
+    }
+  }
+}
+
 async function replaceRegistryAtomically({ specificationPath, tokenSpecifications }) {
   const absolutePath = path.resolve(specificationPath)
   const directory = path.dirname(absolutePath)
@@ -58,6 +68,7 @@ async function replaceRegistryAtomically({ specificationPath, tokenSpecification
   )
   const mode = await resolveFileMode({ specificationPath: absolutePath })
   let temporaryCreated = false
+  let operationError
   try {
     await writeFile(temporaryPath, `${JSON.stringify(tokenSpecifications, null, 2)}\\n`, {
       encoding: "utf8",
@@ -70,16 +81,29 @@ async function replaceRegistryAtomically({ specificationPath, tokenSpecification
     )
     await rename(temporaryPath, absolutePath)
     temporaryCreated = false
-  } finally {
-    if (temporaryCreated) {
-      try {
-        await unlink(temporaryPath)
-      } catch (error) {
-        if (error?.code !== "ENOENT") {
-          throw error
-        }
-      }
+  } catch (error) {
+    operationError = error
+  }
+
+  let cleanupError
+  if (temporaryCreated) {
+    try {
+      await removeTemporaryFile({ temporaryPath })
+    } catch (error) {
+      cleanupError = error
     }
+  }
+  if (operationError && cleanupError) {
+    throw new AggregateError(
+      [operationError, cleanupError],
+      "Market specification replacement failed and temporary-file cleanup was incomplete",
+    )
+  }
+  if (operationError) {
+    throw operationError
+  }
+  if (cleanupError) {
+    throw cleanupError
   }
 }
 
