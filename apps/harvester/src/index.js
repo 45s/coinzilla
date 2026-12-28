@@ -36,6 +36,7 @@ import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./l
 import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
 import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
 import { cleanupProcessStartupFailure } from "./infrastructure/process/process-startup-failure-cleanup.js"
+import { synchronizeConfiguredMarketSpecifications } from "./bootstrap/synchronize-configured-market-specifications.js"
 
 
 
@@ -187,6 +188,15 @@ function createMainDependencies({ options }) {
     loadConfig = (source) => loadAppConfig({
       source,
       strategyConfigValidators: createHarvesterStrategyConfigValidators(),
+      synchronizeMarketSpecifications: ({ appConfig, missingSymbols, specificationPath }) =>
+        synchronizeConfiguredMarketSpecifications({
+          appConfig,
+          env,
+          adapterFactories: createProviderAdapterFactories({ options }),
+          missingSymbols,
+          specificationPath,
+          logger,
+        }),
     }),
     configSource,
     env = process.env,
