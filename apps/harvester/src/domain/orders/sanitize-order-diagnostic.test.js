@@ -417,3 +417,17 @@ test("retains human-readable reasons for both BUY and SELL decisions without exp
   assert.deepEqual(sanitized.failedGates, ["RECONCILIATION_COMPLETE", "SELL_ADMISSION_OPEN"])
   assert.equal(JSON.stringify(sanitized).includes("must-not-appear"), false)
 })
+
+
+test("preserves the final execution reason and separate original policy reason", () => {
+  const record = {
+    message: "LPR_ORDER_TRACE runtime.transition.result",
+    reasonCode: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+    reason: "REASON: BUY submission blocked by an account-wide safety rule.",
+    policyReasonCode: "BUY_TRANCHE_ELIGIBLE",
+    policyReason: "REASON: The original BUY policy decision was eligible.",
+  }
+
+  assert.deepEqual(sanitizeOrderDiagnosticRecord(record), record,
+    "The final gate must own the primary reason while the earlier policy explanation remains separately visible.")
+})
