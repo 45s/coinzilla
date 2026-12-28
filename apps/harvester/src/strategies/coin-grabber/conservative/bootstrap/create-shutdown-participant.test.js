@@ -1683,7 +1683,11 @@ test("emits operator-visible market blocker evidence when a market remains unsaf
 })
 
 test("emits operator-visible failure identity when the safety audit itself fails", async () => {
-  const records = { debug: [], error: [], warn: [] }
+  const records = {
+    debug: [],
+    error: [],
+    warn: [],
+  }
   const engine = createFakeEngine({ symbols: ["ADAUSDT"] })
   engine.auditShutdownSafety = async () => ({
     ok: false,
