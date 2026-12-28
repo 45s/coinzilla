@@ -1026,3 +1026,43 @@ test("fails with a typed routing error when no provider matches a selected broke
     },
   )
 })
+
+
+test("skips disabled markets during multi-provider broker assignment", () => {
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: createAppConfig({
+      strategies: {
+        CG_coinGrabber: {
+          pairs: {
+            BTCUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+              broker: BROKER_IDS.BINANCE,
+            },
+            ETHUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
+              broker: BROKER_IDS.BINANCE,
+            },
+            SOLUSDT: {
+              enabled: false,
+              tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
+            },
+          },
+        },
+      },
+    }),
+    providers,
+  })
+
+  assert.deepEqual([...result], [
+    ["binance-testnet-primary", [{
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "BTCUSDT",
+    }]],
+    ["binance-live-secondary", [{
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "ETHUSDT",
+    }]],
+  ], "Multi-provider routing must skip disabled pairs and assign every enabled market to its matching Binance account")
+})
