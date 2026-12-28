@@ -561,3 +561,38 @@ test("Operational State process composition is grouped under its bootstrap bound
     "Context-specific Operational State composition must not be scattered across the generic bootstrap root.",
   )
 })
+
+
+test("Operational State canonical serialization is implemented inside its owning bounded context", async () => {
+  const sharedCanonicalPath = path.join(
+    sourceRoot,
+    "shared/infrastructure/durable-fact-canonical.js",
+  )
+  const operationalStateCanonicalPath = path.join(
+    sourceRoot,
+    "operational-state/infrastructure/canonical.js",
+  )
+  const sharedCanonicalSource = await readFile(sharedCanonicalPath, "utf8")
+  const operationalStateCanonicalSource = await readFile(operationalStateCanonicalPath, "utf8")
+
+  assert.doesNotMatch(
+    sharedCanonicalSource,
+    /Operational State|canonicalizeOperationalStateValue|canonicalStringifyOperationalStateValue|digestOperationalStateRecord|normalizeOperationalStateRecordedAt/,
+    "Shared infrastructure must not own Operational State serialization, integrity, or lifecycle semantics.",
+  )
+  assert.match(
+    operationalStateCanonicalSource,
+    /export function canonicalizeOperationalStateValue/,
+    "Operational State canonical JSON normalization must be implemented by its owning infrastructure context.",
+  )
+  assert.match(
+    operationalStateCanonicalSource,
+    /export function canonicalStringifyOperationalStateValue/,
+    "Operational State canonical serialization must remain directly owned by its infrastructure context.",
+  )
+  assert.match(
+    operationalStateCanonicalSource,
+    /export function digestOperationalStateRecord/,
+    "Operational State record integrity digests must remain directly owned by its infrastructure context.",
+  )
+})
