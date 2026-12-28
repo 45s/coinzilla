@@ -25,6 +25,9 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
         cause: Object.assign(new Error("native refresh cause"), {
           code: "MARKET_STREAM_TIMEOUT",
           reason: "NO_FRESH_EVENT",
+          cause: Object.assign(new Error("nested refresh cause"), {
+            cause: new Error("deepest refresh cause"),
+          }),
         }),
       },
     ),
@@ -53,6 +56,7 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
   assert.equal(record.failureTimeoutMs, 600000)
   assert.equal(record.cause.code, "MARKET_STREAM_TIMEOUT")
   assert.equal(record.cause.reason, "NO_FRESH_EVENT")
+  assert.equal(record.cause.cause.cause.truncated, true)
 })
 
 test("strategy shutdown diagnostic logging is best-effort and cannot interrupt shutdown", () => {
@@ -127,6 +131,11 @@ const marketSafetyEvidence = {
   },
   externalBlockers: [],
   apiKey: "must-not-be-logged",
+  unsupportedValue: Symbol("diagnostic"),
+  propertyOverflow: Object.fromEntries(Array.from({ length: 42 }, (_, index) => [
+    `field${index}`,
+    index,
+  ])),
   deepDetails: {
     level1: {
       level2: {
@@ -159,6 +168,9 @@ test("preserves bounded Conservative market safety evidence through the strategy
   assert.equal(market.marketSafetyDiagnostics.orders.activeOwnedSellOrders[0].brokerOrderId, "784978")
   assert.equal(market.marketSafetyDiagnostics.apiKey, undefined,
     "Sensitive diagnostic keys must be removed while preserving operational evidence.")
+  assert.equal(market.marketSafetyDiagnostics.unsupportedValue, "Symbol(diagnostic)")
+  assert.equal(Object.keys(market.marketSafetyDiagnostics.propertyOverflow).length, 40,
+    "Nested diagnostic objects must remain bounded by property count.")
   assert.equal(market.marketSafetyDiagnostics.recoverySellCoverage.findings.length, 10,
     "Nested diagnostic arrays must remain bounded.")
   assert.equal(market.marketSafetyDiagnostics.deepDetails.level1.level2.level3.level4,
