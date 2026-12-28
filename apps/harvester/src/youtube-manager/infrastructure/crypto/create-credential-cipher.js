@@ -56,15 +56,17 @@ function normalizeAssociatedData(value) {
  */
 function resolveEncryptionKeys({
                                  keys,
+                                 keyRing,
                                  activeKeyVersion,
                                }) {
-  if (!keys || typeof keys !== "object" || Array.isArray(keys)) {
+  const configuredKeys = keys ?? (keyRing instanceof Map ? Object.fromEntries(keyRing) : keyRing)
+  if (!configuredKeys || typeof configuredKeys !== "object" || Array.isArray(configuredKeys)) {
     throw new TypeError("Credential encryption keys must be an object keyed by version.")
   }
   if (typeof activeKeyVersion !== "string" || activeKeyVersion.trim() === "") {
     throw new TypeError("An active credential encryption key version is required.")
   }
-  const normalizedKeys = new Map(Object.entries(keys).map(([version, key]) => [
+  const normalizedKeys = new Map(Object.entries(configuredKeys).map(([version, key]) => [
     version,
     normalizeKey({
                    value: key,
