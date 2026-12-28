@@ -222,13 +222,22 @@ function emitConservativeStageDiagnostic(options = {}) {
   }
   const { stageDiagnostics, status } = options
   const { logger } = stageDiagnostics
-  emitStageDebugRecord({ logger, record })
+  emitStageDebugRecord({
+    logger,
+    record,
+  })
   if (isStageProgressStatus(status)) {
-    emitStageProgressRecord({ logger, record })
+    emitStageProgressRecord({
+      logger,
+      record,
+    })
     return
   }
   if (isStageFailureStatus(status)) {
-    emitStageFailureRecord({ logger, record })
+    emitStageFailureRecord({
+      logger,
+      record,
+    })
   }
 }
 
