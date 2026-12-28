@@ -631,7 +631,7 @@ test("Operational State fact identity belongs to its bounded context and exposes
   )
   assert.match(
     operationalStateIdentityContractSource,
-    /from ["']\\.\\.\\/domain\\/durable-fact-identity\\.js["']/,
+    /from ["']\.\.\/domain\/durable-fact-identity\.js["']/,
     "Cross-context consumers must use the public Operational State application identity contract.",
   )
   assert.equal(
