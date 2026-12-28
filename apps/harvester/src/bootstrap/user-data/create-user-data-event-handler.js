@@ -1,7 +1,7 @@
 import { Fill } from "@coinzilla/entities"
 
 const retryableFailureCategories = new Set(["ORDER_TRANSITION", "REST_RECONCILIATION", "DURABILITY"])
-const terminalFailureCategories = new Set(["OWNERSHIP_INTEGRITY", "ACCOUNTING_INTEGRITY"])
+const terminalFailureCategories = new Set(["OWNERSHIP_INTEGRITY", "ACCOUNTING_INTEGRITY", "DURABILITY"])
 
 function resolveUserDataFailure(failure) {
   const validStage = typeof failure?.stage === "string" && failure.stage.trim().length > 0
