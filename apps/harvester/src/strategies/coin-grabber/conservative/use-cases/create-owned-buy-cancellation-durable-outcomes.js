@@ -49,11 +49,15 @@ function createCancellationIntentFailure({ logger, order, reason, state, cause, 
 
 export async function persistCancellationIntent({
   callback,
+  required = true,
   order,
   reason,
   logger,
   state,
 }) {
+  if (!required) {
+    return undefined
+  }
   if (typeof callback !== "function") {
     return createCancellationIntentFailure({
       logger,
@@ -129,6 +133,7 @@ function createCancellationOutcomeFailure({
 
 export async function persistCancellationOutcome({
   callback,
+  required = true,
   order,
   canceledOrder,
   reason,
@@ -136,6 +141,9 @@ export async function persistCancellationOutcome({
   logger,
   state,
 }) {
+  if (!required) {
+    return undefined
+  }
   if (typeof callback !== "function") {
     return createCancellationOutcomeFailure({
       logger,
@@ -222,6 +230,7 @@ export async function handleCancellationRpcException({
                                                 reason,
                                                 logger,
                                                 state,
+                                                required = true,
                                               }) {
   const brokerError = createCancellationBoundaryError({
     code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.BROKER_CANCELLATION_FAILED,
@@ -239,6 +248,7 @@ export async function handleCancellationRpcException({
   })
   const recorded = await persistCancellationOutcome({
     callback,
+    required,
     order,
     reason,
     outcome: "OUTCOME_UNKNOWN",
@@ -265,14 +275,16 @@ export async function persistCancellationClassification({
   cancelResult,
   logger,
   state,
+  required = true,
 }) {
-  if (callback) {
+  if (callback || !required) {
     const classification = classifyCancellationResponse({
       cancelResult,
       order,
     })
     const outcomeFailure = await persistCancellationOutcome({
       callback,
+      required,
       order,
       canceledOrder: classification.canceledOrder,
       reason,
