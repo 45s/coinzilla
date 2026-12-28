@@ -351,6 +351,7 @@ function createFixtureEngine({
       },
     }),
     canTrade,
+    requireOperationalStateCancellationDurability: false,
     hasUnownedOpenOrdersForSymbol,
     hasUnresolvedHarvesterOpenOrdersForSymbol,
     isMarketPriceFresh,
