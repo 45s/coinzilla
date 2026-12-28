@@ -1,4 +1,5 @@
 import test from "node:test"
+import fs from "node:fs/promises"
 import assert from "node:assert/strict"
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
@@ -133,6 +134,108 @@ test("creates a missing market registry using default file permissions", async (
   })
   const registry = JSON.parse(await readFile(specificationPath, "utf8"))
   assert.equal(registry.LINK.markets.LINKFDUSD.pricePrecision, 2)
+})
+
+test("rejects a missing specification path before filesystem access", async () => {
+  await assert.rejects(
+    writeTokenSpecificationsAtomically({
+      specificationPath: " ",
+      tokenSpecifications: {},
+    }),
+    /specificationPath must be a non-empty file path/,
+  )
+})
+
+test("fails safely when the existing registry permissions cannot be inspected", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-stat-error-"))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const specificationPath = path.join(directory, "token-specification.json")
+  await writeFile(specificationPath, JSON.stringify({}))
+  t.mock.method(fs, "stat", async () => {
+    throw Object.assign(new Error("permission denied"), { code: "EACCES" })
+  })
+
+  await assert.rejects(
+    writeTokenSpecificationsAtomically({
+      specificationPath,
+      tokenSpecifications: {},
+    }),
+    /permission denied/,
+  )
+  assert.deepEqual(await readdir(directory), ["token-specification.json"])
+})
+
+test("preserves the registry and cleans up when the temporary write fails", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-write-error-"))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const specificationPath = path.join(directory, "token-specification.json")
+  const original = JSON.stringify({})
+  await writeFile(specificationPath, original)
+  t.mock.method(fs, "writeFile", async () => {
+    throw new Error("temporary write failed")
+  })
+
+  await assert.rejects(
+    writeTokenSpecificationsAtomically({
+      specificationPath,
+      tokenSpecifications: {},
+    }),
+    /temporary write failed/,
+  )
+  assert.equal(await readFile(specificationPath, "utf8"), original)
+  assert.deepEqual(await readdir(directory), ["token-specification.json"])
+})
+
+test("cleans up the temporary file when atomic replacement fails", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-rename-error-"))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const specificationPath = path.join(directory, "token-specification.json")
+  const original = JSON.stringify({})
+  await writeFile(specificationPath, original)
+  t.mock.method(fs, "rename", async () => {
+    throw new Error("atomic replacement failed")
+  })
+
+  await assert.rejects(
+    writeTokenSpecificationsAtomically({
+      specificationPath,
+      tokenSpecifications: {},
+    }),
+    /atomic replacement failed/,
+  )
+  assert.equal(await readFile(specificationPath, "utf8"), original)
+  assert.deepEqual(await readdir(directory), ["token-specification.json"])
+})
+
+test("preserves both replacement and cleanup errors when atomic replacement and cleanup fail", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-cleanup-error-"))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const specificationPath = path.join(directory, "token-specification.json")
+  const original = JSON.stringify({})
+  await writeFile(specificationPath, original)
+  t.mock.method(fs, "rename", async () => {
+    throw new Error("atomic replacement failed")
+  })
+  t.mock.method(fs, "unlink", async () => {
+    throw new Error("temporary cleanup failed")
+  })
+
+  await assert.rejects(
+    writeTokenSpecificationsAtomically({
+      specificationPath,
+      tokenSpecifications: {},
+    }),
+    (error) => {
+      assert.ok(error instanceof AggregateError)
+      assert.match(error.message, /replacement failed and temporary-file cleanup was incomplete/)
+      assert.deepEqual(error.errors.map((item) => item.message), [
+        "atomic replacement failed",
+        "temporary cleanup failed",
+      ])
+      return true
+    },
+  )
+  assert.equal(await readFile(specificationPath, "utf8"), original)
 })
 
 test("leaves malformed existing registry content untouched", async (t) => {
