@@ -277,7 +277,7 @@ export async function persistCancellationClassification({
   state,
   required = true,
 }) {
-  if (callback || !required) {
+  if (callback) {
     const classification = classifyCancellationResponse({
       cancelResult,
       order,
