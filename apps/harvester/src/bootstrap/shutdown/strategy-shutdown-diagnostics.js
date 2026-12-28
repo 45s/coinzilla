@@ -5,13 +5,18 @@ const MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH = 240
 const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_DEPTH = 5
 const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_ITEMS = 10
 const MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_PROPERTIES = 40
-const SENSITIVE_DIAGNOSTIC_KEY_PATTERN = /(api.?key|secret|access.?token|password|authorization|cookie|credential)/i
+const SENSITIVE_DIAGNOSTIC_KEY_PATTERN = /(api.?key|secret|token|password|authorization|cookie|credential|private.?key|signing.?key)/i
 
 function summarizeDiagnosticText(value) {
   if (value === undefined || value === null) {
     return undefined
   }
-  return String(value).slice(0, MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH)
+  return String(value)
+    .replace(
+      /(api.?key|secret|token|password|authorization|cookie|credential|private.?key|signing.?key)\\s*[:=]\\s*([^\\s,;]+)/gi,
+      "$1=[REDACTED]",
+    )
+    .slice(0, MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH)
 }
 
 function summarizeDiagnosticTextWithLimit({ value, maxLength } = {}) {
