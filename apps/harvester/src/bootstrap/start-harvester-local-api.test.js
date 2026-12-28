@@ -137,7 +137,10 @@ test("supports API resources without close methods or optional feature resources
   const service = await startHarvesterLocalApi({
     initializeYoutubeManager: async () => ({
       feature: null,
-      availability: { state: "unavailable", error: null },
+      availability: {
+        state: "unavailable",
+        error: null,
+      },
     }),
     startApi: async () => api,
   })
