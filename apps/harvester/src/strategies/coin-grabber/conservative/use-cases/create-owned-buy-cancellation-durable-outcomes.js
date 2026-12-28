@@ -267,6 +267,8 @@ export async function handleCancellationRpcException({
     ok: false,
     cancellationOutcome: "OUTCOME_UNKNOWN",
     errors: [brokerError],
+    reasonCode: brokerError.reasonCode,
+    explanation: brokerError.explanation,
   }
 }
 
