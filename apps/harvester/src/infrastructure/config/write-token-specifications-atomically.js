@@ -136,6 +136,9 @@ async function cleanupWriteArtifacts({ temporaryPath, temporaryCreated, lockHand
   }
 }
 
+function throwWriteErrors({ operationError, cleanupError }) {
+  throwWriteErrors({ operationError, cleanupError })
+}
 async function replaceRegistryAtomically(options) {
   const {
     specificationPath,
