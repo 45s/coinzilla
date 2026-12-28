@@ -56,6 +56,17 @@ function resolveMetadata({ symbol, data }) {
     quoteAsset: market.quoteAsset.code,
     tickSize: resolveIncrement({ tradingRules: data.tradingRules, type: "PRICE_INCREMENT", symbol }),
     stepSize: resolveIncrement({ tradingRules: data.tradingRules, type: "QUANTITY_INCREMENT", symbol }),
+    tradingRules: data.tradingRules.constraints.map(({ type, status, value }) => ({
+      type,
+      status,
+      ...(value === undefined ? {} : { value: value.amount }),
+    })),
+    supportedOrderTypes: [...data.supportedOrderTypes],
+    unvalidatedConstraints: data.unvalidatedConstraints.map(({ type, scope, sourceFilterType }) => ({
+      type,
+      scope,
+      sourceFilterType,
+    })),
   }
 }
 
