@@ -63,7 +63,10 @@ test("retains broker cancellation outcome uncertainty when a required outcome wr
 })
 
 test("classifies broker cancellation without Operational State only when explicitly disabled", async () => {
-  const brokerResult = { ok: true, data: { status: "CANCELED" } }
+  const brokerResult = {
+    ok: true,
+    data: { status: "CANCELED" },
+  }
   const result = await persistCancellationClassification({
     required: false,
     order,
