@@ -80,6 +80,54 @@ test("strategy shutdown diagnostic logging is best-effort and cannot interrupt s
 })
 
 
+const marketSafetyEvidence = {
+  safetyInputs: {
+    shutdownBuyGateActive: true,
+    reconciliationComplete: true,
+    journalDurable: true,
+  },
+  recoverySellCoverage: {
+    resultOk: false,
+    covered: false,
+    failureCode: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+    failureReason: "MARKET_PRICE_REFRESH_TIMEOUT",
+    marketPriceEventIdAtCoverage: null,
+    currentMarketPriceEventId: 911,
+    buyEvidenceMatches: true,
+    findings: [{
+      symbol: "DOGEUSDT",
+      reason: "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+      requiredQuantity: "398",
+      committedQuantity: "0",
+    }],
+  },
+  marketPrice: {
+    available: true,
+    price: "0.05027000",
+    timestamp: 1798249977,
+    eventId: 911,
+  },
+  pause: {
+    durablePaused: false,
+    reason: null,
+  },
+  orders: {
+    activeOwnedSellCount: 1,
+    activeOwnedSellOrders: [{
+      clientOrderId: "recovery-sell-1",
+      brokerOrderId: "784978",
+      side: "SELL",
+      status: "OPEN",
+      remainingQuantity: "398",
+    }],
+  },
+  pendingTransitions: {
+    recoverySellReplan: false,
+  },
+  externalBlockers: [],
+  apiKey: "must-not-be-logged",
+}
+
 test("preserves bounded Conservative market safety evidence through the strategy failure snapshot", () => {
   const record = createStrategyShutdownDiagnosticRecord({
     diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
@@ -89,53 +137,7 @@ test("preserves bounded Conservative market safety evidence through the strategy
       symbol: "DOGEUSDT",
       status: "UNSAFE",
       blockers: ["RECOVERY_SELL_COVERAGE_UNVERIFIED"],
-      marketSafetyDiagnostics: {
-        safetyInputs: {
-          shutdownBuyGateActive: true,
-          reconciliationComplete: true,
-          journalDurable: true,
-        },
-        recoverySellCoverage: {
-          resultOk: false,
-          covered: false,
-          failureCode: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
-          failureReason: "MARKET_PRICE_REFRESH_TIMEOUT",
-          marketPriceEventIdAtCoverage: null,
-          currentMarketPriceEventId: 911,
-          buyEvidenceMatches: true,
-          findings: [{
-            symbol: "DOGEUSDT",
-            reason: "RECOVERY_SELL_COVERAGE_UNVERIFIED",
-            requiredQuantity: "398",
-            committedQuantity: "0",
-          }],
-        },
-        marketPrice: {
-          available: true,
-          price: "0.05027000",
-          timestamp: 1798249977,
-          eventId: 911,
-        },
-        pause: {
-          durablePaused: false,
-          reason: null,
-        },
-        orders: {
-          activeOwnedSellCount: 1,
-          activeOwnedSellOrders: [{
-            clientOrderId: "recovery-sell-1",
-            brokerOrderId: "784978",
-            side: "SELL",
-            status: "OPEN",
-            remainingQuantity: "398",
-          }],
-        },
-        pendingTransitions: {
-          recoverySellReplan: false,
-        },
-        externalBlockers: [],
-        apiKey: "must-not-be-logged",
-      },
+      marketSafetyDiagnostics: marketSafetyEvidence,
     }],
   })
 
@@ -148,7 +150,6 @@ test("preserves bounded Conservative market safety evidence through the strategy
   assert.equal(market.marketSafetyDiagnostics.apiKey, undefined,
     "Sensitive diagnostic keys must be removed while preserving operational evidence.")
 })
-
 test("emits failed participant diagnostics at warning level while retaining debug diagnostics", () => {
   const records = { debug: [], warn: [] }
   logStrategyShutdownDiagnostic({
