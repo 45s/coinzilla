@@ -1506,3 +1506,34 @@ test("keeps Harvester API startup available when its independent YouTube SQLite 
   }
 })
 
+
+
+test("uses the explicit API environment ahead of the process trading-mode setting", async () => {
+  const eventBus = new EventBus()
+  let serverInput
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    environment: "live",
+    env: {
+      TRADING_MODE: "testnet",
+    },
+    platform: "darwin",
+    logger: { info() {} },
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: { address: "127.0.0.1", port: 4201 },
+        close: async () => {},
+      }
+    },
+  })
+
+  try {
+    assert.equal(serverInput.environment, "live",
+      "An explicitly selected API environment must take precedence over TRADING_MODE.")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})
