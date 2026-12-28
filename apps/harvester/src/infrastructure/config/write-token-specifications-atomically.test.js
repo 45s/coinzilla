@@ -186,3 +186,67 @@ test("rejects malformed registry content before replacing the current file", asy
     "Invalid metadata must not modify the registry.",
   )
 })
+
+test("creates a missing market registry using default file permissions", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-new-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const specificationPath = path.join(directory, "token-specification.json")
+  await writeTokenSpecificationsAtomically({
+    specificationPath,
+    tokenSpecifications: {
+      LINK: {
+        baseAsset: "LINK",
+        markets: {
+          LINKFDUSD: {
+            quoteAsset: "FDUSD",
+            pricePrecision: 2,
+            quantityPrecision: 3,
+          },
+        },
+      },
+    },
+  })
+  const registry = JSON.parse(await readFile(specificationPath, "utf8"))
+  assert.equal(registry.LINK.markets.LINKFDUSD.pricePrecision, 2)
+})
+
+test("rejects invalid lock retry settings before acquiring the lock", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-retry-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const specificationPath = path.join(directory, "token-specification.json")
+  await assert.rejects(
+    writeTokenSpecificationsAtomically({
+      specificationPath,
+      tokenSpecifications: {},
+      lockRetryAttempts: -1,
+    }),
+    /Market specification lock retry settings must be non-negative integers/,
+  )
+  assert.deepEqual(await readdir(directory), [])
+})
+
+test("leaves malformed existing registry content untouched", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-malformed-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const specificationPath = path.join(directory, "token-specification.json")
+  const malformed = "{not-json"
+  await writeFile(specificationPath, malformed, "utf8")
+  await assert.rejects(
+    writeTokenSpecificationsAtomically({
+      specificationPath,
+      tokenSpecifications: {},
+    }),
+    /Unable to read current market specifications/,
+  )
+  assert.equal(await readFile(specificationPath, "utf8"), malformed)
+  assert.deepEqual(await readdir(directory), ["token-specification.json"])
+})
