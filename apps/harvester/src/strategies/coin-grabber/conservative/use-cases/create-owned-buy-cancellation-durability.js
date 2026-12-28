@@ -336,6 +336,7 @@ export function createConservativeOrderCancellationCommand({
       eventPublisher,
       onOperationalStateCancellationIntent,
       onOperationalStateCancellationOutcome,
+      requireOperationalStateCancellationDurability,
       logger,
       state,
     },
