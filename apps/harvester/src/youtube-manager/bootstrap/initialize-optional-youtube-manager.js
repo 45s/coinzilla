@@ -17,6 +17,37 @@ function createRequestHandler({ feature, availability } = {}) {
   })
 }
 
+function createUnavailableResult({ availability, dashboardOrigins } = {}) {
+  const unavailable = Object.freeze({
+    ...availability,
+    dashboardOrigins,
+  })
+  return Object.freeze({
+    feature: null,
+    availability: unavailable,
+    requestHandler: createRequestHandler({
+      feature: null,
+      availability: unavailable,
+    }),
+  })
+}
+
+function createAvailableResult({ feature, dashboardOrigins } = {}) {
+  const availability = Object.freeze({
+    state: "available",
+    error: null,
+    dashboardOrigins,
+  })
+  return Object.freeze({
+    feature,
+    availability,
+    requestHandler: createRequestHandler({
+      feature,
+      availability,
+    }),
+  })
+}
+
 function resolvePairingAvailability({ env } = {}) {
   const pairingCode = env?.YOUTUBE_MANAGER_PAIRING_CODE
   if (pairingCode === undefined || pairingCode === null || pairingCode === "") {
@@ -59,6 +90,29 @@ function logInitializationFailure({ logger, error, diagnostic } = {}) {
   }
 }
 
+function createInitializationFailureResult({ cause, logger, dashboardOrigins } = {}) {
+  const error = cause instanceof YoutubeManagerInitializationError
+    || (typeof cause?.code === "string" && cause.code.startsWith("YOUTUBE_MANAGER_"))
+    ? cause
+    : new YoutubeManagerInitializationError({
+      stage: "application",
+      cause,
+    })
+  const diagnostic = toYoutubeManagerSafeDiagnostic({ error })
+  logInitializationFailure({
+    logger,
+    error,
+    diagnostic,
+  })
+  return createUnavailableResult({
+    availability: {
+      state: "unavailable",
+      error: diagnostic,
+    },
+    dashboardOrigins,
+  })
+}
+
 /**
  * Initialize YouTube independently of Harvester's trading-history persistence.
  *
@@ -73,17 +127,9 @@ export async function initializeOptionalYoutubeManager({
   const dashboardOrigins = resolveSafeDashboardOrigins({ env })
   const pairingAvailability = resolvePairingAvailability({ env })
   if (pairingAvailability) {
-    const availability = Object.freeze({
-      ...pairingAvailability,
+    return createUnavailableResult({
+      availability: pairingAvailability,
       dashboardOrigins,
-    })
-    return Object.freeze({
-      feature: null,
-      availability,
-      requestHandler: createRequestHandler({
-        feature: null,
-        availability,
-      }),
     })
   }
   try {
@@ -91,42 +137,15 @@ export async function initializeOptionalYoutubeManager({
       env,
       logger,
     })
-    const availability = Object.freeze({
-      state: "available",
-      error: null,
-      dashboardOrigins,
-    })
-    return Object.freeze({
+    return createAvailableResult({
       feature,
-      availability,
-      requestHandler: createRequestHandler({
-        feature,
-        availability,
-      }),
+      dashboardOrigins,
     })
   } catch (cause) {
-    const error = cause instanceof YoutubeManagerInitializationError
-      || (typeof cause?.code === "string" && cause.code.startsWith("YOUTUBE_MANAGER_"))
-      ? cause
-      : new YoutubeManagerInitializationError({
-        stage: "application",
-        cause,
-      })
-    const diagnostic = toYoutubeManagerSafeDiagnostic({ error })
-    logInitializationFailure({
+    return createInitializationFailureResult({
+      cause,
       logger,
-      error,
-      diagnostic,
-    })
-    const availability = Object.freeze({
-      state: "unavailable",
-      error: diagnostic,
       dashboardOrigins,
-    })
-    return Object.freeze({
-      feature: null,
-      availability,
-      requestHandler: createRequestHandler({ feature: null, availability }),
     })
   }
 }
