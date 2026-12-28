@@ -22,17 +22,17 @@ function summarizeDiagnosticTextWithLimit({ value, maxLength } = {}) {
 }
 
 function summarizeDiagnosticValue({ value, depth = 0 } = {}) {
-  if (value === null || typeof value === "boolean" || typeof value === "number") {
-    return value
-  }
-  if (typeof value === "string") {
-    return summarizeDiagnosticText(value)
-  }
   if (value === undefined) {
     return undefined
   }
   if (depth >= MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_DEPTH) {
     return "[DIAGNOSTIC_DEPTH_LIMIT]"
+  }
+  if (value === null || typeof value === "boolean" || typeof value === "number") {
+    return value
+  }
+  if (typeof value === "string") {
+    return summarizeDiagnosticText(value)
   }
   if (Array.isArray(value)) {
     return value.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_ITEMS)
