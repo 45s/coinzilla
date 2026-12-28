@@ -3768,7 +3768,7 @@
         {
           "path": "src/bootstrap/start-harvester/shutdown-lifecycle.test.js",
           "name": "does not add strategy shutdown participants when trading is disabled",
-          "kind": "failure"
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
