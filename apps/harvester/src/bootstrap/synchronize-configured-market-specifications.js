@@ -16,6 +16,10 @@ function resolveMetadata({ symbol, data }) {
   if (market?.symbol !== symbol || typeof market?.baseAsset?.code !== "string" || typeof market?.quoteAsset?.code !== "string") {
     throw new Error(`Broker returned incomplete or mismatched market identity for ${symbol}`)
   }
+  if (!Array.isArray(data.supportedOrderTypes) || data.supportedOrderTypes.length === 0 ||
+      !Array.isArray(data.unvalidatedConstraints)) {
+    throw new Error(`Broker metadata for ${symbol} is missing supported order types or constraint diagnostics`)
+  }
   return {
     symbol,
     baseAsset: market.baseAsset.code,
@@ -61,14 +65,15 @@ export async function synchronizeConfiguredMarketSpecifications({
   const providers = resolveProviderInstances({ appConfig, env, adapterFactories })
   if (providers.length === 0) throw new Error("Market metadata synchronization requires a configured broker")
   const adapters = []
+  let operationError
   try {
     for (const provider of providers) {
       const adapter = provider.brokerAdapterFactory({ logger })
       if (typeof adapter.getSymbolFilters !== "function" || typeof adapter.connect !== "function" || typeof adapter.disconnect !== "function") {
         throw new Error(`Configured broker ${provider.providerInstanceId} does not support read-only market metadata synchronization`)
       }
-      await adapter.connect()
       adapters.push(adapter)
+      await adapter.connect()
     }
     for (const symbol of missingSymbols) {
       const metadataByProvider = []
@@ -90,7 +95,17 @@ export async function synchronizeConfiguredMarketSpecifications({
         await writeTokenSpecificationsAtomically({ specificationPath, tokenSpecifications: updated })
       }
     }
+  } catch (error) {
+    operationError = error
+    throw error
   } finally {
-    await disconnectAdapters({ adapters, logger })
+    try {
+      await disconnectAdapters({ adapters, logger })
+    } catch (cleanupError) {
+      if (operationError) {
+        throw new AggregateError([operationError, cleanupError], "Market metadata synchronization failed and broker cleanup was incomplete", { cause: operationError })
+      }
+      throw cleanupError
+    }
   }
 }
