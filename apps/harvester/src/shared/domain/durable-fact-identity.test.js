@@ -14,9 +14,42 @@ test("exports neutral durable-fact identity bounds", () => {
 })
 
 test("requires canonical non-empty identity strings within the supplied bound", () => {
-  assert.equal(requireNonEmptyString({ value: "fact-1", field: "factId" }), "fact-1")
-  assert.equal(requireNonEmptyString({ value: "x".repeat(MAX_FACT_ID_LENGTH), field: "factId", maxLength: MAX_FACT_ID_LENGTH }), "x".repeat(MAX_FACT_ID_LENGTH))
-  assert.throws(() => requireNonEmptyString({ value: "", field: "factId" }), /canonical non-empty string/)
-  assert.throws(() => requireNonEmptyString({ value: " padded ", field: "factId" }), /canonical non-empty string/)
-  assert.throws(() => requireNonEmptyString({ value: "x".repeat(4), field: "factId", maxLength: 3 }), /canonical non-empty string/)
+  assert.equal(
+    requireNonEmptyString({
+      value: "fact-1",
+      field: "factId",
+    }),
+    "fact-1",
+  )
+  const maximumLengthValue = "x".repeat(MAX_FACT_ID_LENGTH)
+  assert.equal(
+    requireNonEmptyString({
+      value: maximumLengthValue,
+      field: "factId",
+      maxLength: MAX_FACT_ID_LENGTH,
+    }),
+    maximumLengthValue,
+  )
+  assert.throws(
+    () => requireNonEmptyString({
+      value: "",
+      field: "factId",
+    }),
+    /canonical non-empty string/,
+  )
+  assert.throws(
+    () => requireNonEmptyString({
+      value: " padded ",
+      field: "factId",
+    }),
+    /canonical non-empty string/,
+  )
+  assert.throws(
+    () => requireNonEmptyString({
+      value: "x".repeat(4),
+      field: "factId",
+      maxLength: 3,
+    }),
+    /canonical non-empty string/,
+  )
 })

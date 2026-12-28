@@ -1,8 +1,9 @@
 import { isCanonicalNonNegativeSafeInteger } from "../domain/time/is-canonical-non-negative-safe-integer.js"
-import { SHA256_PATTERN } from "../shared/domain/durable-fact-identity.js"
 import { toResult } from "@coinzilla/utils"
 import { readMarketHistoryCoverage } from "./read-market-history-coverage.js"
 import { recordMarketHistoryCoverage } from "./record-market-history-coverage.js"
+
+const SHA256_PATTERN = /^[a-f0-9]{64}$/
 
 function createError({ message, code }) {
   const error = new Error(message)

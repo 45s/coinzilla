@@ -80,7 +80,10 @@ export async function initializeOptionalYoutubeManager({
     return Object.freeze({
       feature: null,
       availability,
-      requestHandler: createRequestHandler({ feature: null, availability }),
+      requestHandler: createRequestHandler({
+        feature: null,
+        availability,
+      }),
     })
   }
   try {
@@ -96,7 +99,10 @@ export async function initializeOptionalYoutubeManager({
     return Object.freeze({
       feature,
       availability,
-      requestHandler: createRequestHandler({ feature, availability }),
+      requestHandler: createRequestHandler({
+        feature,
+        availability,
+      }),
     })
   } catch (cause) {
     const error = cause instanceof YoutubeManagerInitializationError
