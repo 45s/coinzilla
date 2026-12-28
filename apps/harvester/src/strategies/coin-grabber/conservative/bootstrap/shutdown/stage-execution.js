@@ -175,35 +175,60 @@ function createConservativeStageDiagnosticRecord({
 }
 
 
+function isStageProgressStatus(status) {
+  return status === "STARTED" || status === "COMPLETED"
+}
+
+
+function isStageFailureStatus(status) {
+  return ["FAILED", "BLOCKED", "ABORTED", "TIMED_OUT"].includes(status)
+}
+
+
+function emitStageDebugRecord({ logger, record } = {}) {
+  try {
+    logger?.debug?.(record)
+  } catch {
+    // DEBUG diagnostics are best-effort.
+  }
+}
+
+
+function emitStageProgressRecord({ logger, record } = {}) {
+  try {
+    logger?.info?.(record)
+  } catch {
+    // Operator-visible progress logging is best-effort.
+  }
+}
+
+
+function emitStageFailureRecord({ logger, record } = {}) {
+  try {
+    const failureLogger = typeof logger?.warn === "function"
+      ? logger.warn
+      : logger?.error
+    failureLogger?.call(logger, record)
+  } catch {
+    // Operator-visible failure logging is best-effort.
+  }
+}
+
+
 function emitConservativeStageDiagnostic(options = {}) {
   const record = createConservativeStageDiagnosticRecord(options)
   if (!record) {
     return
   }
   const { stageDiagnostics, status } = options
-  try {
-    stageDiagnostics.logger?.debug?.(record)
-  } catch {
-    // DEBUG diagnostics are best-effort.
-  }
-  if (status === "STARTED" || status === "COMPLETED") {
-    try {
-      stageDiagnostics.logger?.info?.(record)
-    } catch {
-      // Operator-visible progress logging is best-effort.
-    }
+  const { logger } = stageDiagnostics
+  emitStageDebugRecord({ logger, record })
+  if (isStageProgressStatus(status)) {
+    emitStageProgressRecord({ logger, record })
     return
   }
-  if (!["FAILED", "BLOCKED", "ABORTED", "TIMED_OUT"].includes(status)) {
-    return
-  }
-  try {
-    const failureLogger = typeof stageDiagnostics.logger?.warn === "function"
-      ? stageDiagnostics.logger.warn
-      : stageDiagnostics.logger?.error
-    failureLogger?.call(stageDiagnostics.logger, record)
-  } catch {
-    // Operator-visible failure logging is best-effort.
+  if (isStageFailureStatus(status)) {
+    emitStageFailureRecord({ logger, record })
   }
 }
 
