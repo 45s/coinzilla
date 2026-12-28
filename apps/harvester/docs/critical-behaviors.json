@@ -4075,7 +4075,7 @@
         "src/strategies/coin-grabber/conservative/use-cases/project-journal-recovery-cycles.js",
         "src/strategies/coin-grabber/aggressive/use-cases/resolve-journal-strategy.js",
         "src/shared/domain/durable-fact-decimal-validation.js",
-        "src/shared/domain/durable-fact-schema.js"
+        "src/shared/domain/durable-fact-identity.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -13145,7 +13145,16 @@
       }
     },
     {
-      "path": "src/shared/domain/durable-fact-schema.js",
+      "path": "src/shared/infrastructure/durable-fact-hash.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/durable-fact-identity.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

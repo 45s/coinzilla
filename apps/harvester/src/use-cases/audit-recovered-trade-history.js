@@ -1,7 +1,6 @@
 import { CanonicalOrder, Fill, Market } from "@coinzilla/entities"
+import { SHA256_PATTERN } from "../shared/domain/durable-fact-identity.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-
-const SHA256_PATTERN = /^[a-f0-9]{64}$/
 
 function requireArray({ value, field }) {
   if (!Array.isArray(value)) {

@@ -6,7 +6,7 @@ Journal and Operational State are independent bounded contexts under `src/journa
 
 ## YouTube Manager bounded-context ownership
 
-The optional YouTube feature is owned by `src/youtube-manager/{domain,application,bootstrap,infrastructure}/`. It uses a dedicated SQLite database and shares only the Harvester loopback HTTP listener; Trading History does not own or initialize YouTube services or persistence. Error types and safe diagnostic mapping are feature-owned. See [Harvester DDD architecture](./architecture.md#youtube-manager-bounded-context) and [YouTube Manager integration](./youtube-manager-integration.md).
+The optional YouTube feature is owned by `src/youtube-manager/{domain,application,bootstrap,infrastructure}/`. It uses a dedicated SQLite database and shares only the Harvester loopback HTTP listener through a neutral injected request-handler port; generic Trading History transport does not import YouTube infrastructure or own its initialization, persistence, error types, or safe diagnostics. See [Harvester DDD architecture](./architecture.md#youtube-manager-bounded-context) and [YouTube Manager integration](./youtube-manager-integration.md).
 
 ## Strategy identity and recovery SELL terminology
 

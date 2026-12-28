@@ -564,21 +564,19 @@ test("Operational State process composition is grouped under its bootstrap bound
 
 
 test("Operational State canonical serialization is implemented inside its owning bounded context", async () => {
-  const sharedCanonicalPath = path.join(
-    sourceRoot,
-    "shared/infrastructure/durable-fact-canonical.js",
+  const sharedInfrastructureFiles = await listDirectoryNames(
+    path.join(sourceRoot, "shared/infrastructure"),
   )
   const operationalStateCanonicalPath = path.join(
     sourceRoot,
     "operational-state/infrastructure/canonical.js",
   )
-  const sharedCanonicalSource = await readFile(sharedCanonicalPath, "utf8")
   const operationalStateCanonicalSource = await readFile(operationalStateCanonicalPath, "utf8")
 
-  assert.doesNotMatch(
-    sharedCanonicalSource,
-    /Operational State|canonicalizeOperationalStateValue|canonicalStringifyOperationalStateValue|digestOperationalStateRecord|normalizeOperationalStateRecordedAt/,
-    "Shared infrastructure must not own Operational State serialization, integrity, or lifecycle semantics.",
+  assert.equal(
+    sharedInfrastructureFiles.includes("durable-fact-canonical.js"),
+    false,
+    "Shared infrastructure must not contain the mixed Operational State canonicalization implementation.",
   )
   assert.match(
     operationalStateCanonicalSource,
@@ -599,8 +597,11 @@ test("Operational State canonical serialization is implemented inside its owning
 
 
 test("Operational State record schema bounds remain owned by its infrastructure context", async () => {
-  const sharedSchemaSource = await readFile(
-    path.join(sourceRoot, "shared/domain/durable-fact-schema.js"),
+  const sharedDomainFiles = await listDirectoryNames(
+    path.join(sourceRoot, "shared/domain"),
+  )
+  const sharedIdentitySource = await readFile(
+    path.join(sourceRoot, "shared/domain/durable-fact-identity.js"),
     "utf8",
   )
   const operationalStateSchemaSource = await readFile(
@@ -608,8 +609,13 @@ test("Operational State record schema bounds remain owned by its infrastructure 
     "utf8",
   )
 
+  assert.equal(
+    sharedDomainFiles.includes("durable-fact-schema.js"),
+    false,
+    "Shared domain must not own the Operational State record-envelope schema module.",
+  )
   assert.doesNotMatch(
-    sharedSchemaSource,
+    sharedIdentitySource,
     /FORMAT_VERSION|DEFAULT_SCHEMA_VERSION|MAX_RUNTIME_SESSION_ID_LENGTH|MAX_FACT_DATA_BYTES|MAX_RECORD_BYTES|SEQUENCE_PATTERN/,
     "Shared durable-fact contracts may expose generic identity constraints, not Operational State record-envelope or storage limits.",
   )
