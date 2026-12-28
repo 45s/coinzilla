@@ -169,7 +169,7 @@ test("rejects unsupported broker selectors instead of treating them as provider 
   )
 })
 
-test("rejects a broker selector when only a different trading environment is configured", () => {
+test("filters a broker selector when its market belongs to another trading environment", () => {
   const selectedConfig = createAppConfig({
     strategies: {
       CG_coinGrabber: {
@@ -179,18 +179,28 @@ test("rejects a broker selector when only a different trading environment is con
             tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
             broker: BROKER_IDS.BINANCE,
           },
+          ETHUSDT: {
+            enabled: true,
+            tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
+            broker: BROKER_IDS.BINANCE,
+          },
         },
       },
     },
   })
 
-  assert.throws(
-    () => resolveExecutionRoutesByProvider({
-      appConfig: selectedConfig,
-      providers: [providers[1]],
-    }),
-    /no configured provider instance.*trading environment/i,
-  )
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: selectedConfig,
+    providers: [providers[1]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-live-secondary",
+    [{
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "ETHUSDT",
+    }],
+  ]], "A matching broker in another environment must be filtered while eligible markets still route to the provider")
 })
 
 test("selects provider accounts from each strategy market broker field", () => {
