@@ -166,6 +166,30 @@ tokenSpecificationsPath }),
   )
 })
 
+
+test("synchronizes missing configured markets before strict pair resolution", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-market-sync-"))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const configPath = join(directory, "config.mjs")
+  await writeFile(configPath, createConfigModule(createValidConfig()), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({ directory, specifications: {} })
+  const synchronizationCalls = []
+
+  const config = await loadConfig({
+    source: configPath,
+    tokenSpecificationsPath,
+    synchronizeMarketSpecifications: async ({ appConfig, missingSymbols, specificationPath }) => {
+      synchronizationCalls.push({ appConfig, missingSymbols, specificationPath })
+      await writeFile(specificationPath, JSON.stringify(createTokenSpecifications()), "utf8")
+    },
+  })
+
+  assert.equal(synchronizationCalls.length, 1, "Missing metadata must trigger exactly one startup synchronization.")
+  assert.deepEqual(synchronizationCalls[0].missingSymbols, ["LINKFDUSD"], "Synchronization must receive the exact missing configured markets.")
+  assert.equal(synchronizationCalls[0].appConfig.strategies.CG_coinGrabber.pairs.LINKFDUSD.enabled, true, "The strategy config must be passed to the synchronization boundary.")
+  assert.equal(config.strategies.CG_coinGrabber.pairs.LINKFDUSD.pricePrecision, 3, "The registry must be re-read and resolved after synchronization.")
+})
+
 test("rejects malformed token registry JSON with its source path", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-"))
   t.after(() => rm(directory, { recursive: true,
