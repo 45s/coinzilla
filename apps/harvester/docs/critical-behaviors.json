@@ -6806,7 +6806,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
         "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
         "src/shared/application/recovery-sell-cancellation-command.js",
-        "src/shared/application/recovery-sell-cancellation-application.js"
+        "src/shared/application/recovery-sell-cancellation-application.js",
+        "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js"
       ],
       "integrationRequired": true,
       "tests": [
