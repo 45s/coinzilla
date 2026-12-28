@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { createSubmissionDiagnostic } from "./transition-policy-diagnostic-data.js"
 
 function getLegacyPositionReducerEvaluationSkipReason({
   dependencies,
@@ -101,31 +102,34 @@ function isHumanReasonText(value) {
     !isReasonCode(value)
 }
 
-function getExplicitLegacyPositionReducerReason({ result, decision } = {}) {
-  const candidates = [
-    decision?.explanation,
-    decision?.reason,
+function getExplicitLegacyPositionReducerReason({ result, decision, outcome } = {}) {
+  const resultCandidates = [
     result.data?.explanation,
     result.data?.reasonText,
     isReasonCode(result.data?.reason) ? null : result.data?.reason,
   ]
+  const isFinalSubmissionOutcome = [
+    "DEFERRED",
+    "BROKER_REJECTED",
+    "AUTHORIZATION_DENIED",
+  ].includes(outcome)
+  const candidates = isFinalSubmissionOutcome
+    ? resultCandidates
+    : [
+      decision?.explanation,
+      decision?.reason,
+      ...resultCandidates,
+    ]
   return candidates.find(isHumanReasonText) ?? null
 }
 
-function resolveLegacyPositionReducerFallbackReason({ result, reasonCode, outcome } = {}) {
+function ensureLegacyPositionReducerReasonPrefix(reason) {
+  return reason.startsWith("REASON: ") ? reason : `REASON: ${reason}`
+}
+
+function resolveLegacyPositionReducerFallbackReason({ reasonCode } = {}) {
   if (LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS[reasonCode]) {
     return LEGACY_POSITION_REDUCER_REASON_DESCRIPTIONS[reasonCode]
-  }
-  if (outcome === "BROKER_REJECTED" || result.data?.rejected === true) {
-    return "The broker rejected the order submission."
-  }
-  if (outcome === "AUTHORIZATION_DENIED" || result.data?.allowed === false) {
-    return "The final submission authorization gate denied the action."
-  }
-  if (result.data?.deferred === true) {
-    return reasonCode
-      ? `Order submission was deferred because gate ${reasonCode} rejected the action.`
-      : "Order submission was deferred by a final execution gate."
   }
   if (reasonCode) {
     return `LPR decision was not executed because ${reasonCode.replaceAll("_", " ").toLowerCase()}.`
@@ -134,22 +138,30 @@ function resolveLegacyPositionReducerFallbackReason({ result, reasonCode, outcom
 }
 
 function getLegacyPositionReducerEvaluationReason({ result, decision, outcome } = {}) {
+  if (["DEFERRED", "BROKER_REJECTED", "AUTHORIZATION_DENIED"].includes(outcome)) {
+    const submissionDiagnostic = createSubmissionDiagnostic({
+      submission: result,
+      lifecycleDecision: decision,
+    })
+    return ensureLegacyPositionReducerReasonPrefix(submissionDiagnostic.reason)
+  }
   const explicitReason = getExplicitLegacyPositionReducerReason({
     result,
     decision,
+    outcome,
   })
   if (explicitReason) {
-    return explicitReason
+    return ensureLegacyPositionReducerReasonPrefix(explicitReason)
   }
   const reasonCode = getLegacyPositionReducerEvaluationReasonCode({
     result,
     decision,
   })
-  return resolveLegacyPositionReducerFallbackReason({
-    result,
-    reasonCode,
-    outcome,
-  })
+  return ensureLegacyPositionReducerReasonPrefix(
+    resolveLegacyPositionReducerFallbackReason({
+      reasonCode,
+    }),
+  )
 }
 
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result, marketEventId } = {}) {

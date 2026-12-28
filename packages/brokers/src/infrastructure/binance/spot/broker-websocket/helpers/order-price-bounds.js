@@ -111,7 +111,7 @@ async function readReferencePrice({ symbol, request }) {
 
 function validateAveragePrice({ data, avgPriceMins, symbol }) {
   if (!data || typeof data !== "object" || Array.isArray(data) ||
-      data.symbol !== symbol || data.mins !== avgPriceMins) {
+      (data.symbol !== undefined && data.symbol !== symbol) || data.mins !== avgPriceMins) {
     throw new TypeError(
       `Average-price response market/window does not match the required ${avgPriceMins}-minute constraint`,
     )

@@ -6112,7 +6112,9 @@
         "src/shared/application/recovery-sell-cancellation-command.js",
         "src/shared/application/recovery-sell-cancellation-application.js",
         "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
-        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
+        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
+        "src/bootstrap/user-data/handle-failed-user-data-order-event.js",
+        "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6379,6 +6381,11 @@
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.test.js",
           "name": "fails closed and pauses when LPR cancellation lacks Position or cycle ownership",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/user-data/create-user-data-event-handler.test.js",
+          "name": "classifies a nested Journal post-fill failure as terminal durability and keeps account admission closed",
           "kind": "failure"
         }
       ],
@@ -13410,6 +13417,24 @@
     },
     {
       "path": "src/operational-state/application/durable-fact-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/user-data/handle-failed-user-data-order-event.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

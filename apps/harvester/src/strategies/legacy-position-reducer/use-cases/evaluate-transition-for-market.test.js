@@ -195,7 +195,7 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
     "NO_REDUCIBLE_POSITION",
     "The skipped reason must be available as a stable diagnostic reason code.",
   )
-  assert.equal(loggerCalls[1].reason, "No recovery Position inventory is available for a SELL.")
+  assert.equal(loggerCalls[1].reason, "REASON: No recovery Position inventory is available for a SELL.")
 })
 
 
@@ -288,6 +288,7 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
           decision: {
             outcome: "SUBMIT",
             reasonCode: "BUY_TRANCHE_ELIGIBLE",
+            explanation: "REASON: The original BUY policy decision was eligible.",
           },
           reason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
         },
@@ -308,7 +309,46 @@ nodeTest("reports a deferred BUY as DEFERRED with the final submission-gate reas
   assert.equal(completed.submitted, false)
   assert.equal(completed.deferred, true)
   assert.equal(completed.reason,
-    "Order submission was deferred because an account-wide safety blocker is active.")
+    "REASON: Order submission was deferred because an account-wide safety blocker is active.",
+    "The final account-safety deferral must replace the stale BUY eligibility explanation and retain REASON formatting.")
+})
+
+nodeTest("uses the final dynamic price-bound explanation instead of the profitable policy explanation", async () => {
+  const loggerCalls = []
+  await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+      },
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          submitted: false,
+          deferred: true,
+          reasonCode: "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE",
+          reason: "Order price bounds could not be authoritatively resolved for ADAUSDT SELL",
+          decision: {
+            outcome: "SUBMIT",
+            reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+            explanation: "REASON: The single mixed SELL passes all profitability and supported exchange-filter requirements",
+          },
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
+  })
+
+  const completed = loggerCalls.find((event) =>
+    event.message === "LPR_ORDER_TRACE evaluation.completed")
+  assert.equal(completed.reasonCode, "DYNAMIC_ORDER_PRICE_BOUNDS_UNAVAILABLE")
+  assert.equal(completed.reason,
+    "REASON: Order price bounds could not be authoritatively resolved for ADAUSDT SELL",
+    "The final price-evidence deferral must replace the stale profitable-policy explanation.")
 })
 
 nodeTest("classifies broker rejection and authorization denial outcomes in LPR diagnostics", async () => {
@@ -487,10 +527,10 @@ nodeTest("explains deferred submission gates with and without a stable reason co
       deferred: true,
       reason: "CUSTOM_FINAL_GATE_REJECTED",
     }, "CUSTOM_FINAL_GATE_REJECTED",
-    "Order submission was deferred because gate CUSTOM_FINAL_GATE_REJECTED rejected the action."],
+    "REASON: Order submission was deferred because the final execution gate CUSTOM_FINAL_GATE_REJECTED rejected the action."],
     [{
       deferred: true,
-    }, undefined, "Order submission was deferred by a final execution gate."],
+    }, undefined, "REASON: The final execution gate deferred submission without providing a reason code or explanation."],
   ]) {
     const loggerCalls = []
     await evaluateLegacyPositionReducerTransitionForMarket({
@@ -547,4 +587,39 @@ nodeTest("preserves a thrown LPR evaluation error and its nested cause in failur
   assert.equal(failed.failure.name, "Error")
   assert.equal(failed.failure.cause.name, "TypeError")
   assert.equal(failed.failure.cause.message, cause.message)
+})
+
+nodeTest("reports generic non-final LPR outcomes without inventing final-gate predicates", async () => {
+  for (const [data, expectedReason] of [
+    [{ decision: { outcome: "SKIPPED" } }, "REASON: LPR transition completed without a human-readable policy explanation."],
+    [{
+      decision: {
+        outcome: "SKIPPED",
+        reasonCode: "CUSTOM_POLICY_WAIT",
+      },
+    }, "REASON: LPR decision was not executed because custom policy wait."],
+  ]) {
+    const loggerCalls = []
+    await evaluateLegacyPositionReducerTransitionForMarket({
+      dependencies: {
+        legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+        legacyPositionReducerLogger: {
+          debug: (event) => loggerCalls.push(event),
+        },
+        evaluateLegacyPositionReducerTransition: async () => ({
+          ok: true,
+          data,
+        }),
+      },
+      options: { symbol: "ADAUSDT" },
+      conservativeResult: {
+        ok: true,
+        data: {},
+      },
+    })
+    const completed = loggerCalls.find((event) =>
+      event.message === "LPR_ORDER_TRACE evaluation.completed")
+    assert.equal(completed.outcome, "SKIPPED")
+    assert.equal(completed.reason, expectedReason)
+  }
 })
