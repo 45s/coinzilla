@@ -49,7 +49,7 @@ function makeCompletedFact({ inventoryDisposition = null, ...overrides } = {}) {
     canonicalData.freeQuantity,
     canonicalData.inventoryDisposition,
   ])
-  const cycleId = sha256DurableFactValue(cycleIdentity)
+  const cycleId = sha256Utf8(cycleIdentity)
   return {
     factType: "RECOVERY_CYCLE_COMPLETED",
     factId: `recovery-cycle-completed:${MARKET_ID}:${cycleId}`,
@@ -107,7 +107,7 @@ function makeNotCompletedFact({
     canonicalData.outcome,
     canonicalData.reason,
   ])
-  const evaluationId = sha256DurableFactValue(evaluationIdentity)
+  const evaluationId = sha256Utf8(evaluationIdentity)
   return {
     factType: "RECOVERY_CYCLE_NOT_COMPLETED",
     factId: `recovery-cycle-not-completed:${MARKET_ID}:${evaluationId}`,

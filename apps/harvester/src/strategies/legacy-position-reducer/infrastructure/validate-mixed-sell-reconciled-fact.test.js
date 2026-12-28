@@ -35,7 +35,7 @@ function makeFact({ factType = "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED", 
     : "legacy-position-reducer-mixed-sell-reconciled"
   return {
     factType,
-    factId: `${prefix}:${sha256DurableFactValue(identity)}`,
+    factId: `${prefix}:${sha256Utf8(identity)}`,
     canonicalData: data,
   }
 }
