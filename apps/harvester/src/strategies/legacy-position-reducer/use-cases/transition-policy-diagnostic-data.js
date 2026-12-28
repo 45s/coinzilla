@@ -279,7 +279,7 @@ function resolveSubmissionReason({
     return "The broker acknowledged the order submission."
   }
   if (deferred) {
-    return "Order submission was deferred by an execution gate."
+    return "Order submission was deferred by a final execution gate."
   }
   return "Order submission did not complete."
 }
