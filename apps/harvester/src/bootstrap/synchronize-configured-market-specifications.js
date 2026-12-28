@@ -1,11 +1,26 @@
 import { readFile } from "node:fs/promises"
 import { resolveProviderInstances } from "./providers/resolve-provider-instances.js"
-import { mergeTokenSpecifications, validateTokenSpecifications } from "../infrastructure/config/token-specifications.js"
+import {
+  mergeTokenSpecifications,
+  validateTokenSpecifications,
+} from "../infrastructure/config/token-specifications.js"
 import { writeTokenSpecificationsAtomically } from "../infrastructure/config/write-token-specifications-atomically.js"
 
 const REQUIRED_TRADING_RULE_TYPES = Object.freeze([
-  "PRICE_INCREMENT", "MIN_PRICE", "MAX_PRICE", "QUANTITY_INCREMENT",
-  "MIN_QUANTITY", "MAX_QUANTITY", "MIN_NOTIONAL", "MAX_NOTIONAL",
+  "PRICE_INCREMENT",
+  "MIN_PRICE",
+  "MAX_PRICE",
+  "QUANTITY_INCREMENT",
+  "MIN_QUANTITY",
+  "MAX_QUANTITY",
+  "MIN_NOTIONAL",
+  "MAX_NOTIONAL",
+])
+const TRADING_RULE_STATUSES = new Set([
+  "SUPPORTED",
+  "UNSUPPORTED",
+  "DYNAMIC",
+  "UNKNOWN",
 ])
 
 function validateTradingRules({ tradingRules, symbol }) {
@@ -13,66 +28,135 @@ function validateTradingRules({ tradingRules, symbol }) {
   if (!Array.isArray(constraints) || constraints.length !== REQUIRED_TRADING_RULE_TYPES.length) {
     throw new Error(`Broker metadata for ${symbol} must contain all eight canonical trading constraints`)
   }
+
   const byType = new Map()
   for (const constraint of constraints) {
-    if (!constraint || !REQUIRED_TRADING_RULE_TYPES.includes(constraint.type) || byType.has(constraint.type)) {
+    if (
+      !constraint ||
+      !REQUIRED_TRADING_RULE_TYPES.includes(constraint.type) ||
+      byType.has(constraint.type) ||
+      !TRADING_RULE_STATUSES.has(constraint.status)
+    ) {
       throw new Error(`Broker metadata for ${symbol} contains an unknown or duplicate trading constraint`)
     }
     if (constraint.status === "SUPPORTED") {
       if (typeof constraint.value?.amount !== "string") {
         throw new Error(`Supported ${constraint.type} for ${symbol} must contain an exact decimal amount`)
       }
-    } else if (!["UNSUPPORTED", "DYNAMIC", "UNKNOWN"].includes(constraint.status) || constraint.value !== undefined) {
-      throw new Error(`Broker metadata for ${symbol} contains an invalid ${constraint.type} status`)
+    } else if (constraint.value !== undefined) {
+      throw new Error(`Unsupported ${constraint.type} for ${symbol} must not contain a value`)
     }
     byType.set(constraint.type, constraint)
   }
+
   if (REQUIRED_TRADING_RULE_TYPES.some((type) => !byType.has(type))) {
     throw new Error(`Broker metadata for ${symbol} is missing a canonical trading constraint`)
   }
   return tradingRules
 }
+
 function resolveIncrement({ tradingRules, type, symbol }) {
-  const constraint = tradingRules?.constraints?.find((item) => item.type === type)
-  if (constraint?.status !== "SUPPORTED" || typeof constraint.value?.amount !== "string") {
+  const constraint = tradingRules.constraints.find((item) => item.type === type)
+  if (constraint.status !== "SUPPORTED" || typeof constraint.value?.amount !== "string") {
     throw new Error(`Broker metadata for ${symbol} is missing supported ${type}`)
   }
   return constraint.value.amount
 }
 
+function normalizeTradingRules({ tradingRules }) {
+  return tradingRules.constraints
+    .map(({ type, status, value }) => ({
+      type,
+      status,
+      ...(value === undefined ? {} : { value: value.amount }),
+    }))
+    .sort((left, right) => left.type.localeCompare(right.type))
+}
+
+function normalizeUnvalidatedConstraints({ constraints }) {
+  return constraints
+    .map(({ type, scope, sourceFilterType }) => ({
+      type,
+      scope,
+      sourceFilterType,
+    }))
+    .sort((left, right) =>
+      `${left.type}:${left.scope}:${left.sourceFilterType}`.localeCompare(
+        `${right.type}:${right.scope}:${right.sourceFilterType}`,
+      ),
+    )
+}
+
 function resolveMetadata({ symbol, data }) {
+  const tradingRules = validateTradingRules({
+    tradingRules: data?.tradingRules,
+    symbol,
+  })
   const market = data?.market
-  validateTradingRules({ tradingRules: data?.tradingRules, symbol })
-  if (market?.symbol !== symbol || typeof market?.baseAsset?.code !== "string" || typeof market?.quoteAsset?.code !== "string") {
+  if (
+    market?.symbol !== symbol ||
+    typeof market?.baseAsset?.code !== "string" ||
+    typeof market?.quoteAsset?.code !== "string"
+  ) {
     throw new Error(`Broker returned incomplete or mismatched market identity for ${symbol}`)
   }
-  if (!Array.isArray(data.supportedOrderTypes) || data.supportedOrderTypes.length === 0 ||
-      !Array.isArray(data.unvalidatedConstraints)) {
+  if (
+    !Array.isArray(data.supportedOrderTypes) ||
+    data.supportedOrderTypes.length === 0 ||
+    !Array.isArray(data.unvalidatedConstraints)
+  ) {
     throw new Error(`Broker metadata for ${symbol} is missing supported order types or constraint diagnostics`)
   }
+
   return {
     symbol,
     baseAsset: market.baseAsset.code,
     quoteAsset: market.quoteAsset.code,
-    tickSize: resolveIncrement({ tradingRules: data.tradingRules, type: "PRICE_INCREMENT", symbol }),
-    stepSize: resolveIncrement({ tradingRules: data.tradingRules, type: "QUANTITY_INCREMENT", symbol }),
-    tradingRules: data.tradingRules.constraints.map(({ type, status, value }) => ({
-      type,
-      status,
-      ...(value === undefined ? {} : { value: value.amount }),
-    })),
-    supportedOrderTypes: [...data.supportedOrderTypes],
-    unvalidatedConstraints: data.unvalidatedConstraints.map(({ type, scope, sourceFilterType }) => ({
-      type,
-      scope,
-      sourceFilterType,
-    })),
+    tickSize: resolveIncrement({
+      tradingRules,
+      type: "PRICE_INCREMENT",
+      symbol,
+    }),
+    stepSize: resolveIncrement({
+      tradingRules,
+      type: "QUANTITY_INCREMENT",
+      symbol,
+    }),
+    tradingRules: normalizeTradingRules({ tradingRules }),
+    supportedOrderTypes: [...data.supportedOrderTypes].sort(),
+    unvalidatedConstraints: normalizeUnvalidatedConstraints({
+      constraints: data.unvalidatedConstraints,
+    }),
   }
 }
 
 async function readSpecifications({ specificationPath }) {
   const source = await readFile(specificationPath, "utf8")
   return validateTokenSpecifications(JSON.parse(source))
+}
+
+function createAdapters({ providers, logger }) {
+  return providers.map((provider) => provider.brokerAdapterFactory({ logger }))
+}
+
+function assertAdapterContracts({ adapters, providers }) {
+  adapters.forEach((adapter, index) => {
+    if (
+      typeof adapter?.getSymbolFilters !== "function" ||
+      typeof adapter?.connect !== "function" ||
+      typeof adapter?.disconnect !== "function"
+    ) {
+      throw new Error(
+        `Configured broker ${providers[index].providerInstanceId} does not support read-only market metadata synchronization`,
+      )
+    }
+  })
+}
+
+async function connectAdapters({ adapters }) {
+  for (const adapter of adapters) {
+    await adapter.connect()
+  }
 }
 
 async function disconnectAdapters({ adapters, logger }) {
@@ -84,15 +168,73 @@ async function disconnectAdapters({ adapters, logger }) {
       failures.push(error)
     }
   }
-  if (failures.length) {
-    logger?.error?.({ message: "Market metadata broker cleanup failed", errors: failures.map((error) => error.message) })
-    throw new AggregateError(failures, "Unable to close broker adapters after market metadata synchronization")
+  if (failures.length > 0) {
+    try {
+      logger?.error?.({
+        message: "Market metadata broker cleanup failed",
+        errors: failures.map((error) => error.message),
+      })
+    } catch {
+      // Cleanup diagnostics must not hide the native cleanup failures.
+    }
+    throw new AggregateError(
+      failures,
+      "Unable to close broker adapters after market metadata synchronization",
+    )
   }
 }
 
+async function fetchMarketMetadata({ adapter, symbol }) {
+  const result = await adapter.getSymbolFilters({ symbol })
+  if (!result?.ok || !result.data) {
+    const details = result?.errors?.map((error) => error?.message ?? String(error)).join("; ")
+    const detailSuffix = details ? `: ${details}` : ""
+    throw new Error(`Unable to synchronize market metadata for ${symbol}${detailSuffix}`)
+  }
+  return resolveMetadata({ symbol, data: result.data })
+}
+
+async function fetchCanonicalMarketMetadata({ adapters, symbol }) {
+  const metadataByProvider = []
+  for (const adapter of adapters) {
+    metadataByProvider.push(await fetchMarketMetadata({ adapter, symbol }))
+  }
+  const [canonical, ...otherMetadata] = metadataByProvider
+  if (
+    otherMetadata.some((metadata) =>
+      JSON.stringify(metadata) !== JSON.stringify(canonical),
+    )
+  ) {
+    throw new Error(`Configured brokers returned conflicting market metadata for ${symbol}`)
+  }
+  return canonical
+}
+
+async function fetchMissingMarketMetadata({ adapters, missingSymbols }) {
+  const metadata = []
+  for (const symbol of missingSymbols) {
+    metadata.push(await fetchCanonicalMarketMetadata({ adapters, symbol }))
+  }
+  return metadata
+}
+
+function mergeMissingMarketMetadata({ current, metadata }) {
+  let updated = current
+  for (const marketMetadata of metadata) {
+    const { baseAsset, symbol } = marketMetadata
+    if (!updated[baseAsset]?.markets?.[symbol]) {
+      updated = mergeTokenSpecifications({
+        tokenSpecifications: updated,
+        metadata: marketMetadata,
+      })
+    }
+  }
+  return updated
+}
+
 /**
- * Synchronize only missing configured markets through the configured broker adapters.
- * This is read-only exchange access; no order operation is exposed by this workflow.
+ * Synchronize only missing configured markets through configured broker adapters.
+ * This workflow performs read-only exchange access and never exposes order operations.
  */
 export async function synchronizeConfiguredMarketSpecifications({
   appConfig,
@@ -102,54 +244,57 @@ export async function synchronizeConfiguredMarketSpecifications({
   specificationPath,
   logger,
 } = {}) {
-  if (!Array.isArray(missingSymbols) || missingSymbols.length === 0) return
-  const providers = resolveProviderInstances({ appConfig, env, adapterFactories })
-  if (providers.length === 0) throw new Error("Market metadata synchronization requires a configured broker")
-  const adapters = []
+  if (!Array.isArray(missingSymbols) || missingSymbols.length === 0) {
+    return
+  }
+
+  const providers = resolveProviderInstances({
+    appConfig,
+    env,
+    adapterFactories,
+  })
+  if (providers.length === 0) {
+    throw new Error("Market metadata synchronization requires a configured broker")
+  }
+
+  const adapters = createAdapters({ providers, logger })
   let operationError
   try {
-    for (const provider of providers) {
-      const adapter = provider.brokerAdapterFactory({ logger })
-      if (typeof adapter.getSymbolFilters !== "function" || typeof adapter.connect !== "function" || typeof adapter.disconnect !== "function") {
-        throw new Error(`Configured broker ${provider.providerInstanceId} does not support read-only market metadata synchronization`)
-      }
-      adapters.push(adapter)
-      await adapter.connect()
-    }
+    assertAdapterContracts({ adapters, providers })
+    await connectAdapters({ adapters })
     const current = await readSpecifications({ specificationPath })
-    let updated = current
-    for (const symbol of missingSymbols) {
-      const metadataByProvider = []
-      for (const adapter of adapters) {
-        const result = await adapter.getSymbolFilters({ symbol })
-        if (!result?.ok || !result.data) {
-          const details = result?.errors?.map((error) => error?.message ?? String(error)).join("; ")
-          throw new Error(`Unable to synchronize market metadata for ${symbol}${details ? `: ${details}` : ""}`)
-        }
-        metadataByProvider.push(resolveMetadata({ symbol, data: result.data }))
-      }
-      const canonical = metadataByProvider[0]
-      if (metadataByProvider.some((metadata) => JSON.stringify(metadata) !== JSON.stringify(canonical))) {
-        throw new Error(`Configured brokers returned conflicting market metadata for ${symbol}`)
-      }
-      if (!updated[canonical.baseAsset]?.markets?.[symbol]) {
-        updated = mergeTokenSpecifications({ tokenSpecifications: updated, metadata: canonical })
-      }
-    }
+    const metadata = await fetchMissingMarketMetadata({
+      adapters,
+      missingSymbols,
+    })
+    const updated = mergeMissingMarketMetadata({ current, metadata })
     if (updated !== current) {
-      await writeTokenSpecificationsAtomically({ specificationPath, tokenSpecifications: updated })
+      await writeTokenSpecificationsAtomically({
+        specificationPath,
+        tokenSpecifications: updated,
+      })
     }
   } catch (error) {
     operationError = error
-    throw error
-  } finally {
-    try {
-      await disconnectAdapters({ adapters, logger })
-    } catch (cleanupError) {
-      if (operationError) {
-        throw new AggregateError([operationError, cleanupError], "Market metadata synchronization failed and broker cleanup was incomplete", { cause: operationError })
-      }
-      throw cleanupError
-    }
+  }
+
+  let cleanupError
+  try {
+    await disconnectAdapters({ adapters, logger })
+  } catch (error) {
+    cleanupError = error
+  }
+
+  if (operationError && cleanupError) {
+    throw new AggregateError(
+      [operationError, cleanupError],
+      "Market metadata synchronization failed and broker cleanup was incomplete",
+    )
+  }
+  if (operationError) {
+    throw operationError
+  }
+  if (cleanupError) {
+    throw cleanupError
   }
 }
