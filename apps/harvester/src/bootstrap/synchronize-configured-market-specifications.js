@@ -243,6 +243,31 @@ function mergeMissingMarketMetadata(options) {
   return updated
 }
 
+async function synchronizeMissingMarketSpecifications(options) {
+  const { adapters, providers, missingSymbols, specificationPath } = options
+  assertAdapterContracts({
+    adapters,
+    providers,
+  })
+  await connectAdapters({
+    adapters,
+  })
+  const current = await readSpecifications({ specificationPath })
+  const metadata = await fetchMissingMarketMetadata({
+    adapters,
+    missingSymbols,
+  })
+  const updated = mergeMissingMarketMetadata({
+    current,
+    metadata,
+  })
+  if (updated !== current) {
+    await writeTokenSpecificationsAtomically({
+      specificationPath,
+      tokenSpecifications: updated,
+    })
+  }
+}
 /**
  * Synchronize only missing configured markets through configured broker adapters.
  * This workflow performs read-only exchange access and never exposes order operations.
@@ -254,6 +279,54 @@ export async function synchronizeConfiguredMarketSpecifications({
   missingSymbols,
   specificationPath,
   logger,
+} = {}) {
+  if (!Array.isArray(missingSymbols) || missingSymbols.length === 0) {
+    return
+  }
+  const providers = resolveProviderInstances({
+    appConfig,
+    env,
+    adapterFactories,
+  })
+  if (providers.length === 0) {
+    throw new Error("Market metadata synchronization requires a configured broker")
+  }
+  const adapters = createAdapters({
+    providers,
+    logger,
+  })
+  let operationError
+  try {
+    await synchronizeMissingMarketSpecifications({
+      adapters,
+      providers,
+      missingSymbols,
+      specificationPath,
+    })
+  } catch (error) {
+    operationError = error
+  }
+  let cleanupError
+  try {
+    await disconnectAdapters({
+      adapters,
+      logger,
+    })
+  } catch (error) {
+    cleanupError = error
+  }
+  if (operationError && cleanupError) {
+    throw new AggregateError(
+      [operationError, cleanupError],
+      "Market metadata synchronization failed and broker cleanup was incomplete",
+    )
+  }
+  if (operationError) {
+    throw operationError
+  }
+  if (cleanupError) {
+    throw cleanupError
+  }
 } = {}) {
   if (!Array.isArray(missingSymbols) || missingSymbols.length === 0) {
     return
