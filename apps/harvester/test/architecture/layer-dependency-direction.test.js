@@ -596,3 +596,53 @@ test("Operational State canonical serialization is implemented inside its owning
     "Operational State record integrity digests must remain directly owned by its infrastructure context.",
   )
 })
+
+
+test("Operational State record schema bounds remain owned by its infrastructure context", async () => {
+  const sharedSchemaSource = await readFile(
+    path.join(sourceRoot, "shared/domain/durable-fact-schema.js"),
+    "utf8",
+  )
+  const operationalStateSchemaSource = await readFile(
+    path.join(sourceRoot, "operational-state/infrastructure/helpers/fact-schema.js"),
+    "utf8",
+  )
+
+  assert.doesNotMatch(
+    sharedSchemaSource,
+    /FORMAT_VERSION|DEFAULT_SCHEMA_VERSION|MAX_RUNTIME_SESSION_ID_LENGTH|MAX_FACT_DATA_BYTES|MAX_RECORD_BYTES|SEQUENCE_PATTERN/,
+    "Shared durable-fact contracts may expose generic identity constraints, not Operational State record-envelope or storage limits.",
+  )
+  assert.match(
+    operationalStateSchemaSource,
+    /export const FORMAT_VERSION/,
+    "Operational State format version must be defined by its owning infrastructure context.",
+  )
+  assert.match(
+    operationalStateSchemaSource,
+    /export const MAX_RECORD_BYTES/,
+    "Operational State record-size bounds must be defined by its owning infrastructure context.",
+  )
+})
+
+test("Trading History HTTP infrastructure does not import or name YouTube Manager", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = modules
+    .filter(({ file }) =>
+      file.startsWith("apps/harvester/src/infrastructure/http/trading-history-api") ||
+      file.startsWith("apps/harvester/src/bootstrap/trading-history/")
+    )
+    .filter(({ source }) => /youtube-manager|YoutubeManager|youtubeManager/.test(source))
+    .map(({ file }) => file)
+    .sort()
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "Trading History transport and composition must not depend on YouTube Manager's private infrastructure or feature-specific request/availability fields.",
+      "The process-level local API composition root injects feature-owned request handlers through a neutral additionalRequestHandler port.",
+      JSON.stringify(violations, null, 2),
+    ].join("\\n"),
+  )
+})
