@@ -163,7 +163,7 @@ test("preserves bounded Conservative market safety evidence through the strategy
     }],
   })
 
-  const market = record.safetySnapshot.markets[0]
+  const [market] = record.safetySnapshot.markets
   assert.equal(market.marketSafetyDiagnostics.recoverySellCoverage.failureReason,
     "MARKET_PRICE_REFRESH_TIMEOUT")
   assert.equal(market.marketSafetyDiagnostics.recoverySellCoverage.currentMarketPriceEventId, 911)
@@ -182,7 +182,10 @@ test("preserves bounded Conservative market safety evidence through the strategy
     "Nested diagnostic objects must remain bounded by depth.")
 })
 test("emits failed participant diagnostics at warning level while retaining debug diagnostics", () => {
-  const records = { debug: [], warn: [] }
+  const records = {
+    debug: [],
+    warn: [],
+  }
   logStrategyShutdownDiagnostic({
     logger: {
       debug: (record) => records.debug.push(record),
@@ -191,7 +194,10 @@ test("emits failed participant diagnostics at warning level while retaining debu
     diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
     participant: { strategyId: "CG_coinGrabber" },
     status: "FAILED",
-    safetySnapshot: [{ symbol: "ADAUSDT", blockers: ["JOURNAL_NOT_DURABLE"] }],
+    safetySnapshot: [{
+      symbol: "ADAUSDT",
+      blockers: ["JOURNAL_NOT_DURABLE"],
+    }],
   })
 
   assert.equal(records.debug.length, 1)
@@ -233,7 +239,10 @@ test("falls back to error logging when warning level is unavailable", () => {
     },
     diagnosticEvent: "PARTICIPANT_WAIT_FAILED",
     status: "FAILED",
-    safetySnapshot: [{ symbol: "LINKUSDT", blockers: ["JOURNAL_NOT_DURABLE"] }],
+    safetySnapshot: [{
+      symbol: "LINKUSDT",
+      blockers: ["JOURNAL_NOT_DURABLE"],
+    }],
   })
   assert.equal(records.length, 1)
   assert.equal(records[0].safetySnapshot.markets[0].blockers[0], "JOURNAL_NOT_DURABLE")
