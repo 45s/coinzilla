@@ -38,29 +38,38 @@ const solAsset = new Asset({ id: "asset:SOL",
 code: "SOL" })
 const adaAsset = new Asset({ id: "asset:ADA",
 code: "ADA" })
-const linkAsset = new Asset({ id: "asset:LINK",
-code: "LINK" })
-const zroAsset = new Asset({ id: "asset:ZRO",
-code: "ZRO" })
+const linkAsset = new Asset({
+  id: "asset:LINK",
+  code: "LINK",
+})
+const zroAsset = new Asset({
+  id: "asset:ZRO",
+  code: "ZRO",
+})
 const markets = [
-  new Market({ venue: "binance",
-symbol: "DOGEUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "DOGEUSDT",
 baseAsset: dogeAsset,
 quoteAsset }),
-  new Market({ venue: "binance",
-symbol: "SOLUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "SOLUSDT",
 baseAsset: solAsset,
 quoteAsset }),
-  new Market({ venue: "binance",
-symbol: "ADAUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "ADAUSDT",
 baseAsset: adaAsset,
 quoteAsset }),
-  new Market({ venue: "binance",
-symbol: "LINKUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "LINKUSDT",
 baseAsset: linkAsset,
 quoteAsset }),
-  new Market({ venue: "binance",
-symbol: "ZROUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "ZROUSDT",
 baseAsset: zroAsset,
 quoteAsset }),
 ]
