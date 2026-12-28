@@ -18,7 +18,8 @@ function normalizeShutdownStageDetail(value, maxLength = 48) {
     return null
   }
   const normalized = value.replace(/[\\r\\n]+/g, " ").trim()
-  if (!/^[A-Za-z0-9 _.,:;()/%+=-]+$/.test(normalized)) {
+  if (!/^[A-Za-z0-9 _.,:;()/%+=-]+$/.test(normalized)
+    || /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\\s*[:=]\\s*\\S+/i.test(normalized)) {
     return null
   }
   return normalized.length > maxLength
