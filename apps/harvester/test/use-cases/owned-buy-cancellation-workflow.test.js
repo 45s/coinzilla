@@ -100,7 +100,7 @@ test("fails closed when the final owned-order registry read throws after broker 
 
   assert.equal(result.ok, false)
   assert.equal(result.errors[0].cause, registryError)
-  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_OPERATIONAL_STATE_REGISTRY_RECONCILIATION_FAILED")
+  assert.equal(result.errors[0].code, "HARVESTER_CONSERVATIVE_DURABLE_INTENT_REGISTRY_RECONCILIATION_FAILED")
   assert.equal(result.reasonCode, "SHUTDOWN_BUY_CANCELLATION_REGISTRY_RECONCILIATION_FAILED")
   assert.deepEqual(published, ["owned-buy"])
 })
