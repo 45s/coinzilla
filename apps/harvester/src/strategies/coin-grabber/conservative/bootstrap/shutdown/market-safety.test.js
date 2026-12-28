@@ -267,8 +267,12 @@ test("contains diagnostic sink failures without changing market safety", async (
     debug() {
       throw new Error("diagnostic sink unavailable")
     },
-    error() {},
-    info() {},
+    error() {
+      throw new Error("error logger unavailable")
+    },
+    info() {
+      throw new Error("info logger unavailable")
+    },
   }
   const auditFailure = await secureMarket(dependencies({
     logger,
@@ -296,6 +300,15 @@ test("contains diagnostic sink failures without changing market safety", async (
   }))
   assert.equal(blocked.ok, false,
     "A diagnostic sink failure must not hide an explicit market blocker.")
+
+  const safe = await secureMarket(dependencies({
+    logger,
+    engine: engine(),
+  }))
+  assert.deepEqual(safe, {
+    ok: true,
+    blockers: [],
+  }, "A diagnostic sink failure must not turn proven market safety into a shutdown failure.")
 })
 
 test("records an abort at the market-safety boundary", async () => {
