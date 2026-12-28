@@ -893,7 +893,10 @@ test("does not duplicate raw trade receipt and generic processed logs at the use
 })
 
 test("treats a terminal durability failure as accounting-unsafe and logs its specific cause", async () => {
-  const state = createState({ ready: true, recoveryGeneration: 7 })
+  const state = createState({
+    ready: true,
+    recoveryGeneration: 7,
+  })
   const logs = []
   await handleFailedOrderEvent({
     processed: {
@@ -929,7 +932,10 @@ test("treats a terminal durability failure as accounting-unsafe and logs its spe
 })
 
 test("marks post-fill reconciliation required when snapshot refresh is unavailable without requiring a logger", async () => {
-  const state = createState({ ready: true, recoveryGeneration: 9 })
+  const state = createState({
+    ready: true,
+    recoveryGeneration: 9,
+  })
   const refreshed = await refreshAccountSnapshotBeforeEvaluation({
     state,
     symbol: "LINKUSDT",
