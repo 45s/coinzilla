@@ -279,4 +279,52 @@ export async function synchronizeConfiguredMarketSpecifications({
   missingSymbols,
   specificationPath,
   logger,
+} = {}) {
+  if (!Array.isArray(missingSymbols) || missingSymbols.length === 0) {
+    return
+  }
+  const providers = resolveProviderInstances({
+    appConfig,
+    env,
+    adapterFactories,
+  })
+  if (providers.length === 0) {
+    throw new Error("Market metadata synchronization requires a configured broker")
+  }
+  const adapters = createAdapters({
+    providers,
+    logger,
+  })
+  let operationError
+  try {
+    await synchronizeMissingMarketSpecifications({
+      adapters,
+      providers,
+      missingSymbols,
+      specificationPath,
+    })
+  } catch (error) {
+    operationError = error
+  }
+  let cleanupError
+  try {
+    await disconnectAdapters({
+      adapters,
+      logger,
+    })
+  } catch (error) {
+    cleanupError = error
+  }
+  if (operationError && cleanupError) {
+    throw new AggregateError(
+      [operationError, cleanupError],
+      "Market metadata synchronization failed and broker cleanup was incomplete",
+    )
+  }
+  if (operationError) {
+    throw operationError
+  }
+  if (cleanupError) {
+    throw cleanupError
+  }
 }
