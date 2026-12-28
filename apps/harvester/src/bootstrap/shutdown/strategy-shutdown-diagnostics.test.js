@@ -101,7 +101,7 @@ const marketSafetyEvidence = {
     marketPriceEventIdAtCoverage: null,
     currentMarketPriceEventId: 911,
     buyEvidenceMatches: true,
-    findings: Array.from({ length: 12 }, (_, index) => ({
+    findings: Array.from({ length: 12 }).map((_, index) => ({
       symbol: "DOGEUSDT",
       reason: `RECOVERY_SELL_COVERAGE_UNVERIFIED_${index}`,
       requiredQuantity: "398",
@@ -134,7 +134,7 @@ const marketSafetyEvidence = {
   externalBlockers: [],
   apiKey: "must-not-be-logged",
   unsupportedValue: Symbol("diagnostic"),
-  propertyOverflow: Object.fromEntries(Array.from({ length: 42 }, (_, index) => [
+  propertyOverflow: Object.fromEntries(Array.from({ length: 42 }).map((_, index) => [
     `field${index}`,
     index,
   ])),
