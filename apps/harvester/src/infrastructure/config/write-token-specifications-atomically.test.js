@@ -15,9 +15,33 @@ async function releaseInitialLock({ lockPath }) {
   }
 }
 
+function assertRegistryContainsExpectedMarkets({ registry }) {
+  assert.deepEqual(
+    registry.LINK.markets.LINKUSDT,
+    {
+      quoteAsset: "USDT",
+      pricePrecision: 3,
+      quantityPrecision: 2,
+    },
+    "Existing operator precision must win over a stale synchronization candidate.",
+  )
+  assert.deepEqual(
+    registry.LINK.markets.LINKFDUSD,
+    {
+      quoteAsset: "FDUSD",
+      pricePrecision: 2,
+      quantityPrecision: 3,
+    },
+    "A missing market must be added atomically.",
+  )
+}
+
 test("atomically adds market metadata without replacing existing operator specifications", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const specificationPath = path.join(directory, "token-specification.json")
   await writeFile(
     specificationPath,
@@ -58,24 +82,7 @@ test("atomically adds market metadata without replacing existing operator specif
   })
 
   const registry = JSON.parse(await readFile(specificationPath, "utf8"))
-  assert.deepEqual(
-    registry.LINK.markets.LINKUSDT,
-    {
-      quoteAsset: "USDT",
-      pricePrecision: 3,
-      quantityPrecision: 2,
-    },
-    "Existing operator precision must win over a stale synchronization candidate.",
-  )
-  assert.deepEqual(
-    registry.LINK.markets.LINKFDUSD,
-    {
-      quoteAsset: "FDUSD",
-      pricePrecision: 2,
-      quantityPrecision: 3,
-    },
-    "A missing market must be added atomically.",
-  )
+  assertRegistryContainsExpectedMarkets({ registry })
   assert.deepEqual(
     await readdir(directory),
     ["token-specification.json"],
@@ -85,10 +92,17 @@ test("atomically adds market metadata without replacing existing operator specif
 
 test("refuses to write while another market specification synchronization holds the lock", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-lock-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const specificationPath = path.join(directory, "token-specification.json")
   await writeFile(specificationPath, "{}", "utf8")
-  await writeFile(specificationPath + ".market-specifications.lock", "active", "utf8")
+  await writeFile(
+    path.join(directory, "token-specification.json.market-specifications.lock"),
+    "active",
+    "utf8",
+  )
 
   await assert.rejects(
     writeTokenSpecificationsAtomically({
@@ -108,9 +122,12 @@ test("refuses to write while another market specification synchronization holds 
 
 test("waits for an active writer and then merges the new market", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-wait-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const specificationPath = path.join(directory, "token-specification.json")
-  const lockPath = `${specificationPath}.market-specifications.lock`
+  const lockPath = path.join(directory, "token-specification.json.market-specifications.lock")
   await writeFile(specificationPath, "{}", "utf8")
   await writeFile(lockPath, "active", "utf8")
   setTimeout(() => releaseInitialLock({ lockPath }), 20)
@@ -143,7 +160,10 @@ test("waits for an active writer and then merges the new market", async (t) => {
 
 test("rejects malformed registry content before replacing the current file", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-invalid-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const specificationPath = path.join(directory, "token-specification.json")
   await writeFile(specificationPath, "{}", "utf8")
 
