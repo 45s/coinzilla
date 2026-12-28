@@ -26,7 +26,9 @@ test("strategy shutdown diagnostics bound safety evidence and failure details", 
           code: "MARKET_STREAM_TIMEOUT",
           reason: "NO_FRESH_EVENT",
           cause: Object.assign(new Error("nested refresh cause"), {
-            cause: new Error("deepest refresh cause"),
+            cause: Object.assign(new Error("deepest refresh cause"), {
+              cause: new Error("fourth refresh cause"),
+            }),
           }),
         }),
       },
