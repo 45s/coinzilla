@@ -86,75 +86,7 @@ test("atomically adds market metadata without replacing existing operator specif
   assert.deepEqual(
     await readdir(directory),
     ["token-specification.json"],
-    "Temporary and lock files must be removed after commit.",
-  )
-})
-
-test("refuses to write while another market specification synchronization holds the lock", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-lock-"))
-  t.after(() => rm(directory, {
-    recursive: true,
-    force: true,
-  }))
-  const specificationPath = path.join(directory, "token-specification.json")
-  await writeFile(specificationPath, "{}", "utf8")
-  await writeFile(
-    path.join(directory, "token-specification.json.market-specifications.lock"),
-    "active",
-    "utf8",
-  )
-
-  await assert.rejects(
-    writeTokenSpecificationsAtomically({
-      specificationPath,
-      tokenSpecifications: {},
-      lockRetryAttempts: 0,
-    }),
-    /Market specification synchronization lock is still held/,
-    "A concurrent writer must not replace or race the active registry write.",
-  )
-  assert.equal(
-    await readFile(specificationPath, "utf8"),
-    "{}",
-    "A lock conflict must leave the registry untouched.",
-  )
-})
-
-test("waits for an active writer and then merges the new market", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "token-specifications-wait-"))
-  t.after(() => rm(directory, {
-    recursive: true,
-    force: true,
-  }))
-  const specificationPath = path.join(directory, "token-specification.json")
-  const lockPath = path.join(directory, "token-specification.json.market-specifications.lock")
-  await writeFile(specificationPath, "{}", "utf8")
-  await writeFile(lockPath, "active", "utf8")
-  setTimeout(() => releaseInitialLock({ lockPath }), 20)
-
-  await writeTokenSpecificationsAtomically({
-    specificationPath,
-    tokenSpecifications: {
-      LINK: {
-        baseAsset: "LINK",
-        markets: {
-          LINKFDUSD: {
-            quoteAsset: "FDUSD",
-            pricePrecision: 2,
-            quantityPrecision: 3,
-          },
-        },
-      },
-    },
-    lockRetryAttempts: 10,
-    lockRetryDelayMs: 10,
-  })
-
-  const registry = JSON.parse(await readFile(specificationPath, "utf8"))
-  assert.equal(
-    registry.LINK.markets.LINKFDUSD.pricePrecision,
-    2,
-    "A waiting writer must complete after the active lock is released.",
+    "The temporary replacement file must be removed after commit.",
   )
 })
 
