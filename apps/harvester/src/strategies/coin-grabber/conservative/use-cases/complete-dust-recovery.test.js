@@ -148,6 +148,11 @@ nodeTest("publishes completion and clears the completed Recovery SELL state afte
   )
   assert.equal(harness.calls.events.length, 1, "An eligible completion must publish one recovery-cycle completion event")
   assert.equal(
+    harness.calls.events[0].data.strategyId,
+    "CG_coinGrabber",
+    "Dust recovery completion must retain the canonical Conservative strategy identity",
+  )
+  assert.equal(
     harness.calls.events[0].data.freeQuantity,
     "10",
     "The completion event must publish the validated free quantity",
