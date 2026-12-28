@@ -242,7 +242,11 @@ export function validateTokenSpecifications(tokenSpecifications) {
         value: market.quantityPrecision,
         field: `${baseAsset}.${symbol}.quantityPrecision`,
       })
-      validateExtendedMarketMetadata({ market, baseAsset, symbol })
+      validateExtendedMarketMetadata({
+        market,
+        baseAsset,
+        symbol,
+      })
       if (marketOwners.has(symbol)) {
         throw new Error(`Market ${symbol} is assigned to multiple token entries`)
       }
