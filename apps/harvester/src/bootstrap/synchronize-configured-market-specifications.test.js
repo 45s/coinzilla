@@ -429,7 +429,13 @@ test("rejects conflicting canonical market metadata from configured brokers", as
     ...fixture.appConfig.brokers.instances[0],
     providerInstanceId: "metadata-provider-2",
     accountId: "metadata-account-2",
+    credentials: {
+      apiKeyEnv: "TEST_API_KEY_2",
+      apiSecretEnv: "TEST_API_SECRET_2",
+    },
   }
+  fixture.env.TEST_API_KEY_2 = "second-test-key"
+  fixture.env.TEST_API_SECRET_2 = "second-test-secret"
   fixture.appConfig.brokers.instances.push(secondProvider)
   let adapterIndex = 0
   fixture.adapterFactories["test-broker"] = () => {
