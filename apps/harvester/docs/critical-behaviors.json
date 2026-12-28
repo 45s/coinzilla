@@ -3341,7 +3341,8 @@
         "src/infrastructure/process/harvester-shutdown-cleanup.js",
         "src/infrastructure/process/harvester-shutdown-events.js",
         "src/infrastructure/process/process-resource-cleanup.js",
-        "src/bootstrap/start-harvester-local-api.js"
+        "src/bootstrap/start-harvester-local-api.js",
+        "src/bootstrap/start-harvester/shutdown-lifecycle.js"
       ],
       "tests": [
         {
@@ -3757,6 +3758,16 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.test.js",
           "name": "wraps a throwing publisher capability accessor with a typed publication error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/shutdown-lifecycle.test.js",
+          "name": "projects every unsafe user-data condition into an explicit Conservative shutdown blocker",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/shutdown-lifecycle.test.js",
+          "name": "does not add strategy shutdown participants when trading is disabled",
           "kind": "failure"
         }
       ],
@@ -13276,6 +13287,15 @@
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/start-harvester/shutdown-lifecycle.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
