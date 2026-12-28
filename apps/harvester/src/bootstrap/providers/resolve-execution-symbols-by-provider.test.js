@@ -780,3 +780,67 @@ test("normalizes a historical Recovery Seller route to canonical LPR provider id
     }],
   ]], "Historical strategy IDs must normalize before provider routing and must never be written back.")
 })
+
+
+test("rejects missing provider collections before resolving execution routes", () => {
+  for (const configuredProviders of [undefined, []]) {
+    assert.throws(
+      () => resolveExecutionRoutesByProvider({
+        appConfig: createAppConfig(),
+        providers: configuredProviders,
+      }),
+      (error) => error.code === EXECUTION_ROUTING_ERROR_CODES.PROVIDERS_REQUIRED,
+      "Execution routing must reject absent and empty provider collections before inspecting markets",
+    )
+  }
+})
+
+test("rejects provider instances with invalid identifiers, provider types, or environments", () => {
+  const invalidProviders = [
+    { ...providers[0], providerInstanceId: " " },
+    { ...providers[0], providerType: "" },
+    { ...providers[0], providerType: undefined },
+    { ...providers[0], environment: TRADING_ENVIRONMENTS.BOTH },
+  ]
+
+  for (const invalidProvider of invalidProviders) {
+    assert.throws(
+      () => resolveExecutionRoutesByProvider({
+        appConfig: createAppConfig(),
+        providers: [invalidProvider],
+      }),
+      (error) => error.code === EXECUTION_ROUTING_ERROR_CODES.PROVIDER_IDENTITIES_INVALID,
+      "Provider identity validation must reject blank identifiers, missing provider types, and non-concrete environments",
+    )
+  }
+})
+
+test("rejects an enabled strategy with a malformed pair map", () => {
+  assert.throws(
+    () => resolveExecutionRoutesByProvider({
+      appConfig: createAppConfig({
+        strategies: {
+          CG_coinGrabber: {
+            pairs: null,
+          },
+        },
+      }),
+      providers: [providers[0]],
+    }),
+    (error) => error.code === EXECUTION_ROUTING_ERROR_CODES.STRATEGY_PAIR_MAP_INVALID,
+    "An enabled strategy must expose an object pair map before routing can proceed",
+  )
+})
+
+test("rejects malformed execution-routing containers", () => {
+  for (const executionRouting of [null, [], { routes: {} }, { unexpected: true, routes: [] }]) {
+    assert.throws(
+      () => resolveExecutionRoutesByProvider({
+        appConfig: createAppConfig({ executionRouting }),
+        providers,
+      }),
+      (error) => error.code === EXECUTION_ROUTING_ERROR_CODES.CONFIG_INVALID,
+      "Execution routing must reject null, array, non-array routes, and unknown configuration fields",
+    )
+  }
+})
