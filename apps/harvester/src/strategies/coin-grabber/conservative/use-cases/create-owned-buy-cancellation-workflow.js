@@ -142,15 +142,15 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix 
     const error = cause instanceof ConservativeDurableIntentPublicationError
       ? cause
       : createCancellationBoundaryError({
-      code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.CANCELLATION_WORKFLOW_FAILED,
-      operation: "execute-owned-buy-cancellation-workflow",
-      order,
-      reason,
-      reasonSuffix: getCancellationWorkflowFailureReasonSuffix(phase),
-      cause,
-      state: context.state,
-      explanation: `REASON: Owned BUY cancellation workflow failed during ${phase.toLowerCase()} for ${order.market.symbol}; shutdown must retain the order as unresolved until authoritative reconciliation succeeds.`,
-    })
+        code: CONSERVATIVE_DURABLE_INTENT_ERROR_CODES.CANCELLATION_WORKFLOW_FAILED,
+        operation: "execute-owned-buy-cancellation-workflow",
+        order,
+        reason,
+        reasonSuffix: getCancellationWorkflowFailureReasonSuffix(phase),
+        cause,
+        state: context.state,
+        explanation: `REASON: Owned BUY cancellation workflow failed during ${phase.toLowerCase()} for ${order.market.symbol}; shutdown must retain the order as unresolved until authoritative reconciliation succeeds.`,
+      })
     reportCancellationBoundaryFailure({
       logger: context.logger,
       error,
