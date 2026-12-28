@@ -417,4 +417,3 @@ test("retains human-readable reasons for both BUY and SELL decisions without exp
   assert.deepEqual(sanitized.failedGates, ["RECONCILIATION_COMPLETE", "SELL_ADMISSION_OPEN"])
   assert.equal(JSON.stringify(sanitized).includes("must-not-appear"), false)
 })
-
