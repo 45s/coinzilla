@@ -41,7 +41,10 @@ function summarizeDiagnosticValue({ value, depth = 0 } = {}) {
   }
   if (Array.isArray(value)) {
     return value.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_ITEMS)
-      .map((entry) => summarizeDiagnosticValue({ value: entry, depth: depth + 1 }))
+      .map((entry) => summarizeDiagnosticValue({
+        value: entry,
+        depth: depth + 1,
+      }))
   }
   if (typeof value !== "object") {
     return summarizeDiagnosticText(value)
@@ -51,7 +54,10 @@ function summarizeDiagnosticValue({ value, depth = 0 } = {}) {
     .slice(0, MAX_SHUTDOWN_DIAGNOSTIC_DETAIL_PROPERTIES)
     .map(([key, entry]) => [
       key,
-      summarizeDiagnosticValue({ value: entry, depth: depth + 1 }),
+      summarizeDiagnosticValue({
+        value: entry,
+        depth: depth + 1,
+      }),
     ])
     .filter(([, entry]) => entry !== undefined))
 }
@@ -235,10 +241,63 @@ function summarizeDiagnosticNestedError({ error, depth = 0 } = {}) {
       context: summarizeDiagnosticValue({ value: error.context }),
     }),
     ...(error.cause === undefined ? {} : {
-      cause: summarizeDiagnosticNestedError({ error: error.cause, depth: depth + 1 }),
+      cause: summarizeDiagnosticNestedError({
+        error: error.cause,
+        depth: depth + 1,
+      }),
     }),
   }
 }
+
+function summarizeStrategyShutdownFailure(error) {
+  return {
+    failureCode: summarizeDiagnosticTextWithLimit({
+      value: error.code,
+      maxLength: 100,
+    }) ?? null,
+    failureName: summarizeDiagnosticTextWithLimit({
+      value: error.name ?? "Error",
+      maxLength: 80,
+    }),
+    failureStatus: summarizeDiagnosticTextWithLimit({
+      value: error.status,
+      maxLength: 40,
+    }) ?? null,
+    ...(error.message === undefined ? {} : {
+      failureMessage: summarizeDiagnosticText(error.message),
+    }),
+    pendingOperation: error.pendingOperation === true,
+    ...(Number.isFinite(error.elapsedMs)
+      ? { operationElapsedMs: error.elapsedMs }
+      : {}),
+    ...(error.reason === undefined ? {} : {
+      failureReason: summarizeDiagnosticText(error.reason),
+    }),
+    ...(typeof error.retryable === "boolean"
+      ? { retryable: error.retryable }
+      : {}),
+    ...(Number.isFinite(error.timeoutMs)
+      ? { failureTimeoutMs: error.timeoutMs }
+      : {}),
+    ...(error.operation === undefined ? {} : {
+      operation: summarizeDiagnosticTextWithLimit({
+        value: error.operation,
+        maxLength: 100,
+      }),
+    }),
+    ...(error.context === undefined ? {} : {
+      failureContext: summarizeDiagnosticValue({
+        value: error.context,
+      }),
+    }),
+    ...(error.cause === undefined ? {} : {
+      cause: summarizeDiagnosticNestedError({
+        error: error.cause,
+      }),
+    }),
+  }
+}
+
 
 export function createStrategyShutdownDiagnosticRecord({
   shutdownCorrelationId,
@@ -252,55 +311,21 @@ export function createStrategyShutdownDiagnosticRecord({
   now = Date.now,
 } = {}) {
   return {
-      message: "Harvester strategy shutdown participant diagnostic",
-      diagnosticArea: "HARVESTER_STRATEGY_SHUTDOWN",
-      diagnosticEvent,
-      shutdownCorrelationId,
-      strategyId: participant?.strategyId ?? error?.strategyId ?? "UNKNOWN_STRATEGY",
-      status,
-      ...(startedAt === undefined ? {} : {
-        startedAt,
-        elapsedMs: Math.max(0, now() - startedAt),
-      }),
-      ...(timeoutMs === undefined ? {} : { timeoutMs }),
-      ...(error ? {
-        failureCode: summarizeDiagnosticTextWithLimit({
-          value: error.code,
-          maxLength: 100,
-        }) ?? null,
-        failureName: summarizeDiagnosticTextWithLimit({
-          value: error.name ?? "Error",
-          maxLength: 80,
-        }),
-        failureStatus: summarizeDiagnosticTextWithLimit({
-          value: error.status,
-          maxLength: 40,
-        }) ?? null,
-        ...(error.message === undefined ? {} : {
-          failureMessage: summarizeDiagnosticText(error.message),
-        }),
-        pendingOperation: error.pendingOperation === true,
-        ...(Number.isFinite(error.elapsedMs)
-          ? { operationElapsedMs: error.elapsedMs }
-          : {}),
-        ...(error.reason === undefined ? {} : {
-          failureReason: summarizeDiagnosticText(error.reason),
-        }),
-        ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
-        ...(Number.isFinite(error.timeoutMs) ? { failureTimeoutMs: error.timeoutMs } : {}),
-        ...(error.operation === undefined ? {} : {
-          operation: summarizeDiagnosticTextWithLimit({ value: error.operation, maxLength: 100 }),
-        }),
-        ...(error.context === undefined ? {} : {
-          failureContext: summarizeDiagnosticValue({ value: error.context }),
-        }),
-        ...(error.cause === undefined ? {} : {
-          cause: summarizeDiagnosticNestedError({ error: error.cause }),
-        }),
-      } : {}),
-      ...(safetySnapshot === undefined ? {} : {
-        safetySnapshot: summarizeStrategySafetySnapshot(safetySnapshot),
-      }),
+    message: "Harvester strategy shutdown participant diagnostic",
+    diagnosticArea: "HARVESTER_STRATEGY_SHUTDOWN",
+    diagnosticEvent,
+    shutdownCorrelationId,
+    strategyId: participant?.strategyId ?? error?.strategyId ?? "UNKNOWN_STRATEGY",
+    status,
+    ...(startedAt === undefined ? {} : {
+      startedAt,
+      elapsedMs: Math.max(0, now() - startedAt),
+    }),
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    ...(error ? summarizeStrategyShutdownFailure(error) : {}),
+    ...(safetySnapshot === undefined ? {} : {
+      safetySnapshot: summarizeStrategySafetySnapshot(safetySnapshot),
+    }),
   }
 }
 
