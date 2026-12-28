@@ -74,7 +74,7 @@ async function readTokenSpecifications(specificationPath) {
   try {
     return validateTokenSpecifications(JSON.parse(source))
   } catch (cause) {
-    throw new Error(`Harvester token specifications at ${specificationPath} are not valid JSON`, { cause })
+    throw new Error(`Harvester token specifications at ${specificationPath} are malformed or not valid JSON`, { cause })
   }
 }
 
@@ -106,6 +106,24 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
   return resolvedStrategies
 }
 
+function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
+  const knownSymbols = new Set()
+  for (const token of Object.values(tokenSpecifications)) {
+    for (const symbol of Object.keys(token.markets)) knownSymbols.add(symbol)
+  }
+  const missingSymbols = new Set()
+  for (const strategy of Object.values(strategies ?? {})) {
+    if (!strategy || typeof strategy !== "object" || Array.isArray(strategy) ||
+        !strategy.pairs || typeof strategy.pairs !== "object" || Array.isArray(strategy.pairs)) {
+      continue
+    }
+    for (const symbol of Object.keys(strategy.pairs)) {
+      if (!knownSymbols.has(symbol)) missingSymbols.add(symbol)
+    }
+  }
+  return [...missingSymbols].sort()
+}
+
 /**
  * Load and validate the named appConfig export, enriching strategy pairs from the shared token registry.
  *
@@ -117,20 +135,6 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
  * @returns {Promise<object>} Validated effective application configuration.
  * @throws {TypeError|SyntaxError|Error} If either source is missing, malformed, or inconsistent.
  */
-function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
-  const knownSymbols = new Set()
-  for (const token of Object.values(tokenSpecifications)) {
-    for (const symbol of Object.keys(token.markets)) knownSymbols.add(symbol)
-  }
-  const missingSymbols = new Set()
-  for (const strategy of Object.values(strategies ?? {})) {
-    for (const symbol of Object.keys(strategy?.pairs ?? {})) {
-      if (!knownSymbols.has(symbol)) missingSymbols.add(symbol)
-    }
-  }
-  return [...missingSymbols].sort()
-}
-
 export async function loadAppConfig(sourceOrOptions = {}) {
   const options = resolveLoadOptions(sourceOrOptions)
   const sourceUrl = resolveConfigUrl(options.source)
