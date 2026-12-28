@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { validateAppConfig } from "./app-config.js"
-import { resolvePairSpecifications } from "./token-specifications.js"
+import { resolvePairSpecifications, validateTokenSpecifications } from "./token-specifications.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
 
 const DEFAULT_CONFIG_URL = new URL("../../../config/index.js", import.meta.url)
@@ -72,7 +72,7 @@ async function readTokenSpecifications(specificationPath) {
   }
 
   try {
-    return JSON.parse(source)
+    return validateTokenSpecifications(JSON.parse(source))
   } catch (cause) {
     throw new Error(`Harvester token specifications at ${specificationPath} are not valid JSON`, { cause })
   }
