@@ -133,6 +133,7 @@ const marketSafetyEvidence = {
   },
   externalBlockers: [],
   apiKey: "must-not-be-logged",
+  unsafeReason: "apiKey=super-secret",
   unsupportedValue: Symbol("diagnostic"),
   propertyOverflow: Object.fromEntries(Object.keys(Array.from({ length: 42 })).map((index) => [
     `field${index}`,
@@ -170,6 +171,7 @@ test("preserves bounded Conservative market safety evidence through the strategy
   assert.equal(market.marketSafetyDiagnostics.orders.activeOwnedSellOrders[0].brokerOrderId, "784978")
   assert.equal(market.marketSafetyDiagnostics.apiKey, undefined,
     "Sensitive diagnostic keys must be removed while preserving operational evidence.")
+  assert.equal(market.marketSafetyDiagnostics.unsafeReason, "apiKey=[REDACTED]")
   assert.equal(market.marketSafetyDiagnostics.unsupportedValue, "Symbol(diagnostic)")
   assert.equal(Object.keys(market.marketSafetyDiagnostics.propertyOverflow).length, 40,
     "Nested diagnostic objects must remain bounded by property count.")
