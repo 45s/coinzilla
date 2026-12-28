@@ -33,9 +33,13 @@ async function createFixture({ getSymbolFilters } = {}) {
             tradingRules: {
               constraints: [
                 { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
+                { type: "MIN_PRICE", status: "UNSUPPORTED" },
+                { type: "MAX_PRICE", status: "UNSUPPORTED" },
                 { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: { amount: "0.001" } },
                 { type: "MIN_QUANTITY", status: "SUPPORTED", value: { amount: "0.001" } },
+                { type: "MAX_QUANTITY", status: "UNSUPPORTED" },
                 { type: "MIN_NOTIONAL", status: "SUPPORTED", value: { amount: "5" } },
+                { type: "MAX_NOTIONAL", status: "UNSUPPORTED" },
               ],
             },
           },
