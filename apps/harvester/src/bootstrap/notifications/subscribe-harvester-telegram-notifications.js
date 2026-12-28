@@ -182,6 +182,8 @@ tradeId: data.tradeId },
  */
 function createPolicyFilteredNotificationEventBus({ eventBus, policy } = {}) {
   const pendingStartupOrderEvents = []
+  const startupOrderingEnabled = policy.eventNames.includes("bot.started") &&
+    policy.eventNames.includes("order.submitted")
   let startupNotificationObserved = false
 
   async function flushPendingStartupOrderEvents() {
@@ -200,7 +202,7 @@ function createPolicyFilteredNotificationEventBus({ eventBus, policy } = {}) {
         })) {
           return
         }
-        if (name === "order.submitted" && !startupNotificationObserved) {
+        if (startupOrderingEnabled && name === "order.submitted" && !startupNotificationObserved) {
           pendingStartupOrderEvents.push({ handler, event })
           return
         }
