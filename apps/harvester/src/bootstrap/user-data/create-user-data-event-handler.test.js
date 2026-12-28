@@ -343,6 +343,59 @@ test("keeps existing BUY orders untouched and requires reconciliation when post-
     "A retryable SELL evaluation failure must not cancel the still-open BUY.")
 })
 
+test("classifies a nested Journal post-fill failure as terminal durability and keeps account admission closed", async () => {
+  const journalError = new Error("Journal rejected the recovery decision event.")
+  journalError.code = "JOURNAL_EVENT_WRITE_FAILED"
+  journalError.context = { component: "Journal" }
+  const wrappedError = new Error("post-fill evaluation failed", { cause: journalError })
+  const logs = []
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: { reevaluate: true },
+    }),
+    evaluateLatest: async () => ({
+      ok: false,
+      errors: [wrappedError],
+    }),
+    getOrders: () => [],
+  }
+  const { handler, state } = createHandler({
+    engine,
+    logger: { error: (entry) => { logs.push(entry) } },
+  })
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "LINKUSDT" },
+        brokerOrderId: "buy-journal-failure",
+        clientOrderId: "client-buy-journal-failure",
+        side: "BUY",
+      },
+      fill: { id: "fill-journal-failure" },
+    },
+  })
+  await state.eventQueue
+
+  assert.equal(state.ready, false)
+  assert.equal(state.requiresReconciliation, true)
+  assert.equal(state.status, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
+  assert.equal(state.retryableRecoveryFailure, null,
+    "A Journal durability failure must not be advertised as a retryable order transition.")
+  assert.equal(
+    getHarvesterAccountSafetyBlocker({ userDataState: state })?.reason,
+    "USER_DATA_RECONCILIATION_REQUIRED",
+    "The final account gate must remain closed until authoritative reconciliation completes.",
+  )
+  assert.equal(logs[0].failureCategory, "DURABILITY")
+  assert.equal(logs[0].failureStage, "POST_FILL_JOURNAL_DURABILITY")
+  assert.equal(logs[0].failureCode, "JOURNAL_EVENT_WRITE_FAILED")
+  assert.match(logs[0].reason, /^REASON: .*non-retryable DURABILITY failure/)
+})
+
 test("serializes a valid order event, notifies the observer, and restores readiness", async () => {
   const engine = {
     processUserDataEvent: async () => ({
