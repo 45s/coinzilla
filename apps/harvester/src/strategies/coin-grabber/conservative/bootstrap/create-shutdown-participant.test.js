@@ -1632,8 +1632,8 @@ function createUnsafeMarketDebugEngine() {
 test("emits operator-visible market blocker evidence when a market remains unsafe", async () => {
   const records = {
     debug: [],
+    info: [],
     error: [],
-    warn: [],
   }
   const participant = createConservativeShutdownParticipant({
     engine: createUnsafeMarketDebugEngine(),
@@ -1647,8 +1647,8 @@ test("emits operator-visible market blocker evidence when a market remains unsaf
     getShutdownBlockers: () => [],
     logger: {
       debug: (record) => records.debug.push(record),
+      info: (record) => records.info.push(record),
       error: (record) => records.error.push(record),
-      warn: (record) => records.warn.push(record),
     },
     shutdownCorrelationId: "ada-shutdown-debug-session",
   })
@@ -1680,9 +1680,9 @@ test("emits operator-visible market blocker evidence when a market remains unsaf
     diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
   assert.ok(operatorError, "The exact market blocker evidence must be visible at ERROR.")
   assert.equal(operatorError.marketSafetyDiagnostics.pause.reason, "ORDER_SUBMISSION_UNKNOWN")
-  assert.ok(records.warn.some(({ shutdownStage, stageStatus }) =>
-    shutdownStage === "SHUTDOWN_SAFETY_AUDIT" && stageStatus === "FAILED"),
-  "Failed safety stages must be visible at WARN.")
+  assert.ok(records.info.some(({ shutdownStage, stageStatus }) =>
+    shutdownStage === "SHUTDOWN_SAFETY_AUDIT" && stageStatus === "COMPLETED"),
+  "A completed audit that proves the market unsafe must still show its stage completion.")
 })
 
 test("emits operator-visible failure identity when the safety audit itself fails", async () => {
