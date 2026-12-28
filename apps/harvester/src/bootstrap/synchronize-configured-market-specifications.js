@@ -64,13 +64,15 @@ function resolveIncrement({ tradingRules, type, symbol }) {
 }
 
 function normalizeTradingRules({ tradingRules }) {
-  return tradingRules.constraints
-    .map(({ type, status, value }) => ({
+  const byType = new Map(tradingRules.constraints.map((constraint) => [constraint.type, constraint]))
+  return REQUIRED_TRADING_RULE_TYPES.map((type) => {
+    const { status, value } = byType.get(type)
+    return {
       type,
       status,
       ...(value === undefined ? {} : { value: value.amount }),
-    }))
-
+    }
+  })
 }
 
 function normalizeUnvalidatedConstraints({ constraints }) {
