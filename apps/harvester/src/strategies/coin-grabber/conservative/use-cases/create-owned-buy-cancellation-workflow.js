@@ -82,9 +82,15 @@ async function reconcileSingleOwnedBuyCancellation({ context, order, cancellatio
     pauseOnFailure: false,
   })
   if (!registryResult?.ok) {
+    const registryError = registryResult.errors?.[0] ?? registryResult.error
     return {
       ...registryResult,
-      pauseReason: registryResult.pauseReason ?? `${reasonPrefix}_BUY_CANCELLATION_RECONCILIATION_FAILED`,
+      pauseReason: registryResult.pauseReason ??
+        registryResult.reasonCode ??
+        registryError?.reasonCode ??
+        `${reasonPrefix}_BUY_CANCELLATION_RECONCILIATION_FAILED`,
+      reasonCode: registryResult.reasonCode ?? registryError?.reasonCode,
+      explanation: registryResult.explanation ?? registryError?.explanation,
     }
   }
   const { reconciledOrder } = registryResult.data
