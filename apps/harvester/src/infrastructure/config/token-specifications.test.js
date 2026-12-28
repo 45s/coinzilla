@@ -101,7 +101,7 @@ test("groups quote markets under one base-token entry without sharing pair-speci
   }, "Each quote market must retain its own exchange-derived precision.")
 })
 
-test("updates an existing market specification without changing other tokens or markets", () => {
+test("preserves existing market specifications when new metadata is merged", () => {
   const existing = {
     LINK: {
       baseAsset: "LINK",
@@ -129,7 +129,7 @@ quantityPrecision: 1 },
 tickSize: "0.0001" }),
   })
 
-  assert.equal(updated.LINK.markets.LINKUSDT.pricePrecision, 4, "Refreshing a market must update its exchange-derived precision.")
+  assert.equal(updated.LINK.markets.LINKUSDT.pricePrecision, 3, "Startup synchronization must never overwrite an existing operator-maintained market specification.")
   assert.deepEqual(updated.LINK.markets.LINKFDUSD, existing.LINK.markets.LINKFDUSD, "Refreshing one market must preserve sibling quote markets.")
   assert.deepEqual(updated.POL, existing.POL, "Refreshing one token must preserve every other token.")
   assert.equal(existing.LINK.markets.LINKUSDT.pricePrecision, 3, "Merging metadata must not mutate the caller's registry.")
