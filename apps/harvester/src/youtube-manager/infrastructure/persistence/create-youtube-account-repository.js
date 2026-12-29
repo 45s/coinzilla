@@ -81,16 +81,25 @@ values })}
   return accountId
 }
 
+function channelProfileParameters(channelProfile) {
+  const avatarUrl = typeof channelProfile?.avatarUrl === "string" && /^https:\/\//i.test(channelProfile.avatarUrl)
+    ? channelProfile.avatarUrl
+    : null
+  return [
+    channelProfile?.youtubeChannelId ?? null,
+    channelProfile?.channelTitle ?? null,
+    avatarUrl,
+  ]
+}
+
 function updateAuthorizedAccount({ transaction, values }) {
-  const { accountId, ownerId, identity, scopesJson, status, envelope, channelProfile, timestamp } = values
+  const { accountId, ownerId, identity, scopesJson, status, envelope, timestamp } = values
   transaction.prepare(
     "UPDATE youtube_accounts SET email = ?, display_name = ?, youtube_channel_id = COALESCE(?, youtube_channel_id), channel_title = COALESCE(?, channel_title), avatar_url = COALESCE(?, avatar_url), status = ?, scopes_json = ?, refresh_token_ciphertext = COALESCE(?, refresh_token_ciphertext), refresh_token_nonce = COALESCE(?, refresh_token_nonce), refresh_token_tag = COALESCE(?, refresh_token_tag), encryption_key_version = COALESCE(?, encryption_key_version), updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
   ).run(
     identity.email,
     identity.displayName,
-    channelProfile?.youtubeChannelId ?? null,
-    channelProfile?.channelTitle ?? null,
-    typeof channelProfile?.avatarUrl === "string" && /^https:\/\//i.test(channelProfile.avatarUrl) ? channelProfile.avatarUrl : null,
+    ...channelProfileParameters(values.channelProfile),
     status,
     scopesJson,
     envelope?.ciphertext ?? null,
@@ -104,7 +113,7 @@ function updateAuthorizedAccount({ transaction, values }) {
 }
 
 function insertAuthorizedAccount({ transaction, values }) {
-  const { accountId, ownerId, identity, scopesJson, status, envelope, channelProfile, timestamp } = values
+  const { accountId, ownerId, identity, scopesJson, status, envelope, timestamp } = values
   transaction.prepare(
     "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, youtube_channel_id, channel_title, avatar_url, status, scopes_json, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, created_at, updated_at, disconnected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
   ).run(
@@ -113,9 +122,7 @@ function insertAuthorizedAccount({ transaction, values }) {
     identity.subject,
     identity.email,
     identity.displayName,
-    channelProfile?.youtubeChannelId ?? null,
-    channelProfile?.channelTitle ?? null,
-    typeof channelProfile?.avatarUrl === "string" && /^https:\/\//i.test(channelProfile.avatarUrl) ? channelProfile.avatarUrl : null,
+    ...channelProfileParameters(values.channelProfile),
     status,
     scopesJson,
     envelope?.ciphertext ?? null,
@@ -233,7 +240,10 @@ export function createYoutubeAccountRepository({ database, cipher }) {
     upsertAuthorizedAccount: (input) => upsertAuthorizedAccount({ database,
 cipher,
 ...input }),
-    updateChannelProfile: (input) => updateChannelProfile({ database, ...input }),
+    updateChannelProfile: (input) => updateChannelProfile({
+      database,
+      ...input,
+    }),
     getRefreshToken: (input) => getRefreshToken({ database,
 cipher,
 ...input }),
