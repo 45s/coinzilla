@@ -48,7 +48,9 @@ quantity,
 submitted }) {
   const orderId = getOrderIdentity(submitted)
   if (orderId === undefined || orderId === null) {
-    throw new TypeError("Submission port must return a broker order identity")
+    const error = new TypeError("Submission port must return a broker order identity")
+    error.outcomeUnknown = true
+    throw error
   }
   level.orders.push({
     settingsId: context.settings.settingsId,

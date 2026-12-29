@@ -9,7 +9,7 @@ function toExecutedOrder(order) {
   return {
     ...order,
     symbol: order.market.symbol,
-    orderId: order.brokerOrderId ?? order.orderId ?? order.id,
+    orderId: order.brokerOrderId ?? order.orderId ?? order.id ?? order.clientOrderId,
     clientOrderId: order.clientOrderId,
   }
 }

@@ -58,7 +58,9 @@ export function restoreGridRuntimeOrders({ context, orders } = {}) {
     const price = Number(order.price?.amount ?? order.price)
     const level = context.levelsInfo.get(price)
     const id = order.brokerOrderId ?? order.id ?? order.clientOrderId
-    if (!level || !id || !["BUY", "SELL"].includes(order.side)) {
+    const quantity = Number(order.quantity?.amount ?? order.quantity)
+    if (!level || !id || !["BUY", "SELL"].includes(order.side) ||
+        !Number.isFinite(quantity) || quantity <= 0) {
       throw new Error("A restored Grid order does not match the configured grid levels or identity")
     }
     const existing = level.orders.find((item) =>
@@ -72,7 +74,7 @@ export function restoreGridRuntimeOrders({ context, orders } = {}) {
       type: order.type ?? "LIMIT",
       side: order.side,
       symbol: context.settings.symbol,
-      quantity: Number(order.quantity?.amount ?? order.quantity),
+      quantity,
       price,
       id,
       clientOrderId: order.clientOrderId,

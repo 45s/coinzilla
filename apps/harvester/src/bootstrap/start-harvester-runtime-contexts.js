@@ -366,10 +366,9 @@ function createGridSubmissionPort({ engine, settings }) {
     }
     const submittedOrder = result.data?.submittedOrders?.[0]
     if (!submittedOrder) {
-      return {
-        rejected: true,
-        error: new Error(result.data?.explanation ?? "Grid order submission returned no acknowledged order"),
-      }
+      const error = new Error(result.data?.explanation ?? "Grid order submission returned no acknowledged order")
+      error.outcomeUnknown = true
+      throw error
     }
     return submittedOrder
   }
