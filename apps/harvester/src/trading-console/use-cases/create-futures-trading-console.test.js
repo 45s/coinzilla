@@ -72,6 +72,7 @@ function createBroker() {
   let disconnected = false
   const calls = []
   const broker = {
+    environment: "live",
     get isPrivateSessionReady() {
       return reconciled
     },
