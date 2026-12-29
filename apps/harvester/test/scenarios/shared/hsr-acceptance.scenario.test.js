@@ -6,15 +6,15 @@ import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strate
 
 function isHsrProductionScenario({ registration, scenario }) {
   return (
-    registration.strategyKey === "CG_CONSERVATIVE" && scenario.id === "CON-SELL-002"
-  ) || (
-    registration.strategyKey === "GRID" && scenario.id === "GRID-LIFECYCLE-001" ||
+    (registration.strategyKey === "CG_CONSERVATIVE" && scenario.id === "CON-SELL-002") ||
+    (registration.strategyKey === "GRID" && scenario.id === "GRID-LIFECYCLE-001") ||
     (registration.strategyKey === "GC_AGGRESSIVE" &&
-      scenario.id === "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001"
-    ) || scenario.family === "LPR-RUNTIME" ||
+      scenario.id === "GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001") ||
+    scenario.family === "LPR-RUNTIME" ||
     scenario.family === "RS-001" ||
     scenario.id === "RS-005-016" ||
     scenario.id === "RS-007-001"
+  )
 }
 
 function getExecutableScenarios({ strategyRegistrations }) {
