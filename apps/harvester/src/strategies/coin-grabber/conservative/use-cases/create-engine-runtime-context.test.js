@@ -968,7 +968,10 @@ nodeTest("validates owned-order identity and strategy ownership before cancellat
     dependencies: {
       broker: {
         getOrder: async () => ({ ok: true }),
-        getFills: async () => ({ ok: true, data: [] }),
+        getFills: async () => ({
+          ok: true,
+          data: [],
+        }),
         cancelOrder: async () => ({ ok: true }),
       },
       eventPublisher: { publish: () => ({ ok: true }) },
@@ -1022,7 +1025,10 @@ nodeTest("rejects owned-order cancellation when registry identity or market prov
     dependencies: {
       broker: {
         getOrder: async () => ({ ok: true }),
-        getFills: async () => ({ ok: true, data: [] }),
+        getFills: async () => ({
+          ok: true,
+          data: [],
+        }),
         cancelOrder: async () => ({ ok: true }),
       },
       eventPublisher: { publish: () => ({ ok: true }) },

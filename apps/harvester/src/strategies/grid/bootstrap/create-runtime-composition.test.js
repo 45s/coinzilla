@@ -276,7 +276,7 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
   fixture.startup.clock.now = 31_000
   const submitted = []
   fixture.engine.submitStrategyDecision = async ({ decision }) => {
-    const order = decision.actions[0]
+    const [order] = decision.actions
     submitted.push(order)
     return {
       ok: true,
@@ -295,8 +295,14 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
   await runtime.observePrice({ currentPrice: 12 })
 
   assert.deepEqual(submitted.map(({ side, price }) => ({ side, price })), [
-    { side: "BUY", price: 11 },
-    { side: "BUY", price: 10 },
+    {
+      side: "BUY",
+      price: 11,
+    },
+    {
+      side: "BUY",
+      price: 10,
+    },
   ])
   assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 1)
   assert.equal(runtime.getSnapshot().levels.get(10).orders.length, 1)
@@ -309,7 +315,10 @@ test("does not submit Grid orders before every host readiness gate is open", asy
   let submissionCalls = 0
   fixture.engine.submitStrategyDecision = async () => {
     submissionCalls += 1
-    return { ok: true, data: { submittedOrders: [] } }
+    return {
+      ok: true,
+      data: { submittedOrders: [] },
+    }
   }
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")

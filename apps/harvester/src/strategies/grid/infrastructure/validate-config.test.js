@@ -54,16 +54,36 @@ test("does nothing when Grid is absent", () => {
 test("rejects malformed strategy records, unsupported keys and invalid enable flags", () => {
   assert.throws(() => validateGridConfiguration({ strategies: { grid: null } }))
   assert.throws(() => validateGridConfiguration(createConfig({
-    pair: { enabled: false, tradingEnvironment: "testnet", sizePrecision: 5 },
+    pair: {
+       enabled: false,
+       tradingEnvironment: "testnet",
+       sizePrecision: 5,
+     },
   })), /supported Grid market setting/)
   assert.throws(() => validateGridConfiguration({
-    strategies: { grid: { enabled: true, pairs: {}, unexpected: true } },
+    strategies: {
+       grid: {
+         enabled: true,
+         pairs: {},
+         unexpected: true,
+       },
+     },
   }), /only enabled and pairs are supported/)
   assert.throws(() => validateGridConfiguration({
-    strategies: { grid: { enabled: "yes", pairs: {} } },
+    strategies: {
+       grid: {
+         enabled: "yes",
+         pairs: {},
+       },
+     },
   }))
   assert.throws(() => validateGridConfiguration({
-    strategies: { grid: { enabled: true, pairs: null } },
+    strategies: {
+       grid: {
+         enabled: true,
+         pairs: null,
+       },
+     },
   }))
 })
 
@@ -72,7 +92,10 @@ test("rejects unsupported pair shape and trading environments", () => {
     pair: null,
   })))
   assert.throws(() => validateGridConfiguration(createConfig({
-    pair: { enabled: true, tradingEnvironment: "paper" },
+    pair: {
+       enabled: true,
+       tradingEnvironment: "paper",
+     },
   })), /testnet, live, or both/)
 })
 

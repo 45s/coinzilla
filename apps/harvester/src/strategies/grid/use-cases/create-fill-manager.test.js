@@ -208,11 +208,20 @@ test("ignores non-owned, stopped, mismatched-symbol and incomplete execution eve
     fill: null,
   }), undefined)
   assert.equal(await manager.observeOrder({
-    executedOrder: { ...baseOrder, symbol: "OTHERUSDT" },
+    executedOrder: {
+      ...baseOrder,
+      symbol: "OTHERUSDT",
+    },
     fill: null,
   }), undefined)
   assert.equal(await manager.observeOrder({
-    executedOrder: { ...baseOrder, orderId: undefined, id: undefined, brokerOrderId: undefined, clientOrderId: undefined },
+    executedOrder: {
+      ...baseOrder,
+      orderId: undefined,
+      id: undefined,
+      brokerOrderId: undefined,
+      clientOrderId: undefined,
+    },
     fill: null,
   }), undefined)
   context.stopped = true
