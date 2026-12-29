@@ -1141,7 +1141,11 @@ function makeRecoveryBuyRegistry({ order, targetPositionId = positionId } = {}) 
   })
 }
 
-async function assertMissingLprClientOrderIdFillIsRejected({ workflow } = {}) {
+async function assertMissingLprClientOrderIdFillUsesBrokerIdentity({ order } = {}) {
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
+    initialPortfolio: new Portfolio(),
+    initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
+  })
   const result = await workflow.applyBuyFill({
     fill: makeRecoveryBuyFill({
       tradeId: "rs-buy-fill-missing-client-id",
@@ -1150,9 +1154,24 @@ async function assertMissingLprClientOrderIdFillIsRejected({ workflow } = {}) {
       quoteQuantity: "2",
     }),
   })
-  assert.equal(result.ok, false)
-  assert.equal(workflow.getPortfolio().positions.length, 0)
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.data.applied, true)
+  assert.equal(result.data.ownership.clientOrderId, order.clientOrderId)
+  assert.equal(workflow.getPortfolio().getPosition({ positionId }).baseQuantity.amount, "1")
 }
+
+async function assertMismatchedLprClientOrderIdIsRejected({ workflow } = {}) {
+  const result = await workflow.applyBuyFill({
+    fill: makeRecoveryBuyFill({
+      tradeId: "rs-buy-fill-wrong-client",
+      clientOrderId: "unowned-client-order",
+      quantity: "1",
+      quoteQuantity: "2",
+    }),
+  })
+  assert.equal(result.ok, false)
+}
+
 
 test("applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity", async () => {
   const order = makeRecoveryBuyOrder()
@@ -1160,7 +1179,7 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
   })
-  await assertMissingLprClientOrderIdFillIsRejected({ workflow })
+  await assertMissingLprClientOrderIdFillUsesBrokerIdentity({ order })
 
   const firstFill = makeRecoveryBuyFill({
     tradeId: "rs-buy-fill-1",
@@ -1191,6 +1210,7 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
     }),
   })
   const position = workflow.getPortfolio().getPosition({ positionId })
+  await assertMismatchedLprClientOrderIdIsRejected({ workflow })
 
   assert.equal(first.ok, true, first.errors?.[0]?.message)
   assert.equal(first.data.applied, true)
