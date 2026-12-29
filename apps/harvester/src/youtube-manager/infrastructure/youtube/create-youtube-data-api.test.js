@@ -200,10 +200,23 @@ test("reads the authenticated YouTube channel profile and selects its highest av
   let request
   const api = createYoutubeDataApi({ fetchImpl: async (incoming) => {
     request = incoming
-    return new Response(JSON.stringify({ items: [{ id: "channel-123", snippet: { title: "My Channel", thumbnails: { medium: { url: "https://yt3.example/medium.jpg" }, default: { url: "https://yt3.example/default.jpg" } } } }] }), { status: 200 })
+    return new Response(JSON.stringify({
+      items: [{
+        id: "channel-123",
+        snippet: {
+          title: "My Channel",
+          thumbnails: {
+            medium: { url: "https://yt3.example/medium.jpg" },
+            default: { url: "https://yt3.example/default.jpg" },
+          },
+        },
+      }],
+    }), { status: 200 })
   } })
   assert.deepEqual(await api.fetchMyChannelProfile({ accessToken: "short-lived-access-token" }), {
-    youtubeChannelId: "channel-123", channelTitle: "My Channel", avatarUrl: "https://yt3.example/medium.jpg",
+    youtubeChannelId: "channel-123",
+    channelTitle: "My Channel",
+    avatarUrl: "https://yt3.example/medium.jpg",
   }, "The API adapter must return channel identity and the best available channel avatar without persisting credentials.")
   assert.equal(request.url, "https://youtube.googleapis.com/youtube/v3/channels?part=snippet&mine=true", "Profile lookup must target the authenticated YouTube channel, not Google account search.")
   assert.equal(request.method, "GET", "Channel profile lookup must be read-only.")
