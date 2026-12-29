@@ -6,7 +6,10 @@ test("maps the Bitunix broker API to the neutral Futures application port", asyn
   const calls = []
   const successful = operation => async input => {
     calls.push([operation, input])
-    return { ok: true, data: [] }
+    return {
+      ok: true,
+      data: [],
+    }
   }
   const broker = {
     isUserDataReady: true,
@@ -17,9 +20,15 @@ test("maps the Bitunix broker API to the neutral Futures application port", asyn
     getFuturesPositions: successful("positions"),
     getFuturesPendingOrders: async () => ({
       ok: true,
-      data: { orders: [], total: 0 },
+      data: {
+        orders: [],
+        total: 0,
+      },
     }),
-    getFuturesPendingTpSlOrders: async () => ({ ok: true, data: [] }),
+    getFuturesPendingTpSlOrders: async () => ({
+      ok: true,
+      data: [],
+    }),
     getSymbolFilters: successful("rules"),
     getPrices: successful("prices"),
     getFuturesTradingSettings: successful("settings"),
@@ -37,10 +46,20 @@ test("maps the Bitunix broker API to the neutral Futures application port", asyn
   await port.readMarketRules({ symbol: "BTCUSDT" })
   await port.readMarketPrices({ symbol: "BTCUSDT" })
   await port.readTradingSettings({ symbols: ["BTCUSDT"] })
-  await port.subscribePrivateUpdates({ onObservation() {}, onStatus() {} })
+  await port.subscribePrivateUpdates({
+    onObservation() {},
+    onStatus() {},
+  })
   await port.acknowledgeUserDataReconciliation({ reconciliationCompleted: true })
-  await port.findOrderByClientId({ symbol: "BTCUSDT", clientOrderId: "manual-1" })
-  await port.submitOrder({ symbol: "BTCUSDT", side: "BUY", qty: "1" })
+  await port.findOrderByClientId({
+    symbol: "BTCUSDT",
+    clientOrderId: "manual-1",
+  })
+  await port.submitOrder({
+    symbol: "BTCUSDT",
+    side: "BUY",
+    qty: "1",
+  })
   assert.deepEqual(
     calls.find(([operation]) => operation === "balances"),
     ["balances", { marginCoin: "USDT" }],
@@ -48,7 +67,11 @@ test("maps the Bitunix broker API to the neutral Futures application port", asyn
   )
   assert.deepEqual(
     calls.find(([operation]) => operation === "submitOrder"),
-    ["submitOrder", { symbol: "BTCUSDT", side: "BUY", qty: "1" }],
+    ["submitOrder", {
+      symbol: "BTCUSDT",
+      side: "BUY",
+      qty: "1",
+    }],
     "The adapter must forward the normalized order without leaking provider details into the application.",
   )
 })

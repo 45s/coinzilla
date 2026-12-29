@@ -11,7 +11,7 @@ function invalidPage(message) {
   }
 }
 
-function validateItems(result, readItems) {
+function validateItems({ result, readItems }) {
   const items = readItems(result)
   if (!Array.isArray(items) || items.length > PAGE_SIZE) {
     return {
@@ -19,10 +19,13 @@ function validateItems(result, readItems) {
       error: invalidPage("The exchange returned an invalid reconciliation page."),
     }
   }
-  return { ok: true, items }
+  return {
+    ok: true,
+    items,
+  }
 }
 
-function readReportedTotal(result, previousTotal) {
+function readReportedTotal({ result, previousTotal }) {
   const { total } = result.data ?? {}
   if (!Number.isSafeInteger(total) || total < 0) {
     return {
@@ -36,17 +39,26 @@ function readReportedTotal(result, previousTotal) {
       error: invalidPage("The pending-order total changed during reconciliation."),
     }
   }
-  return { ok: true, total }
+  return {
+    ok: true,
+    total,
+  }
 }
 
 async function readPage({ fetchPage, skip, readItems }) {
   const result = await fetchPage({ limit: PAGE_SIZE, skip })
   if (result?.ok !== true) {
-    return { ok: false, error: result }
+    return {
+      ok: false,
+      error: result,
+    }
   }
-  const validated = validateItems(result, readItems)
+  const validated = validateItems({ result, readItems })
   return validated.ok
-    ? { ...validated, result }
+    ? {
+      ...validated,
+      result,
+    }
     : validated
 }
 
@@ -59,19 +71,26 @@ async function readPagesWithTotal({ fetchPage, readItems }) {
     if (!pageResult.ok) {
       return pageResult.error
     }
-    const reported = readReportedTotal(pageResult.result, total)
+    const { result: pageResponse, items: pageItems } = pageResult
+    const reported = readReportedTotal({
+      result: pageResponse,
+      previousTotal: total,
+    })
     if (!reported.ok) {
       return reported.error
     }
     total = reported.total
-    items.push(...pageResult.items)
+    items.push(...pageItems)
     if (items.length === total) {
-      return { ok: true, data: items }
+      return {
+        ok: true,
+        data: items,
+      }
     }
-    if (pageResult.items.length === 0 || items.length > total) {
+    if (pageItems.length === 0 || items.length > total) {
       return invalidPage("Reconciliation ended before all reported items were read.")
     }
-    skip += pageResult.items.length
+    skip += pageItems.length
   }
   return invalidPage("Reconciliation exceeded its bounded page limit.")
 }
@@ -84,9 +103,13 @@ async function readPagesUntilShort({ fetchPage, readItems }) {
     if (!pageResult.ok) {
       return pageResult.error
     }
-    items.push(...pageResult.items)
-    if (pageResult.items.length < PAGE_SIZE) {
-      return { ok: true, data: items }
+    const { items: pageItems } = pageResult
+    items.push(...pageItems)
+    if (pageItems.length < PAGE_SIZE) {
+      return {
+        ok: true,
+        data: items,
+      }
     }
     skip += pageResult.items.length
   }

@@ -16,7 +16,10 @@ test("reads every pending order page and advances by the received item count", a
           : [{ id: "100" }]
         return {
           ok: true,
-          data: { orders, total: 101 },
+          data: {
+            orders,
+            total: 101,
+          },
         }
       },
     },
@@ -33,7 +36,10 @@ test("fails closed when pending-order pagination ends before the reported total"
       async getFuturesPendingOrders() {
         return {
           ok: true,
-          data: { orders: [], total: 1 },
+          data: {
+            orders: [],
+            total: 1,
+          },
         }
       },
     },
@@ -51,7 +57,10 @@ test("reads all pending conditional-order pages until a short page", async () =>
         const data = skip === 0
           ? [...Array(limit).keys()].map(index => ({ id: String(index) }))
           : [{ id: "100" }]
-        return { ok: true, data }
+        return {
+          ok: true,
+          data,
+        }
       },
     },
   })

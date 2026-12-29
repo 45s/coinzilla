@@ -75,7 +75,10 @@ function resolveConfiguration({ env }) {
 export function createBitunixFuturesTradingConsoleAdapter({
   env = process.env,
   logger,
-  brokerFactory = ({ config }) => new BitunixFuturesBroker({ config, logger }),
+  brokerFactory = ({ config }) => new BitunixFuturesBroker({
+    config,
+    logger,
+  }),
 } = {}) {
   let configuration
   try {
@@ -87,7 +90,10 @@ export function createBitunixFuturesTradingConsoleAdapter({
     return createUnavailable(configuration.reason)
   }
   try {
-    const broker = brokerFactory({ config: configuration.config, logger })
+    const broker = brokerFactory({
+      config: configuration.config,
+      logger,
+    })
     const port = createBitunixFuturesPort({ broker })
     const console = createFuturesTradingConsole({
       port,
@@ -102,7 +108,10 @@ export function createBitunixFuturesTradingConsoleAdapter({
         }
         return {
           ...result,
-          data: { ...result.data, provider: "bitunix" },
+          data: {
+            ...result.data,
+            provider: "bitunix",
+          },
         }
       },
     })
