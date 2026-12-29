@@ -158,6 +158,30 @@ function createRecoverySellOrder({ clientOrderId, brokerOrderId, remainingQuanti
   }
 }
 
+function createRecoveryReconciliationHarness({
+  recoveryManagedPause = false,
+  hasBlockingOpenOrdersForSymbol = () => false,
+  evaluateLatestTransition = async () => ({ ok: true, data: { submittedOrders: [] } }),
+} = {}) {
+  let harness
+  harness = createOwnedRecoveryCoverageHarness({
+    activeOrders: [
+      createRecoverySellOrder({
+        clientOrderId: "cg-recovery-sell",
+        brokerOrderId: "exchange-cg-recovery-sell",
+        remainingQuantity: "8",
+      }),
+    ],
+    recoveryManagedPause,
+    hasBlockingOpenOrdersForSymbol,
+    evaluateLatestTransition,
+    cancelAndReconcileRecoverySells: async () => {
+      harness.state.registry.orders.splice(0)
+      return { ok: true }
+    },
+  })
+  return harness
+}
 nodeTest("rejects Recovery SELL reconciliation before shutdown has entered the stopping state", async () => {
   const harness = createShutdownRecoveryHarness({
     stopping: false,
@@ -296,6 +320,107 @@ nodeTest("reconciles an empty market scope only while stopping", async () => {
 
 
 
+
+nodeTest("permits replacement through a recoverable strategy-managed pause and reports a deferred reason", async () => {
+  const harness = createRecoveryReconciliationHarness({
+    recoveryManagedPause: true,
+    evaluateLatestTransition: async () => ({ ok: true, data: { deferred: true } }),
+  })
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_DEFERRED")
+  assert.match(result.errors[0].message, /UNKNOWN/)
+})
+
+nodeTest("blocks Recovery SELL replacement when an unowned same-symbol order blocks the market", async () => {
+  const harness = createRecoveryReconciliationHarness({
+    hasBlockingOpenOrdersForSymbol: () => true,
+    evaluateLatestTransition: async () => {
+      throw new Error("A blocked replacement must not dispatch a strategy transition")
+    },
+  })
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_BLOCKED")
+})
+
+nodeTest("reports skipped Recovery SELL replacement with an explicit reason code", async () => {
+  const harness = createRecoveryReconciliationHarness({
+    evaluateLatestTransition: async () => ({
+      ok: true,
+      data: { skipped: true },
+    }),
+  })
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_SKIPPED")
+  assert.match(result.errors[0].message, /UNKNOWN/)
+})
+
+nodeTest("preserves the strategy decision when a Recovery SELL replacement is not submitted", async () => {
+  const harness = createRecoveryReconciliationHarness({
+    evaluateLatestTransition: async () => ({
+      ok: true,
+      data: {
+        submittedOrders: [],
+        decision: {
+          action: "NO_ACTION",
+          reasonCode: "SELL_EXCHANGE_FILTER_REJECTED",
+          reason: "REASON: SELL notional is below MIN_NOTIONAL.",
+          actions: [{ side: "SELL", quantity: "9", price: "12", reason: "MIN_NOTIONAL" }],
+        },
+      },
+    }),
+  })
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_NOT_SUBMITTED")
+  assert.match(result.errors[0].message, /SELL_EXCHANGE_FILTER_REJECTED|MIN_NOTIONAL/)
+})
+
+nodeTest("reports incomplete coverage when the replacement response claims a SELL without an owned order", async () => {
+  const harness = createRecoveryReconciliationHarness({
+    evaluateLatestTransition: async () => ({
+      ok: true,
+      data: { submittedOrders: [{ side: "SELL" }] },
+    }),
+  })
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_COVERAGE_INCOMPLETE")
+})
+
+nodeTest("accepts a reconciled stale Recovery SELL when cancellation leaves authoritative coverage", async () => {
+  let harness
+  harness = createOwnedRecoveryCoverageHarness({
+    activeOrders: [
+      createRecoverySellOrder({
+        clientOrderId: "cg-recovery-sell",
+        brokerOrderId: "exchange-cg-recovery-sell",
+        remainingQuantity: "8",
+      }),
+    ],
+    cancelAndReconcileRecoverySells: async () => {
+      harness.state.registry.orders[0].remainingQuantity = { amount: "9" }
+      return { ok: true }
+    },
+  })
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.data.reconciledSymbols, ["ADAUSDT"])
+})
 
 nodeTest("captures the accepted market-price event identity used by the recovery coverage audit", async () => {
   const harness = createOwnedRecoveryCoverageHarness({
