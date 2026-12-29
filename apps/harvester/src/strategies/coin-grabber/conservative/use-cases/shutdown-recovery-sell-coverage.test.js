@@ -1,0 +1,60 @@
+import assert from "node:assert/strict"
+import nodeTest from "node:test"
+
+import {
+  isConservativeOwnedSell,
+  isShutdownRecoveryInputUnavailable,
+  shutdownRecoveryError,
+} from "./shutdown-recovery-sell-coverage.js"
+
+const test = (...args) => {
+  const [name, ...testArgs] = args
+  return nodeTest(`[shutdown-recovery-sell-coverage.test.js] ${name}`, ...testArgs)
+}
+
+test("classifies unavailable recovery inputs without misclassifying exchange-filter rejection", () => {
+  for (const reason of [
+    "MARKET_PRICE_UNAVAILABLE",
+    "STALE_MARKET_PRICE",
+    "MARKET_METADATA_UNAVAILABLE",
+    "KEEP_QUANTITY_UNAVAILABLE",
+    "RECOVERY_SELL_PLAN_UNAVAILABLE",
+  ]) {
+    assert.equal(isShutdownRecoveryInputUnavailable({ assessment: { reason } }), true)
+  }
+  assert.equal(isShutdownRecoveryInputUnavailable({
+    assessment: { reason: "SELL_EXCHANGE_FILTER_REJECTED" },
+  }), false)
+})
+
+test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
+  const order = {
+    side: "SELL",
+    clientOrderId: "cg-recovery-sell",
+  }
+  const state = {
+    registry: {
+      getOwnership: () => ({
+        strategyId: "CG_coinGrabber",
+        purpose: "RECOVERY_SELL",
+      }),
+    },
+  }
+  assert.equal(isConservativeOwnedSell({ state, order }), true)
+  assert.equal(isConservativeOwnedSell({ state, order: { ...order, side: "BUY" } }), false)
+  state.registry.getOwnership = () => ({
+    strategyId: "legacy-position-reducer",
+    purpose: "RECOVERY_SELL",
+  })
+  assert.equal(isConservativeOwnedSell({ state, order }), false)
+})
+
+test("creates a stable shutdown recovery error identity", () => {
+  const error = shutdownRecoveryError({
+    code: "SHUTDOWN_RECOVERY_COVERAGE_UNAVAILABLE",
+    message: "Recovery coverage could not be proven.",
+  })
+  assert.equal(error.name, "Error")
+  assert.equal(error.code, "SHUTDOWN_RECOVERY_COVERAGE_UNAVAILABLE")
+  assert.equal(error.message, "Recovery coverage could not be proven.")
+})
