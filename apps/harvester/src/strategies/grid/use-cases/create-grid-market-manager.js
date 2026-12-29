@@ -123,10 +123,16 @@ placeOrder,
 processPendingFilledOrders,
 start }) {
   return async function observePrice({ currentPrice } = {}) {
-    if (shouldIgnorePrice({ context, currentPrice })) {
+    if (shouldIgnorePrice({
+      context,
+      currentPrice,
+    })) {
       return
     }
-    if (!isPriceWithinGridRange({ context, currentPrice })) {
+    if (!isPriceWithinGridRange({
+      context,
+      currentPrice,
+    })) {
       context.logger.warn({
         message: "Grid price outside configured range",
         symbol: context.settings.symbol,
@@ -135,11 +141,17 @@ start }) {
       return
     }
     context.currentPrice = currentPrice
-    if (await startIfWarm({ context, start })) {
+    if (await startIfWarm({
+      context,
+      start,
+    })) {
       return
     }
     await processPendingFilledOrders()
-    const buyPrice = resolveTransitionBuyPrice({ context, currentPrice })
+    const buyPrice = resolveTransitionBuyPrice({
+      context,
+      currentPrice,
+    })
     if (buyPrice === undefined) {
       return
     }

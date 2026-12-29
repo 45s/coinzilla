@@ -131,12 +131,21 @@ function validateGridPairPolicies({
 }
 
 function validateGridPair({ pair, path }) {
-  validateGridPairShape({ pair, path })
+  validateGridPairShape({
+    pair,
+    path,
+  })
   if (pair.enabled !== true) {
     return
   }
-  validateGridPairNumbers({ pair, path })
-  validateGridPairPolicies({ pair, path })
+  validateGridPairNumbers({
+    pair,
+    path,
+  })
+  validateGridPairPolicies({
+    pair,
+    path,
+  })
 }
 
 export function validateGridConfiguration(config) {
@@ -145,7 +154,10 @@ export function validateGridConfiguration(config) {
     return
   }
   const path = `strategies.${StrategyId.GRID}`
-  requireRecord({ value: strategy, path })
+  requireRecord({
+    value: strategy,
+    path,
+  })
   for (const key of Object.keys(strategy)) {
     if (key !== "enabled" && key !== "pairs") {
       fail({

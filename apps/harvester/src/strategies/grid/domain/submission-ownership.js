@@ -94,9 +94,11 @@ ownership } = {}) {
   }
   validateOwnershipShape({ ownership, purpose })
   validateStrategyId(ownership)
-  validatePurposeAndSide({ order,
-  purpose,
-  ownership })
+  validatePurposeAndSide({
+    order,
+    purpose,
+    ownership,
+  })
   if (ownership.cycleId !== undefined || ownership.inventoryLotId !== undefined) {
     throw createOwnershipError({
       code: "HARVESTER_GRID_SUBMISSION_FOREIGN_OWNERSHIP_FORBIDDEN",

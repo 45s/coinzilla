@@ -233,7 +233,11 @@ function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}
   const selectedPairs = {}
   for (const symbol of executionSymbols) {
     const pair = strategyConfig.pairs[symbol]
-    validateGridExecutionPair({ pair, symbol, tradingMode })
+    validateGridExecutionPair({
+      pair,
+      symbol,
+      tradingMode,
+    })
     selectedPairs[symbol] = normalizeGridExecutionPair(pair)
   }
   return selectedPairs
