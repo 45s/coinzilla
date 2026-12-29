@@ -73,23 +73,50 @@ function resolveConfiguration({ env }) {
 }
 
 
+function normalizeProviderResult(result) {
+  if (result?.ok === true || !Array.isArray(result?.errors)) return result
+  return {
+    ...result,
+    errors: result.errors.map(error => ({
+      name: error?.name ?? "Error",
+      code: "TRADING_CONSOLE_PROVIDER_OPERATION_FAILED",
+      message: error?.message ?? "The Futures provider operation failed.",
+    })),
+  }
+}
+
+async function readProviderOperation(operation) {
+  try {
+    return normalizeProviderResult(await operation())
+  } catch (error) {
+    return {
+      ok: false,
+      errors: [{
+        name: error?.name ?? "Error",
+        code: "TRADING_CONSOLE_PROVIDER_OPERATION_FAILED",
+        message: error?.message ?? "The Futures provider operation failed.",
+      }],
+    }
+  }
+}
+
 function createBitunixFuturesPort({ broker }) {
   return {
     connect: () => broker.connect(),
     disconnect: () => broker.disconnect(),
     get isPrivateSessionReady() { return broker.isUserDataReady === true },
-    listTradableMarkets: () => broker.getExchangeMarkets(),
-    readBalances: ({ assetCode }) => broker.getBalances({ marginCoin: assetCode }),
-    readPositions: () => broker.getFuturesPositions(),
-    readPendingOrders: () => readBitunixPendingOrders({ broker }),
-    readPendingConditionalOrders: () => readBitunixPendingConditionalOrders({ broker }),
-    readMarketRules: input => broker.getSymbolFilters(input),
-    readMarketPrices: input => broker.getPrices(input),
-    readTradingSettings: input => broker.getFuturesTradingSettings(input),
-    subscribePrivateUpdates: input => broker.subscribeForUserData(input),
-    acknowledgeUserDataReconciliation: input => broker.acknowledgeUserDataReconciliation(input),
-    findOrderByClientId: input => broker.getCanonicalOrder(input),
-    submitOrder: input => broker.createFuturesOrder(input),
+    listTradableMarkets: () => readProviderOperation(() => broker.getExchangeMarkets()),
+    readBalances: ({ assetCode }) => readProviderOperation(() => broker.getBalances({ marginCoin: assetCode })),
+    readPositions: () => readProviderOperation(() => broker.getFuturesPositions()),
+    readPendingOrders: () => readProviderOperation(() => readBitunixPendingOrders({ broker })),
+    readPendingConditionalOrders: () => readProviderOperation(() => readBitunixPendingConditionalOrders({ broker })),
+    readMarketRules: input => readProviderOperation(() => broker.getSymbolFilters(input)),
+    readMarketPrices: input => readProviderOperation(() => broker.getPrices(input)),
+    readTradingSettings: input => readProviderOperation(() => broker.getFuturesTradingSettings(input)),
+    subscribePrivateUpdates: input => readProviderOperation(() => broker.subscribeForUserData(input)),
+    acknowledgeUserDataReconciliation: input => readProviderOperation(() => broker.acknowledgeUserDataReconciliation(input)),
+    findOrderByClientId: input => readProviderOperation(() => broker.getCanonicalOrder(input)),
+    submitOrder: input => readProviderOperation(() => broker.createFuturesOrder(input)),
   }
 }
 
