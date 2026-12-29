@@ -1,9 +1,8 @@
 import { corsHeaders, sendError } from "./http-response.js"
 
-const MAX_PAIRING_BODY_BYTES = 4_096
 const MAX_API_BODY_BYTES = 64 * 1_024
 
-async function readJsonBody({ request, maxBytes = MAX_PAIRING_BODY_BYTES }) {
+async function readJsonBody({ request, maxBytes = MAX_API_BODY_BYTES }) {
   const chunks = []
   let size = 0
   for await (const chunk of request) {
@@ -29,42 +28,6 @@ async function readJsonBody({ request, maxBytes = MAX_PAIRING_BODY_BYTES }) {
     error.code = "INVALID_BODY"
     throw error
   }
-}
-
-export async function readPairingBody({ request, response, allowedOrigins }) {
-  const headers = corsHeaders({ origin: request.headers.origin,
-allowedOrigins })
-  if (request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
-    sendError({ request,
-response,
-statusCode: 415,
-code: "UNSUPPORTED_MEDIA_TYPE",
-message: "A JSON request body is required.",
-headers })
-    return null
-  }
-  try {
-    return await readJsonBody({ request,
-maxBytes: MAX_PAIRING_BODY_BYTES })
-  } catch (error) {
-    const tooLarge = error.code === "BODY_TOO_LARGE"
-    sendError({
-      request,
-response,
-statusCode: tooLarge ? 413 : 400,
-      code: tooLarge ? "BODY_TOO_LARGE" : "INVALID_REQUEST",
-      message: tooLarge ? "The request body is too large." : "The pairing request is invalid.",
-      headers,
-    })
-    return null
-  }
-}
-
-export function hasValidPairingBody({ body }) {
-  return Object.keys(body).length === 1
-    && typeof body.pairingCode === "string"
-    && body.pairingCode.length >= 32
-    && body.pairingCode.length <= 512
 }
 
 export async function readApiJsonBody({ request, response, allowedOrigins }) {
