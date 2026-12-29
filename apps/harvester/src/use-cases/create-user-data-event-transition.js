@@ -442,7 +442,7 @@ async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } =
   if (!adapter) {
     throw new TypeError(`Strategy-owned order status has no registered strategy adapter: ${ownership.strategyId}`)
   }
-  if (typeof adapter.handleOrderStatus !== "function") {
+  if (typeof adapter?.handleOrderStatus !== "function") {
     return null
   }
   return await adapter.handleOrderStatus({
