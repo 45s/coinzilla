@@ -336,34 +336,58 @@ test("deduplicates equivalent REST and WebSocket fills in either delivery order"
 })
 
 
-function createResidualFill({ tradeId, market, side, quantity, quoteQuantity } = {}) {
+function createResidualFill({
+  tradeId,
+  residualMarket,
+  side,
+  quantity,
+  quoteQuantity,
+} = {}) {
   return new Fill({
     tradeId,
     brokerOrderId: `order-${tradeId}`,
-    market,
+    market: residualMarket,
     side,
-    price: new Money({ amount: "0.1", asset: quoteAsset }),
-    quantity: new Quantity({ amount: quantity, asset: market.baseAsset }),
-    quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+    price: new Money({
+      amount: "0.1",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: residualMarket.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: quoteQuantity,
+      asset: quoteAsset,
+    }),
     commissionStatus: "COMPLETE",
   })
 }
 
-function createResidualLedger({ symbol, assetCode, buyQuantity, sellQuantity, buyQuote, sellQuote } = {}) {
-  const baseAsset = new Asset({
+function createResidualLedger({
+  symbol,
+  assetCode,
+  buyQuantity,
+  sellQuantity,
+  buyQuote,
+  sellQuote,
+} = {}) {
+  const residualBaseAsset = new Asset({
     id: `asset:${assetCode}`,
     code: assetCode,
   })
   const residualMarket = new Market({
     venue: "binance",
     symbol,
-    baseAsset,
+    baseAsset: residualBaseAsset,
     quoteAsset,
   })
-  const bought = RecoveryLedger.empty({ market: residualMarket }).applyFill({
+  const bought = RecoveryLedger.empty({
+    market: residualMarket,
+  }).applyFill({
     fill: createResidualFill({
       tradeId: `${assetCode.toLowerCase()}-residual-buy`,
-      market: residualMarket,
+      residualMarket,
       side: "BUY",
       quantity: buyQuantity,
       quoteQuantity: buyQuote,
@@ -372,7 +396,7 @@ function createResidualLedger({ symbol, assetCode, buyQuantity, sellQuantity, bu
   return bought.applyFill({
     fill: createResidualFill({
       tradeId: `${assetCode.toLowerCase()}-residual-sell`,
-      market: residualMarket,
+      residualMarket,
       side: "SELL",
       quantity: sellQuantity,
       quoteQuantity: sellQuote,
@@ -381,12 +405,19 @@ function createResidualLedger({ symbol, assetCode, buyQuantity, sellQuantity, bu
 }
 
 test("tracks base-asset commissions and residual DOGE/LINK inventory from canonical fills", () => {
-  const baseFeeLedger = RecoveryLedger.empty({ market }).applyFill({
+  const baseFeeLedger = RecoveryLedger.empty({
+    market,
+  }).applyFill({
     fill: makeFill({
       tradeId: "base-fee-buy",
       quantity: "100",
       commissions: [
-        new Commission({ amount: new Money({ amount: "0.1", asset: baseAsset }) }),
+        new Commission({
+          amount: new Money({
+            amount: "0.1",
+            asset: baseAsset,
+          }),
+        }),
       ],
     }),
   }).ledger
@@ -397,7 +428,12 @@ test("tracks base-asset commissions and residual DOGE/LINK inventory from canoni
       quantity: "99.8",
       quoteQuantity: "10.1",
       commissions: [
-        new Commission({ amount: new Money({ amount: "0.02", asset: baseAsset }) }),
+        new Commission({
+          amount: new Money({
+            amount: "0.02",
+            asset: baseAsset,
+          }),
+        }),
       ],
     }),
   }).ledger
