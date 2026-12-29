@@ -119,22 +119,18 @@ const YOUTUBE_HOSTS = new Set([
 ])
 
 export function parseYouTubeVideoId(input: string): string | null {
-  if (!input.trim()) return null
-  let url: URL
-  try {
-    url = new URL(input.trim())
-  } catch {
-    return null
-  }
-  if (url.protocol !== "https:" || url.username || url.password || !YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) {
-    return null
-  }
-  const hostname = url.hostname.toLowerCase()
-  const segments = url.pathname.split("/").filter(Boolean)
+  const match = /^https:\/\/([^/?#]+)(\/[^?#]*)?(?:\?([^#]*))?(?:#.*)?$/i.exec(input.trim())
+  if (!match) return null
+  const hostname = match[1].toLowerCase()
+  const pathname = match[2] ?? "/"
+  const query = match[3] ?? ""
+  if (!YOUTUBE_HOSTS.has(hostname)) return null
+
+  const segments = pathname.split("/").filter(Boolean)
   const candidate = hostname === "youtu.be"
     ? segments[0]
-    : url.pathname === "/watch"
-      ? url.searchParams.get("v")
+    : pathname === "/watch"
+      ? /(?:^|&)v=([A-Za-z0-9_-]{11})(?:&|$)/.exec(query)?.[1] ?? null
       : segments.length === 2 && ["shorts", "live", "embed", "v"].includes(segments[0])
         ? segments[1]
         : null
