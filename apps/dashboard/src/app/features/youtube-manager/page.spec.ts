@@ -50,7 +50,7 @@ const unknownSubmission: CommentSubmission = {
   status: 'unknown',
   youtubeCommentId: null,
   errorCode: 'youtube_network_outcome_unknown',
-  errorMessage: 'The YouTube request outcome is unknown. Do not publish this comment again; inspect its history.',
+  errorMessage: 'The YouTube request outcome is unknown. Do not retry this draft automatically.',
 };
 
 describe('YouTubeManagerComponent', () => {
@@ -183,6 +183,7 @@ describe('YouTubeManagerComponent', () => {
     expect(api.submitDraft, 'An unknown outcome must not trigger a second submission attempt.').toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.commentBody(), 'An already-recorded unknown attempt must clear the composer to prevent accidental duplication.').toBe('');
     expect(fixture.componentInstance.noticeMessage(), 'The unknown outcome must explain that the comment must not be repeated.').toContain('Do not publish this comment again');
+    expect((fixture.nativeElement as HTMLElement).textContent?.toLowerCase(), 'Internal record terminology must never leak through provider error messages.').not.toContain('draft');
   });
 
   it('blocks another publish while the previous request outcome cannot be checked', async () => {
