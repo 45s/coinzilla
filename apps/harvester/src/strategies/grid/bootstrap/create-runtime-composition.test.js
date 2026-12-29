@@ -606,7 +606,10 @@ test("fails closed when a Grid-owned order cancellation throws", async () => {
     quantity: 1,
   }
   const fixture = createFixture({ orders: [order] })
-  fixture.engine.getOrderOwnership = () => ({ strategyId: StrategyId.GRID })
+  fixture.engine.getOrderOwnership = () => ({
+    strategyId: StrategyId.GRID,
+    positionId: fixture.startup.gridSettingsIds.get("BTCUSDT"),
+  })
   fixture.engine.cancelOwnedOrder = async () => {
     throw new Error("Grid cancellation transport failed")
   }
