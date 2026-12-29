@@ -234,10 +234,14 @@ export class YouTubeManagerComponent {
     this.noticeMessage.set(null);
     try {
       const result = await this.useCases.publishComment({
-        accountId: this.selectedAccountId(),
-        videoUrl: this.videoUrl(),
-        body: this.commentBody(),
-      }, this.accounts(), submissionKey);
+        input: {
+          accountId: this.selectedAccountId(),
+          videoUrl: this.videoUrl(),
+          body: this.commentBody(),
+        },
+        accounts: this.accounts(),
+        submissionKey,
+      });
       if (!result.ok) {
         this.unresolvedSubmissionRecordId.set(result.submissionRecordId);
         const historyLoaded = await this.refreshData();
