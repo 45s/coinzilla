@@ -75,3 +75,19 @@ test("rejects a foreign origin before creating a local session", async () => {
     },
   })
 })
+test("does not expose the retired pairing endpoint", async () => {
+  let createCount = 0
+  await withServer({
+    serverOptions: {
+      createSession: async () => {
+        createCount += 1
+        return { sessionId: "unused-session-token-0123456789abcdef", csrfToken: "unused-csrf-token-0123456789abcdef", maxAgeSeconds: 1800 }
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/pairing`, { method: "POST" })
+      assert.equal(response.status, 404)
+      assert.equal(createCount, 0)
+    },
+  })
+})
