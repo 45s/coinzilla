@@ -85,6 +85,10 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
         version: 2,
         name: "youtube-submission-error-explanations",
       },
+      {
+        version: 3,
+        name: "youtube-account-channel-profile",
+      },
     ])
     const columns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)
