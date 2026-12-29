@@ -87,7 +87,10 @@ test("preserves actionable error and nested cause identity in failed stage diagn
   const blockers = await runStage({
     stage: "OWNED_ORDER_RECONCILIATION",
     symbol: "ADAUSDT",
-    operation: async () => ({ ok: false, errors: [failure] }),
+    operation: async () => ({
+      ok: false,
+      errors: [failure],
+    }),
     stageDiagnostics,
   })
 
