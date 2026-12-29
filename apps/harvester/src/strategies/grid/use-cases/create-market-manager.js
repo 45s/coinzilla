@@ -18,30 +18,33 @@ placeOrder }) {
     currentPrice: context.currentPrice,
     levelsInfo: context.levelsInfo,
   })
-  const submissions = []
+  let submittedOrders = 0
   for (let index = 0; index < candidates.length; index += 1) {
+    if (context.stopped || context.stopping) {
+      break
+    }
     if (index === RATE_LIMIT_ORDER_INDEX) {
       await context.wait(BATCH_DELAY_MS)
       if (context.stopped || context.stopping) {
         break
       }
     }
-    submissions.push(placeOrder({
+    await placeOrder({
       side: "BUY",
       price: candidates[index],
-    }))
+    })
+    submittedOrders += 1
   }
-  await Promise.all(submissions)
   return {
     started: true,
-    initialBuyLevels: candidates.length,
+    initialBuyLevels: submittedOrders,
   }
 }
 
 function createStartOperation({ context,
 placeOrder }) {
   return async function start() {
-    if (context.stopped) {
+    if (context.stopped || context.stopping) {
       throw new Error("Grid runtime is stopped")
     }
     if (!isMarketReady(context)) {
