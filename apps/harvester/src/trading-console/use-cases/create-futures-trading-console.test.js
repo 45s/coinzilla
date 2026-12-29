@@ -125,6 +125,7 @@ test("runs the same application workflow against an independent Futures port imp
   const fixture = createBroker()
   const alternativePort = {
     ...fixture.broker,
+    get isPrivateSessionReady() { return fixture.broker.isPrivateSessionReady },
     providerIdentity: "alternative-fake",
     listTradableMarkets: async () => ({
       ok: true,
