@@ -1,6 +1,6 @@
-import { BROKER_IDS } from "../../src/shared/domain/broker-identifiers.js"
-import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
-import { EXTERNAL_ORDERS_POLICIES } from "../../src/domain/external-orders-policy.js"
+import { BROKER_IDS } from "./src/shared/domain/broker-identifiers.js"
+import { TRADING_ENVIRONMENTS } from "./src/domain/trading-environment.js"
+import { EXTERNAL_ORDERS_POLICIES } from "./src/domain/external-orders-policy.js"
 
 const DEFAULT_GRID_PAIR = Object.freeze({
   enabled: false,

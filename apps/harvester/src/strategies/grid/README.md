@@ -45,7 +45,7 @@ previous Grid before changing its range or sizing.
 ## Configuration
 
 Grid is disabled by default. The operator config includes two disabled TESTNET
-presets in `config/strategies/grid.js`:
+presets in `apps/harvester/grid.js`:
 
 | Market | Initial price range | Levels | Farmzilla amount input |
 | --- | ---: | ---: | ---: |
