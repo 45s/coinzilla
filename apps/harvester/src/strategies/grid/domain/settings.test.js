@@ -12,7 +12,7 @@ test("classic grid constructs Farmzilla-compatible levels and per-level position
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 2,
+    quantityPrecision: 2,
     settingsId: "fixture-settings",
   })
   assert.equal(settings.interval,
@@ -49,7 +49,7 @@ test("classic grid rejects invalid range and non-positive level count", () => {
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 2,
+    quantityPrecision: 2,
   }),
   /below maxRangePrice/,
   "minimum range must be lower than maximum range")
@@ -62,14 +62,14 @@ test("classic grid rejects invalid range and non-positive level count", () => {
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 2,
+    quantityPrecision: 2,
   }),
   /positive integer/,
   "grid level count must be positive")
 })
 
 
-test("classic grid preserves Farmzilla significant-digit precision", () => {
+test("classic grid preserves Farmzilla price precision and uses exchange quantity decimal precision", () => {
   const settings = createGridSettings({
     minRangePrice: 0.406,
     maxRangePrice: 0.41,
@@ -79,7 +79,7 @@ test("classic grid preserves Farmzilla significant-digit precision", () => {
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 2,
+    quantityPrecision: 2,
   })
   assert.deepEqual(Array.from(settings.levelsInfo.keys()),
   [0.406,
@@ -89,11 +89,11 @@ test("classic grid preserves Farmzilla significant-digit precision", () => {
   assert.equal(settings.interval,
   0.001)
   assert.equal(settings.positionSize,
-  Number((20 / 0.409).toPrecision(2)))
+  Number((20 / 0.409).toFixed(2)))
 })
 
 
-test("classic grid rejects zero significant-digit precision", () => {
+test("classic grid rejects invalid exchange quantity precision", () => {
   assert.throws(() => createGridSettings({
     minRangePrice: 10,
     maxRangePrice: 14,
@@ -103,11 +103,28 @@ test("classic grid rejects zero significant-digit precision", () => {
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 0,
+    quantityPrecision: 0,
   }),
-  /sizePrecision must be an integer from 1 to 100/)
+  /quantityPrecision must be an integer from 0 to 100/)
 })
 
+
+
+test("classic grid supports markets whose exchange quantity precision is zero", () => {
+  const settings = createGridSettings({
+    minRangePrice: 10,
+    maxRangePrice: 14,
+    levels: 4,
+    amount: 80,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.1,
+    precision: 4,
+    quantityPrecision: 0,
+  })
+  assert.equal(settings.quantityPrecision, 0)
+  assert.equal(settings.positionSize, 2)
+})
 
 test("classic grid rejects price precision that collapses configured levels", () => {
   assert.throws(() => createGridSettings({
@@ -119,7 +136,7 @@ test("classic grid rejects price precision that collapses configured levels", ()
     makerFee: 0,
     takerFee: 0.1,
     precision: 1,
-    sizePrecision: 2,
+    quantityPrecision: 2,
   }),
   /collapses multiple grid levels/)
 })
@@ -134,7 +151,7 @@ test("classic grid requires a positive market price range", () => {
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 2,
+    quantityPrecision: 2,
   }),
   /greater than zero/)
 })
@@ -150,7 +167,7 @@ test("classic grid creates a unique settings identity when one is not supplied",
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 2,
+    quantityPrecision: 2,
   }
   const first = createGridSettings(input)
   const second = createGridSettings(input)

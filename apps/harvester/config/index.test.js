@@ -49,6 +49,8 @@ test("provides disabled TESTNET Grid presets for BTC and ETH without enabling tr
       `${symbol} preset must use its documented Farmzilla amount input.`)
     assert.equal(pair.makerFee, 0.001,
       `${symbol} preset must use the 0.1% maker fee assumption.`)
+    assert.equal(Object.hasOwn(pair, "sizePrecision"), false,
+      `${symbol} quantity precision must come from token-specification.json.`)
     assert.equal(pair.takerFee, 0.001,
       `${symbol} preset must use the 0.1% taker fee assumption.`)
   }

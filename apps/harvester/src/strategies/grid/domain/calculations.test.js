@@ -5,7 +5,7 @@ findGridBuyPriceLevels } from "./calculations.js"
 
 function createSettings() {
   return { precision: 4,
-  sizePrecision: 2,
+  quantityPrecision: 2,
   levelsInfo: new Map([
     [10,
     { buyPrice: -1,
