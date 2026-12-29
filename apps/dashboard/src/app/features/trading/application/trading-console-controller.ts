@@ -358,7 +358,6 @@ function createWorkspaceRefresh({
       }
       stateManager.update({
         workspace: null,
-        confirm: false,
         error: errorMessage(error),
       })
     } finally {
@@ -409,7 +408,6 @@ function createPrivateSessionReconciler({
     } catch (error) {
       stateManager.update({
         workspace: null,
-        confirm: false,
         error: errorMessage(error),
       })
     } finally {
@@ -523,7 +521,7 @@ function createSelectionActions({
       refreshIfSupported()
     },
     selectMarketType(value) {
-      stateManager.update({ marketType: value, symbol: "", workspace: null, availableSymbols: [], confirm: false })
+      stateManager.update({ marketType: value, symbol: "", workspace: null, availableSymbols: [] })
       refreshIfSupported()
     },
     selectSymbol(value) {
