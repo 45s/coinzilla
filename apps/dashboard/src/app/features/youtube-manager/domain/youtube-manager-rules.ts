@@ -36,23 +36,6 @@ export function canPublishComment(input: {
     && input.body.trim().length <= 10_000
 }
 
-export function canEditDraft(
-  draft: CommentDraft,
-  submissions: readonly CommentSubmission[],
-): boolean {
-  const latest = latestSubmissionForDraft(submissions, draft.id)
-  return (draft.status === "draft" || draft.status === "ready")
-    && (!latest || latest.status === "failed")
-}
-
-export function canCancelDraft(
-  draft: CommentDraft,
-  submissions: readonly CommentSubmission[],
-): boolean {
-  return !latestSubmissionForDraft(submissions, draft.id)
-    && (draft.status === "draft" || draft.status === "ready")
-}
-
 export function canSubmitDraft(input: {
   readonly draft: CommentDraft
   readonly accounts: readonly YouTubeAccount[]
