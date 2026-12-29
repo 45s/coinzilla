@@ -73,6 +73,7 @@ function createYoutubeApiFake({ calls, overrides }) {
   return {
     async updateTopLevelComment(input) {
       calls.update.push(input)
+      if (overrides.updateApiError) throw overrides.updateApiError
       return { commentId: input.commentId }
     },
     async insertTopLevelComment(input) {
@@ -180,6 +181,24 @@ test("submits only the assigned draft account and records the confirmed result",
     status: "succeeded",
     youtubeCommentId: "comment-id",
   })
+})
+
+test("marks the account for reauthorization when YouTube rejects a published comment edit", async () => {
+  const { calls, useCases } = createFakes({
+    updateApiError: Object.assign(new Error("reauthorization required"), {
+      code: "reauthorization_required",
+    }),
+  })
+  await assert.rejects(useCases.updatePublishedComment({
+    ownerId: "owner",
+    submissionId: "submission-id",
+    body: "edited comment",
+  }), /reauthorization required/)
+  assert.deepEqual(calls.reauthorization, [{
+    ownerId: "owner",
+    accountId: "assigned-account",
+  }])
+  assert.equal(calls.update.length, 1)
 })
 
 test("does not call YouTube when the assigned Google account needs reauthorization", async () => {
