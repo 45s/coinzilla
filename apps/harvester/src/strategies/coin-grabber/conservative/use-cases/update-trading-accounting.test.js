@@ -929,3 +929,80 @@ test("blocks Conservative evaluation when its Position and RecoveryLedger fill i
   assert.equal(evaluationCalls, 0,
     "The strategy must not display or act on a position whose canonical fill identities disagree with its accounting ledger.")
 })
+
+test("reconciles the observed ADA fills exactly and keeps repeated deliveries zero-delta", () => {
+  const adaBaseAsset = new Asset({
+    id: "ada",
+    code: "ADA",
+  })
+  const adaQuoteAsset = new Asset({
+    id: "usdt-ada-trace",
+    code: "USDT",
+  })
+  const adaMarket = new Market({
+    venue: "binance",
+    symbol: "ADAUSDT",
+    baseAsset: adaBaseAsset,
+    quoteAsset: adaQuoteAsset,
+  })
+  const fills = [
+    makeFill({
+      tradeId: "77487",
+      side: "BUY",
+      quantity: "50",
+      quoteQuantity: "6.16000",
+      price: "0.1232",
+      fillMarket: adaMarket,
+    }),
+    makeFill({
+      tradeId: "77633",
+      side: "SELL",
+      quantity: "49.9",
+      quoteQuantity: "6.21754",
+      price: "0.1246",
+      fillMarket: adaMarket,
+    }),
+  ]
+  let portfolio = new Portfolio()
+  let recoveryLedger = RecoveryLedger.empty({
+    market: adaMarket,
+  })
+
+  for (const fill of fills) {
+    const result = updateTradingAccounting({
+      portfolio,
+      recoveryLedger,
+      fill,
+    })
+    assert.equal(result.ok, true, result.errors?.[0]?.message)
+    assert.equal(result.data.applied, true)
+    ;({ portfolio, recoveryLedger } = result.data)
+  }
+
+  for (let replay = 0; replay < 12; replay += 1) {
+    for (const fill of fills) {
+      const result = updateTradingAccounting({
+        portfolio,
+        recoveryLedger,
+        fill,
+      })
+      assert.equal(result.ok, true, result.errors?.[0]?.message)
+      assert.equal(result.data.applied, false)
+      assert.equal(result.data.duplicate, true)
+      ;({ portfolio, recoveryLedger } = result.data)
+    }
+  }
+
+  const position = portfolio.getPosition({
+    marketId: adaMarket.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(position.baseQuantity.amount, "0.1")
+  assert.equal(position.spent.amount, "6.16")
+  assert.equal(recoveryLedger.netBaseQuantity, "0.1")
+  assert.equal(recoveryLedger.buyCost, "6.16")
+  assert.equal(recoveryLedger.netSellProceeds, "6.21754")
+  assert.equal(recoveryLedger.realizedNetProfit, "0.05754")
+  assert.equal(portfolio.appliedFillIds.length, 2)
+  assert.equal(recoveryLedger.appliedFillIds.length, 2)
+})
