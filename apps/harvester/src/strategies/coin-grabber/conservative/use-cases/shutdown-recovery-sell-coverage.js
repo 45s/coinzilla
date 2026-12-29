@@ -29,48 +29,62 @@ export function getShutdownRecoveryMetadata({ dependencies, symbol } = {}) {
   }
 }
 
-export function isConservativeOwnedSell({ state, order } = {}) {
-  if (order?.side !== "SELL") {
-    return false
+function getConservativeOrderOwnership({ state, order } = {}) {
+  const context = {
+    symbol: order.market?.symbol ?? null,
+    clientOrderId: order.clientOrderId ?? null,
+    brokerOrderId: order.brokerOrderId ?? null,
+    operation: "resolve-recovery-sell-ownership",
+  }
+  if (typeof state.registry.getOwnership !== "function") {
+    throw shutdownRecoveryError({
+      code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
+      message: "Conservative shutdown recovery has no order-ownership lookup capability",
+      context,
+    })
   }
   try {
-    const ownership = state.registry.getOwnership?.({
+    return state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     })
-    return ownership?.strategyId === StrategyId.COIN_GRABBER &&
-      ownership.purpose === "RECOVERY_SELL"
   } catch (cause) {
     throw shutdownRecoveryError({
       code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
       message: "Conservative shutdown recovery could not verify SELL order ownership",
-      context: {
-        symbol: order.market?.symbol ?? null,
-        clientOrderId: order.clientOrderId ?? null,
-        brokerOrderId: order.brokerOrderId ?? null,
-        operation: "resolve-recovery-sell-ownership",
-      },
+      context,
       cause,
     })
   }
 }
 
+export function isConservativeOwnedSell({ state, order } = {}) {
+  if (order?.side !== "SELL") {
+    return false
+  }
+  const ownership = getConservativeOrderOwnership({ state, order })
+  return ownership?.strategyId === StrategyId.COIN_GRABBER &&
+    ownership.purpose === "RECOVERY_SELL"
+}
+
 export function getConservativeRecoverySellCancellationScope({ state, activeSells, symbol } = {}) {
   let ownerships
   try {
-    ownerships = activeSells.map((order) => state.registry.getOwnership?.({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
+    ownerships = activeSells.map((order) => getConservativeOrderOwnership({
+      state,
+      order,
     }))
   } catch (cause) {
     return {
       ok: false,
-      error: shutdownRecoveryError({
-        code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
-        message: `Conservative shutdown recovery could not verify SELL ownership for ${symbol}`,
-        context: { symbol, operation: "resolve-recovery-sell-cancellation-scope" },
-        cause,
-      }),
+      error: cause instanceof ShutdownRecoveryError
+        ? cause
+        : shutdownRecoveryError({
+          code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
+          message: `Conservative shutdown recovery could not verify SELL ownership for ${symbol}`,
+          context: { symbol, operation: "resolve-recovery-sell-cancellation-scope" },
+          cause,
+        }),
     }
   }
   const [first] = ownerships
@@ -382,10 +396,7 @@ function getShutdownRecoverySellComparisonReason({
 }
 
 function getShutdownRecoverySellOwnershipFailure({ state, order, position } = {}) {
-  const ownership = state.registry.getOwnership({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-  })
+  const ownership = getConservativeOrderOwnership({ state, order })
   return ownership?.strategyId === StrategyId.COIN_GRABBER &&
     ownership.purpose === "RECOVERY_SELL" &&
     typeof ownership.positionId === "string" &&
