@@ -68,6 +68,7 @@ function fakeSizingInput(context: {
     : filters.maxMarketOrderVolume
   return {
     availableBalance,
+    collateralAssetCode: "USDT",
     leverage,
     price,
     quantityPrecision: filters.basePrecision,
