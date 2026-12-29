@@ -11,6 +11,9 @@ const account: YouTubeAccount = {
   id: 'account-1',
   email: 'channel@example.com',
   displayName: 'Channel Owner',
+  youtubeChannelId: 'youtube-channel-1',
+  channelTitle: 'Channel One',
+  avatarUrl: 'https://yt3.example/avatar.jpg',
   status: 'connected',
   scopes: ['openid', 'https://www.googleapis.com/auth/youtube.force-ssl'],
   createdAt: '2026-12-18T00:00:00.000Z',
@@ -142,6 +145,14 @@ describe('YouTubeManagerComponent', () => {
         ['Refresh', 'Disconnect Dashboard'].includes(button.textContent?.trim() ?? '')),
       'Session controls must be replaced by the video URL input.',
     ).toBe(false);
+  });
+
+  it("renders the persisted YouTube channel avatar and channel title in each account row", () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const avatar = root.querySelector<HTMLImageElement>(".account-avatar img");
+    expect(avatar?.getAttribute("src"), "The account row must use the server-persisted YouTube channel thumbnail URL.").toBe("https://yt3.example/avatar.jpg");
+    expect(avatar?.getAttribute("referrerpolicy"), "External avatar requests must not disclose the Dashboard referrer.").toBe("no-referrer");
+    expect(root.querySelector(".account-main strong")?.textContent, "The YouTube channel title must be the primary account label.").toContain("Channel One");
   });
 
   it('renders every connected account with its own comment editor and no account dropdown', () => {
