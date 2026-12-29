@@ -1,0 +1,111 @@
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+
+function getOrderIdentity(order) {
+  return order?.orderId ?? order?.id ?? order?.brokerOrderId
+}
+
+function validateOrderRequest({ context, side, price }) {
+  if (context.stopped || price === -1 || !Number.isFinite(price) || price <= 0) {
+    return false
+  }
+  if (side !== "BUY" && side !== "SELL") {
+    throw new TypeError("Grid order side must be BUY or SELL")
+  }
+  if (!context.isTradingReady({
+    symbol: context.settings.symbol,
+    strategyId: StrategyId.GRID,
+  })) {
+    return false
+  }
+  if (!context.levelsInfo.has(price)) {
+    throw new RangeError(`Price ${price} is not a configured grid level`)
+  }
+  return true
+}
+
+async function submitOrder({ context, order }) {
+  const submission = Promise.resolve().then(() => context.submitLimitOrder({
+    strategyId: StrategyId.GRID,
+    symbol: context.settings.symbol,
+    ...order,
+  }))
+  context.inFlightSubmissions.add(submission)
+  try {
+    return await submission
+  } finally {
+    context.inFlightSubmissions.delete(submission)
+  }
+}
+
+function recordSubmittedOrder({ context, level, side, price, quantity, submitted }) {
+  const orderId = getOrderIdentity(submitted)
+  if (orderId === undefined || orderId === null) {
+    throw new TypeError("Submission port must return a broker order identity")
+  }
+  level.orders.push({
+    settingsId: context.settings.settingsId,
+    type: submitted.type ?? "LIMIT",
+    side,
+    symbol: context.settings.symbol,
+    quantity: Number(submitted.quantity?.amount ?? submitted.quantity ?? quantity),
+    price: Number(submitted.price?.amount ?? submitted.price ?? price),
+    id: orderId,
+    clientOrderId: submitted.clientOrderId,
+  })
+  context.logger.info({
+    message: "Grid order submitted",
+    symbol: context.settings.symbol,
+    side,
+    price,
+    orderId,
+  })
+  return submitted
+}
+
+export function createGridOrderManager({ context } = {}) {
+  async function placeOrder({ side, price, quantity = context.settings.positionSize } = {}) {
+    if (!validateOrderRequest({ context, side, price })) {
+      return undefined
+    }
+    const key = `${price}_${side}`
+    const level = context.levelsInfo.get(price)
+    if (side === "BUY" &&
+        (context.processing.has(key) || level.orders.some((order) => order.side === "BUY"))) {
+      return undefined
+    }
+    context.processing.add(key)
+    try {
+      const submitted = await submitOrder({
+        context,
+        order: {
+          side,
+          type: "LIMIT",
+          price,
+          quantity,
+          timeInForce: "GTC",
+        },
+      })
+      return recordSubmittedOrder({
+        context,
+        level,
+        side,
+        price,
+        quantity,
+        submitted,
+      })
+    } catch (error) {
+      context.submissionUnresolved = true
+      context.logger.error({
+        message: "Grid order submission failed",
+        symbol: context.settings.symbol,
+        side,
+        price,
+        error,
+      })
+      return undefined
+    } finally {
+      context.processing.delete(key)
+    }
+  }
+  return Object.freeze({ placeOrder })
+}

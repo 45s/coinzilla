@@ -1,0 +1,104 @@
+import { findGridBuyPriceLevels } from "../domain/grid-calculations.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+
+const START_DELAY_MS = 10_000
+const RATE_LIMIT_ORDER_INDEX = 99
+const BATCH_DELAY_MS = 10_000
+
+function isMarketReady(context) {
+  return context.isTradingReady({
+    symbol: context.settings.symbol,
+    strategyId: StrategyId.GRID,
+  })
+}
+
+async function startInitialOrders({ context, placeOrder }) {
+  const candidates = findGridBuyPriceLevels({
+    currentPrice: context.currentPrice,
+    levelsInfo: context.levelsInfo,
+  })
+  const submissions = []
+  for (let index = 0; index < candidates.length; index += 1) {
+    if (index === RATE_LIMIT_ORDER_INDEX) {
+      await context.wait(BATCH_DELAY_MS)
+      if (context.stopped) {
+        break
+      }
+    }
+    submissions.push(placeOrder({
+      side: "BUY",
+      price: candidates[index],
+    }))
+  }
+  await Promise.all(submissions)
+  return { started: true, initialBuyLevels: candidates.length }
+}
+
+export function createGridMarketManager({ context, placeOrder, processPendingFilledOrders } = {}) {
+  async function start() {
+    if (context.stopped) {
+      throw new Error("Grid runtime is stopped")
+    }
+    if (!isMarketReady(context)) {
+      return { started: false, deferred: true, reason: "trading-not-ready" }
+    }
+    if (!Number.isFinite(context.currentPrice) || context.currentPrice <= 0) {
+      return { started: false, deferred: true, reason: "market-price-unavailable" }
+    }
+    if (context.running) {
+      return { started: true, alreadyRunning: true }
+    }
+    if (context.startPromise) {
+      return context.startPromise
+    }
+    context.startPromise = (async () => {
+      context.running = true
+      return startInitialOrders({ context, placeOrder })
+    })()
+    try {
+      return await context.startPromise
+    } catch (error) {
+      context.running = false
+      throw error
+    } finally {
+      context.startPromise = undefined
+    }
+  }
+
+  async function observePrice({ currentPrice } = {}) {
+    if (context.stopped || !Number.isFinite(currentPrice) ||
+        currentPrice <= 0 || currentPrice === context.currentPrice ||
+        !isMarketReady(context)) {
+      return
+    }
+    if (currentPrice < context.settings.minRangePrice ||
+        currentPrice > context.settings.maxRangePrice) {
+      context.logger.warn({
+        message: "Grid price outside configured range",
+        symbol: context.settings.symbol,
+        price: currentPrice,
+      })
+      return
+    }
+    context.currentPrice = currentPrice
+    if (!context.running) {
+      if (context.stats.runningTimeInSeconds * 1000 > START_DELAY_MS) {
+        await start()
+      }
+      return
+    }
+    await processPendingFilledOrders()
+    const level = context.levelsInfo.get(currentPrice)
+    const previousLevel = context.levelsInfo.get(level?.buyPrice)
+    const hasSellOrder = level?.orders.some((order) => order.side === "SELL")
+    if (!previousLevel || previousLevel.orders.length !== 0 || hasSellOrder) {
+      return
+    }
+    await placeOrder({
+      side: "BUY",
+      price: previousLevel.buyPrice,
+    })
+  }
+
+  return Object.freeze({ start, observePrice })
+}
