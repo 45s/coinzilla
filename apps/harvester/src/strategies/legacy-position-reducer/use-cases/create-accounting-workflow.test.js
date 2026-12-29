@@ -1173,6 +1173,21 @@ async function assertMismatchedLprClientOrderIdIsRejected({ workflow } = {}) {
 }
 
 
+async function assertLprBuyFillReplayIsIdempotent({ workflow, firstFill } = {}) {
+  const portfolioAfterFills = await assertLprBuyFillReplayIsIdempotent({
+    workflow,
+    firstFill,
+  })
+  assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
+  assert.equal(duplicate.data.applied, false)
+  assert.equal(duplicate.data.duplicate, true)
+  assert.equal(duplicate.data.portfolio, portfolioAfterFills)
+  assert.equal(replayed.ok, true, replayed.errors?.[0]?.message)
+  assert.equal(replayed.data.duplicate, true)
+  assert.equal(replayed.data.portfolio, portfolioAfterFills)
+  return portfolioAfterFills
+}
+
 test("applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity", async () => {
   const order = makeRecoveryBuyOrder()
   const workflow = createLegacyPositionReducerAccountingWorkflow({
@@ -1216,15 +1231,6 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
   assert.equal(first.data.applied, true)
   assert.equal(second.ok, true, second.errors?.[0]?.message)
   assert.equal(second.data.applied, true)
-  assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
-  assert.equal(duplicate.data.applied, false)
-  assert.equal(duplicate.data.duplicate, true)
-  assert.equal(duplicate.data.portfolio, portfolioAfterFills,
-    "Replaying an identical canonical BUY Fill must preserve the exact Portfolio snapshot.")
-  assert.equal(replayed.ok, true, replayed.errors?.[0]?.message)
-  assert.equal(replayed.data.duplicate, true,
-    "Restoring the Portfolio and OrderRegistry before replay must not account the same Fill twice.")
-  assert.equal(replayed.data.portfolio, portfolioAfterFills)
   assert.equal(position.strategyId, strategyId)
   assert.equal(position.baseQuantity.amount, "5.01")
   assert.equal(position.spent.amount, "10.02",
