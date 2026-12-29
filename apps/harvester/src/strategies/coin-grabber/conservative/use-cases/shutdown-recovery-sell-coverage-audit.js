@@ -1,6 +1,36 @@
 import { toResult } from "@coinzilla/utils"
 import { assessShutdownRecoverySellCoverage } from "./shutdown-recovery-sell-coverage.js"
 
+function createShutdownRecoveryCoverageFinding({ symbol, assessment } = {}) {
+  return Object.freeze({
+    symbol,
+    reason: assessment.reason ?? "RECOVERY_SELL_COVERAGE_INVALID",
+    activeQuantity: assessment.activeQuantity ?? null,
+    keepQuantity: assessment.keepQuantity ?? null,
+    sellableQuantity: assessment.sellableQuantity ?? null,
+    committedQuantity: assessment.committedQuantity ?? null,
+    requiredQuantity: assessment.requiredQuantity ?? null,
+    requiredPrice: assessment.requiredPrice ?? null,
+    committedPrice: assessment.committedPrice ?? null,
+    outstandingRecoveryAmount: assessment.outstandingRecoveryAmount ?? null,
+    activeSellCount: assessment.activeSellCount ?? 0,
+    inventoryDisposition: assessment.inventoryDisposition ?? null,
+    decisionReasonCode: assessment.decisionReasonCode ?? null,
+    decisionReason: assessment.decisionReason ?? null,
+  })
+}
+
+function collectShutdownRecoveryCoverageFindings({ dependencies, symbols } = {}) {
+  const findings = []
+  for (const symbol of symbols) {
+    const assessment = assessShutdownRecoverySellCoverage({ dependencies, symbol })
+    if (!assessment.covered) {
+      findings.push(createShutdownRecoveryCoverageFinding({ symbol, assessment }))
+    }
+  }
+  return Object.freeze(findings)
+}
+
 export async function auditShutdownRecoverySellCoverage({ dependencies, symbols: requestedSymbols } = {}) {
   const { runTransition, pairs } = dependencies
   const symbols = Array.isArray(requestedSymbols)
@@ -8,29 +38,7 @@ export async function auditShutdownRecoverySellCoverage({ dependencies, symbols:
     : Object.entries(pairs).filter(([, pairConfig]) => pairConfig.enabled === true).map(([symbol]) => symbol)
   return runTransition({
     task: async () => {
-      const findings = []
-      for (const symbol of symbols) {
-        const assessment = assessShutdownRecoverySellCoverage({ dependencies,
-          symbol })
-        if (!assessment.covered) {
-          findings.push(Object.freeze({
-            symbol,
-            reason: assessment.reason ?? "RECOVERY_SELL_COVERAGE_INVALID",
-            activeQuantity: assessment.activeQuantity ?? null,
-            keepQuantity: assessment.keepQuantity ?? null,
-            sellableQuantity: assessment.sellableQuantity ?? null,
-            committedQuantity: assessment.committedQuantity ?? null,
-            requiredQuantity: assessment.requiredQuantity ?? null,
-            requiredPrice: assessment.requiredPrice ?? null,
-            committedPrice: assessment.committedPrice ?? null,
-            outstandingRecoveryAmount: assessment.outstandingRecoveryAmount ?? null,
-            activeSellCount: assessment.activeSellCount ?? 0,
-            inventoryDisposition: assessment.inventoryDisposition ?? null,
-            decisionReasonCode: assessment.decisionReasonCode ?? null,
-            decisionReason: assessment.decisionReason ?? null,
-          }))
-        }
-      }
+      const findings = collectShutdownRecoveryCoverageFindings({ dependencies, symbols })
       const marketPriceEventIds = Object.freeze(Object.fromEntries(symbols.map((symbol) => [
         symbol,
         dependencies.state?.marketPriceEventIds?.get(symbol) ?? null,
@@ -38,7 +46,7 @@ export async function auditShutdownRecoverySellCoverage({ dependencies, symbols:
       return toResult({
         data: Object.freeze({
           covered: findings.length === 0,
-          findings: Object.freeze(findings),
+          findings,
           symbols: Object.freeze([...symbols]),
           marketPriceEventIds,
         }),
@@ -46,4 +54,3 @@ export async function auditShutdownRecoverySellCoverage({ dependencies, symbols:
     },
   })
 }
-
