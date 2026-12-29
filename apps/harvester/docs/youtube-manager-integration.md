@@ -68,11 +68,15 @@ The requested scopes are `openid`, `email`, `profile` and `youtube.force-ssl`. H
 
 ## Dashboard direct-publish interaction and submission contract
 
-The Dashboard presents one direct composer: select exactly one connected account, enter a YouTube video URL and a human-written comment, then click **Publish comment**. That click is the explicit human authorization for one public comment; there is no separate browser confirmation dialog or user-visible save/prepare workflow. The Dashboard internally creates and prepares the owner-scoped submission record, then submits it through the existing Harvester API contract. These internal persistence states are not exposed as a Dashboard workflow.
+The Dashboard presents one video URL field and renders every connected account simultaneously. Each account card has its own independent comment editor and its own **Publish comment** or **Update existing comment** action; there is no account dropdown, shared comment body, bulk action, account rotation or unattended posting. The operator pastes a video URL once and can publish or update each account independently.
 
-Each submission remains bound to one owner, one explicitly selected connected account, one parsed YouTube video ID and one comment body. The submission request carries only the internal record ID, `confirmed: true` and a unique idempotency key. Harvester loads the account, video ID and body from the owner-scoped record; the client cannot override them. There is no batch endpoint, unattended posting, automatic account rotation or automatic account selection. Account disconnect and Dashboard logout are explicit button actions without browser confirmation dialogs.
+When the video URL changes, Dashboard resolves its video ID and matches local owner-scoped submission history by exact account + video. The latest successful submission with a known YouTube comment ID pre-fills that account's editor. If there is no matching successful submission, the editor starts empty. Only comments previously published through this YouTube Manager are discoverable from its local history; comments posted manually or by another application are not currently imported.
 
-Harvester durably records `pending` before making the single YouTube mutation. Outcomes are:
+A Publish click internally creates and prepares one owner-scoped record, then submits it through the existing Harvester API contract. The submission request carries only the internal record ID, `confirmed: true` and a unique idempotency key. Harvester loads the account, video ID and body from the owner-scoped record; the client cannot override them.
+
+An Update click targets the exact stored successful submission ID. Harvester verifies owner scope, successful status, account association and the persisted YouTube comment ID, obtains that account's access token, and calls YouTube `comments.update` for that existing comment. It does not insert a second comment. The local current body is updated only after YouTube confirms the edit. Failed or unknown submissions are never exposed as editable published comments. Retrying an edit targets the same comment ID and cannot create a duplicate comment.
+
+Account disconnect and Dashboard logout remain explicit button actions without browser confirmation dialogs. Harvester durably records `pending` before a new YouTube insertion. Outcomes are:
 
 - `succeeded`: a complete YouTube response proves the top-level comment ID.
 - `failed`: a definite rejection or a failure known to have occurred before the external mutation was sent.
@@ -107,6 +111,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 | `/api/v1/youtube-manager/drafts/:id` | PATCH | owner scope and CSRF |
 | `/api/v1/youtube-manager/drafts/:id/ready`, `/cancel`, `/submit` | POST | owner scope and CSRF; submit also requires explicit confirmation |
 | `/api/v1/youtube-manager/submissions` | GET | authenticated owner-scoped history |
+| `/api/v1/youtube-manager/comments/:submissionId` | PATCH | owner-scoped successful comment ID, paired session and CSRF; updates the existing YouTube comment |
 
 ## Verification map
 
