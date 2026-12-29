@@ -54,9 +54,11 @@ async function startHarvesterUserDataServices({
   } else {
     resources.userDataSubscription = userDataSetup
   }
-  resources.lastReportedUserDataReady = resources.userDataState.ready
   publishInitialUserDataReadiness({
     lastReportedUserDataReady: resources.lastReportedUserDataReady,
+    setLastReportedUserDataReady: (ready) => {
+      resources.lastReportedUserDataReady = ready
+    },
     eventPublisher: startup.eventPublisher,
     brokerName: startup.brokerName,
     userDataState: resources.userDataState,
@@ -244,9 +246,11 @@ report } = {}) {
     })
   }
   await resources.activateTrading()
-  resources.lastReportedUserDataReady = resources.userDataState.ready
   publishInitialUserDataReadiness({
     lastReportedUserDataReady: resources.lastReportedUserDataReady,
+    setLastReportedUserDataReady: (ready) => {
+      resources.lastReportedUserDataReady = ready
+    },
     eventPublisher: startup.eventPublisher,
     brokerName: startup.brokerName,
     userDataState: resources.userDataState,
