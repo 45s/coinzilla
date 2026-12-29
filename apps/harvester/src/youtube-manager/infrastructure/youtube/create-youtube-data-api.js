@@ -79,8 +79,8 @@ function createCommentUpdateRequest({ accessToken, commentId, commentText }) {
   })
 }
 
-function normalizeCommentUpdateResult({ payload, response, expectedCommentId }) {
-  if (payload?.id !== expectedCommentId) {
+function normalizeCommentUpdateResult({ payload, response, expectedCommentId, expectedCommentText }) {
+  if (payload?.id !== expectedCommentId || payload?.snippet?.textOriginal !== expectedCommentText) {
     throw new YouTubeDataApiError({
       code: "youtube_update_response_incomplete",
       status: response.status,
@@ -205,7 +205,12 @@ response })
           operation: "update-top-level-comment",
         })
       }
-      return normalizeCommentUpdateResult({ payload, response, expectedCommentId: commentId })
+      return normalizeCommentUpdateResult({
+        payload,
+        response,
+        expectedCommentId: commentId,
+        expectedCommentText: commentText.trim(),
+      })
     },
   })
 }
