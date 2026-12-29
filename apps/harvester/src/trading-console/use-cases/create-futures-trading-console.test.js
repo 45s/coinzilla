@@ -131,7 +131,14 @@ test("runs the same application workflow against an independent Futures port imp
       ok: true,
       data: [{ symbol: "ETHUSDT" }],
     }),
-    readBalances: async () => ({ ok: true, data: [] }),
+    readBalances: async (...args) => {
+      assert.equal(args.length, 0,
+        "The generic Futures application must request a complete balance snapshot without prescribing a collateral asset.")
+      return {
+        ok: true,
+        data: [{ asset: { code: "USDC" }, free: { amount: "100" } }],
+      }
+    },
   }
   const console = createFuturesTradingConsole({
     port: alternativePort,
@@ -142,6 +149,8 @@ test("runs the same application workflow against an independent Futures port imp
   const workspace = await console.getWorkspace()
   assert.equal(workspace.data.symbol, "ETHUSDT",
     "The generic application workflow must use the alternative port's market mapping.")
+  assert.equal(workspace.data.data.balances.data[0].asset.code, "USDC",
+    "The generic application workflow must preserve collateral balances without assuming USDT.")
   assert.equal((await console.reconcile()).ok, true,
     "The generic application workflow must reconcile without provider-specific branching.")
   const result = await console.placeOrder({
