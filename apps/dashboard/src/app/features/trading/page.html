@@ -78,12 +78,12 @@
         }
         <span>Configure the exact market, order type, quantity and limit price, then submit directly.</span>
         <div class="order-actions" aria-label="Submit live order">
-          <button type="button" class="buy" (click)="submitOrder('BUY')" [disabled]="!canReviewOrder() || submitting()">{{submitting() ? 'Submitting…' : 'BUY / LONG'}}</button>
-          <button type="button" class="sell" (click)="submitOrder('SELL')" [disabled]="!canReviewOrder() || submitting()">{{submitting() ? 'Submitting…' : 'SELL / SHORT'}}</button>
+          <button type="button" class="buy" (click)="submitOrder('BUY')" [disabled]="!canSubmitOrder() || submitting()">{{submitting() ? 'Submitting…' : 'BUY / LONG'}}</button>
+          <button type="button" class="sell" (click)="submitOrder('SELL')" [disabled]="!canSubmitOrder() || submitting()">{{submitting() ? 'Submitting…' : 'SELL / SHORT'}}</button>
         </div>
-        @if (orderReviewBlockers().length) {
+        @if (orderSubmissionBlockers().length) {
           <ul class="order-blockers" aria-label="Why order submission is unavailable">
-            @for (blocker of orderReviewBlockers(); track blocker) { <li>{{blocker}}</li> }
+            @for (blocker of orderSubmissionBlockers(); track blocker) { <li>{{blocker}}</li> }
           </ul>
         }
         <p class="hint">BUY / LONG and SELL / SHORT submit the configured LIVE order immediately. Backend authorization, exchange filters, account snapshots and private-session reconciliation remain mandatory. Unknown outcomes stay blocked until canonical exchange status is terminal.</p>
