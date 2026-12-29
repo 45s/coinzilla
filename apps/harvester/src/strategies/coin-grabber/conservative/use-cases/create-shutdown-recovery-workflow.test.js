@@ -86,7 +86,10 @@ function createOwnedRecoveryCoverageHarness({
   ownershipPositionId,
   strategyDecision,
   recoveryManagedPause = false,
-  evaluateLatestTransition = async () => ({ ok: true, data: { submittedOrders: [] } }),
+  evaluateLatestTransition = async () => ({
+    ok: true,
+    data: { submittedOrders: [] },
+  }),
   hasBlockingOpenOrdersForSymbol = () => false,
 } = {}) {
   const { calls, position, state } = createOwnedRecoveryCoverageState({
@@ -324,7 +327,10 @@ nodeTest("reconciles an empty market scope only while stopping", async () => {
 nodeTest("permits replacement through a recoverable strategy-managed pause and reports a deferred reason", async () => {
   const harness = createRecoveryReconciliationHarness({
     recoveryManagedPause: true,
-    evaluateLatestTransition: async () => ({ ok: true, data: { deferred: true } }),
+    evaluateLatestTransition: async () => ({
+      ok: true,
+      data: { deferred: true },
+    }),
   })
   const result = await harness.workflow.reconcileRecoverySellsForShutdown({
     symbols: ["ADAUSDT"],
@@ -373,7 +379,12 @@ nodeTest("preserves the strategy decision when a Recovery SELL replacement is no
           action: "NO_ACTION",
           reasonCode: "SELL_EXCHANGE_FILTER_REJECTED",
           reason: "REASON: SELL notional is below MIN_NOTIONAL.",
-          actions: [{ side: "SELL", quantity: "9", price: "12", reason: "MIN_NOTIONAL" }],
+          actions: [{
+            side: "SELL",
+            quantity: "9",
+            price: "12",
+            reason: "MIN_NOTIONAL",
+          }],
         },
       },
     }),
