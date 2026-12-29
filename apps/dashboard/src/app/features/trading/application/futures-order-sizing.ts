@@ -49,7 +49,7 @@ export function calculateFuturesOrderQuantity(input: {
   }
   const balance = parsePositiveDecimal(input.availableBalance)
   if (!balance) {
-    return { ok: false, reason: "Available USDT Futures balance is unavailable." }
+    return { ok: false, reason: "Available Futures collateral balance is unavailable." }
   }
   const price = parsePositiveDecimal(input.price)
   if (!price) {
