@@ -150,7 +150,11 @@ function updatePublishedComment({ database, ownerId, draftId, submissionId, body
       message: "The published YouTube comment could not be found for this owner.",
     })
   }
-  return getDraft({ database, ownerId, draftId })
+  return getDraft({
+    database,
+    ownerId,
+    draftId,
+  })
 }
 
 function markDraftReady({ database, ownerId, draftId }) {
