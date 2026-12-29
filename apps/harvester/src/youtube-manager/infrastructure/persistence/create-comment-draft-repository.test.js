@@ -218,7 +218,10 @@ test("updates the stored body only for an owner-scoped successful YouTube commen
       "The local current body must match the successfully edited YouTube comment.",
     )
     assert.equal(
-      drafts.get({ ownerId: "owner-b", draftId: draft.id }),
+      drafts.get({
+        ownerId: "owner-b",
+        draftId: draft.id,
+      }),
       null,
       "Another owner must not read the comment record.",
     )
