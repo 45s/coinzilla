@@ -67,6 +67,13 @@ function createBlockingOpenOrderResolver({ dependencies, pairs, gridPairs }) {
   }
 }
 
+function matchesRegisteredOwnedOrder({ registeredOrder, order, ownership, strategyId }) {
+  return registeredOrder?.clientOrderId === order.clientOrderId &&
+    (order.brokerOrderId === undefined || registeredOrder?.brokerOrderId === order.brokerOrderId) &&
+    registeredOrder?.market?.id === order.market.id &&
+    ownership?.strategyId === strategyId
+}
+
 function resolveOwnedOrderForCancellation({ context, order, strategyId }) {
   if (!order?.clientOrderId || !order?.market?.id) {
     return {
@@ -83,16 +90,21 @@ function resolveOwnedOrderForCancellation({ context, order, strategyId }) {
     ...identity,
     marketId: order.market.id,
   })
-  const matches = registeredOrder?.clientOrderId === order.clientOrderId &&
-    (order.brokerOrderId === undefined || registeredOrder?.brokerOrderId === order.brokerOrderId) &&
-    registeredOrder?.market?.id === order.market.id
-  if (!matches || ownership?.strategyId !== strategyId) {
+  if (!matchesRegisteredOwnedOrder({
+    registeredOrder,
+    order,
+    ownership,
+    strategyId,
+  })) {
     return {
       ok: false,
       error: new Error("Order is not registered as owned by the requested strategy"),
     }
   }
-  return { ok: true, order: registeredOrder }
+  return {
+    ok: true,
+    order: registeredOrder,
+  }
 }
 
 function createOwnedOrderCancellationHandler({ context }) {
@@ -127,7 +139,11 @@ function createCancellationEligibilityHandler({ context }) {
       error,
     })
     if (pauseOnFailure) {
-      await context.pause({ symbol, reason, error })
+      await context.pause({
+        symbol,
+        reason,
+        error,
+      })
     }
     return result
   }
@@ -138,7 +154,6 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
     appConfig,
     getMarketMetadata,
     initialState,
-    hasUnownedOpenOrdersForSymbol,
     sharedAccountState,
   } = dependencies
   const { settings, pairs } = appConfig.strategies[StrategyId.COIN_GRABBER]
