@@ -12,7 +12,9 @@ or changed.
   first; activation waits for the user-data subscription warm-up.
 - Price transitions submit the previous empty BUY level only when the current
   level has no SELL order.
-- Only matching, owned FILLED orders trigger paired replacement orders.
+- Only matching, owned FILLED orders trigger paired replacement orders. Partial
+  fills are accumulated idempotently by fill ID; incomplete commission evidence
+  or missing cumulative fill quantity defers replacement until reconciliation.
 - BUY fills create the paired SELL; SELL fills create the paired BUY.
 - Base commission is deducted from replacement quantity. A BUY replacement
   SELL is raised to commission-adjusted break-even when required.
@@ -24,7 +26,10 @@ or changed.
 The submitLimitOrder dependency MUST be Harvester's ownership-aware order
 submission workflow. Never pass the raw broker placeOrder method: that bypasses
 durable order intent, strategy ownership, reconciliation, safety gates, and
-shutdown accounting. The cancelOwnedOrders dependency must reconcile all orders
+shutdown accounting. The isTradingReady dependency is mandatory and must combine explicit strategy
+activation, current user-data/account readiness, safety-pause state, market-data
+freshness, and the operator's trading gate. It must fail closed. The
+cancelOwnedOrders dependency must reconcile all orders
 owned by this strategy (including unresolved submissions), cancel remaining
 orders, and return an explicit proof object with ok=true, reconciled=true,
 remainingOrders=[], and unresolvedOrders=[]. Shutdown fails closed otherwise.

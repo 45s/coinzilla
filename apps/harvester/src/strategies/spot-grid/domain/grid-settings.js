@@ -22,6 +22,7 @@ export function createClassicSpotGridSettings({
   for (const [field, value] of Object.entries(numericFields)) {
     if (!Number.isFinite(value)) { throw new TypeError(`${field} must be a finite number`) }
   }
+  if (minRangePrice <= 0 || maxRangePrice <= 0) { throw new RangeError("grid range prices must be greater than zero") }
   if (minRangePrice >= maxRangePrice) { throw new RangeError("minRangePrice must be below maxRangePrice") }
   if (!Number.isInteger(levels) || levels < 1) { throw new RangeError("levels must be a positive integer") }
   if (amount <= 0) { throw new RangeError("amount must be greater than zero") }
@@ -34,6 +35,8 @@ export function createClassicSpotGridSettings({
   const orderQuoteAmountPerLevel = amount / levels
   const lastBuyPrice = maxRangePrice - interval
   const positionSize = precise(orderQuoteAmountPerLevel / lastBuyPrice, sizePrecision)
+  if (!Number.isFinite(interval) || interval <= 0) { throw new RangeError("grid interval must be greater than zero at configured precision") }
+  if (!Number.isFinite(positionSize) || positionSize <= 0) { throw new RangeError("grid position size must be greater than zero") }
   const levelsInfo = new Map()
   const getPrice = (index) => precise(minRangePrice + interval * index, precision)
 
@@ -46,12 +49,14 @@ export function createClassicSpotGridSettings({
     })
   }
 
+  if (levelsInfo.size !== levels) { throw new RangeError("configured precision collapses multiple grid levels to the same price") }
+
   return {
     minRangePrice,
     maxRangePrice,
     levels,
     amount,
-    symbol,
+    symbol: symbol.trim(),
     makerFee,
     takerFee,
     precision,

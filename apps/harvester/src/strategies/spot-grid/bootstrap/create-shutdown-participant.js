@@ -23,7 +23,9 @@ export function createClassicSpotGridShutdownParticipant({ runtime } = {}) {
       stopped: snapshot.stopped,
       activeOrderCount: activeOrders.length,
       submissionUnresolved: snapshot.submissionUnresolved === true,
-      safeToShutdown: snapshot.stopped === true && activeOrders.length === 0 && snapshot.submissionUnresolved !== true,
+      fillReconciliationPendingCount: snapshot.fillReconciliationPendingCount ?? 0,
+      safeToShutdown: snapshot.stopped === true && activeOrders.length === 0 &&
+        snapshot.submissionUnresolved !== true && (snapshot.fillReconciliationPendingCount ?? 0) === 0,
     })
   }
   return Object.freeze({

@@ -8,7 +8,7 @@ function fixture() {
   const submitted = []
   let nextId = 1
   const runtime = createClassicSpotGridRuntime({
-    settings, now: () => 20_000,
+    settings, now: () => 20_000, isTradingReady: () => true,
     submitLimitOrder: async (order) => { const placed = { ...order, id: nextId++ }; submitted.push(placed); return placed },
     cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
     logger: { info() {}, warn() {}, error() {} },
@@ -60,6 +60,7 @@ test("waits for user-data readiness warm-up before initial placement", async () 
   const runtime = createClassicSpotGridRuntime({
     settings,
     now: () => currentTime,
+    isTradingReady: () => true,
     submitLimitOrder: async (order) => { const result = { ...order, id: submitted.length + 1 }; submitted.push(result); return result },
     cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
     logger: { info() {}, warn() {}, error() {} },
@@ -101,6 +102,7 @@ test("unresolved submission outcome blocks shutdown until owned-order reconcilia
   const runtime = createClassicSpotGridRuntime({
     settings,
     now: () => 20_000,
+    isTradingReady: () => true,
     submitLimitOrder: async () => { throw new Error("broker response lost") },
     cancelOwnedOrders: async (input) => {
       reconciliationInput = input

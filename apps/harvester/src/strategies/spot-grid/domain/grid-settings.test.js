@@ -47,3 +47,18 @@ test("classic grid rejects zero significant-digit precision", () => {
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 0,
   }), /sizePrecision must be an integer from 1 to 100/)
 })
+
+
+test("classic grid rejects price precision that collapses configured levels", () => {
+  assert.throws(() => createClassicSpotGridSettings({
+    minRangePrice: 1, maxRangePrice: 1.0001, levels: 100, amount: 100,
+    symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 1, sizePrecision: 2,
+  }), /collapses multiple grid levels/)
+})
+
+test("classic grid requires a positive market price range", () => {
+  assert.throws(() => createClassicSpotGridSettings({
+    minRangePrice: 0, maxRangePrice: 1, levels: 4, amount: 80,
+    symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
+  }), /greater than zero/)
+})

@@ -55,3 +55,16 @@ test("classic grid rejects a fill whose commission consumes the full base quanti
     settings: createSettings(),
   }), /quantity after commission must be greater than zero/)
 })
+
+
+test("classic grid rejects invalid executed quantities and commissions", () => {
+  const settings = createSettings()
+  assert.throws(() => calculateClassicSpotGridReplacementOrder({
+    executedOrder: { side: "BUY", price: 11, quantity: 0, commission: 0 },
+    settings,
+  }), /quantity must be greater than zero/)
+  assert.throws(() => calculateClassicSpotGridReplacementOrder({
+    executedOrder: { side: "BUY", price: 11, quantity: 1, commission: -0.1 },
+    settings,
+  }), /commission must be non-negative/)
+})

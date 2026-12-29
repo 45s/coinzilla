@@ -11,7 +11,7 @@ export function createClassicSpotGridRuntime({
   settings,
   submitLimitOrder,
   cancelOwnedOrders,
-  isTradingReady = () => true,
+  isTradingReady,
   now = Date.now,
   wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   logger = { info() {}, warn() {}, error() {} },
@@ -19,12 +19,16 @@ export function createClassicSpotGridRuntime({
   if (!(settings?.levelsInfo instanceof Map)) { throw new TypeError("Classic Spot Grid settings are required") }
   if (typeof submitLimitOrder !== "function") { throw new TypeError("An ownership-aware submitLimitOrder port is required") }
   if (typeof cancelOwnedOrders !== "function") { throw new TypeError("An ownership-aware cancelOwnedOrders port is required") }
+  if (typeof isTradingReady !== "function") { throw new TypeError("An authoritative isTradingReady port is required") }
 
   const levelsInfo = settings.levelsInfo
   const processing = new Set()
   const inFlightSubmissions = new Set()
   const accumulatedFills = new Map()
   const seenFillIds = new Map()
+  const pendingFilledOrders = new Map()
+  const pendingFillReconciliation = new Set()
+  const pendingFillIdsByOrder = new Map()
   const stats = new ClassicSpotGridStats({ now })
   let currentPrice = 0
   let running = false
@@ -58,7 +62,6 @@ export function createClassicSpotGridRuntime({
       } finally {
         inFlightSubmissions.delete(submission)
       }
-      if (submitted?.deferred === true || submitted?.submitted === false) { return undefined }
       if (identity(submitted) === undefined || identity(submitted) === null) {
         throw new TypeError("Submission port must return a broker order identity")
       }
@@ -85,6 +88,12 @@ export function createClassicSpotGridRuntime({
 
   async function start() {
     if (stopped) { throw new Error("Classic Spot Grid runtime is stopped") }
+    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) {
+      return { started: false, deferred: true, reason: "trading-not-ready" }
+    }
+    if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+      return { started: false, deferred: true, reason: "market-price-unavailable" }
+    }
     if (running) { return { started: true, alreadyRunning: true } }
     if (startPromise) { return startPromise }
     startPromise = (async () => {
@@ -115,6 +124,7 @@ export function createClassicSpotGridRuntime({
 
   async function observePrice({ currentPrice: nextPrice } = {}) {
     if (stopped || !Number.isFinite(nextPrice) || nextPrice <= 0 || nextPrice === currentPrice) { return }
+    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) { return }
     if (nextPrice < settings.minRangePrice || nextPrice > settings.maxRangePrice) {
       logger.warn({ message: "Classic Spot Grid price outside configured range", symbol: settings.symbol, price: nextPrice })
       return
@@ -127,6 +137,7 @@ export function createClassicSpotGridRuntime({
       }
       return
     }
+    await processPendingFilledOrders()
     const level = levelsInfo.get(nextPrice)
     if (!level) { return }
     const previousLevel = levelsInfo.get(level.buyPrice)
@@ -135,54 +146,83 @@ export function createClassicSpotGridRuntime({
   }
 
   function accumulateFill({ orderId, fill } = {}) {
-    if (!fill || typeof fill !== "object" || !fill.id) { return }
-    if (fill.commissionStatus !== undefined && fill.commissionStatus !== "COMPLETE") { return }
+    if (!fill || typeof fill !== "object" || !fill.id) {
+      return
+    }
     const key = String(orderId)
+    if (fill.commissionStatus !== undefined && fill.commissionStatus !== "COMPLETE") {
+      const pendingIds = pendingFillIdsByOrder.get(key) ?? new Set()
+      pendingIds.add(fill.id)
+      pendingFillIdsByOrder.set(key, pendingIds)
+      pendingFillReconciliation.add(key)
+      return
+    }
+    const pendingIds = pendingFillIdsByOrder.get(key)
+    if (pendingIds?.has(fill.id)) {
+      pendingIds.delete(fill.id)
+      if (pendingIds.size === 0) {
+        pendingFillIdsByOrder.delete(key)
+      }
+    }
     const seenForOrder = seenFillIds.get(key) ?? new Set()
-    if (seenForOrder.has(fill.id)) { return }
-    seenForOrder.add(fill.id)
-    seenFillIds.set(key, seenForOrder)
+    if (seenForOrder.has(fill.id)) {
+      return
+    }
     const baseAssetId = fill.market?.baseAsset?.id
     const baseCommission = (fill.commissions ?? []).reduce((total, commission) => {
-      if (commission?.amount?.asset?.id !== baseAssetId) { return total }
+      if (commission?.amount?.asset?.id !== baseAssetId) {
+        return total
+      }
       const amount = Number(commission.amount.amount)
-      if (!Number.isFinite(amount) || amount < 0) { throw new TypeError("Classic Spot Grid requires valid base-asset commission amounts") }
+      if (!Number.isFinite(amount) || amount < 0) {
+        throw new TypeError("Classic Spot Grid requires valid base-asset commission amounts")
+      }
       return total + amount
     }, 0)
-    const current = accumulatedFills.get(key) ?? { quantity: 0, commission: 0 }
     const fillQuantity = Number(fill.quantity?.amount ?? fill.quantity ?? 0)
-    if (!Number.isFinite(fillQuantity) || fillQuantity <= 0) { throw new TypeError("Classic Spot Grid requires positive canonical fill quantity") }
+    if (!Number.isFinite(fillQuantity) || fillQuantity <= 0) {
+      throw new TypeError("Classic Spot Grid requires positive canonical fill quantity")
+    }
+    const current = accumulatedFills.get(key) ?? { quantity: 0, commission: 0 }
     current.quantity += fillQuantity
     current.commission += baseCommission
+    seenForOrder.add(fill.id)
+    seenFillIds.set(key, seenForOrder)
     accumulatedFills.set(key, current)
   }
 
-  async function observeOrder({ executedOrder, fill } = {}) {
-    if (stopped || !executedOrder || executedOrder.symbol !== settings.symbol) { return }
-    const orderId = executedOrder.orderId ?? executedOrder.id
-    if (orderId === undefined || orderId === null) { return }
-    const orderKey = String(orderId)
+  async function processFilledOrder({ orderKey, executedOrder } = {}) {
+    if (pendingFillReconciliation.has(orderKey)) {
+      return { matched: true, deferred: true, reason: "fill-commission-reconciliation" }
+    }
+    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) {
+      return { matched: true, deferred: true }
+    }
     const ownedLevel = [...levelsInfo.values()].find((level) =>
       level.orders.some((order) => String(order.id) === orderKey))
-    if (!ownedLevel) { return }
-    if (fill?.commissionStatus !== undefined && fill.commissionStatus !== "COMPLETE") { return }
-    accumulateFill({ orderId, fill })
-    if (executedOrder.status !== "FILLED") { return }
+    if (!ownedLevel) {
+      pendingFilledOrders.delete(orderKey)
+      return undefined
+    }
     const owned = ownedLevel.orders.find((order) => String(order.id) === orderKey)
-    if (!owned) { return }
+    if (!owned) {
+      pendingFilledOrders.delete(orderKey)
+      return undefined
+    }
     const price = Number(owned.price)
     const accumulated = accumulatedFills.get(orderKey)
     const quantity = Number(executedOrder.executedQuantity?.amount ??
       executedOrder.executedQuantity ?? accumulated?.quantity ?? executedOrder.quantity?.amount ?? executedOrder.quantity)
     const commission = Number(executedOrder.commission ?? accumulated?.commission ?? 0)
     const replacement = calculateClassicSpotGridReplacementOrder({
-      executedOrder: { side: executedOrder.side, price, quantity, commission, orderId },
+      executedOrder: { side: executedOrder.side, price, quantity, commission, orderId: executedOrder.orderId ?? executedOrder.id },
       settings,
       logger,
     })
     ownedLevel.orders = ownedLevel.orders.filter((order) => String(order.id) !== orderKey)
     accumulatedFills.delete(orderKey)
     seenFillIds.delete(orderKey)
+    pendingFilledOrders.delete(orderKey)
     await placeOrder(replacement)
     stats.update({
       side: executedOrder.side,
@@ -193,17 +233,51 @@ export function createClassicSpotGridRuntime({
     return { matched: true, replacement }
   }
 
+  async function processPendingFilledOrders() {
+    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) {
+      return
+    }
+    for (const [orderKey, executedOrder] of pendingFilledOrders) {
+      await processFilledOrder({ orderKey, executedOrder })
+    }
+  }
+
+  async function observeOrder({ executedOrder, fill } = {}) {
+    if (stopped || !executedOrder || executedOrder.symbol !== settings.symbol) { return }
+    const orderId = executedOrder.orderId ?? executedOrder.id
+    if (orderId === undefined || orderId === null) { return }
+    const orderKey = String(orderId)
+    const ownedLevel = [...levelsInfo.values()].find((level) =>
+      level.orders.some((order) => String(order.id) === orderKey))
+    if (!ownedLevel) { return }
+    accumulateFill({ orderId, fill })
+    const accumulated = accumulatedFills.get(orderKey)
+    const reportedQuantity = Number(executedOrder.executedQuantity?.amount ?? executedOrder.executedQuantity)
+    const observedQuantity = accumulated?.quantity ?? 0
+    const missingQuantity = Number.isFinite(reportedQuantity) && reportedQuantity > 0 &&
+      observedQuantity + 1e-12 < reportedQuantity
+    if (pendingFillIdsByOrder.has(orderKey) || missingQuantity) {
+      pendingFillReconciliation.add(orderKey)
+    } else if (accumulated !== undefined || Number.isFinite(reportedQuantity)) {
+      pendingFillReconciliation.delete(orderKey)
+    }
+    if (executedOrder.status !== "FILLED") { return }
+    pendingFilledOrders.set(orderKey, executedOrder)
+    return processFilledOrder({ orderKey, executedOrder })
+  }
+
   async function stop() {
     stopped = true
     if (startPromise) { await startPromise.catch(() => {}) }
     await Promise.allSettled([...inFlightSubmissions])
     const ownedOrders = [...levelsInfo.values()].flatMap((level) => level.orders)
-    if (ownedOrders.length > 0 || submissionUnresolved) {
+    if (ownedOrders.length > 0 || submissionUnresolved || pendingFilledOrders.size > 0 || pendingFillReconciliation.size > 0) {
       const result = await cancelOwnedOrders({
         strategyId: StrategyId.CLASSIC_SPOT_GRID,
         symbol: settings.symbol,
         orders: ownedOrders.map((order) => ({ ...order })),
         unresolvedSubmission: submissionUnresolved,
+        fillReconciliationPending: [...pendingFillReconciliation],
       })
       if (result?.ok !== true || result.reconciled !== true ||
           !Array.isArray(result.remainingOrders) || result.remainingOrders.length > 0 ||
@@ -211,6 +285,11 @@ export function createClassicSpotGridRuntime({
         throw result?.errors?.[0] ?? new Error("Classic Spot Grid shutdown could not confirm terminal state for every owned order")
       }
       submissionUnresolved = false
+      pendingFillReconciliation.clear()
+      pendingFillIdsByOrder.clear()
+      pendingFilledOrders.clear()
+      accumulatedFills.clear()
+      seenFillIds.clear()
       for (const level of levelsInfo.values()) level.orders = []
     }
     return { stopped: true, canceledOrders: ownedOrders.length }
@@ -227,6 +306,7 @@ export function createClassicSpotGridRuntime({
       running,
       stopped,
       submissionUnresolved,
+      fillReconciliationPendingCount: pendingFillReconciliation.size,
       levels: new Map([...levelsInfo].map(([price, level]) => [price, {
         buyPrice: level.buyPrice,
         sellPrice: level.sellPrice,
