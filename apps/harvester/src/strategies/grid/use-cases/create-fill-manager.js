@@ -268,7 +268,10 @@ async function processFilledOrder({
       replacement,
     })
   }
-  const result = await submitFilledOrderReplacement({ placeOrder, replacement })
+  const result = await submitFilledOrderReplacement({
+    placeOrder,
+    replacement,
+  })
   if (result.deferred) {
     return result
   }

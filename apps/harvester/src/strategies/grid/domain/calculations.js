@@ -71,9 +71,17 @@ function resolveReplacementLevel({ settings, side, price }) {
 }
 
 function validateReplacementInput({ executedOrder, settings }) {
-  validateReplacementOrderShape({ executedOrder, settings })
+  validateReplacementOrderShape({
+    executedOrder,
+    settings,
+  })
   const { side, commission, price, quantity } = executedOrder
-  validateReplacementOrderValues({ side, price, quantity, commission })
+  validateReplacementOrderValues({
+    side,
+    price,
+    quantity,
+    commission,
+  })
   const { levelInfo, boundaryBuyPrice } = resolveReplacementLevel({
     settings,
     side,
