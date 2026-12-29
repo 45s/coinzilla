@@ -2792,7 +2792,7 @@ test("rejects a terminal canonical order whose broker and client IDs resolve to 
   const { workflow } = makeWorkflow({ registry })
 
   await assert.rejects(
-    workflow.reconcileTerminalOrderFills({ order: incoming }),
+    async () => workflow.reconcileTerminalOrderFills({ order: incoming }),
     /identify different registered orders/,
   )
 })
