@@ -94,11 +94,17 @@ test("rejects invalid order sides and prices outside configured levels", async (
   const manager = createGridOrderManager({ context })
 
   await assert.rejects(
-    manager.placeOrder({ side: "HOLD", price: 11 }),
+    manager.placeOrder({
+      side: "HOLD",
+      price: 11,
+    }),
     /Grid order side must be BUY or SELL/,
   )
   await assert.rejects(
-    manager.placeOrder({ side: "BUY", price: 9 }),
+    manager.placeOrder({
+      side: "BUY",
+      price: 9,
+    }),
     /Price 9 is not a configured grid level/,
   )
 })
@@ -120,7 +126,10 @@ test("does not submit when runtime is stopped, unresolved, or not trading-ready"
     })
     const manager = createGridOrderManager({ context })
 
-    const result = await manager.placeOrder({ side: "BUY", price: 11 })
+    const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
 
     assert.equal(result, undefined)
     assert.equal(submissions, 0)
@@ -132,7 +141,10 @@ test("defers a duplicate BUY while its submission is in flight", async () => {
   context.processing.add("11_BUY")
   const manager = createGridOrderManager({ context })
 
-  const result = await manager.placeOrder({ side: "BUY", price: 11 })
+  const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
 
   assert.deepEqual(result, {
     deferred: true,
@@ -142,13 +154,22 @@ test("defers a duplicate BUY while its submission is in flight", async () => {
 
 test("defers an existing BUY while its fill reconciliation is pending", async () => {
   const context = createContext({
-    submitLimitOrder: async (order) => ({ ...order, id: "buy-11" }),
+    submitLimitOrder: async (order) => ({
+      ...order,
+      id: "buy-11",
+    }),
   })
   const manager = createGridOrderManager({ context })
-  await manager.placeOrder({ side: "BUY", price: 11 })
+  await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
   context.pendingFilledOrders.add("buy-11")
 
-  const result = await manager.placeOrder({ side: "BUY", price: 11 })
+  const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
 
   assert.deepEqual(result, {
     deferred: true,
@@ -162,7 +183,10 @@ test("does not mark a definite submission rejection as unresolved", async () => 
   })
   const manager = createGridOrderManager({ context })
 
-  const result = await manager.placeOrder({ side: "BUY", price: 11 })
+  const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
 
   assert.equal(result, undefined)
   assert.equal(context.submissionUnresolved, false)
@@ -178,7 +202,10 @@ test("retains broker identity when a submission outcome is unknown", async () =>
   })
   const manager = createGridOrderManager({ context })
 
-  const result = await manager.placeOrder({ side: "BUY", price: 11 })
+  const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
 
   assert.equal(result, undefined)
   assert.equal(context.submissionUnresolved, true)
