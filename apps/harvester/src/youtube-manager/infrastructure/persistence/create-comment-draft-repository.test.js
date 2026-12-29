@@ -184,3 +184,63 @@ draftId: draft.id }).status, "cancelled")
     })
   })
 })
+
+
+test("updates the stored body only for an owner-scoped successful YouTube comment", async () => {
+  await withDrafts(async ({ database, drafts, accountId }) => {
+    const draft = drafts.create({
+      ownerId: "owner-a",
+      accountId,
+      videoUrl: VIDEO_URL,
+      body: "original published comment",
+    })
+    const timestamp = new Date().toISOString()
+    database.prepare(
+      "INSERT INTO comment_submissions (id, owner_id, draft_id, account_id, submission_key, attempt_number, status, youtube_comment_id, created_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, 'succeeded', ?, ?, ?)",
+    ).run("submission-published", "owner-a", draft.id, accountId, "published-comment-key-01", 1, "youtube-comment-1", timestamp, timestamp)
+
+    const updated = drafts.updatePublishedComment({
+      ownerId: "owner-a",
+      draftId: draft.id,
+      submissionId: "submission-published",
+      body: "edited published comment",
+    })
+
+    assert.equal(updated.body, "edited published comment", "The local current body must match the successfully edited YouTube comment.")
+    assert.equal(drafts.get({ ownerId: "owner-b", draftId: draft.id }), null, "Another owner must not read the comment record.")
+    expectThrows({
+      action: drafts.updatePublishedComment.bind(drafts, {
+        ownerId: "owner-b",
+        draftId: draft.id,
+        submissionId: "submission-published",
+        body: "unauthorized edit",
+      }),
+      code: "PUBLISHED_COMMENT_NOT_EDITABLE",
+    })
+  })
+})
+
+test("refuses to update comments without a successful known YouTube comment ID", async () => {
+  await withDrafts(async ({ database, drafts, accountId }) => {
+    const draft = drafts.create({
+      ownerId: "owner-a",
+      accountId,
+      videoUrl: VIDEO_URL,
+      body: "original comment",
+    })
+    const timestamp = new Date().toISOString()
+    database.prepare(
+      "INSERT INTO comment_submissions (id, owner_id, draft_id, account_id, submission_key, attempt_number, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'unknown', ?)",
+    ).run("submission-unknown", "owner-a", draft.id, accountId, "unknown-comment-key-01", 1, timestamp)
+
+    expectThrows({
+      action: drafts.updatePublishedComment.bind(drafts, {
+        ownerId: "owner-a",
+        draftId: draft.id,
+        submissionId: "submission-unknown",
+        body: "must not edit",
+      }),
+      code: "PUBLISHED_COMMENT_NOT_EDITABLE",
+    })
+  })
+})
