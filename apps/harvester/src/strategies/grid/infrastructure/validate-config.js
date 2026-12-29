@@ -1,9 +1,11 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
-import { fail,
-requireBoolean,
-requireRecord } from "../../../domain/configuration/config-validation.js"
+import {
+  fail,
+  requireBoolean,
+  requireRecord,
+} from "../../../domain/configuration/config-validation.js"
 
 const GRID_PAIR_FIELDS = new Set([
   "enabled",
@@ -20,11 +22,8 @@ const GRID_PAIR_FIELDS = new Set([
   "externalOrdersPolicy",
 ])
 
-function validateGridPair({ pair,
-symbol,
-path }) {
-  requireRecord({ value: pair,
-  path })
+function validateGridPairShape({ pair, path }) {
+  requireRecord({ value: pair, path })
   for (const key of Object.keys(pair)) {
     if (!GRID_PAIR_FIELDS.has(key)) {
       fail({
@@ -33,21 +32,24 @@ path }) {
       })
     }
   }
-  requireBoolean({ value: pair.enabled,
-  path: `${path}.enabled` })
-  if (![
+  requireBoolean({
+    value: pair.enabled,
+    path: `${path}.enabled`,
+  })
+  const supportedEnvironments = [
     TRADING_ENVIRONMENTS.TESTNET,
     TRADING_ENVIRONMENTS.LIVE,
     TRADING_ENVIRONMENTS.BOTH,
-  ].includes(pair.tradingEnvironment)) {
+  ]
+  if (!supportedEnvironments.includes(pair.tradingEnvironment)) {
     fail({
       path: `${path}.tradingEnvironment`,
       expectation: "testnet, live, or both",
     })
   }
-  if (pair.enabled !== true) {
-    return
-  }
+}
+
+function validateGridPairNumbers({ pair, path }) {
   const requiredNumbers = [
     "minRangePrice",
     "maxRangePrice",
@@ -90,6 +92,9 @@ path }) {
       expectation: "a positive integer quantity precision",
     })
   }
+}
+
+function validateGridPairPolicies({ pair, path }) {
   if (pair.enableVolatilityProtection !== undefined) {
     requireBoolean({
       value: pair.enableVolatilityProtection,
@@ -103,10 +108,15 @@ path }) {
       expectation: "ignore or block",
     })
   }
-  if (typeof symbol !== "string" || !symbol.trim()) {
-    fail({ path,
-    expectation: "a non-empty market symbol" })
+}
+
+function validateGridPair({ pair, path }) {
+  validateGridPairShape({ pair, path })
+  if (pair.enabled !== true) {
+    return
   }
+  validateGridPairNumbers({ pair, path })
+  validateGridPairPolicies({ pair, path })
 }
 
 export function validateGridConfiguration(config) {
@@ -115,8 +125,7 @@ export function validateGridConfiguration(config) {
     return
   }
   const path = `strategies.${StrategyId.GRID}`
-  requireRecord({ value: strategy,
-  path })
+  requireRecord({ value: strategy, path })
   for (const key of Object.keys(strategy)) {
     if (key !== "enabled" && key !== "pairs") {
       fail({
@@ -125,18 +134,19 @@ export function validateGridConfiguration(config) {
       })
     }
   }
-  requireBoolean({ value: strategy.enabled,
-  path: `${path}.enabled` })
-  requireRecord({ value: strategy.pairs,
-  path: `${path}.pairs` })
+  requireBoolean({
+    value: strategy.enabled,
+    path: `${path}.enabled`,
+  })
+  requireRecord({
+    value: strategy.pairs,
+    path: `${path}.pairs`,
+  })
   const enabledPairs = Object.entries(strategy.pairs)
-    .filter(([,
-    pair]) => pair?.enabled === true)
-  for (const [symbol,
-  pair] of Object.entries(strategy.pairs)) {
+    .filter(([, pair]) => pair?.enabled === true)
+  for (const [symbol, pair] of Object.entries(strategy.pairs)) {
     validateGridPair({
       pair,
-      symbol,
       path: `${path}.pairs.${symbol}`,
     })
   }
