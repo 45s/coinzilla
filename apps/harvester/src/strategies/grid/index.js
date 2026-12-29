@@ -9,3 +9,5 @@ export { validateGridSubmissionOwnership } from "./domain/submission-ownership.j
 export { createGridSubmissionPolicy } from "./use-cases/create-grid-submission-policy.js"
 
 export { createGridOrderEventAdapter } from "./use-cases/create-grid-order-event-adapter.js"
+
+export { createGridRuntimeComposition } from "./bootstrap/create-grid-runtime-composition.js"

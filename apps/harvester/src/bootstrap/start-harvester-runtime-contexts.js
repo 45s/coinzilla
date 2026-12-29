@@ -9,8 +9,7 @@ import {
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
 } from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
-import { createGridSubmissionPolicy } from "../strategies/grid/index.js"
-import { createGridRuntimeComposition } from "../strategies/grid/bootstrap/create-grid-runtime-composition.js"
+import { createGridRuntimeComposition, createGridSubmissionPolicy } from "../strategies/grid/index.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
