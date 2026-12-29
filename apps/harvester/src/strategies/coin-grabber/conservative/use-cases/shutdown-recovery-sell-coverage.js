@@ -327,9 +327,23 @@ function getShutdownRecoverySellPlan({ dependencies, symbol, inventory } = {}) {
       decisionReasonCode: decision.reasonCode ?? null,
       decisionReason: decision.reason ?? null,
     }
-  } catch (error) {
-    return { reason: "RECOVERY_SELL_PLAN_UNAVAILABLE",
-      error }
+  } catch (cause) {
+    const error = cause instanceof ShutdownRecoveryError
+      ? cause
+      : shutdownRecoveryError({
+        code: "SHUTDOWN_RECOVERY_STRATEGY_EVALUATION_FAILED",
+        message: `Conservative shutdown recovery could not evaluate a SELL decision for ${symbol}`,
+        context: { symbol, operation: "evaluate-recovery-sell-decision" },
+        cause,
+      })
+    return {
+      reason: "RECOVERY_SELL_PLAN_UNAVAILABLE",
+      error,
+      errorCode: error.code,
+      errorMessage: error.message,
+      errorContext: error.context,
+      cause: error,
+    }
   }
 }
 
@@ -524,6 +538,10 @@ export function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}
         ...inventory.common,
         reason: plan.reason,
         error: plan.error,
+        errorCode: plan.errorCode ?? null,
+        errorMessage: plan.errorMessage ?? null,
+        errorContext: plan.errorContext ?? null,
+        cause: plan.error,
       }
     }
     return compareShutdownRecoverySell({
