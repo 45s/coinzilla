@@ -35,6 +35,7 @@ function createOwnedRecoveryCoverageState({
   positionId = "cg-position",
   ownershipPositionId = "cg-position",
   recoveryManagedPause = false,
+  ownershipLookup,
 } = {}) {
   const ownershipByClientId = new Map([
     ["cg-recovery-sell", {
@@ -69,7 +70,7 @@ function createOwnedRecoveryCoverageState({
     registry: {
       orders: activeOrders,
       getActiveOrders: () => activeOrders,
-      getOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
+      getOwnership: ownershipLookup ?? (({ clientOrderId }) => ownershipByClientId.get(clientOrderId)),
     },
   }
   return {
@@ -103,12 +104,14 @@ function createOwnedRecoveryCoverageHarness({
     data: { submittedOrders: [] },
   }),
   hasBlockingOpenOrdersForSymbol = () => false,
+  ownershipLookup,
 } = {}) {
   const { calls, position, state } = createOwnedRecoveryCoverageState({
     activeOrders,
     positionId,
     ownershipPositionId,
     recoveryManagedPause,
+    ownershipLookup,
   })
   const workflow = createShutdownRecoveryWorkflow({
     runTransition: async ({ task }) => task(),
@@ -629,4 +632,27 @@ nodeTest("projects typed recovery ownership failures into per-market shutdown di
     errorMessage: "Conservative shutdown recovery could not verify SELL order ownership",
     errorContext,
   }, "Shutdown diagnostics must preserve the typed ownership lookup failure instead of hiding it as an unowned order")
+})
+
+
+nodeTest("does not cancel or replace when Recovery SELL ownership cannot be verified", async () => {
+  const cause = new Error("ownership registry read failed")
+  const harness = createOwnedRecoveryCoverageHarness({
+    activeOrders: [
+      createRecoverySellOrder({
+        clientOrderId: "possibly-owned-sell",
+        brokerOrderId: "exchange-possibly-owned-sell",
+        remainingQuantity: "9",
+      }),
+    ],
+    ownershipLookup: () => { throw cause },
+  })
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, false, "Unknown Recovery SELL ownership must keep shutdown reconciliation blocked")
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE", "The workflow must classify unknown ownership as unavailable safety evidence")
+  assert.equal(result.errors[0].context.underlyingErrorCode, "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED", "The workflow must preserve the exact ownership lookup failure code")
+  assert.equal(result.errors[0].cause.cause, cause, "The original registry error must remain reachable through the typed shutdown failure")
+  assert.equal(harness.calls.cancel.length, 0, "Unknown ownership must never authorize cancellation of a possibly unowned order")
 })
