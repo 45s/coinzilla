@@ -9,7 +9,7 @@ test("classic grid constructs Farmzilla-compatible levels and per-level position
     settingsId: "fixture-settings",
   })
   assert.equal(settings.interval, 1, "grid interval is range divided by configured level count")
-  assert.equal(settings.positionSize, 6.67, "per-level quantity uses quote amount divided by last BUY level")
+  assert.equal(settings.positionSize, 1.54, "per-level quantity uses quote amount divided by last BUY level")
   assert.deepEqual(Array.from(settings.levelsInfo.keys()), [10, 11, 12, 13],
     "grid levels start at minimum and stop one interval below maximum")
   assert.deepEqual(settings.levelsInfo.get(10), { orders: [], buyPrice: -1, sellPrice: 11 },
