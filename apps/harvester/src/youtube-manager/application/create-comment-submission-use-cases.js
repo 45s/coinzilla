@@ -143,7 +143,10 @@ async function updatePublishedComment({ submissions, drafts, googleAccounts, you
       message: "A comment must contain 1–10,000 non-whitespace characters.",
     })
   }
-  const submission = await submissions.get({ ownerId, submissionId })
+  const submission = await submissions.get({
+    ownerId,
+    submissionId,
+  })
   if (!submission || submission.status !== "succeeded"
     || typeof submission.youtubeCommentId !== "string" || submission.youtubeCommentId === "") {
     throw new CommentSubmissionUseCaseError({
@@ -152,7 +155,10 @@ async function updatePublishedComment({ submissions, drafts, googleAccounts, you
       message: "Only a previously successful YouTube comment can be edited.",
     })
   }
-  const draft = await drafts.get({ ownerId, draftId: submission.draftId })
+  const draft = await drafts.get({
+    ownerId,
+    draftId: submission.draftId,
+  })
   if (!draft || draft.accountId !== submission.accountId) {
     throw new CommentSubmissionUseCaseError({
       code: "PUBLISHED_COMMENT_NOT_EDITABLE",
@@ -162,10 +168,16 @@ async function updatePublishedComment({ submissions, drafts, googleAccounts, you
   }
   let token
   try {
-    token = await googleAccounts.getAccessToken({ ownerId, accountId: submission.accountId })
+    token = await googleAccounts.getAccessToken({
+      ownerId,
+      accountId: submission.accountId,
+    })
   } catch (error) {
     if (["reauthorization_required", "REAUTHORIZATION_REQUIRED"].includes(error?.code)) {
-      await googleAccounts.markAccountReauthorizationRequired({ ownerId, accountId: submission.accountId })
+      await googleAccounts.markAccountReauthorizationRequired({
+        ownerId,
+        accountId: submission.accountId,
+      })
     }
     throw error
   }
