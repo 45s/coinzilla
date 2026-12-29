@@ -342,4 +342,9 @@ nodeTest("preserves the complete exchange-filter inventory disposition in shutdo
   )
   assert.equal(result.data.findings[0].reason, "RECOVERY_SELL_UNAVAILABLE",
     "The coverage failure must remain explicit while retaining its underlying filter evidence.")
+  assert.equal(result.data.findings[0].decisionReasonCode, "SELL_EXCHANGE_FILTER_REJECTED",
+    "The original Conservative decision code must survive shutdown coverage projection.")
+  assert.equal(result.data.findings[0].decisionReason,
+    "REASON: SELL notional 3 at price 12 is below minimum 5.",
+    "The original human-readable filter reason must survive shutdown coverage projection.")
 })
