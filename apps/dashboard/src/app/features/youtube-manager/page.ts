@@ -254,7 +254,7 @@ export class YouTubeManagerComponent {
           this.errorMessage.set(null);
         } else if (!historyLoaded) {
           this.noticeMessage.set(
-            'The publish response was interrupted and history is unavailable. Refresh comment activity before publishing again.',
+            'Publish response interrupted; refresh comment activity before publishing again.',
           );
         } else {
           this.errorMessage.set(getErrorMessage(
