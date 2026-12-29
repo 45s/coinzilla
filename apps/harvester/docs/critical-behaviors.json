@@ -14057,6 +14057,15 @@
         "branches": 100,
         "functions": 100
       }
+    },
+    {
+      "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
