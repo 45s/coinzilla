@@ -6182,7 +6182,10 @@
         "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
         "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
         "src/bootstrap/user-data/handle-failed-user-data-order-event.js",
-        "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js"
+        "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js",
+        "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.js",
+        "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.js",
+        "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6454,6 +6457,71 @@
         {
           "path": "src/bootstrap/user-data/create-user-data-event-handler.test.js",
           "name": "classifies a nested Journal post-fill failure as terminal durability and keeps account admission closed",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.test.js",
+          "name": "cancels the owned SELL, refreshes custody, then releases the replacement intent",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.test.js",
+          "name": "retains replacement intent and defers when cancellation reconciliation is unresolved",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.test.js",
+          "name": "preserves the replacement intent when cancellation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.test.js",
+          "name": "preserves replacement intent when post-cancellation custody refresh fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.test.js",
+          "name": "returns an unchanged target only after refreshed custody and exact remaining-quantity comparison",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.test.js",
+          "name": "fails closed without invoking the planner when account refresh fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.test.js",
+          "name": "durably stops when refreshed SELL planning has no eligible replacement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.test.js",
+          "name": "fails closed when the ineligible target STOP is not durably acknowledged",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.test.js",
+          "name": "fails closed when the SELL preview ports are unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.test.js",
+          "name": "ignores non-terminal or unfilled BUY orders",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.test.js",
+          "name": "defers terminal partial BUY reconciliation during recovery",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.test.js",
+          "name": "durably latches STOP before replanning a terminal partial BUY",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.test.js",
+          "name": "fails closed when durable STOP is unavailable or unacknowledged",
           "kind": "failure"
         }
       ],
@@ -13675,6 +13743,33 @@
     },
     {
       "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
