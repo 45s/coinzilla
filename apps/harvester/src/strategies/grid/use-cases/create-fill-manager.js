@@ -224,6 +224,19 @@ async function submitFilledOrderReplacement({
   }
 }
 
+function finalizeSubmittedFilledOrder({ context, ownedLevel, ownedOrder, orderKey, clientOrderId, executedOrder, quantity, result }) {
+  return finalizeSubmittedFilledOrder({
+    context,
+    ownedLevel,
+    ownedOrder,
+    orderKey,
+    clientOrderId,
+    executedOrder,
+    quantity,
+    result,
+  })
+}
+
 async function processFilledOrder({
   context,
   orderKey,
