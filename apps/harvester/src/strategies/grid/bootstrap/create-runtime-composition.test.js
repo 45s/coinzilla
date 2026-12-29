@@ -294,7 +294,10 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
   await runtime.observePrice({ currentPrice: 12 })
 
-  assert.deepEqual(submitted.map(({ side, price }) => ({ side, price })), [
+  assert.deepEqual(submitted.map(({ side, price }) => ({
+    side,
+    price,
+  })), [
     {
       side: "BUY",
       price: 11,
