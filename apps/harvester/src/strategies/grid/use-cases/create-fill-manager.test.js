@@ -125,3 +125,99 @@ test("retains an owned filled order when paired replacement submission is reject
   assert.equal(result.deferred, true)
   assert.equal(context.levelsInfo.get(11).orders[0], ownedOrder)
 })
+
+test("waits for complete commission evidence before replacing an owned filled order", async () => {
+  const context = createContext()
+  const ownedOrder = {
+    id: "buy-pending-commission",
+    side: "BUY",
+    price: 11,
+  }
+  context.levelsInfo.get(11).orders.push(ownedOrder)
+  const submitted = []
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async (order) => {
+      submitted.push(order)
+      return { id: "sell-after-commission" }
+    },
+  })
+  const executedOrder = {
+    symbol: "TESTUSDT",
+    status: "FILLED",
+    side: "BUY",
+    orderId: ownedOrder.id,
+    executedQuantity: { amount: "1" },
+  }
+  const pendingFill = {
+    id: "fill-awaiting-commission",
+    market: { baseAsset: { id: "BASE" } },
+    quantity: { amount: "1" },
+    commissions: [],
+    commissionStatus: "PENDING",
+  }
+
+  const deferred = await manager.observeOrder({
+    executedOrder,
+    fill: pendingFill,
+  })
+  assert.equal(deferred.deferred, true)
+  assert.equal(submitted.length, 0)
+  assert.equal(context.pendingFillReconciliation.has(ownedOrder.id), true)
+
+  const completed = await manager.observeOrder({
+    executedOrder,
+    fill: {
+      ...pendingFill,
+      commissionStatus: "COMPLETE",
+      commissions: [{
+        amount: {
+          asset: { id: "BASE" },
+          amount: "0.01",
+        },
+      }],
+    },
+  })
+  assert.equal(completed.matched, true)
+  assert.deepEqual(submitted, [{
+    side: "SELL",
+    price: 12.1111,
+    quantity: 0.99,
+  }])
+  assert.equal(context.pendingFillReconciliation.has(ownedOrder.id), false)
+})
+
+test("ignores non-owned, stopped, mismatched-symbol and incomplete execution events", async () => {
+  const context = createContext()
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("No order should be submitted")
+    },
+  })
+  const baseOrder = {
+    symbol: "TESTUSDT",
+    status: "PARTIALLY_FILLED",
+    side: "BUY",
+    orderId: "unowned-order",
+    executedQuantity: { amount: "1" },
+  }
+
+  assert.equal(await manager.observeOrder({
+    executedOrder: baseOrder,
+    fill: null,
+  }), undefined)
+  assert.equal(await manager.observeOrder({
+    executedOrder: { ...baseOrder, symbol: "OTHERUSDT" },
+    fill: null,
+  }), undefined)
+  assert.equal(await manager.observeOrder({
+    executedOrder: { ...baseOrder, orderId: undefined, id: undefined, brokerOrderId: undefined, clientOrderId: undefined },
+    fill: null,
+  }), undefined)
+  context.stopped = true
+  assert.equal(await manager.observeOrder({
+    executedOrder: baseOrder,
+    fill: null,
+  }), undefined)
+})
