@@ -21,3 +21,13 @@ test("Grid submission policy does not block orders before shutdown", () => {
     symbol: "BTCUSDT",
   }), null)
 })
+
+
+test("Grid submission policy is never a recovery SELL policy and defaults to non-stopping", () => {
+  const policy = createGridSubmissionPolicy()
+  assert.equal(policy.isRecoverySell(), false)
+  assert.equal(policy.getShutdownSubmissionBlocker({
+    order: { side: "SELL" },
+    symbol: "BTCUSDT",
+  }), null)
+})

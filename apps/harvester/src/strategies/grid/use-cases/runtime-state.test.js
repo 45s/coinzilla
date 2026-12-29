@@ -90,3 +90,52 @@ test("restores an upper-boundary SELL into the top configured Grid level", () =>
   assert.equal(context.levelsInfo.get(13).orders[0].id, "sell-at-upper-boundary",
     "The maxRangePrice SELL must be tracked by the top level that owns its sellPrice.")
 })
+
+
+test("runtime state defaults provide a usable clock, wait, and no-op logger", async () => {
+  const context = createState()
+  assert.equal(Number.isFinite(context.now()), true)
+  await context.wait(0)
+  context.logger.info("test")
+  context.logger.warn("test")
+  context.logger.error("test")
+})
+
+test("restoring the same broker order more than once is idempotent", () => {
+  const context = createState()
+  const order = {
+    brokerOrderId: "duplicate-order",
+    clientOrderId: "duplicate-client",
+    side: "BUY",
+    price: 11,
+    quantity: 1,
+  }
+  restoreGridRuntimeOrders({
+    context,
+    orders: [order, { ...order }],
+  })
+  assert.equal(context.levelsInfo.get(11).orders.length, 1)
+})
+
+test("runtime state requires all ownership-aware ports and rejects malformed restored orders", () => {
+  const context = createState()
+  const settings = context.settings
+  assert.throws(
+    () => createGridRuntimeState({ settings }),
+    /ownership-aware submitLimitOrder port/,
+  )
+  assert.throws(
+    () => restoreGridRuntimeOrders({
+      context,
+      orders: [{ brokerOrderId: "bad-side", side: "HOLD", price: 11, quantity: 1 }],
+    }),
+    /does not match the configured grid levels or identity/,
+  )
+  assert.throws(
+    () => restoreGridRuntimeOrders({
+      context,
+      orders: [{ brokerOrderId: "bad-quantity", side: "BUY", price: 11, quantity: 0 }],
+    }),
+    /does not match the configured grid levels or identity/,
+  )
+})
