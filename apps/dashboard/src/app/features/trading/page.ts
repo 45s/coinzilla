@@ -92,6 +92,11 @@ export class TradingComponent implements OnInit {
     this.console.setSide(value)
   }
 
+  submitOrder(value: TradingOrderSide): Promise<void> {
+    this.console.setSide(value)
+    return this.console.placeOrder()
+  }
+
   setOrderType(value: string): void {
     this.console.setOrderType(value as TradingOrderType)
   }
