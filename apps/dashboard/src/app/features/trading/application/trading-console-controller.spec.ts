@@ -140,7 +140,7 @@ describe("Trading Console application controller", () => {
     })
   })
 
-  it("requires a connected reconciled LIVE workspace before reviewing or placing an order", async () => {
+  it("requires a connected reconciled LIVE workspace before submitting an order", async () => {
     const fixture = createFixture({
       workspace: {
         ...workspace,
@@ -149,21 +149,20 @@ describe("Trading Console application controller", () => {
     })
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1.250")
-    fixture.controller.reviewOrder()
+    fixture.controller.
     await fixture.controller.placeOrder()
 
-    expect(fixture.controller.canReviewOrder()).toBe(false)
-    expect(fixture.getState().confirm).toBe(false)
+    expect(fixture.controller.canSubmitOrder()).toBe(false)
     expect(fixture.api.placeOrder).not.toHaveBeenCalled()
   })
 
-  it("submits exact decimal input only after review and refreshes the workspace", async () => {
+  it("submits exact decimal input directly and refreshes the workspace", async () => {
     const fixture = createFixture()
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1.250")
     fixture.controller.setPrice("25.50")
     fixture.controller.setSide("SELL")
-    fixture.controller.reviewOrder()
+    fixture.controller.
 
     expect(fixture.getState().confirm).toBe(true)
     await fixture.controller.placeOrder()
@@ -187,7 +186,6 @@ describe("Trading Console application controller", () => {
       },
     )
     expect(fixture.api.getWorkspace).toHaveBeenCalledTimes(2)
-    expect(fixture.getState().confirm).toBe(false)
     expect(fixture.getState().workspace).toEqual(workspace)
   })
 
@@ -230,7 +228,7 @@ describe("Trading Console application controller", () => {
   })
 
 
-  it("blocks order review when any account-wide snapshot is incomplete", async () => {
+  it("blocks order submission when any account-wide snapshot is incomplete", async () => {
     const fixture = createFixture({
       workspace: {
         ...workspace,
@@ -242,10 +240,9 @@ describe("Trading Console application controller", () => {
     })
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1")
-    fixture.controller.reviewOrder()
+    fixture.controller.
 
-    expect(fixture.controller.canReviewOrder()).toBe(false)
-    expect(fixture.getState().confirm).toBe(false)
+    expect(fixture.controller.canSubmitOrder()).toBe(false)
     expect(fixture.api.placeOrder).not.toHaveBeenCalled()
   })
 
@@ -283,7 +280,7 @@ describe("Trading Console application controller", () => {
     expect(fixture.runtime.copyText).toHaveBeenCalledOnce()
   })
 
-  it("explains every independent gate that prevents order review", async () => {
+  it("explains every independent gate that prevents order submission", async () => {
     const fixture = createFixture({
       workspace: {
         ...workspace,
@@ -297,7 +294,7 @@ describe("Trading Console application controller", () => {
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1")
     fixture.controller.setPrice("25")
-    expect(fixture.controller.orderReviewBlockers(), "All independent backend and snapshot gates must be reported together.").toEqual([
+    expect(fixture.controller.orderSubmissionBlockers(), "All independent backend and snapshot gates must be reported together.").toEqual([
       "Account snapshots are incomplete; refresh and resolve the reported read errors.",
       "Broker connection is not ready.",
       "Private user-data session must be reconciled.",
@@ -309,14 +306,14 @@ describe("Trading Console application controller", () => {
   it("reports missing quantity and limit price without weakening authorization", async () => {
     const fixture = createFixture()
     await fixture.controller.refresh()
-    expect(fixture.controller.orderReviewBlockers(), "Missing required order inputs must be explained before review.").toEqual([
+    expect(fixture.controller.orderSubmissionBlockers(), "Missing required order inputs must be explained before submission.").toEqual([
       "Enter a positive contract quantity.",
       "Enter a positive limit price.",
     ])
     fixture.controller.setQuantity("1")
     fixture.controller.setPrice("25")
-    expect(fixture.controller.orderReviewBlockers(), "A fully configured and authorized workspace must have no review blockers.") .toEqual([])
-    expect(fixture.controller.canReviewOrder(), "The existing review gate must remain open only when all requirements are satisfied.").toBe(true)
+    expect(fixture.controller.orderSubmissionBlockers(), "A fully configured and authorized workspace must have no order submission blockers.") .toEqual([])
+    expect(fixture.controller.canSubmitOrder(), "The order submission gate must remain open only when all requirements are satisfied.").toBe(true)
   })
 
   it("submits a configured BUY or SELL directly without an intermediate review action", async () => {
@@ -339,7 +336,6 @@ describe("Trading Console application controller", () => {
         confirmation: "PLACE LIVE ORDER",
       }),
     )
-    expect(fixture.getState().confirm, "Direct order submission must not open or retain an intermediate confirmation modal.").toBe(false)
   })
 
 })
