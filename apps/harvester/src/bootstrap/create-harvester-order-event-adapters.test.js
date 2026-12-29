@@ -38,6 +38,8 @@ test("composes isolated public order-event adapters for all strategy identities"
   })
   assert.equal(adapters.defaultOrderEventAdapter, undefined,
     "Unowned orders must never default to Conservative accounting.")
+  assert.equal(typeof adapters.byStrategyId[StrategyId.GRID].applyExecutionFill, "function")
+  assert.equal(typeof adapters.byStrategyId[StrategyId.GRID].reconcileTerminalOrder, "function")
   await adapters.byStrategyId[StrategyId.COIN_GRABBER].applyExecutionFill({
     fill: {
       side: "BUY",
