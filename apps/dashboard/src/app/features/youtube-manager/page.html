@@ -104,7 +104,7 @@
                 </div>
               </header>
               <div class="field-heading">
-                <label [for]="'youtube-comment-' + account.id">Comment</label>
+                <label [attr.for]="'youtube-comment-' + account.id">Comment</label>
                 <span>{{ commentBodyForAccount(account.id).trim().length }} / 10,000</span>
               </div>
               <textarea
@@ -140,7 +140,7 @@
         </div>
       }
 
-      @if (accounts().some(account => account.status !== 'connected')) {
+      @if (hasInactiveAccounts()) {
         <div class="inactive-accounts">
           @for (account of accounts(); track account.id) {
             @if (account.status !== 'connected') {
