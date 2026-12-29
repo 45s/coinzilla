@@ -49,7 +49,7 @@ const createAppConfig = () => ({
         },
       },
     },
-    [StrategyId.CLASSIC_SPOT_GRID]: { enabled: false, pairs: {} },
+    [StrategyId.GRID]: { enabled: false, pairs: {} },
   },
 })
 
@@ -614,26 +614,26 @@ test("validates explicit persistence component names independently", () => {
 })
 
 
-test("registers Classic Spot Grid but keeps it disabled with no configured markets", () => {
+test("registers Grid but keeps it disabled with no configured markets", () => {
   const config = createAppConfig()
-  assert.equal(config.strategies[StrategyId.CLASSIC_SPOT_GRID].enabled, false)
-  assert.deepEqual(config.strategies[StrategyId.CLASSIC_SPOT_GRID].pairs, {})
+  assert.equal(config.strategies[StrategyId.GRID].enabled, false)
+  assert.deepEqual(config.strategies[StrategyId.GRID].pairs, {})
   assert.equal(validateConfig(config), config)
 
-  config.strategies[StrategyId.CLASSIC_SPOT_GRID].enabled = true
+  config.strategies[StrategyId.GRID].enabled = true
   assert.throws(
     () => validateConfig(config),
     (error) => error instanceof ConfigValidationError &&
-      error.path === `strategies.${StrategyId.CLASSIC_SPOT_GRID}.enabled`,
-    "Classic Spot Grid must remain disabled until its Harvester lifecycle is accepted",
+      error.path === `strategies.${StrategyId.GRID}.enabled`,
+    "Grid must remain disabled until its Harvester lifecycle is accepted",
   )
 
   const configuredMarket = createAppConfig()
-  configuredMarket.strategies[StrategyId.CLASSIC_SPOT_GRID].pairs.TESTUSDT = { enabled: true }
+  configuredMarket.strategies[StrategyId.GRID].pairs.TESTUSDT = { enabled: true }
   assert.throws(
     () => validateConfig(configuredMarket),
     (error) => error instanceof ConfigValidationError &&
-      error.path === `strategies.${StrategyId.CLASSIC_SPOT_GRID}.pairs`,
+      error.path === `strategies.${StrategyId.GRID}.pairs`,
     "markets must not be configured before the strategy runtime is fully integrated",
   )
 })
