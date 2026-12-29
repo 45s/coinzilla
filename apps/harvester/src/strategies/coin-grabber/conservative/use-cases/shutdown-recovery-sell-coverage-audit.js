@@ -20,6 +20,9 @@ function createShutdownRecoveryCoverageFinding({
     inventoryDisposition: assessment.inventoryDisposition ?? null,
     decisionReasonCode: assessment.decisionReasonCode ?? null,
     decisionReason: assessment.decisionReason ?? null,
+    errorCode: assessment.errorCode ?? null,
+    errorMessage: assessment.errorMessage ?? null,
+    errorContext: assessment.errorContext ?? null,
   })
 }
 
