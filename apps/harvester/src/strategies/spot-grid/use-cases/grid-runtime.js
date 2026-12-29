@@ -200,18 +200,26 @@ export function createClassicSpotGridRuntime({
       level.orders.some((order) => String(order.id) === orderKey))
     if (!ownedLevel) {
       pendingFilledOrders.delete(orderKey)
+      pendingFillReconciliation.delete(orderKey)
+      pendingFillIdsByOrder.delete(orderKey)
+      accumulatedFills.delete(orderKey)
+      seenFillIds.delete(orderKey)
       return undefined
     }
     const owned = ownedLevel.orders.find((order) => String(order.id) === orderKey)
     if (!owned) {
       pendingFilledOrders.delete(orderKey)
+      pendingFillReconciliation.delete(orderKey)
+      pendingFillIdsByOrder.delete(orderKey)
+      accumulatedFills.delete(orderKey)
+      seenFillIds.delete(orderKey)
       return undefined
     }
     const price = Number(owned.price)
     const accumulated = accumulatedFills.get(orderKey)
     const quantity = Number(executedOrder.executedQuantity?.amount ??
       executedOrder.executedQuantity ?? accumulated?.quantity ?? executedOrder.quantity?.amount ?? executedOrder.quantity)
-    const commission = Number(executedOrder.commission ?? accumulated?.commission ?? 0)
+    const commission = Number(accumulated?.commission ?? executedOrder.commission ?? 0)
     const replacement = calculateClassicSpotGridReplacementOrder({
       executedOrder: { side: executedOrder.side, price, quantity, commission, orderId: executedOrder.orderId ?? executedOrder.id },
       settings,

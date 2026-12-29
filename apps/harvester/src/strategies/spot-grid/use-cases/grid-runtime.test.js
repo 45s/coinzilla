@@ -263,14 +263,14 @@ test("commission-pending partial fills require replay of the missing fill before
     commissionStatus: "COMPLETE",
   }
   const deferred = await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, executedQuantity: { amount: "1" } },
+    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, executedQuantity: { amount: "1" }, commission: 0 },
     fill: finalFill,
   })
   assert.equal(deferred.deferred, true)
   assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
   assert.equal(submitted.length, 2)
   const reconciled = await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, executedQuantity: { amount: "1" } },
+    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, executedQuantity: { amount: "1" }, commission: 0 },
     fill: { ...partial, commissionStatus: "COMPLETE", commissions: [{ amount: { asset: { id: "BASE" }, amount: "0.004" } }] },
   })
   assert.equal(reconciled.matched, true)

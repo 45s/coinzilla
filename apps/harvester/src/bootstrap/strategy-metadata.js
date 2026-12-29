@@ -12,7 +12,11 @@ export const strategyMetadataById = Object.freeze({
     notificationLabel: "[GC-A]",
     logMarker: "🟠 [GC-A]",
   }),
-  [StrategyId.CLASSIC_SPOT_GRID]: Object.freeze({ displayName: "Classic Spot Grid", notificationLabel: "[SG]", logMarker: "🔷 [SG]" }),
+  [StrategyId.CLASSIC_SPOT_GRID]: Object.freeze({
+    displayName: "Classic Spot Grid",
+    notificationLabel: "[SG]",
+    logMarker: "🔷 [SG]",
+  }),
   [StrategyId.LEGACY_POSITION_REDUCER]: Object.freeze({
     displayName: "Legacy Position Reducer",
     notificationLabel: "[LPR]",
