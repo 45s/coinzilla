@@ -1,6 +1,7 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import {
   ShutdownRecoveryError,
+  getConservativeOrderOwnership,
   getConservativeRecoverySellCancellationScope,
   getShutdownRecoveryInventory,
   getShutdownRecoveryMetadata,
