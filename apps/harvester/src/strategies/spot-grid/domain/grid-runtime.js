@@ -22,6 +22,8 @@ export function createClassicSpotGridRuntime({
 
   const levelsInfo = settings.levelsInfo
   const processing = new Set()
+  const inFlightSubmissions = new Set()
+  let submissionUnresolved = false
   const stats = new ClassicSpotGridStats({ now })
   let currentPrice = 0
   let running = false
@@ -37,12 +39,17 @@ export function createClassicSpotGridRuntime({
     if (processing.has(key) || (side === "BUY" && level.orders.some((order) => order.side === "BUY"))) return undefined
     processing.add(key)
     try {
-      const submitted = await submitLimitOrder({ strategyId: StrategyId.CLASSIC_SPOT_GRID, symbol: settings.symbol, side, type: "LIMIT", price, quantity, timeInForce: "GTC" })
+      const submission = Promise.resolve().then(() => submitLimitOrder({ strategyId: StrategyId.CLASSIC_SPOT_GRID, symbol: settings.symbol, side, type: "LIMIT", price, quantity, timeInForce: "GTC" }))
+      inFlightSubmissions.add(submission)
+      let submitted
+      try { submitted = await submission } finally { inFlightSubmissions.delete(submission) }
+      if (submitted?.deferred === true || submitted?.submitted === false) return undefined
       if (identity(submitted) === undefined || identity(submitted) === null) throw new TypeError("Submission port must return a broker order identity")
       level.orders.push({ settingsId: settings.settingsId, type: submitted.type ?? "LIMIT", side, symbol: settings.symbol, quantity: submitted.quantity ?? quantity, price: submitted.price ?? price, id: identity(submitted), clientOrderId: submitted.clientOrderId })
       logger.info({ message: "Classic Spot Grid order submitted", symbol: settings.symbol, side, price, orderId: identity(submitted) })
       return submitted
     } catch (error) {
+      submissionUnresolved = true
       logger.error({ message: "Classic Spot Grid order submission failed", symbol: settings.symbol, side, price, error })
       return undefined
     } finally {
@@ -117,16 +124,19 @@ export function createClassicSpotGridRuntime({
   async function stop() {
     stopped = true
     if (startPromise) await startPromise.catch(() => {})
+    await Promise.allSettled([...inFlightSubmissions])
     const ownedOrders = [...levelsInfo.values()].flatMap((level) => level.orders)
-    if (ownedOrders.length > 0) {
+    if (ownedOrders.length > 0 || submissionUnresolved) {
       const result = await cancelOwnedOrders({
         strategyId: StrategyId.CLASSIC_SPOT_GRID,
         symbol: settings.symbol,
         orders: ownedOrders.map((order) => ({ ...order })),
+        unresolvedSubmission: submissionUnresolved,
       })
-      if (result?.ok !== true || (result.remainingOrders?.length ?? 0) > 0) {
+      if (result?.ok !== true || result.reconciled !== true || !Array.isArray(result.remainingOrders) || result.remainingOrders.length > 0 || !Array.isArray(result.unresolvedOrders) || result.unresolvedOrders.length > 0) {
         throw result?.errors?.[0] ?? new Error("Classic Spot Grid shutdown could not confirm terminal state for every owned order")
       }
+      submissionUnresolved = false
       for (const level of levelsInfo.values()) level.orders = []
     }
     return { stopped: true, canceledOrders: ownedOrders.length }
@@ -135,7 +145,7 @@ export function createClassicSpotGridRuntime({
   return Object.freeze({
     start, stop, observePrice, observeOrder,
     getSnapshot: () => Object.freeze({
-      symbol: settings.symbol, currentPrice, running, stopped,
+      symbol: settings.symbol, currentPrice, running, stopped, submissionUnresolved,
       levels: new Map([...levelsInfo].map(([price, level]) => [price, { buyPrice: level.buyPrice, sellPrice: level.sellPrice, orders: level.orders.map((order) => ({ ...order })) }])),
       stats: stats.value,
     }),

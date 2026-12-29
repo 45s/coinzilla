@@ -124,10 +124,20 @@ function createHarvesterUserDataEventRuntime({ startup,
         const executedOrder = input.event?.executedOrder
         if (gridRuntime && input.event?.eventType === "executionReport" && executedOrder) {
           try {
+            const fill = input.event.fill
+            const baseAssetId = fill?.market?.baseAsset?.id
+            const baseCommission = (fill?.commissions ?? []).reduce((total, commission) => {
+              if (commission?.amount?.asset?.id !== baseAssetId) return total
+              return total + Number(commission.amount.amount)
+            }, 0)
             await gridRuntime.observeOrder({
               executedOrder: {
                 ...executedOrder,
                 symbol: executedOrder.symbol ?? executedOrder.market?.symbol,
+                orderId: executedOrder.brokerOrderId ?? executedOrder.orderId ?? executedOrder.id,
+                price: fill?.price?.amount ?? executedOrder.price,
+                quantity: fill?.quantity?.amount ?? executedOrder.quantity,
+                commission: executedOrder.commission ?? baseCommission,
               },
             })
           } catch (error) {

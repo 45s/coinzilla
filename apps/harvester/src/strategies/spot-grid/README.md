@@ -17,14 +17,23 @@ or changed.
 - Base commission is deducted from replacement quantity. A BUY replacement
   SELL is raised to commission-adjusted break-even when required.
 - Initial orders are paced in batches of 100 with a ten-second delay.
-- Runtime has no direct broker access and requires a submission port.
+- Runtime has no direct broker access and requires ownership-aware submission and cancellation/reconciliation ports. The Harvester bootstrap routes matching market-price and execution-report events to an explicitly supplied runtime, and registers its shutdown participant.
 
 ## Host integration and safety
 
 The submitLimitOrder dependency MUST be Harvester's ownership-aware order
 submission workflow. Never pass the raw broker placeOrder method: that bypasses
 durable order intent, strategy ownership, reconciliation, safety gates, and
-shutdown accounting.
+shutdown accounting. The cancelOwnedOrders dependency must reconcile all orders
+owned by this strategy (including unresolved submissions), cancel remaining
+orders, and return an explicit proof object with ok=true, reconciled=true,
+remainingOrders=[], and unresolvedOrders=[]. Shutdown fails closed otherwise.
+
+Pass the constructed runtime as the classicSpotGridRuntime option to
+startHarvester. Bootstrap forwards only matching market-price events and
+post-engine execution reports, derives executed base commission from the
+canonical Fill, and installs the grid shutdown participant. The strategy remains
+disabled in appConfig; this explicit runtime injection is not an activation flag.
 
 This is the strategy's domain/runtime implementation, not a completed
 application integration. It is deliberately not enabled or registered as an

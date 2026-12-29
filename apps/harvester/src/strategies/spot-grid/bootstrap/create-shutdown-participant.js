@@ -22,7 +22,8 @@ export function createClassicSpotGridShutdownParticipant({ runtime } = {}) {
       symbol: snapshot.symbol,
       stopped: snapshot.stopped,
       activeOrderCount: activeOrders.length,
-      safeToShutdown: snapshot.stopped === true && activeOrders.length === 0,
+      submissionUnresolved: snapshot.submissionUnresolved === true,
+      safeToShutdown: snapshot.stopped === true && activeOrders.length === 0 && snapshot.submissionUnresolved !== true,
     })
   }
   return Object.freeze({

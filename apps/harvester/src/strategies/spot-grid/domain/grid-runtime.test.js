@@ -10,7 +10,7 @@ function fixture() {
   const runtime = createClassicSpotGridRuntime({
     settings, now: () => 20_000,
     submitLimitOrder: async (order) => { const placed = { ...order, id: nextId++ }; submitted.push(placed); return placed },
-    cancelOwnedOrders: async () => ({ ok: true, remainingOrders: [] }),
+    cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
     logger: { info() {}, warn() {}, error() {} },
   })
   return { runtime, submitted }
@@ -61,7 +61,7 @@ test("waits for user-data readiness warm-up before initial placement", async () 
     settings,
     now: () => currentTime,
     submitLimitOrder: async (order) => { const result = { ...order, id: submitted.length + 1 }; submitted.push(result); return result },
-    cancelOwnedOrders: async () => ({ ok: true, remainingOrders: [] }),
+    cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
     logger: { info() {}, warn() {}, error() {} },
   })
   await runtime.observePrice({ currentPrice: 12 })
@@ -92,4 +92,26 @@ test("stop cancels all tracked grid orders and clears only after confirmation", 
   for (const level of runtime.getSnapshot().levels.values()) {
     assert.deepEqual(level.orders, [])
   }
+})
+
+
+test("unresolved submission outcome blocks shutdown until owned-order reconciliation proves terminality", async () => {
+  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  let reconciliationInput
+  const runtime = createClassicSpotGridRuntime({
+    settings,
+    now: () => 20_000,
+    submitLimitOrder: async () => { throw new Error("broker response lost") },
+    cancelOwnedOrders: async (input) => {
+      reconciliationInput = input
+      return { ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }
+    },
+    logger: { info() {}, warn() {}, error() {} },
+  })
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  assert.equal(runtime.getSnapshot().submissionUnresolved, true)
+  await runtime.stop()
+  assert.equal(reconciliationInput.unresolvedSubmission, true)
+  assert.equal(runtime.getSnapshot().submissionUnresolved, false)
 })
