@@ -149,18 +149,7 @@ test("SELL fill creates a BUY at the paired previous level", () => {
 })
 
 test("returns an upper-boundary SELL fill to the highest configured BUY level", () => {
-  const settings = createGridSettings({
-    minRangePrice: 10,
-    maxRangePrice: 14,
-    levels: 4,
-    amount: 80,
-    symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.001,
-    precision: 4,
-    quantityPrecision: 2,
-    settingsId: "grid-upper-boundary-replacement",
-  })
+  const settings = createSettings()
 
   const replacement = calculateGridReplacementOrder({
     executedOrder: {

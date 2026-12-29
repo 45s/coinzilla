@@ -23,15 +23,13 @@ export function resolveGridOrderLevel({ levelsInfo, side, price } = {}) {
   return [...levelsInfo.values()].find((level) => level.sellPrice === price)
 }
 
-function validateReplacementInput({ executedOrder,
-settings }) {
+function validateReplacementOrderShape({ executedOrder, settings }) {
   if (!executedOrder || !settings || !(settings.levelsInfo instanceof Map)) {
     throw new TypeError("Executed order and valid grid settings are required")
   }
-  const { side,
-  commission,
-  price,
-  quantity } = executedOrder
+}
+
+function validateReplacementOrderValues({ side, price, quantity, commission }) {
   if (side !== "BUY" && side !== "SELL") {
     throw new TypeError("Executed order side must be BUY or SELL")
   }
@@ -44,6 +42,9 @@ settings }) {
   if (commission !== undefined && (!Number.isFinite(commission) || commission < 0)) {
     throw new RangeError("Executed order commission must be non-negative")
   }
+}
+
+function resolveReplacementLevel({ settings, side, price }) {
   const levelInfo = resolveGridOrderLevel({
     levelsInfo: settings.levelsInfo,
     side,
@@ -55,6 +56,18 @@ settings }) {
   const boundaryBuyPrice = side === "SELL" && !settings.levelsInfo.has(price)
     ? [...settings.levelsInfo.keys()].at(-1)
     : undefined
+  return { levelInfo, boundaryBuyPrice }
+}
+
+function validateReplacementInput({ executedOrder, settings }) {
+  validateReplacementOrderShape({ executedOrder, settings })
+  const { side, commission, price, quantity } = executedOrder
+  validateReplacementOrderValues({ side, price, quantity, commission })
+  const { levelInfo, boundaryBuyPrice } = resolveReplacementLevel({
+    settings,
+    side,
+    price,
+  })
   return {
     side,
     commission: commission ?? 0,
