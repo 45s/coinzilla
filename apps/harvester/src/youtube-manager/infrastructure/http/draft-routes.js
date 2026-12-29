@@ -28,6 +28,7 @@ function sendUseCaseError({ request, response, error, allowedOrigins }) {
     "ACCOUNT_NOT_CONNECTED",
     "DRAFT_NOT_EDITABLE",
     "DRAFT_HAS_SUBMISSION",
+    "PUBLISHED_COMMENT_NOT_EDITABLE",
     "DRAFT_NOT_READY",
     "SUBMISSION_NOT_RETRYABLE",
     "IDEMPOTENCY_CONFLICT",
@@ -278,6 +279,59 @@ body: { submission } })
 response,
 error,
 allowedOrigins })
+  }
+}
+
+export async function handlePublishedCommentUpdate({
+  request,
+  response,
+  server,
+  resolveSession,
+  updatePublishedComment,
+  submissionId,
+  allowedOrigins,
+}) {
+  const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
+  if (!session) {return}
+  if (typeof updatePublishedComment !== "function") {
+    sendError({
+      request,
+      response,
+      statusCode: 503,
+      code: "COMMENT_EDITING_UNAVAILABLE",
+      message: "Published comment editing is not configured.",
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+    })
+    return
+  }
+  const body = await readApiJsonBody({ request, response, allowedOrigins })
+  if (!body) {return}
+  if (Object.keys(body).join(",") !== "body" || typeof body.body !== "string") {
+    sendError({
+      request,
+      response,
+      statusCode: 400,
+      code: "INVALID_COMMENT",
+      message: "A valid comment body is required.",
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+    })
+    return
+  }
+  try {
+    const comment = await updatePublishedComment({
+      ownerId: session.ownerId,
+      submissionId,
+      body: body.body,
+    })
+    sendJson({
+      request,
+      response,
+      statusCode: 200,
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      body: { comment },
+    })
+  } catch (error) {
+    sendUseCaseError({ request, response, error, allowedOrigins })
   }
 }
 
