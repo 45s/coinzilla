@@ -44,6 +44,7 @@ test("selects enabled markets by default and preserves metadata-unavailable find
       marketPriceEventIds: new Map([["ADAUSDT", 42]]),
     },
     getCurrentMarketMetadata: () => undefined,
+    getPortfolio: () => ({ getPosition: () => null }),
   }
   const result = await auditShutdownRecoverySellCoverage({ dependencies })
   assert.equal(result.ok, true)
