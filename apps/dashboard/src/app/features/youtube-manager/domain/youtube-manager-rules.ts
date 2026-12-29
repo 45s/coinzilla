@@ -23,7 +23,7 @@ export function latestSubmissionForDraft(
     .sort((left, right) => right.attemptNumber - left.attemptNumber)[0] ?? null
 }
 
-export function canCreateDraft(input: {
+export function canPublishComment(input: {
   readonly accounts: readonly YouTubeAccount[]
   readonly selectedAccountId: string
   readonly videoUrl: string
