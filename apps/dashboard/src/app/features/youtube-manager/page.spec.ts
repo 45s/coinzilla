@@ -185,6 +185,22 @@ describe('YouTubeManagerComponent', () => {
     expect(fixture.componentInstance.noticeMessage(), 'The unknown outcome must explain that the comment must not be repeated.').toContain('Do not publish this comment again');
   });
 
+  it('blocks another publish while the previous request outcome cannot be checked', async () => {
+    enterComment();
+    api.submitDraft.mockRejectedValue(new Error('The response was interrupted.'));
+    api.listSubmissions.mockRejectedValueOnce(new Error('History is temporarily unavailable.'));
+
+    await fixture.componentInstance.publishComment();
+
+    expect(fixture.componentInstance.canPublishComment(), 'The composer must remain locked while the server outcome cannot be inspected.').toBe(false);
+    await fixture.componentInstance.publishComment();
+    expect(api.submitDraft, 'An unavailable history must never permit a blind second submission.').toHaveBeenCalledTimes(1);
+
+    api.listSubmissions.mockResolvedValue({ submissions: [] });
+    await fixture.componentInstance.refreshData();
+    expect(fixture.componentInstance.canPublishComment(), 'A successful history refresh with no recorded attempt must release the composer.').toBe(true);
+  });
+
   it('disconnects the selected account directly without a browser confirmation dialog', async () => {
     await fixture.componentInstance.disconnectAccount(account);
 
