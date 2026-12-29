@@ -1642,7 +1642,16 @@ function createUnsafeMarketDebugEngine() {
 }
 
 function assertRecoveryFilterEvidence({ diagnostic } = {}) {
-  assertRecoveryFilterEvidence({ diagnostic })
+  assert.equal(
+    diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].decisionReasonCode,
+    "SELL_EXCHANGE_FILTER_REJECTED",
+    "The market safety diagnostic must retain the original strategy decision code.",
+  )
+  assert.equal(
+    diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].inventoryDisposition.reason,
+    "MIN_NOTIONAL",
+    "The market safety diagnostic must retain the exact exchange-filter disposition.",
+  )
 }
 test("emits operator-visible market blocker evidence when a market remains unsafe", async () => {
   const records = {
@@ -1691,16 +1700,7 @@ test("emits operator-visible market blocker evidence when a market remains unsaf
     diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].reason,
     "RECOVERY_SELL_UNAVAILABLE",
   )
-  assert.equal(
-    diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].decisionReasonCode,
-    "SELL_EXCHANGE_FILTER_REJECTED",
-    "The market safety diagnostic must retain the original strategy decision code.",
-  )
-  assert.equal(
-    diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].inventoryDisposition.reason,
-    "MIN_NOTIONAL",
-    "The market safety diagnostic must retain the exact exchange-filter disposition.",
-  )
+  assertRecoveryFilterEvidence({ diagnostic })
   const operatorError = records.error.find(({ diagnosticEvent }) =>
     diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
   assert.ok(operatorError, "The exact market blocker evidence must be visible at ERROR.")
