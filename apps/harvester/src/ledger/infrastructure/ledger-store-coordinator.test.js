@@ -342,6 +342,11 @@ it("fails closed when a configured store is unavailable during cursor reads", as
 
 
 async function createPartialOrderWriteFixture() {
+  const providerIdentity = {
+    providerType: "binance",
+    providerInstanceId: "binance-primary",
+    accountId: "account-one",
+  }
   const mongoDatabase = createDatabase()
   const sqliteDatabase = createDatabase()
   const mongoRepositories = createLedgerHistoryRepositories({
@@ -379,6 +384,7 @@ async function createPartialOrderWriteFixture() {
     originalCreate,
     snapshot,
     storeFailure,
+    providerIdentity,
   }
 }
 
@@ -399,12 +405,7 @@ function assertLedgerStoreWriteFailure({ error, storeFailure } = {}) {
   }])
 }
 
-async function assertPartialWriteRetryConverges({ coordinator, sqliteDatabase, originalCreate, snapshot } = {}) {
-  const providerIdentity = {
-    providerType: snapshot.providerIdentity.providerType,
-    providerInstanceId: snapshot.providerIdentity.providerInstanceId,
-    accountId: snapshot.providerIdentity.accountId,
-  }
+async function assertPartialWriteRetryConverges({ coordinator, sqliteDatabase, originalCreate, snapshot, providerIdentity } = {}) {
   const cursorInput = {
     providerIdentity,
     environment: snapshot.environment,
@@ -417,12 +418,12 @@ async function assertPartialWriteRetryConverges({ coordinator, sqliteDatabase, o
   const { stores } = coordinator
   const mongoOrders = await stores.find((store) => store.name === "mongodb")
     .orderRepository.listPendingOrders({
-      providerIdentity: snapshot.providerIdentity,
+      providerIdentity,
       environment: snapshot.environment,
     })
   const sqliteOrders = await stores.find((store) => store.name === "sqlite")
     .orderRepository.listPendingOrders({
-      providerIdentity: snapshot.providerIdentity,
+      providerIdentity,
       environment: snapshot.environment,
     })
   assert.equal(mongoOrders.some((record) => record.id === snapshot.id), true,
@@ -433,14 +434,14 @@ async function assertPartialWriteRetryConverges({ coordinator, sqliteDatabase, o
   sqliteDatabase.create = originalCreate
   await coordinator.orderRepository.upsertHistorical(snapshot)
   const convergence = await coordinator.getProjectionConvergence({
-    providerIdentity: snapshot.providerIdentity,
+    providerIdentity,
     environment: snapshot.environment,
   })
   assert.equal(convergence.state, "converged",
     "Retrying the idempotent upsert must converge both stores before the caller can advance history coverage.")
   const convergedOrders = await Promise.all(stores.map((store) =>
     store.orderRepository.listPendingOrders({
-      providerIdentity: snapshot.providerIdentity,
+      providerIdentity,
       environment: snapshot.environment,
     })))
   assert.equal(convergedOrders.every((orders) =>
