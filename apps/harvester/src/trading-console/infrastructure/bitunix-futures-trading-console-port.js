@@ -34,6 +34,7 @@ async function readProviderOperation(operation) {
 
 export function createBitunixFuturesPort({ broker }) {
   return {
+    environment: "live",
     connect: () => broker.connect(),
     disconnect: () => broker.disconnect(),
     get isPrivateSessionReady() { return broker.isUserDataReady === true },
