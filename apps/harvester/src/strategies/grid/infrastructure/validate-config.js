@@ -19,7 +19,8 @@ const GRID_PAIR_FIELDS = new Set([
   "makerFee",
   "takerFee",
   "precision",
-  "sizePrecision",
+  "pricePrecision",
+  "quantityPrecision",
   "enableVolatilityProtection",
   "externalOrdersPolicy",
 ])
@@ -75,7 +76,8 @@ function validateGridPairNumbers({
     "makerFee",
     "takerFee",
     "precision",
-    "sizePrecision",
+    "pricePrecision",
+    "quantityPrecision",
   ]
   for (const field of requiredNumbers) {
     if (!Number.isFinite(pair[field])) {
@@ -103,10 +105,16 @@ function validateGridPairNumbers({
       expectation: "a positive integer price precision",
     })
   }
-  if (!Number.isInteger(pair.sizePrecision) || pair.sizePrecision < 1) {
+  if (!Number.isInteger(pair.pricePrecision) || pair.pricePrecision < 0) {
     fail({
-      path: `${path}.sizePrecision`,
-      expectation: "a positive integer quantity precision",
+      path: `${path}.pricePrecision`,
+      expectation: "a non-negative integer exchange price precision from token specifications",
+    })
+  }
+  if (!Number.isInteger(pair.quantityPrecision) || pair.quantityPrecision < 0) {
+    fail({
+      path: `${path}.quantityPrecision`,
+      expectation: "a non-negative integer exchange quantity precision from token specifications",
     })
   }
 }

@@ -42,8 +42,8 @@ settings }) {
 
 function calculateNetQuantity({ quantity,
 commission,
-sizePrecision }) {
-  const adjustedQuantity = Number((quantity - commission).toFixed(sizePrecision))
+quantityPrecision }) {
+  const adjustedQuantity = Number((quantity - commission).toFixed(quantityPrecision))
   if (!Number.isFinite(adjustedQuantity) || adjustedQuantity <= 0) {
     throw new RangeError("Executed quantity after commission must be greater than zero")
   }
@@ -92,7 +92,7 @@ export function calculateGridReplacementOrder({
   const adjustedQuantity = calculateNetQuantity({
     quantity: validated.quantity,
     commission: validated.commission,
-    sizePrecision: settings.sizePrecision,
+    quantityPrecision: settings.quantityPrecision,
   })
   const price = calculateReplacementPrice({
     ...validated,

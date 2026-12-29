@@ -16,7 +16,7 @@ function validateNumericSettings(settings) {
     levels: settings.levels,
     amount: settings.amount,
     precision: settings.precision,
-    sizePrecision: settings.sizePrecision,
+    quantityPrecision: settings.quantityPrecision,
   }
   for (const [field,
   value] of Object.entries(numericFields)) {
@@ -45,12 +45,12 @@ amount }) {
 }
 
 function validatePrecision({ precision,
-sizePrecision }) {
+quantityPrecision }) {
   if (!Number.isInteger(precision) || precision < 1 || precision > 100) {
     throw new RangeError("precision must be an integer from 1 to 100")
   }
-  if (!Number.isInteger(sizePrecision) || sizePrecision < 1 || sizePrecision > 100) {
-    throw new RangeError("sizePrecision must be an integer from 1 to 100")
+  if (!Number.isInteger(quantityPrecision) || quantityPrecision < 0 || quantityPrecision > 100) {
+    throw new RangeError("quantityPrecision must be an integer from 0 to 100")
   }
 }
 
@@ -78,17 +78,14 @@ maxRangePrice,
 levels,
 amount,
 precision,
-sizePrecision }) {
+quantityPrecision }) {
   const interval = precise({
     value: (maxRangePrice - minRangePrice) / levels,
     precision,
   })
   const orderQuoteAmountPerLevel = amount / levels
   const lastBuyPrice = maxRangePrice - interval
-  const positionSize = precise({
-    value: orderQuoteAmountPerLevel / lastBuyPrice,
-    precision: sizePrecision,
-  })
+  const positionSize = Number((orderQuoteAmountPerLevel / lastBuyPrice).toFixed(quantityPrecision))
   if (!Number.isFinite(interval) || interval <= 0) {
     throw new RangeError("grid interval must be greater than zero at configured precision")
   }
@@ -145,7 +142,7 @@ export function createGridSettings(settings = {}) {
     makerFee: settings.makerFee,
     takerFee: settings.takerFee,
     precision: settings.precision,
-    sizePrecision: settings.sizePrecision,
+    quantityPrecision: settings.quantityPrecision,
     settingsId,
     interval: dimensions.interval,
     positionSize: dimensions.positionSize,
