@@ -8101,6 +8101,11 @@
           "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "reconciles Grid-owned orders and canonical fills before shutdown completes",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "submits initial BUY orders sequentially and waits before order 100",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
