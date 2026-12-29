@@ -88,7 +88,7 @@ describe('YouTubeManagerApi', () => {
     TestBed.resetTestingModule();
   });
 
-  it('uses credentialed local session and pairing requests without browser token storage', async () => {
+  it('uses credentialed local sessions without browser token storage', async () => {
     const session = api.getSession();
     const sessionRequest = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/session');
     expect(sessionRequest.request.method).toBe('GET');
@@ -97,20 +97,14 @@ describe('YouTubeManagerApi', () => {
     sessionRequest.flush({ authenticated: true });
     await expect(session).resolves.toEqual({ authenticated: true });
 
-    const pairing = api.pair('deployment-one-time-pairing-secret');
-    const pairingRequest = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/pairing');
-    expect(pairingRequest.request.method).toBe('POST');
-    expect(pairingRequest.request.withCredentials).toBe(true);
-    expect(pairingRequest.request.body).toEqual({ pairingCode: 'deployment-one-time-pairing-secret' });
-    pairingRequest.flush({ authenticated: true, csrfToken: 'csrf-token-test-0123456789' });
-    await expect(pairing).resolves.toMatchObject({ authenticated: true });
+
   });
 
   it('sends the readable CSRF cookie only as a mutation header', async () => {
     const result = api.logout();
     const request = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/session');
     expect(request.request.method).toBe('DELETE');
-    expect(request.request.withCredentials, 'Comment edits must use the paired local session cookie.').toBe(true);
+    expect(request.request.withCredentials, 'Comment edits must use the local session cookie.').toBe(true);
     expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-token-test-0123456789');
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ authenticated: false });
