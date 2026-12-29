@@ -1,52 +1,63 @@
 # Grid
 
-This bounded context ports Farmzilla's classic Grid algorithm. It is
-independent from Coin Grabber Aggressive; no existing trading logic is reused
-or changed.
+This strategy ports Farmzilla's Grid behavior into Harvester. It is a separate
+strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
 
-## Ported algorithm
+## Ported behavior
 
-- Linear price levels and fixed position size use Farmzilla's significant-digit
-  precision semantics; quote allocation is divided evenly across levels.
-- Initial BUY levels strictly below the first observed market price, highest
-  first; activation waits for the user-data subscription warm-up.
-- Price transitions submit the previous empty BUY level only when the current
-  level has no SELL order.
-- Only matching, owned FILLED orders trigger paired replacement orders. Partial
-  fills are accumulated idempotently by fill ID; incomplete commission evidence
-  or missing cumulative fill quantity defers replacement until reconciliation.
-- BUY fills create the paired SELL; SELL fills create the paired BUY.
-- Base commission is deducted from replacement quantity. A BUY replacement
-  SELL is raised to commission-adjusted break-even when required.
-- Initial placement preserves Farmzilla's rate-limit wait: after the first 99 BUY requests are issued, the runtime waits ten seconds before issuing the 100th.
-- Runtime has no direct broker access and requires ownership-aware submission and cancellation/reconciliation ports. The Harvester bootstrap routes matching market-price and execution-report events to an explicitly supplied runtime, and registers its shutdown participant.
+- Builds linear price levels and fixed per-level position size using Farmzilla's
+  significant-digit precision semantics.
+- Places initial BUY orders strictly below the first observed price, highest
+  first, after the ten-second runtime warm-up.
+- Preserves Farmzilla's rate-limit wait before submitting the 100th initial BUY.
+- On an exact grid-level price transition, submits the previous empty BUY level
+  only when the current level has no SELL order.
+- A matching owned FILLED order creates the paired order at the adjacent level.
+  Partial fills and canonical base-asset commissions are aggregated by fill ID;
+  incomplete fill evidence defers replacement until reconciliation.
+- Base commission is deducted from replacement quantity. BUY fills raise the
+  paired SELL to commission-adjusted break-even when required.
 
-## Host integration and safety
+## Harvester integration
 
-The `submitLimitOrder` dependency MUST be Harvester's ownership-aware order
-submission workflow. Never pass the raw broker placeOrder method: that bypasses
-durable order intent, strategy ownership, reconciliation, safety gates, and
-shutdown accounting. The `isTradingReady` dependency is mandatory and must combine explicit strategy
-activation, current user-data/account readiness, safety-pause state, market-data
-freshness, and the operator's trading gate. It must fail closed. The
-`cancelOwnedOrders` dependency must reconcile all orders
-owned by this strategy (including unresolved submissions), cancel remaining
-orders, and return an explicit proof object with ok=true, reconciled=true,
-remainingOrders=[], and unresolvedOrders=[]. Shutdown fails closed otherwise.
+Grid is composed by Harvester from configuration. It uses the neutral broker
+through the shared strategy decision workflow; it does not call broker
+placeOrder/cancelOrder directly.
 
-Pass the constructed runtime as the `gridRuntime` option to
-`startHarvester` only when explicitly authorized. Passing this runtime activates
-the strategy. Bootstrap forwards matching market-price events and post-engine
-execution reports, derives executed base commission from the canonical Fill,
-and installs the grid shutdown participant. The default appConfig remains
-disabled and has no grid market routes.
+The composition supplies:
+- durable strategy-owned order submission and cancellation;
+- the shared safety, readiness, operator-pause, market-filter, and external-order
+  policies;
+- canonical execution-fill events and terminal-order fill reconciliation;
+- strategy-scoped logging and market-data subscriptions;
+- fail-closed shutdown cancellation and reconciliation.
 
-The runtime and event/shutdown hooks are present, but the production execution
-route, configuration-owned pair selection, durable restoration of grid levels
-and owned orders, and DSR production-flow acceptance are not complete. Do not
-pass a runtime to startHarvester or enable exchange activity until those gates
-are implemented and verified.
+Grid settings IDs are deterministic for a market/configuration. Startup restores
+Grid-owned orders into their price levels and reconciles broker state before
+trading services are allowed to activate. If the Grid settings change while
+orders from the previous settings remain, startup fails closed; reconcile the
+previous Grid before changing its range or sizing.
 
-Farmzilla's MongoDB settings persistence, hardcoded sample market, direct
-Binance WebSocket wiring, and environment-variable feature toggle are replaced
-by Harvester-owned composition responsibilities.
+## Configuration
+
+Grid is disabled by default. To enable it, configure one or more market entries
+under `strategies.grid.pairs` and add a matching `grid` execution route for each
+market. Each enabled pair requires:
+
+- `tradingEnvironment`: `testnet`, `live`, or `both`;
+- `minRangePrice` and `maxRangePrice`;
+- `levels` and quote `amount`;
+- `makerFee` and `takerFee`;
+- significant-digit `precision` and `sizePrecision`.
+
+Optional market policy fields are `externalOrdersPolicy` (defaults to
+`ignore`) and `enableVolatilityProtection` (defaults to `false`). Enabling
+Grid does not enable trading by itself; the normal Harvester trading mode,
+account readiness, market freshness, operator gate, and safety checks still
+apply.
+
+## Verification status
+
+The deterministic domain/runtime tests and production-flow integration checks
+must pass on the exact PR head before this strategy is considered merge-ready.
+No LIVE or TESTNET order activity is performed by the code changes or tests.
