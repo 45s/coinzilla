@@ -17,12 +17,7 @@ function createBrokerReadMethods({ calls, setReconciled }) {
       calls.push(["orders", limit, skip])
       return {
         ok: true,
-        data: {
-          orders: [],
-          total: 0,
-          skip,
-          limit,
-        },
+        data: [],
       }
     },
     readPendingConditionalOrders: read("tpSlOrders"),
@@ -670,24 +665,13 @@ function configureMultiMarketBroker({ fixture, marketReads }) {
       data: [],
     }
   }
-  fixture.broker.readPendingOrders = async (query) => {
-    marketReads.push(["orders", query.skip])
-    return {
-      ok: true,
-      data: {
-        orders: [],
-        total: 0,
-        skip: query.skip,
-        limit: query.limit,
-      },
-    }
+  fixture.broker.readPendingOrders = async () => {
+    marketReads.push(["orders"])
+    return { ok: true, data: [] }
   }
-  fixture.broker.readPendingConditionalOrders = async (query) => {
-    marketReads.push(["tpSlOrders", query.skip])
-    return {
-      ok: true,
-      data: [],
-    }
+  fixture.broker.readPendingConditionalOrders = async () => {
+    marketReads.push(["tpSlOrders"])
+    return { ok: true, data: [] }
   }
   fixture.broker.readTradingSettings = async (query) => {
     marketReads.push(["settings", query.symbols])
@@ -770,57 +754,29 @@ test("supports exchange-discovered Futures markets for workspace and order entry
   await console.close()
 })
 
-test("reconciliation exhausts bounded account-wide pending order and TP/SL pages", async () => {
+test("uses complete pending-order snapshots supplied by the injected Futures port", async () => {
   const fixture = createBroker()
-  const orderSkips = []
-  const tpSlSkips = []
-  fixture.broker.readPendingOrders = async (query) => {
-    orderSkips.push(query.skip)
-    const orders = query.skip === 0
-      ? [...Array(query.limit).keys()].map((index) => ({
-        orderId: String(index),
-      }))
-      : [{ orderId: "100" }]
-    return {
-      ok: true,
-      data: {
-        orders,
-        total: 101,
-        skip: query.skip,
-        limit: query.limit,
-      },
-    }
-  }
-  fixture.broker.readPendingConditionalOrders = async (query) => {
-    tpSlSkips.push(query.skip)
-    return {
-      ok: true,
-      data: query.skip === 0
-        ? [...Array(100).keys()].map((index) => ({
-          id: String(index),
-        }))
-        : [{ id: "100" }],
-    }
-  }
+  fixture.broker.readPendingOrders = async () => ({
+    ok: true,
+    data: [{ orderId: "pending-1" }, { orderId: "pending-2" }],
+  })
+  fixture.broker.readPendingConditionalOrders = async () => ({
+    ok: true,
+    data: [{ id: "conditional-1" }],
+  })
   const console = createFuturesTradingConsole({
     port: fixture.broker,
     allowLiveOrderMutations: true,
   })
-
   assert.equal(await console.start(), true,
-    "The private session must not be acknowledged until every account-wide page is read.")
+    "The application must reconcile complete snapshots returned by its port.")
   const workspace = await console.getWorkspace()
-  assert.equal(workspace.data.data.orders.data.length, 101,
-    "The workspace must expose all pending orders, not only the first page.")
-  assert.equal(workspace.data.data.tpSlOrders.data.length, 101,
-    "The workspace must expose all pending TP/SL orders, not only the first page.")
-  assert.deepEqual(orderSkips, [0, 100, 0, 100],
-    "Pending-order reconciliation and workspace reads must exhaust both pages.")
-  assert.deepEqual(tpSlSkips, [0, 100, 0, 100],
-    "Pending TP/SL reconciliation and workspace reads must exhaust both pages.")
+  assert.equal(workspace.data.data.orders.data.length, 2,
+    "The application must publish every pending order supplied by the port.")
+  assert.equal(workspace.data.data.tpSlOrders.data.length, 1,
+    "The application must publish every pending conditional order supplied by the port.")
   await console.close()
 })
-
 
 test("locks order entry when a workspace account snapshot is incomplete", async () => {
   const fixture = createBroker()
