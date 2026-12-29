@@ -65,6 +65,9 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     await database.prepare(
       "INSERT INTO youtube_manager_identity (singleton, owner_id, created_at) VALUES (1, ?, ?)",
     ).run("existing-local-owner", "2026-12-01T00:00:00.000Z")
+    await database.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("existing-account", "existing-local-owner", "existing-google-subject", "existing@example.com", "Existing Channel", "reauthorization_required", "[]", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
 
     await initializeYoutubeManagerPersistence({ database })
 
@@ -73,6 +76,8 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     ).get()
     assert.equal(identity.ownerId, "existing-local-owner",
       "The additive migration must preserve existing local YouTube ownership.")
+    const existingAccount = database.prepare("SELECT id, email, avatar_url AS avatarUrl FROM youtube_accounts WHERE id = ?").get("existing-account")
+    assert.deepEqual(existingAccount, { id: "existing-account", email: "existing@example.com", avatarUrl: null }, "The additive migration must preserve existing account rows and initialize profile metadata as nullable.")
     const migrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
