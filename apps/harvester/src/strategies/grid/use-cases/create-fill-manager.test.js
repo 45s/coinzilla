@@ -47,7 +47,9 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
     context,
     placeOrder: async (order) => {
       submitted.push(order)
-      return { id: "sell-1" }
+      return {
+        id: "sell-1",
+      }
     },
   })
 
@@ -57,14 +59,20 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
       status: "FILLED",
       side: "BUY",
       orderId: "buy-1",
-      executedQuantity: { amount: "1" },
+      executedQuantity: {
+        amount: "1",
+      },
     },
     fill: {
       id: "fill-1",
       market: {
-        baseAsset: { id: "BASE" },
+        baseAsset: {
+          id: "BASE",
+        },
       },
-      quantity: { amount: "1" },
+      quantity: {
+        amount: "1",
+      },
       commissions: [],
       commissionStatus: "COMPLETE",
     },

@@ -48,7 +48,9 @@ test("submits the previous empty BUY level on an exact price transition", async 
     processPendingFilledOrders: async () => {},
   })
 
-  await manager.observePrice({ currentPrice: 13 })
+  await manager.observePrice({
+    currentPrice: 13,
+  })
 
   assert.deepEqual(submitted, [
     {

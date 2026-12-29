@@ -60,5 +60,8 @@ test("submits and records one owned Grid BUY per price level", async () => {
   assert.equal(first.id, "buy-11")
   assert.equal(duplicate, undefined)
   assert.equal(submitted.length, 1)
-  assert.deepEqual(context.levelsInfo.get(11).orders.map((item) => item.id), ["buy-11"])
+  assert.deepEqual(
+    context.levelsInfo.get(11).orders.map((item) => item.id),
+    ["buy-11"],
+  )
 })
