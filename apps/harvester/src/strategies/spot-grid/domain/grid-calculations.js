@@ -8,10 +8,10 @@ function roundToPrecision(value, precision) {
 
 /** Return configured BUY levels strictly below current price, highest first. */
 export function findClassicSpotGridBuyPriceLevels({ currentPrice, levelsInfo } = {}) {
-  if (!(levelsInfo instanceof Map)) throw new TypeError("levelsInfo must be a Map")
+  if (!(levelsInfo instanceof Map)) { throw new TypeError("levelsInfo must be a Map") }
   return Array.from(levelsInfo.keys()).reverse().reduce((prices, configuredPrice) => {
     const price = Number(configuredPrice)
-    if (price < currentPrice) prices.push(price)
+    if (price < currentPrice) { prices.push(price) }
     return prices
   }, [])
 }
@@ -25,10 +25,10 @@ export function calculateClassicSpotGridReplacementOrder({ executedOrder, settin
     throw new TypeError("Executed order and valid grid settings are required")
   }
   const { side, commission, price, quantity } = executedOrder
-  if (side !== "BUY" && side !== "SELL") throw new TypeError("Executed order side must be BUY or SELL")
+  if (side !== "BUY" && side !== "SELL") { throw new TypeError("Executed order side must be BUY or SELL") }
   const { precision, sizePrecision, levelsInfo } = settings
   const levelInfo = levelsInfo.get(price)
-  if (!levelInfo) throw new RangeError(`Executed price ${price} is not a configured grid level`)
+  if (!levelInfo) { throw new RangeError(`Executed price ${price} is not a configured grid level`) }
   const adjustedQuantity = Number((quantity - (commission || 0)).toFixed(sizePrecision))
   if (!Number.isFinite(adjustedQuantity) || adjustedQuantity <= 0) {
     throw new RangeError("Executed quantity after commission must be greater than zero")
@@ -36,7 +36,7 @@ export function calculateClassicSpotGridReplacementOrder({ executedOrder, settin
   const isBuySide = side === "BUY"
   const calculatePrice = () => {
     const { buyPrice, sellPrice } = levelInfo
-    if (!commission) return isBuySide ? sellPrice : buyPrice
+    if (!commission) { return isBuySide ? sellPrice : buyPrice }
     logger.warn({ why: `${executedOrder.orderId} order executed with commission: ${commission}`, executedOrder })
     if (isBuySide) {
       const breakEvenPrice = roundToPrecision((price * quantity) / adjustedQuantity, precision)

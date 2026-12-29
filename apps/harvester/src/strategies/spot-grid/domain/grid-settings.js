@@ -20,15 +20,15 @@ export function createClassicSpotGridSettings({
 } = {}) {
   const numericFields = { minRangePrice, maxRangePrice, levels, amount, precision, sizePrecision }
   for (const [field, value] of Object.entries(numericFields)) {
-    if (!Number.isFinite(value)) throw new TypeError(`${field} must be a finite number`)
+    if (!Number.isFinite(value)) { throw new TypeError(`${field} must be a finite number`) }
   }
-  if (minRangePrice >= maxRangePrice) throw new RangeError("minRangePrice must be below maxRangePrice")
-  if (!Number.isInteger(levels) || levels < 1) throw new RangeError("levels must be a positive integer")
-  if (amount <= 0) throw new RangeError("amount must be greater than zero")
-  if (!Number.isInteger(precision) || precision < 1 || precision > 100) throw new RangeError("precision must be an integer from 1 to 100")
-  if (!Number.isInteger(sizePrecision) || sizePrecision < 1 || sizePrecision > 100) throw new RangeError("sizePrecision must be an integer from 1 to 100")
-  if (typeof symbol !== "string" || !symbol.trim()) throw new TypeError("symbol must be a non-empty string")
-  if (!Number.isFinite(makerFee) || !Number.isFinite(takerFee)) throw new TypeError("makerFee and takerFee must be finite numbers")
+  if (minRangePrice >= maxRangePrice) { throw new RangeError("minRangePrice must be below maxRangePrice") }
+  if (!Number.isInteger(levels) || levels < 1) { throw new RangeError("levels must be a positive integer") }
+  if (amount <= 0) { throw new RangeError("amount must be greater than zero") }
+  if (!Number.isInteger(precision) || precision < 1 || precision > 100) { throw new RangeError("precision must be an integer from 1 to 100") }
+  if (!Number.isInteger(sizePrecision) || sizePrecision < 1 || sizePrecision > 100) { throw new RangeError("sizePrecision must be an integer from 1 to 100") }
+  if (typeof symbol !== "string" || !symbol.trim()) { throw new TypeError("symbol must be a non-empty string") }
+  if (!Number.isFinite(makerFee) || !Number.isFinite(takerFee)) { throw new TypeError("makerFee and takerFee must be finite numbers") }
 
   const interval = precise((maxRangePrice - minRangePrice) / levels, precision)
   const orderQuoteAmountPerLevel = amount / levels

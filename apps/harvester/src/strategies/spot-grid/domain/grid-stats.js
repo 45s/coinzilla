@@ -24,9 +24,9 @@ export class ClassicSpotGridStats {
     const hours = fix(seconds / 3600)
     const minutes = fix((seconds - hours * 3600) / 60)
     let runningTime
-    if (!minutes && !hours) runningTime = `${seconds} secs`
-    else if (!hours) runningTime = `${minutes} mins`
-    else runningTime = `${hours} h and ${minutes} mins`
+    if (!minutes && !hours) { runningTime = `${seconds} secs` }
+    else if (!hours) { runningTime = `${minutes} mins` }
+    else { runningTime = `${hours} h and ${minutes} mins` }
     return {
       runningTime,
       totalSpend: fix(totalSpend, 2),
@@ -41,11 +41,11 @@ export class ClassicSpotGridStats {
   }
 
   update({ side, price, quantity, interval } = {}) {
-    if (side !== "BUY" && side !== "SELL") throw new TypeError("Grid stats side must be BUY or SELL")
+    if (side !== "BUY" && side !== "SELL") { throw new TypeError("Grid stats side must be BUY or SELL") }
     const key = side.toLowerCase()
     this.volume[key] += price * quantity
     this.assetAmount += quantity * (side === "BUY" ? 1 : -1)
     this.executedOrders[key] += 1
-    if (side === "SELL") this.gridProfit += interval * quantity
+    if (side === "SELL") { this.gridProfit += interval * quantity }
   }
 }

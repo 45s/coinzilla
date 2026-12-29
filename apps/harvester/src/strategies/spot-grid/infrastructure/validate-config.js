@@ -3,7 +3,7 @@ import { fail, requireBoolean, requireRecord } from "../../../domain/configurati
 
 export function validateClassicSpotGridConfiguration(config) {
   const strategy = config.strategies[StrategyId.CLASSIC_SPOT_GRID]
-  if (strategy === undefined) return
+  if (strategy === undefined) { return }
   const path = `strategies.${StrategyId.CLASSIC_SPOT_GRID}`
   requireRecord({ value: strategy, path })
   for (const key of Object.keys(strategy)) {

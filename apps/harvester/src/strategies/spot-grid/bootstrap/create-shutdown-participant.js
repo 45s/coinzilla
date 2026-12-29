@@ -32,7 +32,7 @@ export function createClassicSpotGridShutdownParticipant({ runtime } = {}) {
     waitUntilSafe: async () => {
       await stop()
       const snapshot = getSafetySnapshot()
-      if (!snapshot.safeToShutdown) throw new Error("Classic Spot Grid shutdown did not confirm terminal state for all owned orders")
+      if (!snapshot.safeToShutdown) { throw new Error("Classic Spot Grid shutdown did not confirm terminal state for all owned orders") }
       return { ok: true, snapshot }
     },
     isSafeToShutdown: () => getSafetySnapshot().safeToShutdown,
