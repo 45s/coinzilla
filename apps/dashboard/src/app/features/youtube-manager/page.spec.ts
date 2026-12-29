@@ -98,7 +98,10 @@ describe('YouTubeManagerComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState(), 'Session initializes before page assertions.').toBe('authenticated'));
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.pairingState(), 'Session initializes before page assertions.')
+        .toBe('authenticated');
+    });
     fixture.detectChanges();
   });
 
@@ -155,9 +158,12 @@ describe('YouTubeManagerComponent', () => {
 
     await fixture.componentInstance.publishComment();
 
-    expect(fixture.componentInstance.videoUrl(), 'Preserve URL before submission.').toBe('https://youtu.be/abcdefghijk');
-    expect(fixture.componentInstance.commentBody(), 'Preserve comment before submission.').toBe('one human-written comment');
-    expect(fixture.componentInstance.errorMessage(), 'Show request failure inline.').toContain('CSRF validation failed');
+    expect(fixture.componentInstance.videoUrl(), 'Preserve URL before submission.')
+      .toBe('https://youtu.be/abcdefghijk');
+    expect(fixture.componentInstance.commentBody(), 'Preserve comment before submission.')
+      .toBe('one human-written comment');
+    expect(fixture.componentInstance.errorMessage(), 'Show request failure inline.')
+      .toContain('CSRF validation failed');
     expect(api.submitDraft, 'A failed record creation must never reach YouTube submission.').not.toHaveBeenCalled();
   });
 
@@ -169,7 +175,8 @@ describe('YouTubeManagerComponent', () => {
 
     expect(api.cancelDraft, 'Clean up failed preparation.').toHaveBeenCalledWith(internalDraft.id);
     expect(api.submitDraft, 'Preparation failure must prevent the YouTube mutation.').not.toHaveBeenCalled();
-    expect(fixture.componentInstance.commentBody(), 'Keep comment after preparation failure.').toBe('one human-written comment');
+    expect(fixture.componentInstance.commentBody(), 'Keep comment after preparation failure.')
+      .toBe('one human-written comment');
   });
 
   it('does not retry or leave the composer armed when a submission outcome is unknown', async () => {
@@ -182,8 +189,12 @@ describe('YouTubeManagerComponent', () => {
 
     expect(api.submitDraft, 'Do not retry unknown outcomes.').toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.commentBody(), 'Clear composer for recorded unknown outcome.').toBe('');
-    expect(fixture.componentInstance.noticeMessage(), 'Explain no-retry requirement.').toContain('Do not publish this comment again');
-    expect((fixture.nativeElement as HTMLElement).textContent?.toLowerCase(), 'Hide internal terminology in history.').not.toContain('draft');
+    expect(fixture.componentInstance.noticeMessage(), 'Explain no-retry requirement.')
+      .toContain('Do not publish this comment again');
+    expect(
+      (fixture.nativeElement as HTMLElement).textContent?.toLowerCase(),
+      'Hide internal terminology in history.',
+    ).not.toContain('draft');
   });
 
   it('blocks another publish while the previous request outcome cannot be checked', async () => {
@@ -213,9 +224,15 @@ describe('YouTubeManagerComponent', () => {
     api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 401 }));
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState(), 'Return expired sessions to pairing.').toBe('unpaired'));
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.pairingState(), 'Return expired sessions to pairing.')
+        .toBe('unpaired');
+    });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent, 'Explain how to restore local access.').toContain('Pair this local Dashboard');
+    expect(
+      (fixture.nativeElement as HTMLElement).textContent,
+      'Explain how to restore local access.',
+    ).toContain('Pair this local Dashboard');
   });
 
   it('preserves typed Google OAuth callback failures after account connection', async () => {
@@ -223,7 +240,10 @@ describe('YouTubeManagerComponent', () => {
     platform.readOAuthCallbackResult.mockReturnValue('authorization_failed:YOUTUBE_SCOPE_NOT_GRANTED');
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage(), 'Preserve actionable OAuth failure.').toContain('YouTube comment permission was not granted'));
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.errorMessage(), 'Preserve actionable OAuth failure.')
+        .toContain('YouTube comment permission was not granted');
+    });
   });
 
   it('displays safe diagnostics returned by the local service', async () => {
@@ -241,7 +261,8 @@ describe('YouTubeManagerComponent', () => {
     await fixture.componentInstance.refreshData();
 
     expect(fixture.componentInstance.errorMessage(), 'Preserve safe service diagnostics.').toBe(
-      'CODE: OAUTH_UNAVAILABLE — Google authorization is temporarily unavailable. REASON: The credential store could not be opened.',
+      'CODE: OAUTH_UNAVAILABLE — Google authorization is temporarily unavailable. '
+        + 'REASON: The credential store could not be opened.',
     );
   });
 });
