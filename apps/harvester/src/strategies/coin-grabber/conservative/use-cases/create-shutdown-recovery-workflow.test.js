@@ -79,6 +79,18 @@ function createOwnedRecoveryCoverageState({
   }
 }
 
+function createCoverageStrategyPolicy(strategyDecision) {
+  return {
+    evaluate: () => strategyDecision ?? ({
+      actions: [{
+        side: "SELL",
+        quantity: "9",
+        price: "12",
+      }],
+      inventoryDisposition: { status: "RECOVERY_REQUIRED" },
+    }),
+  }
+}
 function createOwnedRecoveryCoverageHarness({
   activeOrders = [],
   cancelAndReconcileRecoverySells = async () => ({ ok: true }),
@@ -123,16 +135,7 @@ function createOwnedRecoveryCoverageHarness({
     isMarketPriceFresh: () => true,
     hasBlockingOpenOrdersForSymbol,
     evaluateLatestTransition,
-    strategyPolicy: {
-      evaluate: () => strategyDecision ?? ({
-        actions: [{
-          side: "SELL",
-          quantity: "9",
-          price: "12",
-        }],
-        inventoryDisposition: { status: "RECOVERY_REQUIRED" },
-      }),
-    },
+    strategyPolicy: createCoverageStrategyPolicy(strategyDecision),
     cancelAndReconcileRecoverySells: async (options) => {
       calls.cancel.push(options)
       return cancelAndReconcileRecoverySells(options)
@@ -169,8 +172,7 @@ function createRecoveryReconciliationHarness({
     data: { submittedOrders: [] },
   }),
 } = {}) {
-  let harness
-  harness = createOwnedRecoveryCoverageHarness({
+  const harness = createOwnedRecoveryCoverageHarness({
     activeOrders: [
       createRecoverySellOrder({
         clientOrderId: "cg-recovery-sell",
@@ -415,8 +417,7 @@ nodeTest("reports incomplete coverage when the replacement response claims a SEL
 })
 
 nodeTest("accepts a reconciled stale Recovery SELL when cancellation leaves authoritative coverage", async () => {
-  let harness
-  harness = createOwnedRecoveryCoverageHarness({
+  const harness = createOwnedRecoveryCoverageHarness({
     activeOrders: [
       createRecoverySellOrder({
         clientOrderId: "cg-recovery-sell",
