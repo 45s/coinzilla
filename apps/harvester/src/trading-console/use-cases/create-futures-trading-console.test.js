@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createFuturesTradingConsole } from "./create-provider-futures-trading-console.js"
+import { createFuturesTradingConsole } from "./create-futures-trading-console.js"
 
 function createBrokerReadMethods({ calls, setReconciled }) {
   const read = (name) => () => {
