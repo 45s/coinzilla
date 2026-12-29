@@ -95,14 +95,14 @@ export function createBitunixFuturesTradingConsoleAdapter({
       logger,
     })
     const port = createBitunixFuturesPort({ broker })
-    const console = createFuturesTradingConsole({
+    const tradingConsole = createFuturesTradingConsole({
       port,
       allowLiveOrderMutations: configuration.allowLiveOrderMutations,
     })
     return Object.freeze({
-      ...console,
+      ...tradingConsole,
       getWorkspace: async input => {
-        const result = await console.getWorkspace(input)
+        const result = await tradingConsole.getWorkspace(input)
         if (result?.ok !== true) {
           return result
         }
