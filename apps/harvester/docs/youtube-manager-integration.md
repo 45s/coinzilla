@@ -66,11 +66,11 @@ The operator explicitly starts OAuth from the paired Dashboard. Harvester create
 
 The requested scopes are `openid`, `email`, `profile` and `youtube.force-ssl`. Harvester verifies the stable Google subject and required comment scope before persisting an owner-scoped account. Refresh credentials are encrypted before storage. Reconnect updates the same owner/Google-subject account; if Google omits a replacement refresh token, an existing valid credential is retained. Disconnect revokes at Google before clearing the local encrypted credential. Only safe account metadata is returned to Dashboard.
 
-## Draft and individual submission contract
+## Dashboard direct-publish interaction and submission contract
 
-A draft has one owner, one explicitly assigned connected account, one parsed YouTube video ID, one human-written comment body and a lifecycle status. The operator can create, edit, prepare and cancel drafts. Preparing does not publish anything. The account must remain connected when submission begins.
+The Dashboard presents one direct composer: select exactly one connected account, enter a YouTube video URL and a human-written comment, then click **Publish comment**. That click is the explicit human authorization for one public comment; there is no separate browser confirmation dialog or user-visible save/prepare workflow. The Dashboard internally creates and prepares the owner-scoped submission record, then submits it through the existing Harvester API contract. These internal persistence states are not exposed as a Dashboard workflow.
 
-Each public comment requires its own separate human confirmation. The submission request carries only the draft ID, `confirmed: true` and a unique idempotency key. Harvester loads the account, video ID and body from the owner-scoped draft; the client cannot override them. There is no batch endpoint, unattended posting, automatic account rotation or automatic account selection.
+Each submission remains bound to one owner, one explicitly selected connected account, one parsed YouTube video ID and one comment body. The submission request carries only the internal record ID, `confirmed: true` and a unique idempotency key. Harvester loads the account, video ID and body from the owner-scoped record; the client cannot override them. There is no batch endpoint, unattended posting, automatic account rotation or automatic account selection. Account disconnect and Dashboard logout are explicit button actions without browser confirmation dialogs.
 
 Harvester durably records `pending` before making the single YouTube mutation. Outcomes are:
 
