@@ -301,7 +301,10 @@ test("renders distinct Conservative shutdown market stages without collapsing th
     },
   ]
 
-  writeConservativeStageTransitions({ transport, transitions })
+  writeConservativeStageTransitions({
+    transport,
+    transitions,
+  })
 
   const expectedTime = getExpectedShutdownTime()
   assert.deepEqual(
