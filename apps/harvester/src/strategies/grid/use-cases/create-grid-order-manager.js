@@ -72,6 +72,17 @@ submitted }) {
   return submitted
 }
 
+function isDuplicateOrder({ context, key, level, side }) {
+  return context.processing.has(key) ||
+    level.orders.some((order) => order.side === side)
+}
+
+function markUnknownSubmission({ context, error }) {
+  if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
+    context.submissionUnresolved = true
+  }
+}
+
 export function createGridOrderManager({ context } = {}) {
   async function placeOrder({ side,
   price,
@@ -83,7 +94,7 @@ export function createGridOrderManager({ context } = {}) {
     }
     const key = `${price}_${side}`
     const level = context.levelsInfo.get(price)
-    if (context.processing.has(key) || level.orders.some((order) => order.side === side)) {
+    if (isDuplicateOrder({ context, key, level, side })) {
       return undefined
     }
     context.processing.add(key)
@@ -110,9 +121,7 @@ export function createGridOrderManager({ context } = {}) {
         submitted,
       })
     } catch (error) {
-      if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
-        context.submissionUnresolved = true
-      }
+      markUnknownSubmission({ context, error })
       context.logger.error({
         message: "Grid order submission failed",
         symbol: context.settings.symbol,
