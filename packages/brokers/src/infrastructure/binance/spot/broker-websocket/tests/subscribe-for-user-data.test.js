@@ -121,29 +121,39 @@ it("uses the signature subscription method and forwards adapted events", async (
 })
 
 
+function createBtcExchangeInfo({ symbol } = {}) {
+  return {
+    symbols: [{
+      symbol,
+      baseAsset: "BTC",
+      quoteAsset: "USDT",
+      orderTypes: ["LIMIT", "LIMIT_MAKER", "MARKET"],
+      filters: [
+        {
+          filterType: "PRICE_FILTER",
+          tickSize: "0.01",
+          minPrice: "0.01",
+          maxPrice: "1000000",
+        },
+        {
+          filterType: "LOT_SIZE",
+          stepSize: "0.00001",
+          minQty: "0.00001",
+          maxQty: "1000",
+        },
+        {
+          filterType: "MIN_NOTIONAL",
+          minNotional: "5",
+        },
+      ],
+    }],
+  }
+}
+
 it("filters stale subscriptions and deduplicates repeated execution reports", async () => {
   const { broker, rpc } = createBroker(
     () => ({ subscriptionId: 21 }),
-    ({ symbol }) => ({
-      symbols: [{
-        symbol,
-        baseAsset: "BTC",
-        quoteAsset: "USDT",
-        orderTypes: ["LIMIT", "LIMIT_MAKER", "MARKET"],
-        filters: [
-          { filterType: "PRICE_FILTER",
-            tickSize: "0.01",
-            minPrice: "0.01",
-            maxPrice: "1000000" },
-          { filterType: "LOT_SIZE",
-            stepSize: "0.00001",
-            minQty: "0.00001",
-            maxQty: "1000" },
-          { filterType: "MIN_NOTIONAL",
-            minNotional: "5" },
-        ],
-      }],
-    }),
+    createBtcExchangeInfo,
   )
   broker.connected = true
   const received = []
@@ -229,26 +239,7 @@ function assertCanonicalExecutionFill(event) {
 it("forwards canonical order states and canonical fills for TRADE reports", async () => {
   const { broker, rpc } = createBroker(
     () => ({ subscriptionId: 26 }),
-    ({ symbol }) => ({
-      symbols: [{
-        symbol,
-        baseAsset: "BTC",
-        quoteAsset: "USDT",
-        orderTypes: ["LIMIT", "LIMIT_MAKER", "MARKET"],
-        filters: [
-          { filterType: "PRICE_FILTER",
-            tickSize: "0.01",
-            minPrice: "0.01",
-            maxPrice: "1000000" },
-          { filterType: "LOT_SIZE",
-            stepSize: "0.00001",
-            minQty: "0.00001",
-            maxQty: "1000" },
-          { filterType: "MIN_NOTIONAL",
-            minNotional: "5" },
-        ],
-      }],
-    }),
+    createBtcExchangeInfo,
   )
   broker.connected = true
   const received = []
