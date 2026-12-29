@@ -160,7 +160,7 @@
                 </span>
                 @if (submission.youtubeCommentId) { <small>YouTube comment ID: {{ submission.youtubeCommentId }}</small> }
                 @if (submission.errorCode) { <small>{{ submission.errorCode }}</small> }
-                @if (submission.errorMessage) { <small>{{ submission.errorMessage }}</small> }
+                @if (submissionErrorMessage(submission); as errorMessage) { <small>{{ errorMessage }}</small> }
               </div>
               <span class="status-tag" [class.connected]="submission.status === 'succeeded'" [class.warning]="submission.status === 'unknown' || submission.status === 'pending'" [class.failed]="submission.status === 'failed'">{{ submission.status.toUpperCase() }}</span>
             </article>
