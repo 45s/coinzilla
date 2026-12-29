@@ -153,8 +153,8 @@ describe("YouTube Manager domain rules", () => {
       accountId: "account-1",
       createdAt: "2026-12-19T00:00:00.000Z",
     }
-    const unknown = { ...successful, status: "unknown" }
-    const failed = { ...successful, status: "failed" }
+    const unknown: CommentSubmission = { ...successful, status: "unknown" }
+    const failed: CommentSubmission = { ...successful, status: "failed" }
     const base = {
       accountId: "account-1",
       videoId: "abcdefghijk",
