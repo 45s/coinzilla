@@ -256,7 +256,8 @@ async function createDashboardSession({ baseUrl }) {
   assert.equal((await response.json()).authenticated, true, "Successful local session creation must authenticate the browser.")
   const session = await fetch(`${baseUrl}/session`, {
     headers: { origin: DASHBOARD_ORIGIN,
-cookie: paired.cookie },
+      "sec-fetch-site": "same-site",
+      cookie: paired.cookie },
   })
   assert.equal(session.status, 200, "The local session must authenticate subsequent requests.")
   return paired
