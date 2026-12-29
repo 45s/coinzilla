@@ -136,6 +136,49 @@ nodeTest("preserves the shared-market policy fallback and explicit LPR policy ov
   )
 })
 
+nodeTest("applies the Grid strategy external-order policy from its own configured market map", () => {
+  const context = createConservativeEngineBaseContext({
+    dependencies: {
+      appConfig: {
+        strategies: {
+          [StrategyId.COIN_GRABBER]: {
+            settings: {},
+            pairs: {},
+          },
+          [StrategyId.GRID]: {
+            pairs: {
+              ADAUSDT: {
+                enabled: true,
+                externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.BLOCK,
+              },
+            },
+          },
+        },
+      },
+      getMarketMetadata: async () => undefined,
+      hasUnownedOpenOrdersForSymbol: () => true,
+      initialState: {},
+    },
+  })
+
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.GRID,
+    }),
+    true,
+    "The Grid strategy's explicit BLOCK policy must apply to its configured shared market.",
+  )
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    false,
+    "A Grid-specific policy must not leak into Conservative admission.",
+  )
+})
+
 nodeTest("serializes concurrent transition tasks and continues after a rejected task", async () => {
   const runTransition = createSerializedTransitionQueue()
   const calls = []
