@@ -2,6 +2,8 @@
  * @typedef {{ ok: boolean, data?: unknown, errors?: Array<{ name?: string, code?: string, message?: string }> }} FuturesPortResult
  */
 
+/** @typedef {FuturesPortResult | Promise<FuturesPortResult>} FuturesPortOperation */
+
 /**
  * Provider-neutral application boundary for the manual Futures Trading Console.
  *
@@ -9,21 +11,21 @@
  * Pending-order methods return complete bounded snapshots, never provider pages.
  *
  * @typedef {Object} FuturesTradingConsolePort
- * @property {() => Promise<void>} connect
+ * @property {() => void | Promise<void>} connect
  * @property {() => Promise<void>} disconnect
  * @property {boolean} isPrivateSessionReady
- * @property {() => Promise<FuturesPortResult>} listTradableMarkets
- * @property {(input: { assetCode: string }) => Promise<FuturesPortResult>} readBalances
+ * @property {() => FuturesPortOperation} listTradableMarkets
+ * @property {(input: { assetCode: string }) => FuturesPortOperation} readBalances
  * @property {() => Promise<FuturesPortResult>} readPositions
  * @property {() => Promise<FuturesPortResult>} readPendingOrders
  * @property {() => Promise<FuturesPortResult>} readPendingConditionalOrders
- * @property {(input: { symbol: string }) => Promise<FuturesPortResult>} readMarketRules
+ * @property {(input: { symbol: string }) => FuturesPortOperation} readMarketRules
  * @property {(input: { symbol: string }) => Promise<FuturesPortResult>} readMarketPrices
- * @property {(input: { symbols: string[] }) => Promise<FuturesPortResult>} readTradingSettings
- * @property {(handlers: { onObservation: Function, onStatus: Function }) => Promise<FuturesPortResult>} subscribePrivateUpdates
- * @property {(input: { reconciliationCompleted: boolean }) => Promise<FuturesPortResult>} acknowledgeUserDataReconciliation
- * @property {(input: { symbol: string, clientOrderId: string }) => Promise<FuturesPortResult>} findOrderByClientId
- * @property {(input: Record<string, unknown>) => Promise<FuturesPortResult>} submitOrder
+ * @property {(input: { symbols: string[] }) => FuturesPortOperation} readTradingSettings
+ * @property {(handlers: { onObservation: (observation: unknown) => void, onStatus: (status: unknown) => void }) => FuturesPortOperation} subscribePrivateUpdates
+ * @property {(input: { reconciliationCompleted: boolean }) => FuturesPortOperation} acknowledgeUserDataReconciliation
+ * @property {(input: { symbol: string, clientOrderId: string }) => FuturesPortOperation} findOrderByClientId
+ * @property {(input: Record<string, unknown>) => FuturesPortOperation} submitOrder
  */
 
 import { createOrderSubmitter } from "./create-futures-order-submitter.js"
@@ -554,6 +556,7 @@ function createLifecycle({ port, state, ensurePrivateSession, reconcile }) {
   }
 }
 
+/** @param {{ port: FuturesTradingConsolePort, allowLiveOrderMutations?: boolean }} options */
 export function createFuturesTradingConsole({
   port,
   allowLiveOrderMutations = false,
