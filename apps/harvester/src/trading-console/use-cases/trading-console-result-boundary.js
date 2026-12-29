@@ -10,6 +10,15 @@ export class TradingConsoleOperationError extends SystemCustomError {
   }
 }
 
+export class TradingConsoleMarketError extends SystemCustomError {
+  constructor({ code, message, cause } = {}) {
+    super(message ?? "The requested Futures market is unavailable.", {
+      code,
+      ...(cause === undefined ? {} : { cause }),
+    })
+  }
+}
+
 export function failedRead(message) {
   return {
     ok: false,
