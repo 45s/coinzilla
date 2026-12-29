@@ -4,6 +4,9 @@ export interface YouTubeAccount {
   readonly id: string;
   readonly email: string | null;
   readonly displayName: string | null;
+  readonly youtubeChannelId: string | null;
+  readonly channelTitle: string | null;
+  readonly avatarUrl: string | null;
   readonly status: YouTubeAccountStatus;
   readonly scopes: readonly string[];
   readonly createdAt: string;
