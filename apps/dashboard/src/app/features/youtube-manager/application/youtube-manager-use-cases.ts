@@ -75,9 +75,15 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
         throw new Error("A unique submission key is required for each public comment.")
       }
       const created = await api.createDraft(validatedInput)
-      let prepared
+      let preparedDraft: CommentDraft
       try {
-        prepared = await api.markDraftReady(created.draft.id)
+        if (created.draft.status !== "draft" || !accounts.some((account) => account.id === created.draft.accountId && account.status === "connected")) {
+          throw new Error("Only a new record assigned to a connected account can be published.")
+        }
+        preparedDraft = (await api.markDraftReady(created.draft.id)).draft
+        if (!canSubmitDraft({ draft: preparedDraft, accounts, submissions: [] })) {
+          throw new Error("The prepared comment is not eligible for submission.")
+        }
       } catch (cause) {
         try {
           await api.cancelDraft(created.draft.id)
@@ -91,12 +97,12 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
         throw cause
       }
       try {
-        const response = await api.submitDraft(prepared.draft.id, submissionKey)
+        const response = await api.submitDraft(preparedDraft.id, submissionKey)
         return Object.freeze({ ok: true as const, submission: response.submission })
       } catch (error) {
         return Object.freeze({
           ok: false as const,
-          submissionRecordId: prepared.draft.id,
+          submissionRecordId: preparedDraft.id,
           error,
         })
       }
