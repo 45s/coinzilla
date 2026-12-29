@@ -97,7 +97,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 | Route | Methods | Required boundary |
 | --- | --- | --- |
 | `/api/v1/youtube-manager/health/live`, `/api/v1/youtube-manager/health/ready` | GET, HEAD | local readiness |
-| `/api/v1/youtube-manager/session` | GET, DELETE | paired session; DELETE also requires CSRF |
+| `/api/v1/youtube-manager/session` | GET, DELETE | GET creates a per-browser session after exact local-origin validation when none exists; DELETE revokes the current session and requires CSRF |
 | `/api/v1/youtube-manager/oauth/authorize` | POST | paired session and CSRF |
 | `/api/v1/youtube-manager/oauth/callback` | GET | one-time OAuth state and PKCE |
 | `/api/v1/youtube-manager/accounts` | GET | authenticated owner scope |
