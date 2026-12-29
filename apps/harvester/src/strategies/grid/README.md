@@ -10,14 +10,16 @@ strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
   precision resolved from Harvester's token specification registry.
 - Places initial BUY orders strictly below the first observed price, highest
   first, after the ten-second runtime warm-up.
-- Submits initial BUY orders sequentially and preserves Farmzilla's ten-second wait before submitting the 100th initial BUY.
+- Submits initial BUY orders sequentially and preserves Farmzilla's ten-second wait before submitting the 100th initial BUY. If any initial order is not acknowledged, startup remains deferred and retries the missing levels on the next accepted market-price event instead of marking the grid running.
 - On an exact grid-level price transition, submits the previous empty BUY level
   only when the current level has no SELL order.
 - A matching owned FILLED order creates the paired order at the adjacent level. If the target BUY level already has an active BUY, that order satisfies the paired replacement and no duplicate is submitted. The top level's SELL at `maxRangePrice` stays attached to its owning level across fills and restarts; the bottom level never creates a BUY below `minRangePrice`.
   Partial fills and canonical base-asset commissions are aggregated by fill ID;
-  incomplete fill evidence defers replacement until reconciliation. A deferred
-  or rejected paired-order submission keeps the filled order pending and retries
-  on the next accepted market-price event; it is not silently discarded.
+  incomplete fill evidence defers replacement until reconciliation. Concurrent
+  duplicate deliveries of the same canonical fill are serialized while paired-order
+  acknowledgement is pending, preventing duplicate replacement submissions. A
+  deferred or rejected paired-order submission keeps the filled order pending and
+  retries on the next accepted market-price event; it is not silently discarded.
 - Base commission is deducted from replacement quantity. BUY fills raise the
   paired SELL to commission-adjusted break-even when required.
 
@@ -36,7 +38,9 @@ The composition supplies:
 - strategy-scoped logging and market-data subscriptions;
 - fail-closed shutdown cancellation and reconciliation. Shutdown remains blocked until every owned order is terminal, any unknown submission is matched to a terminal broker order, and canonical fill reconciliation is complete. A failed shutdown leaves the runtime in a stopping state and prevents further submissions.
 
-Grid settings IDs are deterministic for a market, configuration, and trading environment. Startup restores
+Grid settings IDs are deterministic for a market, configuration, the effective
+trading mode, and exchange price/quantity precision. A pair configured for
+`both` therefore receives distinct TESTNET and LIVE identities. Startup restores
 Grid-owned orders into their price levels and reconciles broker state before
 trading services are allowed to activate. If the Grid settings change while
 orders from the previous settings remain, startup fails closed; reconcile the
