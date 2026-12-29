@@ -94,3 +94,27 @@ test("keeps live order mutation disabled unless explicitly opted in", () => {
   })
   assert.equal(adapter.getStatus().allowLiveOrderMutations, false)
 })
+
+test("translates Bitunix broker error codes into the neutral Futures application error contract", async () => {
+  const adapter = createBitunixFuturesTradingConsoleAdapter({
+    env: credentials,
+    brokerFactory: () => ({
+      async connect() {},
+      async disconnect() {},
+      async getExchangeMarkets() {
+        return {
+          ok: false,
+          errors: [{
+            code: "BITUNIX_PRIVATE_MARKET_CATALOG_REJECTED",
+            message: "The private market catalog request failed.",
+          }],
+        }
+      },
+    }),
+  })
+  assert.equal(await adapter.start(), false,
+    "A failed provider market read must fail console startup closed.")
+  assert.equal(adapter.getStatus().startupError.code, "TRADING_CONSOLE_PROVIDER_OPERATION_FAILED",
+    "Provider-specific error codes must be translated before reaching the generic application boundary.")
+  await adapter.close()
+})

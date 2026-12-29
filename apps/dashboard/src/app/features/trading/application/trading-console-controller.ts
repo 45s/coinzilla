@@ -1,7 +1,16 @@
+import { calculateFuturesOrderQuantity } from "./futures-order-sizing"
+
 export type TradingBroker = string
 export type TradingMarketType = string
 export type TradingOrderSide = "BUY" | "SELL"
 export type TradingOrderType = "MARKET" | "LIMIT"
+
+export interface FuturesTradingSettingsView {
+  readonly leverage?: number
+  readonly longLeverage?: number
+  readonly shortLeverage?: number
+  readonly marginMode?: string
+}
 
 export interface TradingConsoleWorkspace {
   readonly provider?: string
@@ -10,10 +19,30 @@ export interface TradingConsoleWorkspace {
   readonly environment: string
   readonly connected: boolean
   readonly userDataReady: boolean
+  readonly userDataStatus?: Record<string, unknown> | null
   readonly allowLiveOrderMutations: boolean
   readonly orderMutationState: string
+  readonly status?: Record<string, unknown>
   readonly data: Record<string, unknown>
   readonly observedAt: string
+}
+
+export interface TradingConsoleSizingInput {
+  readonly availableBalance: string
+  readonly collateralAssetCode: string
+  readonly leverage: number
+  readonly price: string
+  readonly quantityPrecision: number
+  readonly minimumQuantity: string
+  readonly maximumQuantity?: string
+}
+
+export interface TradingConsoleSizingContext {
+  readonly workspace: TradingConsoleWorkspace
+  readonly symbol: string
+  readonly side: TradingOrderSide
+  readonly orderType: TradingOrderType
+  readonly limitPrice: string
 }
 
 export interface TradingConsoleEnvelope<T> {
@@ -46,6 +75,8 @@ export interface TradingConsoleCapability {
   readonly symbol?: string
   readonly tradeSide: string
   readonly reduceOnly: boolean
+  getSizingInput?(context: TradingConsoleSizingContext): TradingConsoleSizingInput | null
+  getFuturesSettings?(workspace: TradingConsoleWorkspace, symbol: string): FuturesTradingSettingsView | null
 }
 
 export interface TradingConsoleCapabilities {
@@ -85,6 +116,8 @@ export interface TradingConsoleState {
   readonly effect: string
   readonly availableSymbols: readonly string[]
   readonly diagnostics: readonly string[]
+  readonly sizingMessage: string | null
+  readonly sizingPercentage: number | null
 }
 
 export interface TradingConsoleControllerOptions {
@@ -97,12 +130,15 @@ export interface TradingConsoleControllerOptions {
 export interface TradingConsoleController {
   getState(): TradingConsoleState
   supportedSelection(): boolean
+  supportsBalanceSizing(): boolean
   canSubmitOrder(): boolean
   orderSubmissionBlockers(): readonly string[]
   selectBroker(value: TradingBroker): void
   selectMarketType(value: TradingMarketType): void
   selectSymbol(value: string): void
   availableSymbols(): readonly string[]
+  futuresSettings(): FuturesTradingSettingsView | null
+  setBalancePercentage(value: number): void
   setSide(value: TradingOrderSide): void
   setOrderType(value: TradingOrderType): void
   setQuantity(value: string): void
@@ -146,6 +182,8 @@ export function createInitialTradingConsoleState(
     effect: "GTC",
     availableSymbols: [],
     diagnostics: [],
+    sizingMessage: null,
+    sizingPercentage: null,
   }
 }
 
@@ -188,9 +226,110 @@ function readAvailableSymbols(workspace: TradingConsoleWorkspace): readonly stri
   )
 }
 
+function readResultData(workspace: TradingConsoleWorkspace, key: string): unknown {
+  const result = workspace.data[key]
+  if (typeof result !== "object" || result === null || !("ok" in result)
+    || result["ok"] !== true || !("data" in result)) return null
+  return result["data"]
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function setBalancePercentage({
+  percentage,
+  stateManager,
+  runtime,
+  capabilities,
+}: {
+  percentage: number
+  stateManager: StateManager
+  runtime: TradingConsoleRuntime
+  capabilities: TradingConsoleCapabilities
+}): void {
+  const state = stateManager.getState()
+  const workspace = state.workspace
+  const capability = capabilities.get({
+    broker: state.broker,
+    marketType: state.marketType,
+  })
+  if (!workspace || state.marketType !== "futures" || !capability?.getSizingInput) {
+    stateManager.update({
+      sizingMessage: "Futures account data is unavailable; refresh the workspace.",
+      sizingPercentage: percentage,
+    })
+    return
+  }
+  const observedAt = Date.parse(workspace.observedAt)
+  const now = runtime.now()
+  if (!Number.isFinite(observedAt) || now - observedAt > 60_000 || observedAt > now + 5_000) {
+    stateManager.update({
+      sizingMessage: "Account snapshot is stale; refresh the workspace before sizing.",
+      sizingPercentage: percentage,
+    })
+    return
+  }
+  const sizingInput = capability.getSizingInput({
+    workspace,
+    symbol: state.symbol,
+    side: state.side,
+    orderType: state.orderType,
+    limitPrice: state.price,
+  })
+  if (!sizingInput) {
+    stateManager.update({
+      sizingMessage: "Verified balance, price, leverage and exchange quantity rules are required before sizing.",
+      sizingPercentage: percentage,
+    })
+    return
+  }
+  const priceSource = state.orderType === "LIMIT" && state.price.trim().length > 0
+    ? "entered limit price"
+    : "current market-price estimate"
+  const result = calculateFuturesOrderQuantity({
+    ...sizingInput,
+    percentage,
+  })
+  if (!result["ok"]) {
+    stateManager.update({ sizingMessage: result.reason, sizingPercentage: percentage })
+    return
+  }
+  stateManager.update({
+    qty: result.quantity,
+    sizingPercentage: percentage,
+    sizingMessage: percentage + "% of available " + sizingInput.collateralAssetCode + " balance (" + result.marginBudget
+      + " " + sizingInput.collateralAssetCode + " initial-margin budget) at " + sizingInput.leverage + "x using the " + priceSource
+      + ". Fees and maintenance margin are not included.",
+  })
+}
+
 function hasWorkspaceReadErrors(workspace: TradingConsoleWorkspace | null): boolean {
   const errors = workspace?.data["errors"]
   return Array.isArray(errors) && errors.length > 0
+}
+
+function privateSessionStartupError(workspace: TradingConsoleWorkspace): string | null {
+  const status = asRecord(workspace.status)
+  const startupError = asRecord(status?.["startupError"])
+  const message = startupError?.["message"]
+  if (typeof message === "string" && message.trim()) {
+    const safeMessage = errorMessage(new Error(message))
+    const code = typeof startupError?.["code"] === "string" ? startupError["code"] : null
+    return code ? code + ": " + safeMessage : safeMessage
+  }
+  const userDataStatus = asRecord(workspace.userDataStatus) ?? asRecord(status?.["userDataStatus"])
+  if (!userDataStatus) return null
+  const state = typeof userDataStatus["state"] === "string" ? userDataStatus["state"] : "unknown"
+  const authentication = userDataStatus["authenticated"] === true
+    ? "authenticated"
+    : "authentication not acknowledged"
+  const recovery = userDataStatus["recoveryRequired"] === true
+    ? "recovery required"
+    : "recovery not reported"
+  return "WebSocket state=" + state + "; " + authentication + "; " + recovery + "."
 }
 
 function orderSubmissionBlockers(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): readonly string[] {
@@ -201,7 +340,12 @@ function orderSubmissionBlockers(state: TradingConsoleState, capabilities: Tradi
   else {
     if (hasWorkspaceReadErrors(workspace)) blockers.push("Account snapshots are incomplete; refresh and resolve the reported read errors.")
     if (!workspace.connected) blockers.push("Broker connection is not ready.")
-    if (!workspace.userDataReady) blockers.push("Private user-data session must be reconciled.")
+    if (!workspace.userDataReady) {
+      const startupError = privateSessionStartupError(workspace)
+      blockers.push(startupError
+        ? "Private user-data session is not ready: " + startupError
+        : "Private user-data session must be reconciled.")
+    }
     if (!workspace.allowLiveOrderMutations) blockers.push("Live order mutations are disabled by the backend.")
     if (workspace.orderMutationState !== "READY") blockers.push("Order gate is " + workspace.orderMutationState + "; reconcile the private session.")
   }
@@ -226,10 +370,13 @@ function redact(value: unknown): unknown {
 
 function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
-  return message.replace(
-    /(api[_-]?key|api[_-]?secret|signature|secret)\s*[:=]\s*[^\s,;]+/gi,
-    "$1=[REDACTED]",
-  )
+  return message
+    .replace(/(authorization\s*[:=]\s*)[^\r\n,;]+/gi, "$1[REDACTED]")
+    .replace(/(bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1[REDACTED]")
+    .replace(
+      /(api[_-]?key|api[_-]?secret|signature|secret|token)\s*[:=]\s*[^\s,;]+/gi,
+      "$1=[REDACTED]",
+    )
 }
 
 function responseError<T>(response: TradingConsoleEnvelope<T>, fallback: string): string {
@@ -297,11 +444,13 @@ function createWorkspaceRefresh({
   capabilities,
   stateManager,
   record,
+  runtime,
 }: {
   api: TradingConsoleApi
   capabilities: TradingConsoleCapabilities
   stateManager: StateManager
   record: RecordAction
+  runtime: TradingConsoleRuntime
 }): () => Promise<void> {
   let latestRefreshId = 0
   return async function refresh(): Promise<void> {
@@ -323,7 +472,7 @@ function createWorkspaceRefresh({
           ? api.getWorkspace(selection, state.symbol)
           : api.getWorkspace(selection),
       )
-      if (!result.ok || !result.data) {
+      if (!result["ok"] || !result["data"]) {
         throw new Error(responseError(result, "Workspace unavailable"))
       }
       const currentState = stateManager.getState()
@@ -336,10 +485,14 @@ function createWorkspaceRefresh({
         return
       }
       stateManager.update({
-        workspace: result.data,
-        symbol: state.symbol || result.data.symbol || "",
-        availableSymbols: readAvailableSymbols(result.data),
+        workspace: result["data"],
+        symbol: state.symbol || result["data"].symbol || "",
+        availableSymbols: readAvailableSymbols(result["data"]),
       })
+      const sizingPercentage = stateManager.getState().sizingPercentage
+      if (sizingPercentage !== null) {
+        setBalancePercentage({ percentage: sizingPercentage, stateManager, runtime, capabilities })
+      }
     } catch (error) {
       const currentState = stateManager.getState()
       if (
@@ -395,7 +548,7 @@ function createPrivateSessionReconciler({
         selection,
         () => api.reconcile(selection, state.symbol),
       )
-      if (!result.ok) {
+      if (!result["ok"]) {
         throw new Error(responseError(result, "Private account reconciliation failed"))
       }
       await refresh()
@@ -470,7 +623,7 @@ function createOrderSubmitter({
         { selection, payload },
         () => api.placeOrder(selection, payload),
       )
-      if (!result.ok) {
+      if (!result["ok"]) {
         throw new Error(responseError(
           result,
           "Order outcome: " + (result.orderOutcome ?? "unknown"),
@@ -509,15 +662,15 @@ function createSelectionActions({
   }
   return {
     selectBroker(value) {
-      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [] })
+      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [], qty: "", sizingPercentage: null, sizingMessage: null })
       refreshIfSupported()
     },
     selectMarketType(value) {
-      stateManager.update({ marketType: value, symbol: "", workspace: null, availableSymbols: [] })
+      stateManager.update({ marketType: value, symbol: "", workspace: null, availableSymbols: [], qty: "", sizingPercentage: null, sizingMessage: null })
       refreshIfSupported()
     },
     selectSymbol(value) {
-      stateManager.update({ symbol: value, workspace: null })
+      stateManager.update({ symbol: value, workspace: null, qty: "", sizingPercentage: null, sizingMessage: null })
       refreshIfSupported()
     },
   }
@@ -539,6 +692,7 @@ export function createTradingConsoleController(
     capabilities: options.capabilities,
     stateManager,
     record,
+    runtime: options.runtime,
   })
   const reconcile = createPrivateSessionReconciler({
     api: options.api,
@@ -566,6 +720,13 @@ export function createTradingConsoleController(
       stateManager.getState(),
       options.capabilities,
     ),
+    supportsBalanceSizing: () => {
+      const currentState = stateManager.getState()
+      return options.capabilities.get({
+        broker: currentState.broker,
+        marketType: currentState.marketType,
+      })?.getSizingInput !== undefined
+    },
     canSubmitOrder: () => canSubmitOrder(
       stateManager.getState(),
       options.capabilities,
@@ -573,10 +734,38 @@ export function createTradingConsoleController(
     orderSubmissionBlockers: () => orderSubmissionBlockers(stateManager.getState(), options.capabilities),
     ...selection,
     availableSymbols: () => stateManager.getState().availableSymbols,
-    setSide: (value: TradingOrderSide) => stateManager.update({ side: value }),
-    setOrderType: (value: TradingOrderType) => stateManager.update({ orderType: value }),
-    setQuantity: (value: string) => stateManager.update({ qty: value }),
-    setPrice: (value: string) => stateManager.update({ price: value }),
+    setSide: (value: TradingOrderSide) => {
+      stateManager.update({ side: value })
+      const percentage = stateManager.getState().sizingPercentage
+      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
+    },
+    setOrderType: (value: TradingOrderType) => {
+      stateManager.update({ orderType: value })
+      const percentage = stateManager.getState().sizingPercentage
+      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
+    },
+    setQuantity: (value: string) => stateManager.update({ qty: value, sizingMessage: null, sizingPercentage: null }),
+    setPrice: (value: string) => {
+      stateManager.update({ price: value })
+      const percentage = stateManager.getState().sizingPercentage
+      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
+    },
+    futuresSettings: () => {
+      const currentState = stateManager.getState()
+      const capability = options.capabilities.get({
+        broker: currentState.broker,
+        marketType: currentState.marketType,
+      })
+      return currentState.workspace && capability?.getFuturesSettings
+        ? capability.getFuturesSettings(currentState.workspace, currentState.symbol)
+        : null
+    },
+    setBalancePercentage: (percentage: number) => setBalancePercentage({
+      percentage,
+      stateManager,
+      runtime: options.runtime,
+      capabilities: options.capabilities,
+    }),
     setEffect: (value: string) => stateManager.update({ effect: value }),
     refresh,
     reconcile,

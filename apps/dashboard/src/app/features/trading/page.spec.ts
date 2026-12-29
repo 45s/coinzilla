@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TradingComponent } from './page';
+import type { TradingConsoleWorkspace } from './application/trading-console-controller';
 
 const BASE = 'http://127.0.0.1:4201/api/v1/trading/console/bitunix/futures';
 async function flushApplicationWorkflows(): Promise<void> {
@@ -18,7 +19,7 @@ function findButton(root: HTMLElement, label: string): HTMLButtonElement {
   return button;
 }
 
-const workspace = {
+const workspace: TradingConsoleWorkspace = {
   provider: 'bitunix',
   marketType: 'futures',
   symbol: 'XAGUSDT',
@@ -27,7 +28,7 @@ const workspace = {
   userDataReady: true,
   allowLiveOrderMutations: true,
   orderMutationState: 'READY',
-  observedAt: '2026-12-18T00:00:00.000Z',
+  observedAt: new Date().toISOString(),
   data: {
     markets: { ok: true, data: [{ symbol: 'XAGUSDT' }] },
     balances: { ok: true, data: [] },
@@ -48,7 +49,8 @@ describe('TradingComponent', () => {
     }
   });
 
-  async function createFixture(snapshot = workspace) {
+  async function createFixture(snapshot: TradingConsoleWorkspace = workspace) {
+    snapshot = { ...snapshot, observedAt: new Date().toISOString() };
     await TestBed.configureTestingModule({
       imports: [TradingComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -100,6 +102,33 @@ describe('TradingComponent', () => {
     expect(findButton(root, 'SELL / SHORT'), 'The configured order must be directly submittable with an explicit Sell action.').toBeTruthy();
   });
 
+  it('shows current leverage and margin mode and applies balance sizing presets', async () => {
+    const snapshot = {
+      ...workspace,
+      data: {
+        ...workspace.data,
+        balances: { ok: true, data: [{ free: { amount: '100.00', asset: { code: 'USDT' } } }] },
+        prices: { ok: true, data: { symbol: 'XAGUSDT', price: '100', markPrice: '100' } },
+        symbolFilters: { ok: true, data: { basePrecision: 3, minTradeVolume: '0.001' } },
+        tradingSettings: {
+          ok: true,
+          data: [{ symbol: 'XAGUSDT', marginMode: 'CROSS', leverage: 10, longLeverage: 10, shortLeverage: 5 }],
+        },
+      },
+    };
+    const fixture = await createFixture(snapshot);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('LONG 10x / SHORT 5x');
+    expect(root.textContent).toContain('CROSS');
+    expect(root.querySelectorAll('.sizing-presets button')).toHaveLength(7);
+
+    findButton(root, '25%').click();
+    fixture.detectChanges();
+    const quantity = root.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+    expect(quantity.value).toBe('2.5');
+    expect(root.textContent).toContain('25 USDT initial-margin budget');
+  });
+
   it('submits one exact-decimal order directly from the explicit Buy action', async () => {
     const fixture = await createFixture();
     const quantity = fixture.nativeElement.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
@@ -133,6 +162,29 @@ describe('TradingComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('RECONCILIATION_REQUIRED');
+  });
+
+  it('shows the top-level private-session startup error in Trading diagnostics', async () => {
+    const fixture = await createFixture({
+      ...workspace,
+      userDataReady: false,
+      orderMutationState: 'RECONCILIATION_REQUIRED',
+      status: {
+        available: true,
+        connected: true,
+        userDataReady: false,
+        orderMutationState: 'RECONCILIATION_REQUIRED',
+        startupError: {
+          code: 'BITUNIX_FUTURES_PRIVATE_SESSION_FAILED',
+          message: 'Private user-data subscription failed: invalid API key permissions.',
+        },
+      },
+    });
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain(
+      'Private user-data session is not ready: BITUNIX_FUTURES_PRIVATE_SESSION_FAILED: Private user-data subscription failed: invalid API key permissions.',
+    );
   });
 
   it('requires private-session reconciliation to clear the order gate', async () => {
