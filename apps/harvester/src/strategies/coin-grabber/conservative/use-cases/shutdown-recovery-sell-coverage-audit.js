@@ -1,13 +1,8 @@
 import { toResult } from "@coinzilla/utils"
 import { assessShutdownRecoverySellCoverage } from "./shutdown-recovery-sell-coverage.js"
 
-function createShutdownRecoveryCoverageFinding({
-  symbol,
-  assessment,
-} = {}) {
-  return Object.freeze({
-    symbol,
-    reason: assessment.reason ?? "RECOVERY_SELL_COVERAGE_INVALID",
+function createCoverageInventoryFields(assessment) {
+  return {
     activeQuantity: assessment.activeQuantity ?? null,
     keepQuantity: assessment.keepQuantity ?? null,
     sellableQuantity: assessment.sellableQuantity ?? null,
@@ -18,11 +13,31 @@ function createShutdownRecoveryCoverageFinding({
     outstandingRecoveryAmount: assessment.outstandingRecoveryAmount ?? null,
     activeSellCount: assessment.activeSellCount ?? 0,
     inventoryDisposition: assessment.inventoryDisposition ?? null,
+  }
+}
+
+function createCoverageDecisionFields(assessment) {
+  return {
     decisionReasonCode: assessment.decisionReasonCode ?? null,
     decisionReason: assessment.decisionReason ?? null,
+  }
+}
+
+function createCoverageErrorFields(assessment) {
+  return {
     errorCode: assessment.errorCode ?? null,
     errorMessage: assessment.errorMessage ?? null,
     errorContext: assessment.errorContext ?? null,
+  }
+}
+
+function createShutdownRecoveryCoverageFinding({ symbol, assessment } = {}) {
+  return Object.freeze({
+    symbol,
+    reason: assessment.reason ?? "RECOVERY_SELL_COVERAGE_INVALID",
+    ...createCoverageInventoryFields(assessment),
+    ...createCoverageDecisionFields(assessment),
+    ...createCoverageErrorFields(assessment),
   })
 }
 
