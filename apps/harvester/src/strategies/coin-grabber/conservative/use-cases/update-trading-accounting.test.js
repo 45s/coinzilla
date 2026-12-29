@@ -970,22 +970,25 @@ function createObservedAdaTraceFixture() {
 }
 
 function replayObservedAdaFills({ portfolio, recoveryLedger, fills } = {}) {
+  let currentPortfolio = portfolio
+  let currentRecoveryLedger = recoveryLedger
   for (let replay = 0; replay < 12; replay += 1) {
     for (const fill of fills) {
       const result = updateTradingAccounting({
-        portfolio,
-        recoveryLedger,
+        portfolio: currentPortfolio,
+        recoveryLedger: currentRecoveryLedger,
         fill,
       })
       assert.equal(result.ok, true, result.errors?.[0]?.message)
       assert.equal(result.data.applied, false)
       assert.equal(result.data.duplicate, true)
-      ;({ portfolio, recoveryLedger } = result.data)
+      currentPortfolio = result.data.portfolio
+      currentRecoveryLedger = result.data.recoveryLedger
     }
   }
   return {
-    portfolio,
-    recoveryLedger,
+    portfolio: currentPortfolio,
+    recoveryLedger: currentRecoveryLedger,
   }
 }
 
