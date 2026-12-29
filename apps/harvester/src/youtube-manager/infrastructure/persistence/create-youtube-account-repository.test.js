@@ -38,7 +38,11 @@ test("creates a safe owner-scoped account and stores only an encrypted refresh t
       },
       scopes: ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"],
       refreshToken: "refresh-token-secret",
-      channelProfile: { youtubeChannelId: "channel-1", channelTitle: "Owner Channel", avatarUrl: "https://yt3.example/avatar.jpg" },
+      channelProfile: {
+        youtubeChannelId: "channel-1",
+        channelTitle: "Owner Channel",
+        avatarUrl: "https://yt3.example/avatar.jpg",
+      },
     })
     const [account] = repository.list({ ownerId: "owner-a" })
     assert.equal(account.id, accountId)
@@ -154,8 +158,21 @@ expected: /Account owner/ })
 
 test("updates channel profile metadata only for the owning local account", async () => {
   await withRepository(async ({ repository }) => {
-    const accountId = await repository.upsertAuthorizedAccount({ ownerId: "owner-a", identity: { subject: "google-subject-profile", email: "profile@example.com", displayName: "Profile" }, scopes: ["openid"], refreshToken: "refresh-token" })
-    const profile = { youtubeChannelId: "channel-2", channelTitle: "Second Channel", avatarUrl: "https://yt3.example/second.jpg" }
+    const accountId = await repository.upsertAuthorizedAccount({
+      ownerId: "owner-a",
+      identity: {
+        subject: "google-subject-profile",
+        email: "profile@example.com",
+        displayName: "Profile",
+      },
+      scopes: ["openid"],
+      refreshToken: "refresh-token",
+    })
+    const profile = {
+      youtubeChannelId: "channel-2",
+      channelTitle: "Second Channel",
+      avatarUrl: "https://yt3.example/second.jpg",
+    }
     assert.equal(repository.updateChannelProfile({ ownerId: "owner-b", accountId, profile }), false, "A different local owner must never update this account profile.")
     assert.equal(repository.updateChannelProfile({ ownerId: "owner-a", accountId, profile }), true, "The owning local session may persist the authenticated channel profile.")
     assert.equal(repository.list({ ownerId: "owner-a" })[0].avatarUrl, profile.avatarUrl, "The profile update must be visible in the owner-scoped account list.")
