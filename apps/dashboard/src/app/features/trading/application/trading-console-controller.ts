@@ -75,6 +75,7 @@ export interface TradingConsoleCapability {
   readonly tradeSide: string
   readonly reduceOnly: boolean
   getSizingInput?(context: TradingConsoleSizingContext): TradingConsoleSizingInput | null
+  getFuturesSettings?(workspace: TradingConsoleWorkspace, symbol: string): FuturesTradingSettingsView | null
 }
 
 export interface TradingConsoleCapabilities {
@@ -234,19 +235,6 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null
-}
-
-function readFuturesSettings(workspace: TradingConsoleWorkspace): FuturesTradingSettingsView | null {
-  const settings = readResultData(workspace, "tradingSettings")
-  if (!Array.isArray(settings)) return null
-  const row = settings.map(asRecord).find((item) => item?.["symbol"] === workspace.symbol)
-  if (!row) return null
-  return {
-    ...(typeof row["leverage"] === "number" ? { leverage: row["leverage"] } : {}),
-    ...(typeof row["longLeverage"] === "number" ? { longLeverage: row["longLeverage"] } : {}),
-    ...(typeof row["shortLeverage"] === "number" ? { shortLeverage: row["shortLeverage"] } : {}),
-    ...(typeof row["marginMode"] === "string" ? { marginMode: row["marginMode"] } : {}),
-  }
 }
 
 function setBalancePercentage({
@@ -754,8 +742,14 @@ export function createTradingConsoleController(
       if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
     },
     futuresSettings: () => {
-      const currentWorkspace = stateManager.getState().workspace
-      return currentWorkspace ? readFuturesSettings(currentWorkspace) : null
+      const currentState = stateManager.getState()
+      const capability = options.capabilities.get({
+        broker: currentState.broker,
+        marketType: currentState.marketType,
+      })
+      return currentState.workspace && capability?.getFuturesSettings
+        ? capability.getFuturesSettings(currentState.workspace, currentState.symbol)
+        : null
     },
     setBalancePercentage: (percentage: number) => setBalancePercentage({
       percentage,
