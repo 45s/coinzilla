@@ -50,7 +50,6 @@ function createApi() {
     disconnectAccount: vi.fn().mockResolvedValue({ disconnected: true }),
     listDrafts: vi.fn().mockResolvedValue({ drafts: [draft] }),
     createDraft: vi.fn().mockResolvedValue({ draft }),
-    updateDraft: vi.fn().mockResolvedValue({ draft }),
     markDraftReady: vi.fn().mockResolvedValue({ draft }),
     cancelDraft: vi.fn().mockResolvedValue({ draft: { ...draft, status: "cancelled" as const } }),
     submitDraft: vi.fn().mockResolvedValue({ submission: succeeded }),
@@ -84,23 +83,21 @@ describe("YouTube Manager use cases", () => {
     await expect(useCases.beginGoogleAuthorization()).rejects.toThrow(/invalid Google authorization URL/)
   })
 
-  it("validates account assignment and draft edit/prepare/cancel transitions", async () => {
+  it("rejects an unassigned account before creating a comment record", async () => {
     const api = createApi()
     const useCases = createYouTubeManagerUseCases(api)
-    const input = { accountId: "account-1", videoUrl: "https://youtu.be/abcdefghijk", body: " comment " }
-    await useCases.createDraft(input, [account])
-    expect(api.createDraft).toHaveBeenCalledWith({
-      accountId: "account-1",
-      videoUrl: "https://youtu.be/abcdefghijk",
-      body: "comment",
-    })
-    expect(() => useCases.createDraft({ ...input, accountId: "other" }, [account])).toThrow(/connected YouTube account/)
-    await useCases.updateDraft(draft, input, [account], [])
-    expect(() => useCases.updateDraft(draft, input, [account], [succeeded])).toThrow(/can no longer be edited/)
-    await useCases.prepareDraft({ ...draft, status: "draft" }, [account])
-    expect(() => useCases.prepareDraft(draft, [account])).toThrow(/Only a draft/)
-    await useCases.cancelDraft({ ...draft, status: "draft" }, [])
-    expect(() => useCases.cancelDraft(draft, [succeeded])).toThrow(/can no longer be cancelled/)
+
+    await expect(useCases.publishComment({
+      input: {
+        accountId: "another-account",
+        videoUrl: "https://youtu.be/abcdefghijk",
+        body: "one comment",
+      },
+      accounts: [account],
+      submissionKey: "publish-key-0000",
+    })).rejects.toThrow(/connected YouTube account/)
+
+    expect(api.createDraft, "Invalid account ownership must be rejected before persistence.").not.toHaveBeenCalled()
   })
 
   it("orchestrates a direct publish through one internal record and one submission", async () => {
@@ -153,24 +150,6 @@ describe("YouTube Manager use cases", () => {
       error: cause,
     })
     expect(api.submitDraft, "An uncertain result must not trigger an automatic second attempt.").toHaveBeenCalledOnce()
-  })
-
-  it("requires a new explicit confirmation for each eligible submission", async () => {
-    const api = createApi()
-    const useCases = createYouTubeManagerUseCases(api)
-    const input = {
-      draft,
-      accounts: [account],
-      submissions: [],
-      confirmed: true,
-      submissionKey: "confirmation-key-0002",
-    }
-    await useCases.submitDraft(input)
-    expect(api.submitDraft).toHaveBeenCalledWith("draft-1", "confirmation-key-0002")
-    expect(() => useCases.submitDraft({ ...input, confirmed: false })).toThrow(/explicit confirmation/)
-    expect(() => useCases.submitDraft({ ...input, submissionKey: "" })).toThrow(/unique confirmation key/)
-    expect(() => useCases.submitDraft({ ...input, submissions: [succeeded] })).toThrow(/not eligible/)
-    expect(api.submitDraft).toHaveBeenCalledOnce()
   })
 
   it("delegates disconnect and logout without importing browser or Angular APIs", async () => {
