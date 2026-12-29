@@ -784,3 +784,21 @@ test("keeps the order gate closed when explicit account reconciliation fails", a
   )
   await console.close()
 })
+
+test("startup completes private-session reconciliation and opens the order gate only after acknowledgement", async () => {
+  const fixture = createBroker()
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
+
+  assert.equal(await console.start(), true,
+    "Startup must complete private-session reconciliation after subscribing and reading every required account resource.")
+  assert.equal(fixture.broker.isUserDataReady, true,
+    "The broker private session must be acknowledged only after successful startup reconciliation.")
+  assert.equal(console.getStatus().orderMutationState, "READY",
+    "A fully reconciled startup session must expose READY without a redundant operator action.")
+  assert.equal(fixture.calls.includes("acknowledge"), true,
+    "Startup must acknowledge the private user-data reconciliation barrier.")
+  await console.close()
+})
