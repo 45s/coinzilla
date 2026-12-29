@@ -84,6 +84,7 @@ function getSizingInput(context: TradingConsoleSizingContext): TradingConsoleSiz
   }
   return {
     availableBalance,
+    collateralAssetCode: "USDT",
     leverage,
     price,
     quantityPrecision,
