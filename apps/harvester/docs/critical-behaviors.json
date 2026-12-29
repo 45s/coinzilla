@@ -95,7 +95,7 @@
     "src/strategies/legacy-position-reducer/domain/",
     "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
     "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
-    "src/strategies/spot-grid/infrastructure/validate-config.js",
+    "src/strategies/grid/infrastructure/validate-config.js",
     "src/use-cases/",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
@@ -7712,7 +7712,7 @@
         "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
         "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
         "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
-        "src/strategies/spot-grid/infrastructure/validate-config.js"
+        "src/strategies/grid/infrastructure/validate-config.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -7728,7 +7728,7 @@
         },
         {
           "path": "src/infrastructure/config/app-config.test.js",
-          "name": "registers Classic Spot Grid but keeps it disabled with no configured markets",
+          "name": "registers Grid but keeps it disabled with no configured markets",
           "kind": "normal"
         }
       ],
@@ -7738,7 +7738,7 @@
         "The generic application configuration boundary validates only application-wide structure and delegates each strategy schema to its owning strategy validator.",
         "Each strategy validator owns its settings, pair constraints, and strategy-specific configuration errors.",
         "Missing strategy validators, malformed strategy configuration, and unsupported values fail before runtime composition.",
-        "Classic Spot Grid is registered as a distinct strategy but remains disabled with no configured markets until its execution route, durable restoration, and production-flow acceptance are complete."
+        "Grid is registered as a distinct strategy but remains disabled with no configured markets until its execution route, durable restoration, and production-flow acceptance are complete."
       ]
     },
     {
@@ -13093,7 +13093,7 @@
       }
     },
     {
-      "path": "src/strategies/spot-grid/infrastructure/validate-config.js",
+      "path": "src/strategies/grid/infrastructure/validate-config.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

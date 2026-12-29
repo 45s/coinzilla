@@ -14,9 +14,9 @@ LPR / Legacy Position Reducer is the sole canonical identity for the legacy posi
 
 This is the entry point for Harvester-specific documentation. Repository-wide rules remain authoritative where applicable; see [Coinzilla Documentation Governance](../../../docs/DOCUMENTATION_GOVERNANCE.md).
 
-## Classic Spot Grid — issue #2298
+## Grid — issue #2298
 
-The independent `src/strategies/spot-grid/` context ports the classic Farmzilla Spot Grid algorithm and runtime event lifecycle. Its order submission and shutdown cancellation are injected through Harvester-owned ports; bootstrap forwards matching market prices and canonical fills and registers the grid shutdown participant. The feature remains disabled by default and cannot be activated through app configuration until execution-route, durable recovery and production-flow scenario acceptance are complete. It is separate from Coin Grabber Aggressive. See the [Classic Spot Grid implementation contract](../src/strategies/spot-grid/README.md).
+The independent `src/strategies/grid/` context ports the classic Farmzilla Grid algorithm and runtime event lifecycle. Its order submission and shutdown cancellation are injected through Harvester-owned ports; bootstrap forwards matching market prices and canonical fills and registers the grid shutdown participant. The feature remains disabled by default and cannot be activated through app configuration until execution-route, durable recovery and production-flow scenario acceptance are complete. It is separate from Coin Grabber Aggressive. See the [Grid implementation contract](../src/strategies/grid/README.md).
 
 ## Current Harvester priority — P0 trading reliability
 

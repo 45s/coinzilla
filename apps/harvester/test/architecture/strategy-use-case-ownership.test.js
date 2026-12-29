@@ -20,8 +20,8 @@ const strategyContexts = [
     root: path.join(sourceRoot, "strategies/legacy-position-reducer"),
   },
   {
-    name: "spot-grid",
-    root: path.join(sourceRoot, "strategies/spot-grid"),
+    name: "grid",
+    root: path.join(sourceRoot, "strategies/grid"),
   },
 ]
 
@@ -119,7 +119,7 @@ const redundantPrefixByStrategy = new Map([
   ["coin-grabber-aggressive", /(?:^|-)aggressive-/],
   ["coin-grabber-conservative", /(?:^|-)conservative-/],
   ["legacy-position-reducer", /(?:^|-)legacy-position-reducer-|(?:^|-)recovery-seller-/],
-  ["spot-grid", /(?:^|-)spot-grid-/],
+  ["grid", /(?:^|-)grid-/],
 ])
 
 test("strategy filename matcher catches identity after action prefixes", () => {
@@ -129,7 +129,7 @@ test("strategy filename matcher catches identity after action prefixes", () => {
     ["coin-grabber-conservative", "create-conservative-shutdown-participant.js"],
     ["legacy-position-reducer", "create-legacy-position-reducer-accounting-error.js"],
     ["legacy-position-reducer", "resolve-recovery-seller-mode.js"],
-    ["spot-grid", "create-spot-grid-runtime.js"],
+    ["grid", "create-grid-runtime.js"],
   ]
   for (const [strategyName, filename] of examples) {
     assert.equal(
