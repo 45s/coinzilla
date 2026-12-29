@@ -89,7 +89,7 @@ test("passes the account recovery ledger to the Conservative evaluator", () => {
     collectThirdAssetCommissions: () => new Map(),
     captureThirdAssetCommissionBaselines: async () => undefined,
     logger: { debug() {} },
-    initialRecoveryLedgers: new Map([["ADAUSDT", ledger]]),
+    initialRecoveryLedgers: new Map([[ledger.market.id, ledger]]),
   })
 
   const decision = capabilities.evaluateStrategy({
@@ -97,7 +97,7 @@ test("passes the account recovery ledger to the Conservative evaluator", () => {
   })
 
   assert.equal(evaluatedInput.recoveryLedger, ledger)
-  assert.equal(capabilities.getRecoveryLedger({ marketId: "ADAUSDT" }), ledger)
+  assert.equal(capabilities.getRecoveryLedger({ marketId: ledger.market.id }), ledger)
   assert.equal(decision.action, "NO_ACTION")
 })
 
@@ -114,4 +114,40 @@ test("rejects missing account recovery state and strategy evaluator", () => {
     }),
     /strategy evaluator/,
   )
+})
+
+
+test("blocks Conservative evaluation when the base-inventory mirror diverges", () => {
+  const { portfolio, ledger } = createAccountRecoveryProjection()
+  const recoveryLedger = new RecoveryLedger({
+    market: ledger.market,
+    buyCost: ledger.buyCost,
+    netSellProceeds: ledger.netSellProceeds,
+    netBaseQuantity: "99",
+    appliedFillIds: ledger.appliedFillIds,
+    appliedFillFingerprints: ledger.appliedFillFingerprints,
+  })
+  let evaluated = false
+  const state = {
+    portfolio,
+    updateQueue: Promise.resolve(),
+  }
+  const capabilities = createPortfolioCapabilities({
+    state,
+    enqueueTransition: (transition) => Promise.resolve().then(transition),
+    evaluateStrategy: () => {
+      evaluated = true
+      return { action: "NO_ACTION" }
+    },
+    collectThirdAssetCommissions: () => new Map(),
+    captureThirdAssetCommissionBaselines: async () => undefined,
+    logger: { debug() {} },
+    initialRecoveryLedgers: new Map([[ledger.market.id, recoveryLedger]]),
+  })
+
+  assert.throws(
+    () => capabilities.evaluateStrategy({ marketMetadata: { market: { id: ledger.market.id } } }),
+    (error) => error.code === "CONSERVATIVE_ACCOUNTING_BASE_QUANTITY_MISMATCH",
+  )
+  assert.equal(evaluated, false, "A mismatched base-inventory projection must block evaluation before strategy logic runs.")
 })
