@@ -214,11 +214,11 @@ placeOrder }) {
     }
   }
   const replacementSubmission = await placeOrder(replacement)
-  if (replacementSubmission === undefined) {
+  if (replacementSubmission === undefined || replacementSubmission.deferred === true) {
     return {
       matched: true,
       deferred: true,
-      reason: "replacement-submission-not-acknowledged",
+      reason: replacementSubmission?.reason ?? "replacement-submission-not-acknowledged",
     }
   }
   finalizeFilledOrder({

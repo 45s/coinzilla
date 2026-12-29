@@ -75,16 +75,34 @@ submitted }) {
   return submitted
 }
 
-function isDuplicateOrder({
-      context,
-      key,
-      level,
-      side,
-    }) {
-  const hasExistingSideOrder = level.orders.some((order) => order.side === side)
-  const hasPendingSameSideOrder = context.processing.has(key) || hasExistingSideOrder
-  return (side === "BUY" && hasPendingSameSideOrder) ||
-    (context.restoring && hasPendingSameSideOrder)
+function isExistingOrderFillPending({ context, order }) {
+  const orderKey = String(order.id)
+  return context.pendingFilledOrders.has(orderKey) ||
+    context.pendingFillReconciliation.has(orderKey)
+}
+
+function resolveDuplicateOrder({ context, key, level, side }) {
+  const hasPendingSubmission = context.processing.has(key)
+  if (hasPendingSubmission && (side === "BUY" || context.restoring)) {
+    return {
+      deferred: true,
+      reason: "same-side-order-submission-in-flight",
+    }
+  }
+  const existingOrder = level.orders.find((order) => order.side === side)
+  if ((side === "BUY" || context.restoring) && existingOrder) {
+    if (isExistingOrderFillPending({ context, order: existingOrder })) {
+      return {
+        deferred: true,
+        reason: "existing-order-fill-reconciliation-pending",
+      }
+    }
+    return {
+      alreadyPresent: true,
+      order: existingOrder,
+    }
+  }
+  return undefined
 }
 
 function handleGridOrderSubmissionFailure({ context, error, side, price }) {
@@ -123,13 +141,14 @@ export function createGridOrderManager({ context } = {}) {
       return undefined
     }
     const key = `${price}_${side}`
-    if (isDuplicateOrder({
+    const duplicate = resolveDuplicateOrder({
       context,
       key,
       level,
       side,
-    })) {
-      return undefined
+    })
+    if (duplicate) {
+      return duplicate
     }
     context.processing.add(key)
     try {
