@@ -310,11 +310,19 @@ async function updateTopLevelComment({ fetchImpl, accessToken, commentId, commen
       payload,
       status: response.status,
     })
+    const providerMessage = typeof payload?.error?.message === "string"
+      ? payload.error.message.slice(0, 500)
+      : "YouTube returned no diagnostic message."
+    const providerReason = Array.isArray(payload?.error?.errors)
+      ? payload.error.errors.map((item) => item?.reason).filter((value) => typeof value === "string").slice(0, 5).join(", ")
+      : ""
     throw new YouTubeDataApiError({
       code: error,
       status: response.status,
       outcome: error === "youtube_outcome_unknown" ? "unknown" : "failed",
       operation: "update-top-level-comment",
+      message: `YouTube rejected comment update (HTTP ${response.status}; ${error}). ${providerMessage}${providerReason ? ` Reason: ${providerReason}.` : ""}`,
+      providerReason,
     })
   }
   return normalizeCommentUpdateResult({
