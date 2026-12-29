@@ -159,6 +159,7 @@ describe('YouTubeManagerComponent', () => {
       email: 'second@example.com',
       displayName: 'Second Channel',
     };
+    api.listAccounts.mockResolvedValue({ accounts: [account, secondAccount] });
     fixture.componentInstance.accounts.set([account, secondAccount]);
     api.listDrafts.mockResolvedValue({ drafts: [internalDraft] });
     api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
@@ -183,7 +184,7 @@ describe('YouTubeManagerComponent', () => {
   });
 
   it('publishes one comment through the existing server safeguards from a single click', async () => {
-    enterComment();
+8211    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
     const component = fixture.componentInstance;
     expect(component.canPublishForAccount(account.id), 'Valid input enables publishing for its connected account.').toBe(true);
 
