@@ -515,7 +515,7 @@ test("defers a terminal Grid fill until canonical quantity evidence is available
   const deferred = await runtime.observeOrder({ executedOrder })
   assert.equal(deferred.deferred, true)
   assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
-  assert.equal(submitted.length, 2)
+  assert.equal(submitted.length, 1)
 
   const reconciled = await runtime.observeOrder({
     executedOrder: {
