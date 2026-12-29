@@ -295,3 +295,13 @@ test("revokes an unpersisted refresh token when Google identity verification fai
   assert.deepEqual(calls.upserts, [])
   assert.deepEqual(calls.revoked, [{ token: "refresh-token" }])
 })
+
+test("backfills existing connected accounts with channel metadata using their encrypted refresh token", async () => {
+  const { calls, useCases } = createFakes({
+    accounts: {
+      list: () => [{ id: "account-id", status: "connected", youtubeChannelId: null, avatarUrl: null }],
+    },
+  })
+  await useCases.listAccounts({ ownerId: "local-owner" })
+  assert.ok(calls.profiles.some((entry) => entry.ownerId === "local-owner" && entry.accountId === "account-id" && entry.profile?.youtubeChannelId === "channel-1"), "Existing account profile metadata must be persisted through the owner-scoped repository port.")
+})
