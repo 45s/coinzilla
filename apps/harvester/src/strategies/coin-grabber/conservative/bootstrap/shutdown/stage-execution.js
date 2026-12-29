@@ -126,7 +126,9 @@ function createStageErrorDetails(error) {
     name: error.name ?? "Error",
     code: error.code ?? null,
     message: summarizeStageErrorText(error.message ?? error),
-    reason: typeof error.reason === "string" ? error.reason : null,
+    reason: typeof error.reason === "string"
+      ? summarizeStageErrorText(error.reason)
+      : null,
     retryable: typeof error.retryable === "boolean" ? error.retryable : null,
     timeoutMs: Number.isFinite(error.timeoutMs) ? error.timeoutMs : null,
     causeCode: typeof error.cause?.code === "string" ? error.cause.code : null,
