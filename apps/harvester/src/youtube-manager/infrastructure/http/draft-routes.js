@@ -7,6 +7,7 @@ const SAFE_USE_CASE_MESSAGES = Object.freeze({
   ACCOUNT_NOT_CONNECTED: "Select a connected YouTube account.",
   DRAFT_NOT_EDITABLE: "The draft was not found or can no longer be changed.",
   DRAFT_HAS_SUBMISSION: "This draft has a submission history and cannot be changed.",
+  PUBLISHED_COMMENT_NOT_EDITABLE: "This YouTube comment is not available for editing.",
   DRAFT_NOT_READY: "Prepare the draft before submitting it.",
   SUBMISSION_NOT_RETRYABLE: "This draft already has a pending, uncertain or successful submission.",
   IDEMPOTENCY_CONFLICT: "This confirmation key has already been used.",
