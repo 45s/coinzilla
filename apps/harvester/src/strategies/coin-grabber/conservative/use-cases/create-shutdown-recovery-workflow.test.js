@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
+import { createMarketSafetyDiagnostics } from "./shutdown-safety-diagnostics.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 function createShutdownRecoveryHarness({ stopping = true } = {}) {
@@ -347,4 +348,52 @@ nodeTest("preserves the complete exchange-filter inventory disposition in shutdo
   assert.equal(result.data.findings[0].decisionReason,
     "REASON: SELL notional 3 at price 12 is below minimum 5.",
     "The original human-readable filter reason must survive shutdown coverage projection.")
+})
+
+nodeTest("preserves strategy rejection and exchange-filter evidence in shutdown safety diagnostics", () => {
+  const inventoryDisposition = Object.freeze({
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    reason: "MIN_NOTIONAL",
+    evaluatedQuantity: "0.25",
+    evaluatedPrice: "12",
+    evaluatedNotional: "3",
+    minimumNotional: "5",
+  })
+  const state = {
+    registry: {
+      orders: [],
+      getActiveOrders: () => [],
+      getOwnership: () => undefined,
+    },
+    prices: new Map(),
+    marketPriceEventIds: new Map(),
+    paused: new Set(),
+  }
+  const diagnostics = createMarketSafetyDiagnostics({
+    state,
+    symbol: "LINKUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: false,
+        findings: [{
+          symbol: "LINKUSDT",
+          reason: "RECOVERY_SELL_UNAVAILABLE",
+          decisionReasonCode: "SELL_EXCHANGE_FILTER_REJECTED",
+          decisionReason: "REASON: SELL notional 3 at price 12 is below minimum 5.",
+          inventoryDisposition,
+        }],
+      },
+    },
+  })
+
+  assert.deepEqual(diagnostics.recoverySellCoverage.findings[0], {
+    symbol: "LINKUSDT",
+    reason: "RECOVERY_SELL_UNAVAILABLE",
+    decisionReasonCode: "SELL_EXCHANGE_FILTER_REJECTED",
+    decisionReason: "REASON: SELL notional 3 at price 12 is below minimum 5.",
+    inventoryDisposition,
+  }, "The operator diagnostic must retain the exact decision and filter evidence for the affected market.")
 })
