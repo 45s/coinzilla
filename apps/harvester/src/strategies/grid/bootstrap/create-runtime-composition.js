@@ -169,16 +169,17 @@ async function cancelActiveGridOrders({ engine, symbol }) {
 
 function findReconciledGridSubmission({ engine, symbol, unresolvedSubmissionOrder }) {
   const { clientOrderId, brokerOrderId } = unresolvedSubmissionOrder ?? {}
-  if (!clientOrderId && !brokerOrderId) {
+  const hasClientOrderId = clientOrderId !== undefined && clientOrderId !== null
+  const hasBrokerOrderId = brokerOrderId !== undefined && brokerOrderId !== null
+  if (!hasClientOrderId && !hasBrokerOrderId) {
     return undefined
   }
   return getAllGridOwnedOrders({
     engine,
     symbol,
   }).find((order) => (
-    clientOrderId && order.clientOrderId === clientOrderId
-  ) || (
-    brokerOrderId && order.brokerOrderId === brokerOrderId
+    (!hasClientOrderId || order.clientOrderId === clientOrderId) &&
+    (!hasBrokerOrderId || order.brokerOrderId === brokerOrderId)
   ))
 }
 
