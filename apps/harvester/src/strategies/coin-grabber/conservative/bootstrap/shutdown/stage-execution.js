@@ -150,6 +150,29 @@ function updateStageState({ previous,
 }
 
 
+function createStageFailureDiagnosticFields(error) {
+  if (!error) {
+    return {}
+  }
+  return {
+    failureCode: error.code ?? null,
+    failureName: error.name ?? "Error",
+    failureMessage: summarizeStageErrorText(error.message ?? error),
+    pendingOperation: error.pendingOperation === true,
+    ...(typeof error.reason === "string"
+      ? { failureReason: summarizeStageErrorText(error.reason) }
+      : {}),
+    ...(typeof error.cause?.name === "string" ? { causeName: error.cause.name } : {}),
+    ...(typeof error.cause?.message === "string"
+      ? { causeMessage: summarizeStageErrorText(error.cause.message) }
+      : {}),
+    ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
+    ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
+    ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
+  }
+}
+
+
 function createConservativeStageDiagnosticRecord({
   stageDiagnostics,
   symbol,
@@ -169,18 +192,7 @@ function createConservativeStageDiagnosticRecord({
       shutdownStage: stage,
       stageStatus: status,
       ...(timing.durationMs === undefined ? {} : { durationMs: timing.durationMs }),
-      ...(error ? {
-        failureCode: error.code ?? null,
-        failureName: error.name ?? "Error",
-        failureMessage: summarizeStageErrorText(error.message ?? error),
-        pendingOperation: error.pendingOperation === true,
-        ...(typeof error.reason === "string" ? { failureReason: summarizeStageErrorText(error.reason) } : {}),
-        ...(typeof error.cause?.name === "string" ? { causeName: error.cause.name } : {}),
-        ...(typeof error.cause?.message === "string" ? { causeMessage: summarizeStageErrorText(error.cause.message) } : {}),
-        ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
-        ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
-        ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
-      } : {}),
+      ...createStageFailureDiagnosticFields(error),
     }
   } catch {
     // A diagnostic projection failure must not affect shutdown safety.
