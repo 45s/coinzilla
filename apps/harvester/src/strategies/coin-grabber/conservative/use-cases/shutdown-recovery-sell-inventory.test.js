@@ -45,7 +45,10 @@ test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     purpose: "RECOVERY_SELL",
   })
-  assert.equal(isConservativeOwnedSell({ state, order }), false, "An LPR-owned SELL must never be attributed to Conservative")
+  assert.equal(isConservativeOwnedSell({
+    state,
+    order,
+  }), false, "An LPR-owned SELL must never be attributed to Conservative")
 })
 
 test("creates an owner-specific typed shutdown recovery error with safe context and cause", () => {
