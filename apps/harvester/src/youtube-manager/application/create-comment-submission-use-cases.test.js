@@ -14,7 +14,10 @@ function createCallLedger() {
   }
 }
 
-function createSubmissionFake({ calls, overrides }) {
+function createSubmissionFake({
+  calls,
+  overrides,
+}) {
   return {
     async begin(input) {
       calls.begin.push(input)
@@ -57,7 +60,10 @@ function createSubmissionFake({ calls, overrides }) {
   }
 }
 
-function createGoogleAccountsFake({ calls, overrides }) {
+function createGoogleAccountsFake({
+  calls,
+  overrides,
+}) {
   return {
     async getAccessToken(input) {
       calls.token.push(input)
@@ -75,7 +81,10 @@ function createGoogleAccountsFake({ calls, overrides }) {
   }
 }
 
-function createYoutubeApiFake({ calls, overrides }) {
+function createYoutubeApiFake({
+  calls,
+  overrides,
+}) {
   return {
     async updateTopLevelComment(input) {
       calls.update.push(input)
@@ -125,7 +134,10 @@ function createFakes(overrides = {}) {
       }),
       updatePublishedComment: (input) => {
         calls.update.push(input)
-        return { id: "draft-id", body: input.body }
+        return {
+          id: "draft-id",
+          body: input.body,
+        }
       },
     },
   }
