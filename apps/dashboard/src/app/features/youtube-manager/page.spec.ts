@@ -246,7 +246,7 @@ describe('YouTubeManagerComponent', () => {
     enterComment();
     api.markDraftReady.mockRejectedValue(new Error('Preparation failed.'));
 
-    await fixture.componentInstance.publishComment();
+    await fixture.componentInstance.publishComment(account.id);
 
     expect(api.cancelDraft, 'Clean up failed preparation.').toHaveBeenCalledWith(internalDraft.id);
     expect(api.submitDraft, 'Preparation failure must prevent the YouTube mutation.').not.toHaveBeenCalled();
@@ -259,8 +259,8 @@ describe('YouTubeManagerComponent', () => {
     api.submitDraft.mockRejectedValue(new Error('The response was interrupted.'));
     api.listSubmissions.mockResolvedValue({ submissions: [unknownSubmission] });
 
-    await fixture.componentInstance.publishComment();
-    await fixture.componentInstance.publishComment();
+    await fixture.componentInstance.publishComment(account.id);
+    await fixture.componentInstance.publishComment(account.id);
 
     expect(api.submitDraft, 'Do not retry unknown outcomes.').toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.commentBodyForAccount(account.id), 'Keep the text visible while the account outcome is unresolved.').toBe('one human-written comment');
@@ -277,10 +277,10 @@ describe('YouTubeManagerComponent', () => {
     api.submitDraft.mockRejectedValue(new Error('The response was interrupted.'));
     api.listSubmissions.mockRejectedValueOnce(new Error('History is temporarily unavailable.'));
 
-    await fixture.componentInstance.publishComment();
+    await fixture.componentInstance.publishComment(account.id);
 
     expect(fixture.componentInstance.canPublishForAccount(account.id), 'Lock only the affected account while outcome is unresolved.').toBe(false);
-    await fixture.componentInstance.publishComment();
+    await fixture.componentInstance.publishComment(account.id);
     expect(api.submitDraft, 'Never retry without history.').toHaveBeenCalledTimes(1);
 
     api.listSubmissions.mockResolvedValue({ submissions: [] });
