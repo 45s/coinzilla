@@ -7261,6 +7261,7 @@
         "src/strategies/legacy-position-reducer/use-cases/create-broker-execution-diagnostic.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
         "src/bootstrap/config/resolve-harvester-options.js",
+        "src/bootstrap/config/resolve-legacy-position-reducer-pairs.js",
         "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
         "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
         "src/strategies/legacy-position-reducer/use-cases/transition-snapshot-diagnostic-data.js",
@@ -8394,6 +8395,15 @@
     },
     {
       "path": "src/bootstrap/config/resolve-harvester-options.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/config/resolve-legacy-position-reducer-pairs.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
