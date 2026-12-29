@@ -71,3 +71,22 @@ test("fails closed when a restored order has no matching level or broker identit
   assert.equal(unresolved.restoredOrders, 1)
   assert.equal(unresolvedContext.submissionUnresolved, true)
 })
+
+test("restores an upper-boundary SELL into the top configured Grid level", () => {
+  const context = createState()
+  const result = restoreGridRuntimeOrders({
+    context,
+    orders: [{
+      brokerOrderId: "sell-at-upper-boundary",
+      side: "SELL",
+      price: 14,
+      quantity: 1,
+      type: "LIMIT",
+    }],
+  })
+
+  assert.equal(result.restoredOrders, 1,
+    "The restored upper-boundary SELL must be accepted as a Grid-owned order.")
+  assert.equal(context.levelsInfo.get(13).orders[0].id, "sell-at-upper-boundary",
+    "The maxRangePrice SELL must be tracked by the top level that owns its sellPrice.")
+})

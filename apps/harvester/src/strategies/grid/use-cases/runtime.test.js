@@ -3,6 +3,17 @@ import assert from "node:assert/strict"
 import { createGridSettings } from "../domain/settings.js"
 import { createGridRuntime } from "./runtime.js"
 
+
+function createCanonicalGridFill({ id, quantity = "1" }) {
+  return {
+    id,
+    market: { baseAsset: { id: "BASE" } },
+    quantity: { amount: quantity },
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  }
+}
+
 function fixture({ submitLimitOrder, cancelOwnedOrders } = {}) {
   const settings = createGridSettings({
     minRangePrice: 10,
@@ -750,4 +761,48 @@ test("does not submit a new BUY below a level that already has an active SELL", 
   await runtime.observePrice({ currentPrice: 13 })
   assert.equal(submitted.length,
   3)
+})
+
+test("tracks the upper-boundary paired SELL and returns to the preceding BUY level", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 14 })
+  await runtime.start()
+  const topBuy = submitted.find((order) => order.side === "BUY" && order.price === 13)
+
+  const buyResult = await runtime.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: topBuy.id,
+      price: 13,
+      executedQuantity: { amount: "1" },
+    },
+    fill: createCanonicalGridFill({ id: "grid-upper-buy-fill" }),
+  })
+
+  assert.equal(buyResult.matched, true,
+    "The top-level BUY fill must be matched to its Grid-owned level.")
+  const topSell = submitted.at(-1)
+  assert.deepEqual([topSell.side, topSell.price], ["SELL", 14],
+    "The top BUY level must place its paired SELL at maxRangePrice.")
+  assert.equal(runtime.getSnapshot().levels.get(13).orders.length, 1,
+    "The upper-boundary SELL must remain tracked on its owning top level.")
+
+  const sellResult = await runtime.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "SELL",
+      orderId: topSell.id,
+      price: 14,
+      executedQuantity: { amount: "1" },
+    },
+    fill: createCanonicalGridFill({ id: "grid-upper-sell-fill" }),
+  })
+
+  assert.equal(sellResult.matched, true,
+    "The upper-boundary SELL fill must use its owning level for replacement calculation.")
+  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", 12],
+    "The upper-boundary SELL must create the BUY at the previous configured level.")
 })
