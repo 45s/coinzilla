@@ -1,5 +1,6 @@
 import { addDecimal, compareDecimal, maxDecimal, subtractDecimal, SystemCustomError } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+
 export class ShutdownRecoveryError extends SystemCustomError {
   constructor({ code, message, context = {}, cause } = {}) {
     super(message, {
