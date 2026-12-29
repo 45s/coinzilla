@@ -80,6 +80,20 @@ commissionAsset: null },
   assert.deepEqual(fill.commissions, [])
 })
 
+it("keeps commission status UNKNOWN when the exchange omits the commission amount", () => {
+  const fill = adaptCanonicalFill({
+    trade: {
+      ...trade,
+      commission: undefined,
+      commissionAsset: undefined,
+    },
+    market,
+  })
+
+  assert.equal(fill.commissionStatus, "UNKNOWN")
+  assert.deepEqual(fill.commissions, [])
+})
+
 it("does not invent a fee asset when a positive commission lacks its asset", () => {
   const fill = adaptCanonicalFill({
     trade: { ...trade,
