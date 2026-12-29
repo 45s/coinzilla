@@ -81,7 +81,7 @@ async function startHarvesterPreflightServices({ startup,
       portfolio,
       resources,
     })
-    activateTradingEngine()
+    await activateTradingEngine()
     await startup.operatorControlLifecycle.start({
       engine: resources.tradingEngine,
       eventPublisher: startup.eventPublisher,
