@@ -1,4 +1,4 @@
-import { GridStats } from "../domain/grid-stats.js"
+import { GridStats } from "../domain/stats.js"
 
 export function createGridRuntimeState(options = {}) {
   const {
