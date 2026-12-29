@@ -19,6 +19,10 @@ const strategyContexts = [
     name: "legacy-position-reducer",
     root: path.join(sourceRoot, "strategies/legacy-position-reducer"),
   },
+  {
+    name: "spot-grid",
+    root: path.join(sourceRoot, "strategies/spot-grid"),
+  },
 ]
 
 async function listDirectoryNames(directory) {
@@ -62,7 +66,7 @@ test("strategy-owned domain and use-case modules do not remain in generic roots"
   )
 })
 
-test("all three strategies own their relevant DDD layers under canonical bounded-context paths", async () => {
+test("all registered strategies own their relevant DDD layers under canonical bounded-context paths", async () => {
   const missingLayers = []
   for (const strategy of strategyContexts) {
     for (const layer of ["domain", "use-cases", "bootstrap"]) {
@@ -115,6 +119,7 @@ const redundantPrefixByStrategy = new Map([
   ["coin-grabber-aggressive", /(?:^|-)aggressive-/],
   ["coin-grabber-conservative", /(?:^|-)conservative-/],
   ["legacy-position-reducer", /(?:^|-)legacy-position-reducer-|(?:^|-)recovery-seller-/],
+  ["spot-grid", /(?:^|-)spot-grid-/],
 ])
 
 test("strategy filename matcher catches identity after action prefixes", () => {
@@ -124,6 +129,7 @@ test("strategy filename matcher catches identity after action prefixes", () => {
     ["coin-grabber-conservative", "create-conservative-shutdown-participant.js"],
     ["legacy-position-reducer", "create-legacy-position-reducer-accounting-error.js"],
     ["legacy-position-reducer", "resolve-recovery-seller-mode.js"],
+    ["spot-grid", "create-spot-grid-runtime.js"],
   ]
   for (const [strategyName, filename] of examples) {
     assert.equal(

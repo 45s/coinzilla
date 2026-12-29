@@ -1,6 +1,6 @@
-import { calculateClassicSpotGridReplacementOrder, findClassicSpotGridBuyPriceLevels } from "./grid-calculations.js"
+import { calculateClassicSpotGridReplacementOrder, findClassicSpotGridBuyPriceLevels } from "../domain/grid-calculations.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { ClassicSpotGridStats } from "./grid-stats.js"
+import { ClassicSpotGridStats } from "../domain/grid-stats.js"
 
 const START_DELAY_MS = 10_000
 const BATCH_SIZE = 100

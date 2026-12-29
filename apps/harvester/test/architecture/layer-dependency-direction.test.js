@@ -11,11 +11,11 @@ const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
-  domain: ["src/domain", "src/ledger/domain", "src/operational-state/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
+  domain: ["src/domain", "src/ledger/domain", "src/operational-state/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain", "src/strategies/spot-grid/domain"],
   application: ["src/journal/application", "src/operational-state/application", "src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/youtube-manager/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
-  useCases: ["src/operational-state/use-cases", "src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
-  infrastructure: ["src/journal/infrastructure", "src/operational-state/infrastructure", "src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
-  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/trading-console/bootstrap", "src/youtube-manager/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap"],
+  useCases: ["src/operational-state/use-cases", "src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases", "src/strategies/spot-grid/use-cases"],
+  infrastructure: ["src/journal/infrastructure", "src/operational-state/infrastructure", "src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure", "src/strategies/spot-grid/infrastructure"],
+  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/trading-console/bootstrap", "src/youtube-manager/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap", "src/strategies/spot-grid/bootstrap"],
 }
 const forbiddenExternalPackages = [
   "@coinzilla/brokers",
@@ -158,7 +158,7 @@ test("shared modules never depend on bootstrap composition", async () => {
 function findRootBootstrapStrategyImportViolations({ module }) {
   const violations = []
   for (const { specifier, kind } of extractModuleImports(module)) {
-    if (/strategies\/(?:coin-grabber|legacy-position-reducer)\//.test(specifier) && !specifier.endsWith("/index.js")) {
+    if (/strategies\/(?:coin-grabber|legacy-position-reducer|spot-grid)\//.test(specifier) && !specifier.endsWith("/index.js")) {
       violations.push({ file: module.file,
 specifier,
 kind })

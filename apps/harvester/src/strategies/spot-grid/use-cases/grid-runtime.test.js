@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createClassicSpotGridSettings } from "./grid-settings.js"
+import { createClassicSpotGridSettings } from "../domain/grid-settings.js"
 import { createClassicSpotGridRuntime } from "./grid-runtime.js"
 
 function fixture() {

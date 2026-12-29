@@ -1,5 +1,5 @@
 export { createClassicSpotGridSettings } from "./domain/grid-settings.js"
 export { calculateClassicSpotGridReplacementOrder, findClassicSpotGridBuyPriceLevels } from "./domain/grid-calculations.js"
-export { createClassicSpotGridRuntime } from "./domain/grid-runtime.js"
+export { createClassicSpotGridRuntime } from "./use-cases/grid-runtime.js"
 export { ClassicSpotGridStats } from "./domain/grid-stats.js"
 export { createClassicSpotGridShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
