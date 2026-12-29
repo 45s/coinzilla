@@ -111,6 +111,12 @@ function addSubmissionErrorExplanations(transaction) {
   transaction.exec("ALTER TABLE comment_submissions ADD COLUMN error_message TEXT")
 }
 
+function addYouTubeChannelProfile(transaction) {
+  transaction.exec("ALTER TABLE youtube_accounts ADD COLUMN youtube_channel_id TEXT")
+  transaction.exec("ALTER TABLE youtube_accounts ADD COLUMN channel_title TEXT")
+  transaction.exec("ALTER TABLE youtube_accounts ADD COLUMN avatar_url TEXT")
+}
+
 export const YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS = Object.freeze([
   Object.freeze({
     version: 1,
@@ -123,5 +129,11 @@ export const YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS = Object.freeze([
     name: "youtube-submission-error-explanations",
     checksumSource: "ALTER TABLE comment_submissions ADD COLUMN error_message TEXT",
     up: addSubmissionErrorExplanations,
+  }),
+  Object.freeze({
+    version: 3,
+    name: "youtube-account-channel-profile",
+    checksumSource: "ALTER TABLE youtube_accounts ADD COLUMN youtube_channel_id TEXT; ALTER TABLE youtube_accounts ADD COLUMN channel_title TEXT; ALTER TABLE youtube_accounts ADD COLUMN avatar_url TEXT",
+    up: addYouTubeChannelProfile,
   }),
 ])

@@ -52,6 +52,12 @@
   justify-content: flex-end;
 }
 
+.page-video-target {
+  width: min(420px, 42vw);
+  gap: 5px;
+  padding: 0;
+}
+
 .panel,
 .state-panel {
   min-width: 0;
@@ -420,6 +426,10 @@ button:focus-visible {
     justify-content: flex-start;
   }
 
+  .page-video-target {
+    width: 100%;
+  }
+
   .account-grid,
   .account-comment-grid {
     grid-template-columns: 1fr;
@@ -439,5 +449,188 @@ button:focus-visible {
 
   .pairing-form label {
     grid-column: auto;
+  }
+}
+
+/* Compact account rows keep the full account list visible without card-heavy spacing. */
+.youtube-manager-page {
+  gap: 10px;
+}
+
+.page-heading {
+  align-items: center;
+  gap: 18px;
+}
+
+.page-title {
+  flex: 0 0 auto;
+}
+
+.page-heading h1 {
+  margin: 3px 0 0;
+  font-size: 24px;
+}
+
+.page-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 9px;
+}
+
+.page-video-target {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.page-video-target input {
+  height: 38px;
+}
+
+.google-connect-button {
+  display: inline-grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface, #151e2b);
+  cursor: pointer;
+}
+
+.google-connect-button svg {
+  width: 25px;
+  height: 25px;
+}
+
+.google-connect-button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.accounts-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.account-comment-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 0;
+}
+
+.account-comment-card {
+  display: grid;
+  grid-template-columns: minmax(190px, 230px) minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-raised, var(--surface));
+}
+
+.account-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.account-avatar {
+  position: relative;
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--control-bg, #151e2b);
+  color: var(--text-primary, var(--text));
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.account-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.account-main {
+  min-width: 0;
+  gap: 2px;
+}
+
+.account-main strong,
+.account-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-main strong {
+  font-size: 11px;
+}
+
+.account-main span {
+  font-size: 9px;
+}
+
+.account-comment-card textarea {
+  height: 36px;
+  min-height: 36px;
+  max-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 18px;
+}
+
+.account-publish-button {
+  justify-self: stretch;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 8px;
+}
+
+@media (max-width: 760px) {
+  .page-heading {
+    align-items: stretch;
+  }
+
+  .page-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .page-video-target {
+    width: auto;
+  }
+
+  .account-comment-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 7px;
+  }
+
+  .account-identity {
+    grid-column: 1 / -1;
+  }
+
+  .account-comment-card textarea {
+    min-width: 0;
   }
 }

@@ -24,6 +24,9 @@ function mapAccount(account) {
     id: account.id,
     email: account.email,
     displayName: account.displayName,
+    youtubeChannelId: account.youtubeChannelId ?? null,
+    channelTitle: account.channelTitle ?? null,
+    avatarUrl: account.avatarUrl ?? null,
     status: account.status,
     scopes: JSON.parse(account.scopesJson),
     createdAt: account.createdAt,
@@ -37,7 +40,7 @@ function listAccounts({ database, ownerId }) {
     throw new TypeError("Account owner is required.")
   }
   return database.prepare(
-    "SELECT id, email, display_name AS displayName, status, scopes_json AS scopesJson, created_at AS createdAt, updated_at AS updatedAt, disconnected_at AS disconnectedAt FROM youtube_accounts WHERE owner_id = ? ORDER BY created_at, id",
+    "SELECT id, email, display_name AS displayName, youtube_channel_id AS youtubeChannelId, channel_title AS channelTitle, avatar_url AS avatarUrl, status, scopes_json AS scopesJson, created_at AS createdAt, updated_at AS updatedAt, disconnected_at AS disconnectedAt FROM youtube_accounts WHERE owner_id = ? ORDER BY created_at, id",
   ).all(ownerId).map(mapAccount)
 }
 
@@ -48,6 +51,7 @@ function persistAuthorizedAccount({
   identity,
   scopes,
   refreshToken,
+  channelProfile = null,
 }) {
   const existing = transaction.prepare(
     "SELECT id, refresh_token_ciphertext FROM youtube_accounts WHERE owner_id = ? AND google_subject = ?",
@@ -67,6 +71,7 @@ accountId }),
     scopesJson: JSON.stringify(scopes),
     status,
     envelope,
+    channelProfile,
     timestamp: nowIso(),
   }
   if (existing) {updateAuthorizedAccount({ transaction,
@@ -76,13 +81,25 @@ values })}
   return accountId
 }
 
+function channelProfileParameters(channelProfile) {
+  const avatarUrl = typeof channelProfile?.avatarUrl === "string" && /^https:\/\//i.test(channelProfile.avatarUrl)
+    ? channelProfile.avatarUrl
+    : null
+  return [
+    channelProfile?.youtubeChannelId ?? null,
+    channelProfile?.channelTitle ?? null,
+    avatarUrl,
+  ]
+}
+
 function updateAuthorizedAccount({ transaction, values }) {
   const { accountId, ownerId, identity, scopesJson, status, envelope, timestamp } = values
   transaction.prepare(
-    "UPDATE youtube_accounts SET email = ?, display_name = ?, status = ?, scopes_json = ?, refresh_token_ciphertext = COALESCE(?, refresh_token_ciphertext), refresh_token_nonce = COALESCE(?, refresh_token_nonce), refresh_token_tag = COALESCE(?, refresh_token_tag), encryption_key_version = COALESCE(?, encryption_key_version), updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
+    "UPDATE youtube_accounts SET email = ?, display_name = ?, youtube_channel_id = COALESCE(?, youtube_channel_id), channel_title = COALESCE(?, channel_title), avatar_url = COALESCE(?, avatar_url), status = ?, scopes_json = ?, refresh_token_ciphertext = COALESCE(?, refresh_token_ciphertext), refresh_token_nonce = COALESCE(?, refresh_token_nonce), refresh_token_tag = COALESCE(?, refresh_token_tag), encryption_key_version = COALESCE(?, encryption_key_version), updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
   ).run(
     identity.email,
     identity.displayName,
+    ...channelProfileParameters(values.channelProfile),
     status,
     scopesJson,
     envelope?.ciphertext ?? null,
@@ -98,13 +115,14 @@ function updateAuthorizedAccount({ transaction, values }) {
 function insertAuthorizedAccount({ transaction, values }) {
   const { accountId, ownerId, identity, scopesJson, status, envelope, timestamp } = values
   transaction.prepare(
-    "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, status, scopes_json, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, created_at, updated_at, disconnected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+    "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, youtube_channel_id, channel_title, avatar_url, status, scopes_json, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, created_at, updated_at, disconnected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
   ).run(
     accountId,
     ownerId,
     identity.subject,
     identity.email,
     identity.displayName,
+    ...channelProfileParameters(values.channelProfile),
     status,
     scopesJson,
     envelope?.ciphertext ?? null,
@@ -116,7 +134,7 @@ function insertAuthorizedAccount({ transaction, values }) {
   )
 }
 
-function upsertAuthorizedAccount({ database, cipher, ownerId, identity, scopes, refreshToken = null }) {
+function upsertAuthorizedAccount({ database, cipher, ownerId, identity, scopes, refreshToken = null, channelProfile = null }) {
   validateAccountInput({ ownerId,
 identity,
 scopes,
@@ -128,7 +146,19 @@ refreshToken })
     identity,
     scopes,
     refreshToken,
+    channelProfile,
   }))
+}
+
+function updateChannelProfile({ database, ownerId, accountId, profile }) {
+  if (typeof ownerId !== "string" || ownerId.trim() === "" || typeof accountId !== "string" || accountId.trim() === ""
+    || !profile || typeof profile.youtubeChannelId !== "string" || profile.youtubeChannelId.trim() === "") {
+    throw new TypeError("An owner-scoped YouTube channel profile is required.")
+  }
+  const avatarUrl = typeof profile.avatarUrl === "string" && /^https:\/\//i.test(profile.avatarUrl) ? profile.avatarUrl : null
+  const result = database.prepare("UPDATE youtube_accounts SET youtube_channel_id = ?, channel_title = ?, avatar_url = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
+    .run(profile.youtubeChannelId, typeof profile.channelTitle === "string" ? profile.channelTitle : null, avatarUrl, nowIso(), accountId, ownerId)
+  return result.changes === 1
 }
 
 function getRefreshToken({ database, cipher, ownerId, accountId }) {
@@ -210,6 +240,10 @@ export function createYoutubeAccountRepository({ database, cipher }) {
     upsertAuthorizedAccount: (input) => upsertAuthorizedAccount({ database,
 cipher,
 ...input }),
+    updateChannelProfile: (input) => updateChannelProfile({
+      database,
+      ...input,
+    }),
     getRefreshToken: (input) => getRefreshToken({ database,
 cipher,
 ...input }),

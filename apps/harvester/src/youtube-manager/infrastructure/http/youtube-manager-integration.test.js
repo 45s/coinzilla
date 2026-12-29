@@ -114,6 +114,19 @@ function createGoogleOAuthMock({ redirectUri, revokedToken }) {
 function createYoutubeApiMock({ mutationCount, editCount }) {
   return createYoutubeDataApi({
     fetchImpl: async (request) => {
+      if (request.url === "https://youtube.googleapis.com/youtube/v3/channels?part=snippet&mine=true") {
+        assert.equal(request.method, "GET", "OAuth profile enrichment must be read-only.")
+        assert.equal(request.headers.get("authorization"), "Bearer ephemeral-google-access-token", "Channel lookup must use the newly authorized access token.")
+        return new Response(JSON.stringify({
+          items: [{
+            id: "youtube-channel-1",
+            snippet: {
+              title: "Channel Owner",
+              thumbnails: { medium: { url: "https://yt3.example/channel-owner.jpg" } },
+            },
+          }],
+        }), { status: 200 })
+      }
       if (request.url === "https://youtube.googleapis.com/youtube/v3/comments?part=snippet") {
         editCount.value += 1
         assert.equal(request.method, "PUT", "Editing must use the existing-comment update operation.")
@@ -191,22 +204,26 @@ application })
   await once(server, "listening")
   const {port} = server.address()
   const redirectUri = `http://127.0.0.1:${port}/api/v1/youtube-manager/oauth/callback`
-  const googleOAuth = createGoogleOAuthMock({ redirectUri,
-revokedToken })
+  const googleOAuth = createGoogleOAuthMock({
+    redirectUri,
+    revokedToken,
+  })
+  const youtubeApi = createYoutubeApiMock({
+    mutationCount,
+    editCount,
+  })
   application.googleAccounts = createGoogleAccountUseCases({
     oauthTransactions: persistence.oauthTransactions,
     googleOAuth,
     accounts: persistence.accounts,
+    youtubeApi,
     redirectUri,
   })
   application.submissionUseCases = createCommentSubmissionUseCases({
     submissions: persistence.submissions,
     drafts: persistence.drafts,
     googleAccounts: application.googleAccounts,
-    youtubeApi: createYoutubeApiMock({
-      mutationCount,
-      editCount,
-    }),
+    youtubeApi,
   })
   return {
     ...persistence,
@@ -281,6 +298,9 @@ cookie: paired.cookie },
   const [account] = accountBody.accounts
   assert.equal(account.email, "channel@example.com", "The verified Google email must be shown.")
   assert.equal(account.status, "connected", "A persisted refresh token must produce a connected account.")
+  assert.equal(account.youtubeChannelId, "youtube-channel-1", "The account API must expose the linked YouTube channel ID.")
+  assert.equal(account.channelTitle, "Channel Owner", "The account API must expose the channel title.")
+  assert.equal(account.avatarUrl, "https://yt3.example/channel-owner.jpg", "The account API must expose the persisted YouTube channel avatar URL.")
   const serialized = JSON.stringify(accountBody)
   assert.equal(serialized.includes("google-refresh-token-secret"), false, "Refresh tokens must never reach API responses.")
   assert.equal(serialized.includes("ephemeral-google-access-token"), false, "Access tokens must never reach API responses.")
