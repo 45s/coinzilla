@@ -43,7 +43,7 @@ function resolveOAuthCallbackFailureMessage(code: string | undefined): string {
 }
 
 function replaceInternalDraftTerminology(message: string): string {
-  return message.replace(/\bdrafts?\b/gi, (match) => match.toLowerCase() === 'drafts' ? 'comments' : 'comment');
+  return message.replace(/drafts?/gi, (match) => match.toLowerCase() === 'drafts' ? 'comments' : 'comment');
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -298,7 +298,7 @@ export class YouTubeManagerComponent {
       return;
     }
     this.noticeMessage.set([
-      `YouTube did not confirm publication (${submission.errorCode ?? 'request failed'}).`,
+      `YouTube did not confirm publication (${(submission.errorCode ? replaceInternalDraftTerminology(submission.errorCode) : 'request failed')}).`,
       submission.errorMessage
         ? replaceInternalDraftTerminology(submission.errorMessage)
         : null,
@@ -329,6 +329,12 @@ export class YouTubeManagerComponent {
   submissionErrorMessage(submission: CommentSubmission): string | null {
     return submission.errorMessage
       ? replaceInternalDraftTerminology(submission.errorMessage)
+      : null;
+  }
+
+  submissionErrorCode(submission: CommentSubmission): string | null {
+    return submission.errorCode
+      ? replaceInternalDraftTerminology(submission.errorCode)
       : null;
   }
 
