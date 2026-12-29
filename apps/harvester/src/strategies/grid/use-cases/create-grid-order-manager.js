@@ -7,7 +7,7 @@ function getOrderIdentity(order) {
 function validateOrderRequest({ context,
 side,
 price }) {
-  if (context.stopped || price === -1 || !Number.isFinite(price) || price <= 0) {
+  if (context.stopped || context.submissionUnresolved || price === -1 || !Number.isFinite(price) || price <= 0) {
     return false
   }
   if (side !== "BUY" && side !== "SELL") {

@@ -69,6 +69,9 @@ export function restoreGridRuntimeOrders({ context, orders } = {}) {
     if (existing) {
       continue
     }
+    if (!order.brokerOrderId) {
+      context.submissionUnresolved = true
+    }
     level.orders.push({
       settingsId: context.settings.settingsId,
       type: order.type ?? "LIMIT",

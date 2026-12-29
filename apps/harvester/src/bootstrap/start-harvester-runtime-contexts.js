@@ -398,7 +398,7 @@ function createGridCancellationPort({ engine, symbol }) {
     }
     const remainingOrders = getGridOwnedOrders({ engine, symbol })
     const unresolvedOrders = remainingOrders.filter((order) =>
-      ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
+      !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
     return {
       ok: errors.length === 0,
       reconciled: errors.length === 0,
@@ -497,9 +497,12 @@ async function reconcileRestoredGridOrders({ startup, engine }) {
       throw result?.errors?.[0] ?? new Error(`Grid owned-order restoration failed for ${symbol}`)
     }
     const snapshot = startup.gridRuntimes.get(symbol).getSnapshot()
-    if (snapshot.submissionUnresolved || snapshot.fillReconciliationPendingCount > 0) {
+    const unresolvedOrders = getGridOwnedOrders({ engine, symbol }).filter((order) =>
+      !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
+    if (unresolvedOrders.length > 0 || snapshot.fillReconciliationPendingCount > 0) {
       throw new Error(`Grid startup reconciliation is incomplete for ${symbol}`)
     }
+    startup.gridRuntimes.get(symbol).confirmSubmissionReconciled()
   }
 }
 

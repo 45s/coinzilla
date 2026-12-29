@@ -42,5 +42,8 @@ export function createGridRuntime(options = {}) {
     observeOrder: fillManager.observeOrder,
     getSnapshot: () => createGridSnapshot(context),
     restoreOwnedOrders: (orders) => restoreGridRuntimeOrders({ context, orders }),
+    confirmSubmissionReconciled: () => {
+      context.submissionUnresolved = false
+    },
   })
 }
