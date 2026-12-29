@@ -80,6 +80,7 @@ function createOwnedRecoveryCoverageHarness({
   cancelAndReconcileRecoverySells = async () => ({ ok: true }),
   positionId,
   ownershipPositionId,
+  strategyDecision,
 } = {}) {
   const { calls, position, state } = createOwnedRecoveryCoverageState({
     activeOrders,
@@ -110,7 +111,7 @@ function createOwnedRecoveryCoverageHarness({
     getRecoveryLedger: () => ({ netSellProceeds: "0" }),
     isMarketPriceFresh: () => true,
     strategyPolicy: {
-      evaluate: () => ({
+      evaluate: () => strategyDecision ?? ({
         actions: [{
           side: "SELL",
           quantity: "9",
@@ -304,4 +305,41 @@ nodeTest("captures the accepted market-price event identity used by the recovery
 
   assert.equal(result.ok, true, "A fully covered market must produce a successful coverage audit.")
   assert.deepEqual(result.data.marketPriceEventIds, { ADAUSDT: 42 }, "The coverage result must carry the exact accepted market-price event identity captured in the same serialized transition.")
+})
+
+
+nodeTest("preserves the complete exchange-filter inventory disposition in shutdown coverage findings", async () => {
+  const inventoryDisposition = Object.freeze({
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    reason: "MIN_NOTIONAL",
+    quantity: "0.25",
+    evaluatedQuantity: "0.25",
+    evaluatedPrice: "12",
+    evaluatedNotional: "3",
+    minimumQuantity: "0.01",
+    minimumNotional: "5",
+  })
+  const harness = createOwnedRecoveryCoverageHarness({
+    strategyDecision: {
+      action: "NO_ACTION",
+      actions: [],
+      reasonCode: "SELL_EXCHANGE_FILTER_REJECTED",
+      reason: "REASON: SELL notional 3 at price 12 is below minimum 5.",
+      inventoryDisposition,
+    },
+  })
+
+  const result = await harness.workflow.auditShutdownRecoverySellCoverage({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true, "An unproven recovery coverage audit must return structured findings.")
+  assert.equal(result.data.covered, false, "A filter-constrained sellable position must not be marked covered.")
+  assert.deepEqual(
+    result.data.findings[0].inventoryDisposition,
+    inventoryDisposition,
+    "Shutdown diagnostics must retain the exact disposition and exchange filter values, not only its status.",
+  )
+  assert.equal(result.data.findings[0].reason, "RECOVERY_SELL_UNAVAILABLE",
+    "The coverage failure must remain explicit while retaining its underlying filter evidence.")
 })
