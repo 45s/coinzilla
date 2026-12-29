@@ -65,10 +65,24 @@ test("rejects non-terminal, uncommitted, ambiguous and malformed mixed-SELL boun
     { terminalStatus: "OPEN" },
     { accountingApplied: false },
     { eligible: "true" },
-    { appliedFillIds: [], accountingApplied: true },
-    { appliedFillIds: [], terminalStatus: "FILLED", accountingApplied: false },
-    { appliedFillIds: [], terminalStatus: "OPEN", accountingApplied: false },
-    { appliedFillIds: ["fill-1"], accountingApplied: false },
+    {
+      appliedFillIds: [],
+      accountingApplied: true,
+    },
+    {
+      appliedFillIds: [],
+      terminalStatus: "FILLED",
+      accountingApplied: false,
+    },
+    {
+      appliedFillIds: [],
+      terminalStatus: "OPEN",
+      accountingApplied: false,
+    },
+    {
+      appliedFillIds: ["fill-1"],
+      accountingApplied: false,
+    },
     { appliedFillIds: ["fill-1", "fill-1"] },
     { appliedFillIds: [""] },
     { unsupported: true },
