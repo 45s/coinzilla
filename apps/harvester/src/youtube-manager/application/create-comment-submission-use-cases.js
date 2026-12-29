@@ -80,6 +80,10 @@ async function submitWithAccessToken({
   }
 }
 
+/**
+ * A single Publish action creates one durable pending row before insertion.
+ * Ambiguous outcomes remain unknown and are never automatically retried.
+ */
 async function confirmAndSubmit({ submissions, googleAccounts, youtubeApi, input }) {
   const { ownerId, draftId, submissionKey, confirmed } = input
   if (confirmed !== true) {
@@ -124,8 +128,8 @@ async function confirmAndSubmit({ submissions, googleAccounts, youtubeApi, input
 }
 
 /**
- * A single Publish action creates one durable pending row before insertion.
- * Ambiguous outcomes remain unknown and are never automatically retried.
+ * Update a known successful comment by its persisted YouTube comment ID.
+ * The current local body changes only after YouTube confirms the same ID and text.
  */
 async function updatePublishedComment({ submissions, drafts, googleAccounts, youtubeApi, input }) {
   const { ownerId, submissionId, body } = input
