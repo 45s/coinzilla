@@ -135,8 +135,10 @@ describe("YouTube Manager domain rules", () => {
       .toBe("abcdefghijk")
     expect(parseYouTubeVideoId("https://www.youtube.com/shorts/abcdefghijk"), "Shorts URLs resolve to the exact video.")
       .toBe("abcdefghijk")
-    expect(parseYouTubeVideoId("https://attacker.example/watch?v=abcdefghijk"), "Non-YouTube URLs must not match prior comments.")
-      .toBeNull()
+    expect(
+      parseYouTubeVideoId("https://attacker.example/watch?v=abcdefghijk"),
+      "Non-YouTube URLs must not match prior comments.",
+    ).toBeNull()
     expect(parseYouTubeVideoId("https://youtu.be/invalid"), "Malformed video IDs must not match prior comments.")
       .toBeNull()
   })
