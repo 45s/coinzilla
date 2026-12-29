@@ -37,13 +37,13 @@ function validateOrder({ input, state }) {
     state,
   })) {
     return {
-      code: "BITUNIX_FUTURES_ORDER_INPUT_INVALID",
+      code: "TRADING_CONSOLE_ORDER_INPUT_INVALID",
       message: "Only the currently selected, exchange-tradable Futures market supports OPEN orders with valid side, type, exact quantity and client ID.",
     }
   }
   if (!hasValidLimitOrder(input)) {
     return {
-      code: "BITUNIX_FUTURES_LIMIT_ORDER_INPUT_INVALID",
+      code: "TRADING_CONSOLE_LIMIT_ORDER_INPUT_INVALID",
       message: "LIMIT orders require an exact decimal price and supported time-in-force.",
     }
   }
@@ -78,7 +78,7 @@ function notSent(error) {
 }
 
 export function createOrderSubmitter({
-    broker,
+    port,
     state,
     allowLiveOrderMutations,
   }) {
@@ -92,13 +92,13 @@ export function createOrderSubmitter({
     }
     if (!allowLiveOrderMutations) {
       return notSent({
-        code: "BITUNIX_FUTURES_LIVE_ORDER_MUTATIONS_DISABLED",
+        code: "TRADING_CONSOLE_LIVE_ORDER_MUTATIONS_DISABLED",
         message: "Live order mutations are disabled by the Harvester process configuration.",
       })
     }
-    if (!state.connected || broker.isUserDataReady !== true) {
+    if (!state.connected || port.isUserDataReady !== true) {
       return notSent({
-        code: "BITUNIX_FUTURES_USER_DATA_NOT_READY",
+        code: "TRADING_CONSOLE_USER_DATA_NOT_READY",
         message: "The private user-data session is not active and reconciled.",
       })
     }
@@ -106,8 +106,8 @@ export function createOrderSubmitter({
       const submitting = state.orderMutationState === "SUBMITTING"
       return notSent({
         code: submitting
-          ? "BITUNIX_FUTURES_ORDER_SUBMISSION_IN_PROGRESS"
-          : "BITUNIX_FUTURES_ORDER_RECONCILIATION_REQUIRED",
+          ? "TRADING_CONSOLE_ORDER_SUBMISSION_IN_PROGRESS"
+          : "TRADING_CONSOLE_ORDER_RECONCILIATION_REQUIRED",
         message: submitting
           ? "An order submission is already in progress."
           : "A previous order attempt must be reconciled before another order can be submitted.",
@@ -117,7 +117,7 @@ export function createOrderSubmitter({
     state.unresolvedOrderClientId = input.clientId
     state.unresolvedOrderSymbol = input.symbol
     try {
-      const result = await broker.createFuturesOrder(normalizeOrder(input))
+      const result = await port.createFuturesOrder(normalizeOrder(input))
       const definitelyNotAccepted = result?.mutationOutcome === "REJECTED"
         || (result?.mutationOutcome === "NOT_SENT" && result?.orderOutcome === "NOT_SENT")
       if (definitelyNotAccepted) {
