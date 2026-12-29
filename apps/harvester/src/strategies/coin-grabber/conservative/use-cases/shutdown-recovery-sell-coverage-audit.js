@@ -20,10 +20,16 @@ function createShutdownRecoveryCoverageFinding({ symbol, assessment } = {}) {
   })
 }
 
-function collectShutdownRecoveryCoverageFindings({ dependencies, symbols } = {}) {
+function collectShutdownRecoveryCoverageFindings({
+  dependencies,
+  symbols,
+} = {}) {
   const findings = []
   for (const symbol of symbols) {
-    const assessment = assessShutdownRecoverySellCoverage({ dependencies, symbol })
+    const assessment = assessShutdownRecoverySellCoverage({
+      dependencies,
+      symbol,
+    })
     if (!assessment.covered) {
       findings.push(createShutdownRecoveryCoverageFinding({ symbol, assessment }))
     }
@@ -31,7 +37,10 @@ function collectShutdownRecoveryCoverageFindings({ dependencies, symbols } = {})
   return Object.freeze(findings)
 }
 
-export async function auditShutdownRecoverySellCoverage({ dependencies, symbols: requestedSymbols } = {}) {
+export async function auditShutdownRecoverySellCoverage({
+  dependencies,
+  symbols: requestedSymbols,
+} = {}) {
   const { runTransition, pairs } = dependencies
   const symbols = Array.isArray(requestedSymbols)
     ? requestedSymbols
