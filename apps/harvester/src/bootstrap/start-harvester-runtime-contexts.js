@@ -9,7 +9,7 @@ import {
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
 } from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
-import { createGridSubmissionPolicy } from "../strategies/grid/index.js"
+import { createGridSubmissionPolicy, createGridRuntime, createGridSettings } from "../strategies/grid/index.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
@@ -292,6 +292,7 @@ freshness } = {}) {
       createAggressiveStopWorkflow,
       resolveAggressiveSellFillAllocations,
       createLatestTransitionEvaluator,
+      gridRuntimes: startup.gridRuntimes,
       strategySubmissionPolicies: {
         [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
         [StrategyId.GRID]: createGridSubmissionPolicy(),
@@ -316,6 +317,130 @@ freshness } = {}) {
   }
 }
 
+function isGridTerminalOrder(order) {
+  return ["FILLED", "CANCELED", "CANCELLED", "REJECTED", "EXPIRED"].includes(order?.status)
+}
+
+function getGridOwnedOrders({ engine, symbol }) {
+  return engine.getOrders()
+    .filter((order) => order.market?.symbol === symbol)
+    .filter((order) => engine.getOrderOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })?.strategyId === StrategyId.GRID)
+    .filter((order) => !isGridTerminalOrder(order))
+}
+
+function createGridSubmissionPort({ engine, settings }) {
+  return async function submitGridOrder(order) {
+    const marketMetadata = engine.getCurrentMarketMetadata({
+      symbol: settings.symbol,
+    })
+    const result = await engine.submitStrategyDecision({
+      decision: {
+        actions: [{
+          side: order.side,
+          type: order.type,
+          quantity: order.quantity,
+          price: order.price,
+          strategyId: StrategyId.GRID,
+          positionId: settings.settingsId,
+          purpose: order.side === "BUY" ? "GRID_BUY" : "GRID_SELL",
+        }],
+      },
+      marketMetadata,
+    })
+    if (result?.ok !== true) {
+      throw result?.errors?.[0] ?? new Error("Grid order submission was not acknowledged")
+    }
+    const submittedOrder = result.data?.submittedOrders?.[0]
+    if (!submittedOrder) {
+      throw new Error(result.data?.explanation ?? "Grid order submission was deferred without an acknowledged order")
+    }
+    return submittedOrder
+  }
+}
+
+function createGridCancellationPort({ engine, symbol }) {
+  return async function cancelGridOwnedOrders() {
+    const errors = []
+    const orders = getGridOwnedOrders({ engine, symbol })
+    for (const order of orders) {
+      const result = await engine.cancelOwnedOrder({
+        order,
+        strategyId: StrategyId.GRID,
+        reason: "GRID_SHUTDOWN",
+      })
+      if (result?.ok !== true) {
+        errors.push(...(result?.errors ?? [new Error("Grid-owned order cancellation was not acknowledged")]))
+      }
+    }
+    const reconciliation = await engine.reconcileOwnedOrders({ symbol })
+    if (reconciliation?.ok !== true) {
+      errors.push(...(reconciliation?.errors ?? [new Error("Grid-owned order reconciliation was not acknowledged")]))
+    }
+    const remainingOrders = getGridOwnedOrders({ engine, symbol })
+    const unresolvedOrders = remainingOrders.filter((order) =>
+      ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
+    return {
+      ok: errors.length === 0,
+      reconciled: errors.length === 0,
+      remainingOrders,
+      unresolvedOrders,
+      errors,
+    }
+  }
+}
+
+function isGridTradingReady({ startup, resources, engine, symbol }) {
+  if (startup.tradingEnabled !== true || resources.userDataState.ready !== true ||
+      resources.userDataState.stopped === true ||
+      resources.userDataState.shutdownRequested === true ||
+      resources.userDataState.marketIntakeStopped === true) {
+    return false
+  }
+  return !(engine.getPausedMarkets?.() ?? []).includes(symbol)
+}
+
+function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }) {
+  const settings = createGridSettings({
+    ...pair,
+    symbol,
+    settingsId: `grid:${symbol}`,
+  })
+  const logger = createStrategyLogger({
+    logger: startup.logger,
+    strategyId: StrategyId.GRID,
+  })
+  return createGridRuntime({
+    settings,
+    submitLimitOrder: createGridSubmissionPort({ engine, settings }),
+    cancelOwnedOrders: createGridCancellationPort({ engine, symbol }),
+    isTradingReady: () => isGridTradingReady({
+      startup,
+      resources,
+      engine,
+      symbol,
+    }),
+    now: startup.now,
+    logger,
+  })
+}
+
+function createGridRuntimes({ startup, resources, engine }) {
+  const runtimes = startup.gridRuntimes ?? new Map()
+  for (const [symbol, pair] of Object.entries(startup.gridPairs ?? {})) {
+    runtimes.set(symbol, createGridRuntimeForMarket({
+      startup,
+      resources,
+      engine,
+      symbol,
+      pair,
+    }))
+  }
+  startup.gridRuntimes = runtimes
+}
+
 function createHarvesterTradingEngineActivator({ startup,
   portfolio,
   resources,
@@ -330,6 +455,11 @@ function createHarvesterTradingEngineActivator({ startup,
         freshness,
       }),
     )
+    createGridRuntimes({
+      startup,
+      resources,
+      engine: resources.tradingEngine,
+    })
     portfolio.processMarketPrice = resources.tradingEngine.processMarketPrice
     portfolio.processMarketBook = resources.tradingEngine.processBookTicker
   }
