@@ -16,7 +16,7 @@ This is the entry point for Harvester-specific documentation. Repository-wide ru
 
 ## Grid — issue #2298
 
-The independent `src/strategies/grid/` context ports the classic Farmzilla Grid algorithm and runtime event lifecycle. Its order submission and shutdown cancellation are injected through Harvester-owned ports; bootstrap forwards matching market prices and canonical fills and registers the grid shutdown participant. The feature remains disabled by default and cannot be activated through app configuration until execution-route, durable recovery and production-flow scenario acceptance are complete. It is separate from Coin Grabber Aggressive. See the [Grid implementation contract](../src/strategies/grid/README.md).
+The independent `src/strategies/grid/` context ports Farmzilla's Grid calculations and order lifecycle. Grid submits and cancels through Harvester's neutral strategy engine and owned-order registry; bootstrap composes canonical order/fill events, strategy logging, provider and market-data routing, startup restoration/reconciliation, and the fail-closed shutdown participant. Its lifecycle scenario is registered with HSR and `GRID_ORDER_LIFECYCLE` is included in the critical-behavior inventory. The feature remains disabled by default and requires explicit strategy/pair enablement, matching provider and market-data routes, and all normal Harvester readiness and safety gates. The config contains disabled TESTNET presets for BTCUSDT and ETHUSDT; review the sample ranges before enabling. Grid is separate from Coin Grabber Aggressive. See the [Grid implementation contract](../src/strategies/grid/README.md) and [issue #2298](https://github.com/45s/coinzilla/issues/2298).
 
 ## Current Harvester priority — P0 trading reliability
 
