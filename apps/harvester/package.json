@@ -430,7 +430,8 @@
       "src/use-cases/errors/strategy-decision-execution-error.test.js",
       "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
       "src/bootstrap/create-harvester-order-event-adapters.test.js",
-      "test/scenarios/grid/lifecycle/execution.test.js"
+      "test/scenarios/grid/lifecycle/execution.test.js",
+      "src/strategies/grid/use-cases/create-grid-order-event-adapter.test.js"
     ]
   },
   "scripts": {

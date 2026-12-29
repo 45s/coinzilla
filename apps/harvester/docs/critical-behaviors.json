@@ -7997,6 +7997,11 @@
           "path": "test/scenarios/shared/scenario-runner-strategy-registrations.test.js",
           "name": "publishes Grid with its executable lifecycle scenario",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-grid-order-event-adapter.test.js",
+          "name": "applies canonical execution fills to the matching Grid runtime",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
