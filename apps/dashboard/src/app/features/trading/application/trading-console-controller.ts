@@ -27,6 +27,23 @@ export interface TradingConsoleWorkspace {
   readonly observedAt: string
 }
 
+export interface TradingConsoleSizingInput {
+  readonly availableBalance: string
+  readonly leverage: number
+  readonly price: string
+  readonly quantityPrecision: number
+  readonly minimumQuantity: string
+  readonly maximumQuantity?: string
+}
+
+export interface TradingConsoleSizingContext {
+  readonly workspace: TradingConsoleWorkspace
+  readonly symbol: string
+  readonly side: TradingOrderSide
+  readonly orderType: TradingOrderType
+  readonly limitPrice: string
+}
+
 export interface TradingConsoleEnvelope<T> {
   readonly ok: boolean
   readonly data?: T
@@ -57,6 +74,7 @@ export interface TradingConsoleCapability {
   readonly symbol?: string
   readonly tradeSide: string
   readonly reduceOnly: boolean
+  getSizingInput?(context: TradingConsoleSizingContext): TradingConsoleSizingInput | null
 }
 
 export interface TradingConsoleCapabilities {
@@ -231,77 +249,59 @@ function readFuturesSettings(workspace: TradingConsoleWorkspace): FuturesTrading
   }
 }
 
-function availableUsdtBalance(workspace: TradingConsoleWorkspace): string | null {
-  const balances = readResultData(workspace, "balances")
-  if (!Array.isArray(balances)) return null
-  for (const value of balances) {
-    const balance = asRecord(value)
-    const free = asRecord(balance?.["free"])
-    const asset = asRecord(free?.["asset"])
-    if (asset?.["code"] === "USDT" && typeof free?.["amount"] === "string") return free["amount"]
-  }
-  return null
-}
-
 function setBalancePercentage({
   percentage,
   stateManager,
   runtime,
+  capabilities,
 }: {
   percentage: number
   stateManager: StateManager
   runtime: TradingConsoleRuntime
+  capabilities: TradingConsoleCapabilities
 }): void {
   const state = stateManager.getState()
   const workspace = state.workspace
-  if (!workspace || workspace.provider !== "bitunix" || workspace.marketType !== "futures") {
-    stateManager.update({ sizingMessage: "Futures account data is unavailable; refresh the workspace.", sizingPercentage: percentage })
+  const capability = capabilities.get({
+    broker: state.broker,
+    marketType: state.marketType,
+  })
+  if (!workspace || state.marketType !== "futures" || !capability?.getSizingInput) {
+    stateManager.update({
+      sizingMessage: "Futures account data is unavailable; refresh the workspace.",
+      sizingPercentage: percentage,
+    })
     return
   }
   const observedAt = Date.parse(workspace.observedAt)
   const now = runtime.now()
   if (!Number.isFinite(observedAt) || now - observedAt > 60_000 || observedAt > now + 5_000) {
-    stateManager.update({ sizingMessage: "Account snapshot is stale; refresh the workspace before sizing.", sizingPercentage: percentage })
-    return
-  }
-  const filters = asRecord(readResultData(workspace, "symbolFilters"))
-  const prices = asRecord(readResultData(workspace, "prices"))
-  const settings = readFuturesSettings(workspace)
-  const availableBalance = availableUsdtBalance(workspace)
-  const usesLimitPrice = state.orderType === "LIMIT" && state.price.trim().length > 0
-  const price = usesLimitPrice
-    ? state.price.trim()
-    : typeof prices?.["markPrice"] === "string" ? prices["markPrice"]
-      : typeof prices?.["price"] === "string" ? prices["price"] : ""
-  const priceSource = usesLimitPrice ? "entered limit price" : "current market-price estimate"
-  const leverage = state.side === "BUY"
-    ? settings?.longLeverage ?? settings?.leverage
-    : settings?.shortLeverage ?? settings?.leverage
-  const quantityPrecision = filters?.["basePrecision"]
-  const minimumQuantity = filters?.["minTradeVolume"]
-  const maximumQuantity = state.orderType === "LIMIT"
-    ? filters?.["maxLimitOrderVolume"]
-    : filters?.["maxMarketOrderVolume"]
-  if (
-    typeof quantityPrecision !== "number"
-    || typeof minimumQuantity !== "string"
-    || typeof leverage !== "number"
-    || leverage <= 0
-  ) {
     stateManager.update({
-      sizingMessage: "Verified symbol precision, minimum quantity and leverage are required before sizing.",
+      sizingMessage: "Account snapshot is stale; refresh the workspace before sizing.",
       sizingPercentage: percentage,
     })
     return
   }
+  const sizingInput = capability.getSizingInput({
+    workspace,
+    symbol: state.symbol,
+    side: state.side,
+    orderType: state.orderType,
+    limitPrice: state.price,
+  })
+  if (!sizingInput) {
+    stateManager.update({
+      sizingMessage: "Verified balance, price, leverage and exchange quantity rules are required before sizing.",
+      sizingPercentage: percentage,
+    })
+    return
+  }
+  const priceSource = state.orderType === "LIMIT" && state.price.trim().length > 0
+    ? "entered limit price"
+    : "current market-price estimate"
   const result = calculateFuturesOrderQuantity({
-    availableBalance: availableBalance ?? "",
+    ...sizingInput,
     percentage,
-    leverage,
-    price,
-    quantityPrecision,
-    minimumQuantity,
-    ...(typeof maximumQuantity === "string" ? { maximumQuantity } : {}),
   })
   if (!result["ok"]) {
     stateManager.update({ sizingMessage: result.reason, sizingPercentage: percentage })
@@ -311,7 +311,7 @@ function setBalancePercentage({
     qty: result.quantity,
     sizingPercentage: percentage,
     sizingMessage: percentage + "% of available USDT balance (" + result.marginBudget
-      + " USDT initial-margin budget) at " + leverage + "x using the " + priceSource
+      + " USDT initial-margin budget) at " + sizingInput.leverage + "x using the " + priceSource
       + ". Fees and maintenance margin are not included.",
   })
 }
@@ -501,7 +501,7 @@ function createWorkspaceRefresh({
       })
       const sizingPercentage = stateManager.getState().sizingPercentage
       if (sizingPercentage !== null) {
-        setBalancePercentage({ percentage: sizingPercentage, stateManager, runtime })
+        setBalancePercentage({ percentage: sizingPercentage, stateManager, runtime, capabilities })
       }
     } catch (error) {
       const currentState = stateManager.getState()
@@ -740,18 +740,18 @@ export function createTradingConsoleController(
     setSide: (value: TradingOrderSide) => {
       stateManager.update({ side: value })
       const percentage = stateManager.getState().sizingPercentage
-      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime })
+      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
     },
     setOrderType: (value: TradingOrderType) => {
       stateManager.update({ orderType: value })
       const percentage = stateManager.getState().sizingPercentage
-      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime })
+      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
     },
     setQuantity: (value: string) => stateManager.update({ qty: value, sizingMessage: null, sizingPercentage: null }),
     setPrice: (value: string) => {
       stateManager.update({ price: value })
       const percentage = stateManager.getState().sizingPercentage
-      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime })
+      if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
     },
     futuresSettings: () => {
       const currentWorkspace = stateManager.getState().workspace
@@ -761,6 +761,7 @@ export function createTradingConsoleController(
       percentage,
       stateManager,
       runtime: options.runtime,
+      capabilities: options.capabilities,
     }),
     setEffect: (value: string) => stateManager.update({ effect: value }),
     refresh,
