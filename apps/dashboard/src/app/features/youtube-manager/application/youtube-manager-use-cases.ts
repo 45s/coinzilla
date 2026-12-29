@@ -16,6 +16,34 @@ function validateGoogleAuthorizationUrl(value: string): string {
   return value
 }
 
+async function prepareCommentForSubmission({ api, draft, accounts }: {
+  readonly api: YouTubeManagerApiPort
+  readonly draft: CommentDraft
+  readonly accounts: readonly YouTubeAccount[]
+}): Promise<CommentDraft> {
+  try {
+    if (draft.status !== "draft" || !accounts.some((account) => account.id === draft.accountId && account.status === "connected")) {
+      throw new Error("Only a new record assigned to a connected account can be published.")
+    }
+    const preparedDraft = (await api.markDraftReady(draft.id)).draft
+    if (!canSubmitDraft({ draft: preparedDraft, accounts, submissions: [] })) {
+      throw new Error("The prepared comment is not eligible for submission.")
+    }
+    return preparedDraft
+  } catch (cause) {
+    try {
+      await api.cancelDraft(draft.id)
+    } catch (cleanupCause) {
+      throw new AggregateError(
+        [cause, cleanupCause],
+        "YouTube Manager could not prepare the comment or clean up its internal record.",
+        { cause },
+      )
+    }
+    throw cause
+  }
+}
+
 export interface YouTubeManagerApiPort {
   getSession(): Promise<{ readonly authenticated: boolean }>
   pair(pairingCode: string): Promise<unknown>
@@ -75,27 +103,11 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
         throw new Error("A unique submission key is required for each public comment.")
       }
       const created = await api.createDraft(validatedInput)
-      let preparedDraft: CommentDraft
-      try {
-        if (created.draft.status !== "draft" || !accounts.some((account) => account.id === created.draft.accountId && account.status === "connected")) {
-          throw new Error("Only a new record assigned to a connected account can be published.")
-        }
-        preparedDraft = (await api.markDraftReady(created.draft.id)).draft
-        if (!canSubmitDraft({ draft: preparedDraft, accounts, submissions: [] })) {
-          throw new Error("The prepared comment is not eligible for submission.")
-        }
-      } catch (cause) {
-        try {
-          await api.cancelDraft(created.draft.id)
-        } catch (cleanupCause) {
-          throw new AggregateError(
-            [cause, cleanupCause],
-            "YouTube Manager could not prepare the comment or clean up its internal record.",
-            { cause },
-          )
-        }
-        throw cause
-      }
+      const preparedDraft = await prepareCommentForSubmission({
+        api,
+        draft: created.draft,
+        accounts,
+      })
       try {
         const response = await api.submitDraft(preparedDraft.id, submissionKey)
         return Object.freeze({ ok: true as const, submission: response.submission })
