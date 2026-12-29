@@ -313,27 +313,9 @@ async function processFilledOrder({
   })
 }
 
-const processingFilledOrders = new Set()
-
-async function processFilledOrderOnce(input) {
-  const { orderKey } = input
-  if (processingFilledOrders.has(orderKey)) {
-    return {
-      matched: true,
-      deferred: true,
-      reason: "replacement-submission-in-flight",
-    }
-  }
-  processingFilledOrders.add(orderKey)
-  try {
-    return await processFilledOrder(input)
-  } finally {
-    processingFilledOrders.delete(orderKey)
-  }
-}
-
 async function processPendingFilledOrders({ context,
-placeOrder }) {
+placeOrder,
+processFilledOrderOnce }) {
   if (!context.isTradingReady({
     symbol: context.settings.symbol,
     strategyId: StrategyId.GRID,
@@ -372,6 +354,25 @@ executedOrder }) {
 
 export function createGridFillManager({ context,
 placeOrder } = {}) {
+  const processingFilledOrders = new Set()
+
+  async function processFilledOrderOnce(input) {
+    const { orderKey } = input
+    if (processingFilledOrders.has(orderKey)) {
+      return {
+        matched: true,
+        deferred: true,
+        reason: "replacement-submission-in-flight",
+      }
+    }
+    processingFilledOrders.add(orderKey)
+    try {
+      return await processFilledOrder(input)
+    } finally {
+      processingFilledOrders.delete(orderKey)
+    }
+  }
+
   async function observeOrder({ executedOrder,
   fill } = {}) {
     if (context.stopped || !executedOrder ||
@@ -412,7 +413,10 @@ placeOrder } = {}) {
   }
   return Object.freeze({
     observeOrder,
-    processPendingFilledOrders: () => processPendingFilledOrders({ context,
-    placeOrder }),
+    processPendingFilledOrders: () => processPendingFilledOrders({
+      context,
+      placeOrder,
+      processFilledOrderOnce,
+    }),
   })
 }
