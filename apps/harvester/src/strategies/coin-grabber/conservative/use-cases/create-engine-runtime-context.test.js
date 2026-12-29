@@ -1075,3 +1075,36 @@ nodeTest("rejects owned-order cancellation when registry identity or market prov
   })
   assert.equal(mismatchedMarket.ok, false)
 })
+
+nodeTest("defaults optional LPR STOP admission callbacks to unblocked", () => {
+  const absent = createLegacyPositionReducerStopAdmissionCallbacks()
+  const missingMethods = createLegacyPositionReducerStopAdmissionCallbacks({
+    dependencies: {
+      legacyPositionReducerStopWorkflow: {},
+    },
+  })
+  const historicalAbsent = createRecoverySellerStopAdmissionCallbacks()
+
+  for (const callbacks of [absent, missingMethods, historicalAbsent]) {
+    assert.equal(callbacks.isLegacyPositionReducerBuyAdmissionBlocked(), false)
+    assert.equal(callbacks.isLegacyPositionReducerSellAdmissionBlocked(), false)
+  }
+})
+
+nodeTest("uses injected volatility markets and disables protection without a data provider", () => {
+  const configuredVolatilityPairs = {
+    ADAUSDT: { enabled: true },
+  }
+  const runtime = createMarketVolatilityRuntime({
+    dependencies: {
+      volatilityPairs: configuredVolatilityPairs,
+    },
+    pairs: {
+      DOGEUSDT: { enabled: true },
+    },
+  })
+
+  assert.equal(runtime.volatilityPairs, configuredVolatilityPairs)
+  assert.equal(runtime.volatilityProtectionEnabled, false)
+  assert.equal(runtime.isVolatilityProtectionEnabledForSymbol("ADAUSDT"), false)
+})
