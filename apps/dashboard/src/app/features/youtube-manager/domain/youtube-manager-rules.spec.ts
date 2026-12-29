@@ -14,7 +14,6 @@ import {
   parseYouTubeVideoId,
   statusLabel,
   validateDraftInput,
-  validatePairingCode,
 } from "./youtube-manager-rules"
 
 const connected: YouTubeAccount = {
