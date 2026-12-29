@@ -203,7 +203,7 @@ test("reports an owned Recovery SELL as unnecessary when inventory is already at
 
 test("returns an explicit typed failure when cancellation metadata is unavailable", async () => {
   const result = await cancelStaleShutdownRecoverySells({
-    dependencies: createCoverageDependencies({ metadata: undefined }),
+    dependencies: createCoverageDependencies({ metadata: null }),
     symbol: "ADAUSDT",
     assessment: { covered: false },
   })
