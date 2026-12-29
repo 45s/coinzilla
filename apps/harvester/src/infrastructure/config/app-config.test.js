@@ -704,29 +704,46 @@ test("validates explicit persistence component names independently", () => {
 })
 
 
-test("registers Grid but keeps it disabled with no configured markets", () => {
+test("registers Grid disabled by default and validates complete market settings", () => {
   const config = createAppConfig()
-  assert.equal(config.strategies[StrategyId.GRID].enabled,
-  false)
-  assert.deepEqual(config.strategies[StrategyId.GRID].pairs,
-  {})
-  assert.equal(validateConfig(config),
-  config)
+  assert.equal(config.strategies[StrategyId.GRID].enabled, false)
+  assert.deepEqual(config.strategies[StrategyId.GRID].pairs, {})
+  assert.equal(validateConfig(config), config)
 
-  config.strategies[StrategyId.GRID].enabled = true
+  const enabledWithoutMarkets = createAppConfig()
+  enabledWithoutMarkets.strategies[StrategyId.GRID].enabled = true
   assert.throws(
-    () => validateConfig(config),
+    () => validateConfig(enabledWithoutMarkets),
     (error) => error instanceof ConfigValidationError &&
-      error.path === `strategies.${StrategyId.GRID}.enabled`,
-    "Grid must remain disabled until its Harvester lifecycle is accepted",
+      error.path === `strategies.${StrategyId.GRID}.pairs`,
+    "Grid must have at least one explicitly enabled market before activation",
   )
 
   const configuredMarket = createAppConfig()
-  configuredMarket.strategies[StrategyId.GRID].pairs.TESTUSDT = { enabled: true }
+  configuredMarket.strategies[StrategyId.GRID] = {
+    enabled: true,
+    pairs: {
+      TESTUSDT: {
+        enabled: true,
+        tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+        minRangePrice: 0.05,
+        maxRangePrice: 0.1,
+        levels: 10,
+        amount: 100,
+        makerFee: 0.001,
+        takerFee: 0.001,
+        precision: 5,
+        sizePrecision: 2,
+      },
+    },
+  }
+  assert.equal(validateConfig(configuredMarket), configuredMarket)
+
+  configuredMarket.strategies[StrategyId.GRID].pairs.TESTUSDT.sizePrecision = 0.5
   assert.throws(
     () => validateConfig(configuredMarket),
     (error) => error instanceof ConfigValidationError &&
-      error.path === `strategies.${StrategyId.GRID}.pairs`,
-    "markets must not be configured before the strategy runtime is fully integrated",
+      error.path === `strategies.${StrategyId.GRID}.pairs.TESTUSDT.sizePrecision`,
+    "Grid precision must be explicit and integer-valued",
   )
 })
