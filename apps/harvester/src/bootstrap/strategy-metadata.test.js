@@ -81,6 +81,7 @@ test("application strategy configuration uses canonical strategy IDs", () => {
 })
 
 test("resolves canonical and historical LPR display names without changing stored identifiers", () => {
+  assert.equal(getStrategyDisplayName({ strategyId: StrategyId.CLASSIC_SPOT_GRID }), "Classic Spot Grid")
   assert.equal(getStrategyDisplayName({ strategyId: "legacy-position-reducer" }), "Legacy Position Reducer")
   assert.equal(getStrategyDisplayName({ strategyId: "RS_recoverySeller" }), "Legacy Position Reducer")
   assert.equal(getStrategyDisplayName({ strategyId: "recovery-seller" }), "Legacy Position Reducer")
