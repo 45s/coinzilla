@@ -1240,7 +1240,7 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
 
 function makePendingRecoveryBuyOrder({ clientOrderId = "rs-buy-pending" } = {}) {
   return new CanonicalOrder({
-    clientOrderId,
+    ...(clientOrderId === null ? {} : { clientOrderId }),
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
