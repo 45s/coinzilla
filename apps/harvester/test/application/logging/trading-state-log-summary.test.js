@@ -23,6 +23,7 @@ const recoveryLedger = {
   market: position.market,
   buyCost: "10.5",
   netSellProceeds: "0",
+  netBaseQuantity: "0",
   outstandingRecoveryAmount: "10.5",
   realizedNetProfit: "-10.5",
   appliedFillIds: ["fill-1", "fill-2"],
