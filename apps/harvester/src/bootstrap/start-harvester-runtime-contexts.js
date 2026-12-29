@@ -252,6 +252,7 @@ freshness } = {}) {
       conservativeStrategyPolicy,
       eventPublisher: startup.eventPublisher,
       appConfig: startup.appConfig,
+      gridPairs: startup.gridPairs,
       getPortfolio: portfolio.getPortfolio,
       getRecoveryLedger: portfolio.getRecoveryLedger,
       getMarketMetadata: portfolio.getMarketMetadata,

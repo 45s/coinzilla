@@ -71,8 +71,9 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
     const legacyPositionReducerPair = strategyId === StrategyId.LEGACY_POSITION_REDUCER
       ? dependencies.legacyPositionReducerPairs?.[symbol]
       : undefined
+    const gridPair = strategyId === StrategyId.GRID ? gridPairs[symbol] : undefined
     const externalOrdersPolicy = legacyPositionReducerPair?.externalOrdersPolicy ??
-      pairs[symbol]?.externalOrdersPolicy
+      gridPair?.externalOrdersPolicy ?? pairs[symbol]?.externalOrdersPolicy
     return externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
       hasUnownedOpenOrdersForSymbol({ symbol })
   }
