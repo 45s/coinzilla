@@ -221,6 +221,7 @@ test("uses a distinct settings fingerprint when the Grid trading environment cha
   const testnet = createFixture()
   const testnetSettingsId = testnet.startup.gridSettingsIds.get("BTCUSDT")
   const liveStartup = createScenarioStartup()
+  liveStartup.tradingMode = TRADING_ENVIRONMENTS.LIVE
   liveStartup.gridPairs.BTCUSDT = {
     ...GRID_PAIR,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
