@@ -1,5 +1,6 @@
 import { BitunixFuturesBroker, BitunixFuturesConfig } from "@coinzilla/brokers"
 import { createFuturesTradingConsole } from "../use-cases/create-futures-trading-console.js"
+import { readBitunixPendingConditionalOrders, readBitunixPendingOrders } from "../infrastructure/bitunix-futures-pending-order-reader.js"
 
 function safeMessage(value) {
   return String(value ?? "Bitunix Futures trading console initialization failed").replace(
@@ -72,42 +73,6 @@ function resolveConfiguration({ env }) {
 }
 
 
-const PAGE_SIZE = 100
-const MAX_PAGES = 100
-
-async function readAllPages({ readPage, readItems, expectedTotal }) {
-  const items = []
-  let skip = 0
-  let total
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await readPage({ limit: PAGE_SIZE, skip })
-    if (result?.ok !== true) return result
-    const pageItems = readItems(result)
-    if (!Array.isArray(pageItems) || pageItems.length > PAGE_SIZE) {
-      return { ok: false, errors: [{ code: "BITUNIX_FUTURES_INVALID_PAGE", message: "The exchange returned an invalid reconciliation page." }] }
-    }
-    if (expectedTotal) {
-      if (!Number.isSafeInteger(result.data?.total) || result.data.total < 0) {
-        return { ok: false, errors: [{ code: "BITUNIX_FUTURES_INVALID_TOTAL", message: "The exchange returned an invalid reconciliation total." }] }
-      }
-      if (total === undefined) total = result.data.total
-      if (total !== result.data.total) {
-        return { ok: false, errors: [{ code: "BITUNIX_FUTURES_TOTAL_CHANGED", message: "The pending-order total changed during reconciliation." }] }
-      }
-    }
-    items.push(...pageItems)
-    if (expectedTotal) {
-      if (items.length > total) return { ok: false, errors: [{ code: "BITUNIX_FUTURES_PAGE_OVERFLOW", message: "Reconciliation pages exceeded the reported total." }] }
-      if (items.length === total) return { ok: true, data: items }
-      if (pageItems.length === 0) return { ok: false, errors: [{ code: "BITUNIX_FUTURES_INCOMPLETE_PAGES", message: "Reconciliation ended before all reported items were read." }] }
-    } else if (pageItems.length < PAGE_SIZE) {
-      return { ok: true, data: items }
-    }
-    skip += pageItems.length
-  }
-  return { ok: false, errors: [{ code: "BITUNIX_FUTURES_PAGE_LIMIT", message: "Reconciliation exceeded its bounded page limit." }] }
-}
-
 function createBitunixFuturesPort({ broker }) {
   return {
     connect: () => broker.connect(),
@@ -116,16 +81,8 @@ function createBitunixFuturesPort({ broker }) {
     listTradableMarkets: () => broker.getExchangeMarkets(),
     readBalances: ({ assetCode }) => broker.getBalances({ marginCoin: assetCode }),
     readPositions: () => broker.getFuturesPositions(),
-    readPendingOrders: () => readAllPages({
-      readPage: query => broker.getFuturesPendingOrders(query),
-      readItems: result => result.data?.orders,
-      expectedTotal: true,
-    }),
-    readPendingConditionalOrders: () => readAllPages({
-      readPage: query => broker.getFuturesPendingTpSlOrders(query),
-      readItems: result => result.data,
-      expectedTotal: false,
-    }),
+    readPendingOrders: () => readBitunixPendingOrders({ broker }),
+    readPendingConditionalOrders: () => readBitunixPendingConditionalOrders({ broker }),
     readMarketRules: input => broker.getSymbolFilters(input),
     readMarketPrices: input => broker.getPrices(input),
     readTradingSettings: input => broker.getFuturesTradingSettings(input),
