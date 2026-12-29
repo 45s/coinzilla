@@ -8023,6 +8023,11 @@
           "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
           "name": "fails startup when the neutral engine cannot reconcile restored Grid orders",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "name": "retains a filled Grid order and retries its paired replacement after deferred submission",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -8035,7 +8040,8 @@
         "Startup restores Grid-owned orders into exact configured levels and reconciles broker state before user-data and market-data services activate.",
         "A settings fingerprint mismatch, unresolved submission, incomplete fill reconciliation, or unprocessed terminal fill blocks startup.",
         "Shutdown cancels and reconciles every Grid-owned order and fails closed unless terminal state is authoritatively confirmed.",
-        "Grid remains disabled by default; configured execution and market-data routes, account readiness, market freshness, operator gates, and safety checks remain mandatory."
+        "Grid remains disabled by default; configured execution and market-data routes, account readiness, market freshness, operator gates, and safety checks remain mandatory.",
+        "A deferred or rejected paired-order submission retains the terminal fill and original level ownership until the replacement is acknowledged; the next accepted market-price event retries it."
       ]
     }
   ],

@@ -14,7 +14,9 @@ strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
   only when the current level has no SELL order.
 - A matching owned FILLED order creates the paired order at the adjacent level.
   Partial fills and canonical base-asset commissions are aggregated by fill ID;
-  incomplete fill evidence defers replacement until reconciliation.
+  incomplete fill evidence defers replacement until reconciliation. A deferred
+  or rejected paired-order submission keeps the filled order pending and retries
+  on the next accepted market-price event; it is not silently discarded.
 - Base commission is deducted from replacement quantity. BUY fills raise the
   paired SELL to commission-adjusted break-even when required.
 

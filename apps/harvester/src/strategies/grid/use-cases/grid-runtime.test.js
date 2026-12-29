@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { createGridSettings } from "../domain/grid-settings.js"
 import { createGridRuntime } from "./grid-runtime.js"
 
-function fixture() {
+function fixture({ submitLimitOrder } = {}) {
   const settings = createGridSettings({ minRangePrice: 10,
   maxRangePrice: 14,
   levels: 4,
@@ -20,8 +20,17 @@ function fixture() {
     settings,
     now: () => 20_000,
     isTradingReady: () => true,
-    submitLimitOrder: async (order) => { const placed = { ...order,
-    id: nextId++ }; submitted.push(placed); return placed },
+    submitLimitOrder: async (order) => {
+      if (submitLimitOrder) {
+        return submitLimitOrder(order, submitted)
+      }
+      const placed = {
+        ...order,
+        id: nextId++,
+      }
+      submitted.push(placed)
+      return placed
+    },
     cancelOwnedOrders: async () => ({ ok: true,
     reconciled: true,
     remainingOrders: [],
@@ -69,6 +78,44 @@ test("matches owned fills and submits the paired opposite order", async () => {
   ["SELL",
   12,
   1])
+})
+
+test("retains a filled Grid order and retries its paired replacement after deferred submission", async () => {
+  let deferSell = true
+  const { runtime, submitted } = fixture({
+    submitLimitOrder: async (order, orders) => {
+      if (order.side === "SELL" && deferSell) {
+        deferSell = false
+        return undefined
+      }
+      const placed = {
+        ...order,
+        id: orders.length + 1,
+      }
+      orders.push(placed)
+      return placed
+    },
+  })
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  const [buy] = submitted
+  const result = await runtime.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: buy.id,
+      price: 11,
+      quantity: 1,
+      commission: 0,
+    },
+  })
+  assert.equal(result.deferred, true)
+  assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 1,
+    "The filled order must remain tracked until its paired replacement is acknowledged.")
+  await runtime.observePrice({ currentPrice: 13 })
+  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["SELL", 12])
+  assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 0)
 })
 
 test("ignores fills not owned by this grid or belonging to another market", async () => {

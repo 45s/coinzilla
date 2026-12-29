@@ -176,12 +176,19 @@ placeOrder }) {
     executedOrder,
     accumulated: context.accumulatedFills.get(orderKey),
   })
+  const replacementSubmission = await placeOrder(replacement)
+  if (replacementSubmission === undefined) {
+    return {
+      matched: true,
+      deferred: true,
+      reason: "replacement-submission-not-acknowledged",
+    }
+  }
   ownedLevel.orders = ownedLevel.orders.filter((order) =>
     String(order.id) !== orderKey &&
     (clientOrderId === undefined || order.clientOrderId !== clientOrderId))
   clearFillState({ context,
   orderKey })
-  await placeOrder(replacement)
   context.stats.update({
     side: executedOrder.side,
     price: Number(ownedOrder.price),
