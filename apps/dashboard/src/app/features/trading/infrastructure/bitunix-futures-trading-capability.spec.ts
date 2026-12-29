@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import { BitunixFuturesTradingCapability } from "./bitunix-futures-trading-capability"
+import type { TradingConsoleWorkspace } from "../application/trading-console-controller"
 
-function createWorkspace() {
+function createWorkspace(): TradingConsoleWorkspace {
   return {
     provider: "bitunix",
     marketType: "futures",
