@@ -109,7 +109,8 @@
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/use-cases/synchronize-account-history/"
+    "src/use-cases/synchronize-account-history/",
+    "src/strategies/grid/"
   ],
   "behaviors": [
     {
@@ -7728,7 +7729,7 @@
         },
         {
           "path": "src/infrastructure/config/app-config.test.js",
-          "name": "registers Grid but keeps it disabled with no configured markets",
+          "name": "registers Grid disabled by default and validates complete market settings",
           "kind": "normal"
         }
       ],
@@ -7738,7 +7739,7 @@
         "The generic application configuration boundary validates only application-wide structure and delegates each strategy schema to its owning strategy validator.",
         "Each strategy validator owns its settings, pair constraints, and strategy-specific configuration errors.",
         "Missing strategy validators, malformed strategy configuration, and unsupported values fail before runtime composition.",
-        "Grid is registered as a distinct strategy but remains disabled with no configured markets until its execution route, durable restoration, and production-flow acceptance are complete."
+        "Grid is disabled by default; enabled markets require complete Grid settings and a matching execution and market-data route."
       ]
     },
     {
@@ -7898,6 +7899,106 @@
         "Broker/API failures, unsupported or mismatched markets, incomplete constraints and conflicting provider metadata fail startup without partially persisting the batch.",
         "Market metadata synchronization is read-only and does not place, cancel, amend or otherwise mutate exchange orders.",
         "Strategy-owned pair configuration remains the source of strategy settings; market specifications are centralized and shared by every strategy."
+      ]
+    },
+    {
+      "id": "GRID_ORDER_LIFECYCLE",
+      "title": "Grid strategy owns its price levels, orders, fills, restoration and shutdown",
+      "sourceModules": [
+        "src/strategies/grid/domain/grid-calculations.js",
+        "src/strategies/grid/domain/grid-settings.js",
+        "src/strategies/grid/domain/grid-stats.js",
+        "src/strategies/grid/domain/submission-ownership.js",
+        "src/strategies/grid/infrastructure/validate-config.js",
+        "src/strategies/grid/use-cases/grid-runtime-state.js",
+        "src/strategies/grid/use-cases/create-grid-order-manager.js",
+        "src/strategies/grid/use-cases/create-grid-fill-manager.js",
+        "src/strategies/grid/use-cases/create-grid-market-manager.js",
+        "src/strategies/grid/use-cases/create-grid-shutdown-manager.js",
+        "src/strategies/grid/use-cases/create-grid-submission-policy.js",
+        "src/strategies/grid/use-cases/create-grid-order-event-adapter.js",
+        "src/strategies/grid/use-cases/grid-runtime.js",
+        "src/strategies/grid/bootstrap/create-shutdown-participant.js",
+        "src/bootstrap/providers/resolve-execution-symbols-by-provider.js",
+        "src/bootstrap/providers/resolve-market-data-symbols-by-provider.js",
+        "src/bootstrap/start-harvester-runtime-contexts.js",
+        "src/bootstrap/start-harvester/service-startup.js",
+        "src/bootstrap/start-harvester/shutdown-lifecycle.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/strategies/grid/domain/grid-calculations.test.js",
+          "name": "calculates Farmzilla price levels with significant-digit precision",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/grid-settings.test.js",
+          "name": "creates validated Grid settings and deterministic price levels",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/submission-ownership.test.js",
+          "name": "Grid submission ownership accepts matching settings id, purpose, and side",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "name": "submits initial BUY levels below current price in descending order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "name": "aggregates unique partial fills and base commissions before paired replacement",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "name": "commission-pending partial fills defer replacement until the missing fill is reconciled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "name": "restores broker-owned orders into their exact Grid price levels",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "name": "fails closed when restored Grid order price is outside configured levels",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-grid-submission-policy.test.js",
+          "name": "Grid submission policy blocks new orders while Harvester is stopping",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-shutdown-participant.test.js",
+          "name": "Grid shutdown participant stops every configured market runtime",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/resolve-execution-symbols-by-provider.test.js",
+          "name": "routes enabled Grid markets through the shared provider account",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/resolve-market-data-symbols-by-provider.test.js",
+          "name": "subscribes to enabled Grid-only markets through the shared market-data route",
+          "kind": "normal"
+        }
+      ],
+      "runtimeStatus": "active",
+      "limitation": "Grid is composed through the neutral broker and shared Harvester lifecycle, but the exact-head production-flow scenario and coverage acceptance must pass before this behavior is treated as merge-ready. No LIVE or TESTNET order activity is authorized by these tests.",
+      "invariants": [
+        "Grid uses the shared strategy submission and cancellation workflow; it never calls a provider broker directly.",
+        "Every Grid order carries the Grid strategy ID, a configuration-fingerprinted settings ID, and a side-matched GRID_BUY or GRID_SELL purpose.",
+        "Only matching strategy-owned canonical orders can update Grid levels or create paired replacement orders.",
+        "Fill IDs are idempotent; partial fills and incomplete commission evidence cannot trigger a replacement before terminal fill reconciliation.",
+        "Startup restores Grid-owned orders into exact configured levels and reconciles broker state before user-data and market-data services activate.",
+        "A settings fingerprint mismatch, unresolved submission, incomplete fill reconciliation, or unprocessed terminal fill blocks startup.",
+        "Shutdown cancels and reconciles every Grid-owned order and fails closed unless terminal state is authoritatively confirmed.",
+        "Grid remains disabled by default; configured execution and market-data routes, account readiness, market freshness, operator gates, and safety checks remain mandatory."
       ]
     }
   ],
@@ -11981,6 +12082,132 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/strategies/grid/bootstrap/create-shutdown-participant.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/grid-calculations.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/grid-settings.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/grid-stats.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/submission-ownership.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/create-grid-fill-manager.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/create-grid-market-manager.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/create-grid-order-event-adapter.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/create-grid-order-manager.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/create-grid-shutdown-manager.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/create-grid-submission-policy.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/grid-runtime-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/grid-runtime.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
       "baselineStatus": "new",
       "minimum": {
@@ -13090,15 +13317,6 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/grid/infrastructure/validate-config.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
       }
     },
     {
