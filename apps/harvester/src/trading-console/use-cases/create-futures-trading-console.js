@@ -1,5 +1,5 @@
 import { createOrderSubmitter } from "./create-futures-order-submitter.js"
-import { resultError, safeMessage, sanitizeResult } from "./trading-console-result-boundary.js"
+import { resultError, safeMessage, sanitizeResult, TradingConsoleMarketError } from "./trading-console-result-boundary.js"
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED"])
@@ -50,7 +50,10 @@ async function loadMarketCatalog({ port, state }) {
   }))
   const symbols = markets.map((market) => market.symbol)
   if (new Set(symbols).size !== symbols.length) {
-    throw new TypeError("Futures market catalog contains duplicate symbols")
+    throw new TradingConsoleMarketError({
+      code: "HARVESTER_TRADING_CONSOLE_MARKET_CATALOG_INVALID",
+      message: "The Futures market catalog contains duplicate symbols.",
+    })
   }
   state.availableSymbols = symbols
   return {
@@ -62,9 +65,10 @@ async function loadMarketCatalog({ port, state }) {
 function resolveAvailableSymbol({ symbol, state }) {
   const normalizedSymbol = normalizeSymbol(symbol)
   if (!state.availableSymbols.includes(normalizedSymbol)) {
-    throw new TypeError(
-      `Futures market ${normalizedSymbol} is not currently OPEN and API-tradable.`,
-    )
+    throw new TradingConsoleMarketError({
+      code: "HARVESTER_TRADING_CONSOLE_MARKET_UNAVAILABLE",
+      message: `Futures market ${normalizedSymbol} is not currently OPEN and API-tradable.`,
+    })
   }
   return normalizedSymbol
 }
@@ -486,7 +490,10 @@ function createLifecycle({ port, state, ensurePrivateSession, reconcile }) {
           state,
         })
         if (state.availableSymbols.length === 0) {
-          throw new TypeError("Futures has no currently OPEN and API-tradable markets")
+          throw new TradingConsoleMarketError({
+            code: "HARVESTER_TRADING_CONSOLE_NO_TRADABLE_MARKETS",
+            message: "No Futures markets are currently OPEN and API-tradable.",
+          })
         }
         state.selectedSymbol = defaultMarketSymbol({
           symbols: state.availableSymbols,
