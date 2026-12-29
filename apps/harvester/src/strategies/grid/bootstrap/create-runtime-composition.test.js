@@ -425,9 +425,13 @@ test("fails closed when a Grid-owned order cancellation is rejected", async () =
 
   fixture.composition.restoreOwnedOrders()
   await fixture.composition.reconcileRestoredOrders()
-  const result = await fixture.startup.gridRuntimes.get("BTCUSDT").stop()
-
-  assert.equal(result.ok, false)
-  assert.equal(result.remainingOrders.length, 1)
-  assert.equal(result.errors.length > 0, true)
+  await assert.rejects(
+    fixture.startup.gridRuntimes.get("BTCUSDT").stop(),
+    /Grid order submission was not acknowledged|Grid-owned order cancellation was not acknowledged|Grid shutdown left owned orders active/,
+  )
+  assert.equal(
+    fixture.startup.gridRuntimes.get("BTCUSDT").getSnapshot().stopping,
+    true,
+    "A failed cancellation must leave Grid shutdown fail-closed.",
+  )
 })
