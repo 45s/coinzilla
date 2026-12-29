@@ -1,0 +1,62 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { createGridSettings } from "../domain/settings.js"
+import { createGridRuntimeState } from "./runtime-state.js"
+
+function createContext(overrides = {}) {
+  const settings = createGridSettings({
+    minRangePrice: 10,
+    maxRangePrice: 14,
+    levels: 4,
+    amount: 80,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.001,
+    precision: 4,
+    quantityPrecision: 2,
+    settingsId: "grid-manager-test",
+  })
+  return createGridRuntimeState({
+    settings,
+    submitLimitOrder: async (order) => ({ ...order, id: "order-1" }),
+    cancelOwnedOrders: async () => ({
+      ok: true,
+      reconciled: true,
+      remainingOrders: [],
+      unresolvedOrders: [],
+    }),
+    isTradingReady: () => true,
+    ...overrides,
+  })
+}
+
+import { createGridShutdownManager } from "./create-shutdown-manager.js"
+
+test("clears owned orders and pending reconciliation only after authoritative shutdown proof", async () => {
+  let cancellationInput
+  const context = createContext({
+    cancelOwnedOrders: async (input) => {
+      cancellationInput = input
+      return {
+        ok: true,
+        reconciled: true,
+        remainingOrders: [],
+        unresolvedOrders: [],
+      }
+    },
+  })
+  context.levelsInfo.get(11).orders.push({ id: "buy-11", side: "BUY", price: 11 })
+  context.submissionUnresolved = true
+  context.pendingFillReconciliation.add("buy-11")
+  const manager = createGridShutdownManager({ context })
+
+  const result = await manager.stop()
+
+  assert.equal(result.stopped, true)
+  assert.equal(result.canceledOrders, 1)
+  assert.equal(cancellationInput.unresolvedSubmission, true)
+  assert.deepEqual(cancellationInput.fillReconciliationPending, ["buy-11"])
+  assert.equal(context.submissionUnresolved, false)
+  assert.equal(context.pendingFillReconciliation.size, 0)
+  assert.deepEqual(context.levelsInfo.get(11).orders, [])
+})

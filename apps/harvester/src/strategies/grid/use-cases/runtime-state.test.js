@@ -1,0 +1,70 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { createGridSettings } from "../domain/settings.js"
+import { createGridRuntimeState, restoreGridRuntimeOrders } from "./runtime-state.js"
+
+function createState() {
+  const settings = createGridSettings({
+    minRangePrice: 10,
+    maxRangePrice: 14,
+    levels: 4,
+    amount: 80,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.001,
+    precision: 4,
+    quantityPrecision: 2,
+    settingsId: "grid-state-test",
+  })
+  return createGridRuntimeState({
+    settings,
+    submitLimitOrder: async () => ({ id: "order-1" }),
+    cancelOwnedOrders: async () => ({
+      ok: true,
+      reconciled: true,
+      remainingOrders: [],
+      unresolvedOrders: [],
+    }),
+    isTradingReady: () => true,
+  })
+}
+
+test("creates isolated runtime state and restores broker-owned orders to their configured levels", () => {
+  const context = createState()
+  const result = restoreGridRuntimeOrders({
+    context,
+    orders: [{
+      brokerOrderId: "buy-11",
+      side: "BUY",
+      price: 11,
+      quantity: 1,
+      type: "LIMIT",
+    }],
+  })
+
+  assert.equal(result.restoredOrders, 1)
+  assert.equal(context.levelsInfo.get(11).orders[0].id, "buy-11")
+  assert.equal(context.levelsInfo.get(11).orders[0].settingsId, "grid-state-test")
+})
+
+test("fails closed when a restored order has no matching level or broker identity", () => {
+  const context = createState()
+  assert.throws(() => restoreGridRuntimeOrders({
+    context,
+    orders: [{
+      brokerOrderId: "buy-outside",
+      side: "BUY",
+      price: 99,
+      quantity: 1,
+    }],
+  }), /does not match the configured grid levels or identity/)
+  assert.throws(() => restoreGridRuntimeOrders({
+    context,
+    orders: [{
+      id: "unowned",
+      side: "BUY",
+      price: 11,
+      quantity: 1,
+    }],
+  }), /does not match the configured grid levels or identity/)
+})
