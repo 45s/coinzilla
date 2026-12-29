@@ -22,7 +22,6 @@ cause identity, and detailed market-safety snapshot. Credential-like or
 otherwise unsafe free-form detail is omitted from the compact terminal line.
 These diagnostics are observational only and never change shutdown safety.
 
-
 Harvester uses the shared `Logger` and `defaultLogger` from `@coinzilla/utils`.
 Do not add an application-local logger or write application diagnostics directly
 to the terminal.
