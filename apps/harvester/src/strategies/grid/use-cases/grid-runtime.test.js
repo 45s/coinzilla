@@ -24,7 +24,10 @@ function fixture({ submitLimitOrder } = {}) {
     isTradingReady: () => true,
     submitLimitOrder: async (order) => {
       if (submitLimitOrder) {
-        return submitLimitOrder({ order, orders: submitted })
+        return submitLimitOrder({
+          order,
+          orders: submitted,
+        })
       }
       const placed = {
         ...order,
