@@ -114,6 +114,29 @@ function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
   }
 }
 
+function createGridSettingsFingerprint({ pair, tradingMode }) {
+  const startup = createScenarioStartup()
+  startup.gridPairs.BTCUSDT = pair
+  startup.tradingMode = tradingMode
+  const resources = {
+    userDataState: {
+      ready: true,
+      stopped: false,
+      shutdownRequested: false,
+      marketIntakeStopped: false,
+    },
+  }
+  createGridRuntimeComposition({
+    startup,
+    resources,
+    engine: createScenarioEngine({
+      orders: [],
+      reconciliations: [],
+    }),
+  })
+  return startup.gridSettingsIds.get("BTCUSDT")
+}
+
 function createOwnedBuyOrder() {
   return {
     market: { symbol: "BTCUSDT" },
@@ -157,6 +180,39 @@ test("refuses to restore orders created under a different Grid settings fingerpr
   assert.throws(
     () => fixture.composition.restoreOwnedOrders(),
     /Grid settings changed while owned orders remain for BTCUSDT/,
+  )
+})
+
+test("isolates Grid order restoration by effective trading mode and exchange price precision", () => {
+  const pair = {
+    ...GRID_PAIR,
+    tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
+  }
+  const testnetSettingsId = createGridSettingsFingerprint({
+    pair,
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+  const liveSettingsId = createGridSettingsFingerprint({
+    pair,
+    tradingMode: TRADING_ENVIRONMENTS.LIVE,
+  })
+  const alternatePricePrecisionSettingsId = createGridSettingsFingerprint({
+    pair: {
+      ...pair,
+      pricePrecision: 1,
+    },
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+
+  assert.notEqual(
+    testnetSettingsId,
+    liveSettingsId,
+    "A BOTH-enabled pair must not restore TESTNET orders into a LIVE runtime.",
+  )
+  assert.notEqual(
+    testnetSettingsId,
+    alternatePricePrecisionSettingsId,
+    "A changed exchange price precision must not reuse the previous Grid settings identity.",
   )
 })
 
