@@ -104,7 +104,16 @@ overrides: overrides.accounts })
       oauthTransactions,
       googleOAuth,
       accounts,
-      youtubeApi: { async fetchMyChannelProfile(input) { calls.profiles.push(input); return { youtubeChannelId: "channel-1", channelTitle: "Channel One", avatarUrl: "https://yt3.example/avatar.jpg" } } },
+      youtubeApi: {
+        async fetchMyChannelProfile(input) {
+          calls.profiles.push(input)
+          return {
+            youtubeChannelId: "channel-1",
+            channelTitle: "Channel One",
+            avatarUrl: "https://yt3.example/avatar.jpg",
+          }
+        },
+      },
       redirectUri: "http://localhost:4300/api/v1/oauth/callback",
     }),
   }
@@ -135,7 +144,11 @@ codeVerifier: "pkce-verifier" }])
   assert.deepEqual(calls.identities, [{ accessToken: "access-token" }])
   assert.equal(calls.upserts[0].ownerId, "local-owner")
   assert.equal(calls.upserts[0].refreshToken, "refresh-token")
-  assert.deepEqual(calls.upserts[0].channelProfile, { youtubeChannelId: "channel-1", channelTitle: "Channel One", avatarUrl: "https://yt3.example/avatar.jpg" }, "OAuth must persist the authenticated YouTube channel profile with the linked Google account.")
+  assert.deepEqual(calls.upserts[0].channelProfile, {
+    youtubeChannelId: "channel-1",
+    channelTitle: "Channel One",
+    avatarUrl: "https://yt3.example/avatar.jpg",
+  }, "OAuth must persist the authenticated YouTube channel profile with the linked Google account.")
   await assert.rejects(
     useCases.completeAuthorization({ state,
 code: "replay" }),
@@ -299,9 +312,19 @@ test("revokes an unpersisted refresh token when Google identity verification fai
 test("backfills existing connected accounts with channel metadata using their encrypted refresh token", async () => {
   const { calls, useCases } = createFakes({
     accounts: {
-      list: () => [{ id: "account-id", status: "connected", youtubeChannelId: null, avatarUrl: null }],
+      list: () => [{
+        id: "account-id",
+        status: "connected",
+        youtubeChannelId: null,
+        avatarUrl: null,
+      }],
     },
   })
   await useCases.listAccounts({ ownerId: "local-owner" })
-  assert.ok(calls.profiles.some((entry) => entry.ownerId === "local-owner" && entry.accountId === "account-id" && entry.profile?.youtubeChannelId === "channel-1"), "Existing account profile metadata must be persisted through the owner-scoped repository port.")
+  assert.ok(
+    calls.profiles.some((entry) => entry.ownerId === "local-owner"
+      && entry.accountId === "account-id"
+      && entry.profile?.youtubeChannelId === "channel-1"),
+    "Existing account profile metadata must be persisted through the owner-scoped repository port.",
+  )
 })
