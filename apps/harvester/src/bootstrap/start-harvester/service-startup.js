@@ -315,7 +315,7 @@ function resolveStrategyMarketDataPairs({
       hasUnownedOpenOrdersForSymbol,
     }),
     ...executionRoutes
-      .filter((route) => route.strategyId === StrategyId.LEGACY_POSITION_REDUCER)
+      .filter((route) => [StrategyId.LEGACY_POSITION_REDUCER, StrategyId.GRID].includes(route.strategyId))
       .map((route) => route.symbol),
   ])
   const strategyIdsBySymbol = new Map()
