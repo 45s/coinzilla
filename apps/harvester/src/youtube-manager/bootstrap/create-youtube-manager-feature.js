@@ -92,6 +92,7 @@ async function initializeCredentialStorage({ database, cipher, credentials, oaut
 
 function createApplicationServices({ config, database, repositories }) {
   const { cipher, accounts, oauthTransactions } = repositories
+  const youtubeApi = createYoutubeDataApi()
   const googleAccountUseCases = config.googleOAuth && cipher && accounts && oauthTransactions
     ? createGoogleAccountUseCases({
       oauthTransactions,
@@ -100,6 +101,7 @@ function createApplicationServices({ config, database, repositories }) {
         scopes: GOOGLE_OAUTH_SCOPES,
       }),
       accounts,
+      youtubeApi,
       redirectUri: config.googleOAuth.redirectUri,
     })
     : null
@@ -111,7 +113,7 @@ function createApplicationServices({ config, database, repositories }) {
       submissions,
       drafts,
       googleAccounts: googleAccountUseCases,
-      youtubeApi: createYoutubeDataApi(),
+      youtubeApi,
     })
     : null
   return {
