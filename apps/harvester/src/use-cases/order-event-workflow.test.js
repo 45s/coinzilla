@@ -2763,3 +2763,56 @@ test("publishes applied fill lifecycle facts with the exact strategy owner regis
   }
 })
 
+test("rejects a terminal canonical order whose broker and client IDs resolve to different registrations", async () => {
+  const byBrokerOrder = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+    brokerOrderId: "broker-registered-a",
+    clientOrderId: "client-registered-a",
+  })
+  const byClientOrder = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+    brokerOrderId: "broker-registered-b",
+    clientOrderId: "client-registered-b",
+  })
+  const incoming = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+    brokerOrderId: byBrokerOrder.brokerOrderId,
+    clientOrderId: byClientOrder.clientOrderId,
+  })
+  const registry = {
+    orders: [byBrokerOrder, byClientOrder],
+    getOrderByBrokerOrderId: () => byBrokerOrder,
+    getOrder: () => byClientOrder,
+    getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+    getActiveOrders: () => [],
+  }
+  const { workflow } = makeWorkflow({ registry })
+
+  await assert.rejects(
+    workflow.reconcileTerminalOrderFills({ order: incoming }),
+    /identify different registered orders/,
+  )
+})
+
+test("fails closed when a terminal order belongs to an unsupported strategy", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const registry = {
+    orders: [order],
+    getOrderByBrokerOrderId: () => order,
+    getOrder: () => order,
+    getOwnership: () => ({ strategyId: "unregistered-strategy" }),
+    getActiveOrders: () => [],
+  }
+  const { workflow } = makeWorkflow({ registry })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /unsupported registered strategy ownership/)
+})
