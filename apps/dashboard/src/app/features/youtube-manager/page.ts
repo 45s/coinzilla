@@ -7,11 +7,12 @@ import { YouTubeManagerBrowserPlatform } from './platform/youtube-manager-browse
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 import {
   accountLabel,
-  canPublishComment as canPublishCommentInput,
+  canPublishAccountComment,
   connectedAccounts,
   latestSubmissionForDraft,
   parseYouTubeVideoId,
   publishedCommentForAccount,
+  reconcileUnresolvedAccountVideos as reconcileAccountVideoLocks,
   statusLabel,
 } from './domain/youtube-manager-rules';
 
@@ -229,18 +230,10 @@ export class YouTubeManagerComponent {
     drafts: readonly CommentDraft[],
     submissions: readonly CommentSubmission[],
   ): void {
-    this.unresolvedAccountVideos.update((keys) => keys.filter((key) => {
-      const separator = key.lastIndexOf(':');
-      const accountId = key.slice(0, separator);
-      const videoId = key.slice(separator + 1);
-      const relatedDraftIds = new Set(drafts
-        .filter((draft) => draft.accountId === accountId && draft.videoId === videoId)
-        .map((draft) => draft.id));
-      const latest = submissions
-        .filter((submission) => submission.accountId === accountId && relatedDraftIds.has(submission.draftId))
-        .sort((left, right) => right.createdAt.localeCompare(left.createdAt)
-          || right.attemptNumber - left.attemptNumber)[0];
-      return Boolean(latest && latest.status !== 'failed');
+    this.unresolvedAccountVideos.set(reconcileAccountVideoLocks({
+      keys: this.unresolvedAccountVideos(),
+      drafts,
+      submissions,
     }));
   }
 
@@ -264,20 +257,15 @@ export class YouTubeManagerComponent {
     const videoId = parseYouTubeVideoId(this.videoUrl());
     if (!videoId || this.saving()) return false;
     if (this.unresolvedAccountVideos().includes(this.accountVideoKey(accountId, videoId))) return false;
-    if (!canPublishCommentInput({
-      accounts: this.accounts(),
-      selectedAccountId: accountId,
-      videoUrl: this.videoUrl(),
+    return canPublishAccountComment({
+      accountId,
+      videoId,
       body: this.commentBodyForAccount(accountId),
-    })) return false;
-    const relatedDraftIds = new Set(this.drafts()
-      .filter((draft) => draft.accountId === accountId && draft.videoId === videoId)
-      .map((draft) => draft.id));
-    const latest = this.submissions()
-      .filter((submission) => submission.accountId === accountId && relatedDraftIds.has(submission.draftId))
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt)
-        || right.attemptNumber - left.attemptNumber)[0];
-    return !latest || latest.status === 'failed';
+      accounts: this.accounts(),
+      drafts: this.drafts(),
+      submissions: this.submissions(),
+      blockedAccountVideos: this.unresolvedAccountVideos(),
+    });
   }
 
   canUpdateForAccount(accountId: string): boolean {
