@@ -336,14 +336,57 @@ test("deduplicates equivalent REST and WebSocket fills in either delivery order"
 })
 
 
+function createResidualFill({ tradeId, market, side, quantity, quoteQuantity } = {}) {
+  return new Fill({
+    tradeId,
+    brokerOrderId: `order-${tradeId}`,
+    market,
+    side,
+    price: new Money({ amount: "0.1", asset: quoteAsset }),
+    quantity: new Quantity({ amount: quantity, asset: market.baseAsset }),
+    quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+    commissionStatus: "COMPLETE",
+  })
+}
+
+function createResidualLedger({ symbol, assetCode, buyQuantity, sellQuantity, buyQuote, sellQuote } = {}) {
+  const baseAsset = new Asset({
+    id: `asset:${assetCode}`,
+    code: assetCode,
+  })
+  const residualMarket = new Market({
+    venue: "binance",
+    symbol,
+    baseAsset,
+    quoteAsset,
+  })
+  const bought = RecoveryLedger.empty({ market: residualMarket }).applyFill({
+    fill: createResidualFill({
+      tradeId: `${assetCode.toLowerCase()}-residual-buy`,
+      market: residualMarket,
+      side: "BUY",
+      quantity: buyQuantity,
+      quoteQuantity: buyQuote,
+    }),
+  }).ledger
+  return bought.applyFill({
+    fill: createResidualFill({
+      tradeId: `${assetCode.toLowerCase()}-residual-sell`,
+      market: residualMarket,
+      side: "SELL",
+      quantity: sellQuantity,
+      quoteQuantity: sellQuote,
+    }),
+  }).ledger
+}
+
 test("tracks base-asset commissions and residual DOGE/LINK inventory from canonical fills", () => {
   const baseFeeLedger = RecoveryLedger.empty({ market }).applyFill({
     fill: makeFill({
       tradeId: "base-fee-buy",
       quantity: "100",
       commissions: [
-        new Commission({ amount: new Money({ amount: "0.1",
- asset: baseAsset }) }),
+        new Commission({ amount: new Money({ amount: "0.1", asset: baseAsset }) }),
       ],
     }),
   }).ledger
@@ -354,90 +397,26 @@ test("tracks base-asset commissions and residual DOGE/LINK inventory from canoni
       quantity: "99.8",
       quoteQuantity: "10.1",
       commissions: [
-        new Commission({ amount: new Money({ amount: "0.02",
- asset: baseAsset }) }),
+        new Commission({ amount: new Money({ amount: "0.02", asset: baseAsset }) }),
       ],
     }),
   }).ledger
+
   assert.equal(afterBaseFeeSell.netBaseQuantity, "0.08")
-
-  const dogeBaseAsset = new Asset({ id: "asset:DOGE",
- code: "DOGE" })
-  const dogeMarket = new Market({
-    venue: "binance",
+  assert.equal(createResidualLedger({
     symbol: "DOGEUSDT",
-    baseAsset: dogeBaseAsset,
-    quoteAsset,
-  })
-  const dogeBought = RecoveryLedger.empty({ market: dogeMarket }).applyFill({
-    fill: new Fill({
-      tradeId: "doge-residual-buy",
-      brokerOrderId: "doge-buy-order",
-      market: dogeMarket,
-      side: "BUY",
-      price: new Money({ amount: "0.1",
- asset: quoteAsset }),
-      quantity: new Quantity({ amount: "400",
- asset: dogeBaseAsset }),
-      quoteQuantity: new Money({ amount: "40",
- asset: quoteAsset }),
-      commissionStatus: "COMPLETE",
-    }),
-  }).ledger
-  const dogeResidual = dogeBought.applyFill({
-    fill: new Fill({
-      tradeId: "doge-residual-sell",
-      brokerOrderId: "doge-sell-order",
-      market: dogeMarket,
-      side: "SELL",
-      price: new Money({ amount: "0.101",
- asset: quoteAsset }),
-      quantity: new Quantity({ amount: "398",
- asset: dogeBaseAsset }),
-      quoteQuantity: new Money({ amount: "40.198",
- asset: quoteAsset }),
-      commissionStatus: "COMPLETE",
-    }),
-  }).ledger
-  assert.equal(dogeResidual.netBaseQuantity, "2")
-
-  const linkBaseAsset = new Asset({ id: "asset:LINK",
- code: "LINK" })
-  const linkMarket = new Market({
-    venue: "binance",
+    assetCode: "DOGE",
+    buyQuantity: "400",
+    sellQuantity: "398",
+    buyQuote: "40",
+    sellQuote: "40.198",
+  }).netBaseQuantity, "2")
+  assert.equal(createResidualLedger({
     symbol: "LINKUSDT",
-    baseAsset: linkBaseAsset,
-    quoteAsset,
-  })
-  const linkBought = RecoveryLedger.empty({ market: linkMarket }).applyFill({
-    fill: new Fill({
-      tradeId: "link-residual-buy",
-      brokerOrderId: "link-buy-order",
-      market: linkMarket,
-      side: "BUY",
-      price: new Money({ amount: "10",
- asset: quoteAsset }),
-      quantity: new Quantity({ amount: "2",
- asset: linkBaseAsset }),
-      quoteQuantity: new Money({ amount: "20",
- asset: quoteAsset }),
-      commissionStatus: "COMPLETE",
-    }),
-  }).ledger
-  const linkResidual = linkBought.applyFill({
-    fill: new Fill({
-      tradeId: "link-residual-sell",
-      brokerOrderId: "link-sell-order",
-      market: linkMarket,
-      side: "SELL",
-      price: new Money({ amount: "10.1",
- asset: quoteAsset }),
-      quantity: new Quantity({ amount: "1.98",
- asset: linkBaseAsset }),
-      quoteQuantity: new Money({ amount: "19.998",
- asset: quoteAsset }),
-      commissionStatus: "COMPLETE",
-    }),
-  }).ledger
-  assert.equal(linkResidual.netBaseQuantity, "0.02")
+    assetCode: "LINK",
+    buyQuantity: "2",
+    sellQuantity: "1.98",
+    buyQuote: "20",
+    sellQuote: "19.998",
+  }).netBaseQuantity, "0.02")
 })
