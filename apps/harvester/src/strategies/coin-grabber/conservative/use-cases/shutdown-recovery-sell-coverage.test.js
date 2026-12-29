@@ -40,13 +40,22 @@ test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
       }),
     },
   }
-  assert.equal(isConservativeOwnedSell({ state, order }), true)
-  assert.equal(isConservativeOwnedSell({ state, order: { ...order, side: "BUY" } }), false)
+  assert.equal(isConservativeOwnedSell({
+    state,
+    order,
+  }), true)
+  assert.equal(isConservativeOwnedSell({
+    state,
+    order: { ...order, side: "BUY" },
+  }), false)
   state.registry.getOwnership = () => ({
     strategyId: "legacy-position-reducer",
     purpose: "RECOVERY_SELL",
   })
-  assert.equal(isConservativeOwnedSell({ state, order }), false)
+  assert.equal(isConservativeOwnedSell({
+    state,
+    order,
+  }), false)
 })
 
 test("creates a stable shutdown recovery error identity", () => {
