@@ -579,11 +579,12 @@ nodeTest("preserves structured Conservative decision evidence on a failed replac
     symbols: ["ADAUSDT"],
   })
   assert.equal(result.ok, false, "A replacement without a submitted SELL must remain a failed shutdown reconciliation")
-  assert.equal(result.errors[0].context.symbol, "ADAUSDT", "The typed failure must identify the affected market")
-  assert.equal(result.errors[0].context.decisionReasonCode, "SELL_EXCHANGE_FILTER_REJECTED", "The exact strategy decision code must remain machine-readable")
-  assert.equal(result.errors[0].context.inventoryDispositionJson, JSON.stringify(inventoryDisposition), "The complete exchange filter disposition must remain available in the scalar-safe error context")
-  assert.equal(result.errors[0].context.decisionReason, "REASON: SELL notional 3 at price 12 is below minimum 5.", "The actionable strategy explanation must remain available without parsing the error message")
-  assert.equal(result.errors[0].context.deferredActionsJson, "[]", "The failed replacement must retain its deferred-action evidence in a scalar-safe form")
+  const errorContext = result.errors[0]?.context ?? {}
+  assert.equal(errorContext.symbol, "ADAUSDT", "The typed failure must identify the affected market")
+  assert.equal(errorContext.decisionReasonCode, "SELL_EXCHANGE_FILTER_REJECTED", "The exact strategy decision code must remain machine-readable")
+  assert.equal(errorContext.inventoryDispositionJson, JSON.stringify(inventoryDisposition), "The complete exchange filter disposition must remain available in the scalar-safe error context")
+  assert.equal(errorContext.decisionReason, "REASON: SELL notional 3 at price 12 is below minimum 5.", "The actionable strategy explanation must remain available without parsing the error message")
+  assert.equal(errorContext.deferredActionsJson, "[]", "The failed replacement must retain its deferred-action evidence in a scalar-safe form")
 })
 
 
