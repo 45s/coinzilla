@@ -5,7 +5,12 @@ import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/ent
 import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { evaluateRecoveryCompletion } from "../domain/recovery-completion.js"
-import { updateTradingAccounting } from "./update-trading-accounting.js"
+import {
+  assertConservativeAccountingProjection,
+  CONSERVATIVE_ACCOUNTING_ERROR_CODES,
+  updateTradingAccounting,
+} from "./update-trading-accounting.js"
+import { createPortfolioCapabilities } from "./create-portfolio-capabilities.js"
 
 const baseAsset = new Asset({ id: "doge",
 code: "DOGE" })
@@ -23,6 +28,7 @@ function makeFill({
   side = "BUY",
   quantity = "100",
   quoteQuantity = "10",
+  price = "0.1",
   commissions = [],
   commissionStatus = "COMPLETE",
   fillMarket = market,
@@ -32,12 +38,12 @@ function makeFill({
     brokerOrderId: `order-${  tradeId}`,
     market: fillMarket,
     side,
-    price: new Money({ amount: "0.1",
-asset: quoteAsset }),
+    price: new Money({ amount: price,
+asset: fillMarket.quoteAsset }),
     quantity: new Quantity({ amount: quantity,
-asset: baseAsset }),
+asset: fillMarket.baseAsset }),
     quoteQuantity: new Money({ amount: quoteQuantity,
-asset: quoteAsset }),
+asset: fillMarket.quoteAsset }),
     commissions,
     commissionStatus,
   })
@@ -760,3 +766,166 @@ test("reconciles the two observed ZROUSDT TESTNET executions exactly and dedupli
   assert.equal(duplicate.data.recoveryLedger, recoveryLedger)
 })
 
+
+
+function createAdaTraceFixture() {
+  const adaBaseAsset = new Asset({
+    id: "ada",
+    code: "ADA",
+  })
+  const adaQuoteAsset = new Asset({
+    id: "usdt-ada",
+    code: "USDT",
+  })
+  const adaMarket = new Market({
+    venue: "binance",
+    symbol: "ADAUSDT",
+    baseAsset: adaBaseAsset,
+    quoteAsset: adaQuoteAsset,
+  })
+  const fills = [
+    makeFill({
+      tradeId: "trace-ada-buy",
+      side: "BUY",
+      quantity: "50",
+      quoteQuantity: "6.16",
+      price: "0.1232",
+      fillMarket: adaMarket,
+      commissionStatus: "COMPLETE",
+    }),
+    makeFill({
+      tradeId: "trace-ada-sell",
+      side: "SELL",
+      quantity: "49.9",
+      quoteQuantity: "6.21754",
+      price: "0.1246",
+      fillMarket: adaMarket,
+      commissionStatus: "COMPLETE",
+    }),
+  ]
+  return {
+    adaMarket,
+    fills,
+  }
+}
+
+function applyAccountingFillsWithReplays({ fills, fillMarket, replayCount } = {}) {
+  let { portfolio, recoveryLedger } = applyAccountingFills({
+    fills,
+    fillMarket,
+  })
+  for (let replay = 0; replay < replayCount; replay += 1) {
+    for (const fill of fills) {
+      const result = updateTradingAccounting({
+        portfolio,
+        recoveryLedger,
+        fill,
+      })
+      assert.equal(result.ok, true, result.errors?.[0]?.message)
+      assert.equal(result.data.applied, false)
+      assert.equal(result.data.duplicate, true)
+      ;({ portfolio, recoveryLedger } = result.data)
+    }
+  }
+  return {
+    portfolio,
+    recoveryLedger,
+  }
+}
+
+test("keeps the ADA trace accounting and realized P&L stable across duplicate delivery", () => {
+  const { adaMarket, fills } = createAdaTraceFixture()
+  const { portfolio, recoveryLedger } = applyAccountingFillsWithReplays({
+    fills,
+    fillMarket: adaMarket,
+    replayCount: 12,
+  })
+  const position = portfolio.getPosition({
+    marketId: adaMarket.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+
+  assert.equal(position.baseQuantity.amount, "0.1")
+  assert.equal(position.totalBaseQuantity.amount, "0.1")
+  assert.equal(recoveryLedger.netBaseQuantity, "0.1")
+  assert.equal(position.spent.amount, "6.16")
+  assert.equal(position.quoteNetCashFlow.amount, "0.05754")
+  assert.equal(recoveryLedger.buyCost, "6.16")
+  assert.equal(recoveryLedger.netSellProceeds, "6.21754")
+  assert.equal(recoveryLedger.realizedNetProfit, "0.05754")
+  assert.equal(portfolio.appliedFillIds.length, 2)
+  assert.equal(recoveryLedger.appliedFillIds.length, 2)
+  assert.deepEqual(
+    portfolio.appliedFillFingerprints
+      .filter((item) => item.strategyId === StrategyId.COIN_GRABBER)
+      .map(({ id, fingerprint }) => ({
+        id,
+        fingerprint,
+      })),
+    recoveryLedger.appliedFillFingerprints,
+    "The strategy Position and RecoveryLedger must retain the same canonical fill identities and fingerprints.",
+  )
+})
+
+test("rejects a Position and RecoveryLedger that reuse a fill ID with different canonical facts", () => {
+  const portfolioFill = makeFill({
+    tradeId: "mismatched-accounting-fill",
+    quantity: "100",
+    quoteQuantity: "10",
+  })
+  const ledgerFill = makeFill({
+    tradeId: "mismatched-accounting-fill",
+    quantity: "99",
+    quoteQuantity: "9.9",
+  })
+  const { portfolio } = new Portfolio().applyFill({
+    fill: portfolioFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const { ledger: recoveryLedger } = RecoveryLedger.empty({ market }).applyFill({
+    fill: ledgerFill,
+  })
+
+  assert.throws(
+    () => assertConservativeAccountingProjection({
+      portfolio,
+      recoveryLedger,
+      marketId: market.id,
+    }),
+    (error) => error.code === CONSERVATIVE_ACCOUNTING_ERROR_CODES.FILL_IDENTITY_MISMATCH,
+  )
+})
+
+
+test("blocks Conservative evaluation when its Position and RecoveryLedger fill identities diverge", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: makeFill({
+      tradeId: "snapshot-projection-mismatch",
+    }),
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const recoveryLedger = RecoveryLedger.empty({ market })
+  let evaluationCalls = 0
+  const capabilities = createPortfolioCapabilities({
+    state: { portfolio },
+    initialRecoveryLedgers: new Map([[market.id, recoveryLedger]]),
+    enqueueTransition: async (operation) => operation(),
+    evaluateStrategy: () => {
+      evaluationCalls += 1
+      return { action: "HOLD" }
+    },
+    collectThirdAssetCommissions: async () => new Map(),
+    captureThirdAssetCommissionBaselines: async () => new Map(),
+    logger: { debug() {} },
+  })
+
+  assert.throws(
+    () => capabilities.evaluateStrategy({
+      marketMetadata: { market },
+      marketPrice: { symbol: market.symbol },
+    }),
+    (error) => error.code === CONSERVATIVE_ACCOUNTING_ERROR_CODES.FILL_IDENTITY_MISMATCH,
+  )
+  assert.equal(evaluationCalls, 0,
+    "The strategy must not display or act on a position whose canonical fill identities disagree with its accounting ledger.")
+})

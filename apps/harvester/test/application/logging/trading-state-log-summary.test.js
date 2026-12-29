@@ -52,6 +52,7 @@ test("recovery ledger log summary keeps accounting totals and fill count, not fi
     symbol: "ZROUSDT",
     legacyBuyCostMirror: "10.5",
     netSellProceeds: "0",
+    netBaseQuantity: "0",
     outstandingRecoveryAmount: "10.5",
     realizedNetProfit: "-10.5",
     appliedFillCount: 2,

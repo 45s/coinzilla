@@ -686,6 +686,26 @@
           "path": "src/bootstrap/operational-state/callbacks.test.js",
           "name": "forwards the composed strategy ownership validator to durable submission outcome recording",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/submission-reservation.test.js",
+          "name": "treats a registered pre-broker SELL deferral as a known rejection and releases its reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/submission-reservation.test.js",
+          "name": "latches a STOP only when registered known-not-sent cleanup cannot be confirmed",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "releases the exact SELL reservation for a known pre-broker deferral",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "releases a registered SELL reservation when the post-registration gate defers before broker placement",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -697,7 +717,8 @@
         "A definite LPR SELL filter rejection is handled only after the callback confirms both exact pending-order removal and exact reservation release; missing cleanup acknowledgement latches STOP and propagates failure.",
         "Definite LPR SELL rejection cleanup requires a PENDING order with no brokerOrderId on the order, reservation, or cycle identity; acknowledgement evidence retains the reservation and follows STOP/reconciliation.",
         "LPR submitter composition requires an order-validation failure handler; a definite filter rejection cannot be reported handled if refresh/pause orchestration is absent.",
-        "After a definite LPR SELL filter rejection, the retry must preserve the original market price and submit the unchanged profitable SELL floor even when current market price is below that floor; never mutate market data to make the retry eligible."
+        "After a definite LPR SELL filter rejection, the retry must preserve the original market price and submit the unchanged profitable SELL floor even when current market price is below that floor; never mutate market data to make the retry eligible.",
+        "A registered order deferred before broker placement is a known-not-sent outcome: persist the REJECTED outcome, remove the exact pending order and release its matching LPR SELL reservation; do not latch an unknown broker outcome. If cleanup cannot be confirmed, fail closed with a durable STOP."
       ]
     },
     {
@@ -1207,6 +1228,46 @@
           "path": "src/use-cases/strategy-account-balance-context.test.js",
           "name": "portfolio balance context requires an explicit strategy identity",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "accepts matching Conservative Position and RecoveryLedger fill identities and cost basis",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects the observed ADA-sized inventory when it has no canonical fill evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects a Conservative Position when its RecoveryLedger is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects mismatched canonical fill fingerprints even when fill IDs match",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects a cost-basis mirror that disagrees with the authoritative Position.spent",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects multiple Conservative Positions for one market rather than selecting an arbitrary projection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects RecoveryLedger totals that have no canonical fill evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.test.js",
+          "name": "keeps the ADA trace accounting and realized P&L stable across duplicate delivery",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -1214,7 +1275,8 @@
         "Portfolio and RecoveryLedger consume the same canonical fill exactly once and preserve consistent quote basis/proceeds.",
         "Strategy IDs are normalized to non-empty trimmed strings for Position ownership and derived identity; normalization does not restrict IDs to the current strategy registry.",
         "Reset cycle basis only after verified profitable SELL completion and retained-inventory allocation.",
-        "Incremental recovery SELL fills add actual net quote proceeds while preserving the full spent basis; a partial order cannot complete the recovery cycle."
+        "Incremental recovery SELL fills add actual net quote proceeds while preserving the full spent basis; a partial order cannot complete the recovery cycle.",
+        "Conservative Portfolio and RecoveryLedger projections must agree on canonical fill IDs and fingerprints and on the cost-basis mirror; nonzero active/free inventory or recovery totals without canonical fill evidence fail closed before evaluation."
       ],
       "integrationRequired": true
     },
@@ -6739,7 +6801,8 @@
         "Compact market summaries are deterministically projected from broker history with exact-decimal accounting; permanent per-fill Ledger records are not written, and unknown commission accounting remains unavailable rather than being treated as zero.",
         "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
         "Binance Spot position reporting exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory.",
-        "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures."
+        "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures.",
+        "Dual-store history writes retain the exact store operation and original cause; partial success cannot advance the shared cursor until an idempotent retry converges every configured store."
       ],
       "sourceModules": [
         "src/ledger/use-cases/synchronize-ledger.js",
@@ -6778,7 +6841,9 @@
         "src/infrastructure/http/trading-history-api-ledger-routes.js",
         "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
         "src/bootstrap/trading-history/start-trading-history-api.js",
-        "src/infrastructure/http/trading-history-api-server.js"
+        "src/infrastructure/http/trading-history-api-server.js",
+        "src/ledger/infrastructure/ledger-projection-convergence.js",
+        "src/ledger/infrastructure/ledger-store-write-operations.js"
       ],
       "tests": [
         {
@@ -7039,6 +7104,26 @@
         {
           "path": "src/use-cases/trading-history/queries.test.js",
           "name": "rejects unsupported filters, invalid sides, and out-of-range pagination with stable query errors",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "identifies the failing Ledger store and converges after an idempotent retry",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "reports malformed projection identifiers explicitly instead of throwing a localeCompare TypeError",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "reports divergent projections and the explicit single-store state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "rejects a configured store that does not implement the requested persistence operation",
           "kind": "failure"
         }
       ]
@@ -7791,7 +7876,9 @@
         "src/ledger/application/ports/ledger-history-cursor-repository.js",
         "src/ledger/infrastructure/ledger-store-coordinator.js",
         "src/ledger/infrastructure/ledger-history-repositories.js",
-        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
+        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js",
+        "src/ledger/infrastructure/ledger-projection-convergence.js",
+        "src/ledger/infrastructure/ledger-store-write-operations.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -7804,7 +7891,8 @@
         "Broker history capability resolution accepts both runtime capability objects and serialized capability arrays without provider-specific assumptions.",
         "When execution and resolved market-symbol lists are empty, startup history synchronization derives configured markets from strategy pair keys, including markets disabled for execution.",
         "Trade-history pagination scans every configured market independently of order-history results, including markets whose order-history page is empty.",
-        "A runtime cursor read failure fails closed; a peer cursor write failure cannot advance the shared cursor, and recovery selects the minimum/null cursor for idempotent replay."
+        "A runtime cursor read failure fails closed; a peer cursor write failure cannot advance the shared cursor, and recovery selects the minimum/null cursor for idempotent replay.",
+        "Dual-store history writes retain the exact store operation and original cause; partial success cannot advance the shared cursor until an idempotent retry converges every configured store."
       ],
       "tests": [
         {
@@ -7885,6 +7973,26 @@
         {
           "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
           "name": "rejects unsupported explicit strategy identities and malformed recovery projections",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "identifies the failing Ledger store and converges after an idempotent retry",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "reports malformed projection identifiers explicitly instead of throwing a localeCompare TypeError",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "reports divergent projections and the explicit single-store state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "rejects a configured store that does not implement the requested persistence operation",
           "kind": "failure"
         }
       ]
@@ -14430,6 +14538,24 @@
     },
     {
       "path": "src/bootstrap/strategy-metadata.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-projection-convergence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-store-write-operations.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

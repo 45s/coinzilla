@@ -318,3 +318,46 @@ The read-only operator STOP status reports `requiresControlledRestart` and both 
 The offline Journal/account-audit path may replay only acknowledged, terminal, fully owned Legacy Position Reducer BUYs with complete fill identity and exact cumulative quantity. It reconstructs Portfolio base inventory and quote cash flow; third-asset commission accounting requires its captured baseline.
 
 Active or UNKNOWN BUYs, incomplete/contradictory Journal evidence, and LPR SELL fills without durable mixed-sell allocation evidence remain deferred. This is accounting-only: offline replay never resolves LPR STOP, authorizes controlled restart, or enables runtime restoration. No exchange/account operations are part of this workflow.
+
+## Incident hardening: submission, ledger, and accounting integrity
+
+A registered order that is deferred before broker I/O is a **known-not-sent** outcome, not an unknown broker outcome. The executor must durably close the submission intent as `REJECTED` with `brokerRequestAttempted: false` before removing the registered pending order. For an LPR SELL, cleanup must also release the exact cycle reservation. If either cleanup acknowledgement is missing or fails, retain the durable unresolved STOP; if broker I/O was attempted and its outcome is ambiguous, retain the existing UNKNOWN/STOP behavior. Never infer a broker result from a local timeout or gate failure.
+
+```mermaid
+sequenceDiagram
+  participant Executor
+  participant Intent as Durable intent
+  participant LPR as LPR state
+  participant Gate as Final pre-broker gate
+  participant Broker
+  Executor->>Intent: Persist submission intent
+  Executor->>LPR: Reserve SELL and register pending order
+  Executor->>Gate: Re-check freshness and admission
+  alt Gate defers or throws
+    Executor->>Intent: Persist REJECTED / brokerRequestAttempted=false
+    Executor->>LPR: Remove pending order and release exact reservation
+    alt Cleanup not confirmed
+      Executor->>Intent: Latch durable unresolved STOP
+    end
+  else Gate allows
+    Executor->>Broker: Place order
+    alt Broker outcome ambiguous
+      Executor->>Intent: Preserve UNKNOWN / STOP
+    else Broker outcome authoritative
+      Broker-->>Executor: Acknowledgement or rejection
+    end
+  end
+```
+
+Dual-store ledger writes are complete only when every required store has persisted the operation. A failure must retain the failing store name, operation, and original cause. Partial success must not advance the composite history cursor or report history coverage complete. Replaying the same canonical upsert must be idempotent and converge the stores before cursor advancement.
+
+Conservative evaluation requires the strategy Position and its RecoveryLedger to contain identical canonical fill identities and fingerprints, with matching cost basis. A non-zero position without canonical fill evidence, a missing/divergent ledger projection, or a cost-basis mismatch fails closed before evaluation. Commission status is authoritative: missing commission evidence remains UNKNOWN; an empty commission list is not independently proof of zero fees. Only a canonical fill marked COMPLETE by the broker adapter may be included in realized P&L.
+
+The LPR `CYCLE_ACCUMULATING` eligibility reason is a SELL-cycle gate in the current transition evaluator. It must not be reinterpreted as a BUY denial or bypassed to manufacture inventory. Without LPR-owned canonical fills there is no LPR recovery inventory to sell; exchange wallet balances and unowned orders are not substitutes for LPR inventory.
+
+
+### Conservative base-inventory projection integrity
+
+The Conservative RecoveryLedger mirrors total strategy-owned base inventory in netBaseQuantity, including free residual inventory. Every canonical BUY contributes executed base quantity less base-asset commission; every canonical SELL removes executed base quantity plus base-asset commission. The mirror is preserved across recovery-cycle resets and must match Portfolio.Position.totalBaseQuantity before and after each accounting update and before strategy evaluation. A mismatch fails closed with both projection values and a market-wide, strategy-labelled position diagnostic; it is never repaired by substituting order-requested quantity.
+
+Commission completeness remains authoritative: UNKNOWN or PARTIAL commission evidence is rejected before either projection is committed. The Binance fill adapter distinguishes an explicit zero commission from an absent raw commission field; the latter remains UNKNOWN and cannot be treated as zero.

@@ -2,31 +2,14 @@ import { compareDecimal } from "@coinzilla/utils"
 import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
 import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
 import { createLedgerStorageStatusReader } from "./prepare-ledger-persistence.js"
+import { writeToAllStores } from "./ledger-store-write-operations.js"
+import {
+  createProjectionConvergenceReader,
+  normalizePendingProjection,
+  normalizePositionProjection,
+} from "./ledger-projection-convergence.js"
 
 const DEFAULT_SQLITE_HEALTH_TIMEOUT_MS = 4_000
-
-function createStoreWriteError({ errors, operation } = {}) {
-  const error = new AggregateError(
-    errors,
-    `Ledger ${operation} did not persist to every available store`,
-  )
-  error.code = "LEDGER_DUAL_STORE_PERSISTENCE_FAILED"
-  return error
-}
-
-async function writeToAllStores({ stores, operation, input } = {}) {
-  const results = await Promise.allSettled(stores.map((store) => store[operation](input)))
-  const errors = results
-    .filter((result) => result.status === "rejected")
-    .map((result) => result.reason)
-  if (errors.length > 0) {
-    throw createStoreWriteError({
-      errors,
-      operation,
-    })
-  }
-  return results.map((result) => result.value)
-}
 
 function minimumCursor(values) {
   if (values.some((value) => value === null || value === undefined)) {
@@ -98,12 +81,12 @@ function choosePreservedPosition({ positions, symbol } = {}) {
       selectedTradeId = candidateTradeId
     }
   }
-  const selectedProjection = JSON.stringify(normalizePositionProjection([selected]))
+  const selectedProjection = JSON.stringify(normalizePositionProjection({ records: [selected] }))
   for (const candidate of candidates) {
     if (candidate === selected || BigInt(candidate.lastTradeId ?? "0") !== selectedTradeId) {
       continue
     }
-    if (JSON.stringify(normalizePositionProjection([candidate])) !== selectedProjection) {
+    if (JSON.stringify(normalizePositionProjection({ records: [candidate] })) !== selectedProjection) {
       throw new TypeError("SQLite and MongoDB disagree on the same broker position execution checkpoint")
     }
   }
@@ -176,6 +159,10 @@ async function markCompositeHistoryReconciled({ positionRepositories, cursorRepo
 
 function createCompositeCursorRepository({ stores, orderRepository } = {}) {
   const cursorRepositories = stores.map((store) => store.cursorRepository)
+  const cursorStores = stores.map((store) => ({
+    name: store.name,
+    repository: store.cursorRepository,
+  }))
   const positionRepositories = stores.map((store) => store.positionRepository)
   return Object.freeze({
     get: (input) => readCompositeCursor({
@@ -183,12 +170,12 @@ function createCompositeCursorRepository({ stores, orderRepository } = {}) {
       input,
     }),
     saveOrderCursor: (input) => writeToAllStores({
-      stores: cursorRepositories,
+      stores: cursorStores,
       operation: "saveOrderCursor",
       input,
     }),
     saveTradeCursor: (input) => writeToAllStores({
-      stores: cursorRepositories,
+      stores: cursorStores,
       operation: "saveTradeCursor",
       input,
     }),
@@ -264,8 +251,8 @@ function chooseNewestPendingOrder({ current, candidate } = {}) {
   if (reconciledFillComparison !== 0) {
     return reconciledFillComparison > 0 ? current : candidate
   }
-  if (JSON.stringify(normalizePendingProjection([current]))
-    !== JSON.stringify(normalizePendingProjection([candidate]))) {
+  if (JSON.stringify(normalizePendingProjection({ records: [current] }))
+    !== JSON.stringify(normalizePendingProjection({ records: [candidate] }))) {
     throw new TypeError("SQLite and MongoDB disagree on an unresolved order at the same broker/reconciliation checkpoint")
   }
   return current
@@ -289,14 +276,14 @@ async function listMergedPendingOrders({ repositories, input } = {}) {
   return [...records.values()].sort((...orders) => comparePendingOrders(orders))
 }
 
-async function removePendingOrderFromAllStores({ repositories, input } = {}) {
-  const allowed = await Promise.all(repositories.map((repository) =>
+async function removePendingOrderFromAllStores({ stores, input } = {}) {
+  const allowed = await Promise.all(stores.map(({ repository }) =>
     repository.canRemoveReconciledTerminalOrder(input)))
   if (!allowed.every((result) => result === true)) {
     return false
   }
   return writeToAllStores({
-    stores: repositories,
+    stores,
     operation: "removeReconciledTerminalOrder",
     input,
   })
@@ -304,9 +291,13 @@ async function removePendingOrderFromAllStores({ repositories, input } = {}) {
 
 function createCompositeOrderRepository({ stores } = {}) {
   const repositories = stores.map((store) => store.orderRepository)
+  const orderStores = stores.map((store) => ({
+    name: store.name,
+    repository: store.orderRepository,
+  }))
   return Object.freeze({
     upsertHistorical: (input) => writeToAllStores({
-      stores: repositories,
+      stores: orderStores,
       operation: "upsertHistorical",
       input,
     }),
@@ -319,7 +310,7 @@ function createCompositeOrderRepository({ stores } = {}) {
       input,
     }),
     applyFillPage: (input) => writeToAllStores({
-      stores: repositories,
+      stores: orderStores,
       operation: "applyFillPage",
       input,
     }),
@@ -333,7 +324,7 @@ function createCompositeOrderRepository({ stores } = {}) {
       return results.every((result) => result === true)
     },
     removeReconciledTerminalOrder: (input) => removePendingOrderFromAllStores({
-      repositories,
+      stores: orderStores,
       input,
     }),
   })
@@ -341,10 +332,14 @@ function createCompositeOrderRepository({ stores } = {}) {
 
 function createCompositeExecutionRepository({ stores, primary } = {}) {
   const repositories = stores.map((store) => store.executionRepository)
+  const executionStores = stores.map((store) => ({
+    name: store.name,
+    repository: store.executionRepository,
+  }))
   return Object.freeze({
     listExecutions: (input) => primary.executionRepository.listExecutions(input),
     saveSyncStatus: (input) => writeToAllStores({
-      stores: repositories,
+      stores: executionStores,
       operation: "saveSyncStatus",
       input,
     }),
@@ -437,95 +432,6 @@ function createStoreStatusReader({ ledgerPersistence, orderHistoryPersistence, s
       }),
       configuredStoreCount: configured.length,
       connectedStoreCount: connected.length,
-    })
-  }
-}
-
-function compareProjectionRecords({ records, field } = {}) {
-  const [left, right] = records
-  return left[field].localeCompare(right[field])
-}
-
-function normalizePositionProjection(records) {
-  return records.map((record) => ({
-    marketId: record.marketId,
-    summary: record.summary,
-    lastOrderId: record.lastOrderId,
-    lastTradeId: record.lastTradeId,
-    lastExecutedAt: record.lastExecutedAt,
-    coverage: record.coverage,
-  })).sort((...pair) => compareProjectionRecords({
-    records: pair,
-    field: "marketId",
-  }))
-}
-
-function normalizePendingProjection(records) {
-  return records.map((record) => ({
-    id: record.id,
-    marketId: record.market?.id,
-    symbol: record.symbol,
-    brokerOrderId: record.brokerOrderId,
-    clientOrderId: record.clientOrderId,
-    side: record.side,
-    type: record.type,
-    status: record.status,
-    price: record.price,
-    quantity: record.quantity,
-    executedQuantity: record.executedQuantity,
-    reconciledFillQuantity: record.reconciledFillQuantity ?? "0",
-    lastReconciledTradeId: record.lastReconciledTradeId ?? null,
-    remainingQuantity: record.remainingQuantity,
-    lastSourceEventId: record.lastSourceEventId ?? null,
-    lastSourceEventTimestamp: record.lastSourceEventTimestamp ?? null,
-    reconciliationState: record.reconciliationState ?? null,
-  })).sort((...pair) => compareProjectionRecords({
-    records: pair,
-    field: "id",
-  }))
-}
-
-function resolveProjectionConvergenceState({ storeCount, converged } = {}) {
-  if (storeCount < 2) {
-    return "single_store"
-  }
-  return converged ? "converged" : "diverged"
-}
-
-function createProjectionConvergenceReader({ stores } = {}) {
-  return async function getProjectionConvergence({ providerIdentity, environment } = {}) {
-    const scope = {
-      providerIdentity,
-      environment,
-    }
-    const projections = await Promise.all(stores.map(async (store) => {
-      const [positions, pendingOrders] = await Promise.all([
-        store.positionRepository.listPositions({ scope }),
-        store.orderRepository.listPendingOrders({ providerIdentity,
-environment }),
-      ])
-      return {
-        positions: normalizePositionProjection(positions),
-        pendingOrders: normalizePendingProjection(pendingOrders),
-      }
-    }))
-    const baseline = JSON.stringify(projections[0])
-    const converged = projections.every((projection) => JSON.stringify(projection) === baseline)
-    return Object.freeze({
-      state: resolveProjectionConvergenceState({
-        storeCount: stores.length,
-        converged,
-      }),
-      stores: Object.freeze(Object.fromEntries(stores.map((...entry) => {
-        const [store, index] = entry
-        return [
-          store.name,
-          Object.freeze({
-            positions: projections[index].positions.length,
-            pendingOrders: projections[index].pendingOrders.length,
-          }),
-        ]
-      }))),
     })
   }
 }
