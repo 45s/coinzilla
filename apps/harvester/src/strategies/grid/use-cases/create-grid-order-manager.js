@@ -73,8 +73,10 @@ submitted }) {
 }
 
 function isDuplicateOrder({ context, key, level, side }) {
+  const hasExistingSideOrder = level.orders.some((order) => order.side === side)
   return context.processing.has(key) ||
-    level.orders.some((order) => order.side === side)
+    (side === "BUY" && hasExistingSideOrder) ||
+    (context.restoring && hasExistingSideOrder)
 }
 
 function markUnknownSubmission({ context, error }) {

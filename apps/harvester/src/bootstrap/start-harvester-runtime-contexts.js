@@ -554,31 +554,35 @@ function getUnprocessedFilledGridOrders({ engine, symbol, runtime }) {
   })
 }
 
-async function reconcileRestoredGridOrders({ startup,
-engine }) {
+async function reconcileRestoredGridOrders({ startup, engine }) {
   for (const symbol of startup.gridRuntimes?.keys() ?? []) {
-    const result = await engine.reconcileOwnedOrders({
-      symbol,
-      strategyId: StrategyId.GRID,
-      activeOnly: false,
-    })
-    if (result?.ok !== true) {
-      throw result?.errors?.[0] ?? new Error(`Grid owned-order restoration failed for ${symbol}`)
-    }
     const runtime = startup.gridRuntimes.get(symbol)
-    const snapshot = runtime.getSnapshot()
-    const unresolvedOrders = getGridOwnedOrders({ engine, symbol }).filter((order) =>
-      !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
-    const unprocessedFilledOrders = getUnprocessedFilledGridOrders({
-      engine,
-      symbol,
-      runtime,
-    })
-    if (unresolvedOrders.length > 0 || unprocessedFilledOrders.length > 0 ||
-        snapshot.fillReconciliationPendingCount > 0) {
-      throw new Error(`Grid startup reconciliation is incomplete for ${symbol}`)
+    runtime.setRestoring(true)
+    try {
+      const result = await engine.reconcileOwnedOrders({
+        symbol,
+        strategyId: StrategyId.GRID,
+        activeOnly: false,
+      })
+      if (result?.ok !== true) {
+        throw result?.errors?.[0] ?? new Error(`Grid owned-order restoration failed for ${symbol}`)
+      }
+      const snapshot = runtime.getSnapshot()
+      const unresolvedOrders = getGridOwnedOrders({ engine, symbol }).filter((order) =>
+        !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
+      const unprocessedFilledOrders = getUnprocessedFilledGridOrders({
+        engine,
+        symbol,
+        runtime,
+      })
+      if (unresolvedOrders.length > 0 || unprocessedFilledOrders.length > 0 ||
+          snapshot.fillReconciliationPendingCount > 0) {
+        throw new Error(`Grid startup reconciliation is incomplete for ${symbol}`)
+      }
+      runtime.confirmSubmissionReconciled()
+    } finally {
+      runtime.setRestoring(false)
     }
-    runtime.confirmSubmissionReconciled()
   }
 }
 
