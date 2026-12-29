@@ -44,7 +44,10 @@ function getAllGridOwnedOrders({ engine, symbol }) {
     })?.strategyId === StrategyId.GRID)
 }
 
-function getGridOwnedOrders({ engine, symbol }) {
+function getGridOwnedOrders({
+    engine,
+    symbol,
+  }) {
   return getAllGridOwnedOrders({
     engine,
     symbol,
