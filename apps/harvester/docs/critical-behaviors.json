@@ -12154,6 +12154,15 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
       "baseline": {
         "lines": 89.28,
