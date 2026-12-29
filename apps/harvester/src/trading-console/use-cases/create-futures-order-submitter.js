@@ -96,7 +96,7 @@ export function createOrderSubmitter({
         message: "Live order mutations are disabled by the Harvester process configuration.",
       })
     }
-    if (!state.connected || port.isUserDataReady !== true) {
+    if (!state.connected || port.isPrivateSessionReady !== true) {
       return notSent({
         code: "TRADING_CONSOLE_USER_DATA_NOT_READY",
         message: "The private user-data session is not active and reconciled.",
