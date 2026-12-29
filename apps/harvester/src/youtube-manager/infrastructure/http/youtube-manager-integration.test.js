@@ -111,11 +111,18 @@ function createYoutubeApiMock({ mutationCount, editCount }) {
       if (request.url === "https://youtube.googleapis.com/youtube/v3/comments?part=snippet") {
         editCount.value += 1
         assert.equal(request.method, "PUT", "Editing must use the existing-comment update operation.")
-        assert.equal(request.headers.get("authorization"), "Bearer ephemeral-refreshed-access-token", "The linked account token must authorize the edit.")
+        assert.equal(
+          request.headers.get("authorization"),
+          "Bearer ephemeral-refreshed-access-token",
+          "The linked account token must authorize the edit.",
+        )
         const body = JSON.parse(await request.clone().text())
         assert.equal(body.id, "youtube-comment-1", "The edit must target the persisted YouTube comment ID.")
         assert.equal(body.snippet.textOriginal, "An edited comment.", "The edit must send the new human-written text.")
-        return new Response(JSON.stringify({ id: body.id, snippet: { textOriginal: body.snippet.textOriginal } }), { status: 200 })
+        return new Response(JSON.stringify({
+          id: body.id,
+          snippet: { textOriginal: body.snippet.textOriginal },
+        }), { status: 200 })
       }
       mutationCount.value += 1
       assert.equal(
@@ -406,7 +413,11 @@ test("edits an existing successful comment without inserting a duplicate", async
       body: JSON.stringify({ body: "An edited comment." }),
     })
     assert.equal(updated.status, 200, "The authenticated owner must be able to edit a previously successful comment.")
-    assert.equal((await updated.json()).comment.body, "An edited comment.", "The local record must reflect the successful remote edit.")
+    assert.equal(
+      (await updated.json()).comment.body,
+      "An edited comment.",
+      "The local record must reflect the successful remote edit.",
+    )
     assert.equal(fixture.editCount.value, 1, "The exact existing YouTube comment must be updated once.")
     assert.equal(fixture.mutationCount.value, 1, "Editing must not create a second top-level comment.")
   } finally {
