@@ -64,11 +64,13 @@ test("accepts matching Conservative Position and RecoveryLedger fill identities 
   const portfolio = applyPortfolioFill({ fill })
   const recoveryLedger = applyLedgerFill({ fill })
 
-  assert.doesNotThrow(() => assertConservativeAccountingProjection({
+  assert.doesNotThrow(() =>
+    assertConservativeAccountingProjection({
     portfolio,
     recoveryLedger,
     marketId: market.id,
-  }))
+  }),
+  )
 })
 
 test("rejects the observed ADA-sized inventory when it has no canonical fill evidence", () => {
@@ -252,7 +254,8 @@ test("rejects base inventory divergence even when canonical fills and cost basis
   })
 
   assert.throws(
-    () => assertConservativeAccountingProjection({ portfolio, recoveryLedger, marketId: market.id }),
+    () => assertConservativeAccountingProjection({ portfolio, recoveryLedger,
+ marketId: market.id }),
     (error) => {
       assert.equal(error.code, CONSERVATIVE_ACCOUNTING_ERROR_CODES.BASE_QUANTITY_MISMATCH)
       assert.equal(error.context.positionTotalBaseQuantity, "50")
@@ -271,9 +274,12 @@ test("keeps another strategy's same-market Position outside the Conservative pro
     brokerOrderId: "legacy-owned-order",
     market,
     side: "BUY",
-    price: new Money({ amount: "0.1232", asset: quoteAsset }),
-    quantity: new Quantity({ amount: "100", asset: baseAsset }),
-    quoteQuantity: new Money({ amount: "12.32", asset: quoteAsset }),
+    price: new Money({ amount: "0.1232",
+ asset: quoteAsset }),
+    quantity: new Quantity({ amount: "100",
+ asset: baseAsset }),
+    quoteQuantity: new Money({ amount: "12.32",
+ asset: quoteAsset }),
     commissionStatus: "COMPLETE",
   })
   const portfolio = portfolioWithConservativeFill.applyFill({
@@ -282,9 +288,11 @@ test("keeps another strategy's same-market Position outside the Conservative pro
   }).portfolio
   const recoveryLedger = applyLedgerFill({ fill: conservativeFill })
 
-  assert.doesNotThrow(() => assertConservativeAccountingProjection({
+  assert.doesNotThrow(() =>
+    assertConservativeAccountingProjection({
     portfolio,
     recoveryLedger,
     marketId: market.id,
-  }))
+  }),
+  )
 })
