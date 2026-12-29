@@ -116,7 +116,7 @@ status: response.status })
   })
 }
 
-async function readResponsePayload({ response }) {
+async function readResponsePayload({ response, operation = "insert-top-level-comment" }) {
   try {
     return await response.json()
   } catch (cause) {
@@ -125,6 +125,7 @@ async function readResponsePayload({ response }) {
       code,
       status: response.status,
       outcome: "unknown",
+      operation,
       cause,
     })
   }
@@ -173,7 +174,7 @@ commentText }))
           cause,
         })
       }
-      const payload = await readResponsePayload({ response })
+      const payload = await readResponsePayload({ response, operation: "insert-top-level-comment" })
       if (!response.ok) {
         throwRejectedResponse({ payload,
 response })
@@ -194,7 +195,7 @@ response })
           cause,
         })
       }
-      const payload = await readResponsePayload({ response })
+      const payload = await readResponsePayload({ response, operation: "update-top-level-comment" })
       if (!response.ok) {
         const error = mapGoogleError({ payload, status: response.status })
         throw new YouTubeDataApiError({
