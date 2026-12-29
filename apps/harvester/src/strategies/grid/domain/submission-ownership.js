@@ -92,7 +92,10 @@ ownership } = {}) {
       message: "Grid only submits LIMIT orders",
     })
   }
-  validateOwnershipShape({ ownership, purpose })
+  validateOwnershipShape({
+    ownership,
+    purpose,
+  })
   validateStrategyId(ownership)
   validatePurposeAndSide({
     order,

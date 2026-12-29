@@ -4,16 +4,18 @@ import { createGridSettings } from "../domain/grid-settings.js"
 import { createGridRuntime } from "./grid-runtime.js"
 
 function fixture({ submitLimitOrder } = {}) {
-  const settings = createGridSettings({ minRangePrice: 10,
-  maxRangePrice: 14,
-  levels: 4,
-  amount: 80,
-  symbol: "TESTUSDT",
-  makerFee: 0,
-  takerFee: 0.1,
-  precision: 4,
-  sizePrecision: 2,
-  settingsId: "grid-test" })
+  const settings = createGridSettings({
+    minRangePrice: 10,
+    maxRangePrice: 14,
+    levels: 4,
+    amount: 80,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.1,
+    precision: 4,
+    sizePrecision: 2,
+    settingsId: "grid-test",
+  })
   const submitted = []
   let nextId = 1
   const runtime = createGridRuntime({

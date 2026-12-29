@@ -84,13 +84,17 @@ function isDuplicateOrder({
     (context.restoring && hasPendingSameSideOrder)
 }
 
-function markUnknownSubmission({
-        context,
-        error,
-      }) {
+function handleGridOrderSubmissionFailure({ context, error, side, price }) {
   if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
     context.submissionUnresolved = true
   }
+  context.logger.error({
+    message: "Grid order submission failed",
+    symbol: context.settings.symbol,
+    side,
+    price,
+    error,
+  })
 }
 
 export function createGridOrderManager({ context } = {}) {
@@ -136,16 +140,11 @@ export function createGridOrderManager({ context } = {}) {
         submitted,
       })
     } catch (error) {
-      markUnknownSubmission({
+      handleGridOrderSubmissionFailure({
         context,
         error,
-      })
-      context.logger.error({
-        message: "Grid order submission failed",
-        symbol: context.settings.symbol,
         side,
         price,
-        error,
       })
       return undefined
     } finally {

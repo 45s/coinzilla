@@ -3,8 +3,7 @@ import { publishLifecycleEvent } from "../../application/events/publish-lifecycl
 import { mapConfigValidatedData } from "../../application/events/lifecycle-event-dtos.js"
 import { resolveRuntimeConfig } from "../../infrastructure/config/app-config.js"
 import { selectConservativePairsForTradingMode } from "../../strategies/coin-grabber/conservative/index.js"
-import { StrategyId,
-normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import {
