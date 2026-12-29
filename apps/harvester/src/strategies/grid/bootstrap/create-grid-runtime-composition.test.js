@@ -1,12 +1,45 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
+import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createGridRuntimeComposition } from "./create-grid-runtime-composition.js"
 
-function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
-  let now = 0
+const GRID_PAIR = Object.freeze({
+  enabled: true,
+  broker: BROKER_IDS.BINANCE,
+  tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+  minRangePrice: 10,
+  maxRangePrice: 14,
+  levels: 4,
+  amount: 80,
+  makerFee: 0.001,
+  takerFee: 0.001,
+  precision: 5,
+  sizePrecision: 2,
+})
+
+function createScenarioLogger() {
+  return {
+    debug() {},
+    info() {},
+    warn() {},
+    error() {},
+    system() {},
+  }
+}
+
+function createScenarioStartup() {
+  return {
+    gridPairs: { BTCUSDT: GRID_PAIR },
+    gridRuntimes: new Map(),
+    logger: createScenarioLogger(),
+    tradingEnabled: true,
+    now: () => 20_000,
+  }
+}
+
+function createScenarioEngine({ orders, positionId, reconciliationResult, reconciliations }) {
   const ownershipByClientId = new Map(orders.map((order) => [
     order.clientOrderId,
     {
@@ -15,43 +48,7 @@ function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
       purpose: order.side === "BUY" ? "GRID_BUY" : "GRID_SELL",
     },
   ]))
-  const reconciliations = []
-  const startup = {
-    gridPairs: {
-      BTCUSDT: {
-        enabled: true,
-        broker: BROKER_IDS.BINANCE,
-        tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-        minRangePrice: 10,
-        maxRangePrice: 14,
-        levels: 4,
-        amount: 80,
-        makerFee: 0.001,
-        takerFee: 0.001,
-        precision: 5,
-        sizePrecision: 2,
-      },
-    },
-    gridRuntimes: new Map(),
-    logger: {
-      debug() {},
-      info() {},
-      warn() {},
-      error() {},
-      system() {},
-    },
-    tradingEnabled: true,
-    now: () => now,
-  }
-  const resources = {
-    userDataState: {
-      ready: true,
-      stopped: false,
-      shutdownRequested: false,
-      marketIntakeStopped: false,
-    },
-  }
-  const engine = {
+  return {
     getOrders: () => orders,
     getOrderOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
     reconcileOwnedOrders: async (input) => {
@@ -79,6 +76,25 @@ function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
       return { ok: true }
     },
   }
+}
+
+function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
+  const reconciliations = []
+  const startup = createScenarioStartup()
+  const resources = {
+    userDataState: {
+      ready: true,
+      stopped: false,
+      shutdownRequested: false,
+      marketIntakeStopped: false,
+    },
+  }
+  const engine = createScenarioEngine({
+    orders,
+    positionId,
+    reconciliationResult,
+    reconciliations,
+  })
   const composition = createGridRuntimeComposition({
     startup,
     resources,
@@ -87,14 +103,13 @@ function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
   return {
     composition,
     engine,
-    now: (value) => { now = value },
     reconciliations,
     startup,
   }
 }
 
-test("restores owned Grid orders into configured levels and reconciles by strategy", async () => {
-  const order = {
+function createOwnedBuyOrder() {
+  return {
     market: { symbol: "BTCUSDT" },
     brokerOrderId: "broker-buy-1",
     clientOrderId: "client-buy-1",
@@ -104,16 +119,17 @@ test("restores owned Grid orders into configured levels and reconciles by strate
     quantity: { amount: "1" },
     price: { amount: "11" },
   }
+}
+
+test("restores owned Grid orders into configured levels and reconciles by strategy", async () => {
+  const order = createOwnedBuyOrder()
   const fixture = createFixture({ orders: [order] })
   const settingsId = fixture.startup.gridSettingsIds.get("BTCUSDT")
-  const ownership = {
+  fixture.engine.getOrderOwnership = ({ clientOrderId }) => ({
     strategyId: StrategyId.GRID,
-    positionId: settingsId,
+    positionId: clientOrderId === order.clientOrderId ? settingsId : undefined,
     purpose: "GRID_BUY",
-  }
-  const engine = fixture.engine
-  engine.getOrderOwnership = ({ clientOrderId }) =>
-    clientOrderId === order.clientOrderId ? ownership : undefined
+  })
 
   fixture.composition.restoreOwnedOrders()
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
@@ -128,17 +144,10 @@ test("restores owned Grid orders into configured levels and reconciles by strate
 })
 
 test("refuses to restore orders created under a different Grid settings fingerprint", () => {
-  const order = {
-    market: { symbol: "BTCUSDT" },
-    brokerOrderId: "broker-buy-1",
-    clientOrderId: "client-buy-1",
-    side: "BUY",
-    type: "LIMIT",
-    status: "NEW",
-    quantity: { amount: "1" },
-    price: { amount: "11" },
-  }
-  const fixture = createFixture({ orders: [order], positionId: "old-grid-settings" })
+  const fixture = createFixture({
+    orders: [createOwnedBuyOrder()],
+    positionId: "old-grid-settings",
+  })
   assert.throws(
     () => fixture.composition.restoreOwnedOrders(),
     /Grid settings changed while owned orders remain for BTCUSDT/,
