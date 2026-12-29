@@ -93,10 +93,17 @@ function validateIdentity({ canonicalData, factId, factType }) {
   }
 }
 
-function validateAppliedFillIds({ appliedFillIds }) {
+function isZeroFillTerminalReconciliation({ canonicalData }) {
+  return canonicalData.accountingApplied === false &&
+    ["CANCELED", "REJECTED", "EXPIRED"].includes(canonicalData.terminalStatus)
+}
+
+function validateAppliedFillIds({ canonicalData }) {
+  const { appliedFillIds } = canonicalData
+  const zeroFillTerminal = isZeroFillTerminalReconciliation({ canonicalData })
   if (
     !Array.isArray(appliedFillIds) ||
-    appliedFillIds.length === 0 ||
+    (appliedFillIds.length === 0 && !zeroFillTerminal) ||
     appliedFillIds.some((fillId) => typeof fillId !== "string" || !fillId.trim() || fillId.length > MAX_FACT_ID_LENGTH) ||
     new Set(appliedFillIds).size !== appliedFillIds.length
   ) {
@@ -139,10 +146,10 @@ export function validateLegacyPositionReducerMixedSellReconciledFact({ factType,
     factId,
     factType,
   })
-  validateAppliedFillIds({ appliedFillIds: canonicalData.appliedFillIds })
+  validateAppliedFillIds({ canonicalData })
   if (
     !["FILLED", "CANCELED", "REJECTED", "EXPIRED"].includes(canonicalData.terminalStatus) ||
-    canonicalData.accountingApplied !== true ||
+    (canonicalData.accountingApplied !== true && !isZeroFillTerminalReconciliation({ canonicalData })) ||
     typeof canonicalData.eligible !== "boolean"
   ) {
     throw createLegacyPositionReducerAccountingError({
