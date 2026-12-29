@@ -26,7 +26,8 @@ function validateItems({ result, readItems }) {
 }
 
 function readReportedTotal({ result, previousTotal }) {
-  const { total } = result.data ?? {}
+  const { data } = result
+  const { total } = data ?? {}
   if (!Number.isSafeInteger(total) || total < 0) {
     return {
       ok: false,
@@ -45,8 +46,15 @@ function readReportedTotal({ result, previousTotal }) {
   }
 }
 
-async function readPage({ fetchPage, skip, readItems }) {
-  const result = await fetchPage({ limit: PAGE_SIZE, skip })
+async function readPage({
+      fetchPage,
+      skip,
+      readItems,
+    }) {
+  const result = await fetchPage({
+    limit: PAGE_SIZE,
+    skip,
+  })
   if (result?.ok !== true) {
     return {
       ok: false,
