@@ -280,7 +280,9 @@ function getShutdownRecoverySellPlan({ dependencies, symbol, inventory } = {}) {
     })
     return {
       plannedSell: decision.actions.find((action) => action.side === "SELL"),
-      inventoryDisposition: decision.inventoryDisposition?.status ?? null,
+      inventoryDisposition: decision.inventoryDisposition ?? null,
+      decisionReasonCode: decision.reasonCode ?? null,
+      decisionReason: decision.reason ?? null,
     }
   } catch (error) {
     return { reason: "RECOVERY_SELL_PLAN_UNAVAILABLE",
