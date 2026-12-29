@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createSqliteDatabase } from "@coinzilla/db"
 import { initializeYoutubeManagerPersistence } from "./initialize-youtube-manager-persistence.js"
+import { createLocalSessionRepository } from "./create-local-session-repository.js"
 import { YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS } from "./youtube-manager-migrations.js"
 
 async function createYoutubeDatabase() {
@@ -76,6 +77,8 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     await database.prepare(
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).run("existing-account", "existing-local-owner", "existing-google-subject", "existing@example.com", "Existing Channel", "reauthorization_required", "[]", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
+    const sessions = createLocalSessionRepository({ database })
+    const existingSession = await sessions.createSession()
 
     await initializeYoutubeManagerPersistence({ database })
 
@@ -84,6 +87,8 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     ).get()
     assert.equal(identity.ownerId, "existing-local-owner",
       "The additive migration must preserve existing local YouTube ownership.")
+    assert.equal(sessions.resolve(existingSession.sessionId).ownerId, "existing-local-owner",
+      "The migration must preserve active browser sessions for the existing owner.")
     const existingAccount = database.prepare(
       "SELECT id, email, avatar_url AS avatarUrl FROM youtube_accounts WHERE id = ?",
     ).get("existing-account")
@@ -113,6 +118,8 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
         name: "remove-obsolete-local-pairing-state",
       },
     ])
+    assert.equal(database.prepare("SELECT name FROM sqlite_master WHERE type = ? AND name = ?").get("table", "youtube_manager_pairing_state"), undefined,
+      "The migration must remove the obsolete pairing-state table.")
     const columns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)
     assert.ok(columns.includes("error_message"))
