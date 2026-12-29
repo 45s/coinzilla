@@ -432,6 +432,15 @@ function makeWorkflow(options = {}) {
   }
 }
 
+function createConservativeOrderOwnership({ order } = {}) {
+  return {
+    clientOrderId: order.clientOrderId,
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: `conservative-position:${order.market.id}`,
+    purpose: order.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL",
+  }
+}
+
 function createLifecycleRegistry({ currentOrder, ownership } = {}) {
   let registeredOrder = currentOrder
   const registry = {
@@ -536,6 +545,7 @@ test("keeps an unmatched order from the current Harvester process fail-closed", 
   })
   const registry = new OrderRegistry({
     orders: [registeredOrder],
+    ownerships: [createConservativeOrderOwnership({ order: registeredOrder })],
   })
   const {
     workflow,
@@ -678,10 +688,14 @@ test("does not infer current-process ownership from a legacy-looking client ID",
 test("applies partial BUY fills without advancing strategy evaluation", async () => {
   const order = makeOrder()
   const fill = makeFill()
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
   const {
     workflow,
     calls
-  } = makeWorkflow()
+  } = makeWorkflow({ registry })
 
   const result = await workflow.processUserDataEventTransition({
     event: {
@@ -789,11 +803,15 @@ test("reconciles a terminal SELL before durably completing its recovery cycle", 
     quantity: "1",
     quoteQuantity: "100",
   })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
   const {
     workflow,
     state,
     calls
-  } = makeWorkflow({ terminalFills: [fill] })
+  } = makeWorkflow({ registry, terminalFills: [fill] })
 
   const result = await workflow.processUserDataEventTransition({
     event: {
@@ -872,6 +890,10 @@ function createCollidingMarketTerminalFixture() {
     fills,
     registry: new OrderRegistry({
       orders: [firstOrder, secondOrder],
+      ownerships: [
+        createConservativeOrderOwnership({ order: firstOrder }),
+        createConservativeOrderOwnership({ order: secondOrder }),
+      ],
     }),
   }
 }
@@ -920,11 +942,15 @@ test("uses the reconciled weighted BUY execution price after terminal fill histo
     quantity: "1",
     quoteQuantity: "100"
   })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
   const {
     workflow,
     state,
     calls
-  } = makeWorkflow({ terminalFills: [fill] })
+  } = makeWorkflow({ registry, terminalFills: [fill] })
 
   const result = await workflow.processUserDataEventTransition({
     event: {
