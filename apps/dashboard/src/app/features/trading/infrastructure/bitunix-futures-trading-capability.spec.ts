@@ -91,6 +91,19 @@ describe("Bitunix Futures Trading capability", () => {
     })
   })
 
+  it("maps provider trading settings into the neutral display contract", () => {
+    const capability = new BitunixFuturesTradingCapability().get({
+      broker: "bitunix",
+      marketType: "futures",
+    })
+    expect(capability?.getFuturesSettings?.(createWorkspace(), "BTCUSDT")).toEqual({
+      leverage: 10,
+      longLeverage: 12,
+      shortLeverage: 5,
+      marginMode: "CROSS",
+    })
+  })
+
   it("fails closed when the exchange sizing metadata is incomplete", () => {
     const capability = new BitunixFuturesTradingCapability().get({
       broker: "bitunix",
