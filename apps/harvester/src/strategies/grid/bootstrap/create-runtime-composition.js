@@ -63,6 +63,9 @@ function createUnknownGridSubmissionError(error) {
   const unknownError = new Error(error.message, { cause: error })
   unknownError.code = error.code
   unknownError.outcomeUnknown = true
+  unknownError.clientOrderId = error.clientOrderId
+  unknownError.brokerOrderId = error.brokerOrderId
+  unknownError.order = error.order
   return unknownError
 }
 
