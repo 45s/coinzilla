@@ -24,6 +24,7 @@ export class TradingComponent implements OnInit {
   readonly broker = this.console.broker
   readonly marketType = this.console.marketType
   readonly supportedSelection = this.console.supportedSelection
+  readonly supportsBalanceSizing = this.console.supportsBalanceSizing
   readonly workspace = this.console.workspace
   readonly symbol = this.console.symbol
   readonly availableSymbols = this.console.availableSymbols
