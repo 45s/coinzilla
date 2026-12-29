@@ -275,6 +275,34 @@ test("selects the admitted broker independently for Legacy Position Reducer mark
   ]], "LPR must use the broker selected by its own market configuration without creating a CG route")
 })
 
+test("routes enabled Grid markets through the shared provider account", () => {
+  const selectedConfig = {
+    strategies: {
+      [StrategyId.GRID]: {
+        enabled: true,
+        pairs: {
+          GRIDUSDT: {
+            enabled: true,
+            broker: BROKER_IDS.BINANCE,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+          },
+        },
+      },
+    },
+  }
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: selectedConfig,
+    providers: [providers[0]],
+  })
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: StrategyId.GRID,
+      symbol: "GRIDUSDT",
+    }],
+  ]])
+})
+
 test("rejects a market broker selector when no matching provider account exists", () => {
   assert.throws(
     () => resolveExecutionRoutesByProvider({

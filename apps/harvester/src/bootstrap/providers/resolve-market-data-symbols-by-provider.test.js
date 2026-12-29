@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { BROKER_IDS } from "../../shared/domain/broker-identifiers.js"
+import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { resolveMarketDataSymbolsByProvider } from "./resolve-market-data-symbols-by-provider.js"
 
 const appConfig = {
@@ -119,6 +122,27 @@ test("deduplicates a market shared by enabled CG and LPR strategies", () => {
     [["binance-one", ["LINEAUSDT"]]],
     "Shared CG/LPR execution ownership must create only one market-data subscription per provider and symbol",
   )
+})
+
+test("subscribes to enabled Grid-only markets through the shared market-data route", () => {
+  const resolved = resolveMarketDataSymbolsByProvider({
+    appConfig: {
+      strategies: {
+        [StrategyId.GRID]: {
+          enabled: true,
+          pairs: {
+            GRIDUSDT: {
+              enabled: true,
+              broker: BROKER_IDS.BINANCE,
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            },
+          },
+        },
+      },
+    },
+    providers: [providers[0]],
+  })
+  assert.deepEqual([...resolved], [["binance-one", ["GRIDUSDT"]]])
 })
 
 test("requires explicit market-data routes for multi-provider deployments", () => {

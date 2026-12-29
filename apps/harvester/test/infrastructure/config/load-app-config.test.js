@@ -167,6 +167,24 @@ tokenSpecificationsPath }),
 })
 
 
+
+test("resolves Grid quantity precision from token specifications, not operator pair config", async () => {
+  const config = await loadConfig()
+  const gridPairs = config.strategies.grid.pairs
+
+  assert.equal(gridPairs.BTCUSDT.pricePrecision, 2)
+  assert.equal(gridPairs.BTCUSDT.quantityPrecision, 5)
+  assert.equal(gridPairs.ETHUSDT.pricePrecision, 2)
+  assert.equal(gridPairs.ETHUSDT.quantityPrecision, 3)
+  for (const [symbol, pair] of Object.entries(gridPairs)) {
+    assert.equal(
+      Object.hasOwn(pair, "sizePrecision"),
+      false,
+      `${symbol} must not carry operator-owned sizePrecision.`,
+    )
+  }
+})
+
 test("synchronizes missing configured markets before strict pair resolution", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-market-sync-"))
   t.after(() => rm(directory, {

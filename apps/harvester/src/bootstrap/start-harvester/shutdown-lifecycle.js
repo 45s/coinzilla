@@ -5,6 +5,7 @@ import { createShutdownHandler } from "../shutdown/create-shutdown-handler.js"
 import { createAggressiveShutdownParticipant } from "../../strategies/coin-grabber/aggressive/index.js"
 import { createConservativeShutdownParticipant } from "../../strategies/coin-grabber/conservative/index.js"
 import { createLegacyPositionReducerShutdownParticipant } from "../../strategies/legacy-position-reducer/index.js"
+import { createGridShutdownParticipant } from "../../strategies/grid/index.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { createHarvesterStop } from "../harvester-runtime-setup.js"
 import { throwIfStartupCleanupFailed } from "../operational-state/startup.js"
@@ -34,12 +35,15 @@ async function cleanupFailedHarvesterStartup({ error,
     bookSubscriptions: resources.bookSubscriptions,
     userDataSubscription: resources.userDataSubscription,
   })
-  const cleanupErrors = [...operatorCleanupErrors, ...brokerCleanupErrors]
+  const cleanupErrors = [...operatorCleanupErrors,
+  ...brokerCleanupErrors]
   throwIfStartupCleanupFailed({ error,
 cleanupErrors })
   if (error !== null && typeof error === "object") {
     try {
-      Object.defineProperty(error, "startupCleanupConfirmed", {
+      Object.defineProperty(error,
+      "startupCleanupConfirmed",
+      {
         value: true,
         configurable: true,
       })
@@ -105,16 +109,67 @@ function getConservativeShutdownBlockers(userDataState) {
   return blockers
 }
 
+function createAggressiveShutdownParticipants({ startup, resources, userDataEvents, configuredStrategyIds }) {
+  const aggressivePairs = GC_AGGRESSIVE_CONFIG.enabled === true
+    ? GC_AGGRESSIVE_CONFIG.pairs
+    : {}
+  if (!startup.tradingEnabled || Object.keys(aggressivePairs).length === 0) {
+    return []
+  }
+  if (configuredStrategyIds.has(StrategyId.COIN_GRABBER_AGGRESSIVE)) {
+    return []
+  }
+  return [createAggressiveShutdownParticipant({
+    engine: resources.tradingEngine,
+    symbols: Object.keys(aggressivePairs),
+    drainUserDataEvents: userDataEvents.drainUserDataEvents,
+    logger: startup.logger,
+    shutdownCorrelationId: startup.runtimeSessionId,
+  })]
+}
+
+function createGridShutdownParticipants({ startup, configuredStrategyIds }) {
+  if (!startup.tradingEnabled || !(startup.gridRuntimes instanceof Map) ||
+      startup.gridRuntimes.size === 0 || configuredStrategyIds.has(StrategyId.GRID)) {
+    return []
+  }
+  return [createGridShutdownParticipant({ runtimes: startup.gridRuntimes })]
+}
+
+function createLegacyPositionReducerShutdownParticipants({ startup, resources, configuredStrategyIds }) {
+  if (!startup.tradingEnabled ||
+      configuredStrategyIds.has(StrategyId.LEGACY_POSITION_REDUCER)) {
+    return []
+  }
+  const symbols = resources.tradingEngine.getLegacyPositionReducerShutdownSymbols?.() ?? []
+  if (symbols.length === 0) {
+    return []
+  }
+  return [createLegacyPositionReducerShutdownParticipant({
+    engine: resources.tradingEngine,
+    logger: startup.logger,
+  })]
+}
+
+function createConservativeShutdownParticipants({ startup, resources, userDataEvents }) {
+  if (!startup.tradingEnabled) {
+    return []
+  }
+  return [createConservativeShutdownParticipant({
+    engine: resources.tradingEngine,
+    eventPublisher: startup.eventPublisher,
+    drainUserDataEvents: userDataEvents.drainUserDataEvents,
+    getShutdownBlockers: () => getConservativeShutdownBlockers(resources.userDataState),
+    logger: startup.logger,
+    shutdownCorrelationId: startup.runtimeSessionId,
+  })]
+}
+
 function createHarvesterStrategyShutdownParticipants({
   startup,
   resources,
   userDataEvents,
 } = {}) {
-  const aggressivePairs = GC_AGGRESSIVE_CONFIG.enabled === true
-    ? GC_AGGRESSIVE_CONFIG.pairs
-    : {}
-  const legacyPositionReducerSymbols =
-    resources.tradingEngine.getLegacyPositionReducerShutdownSymbols?.() ?? []
   const configuredStrategyIds = new Set(
     (startup.strategyShutdownParticipants ?? [])
       .map((participant) => participant?.strategyId)
@@ -122,33 +177,26 @@ function createHarvesterStrategyShutdownParticipants({
   )
   return [
     ...(startup.strategyShutdownParticipants ?? []),
-    ...(startup.tradingEnabled && Object.keys(aggressivePairs).length > 0
-      ? [createAggressiveShutdownParticipant({
-        engine: resources.tradingEngine,
-        symbols: Object.keys(aggressivePairs),
-        drainUserDataEvents: userDataEvents.drainUserDataEvents,
-        logger: startup.logger,
-        shutdownCorrelationId: startup.runtimeSessionId,
-      })]
-      : []),
-    ...(startup.tradingEnabled &&
-      legacyPositionReducerSymbols.length > 0 &&
-      !configuredStrategyIds.has(StrategyId.LEGACY_POSITION_REDUCER)
-      ? [createLegacyPositionReducerShutdownParticipant({
-        engine: resources.tradingEngine,
-        logger: startup.logger,
-      })]
-      : []),
-    ...(startup.tradingEnabled
-      ? [createConservativeShutdownParticipant({
-        engine: resources.tradingEngine,
-        eventPublisher: startup.eventPublisher,
-        drainUserDataEvents: userDataEvents.drainUserDataEvents,
-        getShutdownBlockers: () => getConservativeShutdownBlockers(resources.userDataState),
-        logger: startup.logger,
-        shutdownCorrelationId: startup.runtimeSessionId,
-      })]
-      : []),
+    ...createAggressiveShutdownParticipants({
+      startup,
+      resources,
+      userDataEvents,
+      configuredStrategyIds,
+    }),
+    ...createGridShutdownParticipants({
+      startup,
+      configuredStrategyIds,
+    }),
+    ...createLegacyPositionReducerShutdownParticipants({
+      startup,
+      resources,
+      configuredStrategyIds,
+    }),
+    ...createConservativeShutdownParticipants({
+      startup,
+      resources,
+      userDataEvents,
+    }),
   ]
 }
 

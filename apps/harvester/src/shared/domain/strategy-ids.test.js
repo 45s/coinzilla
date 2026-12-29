@@ -12,6 +12,7 @@ test("shared StrategyId exposes immutable canonical strategy identities", () => 
     COIN_GRABBER: "CG_coinGrabber",
     COIN_GRABBER_AGGRESSIVE: "GC-aggressive",
     LEGACY_POSITION_REDUCER: "legacy-position-reducer",
+    GRID: "grid",
   })
   assert.equal(Object.isFrozen(StrategyId), true)
   assert.throws(() => { StrategyId.COIN_GRABBER = "changed" }, TypeError)
@@ -40,6 +41,7 @@ test("recognizes canonical and historical aliases but rejects unknown strategy i
   assert.equal(isKnownStrategyId({ strategyId: StrategyId.COIN_GRABBER }), true)
   assert.equal(isKnownStrategyId({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE }), true)
   assert.equal(isKnownStrategyId({ strategyId: StrategyId.LEGACY_POSITION_REDUCER }), true)
+  assert.equal(isKnownStrategyId({ strategyId: StrategyId.GRID }), true)
   assert.equal(isKnownStrategyId({ strategyId: "RS_recoverySeller" }), true)
   assert.equal(isKnownStrategyId({ strategyId: "UNKNOWN_STRATEGY" }), false)
   assert.equal(isKnownStrategyId({ strategyId: " " }), false)

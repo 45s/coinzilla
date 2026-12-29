@@ -1,0 +1,221 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { createGridSettings } from "../domain/settings.js"
+import { createGridRuntimeState } from "./runtime-state.js"
+
+function createContext(overrides = {}) {
+  const settings = createGridSettings({
+    minRangePrice: 10,
+    maxRangePrice: 14,
+    levels: 4,
+    amount: 80,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.001,
+    precision: 4,
+    quantityPrecision: 2,
+    settingsId: "grid-manager-test",
+  })
+  return createGridRuntimeState({
+    settings,
+    submitLimitOrder: async (order) => ({
+      ...order,
+      id: "order-1",
+    }),
+    cancelOwnedOrders: async () => ({
+      ok: true,
+      reconciled: true,
+      remainingOrders: [],
+      unresolvedOrders: [],
+    }),
+    isTradingReady: () => true,
+    ...overrides,
+  })
+}
+
+import { createGridOrderManager } from "./create-order-manager.js"
+
+test("submits and records one owned Grid BUY per price level", async () => {
+  const submitted = []
+  const context = createContext({
+    submitLimitOrder: async (order) => {
+      submitted.push(order)
+      return {
+        ...order,
+        id: "buy-11",
+      }
+    },
+  })
+  const manager = createGridOrderManager({ context })
+
+  const first = await manager.placeOrder({
+    side: "BUY",
+    price: 11,
+  })
+  const duplicate = await manager.placeOrder({
+    side: "BUY",
+    price: 11,
+  })
+
+  assert.equal(first.id, "buy-11")
+  assert.equal(duplicate.alreadyPresent, true)
+  assert.equal(duplicate.order.id, "buy-11")
+  assert.equal(submitted.length, 1)
+  assert.deepEqual(
+    context.levelsInfo.get(11).orders.map((item) => item.id),
+    ["buy-11"],
+  )
+})
+test("does not treat a client order id as a broker submission acknowledgement", async () => {
+  const context = createContext({
+    submitLimitOrder: async () => ({
+      clientOrderId: "client-buy-11",
+    }),
+  })
+  const manager = createGridOrderManager({ context })
+
+  const result = await manager.placeOrder({
+    side: "BUY",
+    price: 11,
+  })
+
+  assert.equal(result, undefined)
+  assert.equal(context.submissionUnresolved, true)
+  assert.deepEqual(context.unresolvedSubmissionOrder, {
+    side: "BUY",
+    price: 11,
+    clientOrderId: "client-buy-11",
+  })
+})
+
+
+test("rejects invalid order sides and prices outside configured levels", async () => {
+  const context = createContext()
+  const manager = createGridOrderManager({ context })
+
+  await assert.rejects(
+    manager.placeOrder({
+      side: "HOLD",
+      price: 11,
+    }),
+    /Grid order side must be BUY or SELL/,
+  )
+  await assert.rejects(
+    manager.placeOrder({
+      side: "BUY",
+      price: 9,
+    }),
+    /Price 9 is not a configured grid level/,
+  )
+})
+
+test("does not submit when runtime is stopped, unresolved, or not trading-ready", async () => {
+  for (const blockedState of [
+    "stopped",
+    "stopping",
+    "submissionUnresolved",
+    "notTradingReady",
+  ]) {
+    let submissions = 0
+    const context = createContext({
+      submitLimitOrder: async () => {
+        submissions += 1
+        return { id: "unused-order" }
+      },
+    })
+    if (blockedState === "notTradingReady") {
+      context.isTradingReady = () => false
+    } else {
+      context[blockedState] = true
+    }
+    const manager = createGridOrderManager({ context })
+
+    const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
+
+    assert.equal(result, undefined)
+    assert.equal(submissions, 0)
+  }
+})
+
+test("defers a duplicate BUY while its submission is in flight", async () => {
+  const context = createContext()
+  context.processing.add("11_BUY")
+  const manager = createGridOrderManager({ context })
+
+  const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
+
+  assert.deepEqual(result, {
+    deferred: true,
+    reason: "same-side-order-submission-in-flight",
+  })
+})
+
+test("defers an existing BUY while its fill reconciliation is pending", async () => {
+  const context = createContext({
+    submitLimitOrder: async (order) => ({
+      ...order,
+      id: "buy-11",
+    }),
+  })
+  const manager = createGridOrderManager({ context })
+  await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
+  context.pendingFilledOrders.set("buy-11", true)
+
+  const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
+
+  assert.deepEqual(result, {
+    deferred: true,
+    reason: "existing-order-fill-reconciliation-pending",
+  })
+})
+
+test("does not mark a definite submission rejection as unresolved", async () => {
+  const context = createContext({
+    submitLimitOrder: async () => ({ rejected: true }),
+  })
+  const manager = createGridOrderManager({ context })
+
+  const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
+
+  assert.equal(result, undefined)
+  assert.equal(context.submissionUnresolved, false)
+})
+
+test("retains broker identity when a submission outcome is unknown", async () => {
+  const unknown = Object.assign(new Error("submission response lost"), {
+    code: "UNKNOWN_SUBMISSION_OUTCOME",
+    brokerOrderId: "broker-unknown",
+  })
+  const context = createContext({
+    submitLimitOrder: async () => { throw unknown },
+  })
+  const manager = createGridOrderManager({ context })
+
+  const result = await manager.placeOrder({
+      side: "BUY",
+      price: 11,
+    })
+
+  assert.equal(result, undefined)
+  assert.equal(context.submissionUnresolved, true)
+  assert.deepEqual(context.unresolvedSubmissionOrder, {
+    side: "BUY",
+    price: 11,
+    brokerOrderId: "broker-unknown",
+  })
+})

@@ -1,4 +1,5 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { toResult } from "@coinzilla/utils"
 import { createMarketVolatilityProtectionEligibility } from "../../../../domain/market/create-market-volatility-protection-eligibility.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../../domain/external-orders-policy.js"
 import { createPauseHandler } from "./create-strategy-safety-pause-workflow.js"
@@ -53,28 +54,119 @@ function createMarketVolatilityRuntime({ dependencies, pairs } = {}) {
   }
 }
 
+function createBlockingOpenOrderResolver({ dependencies, pairs, gridPairs }) {
+  return ({ symbol, strategyId } = {}) => {
+    const legacyPair = strategyId === StrategyId.LEGACY_POSITION_REDUCER
+      ? dependencies.legacyPositionReducerPairs?.[symbol]
+      : undefined
+    const gridPair = strategyId === StrategyId.GRID ? gridPairs[symbol] : undefined
+    const externalOrdersPolicy = legacyPair?.externalOrdersPolicy ??
+      gridPair?.externalOrdersPolicy ?? pairs[symbol]?.externalOrdersPolicy
+    return externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
+      dependencies.hasUnownedOpenOrdersForSymbol({ symbol })
+  }
+}
+
+function matchesRegisteredOwnedOrder({ registeredOrder, order, ownership, strategyId }) {
+  return registeredOrder?.clientOrderId === order.clientOrderId &&
+    (order.brokerOrderId === undefined || registeredOrder?.brokerOrderId === order.brokerOrderId) &&
+    registeredOrder?.market?.id === order.market.id &&
+    ownership?.strategyId === strategyId
+}
+
+function resolveOwnedOrderForCancellation({ context, order, strategyId }) {
+  if (!order?.clientOrderId || !order?.market?.id) {
+    return {
+      ok: false,
+      error: new TypeError("Owned-order cancellation requires a canonical order identity"),
+    }
+  }
+  const identity = {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  }
+  const registeredOrder = context.state.registry.getOrder(identity)
+  const ownership = context.state.registry.getOwnership({
+    ...identity,
+    marketId: order.market.id,
+  })
+  if (!matchesRegisteredOwnedOrder({
+    registeredOrder,
+    order,
+    ownership,
+    strategyId,
+  })) {
+    return {
+      ok: false,
+      error: new Error("Order is not registered as owned by the requested strategy"),
+    }
+  }
+  return {
+    ok: true,
+    order: registeredOrder,
+  }
+}
+
+function createOwnedOrderCancellationHandler({ context }) {
+  return async ({ order, strategyId, reason } = {}) => {
+    const resolved = resolveOwnedOrderForCancellation({
+      context,
+      order,
+      strategyId,
+    })
+    if (!resolved.ok) {
+      return toResult({ error: resolved.error })
+    }
+    return context.runTransition({
+      task: () => context.cancelOrderWithOperationalState({
+        order: resolved.order,
+        reason,
+      }),
+    })
+  }
+}
+
+function createCancellationEligibilityHandler({ context }) {
+  return async ({ symbol, order, reason, pauseOnFailure = true }) => {
+    const result = validateCancellationEligibility({ order })
+    if (result.ok) {
+      return result
+    }
+    const [error] = result.errors
+    context.publishOrderCancelFailed({
+      order,
+      outcome: "INVALID_CANCELLATION_REQUEST",
+      error,
+    })
+    if (pauseOnFailure) {
+      await context.pause({
+        symbol,
+        reason,
+        error,
+      })
+    }
+    return result
+  }
+}
+
 function createConservativeEngineBaseContext({ dependencies } = {}) {
   const {
     appConfig,
     getMarketMetadata,
     initialState,
-    hasUnownedOpenOrdersForSymbol,
     sharedAccountState,
   } = dependencies
   const { settings, pairs } = appConfig.strategies[StrategyId.COIN_GRABBER]
+  const gridPairs = dependencies.gridPairs ?? appConfig.strategies[StrategyId.GRID]?.pairs ?? {}
   const volatilityRuntime = createMarketVolatilityRuntime({
     dependencies,
     pairs,
   })
-  const hasBlockingOpenOrdersForSymbol = ({ symbol, strategyId } = {}) => {
-    const legacyPositionReducerPair = strategyId === StrategyId.LEGACY_POSITION_REDUCER
-      ? dependencies.legacyPositionReducerPairs?.[symbol]
-      : undefined
-    const externalOrdersPolicy = legacyPositionReducerPair?.externalOrdersPolicy ??
-      pairs[symbol]?.externalOrdersPolicy
-    return externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
-      hasUnownedOpenOrdersForSymbol({ symbol })
-  }
+  const hasBlockingOpenOrdersForSymbol = createBlockingOpenOrderResolver({
+    dependencies,
+    pairs,
+    gridPairs,
+  })
   const state = createConservativeEngineState({
     initialState,
     pairs,
@@ -166,29 +258,12 @@ function createConservativeEngineCancellationContext({ context } = {}) {
   })
   context.markCancellationUnknown = cancellationFailureHandlers.markCancellationUnknown
   context.markCancellationFailure = cancellationFailureHandlers.markCancellationFailure
-  context.ensureCancellationEligible = async ({
-    symbol,
-    order,
-    reason,
-    pauseOnFailure = true,
-  }) => {
-    const result = validateCancellationEligibility({ order })
-    if (result.ok) {return result}
-    const [error] = result.errors
-    context.publishOrderCancelFailed({
-      order,
-      outcome: "INVALID_CANCELLATION_REQUEST",
-      error,
-    })
-    if (pauseOnFailure) {await context.pause({ symbol,
-reason,
-error })}
-    return result
-  }
+  context.ensureCancellationEligible = createCancellationEligibilityHandler({ context })
   context.cancelOrderWithOperationalState = createConservativeOrderCancellationCommand({
     dependencies: context.dependencies,
     state: context.state,
   })
+  context.cancelOwnedOrder = createOwnedOrderCancellationHandler({ context })
 }
 
 function createLegacyPositionReducerStopAdmissionCallbacks({ dependencies } = {}) {

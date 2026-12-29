@@ -12,6 +12,11 @@ export const strategyMetadataById = Object.freeze({
     notificationLabel: "[GC-A]",
     logMarker: "🟠 [GC-A]",
   }),
+  [StrategyId.GRID]: Object.freeze({
+    displayName: "Grid",
+    notificationLabel: "[GRID]",
+    logMarker: "🔷 [GRID]",
+  }),
   [StrategyId.LEGACY_POSITION_REDUCER]: Object.freeze({
     displayName: "Legacy Position Reducer",
     notificationLabel: "[LPR]",
