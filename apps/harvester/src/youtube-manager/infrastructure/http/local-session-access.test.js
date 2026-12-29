@@ -27,7 +27,10 @@ test("creates a local session on the first same-origin session request", async (
         }
       },
       resolveSession: async (request) => request.headers.cookie
-        ? { ownerId: "local-owner", csrfHash: "unused-test-hash" }
+        ? {
+          ownerId: "local-owner",
+          csrfHash: "unused-test-hash",
+        }
         : null,
     },
     run: async (port) => {
@@ -38,7 +41,10 @@ test("creates a local session on the first same-origin session request", async (
         },
       })
       assert.equal(response.status, 200)
-      assert.deepEqual(await response.json(), { authenticated: true, csrfToken: "csrf-token-value-12345678901234567890" })
+      assert.deepEqual(await response.json(), {
+        authenticated: true,
+        csrfToken: "csrf-token-value-12345678901234567890",
+      })
       const cookie = response.headers.getSetCookie?.().join(",") ?? response.headers.get("set-cookie") ?? ""
       assert.match(cookie, /youtube_manager_session=opaque-session-secret-0123456789abcdef/)
       assert.match(cookie, /HttpOnly/i)
