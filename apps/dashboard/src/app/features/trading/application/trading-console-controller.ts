@@ -462,8 +462,7 @@ function createOrderSubmitter({
     }
     const capability = capabilities.get(selection)
     if (
-      !state.confirm
-      || state.submitting
+      state.submitting
       || !capability
       || !canReviewOrder(state, capabilities)
     ) {
