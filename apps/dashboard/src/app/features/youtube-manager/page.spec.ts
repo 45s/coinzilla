@@ -11,6 +11,9 @@ const account: YouTubeAccount = {
   id: 'account-1',
   email: 'channel@example.com',
   displayName: 'Channel Owner',
+  youtubeChannelId: 'youtube-channel-1',
+  channelTitle: 'Channel One',
+  avatarUrl: 'https://yt3.example/avatar.jpg',
   status: 'connected',
   scopes: ['openid', 'https://www.googleapis.com/auth/youtube.force-ssl'],
   createdAt: '2026-12-18T00:00:00.000Z',
@@ -123,7 +126,7 @@ describe('YouTubeManagerComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const visibleText = root.textContent?.toLowerCase() ?? '';
 
-    expect(visibleText, 'The page must expose a direct publish action.').toContain('publish comment');
+    expect(visibleText, 'The page must expose a direct publish action.').toContain('publish');
     expect(visibleText, 'Internal persistence terminology must not leak into the Dashboard UI.').not.toContain('draft');
     expect(root.querySelector('button.confirm-button'), 'The extra confirmation action must be absent.').toBeNull();
     expect(root.querySelectorAll('input, textarea').length, 'Composer fields render.').toBeGreaterThan(0);
@@ -142,6 +145,14 @@ describe('YouTubeManagerComponent', () => {
         ['Refresh', 'Disconnect Dashboard'].includes(button.textContent?.trim() ?? '')),
       'Session controls must be replaced by the video URL input.',
     ).toBe(false);
+  });
+
+  it("renders the persisted YouTube channel avatar and channel title in each account row", () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const avatar = root.querySelector<HTMLImageElement>(".account-avatar img");
+    expect(avatar?.getAttribute("src"), "The account row must use the server-persisted YouTube channel thumbnail URL.").toBe("https://yt3.example/avatar.jpg");
+    expect(avatar?.getAttribute("referrerpolicy"), "External avatar requests must not disclose the Dashboard referrer.").toBe("no-referrer");
+    expect(root.querySelector(".account-main strong")?.textContent, "The YouTube channel title must be the primary account label.").toContain("Channel One");
   });
 
   it('renders every connected account with its own comment editor and no account dropdown', () => {
@@ -395,4 +406,22 @@ describe('YouTubeManagerComponent', () => {
         + 'REASON: The credential store could not be opened.',
     );
   });
+  
+  it('keeps account rows compact and shows only the applicable action', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).not.toContain('Video comments by account');
+    expect(root.textContent).not.toContain('Every connected account has its own independent comment editor.');
+    expect(root.querySelector('.google-connect-button'), 'Google connect is beside the video URL.').not.toBeNull();
+    expect(root.querySelector('.account-comment-card .publish-comment-button'), 'A new comment has Publish only.').not.toBeNull();
+    expect(root.querySelector('.account-comment-card .update-comment-button'), 'A new comment must not also show Edit.').toBeNull();
+
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+    await fixture.componentInstance.refreshData();
+    fixture.componentInstance.videoUrl.set('https://youtu.be/abcdefghijk');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.account-comment-card .update-comment-button'), 'An existing comment has Edit only.').not.toBeNull();
+    expect(root.querySelector('.account-comment-card .publish-comment-button'), 'An existing comment must not also show Publish.').toBeNull();
+  });
+
 });
