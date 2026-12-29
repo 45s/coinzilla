@@ -280,7 +280,6 @@ function createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPo
     pairs: createWorkflowPairs({
       terminalFills,
       externalOrdersPolicy,
-      broker,
     }),
     eventPublisher: createWorkflowEventPublisher({ calls }),
   }
@@ -313,6 +312,7 @@ function createWorkflowDependencies({
       calls,
       terminalFills,
       externalOrdersPolicy,
+      broker,
     }),
     updateTradingAccounting: createWorkflowAccountingRecorder({
       calls,
